@@ -1,0 +1,164 @@
+@@meta
+title=Opens from Extend: one plugin, what it adds, its slots, events, settings and health
+height=2170
+tab=extend
+@@head
+[Commerce](Main) · [Extend](Modules) · {{crumb}} | {{name}} | {{sub}}
+@@h1
+<pill x="st"/>
+@@actions
+<sc-if value="{{found}}" hint-placeholder-val="{{true}}"><io1/></sc-if><sc-if value="{{showUpd}}" hint-placeholder-val="{{false}}"><button type="button" class="mk-btn" onClick="{{update}}" style="$btn; opacity: {{lockOp}}"><sc-if value="{{noMaster}}" hint-placeholder-val="{{false}}"><ic n="lock" s="14"/></sc-if><sc-if value="{{isMaster}}" hint-placeholder-val="{{true}}"><ic n="download" s="14"/></sc-if>{{updText}}</button></sc-if><sc-if value="{{isPreview}}" hint-placeholder-val="{{false}}"><button type="button" class="mk-btn" onClick="{{install}}" style="$btn; opacity: {{instOp}}"><sc-if value="{{instLock}}" hint-placeholder-val="{{false}}"><ic n="lock" s="14"/></sc-if>{{instText}}</button></sc-if>
+@@main
+<storepick/>
+<sc-if value="{{none}}" hint-placeholder-val="{{false}}"><section style="$card"><div style="$empty; padding: 56px 20px"><span style="width: 48px; height: 48px; $tile; border-radius: 14px; background: #f2f1ec; color: #5c5a54"><ic n="puzzle" s="22"/></span><div style="font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 600; color: #17161a">This plugin is not found</div><div style="$sub; max-width: 440px">{{noneText}}</div><a class="mk-btn" href="Modules.dc.html" style="$btn; margin-top: 8px"><ic n="back" s="14"/>All plugins</a></div></section></sc-if>
+
+<sc-if value="{{found}}" hint-placeholder-val="{{true}}">
+<sc-if value="{{isPreview}}" hint-placeholder-val="{{false}}"><div style="border-radius: 14px; border: 1px solid #dcdaf7; background: #f7f6ff; padding: 12px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px"><span style="width: 32px; height: 32px; $tile; background: #ffffff; color: #4f4bcc"><ic n="eye" s="16"/></span><span style="flex: 1 1 320px; min-width: 0"><span style="display: block; font-size: 13px; font-weight: 700; color: #17161a">{{prevT}}</span><span style="display: block; $sub">{{prevN}}</span></span><span data-anycur="1" style="$num; font-size: 15px">{{price}}</span></div></sc-if>
+
+<section style="$card; padding: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px 18px">
+<span style="width: 56px; height: 56px; $tile; border-radius: 16px; background: {{tile}}; color: {{ink}}"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round"><path d="{{icon}}"></path></svg></span>
+<div style="flex: 1 1 380px; min-width: 0"><div style="font-size: 14px; font-weight: 600; color: #17161a">{{what}}</div>
+<div style="margin-top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px"><pill x="kind"/><span style="$chip">by {{by}}</span><span style="$chip; $mono; font-size: 10.5px; color: #3a382f">{{ver}}</span><span style="$chip; $mono; font-size: 10.5px; color: #3a382f">{{pkg}}</span><span data-anycur="1" style="$chip">{{price}}</span><sc-if value="{{needed}}" hint-placeholder-val="{{false}}"><span style="$chip; background: #e9e8fb; border-color: #dcdaf7; color: #4f4bcc"><ic n="lock" s="11" w="2"/>Commerce needs it</span></sc-if></div>
+<sc-if value="{{isBusy}}" hint-placeholder-val="{{false}}"><div style="margin-top: 9px; font-size: 11.5px; font-weight: 600; color: #6f6d68"><span style="display: inline-flex; vertical-align: -2px; margin-right: 5px"><ic n="lock" s="12"/></span>{{busyT}} <a href="{{busyHref}}" style="font-weight: 800; color: #4f4bcc; text-decoration: none; white-space: nowrap">{{busyLink}}</a></div></sc-if></div>
+<sc-if value="{{isHere}}" hint-placeholder-val="{{true}}"><div style="flex: none; display: flex; align-items: center; gap: 10px; $soft; padding: 10px 14px"><span style="min-width: 0"><span style="display: block; font-size: 12.5px; font-weight: 700; color: #17161a">{{swT}}</span><span style="display: block; $sub; font-size: 11px">{{swN}}</span></span>
+<sc-if value="{{needed}}" hint-placeholder-val="{{false}}"><button type="button" onClick="{{flip}}" aria-label="{{swAria}}" title="Commerce does not run without it" style="flex: none; width: 38px; height: 22px; border: none; border-radius: 11px; background: #e9e8fb; color: #4f4bcc; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0"><ic n="lock" s="12" w="2"/></button></sc-if>
+<sc-if value="{{free}}" hint-placeholder-val="{{true}}"><button type="button" onClick="{{flip}}" aria-pressed="{{on}}" aria-label="{{swAria}}" title="{{swTip}}" style="position: relative; flex: none; width: 38px; height: 22px; border: none; border-radius: 11px; background: {{track}}; cursor: pointer; transition: background .15s"><span style="position: absolute; top: 2px; left: {{knob}}; width: 18px; height: 18px; border-radius: 50%; background: #ffffff; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: left .15s"></span></button></sc-if></div></sc-if>
+</section>
+
+<sc-if value="{{isHere}}" hint-placeholder-val="{{true}}"><stats x="stats"/></sc-if>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px; align-items: start">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<section style="$card; padding: 20px">
+<h2 style="$h2">What it adds</h2><div style="margin-top: 3px; $sub">{{addsSub}}</div>
+<div style="margin-top: 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px"><sc-for list="{{adds}}" as="a" hint-placeholder-count="3"><a class="mk-card" href="{{a.href}}" onClick="{{a.go}}" style="display: flex; align-items: center; gap: 11px; $soft; padding: 10px 12px; text-decoration: none; color: inherit; min-width: 0"><span style="width: 32px; height: 32px; $tile; background: #ffffff; border: 1px solid #ecebe6; color: {{ink}}"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round"><path d="{{a.icon}}"></path></svg></span><span style="flex: 1 1 auto; min-width: 0"><span style="display: block; font-size: 12.5px; font-weight: 700; color: #17161a">{{a.k}}</span><span style="display: block; $sub; font-size: 11px">{{a.t}}</span></span><span style="flex: none; font-size: 11px; font-weight: 800; color: #4f4bcc; white-space: nowrap">{{a.board}}</span></a></sc-for></div>
+</section>
+
+<section style="$card; overflow: hidden">
+<div style="padding: 18px 20px 12px"><h2 style="$h2">Slots it fills</h2><div style="margin-top: 3px; $sub">{{slotSub}}</div></div>
+<div style="display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.5fr) 120px; gap: 12px; $th"><span>Slot</span><span>What goes there</span><span>Board</span></div>
+<sc-for list="{{slots}}" as="x" hint-placeholder-count="4"><div style="display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.5fr) 120px; gap: 12px; $tr; padding-top: 10px; padding-bottom: 10px"><span style="$mono; font-size: 11px; color: #17161a; overflow-wrap: anywhere">{{x.n}}</span><span style="$sub">{{x.what}}</span><span style="min-width: 0; display: flex; flex-direction: column; gap: 3px"><sc-for list="{{x.boards}}" as="b" hint-placeholder-count="1"><a href="{{b.href}}" style="$more; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{b.t}}</a></sc-for></span></div></sc-for>
+<div style="padding: 12px 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px"><span style="$sub; font-size: 11.5px">{{slotFoot}}</span><button type="button" class="mk-b2" onClick="{{slotsDo}}" aria-pressed="{{slotsOn}}" style="$btn2; height: 32px"><ic n="puzzle" s="13"/>{{slotsText}}</button></div>
+</section>
+
+<section style="$card; overflow: hidden">
+<div style="padding: 18px 20px 12px"><h2 style="$h2">Events it listens to</h2><div style="margin-top: 3px; $sub">Server events of mishka_installer. When one runs, the plugin is called and may change what Commerce does.</div></div>
+<div style="display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.5fr); gap: 12px; $th"><span>Event</span><span>When</span><span>What it may do</span></div>
+<sc-for list="{{events}}" as="e" hint-placeholder-count="3"><div style="display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.5fr); gap: 12px; $tr; padding-top: 10px; padding-bottom: 10px"><span style="$mono; font-size: 11px; color: #17161a; overflow-wrap: anywhere">{{e.n}}</span><span style="font-size: 12.5px; font-weight: 700; color: #17161a">{{e.when}}</span><span style="$sub">{{e.may}}</span></div></sc-for>
+<div style="padding: 12px 20px; $sub; font-size: 11.5px">{{evFoot}} <a href="Developers.dc.html" style="$more">For developers</a></div>
+</section>
+
+<section style="$card; padding: 20px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px"><div><h2 style="$h2">{{setT}}</h2><div style="margin-top: 3px; $sub">{{setSub}}</div></div><plug n="{{name}}"/></div>
+<sc-if value="{{setOff}}" hint-placeholder-val="{{false}}"><div style="margin-top: 12px; border-radius: 11px; background: #fdf3dc; color: #8a5a00; padding: 9px 12px; font-size: 12px; font-weight: 600">{{setOffT}}</div></sc-if>
+<sc-if value="{{isHere}}" hint-placeholder-val="{{true}}"><div style="margin-top: 14px"><togs x="togs"/></div>
+<div style="margin-top: 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px"><sc-for list="{{knobs}}" as="k" hint-placeholder-count="2"><button type="button" class="mk-card" onClick="{{k.edit}}" style="$soft; padding: 12px 14px; text-align: left; font-family: inherit; cursor: pointer; color: inherit; background: #ffffff"><span style="display: block; $lbl">{{k.k}}</span><span style="display: flex; align-items: baseline; gap: 5px; margin-top: 5px"><span style="$num; font-size: 20px">{{k.v}}</span><span style="$sub; font-size: 11.5px">{{k.u}}</span></span><span style="display: block; margin-top: 2px; $sub; font-size: 11px">{{k.n}}</span></button></sc-for></div></sc-if>
+<sc-if value="{{isPreview}}" hint-placeholder-val="{{false}}"><div style="margin-top: 10px"><kv x="setRows"/></div></sc-if>
+</section>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 16px">
+<sc-if value="{{showStores}}" hint-placeholder-val="{{true}}"><section data-anystore="1" style="$card; padding: 20px">
+<h2 style="$h2">On in each store</h2><div style="margin-top: 3px; $sub">Installed once, turned on store by store. Each store keeps its own settings.</div>
+<div style="margin-top: 12px; display: flex; flex-direction: column; gap: 9px"><sc-for list="{{storeSw}}" as="u" hint-placeholder-count="3"><div style="display: flex; align-items: center; gap: 10px"><span style="width: 28px; height: 28px; $tile; border-radius: 9px; background: {{u.tile}}; color: {{u.ink}}"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round"><path d="{{u.icon}}"></path></svg></span><span style="flex: 1 1 auto; min-width: 0"><span style="display: block; font-size: 12.5px; font-weight: 700; color: #17161a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{u.name}}</span><span style="display: block; $sub; font-size: 11px">{{u.n}}</span></span>
+<sc-if value="{{needed}}" hint-placeholder-val="{{false}}"><button type="button" onClick="{{u.flip}}" aria-label="{{u.aria}}" title="Commerce does not run without it" style="flex: none; width: 38px; height: 22px; border: none; border-radius: 11px; background: #e9e8fb; color: #4f4bcc; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0"><ic n="lock" s="12" w="2"/></button></sc-if>
+<sc-if value="{{free}}" hint-placeholder-val="{{true}}"><button type="button" onClick="{{u.flip}}" aria-pressed="{{u.on}}" aria-label="{{u.aria}}" style="position: relative; flex: none; width: 38px; height: 22px; border: none; border-radius: 11px; background: {{u.track}}; cursor: pointer; transition: background .15s"><span style="position: absolute; top: 2px; left: {{u.knob}}; width: 18px; height: 18px; border-radius: 50%; background: #ffffff; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: left .15s"></span></button></sc-if></div></sc-for></div>
+</section></sc-if>
+
+<section style="$card; padding: 20px">
+<h2 style="$h2">What it may read and write</h2><div style="margin-top: 3px; $sub">{{maySub}}</div>
+<div style="margin-top: 12px; display: flex; flex-direction: column; gap: 9px"><sc-for list="{{may}}" as="m" hint-placeholder-count="3"><div style="display: flex; align-items: center; gap: 10px"><span style="width: 28px; height: 28px; $tile; border-radius: 9px; background: {{m.bg}}; color: {{m.fg}}"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round"><path d="{{m.icon}}"></path></svg></span><span style="flex: 1 1 auto; min-width: 0; font-size: 12.5px; font-weight: 700; color: #17161a">{{m.t}}</span><span style="flex: none; $sub; font-size: 11px; font-weight: 700">{{m.k}}</span></div></sc-for></div>
+<div style="margin-top: 12px; $sub; font-size: 11px">Nothing else is open to it. What it reads and writes is in Activity of the CMS, with the order it was for.</div>
+</section>
+
+<sc-if value="{{isHere}}" hint-placeholder-val="{{true}}"><section style="$card; padding: 20px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px"><h2 style="$h2">Health, 30 days</h2><pill x="healthPill"/></div><div style="margin-top: 3px; $sub">{{healthSub}}</div>
+<sc-if value="{{hasRuns}}" hint-placeholder-val="{{true}}"><div style="margin-top: 12px"><bars x="runBars" h="54" gap="3"/></div><div style="margin-top: 5px; display: flex; justify-content: space-between; $sub; font-size: 10.5px"><span>{{barFrom}}</span><span>runs a day</span><span>today</span></div></sc-if>
+<div style="margin-top: 8px"><kv x="healthRows"/></div>
+</section></sc-if>
+
+<section style="$card; padding: 20px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px"><h2 style="$h2">Versions</h2><pill x="verPill"/></div>
+<sc-if value="{{hasNews}}" hint-placeholder-val="{{false}}"><div style="margin-top: 12px; border-radius: 12px; border: 1px solid #dcdaf7; background: #f7f6ff; padding: 11px 13px"><div style="font-size: 12.5px; font-weight: 700; color: #17161a">{{newsT}}</div><div style="margin-top: 2px; $sub">{{newsN}}</div><button type="button" class="mk-b2" onClick="{{update}}" style="$btn2; margin-top: 10px; height: 32px; color: #4f4bcc; border-color: #dcdaf7; opacity: {{lockOp}}"><sc-if value="{{noMaster}}" hint-placeholder-val="{{false}}"><ic n="lock" s="12"/></sc-if><sc-if value="{{isMaster}}" hint-placeholder-val="{{true}}"><ic n="download" s="12"/></sc-if>{{updText}}</button></div></sc-if>
+<div style="margin-top: 8px"><kv x="verRows"/></div>
+</section>
+
+<slot0 n="commerce:module:side" what="a card of its own, such as its licence, its change log or a link to its support"/>
+
+<sc-if value="{{isHere}}" hint-placeholder-val="{{true}}"><section style="$card; padding: 20px; border-color: #f0d5dc">
+<h2 style="$h2; color: #a23a52">Turn off or remove</h2><div style="margin-top: 3px; $sub">{{dangerSub}}</div>
+<div style="margin-top: 12px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px"><span style="min-width: 0"><span style="display: block; font-size: 12.5px; font-weight: 700; color: #17161a">Off in every store</span><span style="display: block; $sub; font-size: 11px">It stays installed and keeps its settings.</span></span><button type="button" class="mk-b2" onClick="{{allOff}}" style="$btn2; flex: none; height: 32px; color: #a23a52; border-color: #f0d5dc; opacity: {{lockOp}}"><sc-if value="{{noMaster}}" hint-placeholder-val="{{false}}"><ic n="lock" s="12"/></sc-if>Turn off</button></div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 10px; border-top: 1px solid #f0efea"><span style="min-width: 0"><span style="display: block; font-size: 12.5px; font-weight: 700; color: #17161a">Remove from the install</span><span style="display: block; $sub; font-size: 11px">{{removeN}}</span></span><button type="button" class="mk-b2" onClick="{{remove}}" style="$btn2; flex: none; height: 32px; color: #a23a52; border-color: #f0d5dc; opacity: {{removeOp}}"><sc-if value="{{removeLock}}" hint-placeholder-val="{{false}}"><ic n="lock" s="12"/></sc-if>Remove</button></div>
+</div>
+</section></sc-if>
+</div>
+</div>
+</sc-if>
+@@js
+    var sim = H.sim; var S = H.S; var P = H.P; var X = D.setStore(H); var s = X.s; var sid = X.sid; var master = !!sim.master; var cloud = !!sim.cloud;
+    var want = H.sel('plug', 'labels'); var p = D.plugsNow(S).filter(function (x) { return x.id === want; })[0] || null;
+    if (!p) { return { sp: X, found: false, none: true, crumb: 'Not found', name: 'Plugin not found', sub: 'No plugin of this install or of the library has this name.', st: D.pill('mute', 'Not found'), showUpd: false, isPreview: false, isMaster: master, noMaster: !master, lockOp: '1',
+      noneText: 'It may have been removed from the library, or the link is an old one. Extend lists every plugin that is installed and every one you can add.', io: H.say('There is nothing to export: this plugin is not found.', { tone: 'info' }) }; }
+    var nm = function (x) { return x.name.replace(/\.$/, ''); }; var here = p.here; var on = p.stores.indexOf(sid) >= 0; var ent = p.kind === 'enterprise';
+    var h = D.plugHealth(sim, S, p.id, sid); var sets = D.plugSets(S, sid, p.id); var busy = D.plugBusyIn(sim, S, p, sid);
+    var BOARD = { Main: 'Overview', Kit: 'Storefront', Providers: 'Payments', Provider: 'One provider', ProductEdit: 'Product form', Modules: 'Extend', Module: 'One plugin', Flow: 'Order flow', Fields: 'Custom fields', Plan: 'Plan and usage', Zone: 'One zone', Store: 'One store', Phone: 'On a phone' };
+    var bname = function (f) { return BOARD[f] || f; }; var cap = function (t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : ''; };
+    var ADD_ICON = { Providers: 'card', Boards: 'layout', Board: 'layout', Workflows: 'flow', Reminders: 'mail', Rules: 'sliders', Couriers: 'truck', Courier: 'truck', Events: 'pulse', 'Order step': 'flag', 'Order steps': 'flag', Stock: 'layers', Fulfilment: 'box', Email: 'mail', Block: 'layout', Column: 'list', Card: 'doc', Field: 'edit', Import: 'upload', 'Import and export': 'swap', Export: 'download', 'Product kind': 'tag', 'Way to pay': 'card', 'Discount kind': 'percent', Group: 'users', Channel: 'chat', Rate: 'coin' };
+    // One row for each slot (a name); a slot drawn on several boards links to each of them. p.slots holds only slots a board draws (D.plugSlots).
+    var drawn = D.slotNames(S, sid); var slotRows = p.slots.map(function (n) { var hit = drawn.filter(function (x) { return x.n === n; })[0] || { boards: [], what: '' };
+      return { n: n, what: hit.what ? cap(hit.what) : 'Its piece is drawn on the board.', boards: hit.boards.map(function (f) { return { t: bname(f), href: f + '.dc.html' }; }) }; });
+    var slotWord = D.many(p.slots.length, 'slot') + (p.places > p.slots.length ? ' (in ' + D.many(p.places, 'place') + ' on the boards)' : '');
+    var evs = p.events.map(function (n) { var e = D.EVENTS_IN.filter(function (x) { return x[0] === n; })[0] || [n, 'A moment of Commerce', 'Do its own work']; return { n: e[0], when: e[1], may: e[2] }; });
+    var unitText = function (n, u) { return u === 'percent' ? n + '%' : D.many(n, u); }; var unitWord = function (n, u) { return u === 'percent' ? '%' : (n === 1 ? u : u + 's'); };
+    var knobs = sets.filter(function (x) { return x.kind === 'num'; }).map(function (x, i) { var id = 'pk' + i;
+      H.forms[id] = { title: x.t, sub: x.n + ' For ' + X.name + ' only.', icon: 'sliders', w: 440, submit: 'Save', fields: [{ k: 'n', label: x.t, kind: 'num', req: true, min: x.min, max: x.max, step: 1, unit: x.unit === 'percent' ? '%' : x.unit + 's', span: 2, help: 'A whole number from ' + x.min + ' to ' + x.max + '. ' + p.name + ' starts with ' + unitText(x.d, x.unit) + '.' }],
+        done: function (f) { var n = Math.round(Number(f.n)); if (n === x.val) { H.toast(x.t + ' stays at ' + unitText(n, x.unit) + '.', { tone: 'info' }); return; } var q = {}; q[x.key] = n; X.put(q, x.t + ': ' + unitText(n, x.unit) + ' now.'); } };
+      return { k: x.t, v: String(x.val), u: unitWord(x.val, x.unit), n: x.n, edit: H.form(id, { n: x.val }) }; });
+    var days = X.v.days; var dayMax = Math.max.apply(null, days.concat([1])); var daySum = days.reduce(function (a, d) { return a + d; }, 0) || 1;
+    var slotsOn = S.slots === 'on'; var MAYK = function (t) { var w = t.split(' ')[0]; return w === 'Read' ? ['Reads', 'eye', '#edf7f1', '#177a53'] : (w === 'Write' || w === 'Change' ? ['Writes', 'edit', '#fdf3dc', '#8a5a00'] : (w === 'Keep' ? ['Keeps', 'lock', '#f2f1fc', '#4f4bcc'] : ['Reaches out', 'ext', '#eef1fb', '#3d55b8'])); };
+    var held = [s].concat(D.STORES.filter(function (x) { return x.id !== sid; })).filter(function (x) { return !!D.plugBusyIn(sim, S, p, x.id); });
+    var verNow = p.ver; var hexLine = '{:' + D.PLUG_PKG[p.id] + ', "~> ' + verNow.split('.').slice(0, 2).join('.') + '"}';
+    return {
+      sp: X, found: true, none: false, crumb: p.name, name: p.name, isHere: here, isPreview: !here, isMaster: master, noMaster: !master, lockOp: master ? '1' : '0.6',
+      sub: here ? (on ? 'On in ' + X.name + '. ' : 'Installed, and off in ' + X.name + '. ') + slotWord + ' and ' + D.many(p.events.length, 'event') + ', version ' + p.ver + '.' : 'A plugin of the library that is not installed yet. This is what it brings.',
+      st: !here ? D.pill('mute', 'Not installed') : (p.upd ? D.pill('warn', 'Update waits') : (on ? D.pill('ok', 'On') : D.pill('mute', 'Off here'))),
+      io: D.io(H, { what: 'this plugin', file: 'plugin-' + p.id + '-' + sid, one: 'plugin', cols: ['Setting', 'Value', 'Slot', 'Event', 'May do', 'Version'] }),
+      showUpd: here && p.upd, updText: 'Update to ' + p.next, update: p.upd ? D.plugUpdate(H, p) : function () {},
+      instText: ent ? 'Talk to Mishka' : 'Install', instLock: !master, instOp: !master ? '0.6' : '1', install: ent ? D.plugTalk(H, p, false) : D.plugInstallDo(H, p, sim.all ? null : sid),
+      prevT: p.name + ' is not installed', prevN: ent ? 'An enterprise plugin is set up together with Mishka. Below is what it adds, where it plugs in and what it may do.' + (master ? '' : ' Only the owner of this install can ask for it.') : (master ? 'Below is what it adds, where it plugs in and what it may do. Install it to turn it on in ' + (sim.all ? 'the stores you pick.' : X.name + '.') : 'Below is what it adds. Only the owner of this install can install a plugin.'),
+      price: D.plugPrice(p), tile: p.tile, ink: p.ink, icon: P[p.icon] || P.puzzle, what: p.what, kind: D.pill(p.kindTone, p.kindText), by: p.by, ver: 'v' + p.ver, pkg: D.PLUG_PKG[p.id] || p.id, needed: !!p.needed, free: !p.needed,
+      swT: p.needed ? 'Always on' : (on ? 'On in ' + X.name : 'Off in ' + X.name), swN: p.needed ? 'Commerce needs it' : (busy ? 'Cannot be turned off now' : (on ? 'Buyers and the team see what it adds' : 'Its pieces are hidden here')), isBusy: here && !!busy && !p.needed, busyT: 'It cannot be turned off in ' + X.name + ' now. ' + busy, busyHref: (D.PLUG_BUSY_AT[p.id] || ['Fulfilment'])[0] + '.dc.html', busyLink: (D.PLUG_BUSY_AT[p.id] || ['', 'Open Fulfilment'])[1], swAria: p.name + ' in ' + X.name, swTip: busy ? 'It cannot be turned off now. ' + busy : (on ? 'Turn it off in ' + X.name : 'Turn it on in ' + X.name), on: on ? 'true' : 'false', track: on ? '#5b57d6' : '#d9d6ce', knob: on ? '18px' : '2px', flip: D.plugFlip(H, p, s),
+      stats: [
+        { k: 'Runs in 30 days', v: h.fresh ? 'New' : D.n(h.runs), n: h.fresh ? 'installed a moment ago' : (on ? 'in ' + X.name : 'it is off here'), icon: P.pulse, tile: p.tile, ink: p.ink, even: true, odd: false },
+        { k: 'Errors', v: D.n(h.errs), n: h.runs ? h.rate.toFixed(2) + '% of the runs' : 'no run to fail', icon: P.warn, tile: h.rate >= 0.5 ? '#fbeef1' : '#edf7f1', ink: h.rate >= 0.5 ? '#a23a52' : '#177a53', even: true, odd: false },
+        { k: 'Average time of a run', v: !h.ms ? 'None' : (h.ms >= 1000 ? (h.ms / 1000).toFixed(1) + ' s' : h.ms + ' ms'), n: !h.ms ? (h.fresh ? 'no run yet' : 'nothing ran here') : (h.co ? h.co + ' ms of it at the checkout' : 'none of it at the checkout'), icon: P.clock, tile: '#f2f1ec', ink: '#5c5a54', even: true, odd: false },
+        { k: 'Plugs in at', v: String(p.slots.length + p.events.length), n: slotWord + ' and ' + D.many(p.events.length, 'event'), icon: P.puzzle, tile: '#f2f1fc', ink: '#4f4bcc', even: true, odd: false }
+      ],
+      addsSub: here ? 'Each piece lives on its own board. Press one to go there.' : 'Each piece shows on its own board once the plugin is on.',
+      adds: p.adds.map(function (a) { return { k: a[0], t: a[1], icon: P[ADD_ICON[a[0]] || 'puzzle'] || P.puzzle, board: bname(a[2]), href: a[2] + '.dc.html', go: H.go({}, {}) }; }),
+      slotSub: 'A slot is a place of a board that is open to plugins. ' + (!p.slots.length ? p.name + ' fills none of them.' : here ? (on ? 'These are filled by ' + p.name + ' in ' + X.name + '.' : 'They are empty in ' + X.name + ' while the plugin is off.') : 'These are the ones it would fill.'),
+      slots: slotRows, slotFoot: slotRows.length ? D.many(slotRows.length, 'slot') + ' in ' + D.many(p.places, 'place') + '. A slot is one name; a board that draws it shows its piece, so one slot can sit on several boards.' : p.name + ' adds no piece to a board: it works through its events.',
+      slotsOn: slotsOn ? 'true' : 'false', slotsText: slotsOn ? 'Hide the slots on the boards' : 'Show the slots on the boards', slotsDo: function () { H.put({ slots: slotsOn ? 'off' : 'on' }); H.toast(slotsOn ? 'The slots are hidden again, as an admin sees the boards.' : 'Every board outlines its slots now, with the name of each one.', { tone: 'info' }); },
+      events: evs, evFoot: D.many(evs.length, 'event') + '. A plugin that is slow or fails at an event is skipped for that order, and the error is kept.',
+      setT: here ? 'Settings in ' + X.name : 'Settings it brings', setSub: here ? 'Kept for this store only. Another store that uses ' + p.name + ' has its own.' : 'Each store sets them for itself after the install. These are the values it starts with.',
+      setOff: here && !on, setOffT: p.name + ' is off in ' + X.name + '. The settings are kept and are used again when it is turned on.',
+      togs: D.togs(H, sid, sets.filter(function (x) { return x.kind === 'tog'; }).map(function (x) { return [x.key, x.t, x.n, x.d]; })), knobs: knobs,
+      setRows: sets.map(function (x) { return { k: x.t, v: x.kind === 'tog' ? (x.d ? 'On' : 'Off') : unitText(x.d, x.unit), fg: '#17161a', ff: 'inherit' }; }),
+      showStores: master && here, storeSw: D.STORES.map(function (x) { var o = p.stores.indexOf(x.id) >= 0; var hx = D.plugHealth(sim, S, p.id, x.id); return { name: nm(x), tile: x.tile, ink: x.ink, icon: P[x.icon] || P.store, n: p.needed ? 'always on' : (o ? (hx.fresh ? 'on, no runs yet' : D.n(hx.runs) + ' runs in 30 days') + (D.plugBusyIn(sim, S, p, x.id) ? ', in use' : '') : 'off'), on: o ? 'true' : 'false', track: o ? '#5b57d6' : '#d9d6ce', knob: o ? '18px' : '2px', aria: p.name + ' in ' + nm(x), flip: D.plugFlip(H, p, x) }; }),
+      maySub: here ? 'What ' + p.name + ' was given when it was installed.' : 'What it asks for. You agree to this when you install it.',
+      may: p.may.map(function (t) { var k = MAYK(t); return { t: t, k: k[0], icon: P[k[1]], bg: k[2], fg: k[3] }; }),
+      healthPill: h.fresh ? D.pill('info', 'New') : (!on ? D.pill('mute', 'Off here') : (h.rate >= 0.5 ? D.pill('warn', 'Fails often') : D.pill('ok', 'Running well'))),
+      healthSub: h.fresh ? 'It was installed a moment ago, so there is nothing to show yet.' : (on ? 'How ' + p.name + ' did in ' + X.name + '.' : 'It is off in ' + X.name + ', so nothing ran here.'), hasRuns: h.runs > 0,
+      runBars: days.map(function (d, i) { var n = Math.round(h.runs * d / daySum); return { h: Math.max(4, Math.round(d / dayMax * 100)) + '%', bg: i === days.length - 1 ? p.ink : '#d9d6ce', tip: D.day((days.length - 1 - i) * 1440) + ': ' + D.many(n, 'run') }; }), barFrom: D.day((days.length - 1) * 1440),
+      healthRows: [['Runs', h.fresh ? 'none yet' : D.n(h.runs)], ['Failed', D.n(h.errs) + (h.runs ? ' · ' + h.rate.toFixed(2) + '%' : '')], ['Average time of a run', !h.ms ? 'none, nothing ran' : (h.ms >= 1000 ? (h.ms / 1000).toFixed(1) + ' s' : h.ms + ' ms')], ['Added to the checkout', h.co ? h.co + ' ms' : 'nothing'], ['When it fails', 'It is skipped for that order']].map(function (x) { return { k: x[0], v: x[1], fg: '#17161a', ff: 'inherit' }; }),
+      verPill: !here ? D.pill('mute', 'Newest ' + p.ver) : (p.upd ? D.pill('warn', p.next + ' is out') : D.pill('ok', 'Up to date')),
+      hasNews: here && p.upd, newsT: 'New in ' + p.next, newsN: p.news || 'Fixes and small changes.',
+      verRows: [[here ? 'Installed' : 'Newest version', p.ver, 'mono'], ['Package', cloud ? D.PLUG_PKG[p.id] : hexLine, 'mono'], ['Comes from', cloud ? 'The library of Mishka Cloud' : 'Hex, the package index'], ['Looked for updates', 'Today, 06:00'], ['Needs', 'Mishka Commerce ' + D.VERSIONS[1][1] + ' or newer']].map(function (x) { return { k: x[0], v: x[1], fg: '#17161a', ff: x[2] === 'mono' ? "'JetBrains Mono', monospace" : 'inherit' }; }),
+      dangerSub: !master ? 'Only the owner of this install can turn a plugin off everywhere or remove it. You turn it off for ' + X.name + ' with the switch at the top.' : (p.needed ? 'Commerce does not run without ' + p.name + ', so it stays.' : (held.length ? 'Not possible right now: work that needs it is under way in ' + D.many(held.length, 'store') + '.' : 'For the whole install, not for one store.')),
+      allOff: !master ? H.say(D.PLUG_MASTER, { tone: 'info' }) : (p.needed ? H.say('Commerce cannot take money without ' + p.name + ', so it stays on in every store.', { tone: 'info' }) : held.length ? function () { D.plugRefuseAll(H, p, 'turned off in every store'); } : (!p.stores.length ? H.say(p.name + ' is off in every store already.', { tone: 'info' }) : H.ask({ title: 'Turn ' + p.name + ' off in every store?', text: 'It is on in ' + D.many(p.stores.length, 'store') + ' now. What it adds leaves the boards and the shop of each one. It stays installed and every store keeps its settings.', ok: 'Turn it off', tone: 'danger',
+        then: function () { var q = {}; D.STORES.forEach(function (x) { q[x.id + ':' + p.id] = false; }); H.act({ plug: q }, p.name + ' is off in every store.', { tone: 'warn' }); } }))),
+      removeN: p.needed ? 'Not possible: Commerce needs it.' : (master ? 'Its slots are emptied in every store. Orders stay as they are.' : 'Only the owner of this install can remove a plugin.'), removeLock: !master || !!p.needed, removeOp: !master || p.needed ? '0.6' : '1',
+      remove: !master ? H.say(D.PLUG_MASTER, { tone: 'info' }) : (p.needed ? H.say('Commerce cannot take money without ' + p.name + ', so it cannot be removed.', { tone: 'info' }) : held.length ? function () { D.plugRefuseAll(H, p, 'removed'); } : H.ask({ title: 'Remove ' + p.name + '?', text: 'It leaves every store: its slots are emptied and its events are no longer heard. The settings of each store are kept for 30 days, in case you install it again. Orders, buyers and money are not touched. Write the name of the plugin to go on.', ok: 'Remove the plugin', tone: 'danger', reason: { must: p.name, label: 'Name of the plugin', ph: p.name },
+        then: function () { H.act({ plugGone: (H.now().plugGone || []).concat([p.id]) }, p.name + ' is removed from the install.', { tone: 'warn' }); } }))
+    };

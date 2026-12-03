@@ -1,0 +1,196 @@
+@@meta
+title=Order flow: the steps an order goes through in a store, who does each one and what it starts
+height=1760
+tab=flow
+@@head
+[Commerce](Main) · [Extend](Modules) · Order flow | Order flow | {{headSub}}
+@@actions
+<io1/><button type="button" class="mk-btn" onClick="{{addStep}}" style="$btn"><ic n="plus" s="14"/>Add a step</button>
+@@main
+<storepick/>
+<sc-if value="{{autoOff}}" hint-placeholder-val="{{false}}"><div style="border-radius: 14px; border: 1px solid #f1dfae; background: #fdf3dc; color: #8a5a00; padding: 12px 14px; display: flex; align-items: center; gap: 12px"><span style="width: 32px; height: 32px; $tile; background: #ffffff; color: #8a5a00"><ic n="flow" s="16"/></span><span style="flex: 1 1 auto; min-width: 0"><span style="display: block; font-size: 13px; font-weight: 700">Mishka Automation is off in {{storeName}}</span><span style="display: block; font-size: 12px; font-weight: 500; opacity: 0.9">The steps still work, and no workflow starts at them until the plugin is on again.</span></span><a class="mk-b2" href="Module.dc.html" onClick="{{autoGo}}" style="$btn2; height: 32px; background: #ffffff">Open the plugin</a></div></sc-if>
+<stats x="stats"/>
+
+<section style="$card; padding: 20px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px"><div><h2 style="$h2">The steps of an order in {{storeName}}</h2><div style="margin-top: 3px; $sub">From the left to the right. Press a step to change it. The number under it is the orders that reached the step and wait for the next one.</div></div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px"><sc-for list="{{legend}}" as="l" hint-placeholder-count="3"><span title="{{l.tip}}" style="$pill; background: {{l.bg}}; color: {{l.fg}}">{{l.t}}</span></sc-for></div></div>
+<div style="margin-top: 14px"><div style="display: flex; flex-wrap: wrap; align-items: stretch; row-gap: 10px">
+<sc-for list="{{steps}}" as="s" hint-placeholder-count="6"><div style="flex: 1 1 {{trackMin}}; max-width: {{trackMax}}; min-width: 0; display: flex; align-items: stretch">
+<div style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; border-radius: 14px; border: 1.5px solid {{s.bd}}; background: {{s.bg}}; box-shadow: {{s.sh}}; transition: border-color .15s, background .15s">
+<button type="button" onClick="{{s.pick}}" aria-pressed="{{s.on}}" title="{{s.tip}}" style="display: block; width: 100%; box-sizing: border-box; border: none; border-radius: 13px 13px 0 0; background: transparent; padding: 12px 12px 8px; text-align: left; font-family: inherit; cursor: pointer; color: inherit">
+<span style="display: flex; align-items: center; gap: 8px"><span style="width: 22px; height: 22px; flex: none; border-radius: 50%; background: {{s.noBg}}; color: {{s.noFg}}; font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center">{{s.no}}</span><span style="width: 28px; height: 28px; $tile; border-radius: 9px; background: {{s.tile}}; color: {{s.ink}}"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round"><path d="{{s.icon}}"></path></svg></span></span>
+<span style="display: block; margin-top: 9px; font-size: 14px; font-weight: 700; color: #17161a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{s.k}}</span>
+<span style="display: block; $sub; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{s.who}}</span>
+<span style="display: block; margin-top: 2px; font-size: 11px; font-weight: 600; color: #8a877f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{s.target}}</span>
+</button>
+<div style="margin-top: auto; padding: 0 12px 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 7px; min-width: 0">
+<a href="{{s.href}}" onClick="{{s.go}}" title="{{s.goTip}}" style="display: block; max-width: 100%; font-size: 12px; font-weight: 800; color: {{s.nFg}}; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{s.nT}}</a>
+<sc-if value="{{s.isCore}}" hint-placeholder-val="{{true}}"><span title="A step of the core: every order goes through it" style="$chip; padding: 2px 7px; font-size: 10px">Core</span></sc-if>
+<sc-if value="{{s.isPlug}}" hint-placeholder-val="{{false}}"><a href="Module.dc.html" onClick="{{s.plugGo}}" title="{{s.plugTip}}" style="display: inline-flex; align-items: center; gap: 5px; max-width: 100%; box-sizing: border-box; border-radius: 7px; padding: 2px 7px; border: 1px solid #e4e2f7; background: #f8f7fe; color: #4f4bcc; font-size: 10px; font-weight: 700; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><ic n="puzzle" s="11" w="1.9"/>{{s.plug}}</a></sc-if>
+<sc-if value="{{s.isOwn}}" hint-placeholder-val="{{false}}"><span title="A step this store added" style="$chip; padding: 2px 7px; font-size: 10px; border-color: #cfe9dc; background: #e9f6ef; color: #177a53">This store</span></sc-if>
+<span style="display: flex; align-items: center; gap: 5px; max-width: 100%; font-size: 11px; font-weight: 600; color: {{s.autoFg}}; white-space: nowrap; overflow: hidden"><ic n="flow" s="12"/>{{s.autoT}}</span>
+</div>
+</div>
+<sc-if value="{{s.hasNext}}" hint-placeholder-val="{{true}}"><span style="flex: none; width: 20px; display: flex; align-items: center; justify-content: center; color: #b9b6ae"><ic n="chevr" s="14" w="2"/></span></sc-if>
+</div></sc-for>
+</div></div>
+<div style="margin-top: 12px"><slot0 n="commerce:order:steps" what="a step of its own, before or after any other, such as a quality check, a hand-over to a driver or a post to an ERP"/></div>
+</section>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; align-items: start">
+<div style="display: flex; flex-direction: column; gap: 16px; min-width: 0">
+<section style="$card; padding: 20px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px">
+<div style="display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 240px"><span style="width: 42px; height: 42px; $tile; border-radius: 12px; background: {{selTile}}; color: {{selInk}}"><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round"><path d="{{selIcon}}"></path></svg></span><div style="min-width: 0"><div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px"><h2 style="$h2">{{selName}}</h2><span style="$pill; background: {{selKindBg}}; color: {{selKindFg}}">{{selKind}}</span></div><div style="margin-top: 3px; $sub">{{selSub}}</div></div></div>
+<div style="display: flex; align-items: center; gap: 6px"><button type="button" class="mk-b2" onClick="{{selEdit}}" style="$btn2; height: 30px; font-size: 11.5px"><ic n="edit" s="12"/>Change</button><button type="button" class="mk-b2" onClick="{{moveL}}" title="{{moveLTip}}" aria-label="{{moveLTip}}" style="$ibtn; opacity: {{moveOp}}"><ic n="chevl" s="14" w="2"/></button><button type="button" class="mk-b2" onClick="{{moveR}}" title="{{moveRTip}}" aria-label="{{moveRTip}}" style="$ibtn; opacity: {{moveOp}}"><ic n="chevr" s="14" w="2"/></button><button type="button" class="mk-b2" onClick="{{selDel}}" title="{{delTip}}" aria-label="{{delTip}}" style="$ibtn; opacity: {{moveOp}}; color: #a23a52"><ic n="trash" s="13"/></button></div>
+</div>
+<sc-if value="{{selRenamed}}" hint-placeholder-val="{{false}}"><div style="$soft; margin-top: 12px; padding: 9px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px"><span style="flex: 1 1 220px; font-size: 12px; font-weight: 600; color: #5c5a54">{{renamedT}}</span><button type="button" class="mk-b2" onClick="{{nameBack}}" style="$btn2; height: 28px; background: #ffffff; font-size: 11.5px">Use the first name</button></div></sc-if>
+<sc-if value="{{selFixed}}" hint-placeholder-val="{{true}}"><div style="$soft; margin-top: 12px; padding: 9px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px"><span style="color: #8a877f; display: flex"><ic n="lock" s="14"/></span><span style="flex: 1 1 220px; font-size: 12px; font-weight: 600; color: #5c5a54">{{fixedT}}</span><sc-if value="{{selIsPlug}}" hint-placeholder-val="{{false}}"><a href="Module.dc.html" onClick="{{selPlugGo}}" style="$more">Open {{selPlug}}</a></sc-if></div></sc-if>
+<div style="margin-top: 14px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px"><sc-for list="{{selTiles}}" as="x" hint-placeholder-count="4"><div style="$soft; padding: 10px 12px; min-width: 0"><div style="$lbl">{{x.k}}</div><div style="margin-top: 4px; font-size: 13.5px; font-weight: 700; color: {{x.fg}}; overflow-wrap: anywhere">{{x.v}}</div><div style="margin-top: 1px; $sub; font-size: 11px">{{x.n}}</div></div></sc-for></div>
+
+<div style="margin-top: 18px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px"><div style="display: flex; align-items: center; gap: 8px"><span style="$cap">Workflows that start here</span><a href="Module.dc.html" onClick="{{autoGo}}" title="The workflows are made in the plugin Mishka Automation" style="display: inline-flex; align-items: center; gap: 5px; border-radius: 7px; padding: 2px 7px; border: 1px solid #e4e2f7; background: #f8f7fe; color: #4f4bcc; font-size: 10px; font-weight: 700; text-decoration: none; white-space: nowrap"><ic n="puzzle" s="11" w="1.9"/>Mishka Automation</a></div><button type="button" class="mk-b2" onClick="{{addFlow}}" style="$btn2; height: 30px; font-size: 11.5px"><ic n="plus" s="12"/>Add a workflow</button></div>
+<div style="margin-top: 12px"><togs x="autos"/></div>
+<sc-if value="{{hasMade}}" hint-placeholder-val="{{false}}"><div style="margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px"><span style="$lbl">Added here</span><sc-for list="{{madeWfs}}" as="w" hint-placeholder-count="1"><button type="button" class="mk-b2" onClick="{{w.rm}}" title="Take this workflow off the step" style="$chip; cursor: pointer; font-family: inherit">{{w.t}}<ic n="x" s="11" w="2.2"/></button></sc-for></div></sc-if>
+<sc-if value="{{noAutos}}" hint-placeholder-val="{{false}}"><div style="$soft; padding: 12px 14px; $sub">No workflow starts at this step yet. Any workflow can: the step is a trigger in Mishka Automation.</div></sc-if>
+<div style="margin-top: 16px; padding-top: 14px; border-top: 1px solid #f0efea"><togs x="seenTogs"/></div>
+</section>
+
+<section style="$card; padding: 20px">
+<h2 style="$h2">Where the steps show</h2><div style="margin-top: 3px; $sub">{{showsSub}}</div>
+<div style="margin-top: 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px"><sc-for list="{{shows}}" as="x" hint-placeholder-count="3"><a class="mk-card" href="{{x.href}}" onClick="{{x.go}}" style="display: flex; flex-direction: column; gap: 10px; $soft; padding: 14px; text-decoration: none; color: inherit; background: #ffffff">
+<span style="display: flex; align-items: center; gap: 10px"><span style="width: 32px; height: 32px; $tile; background: #f2f1ec; color: #3a382f"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round"><path d="{{x.icon}}"></path></svg></span><span style="flex: 1 1 auto; min-width: 0; font-size: 13px; font-weight: 700; color: #17161a">{{x.t}}</span><span style="color: #a8a5a0; display: flex"><ic n="chevr" s="14" w="2"/></span></span>
+<span style="display: block; $sub; font-size: 11.5px">{{x.n}}</span>
+<span style="display: flex; flex-direction: {{x.dir}}; flex-wrap: wrap; gap: {{x.gap}}; padding: 10px 12px; border-radius: 10px; background: #faf9f6; border: 1px solid #f0efea"><sc-for list="{{x.mini}}" as="m" hint-placeholder-count="4"><span style="display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; color: {{m.fg}}"><span style="width: 8px; height: 8px; flex: none; border-radius: 50%; background: {{m.dot}}"></span>{{m.t}}</span></sc-for></span>
+<span style="$more">{{x.btn}}</span>
+</a></sc-for></div>
+</section>
+</div>
+
+<section style="$card; padding: 20px">
+<h2 style="$h2">How the flow does</h2><div style="margin-top: 3px; $sub">The last 30 days: the time an order really took to reach each step, against its target.</div>
+<div style="margin-top: 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px"><sc-for list="{{doTiles}}" as="x" hint-placeholder-count="2"><div style="$soft; padding: 10px 12px; min-width: 0"><div style="$lbl">{{x.k}}</div><div style="margin-top: 3px; $num; font-size: 18px; color: {{x.fg}}">{{x.v}}</div><div style="$sub; font-size: 11px">{{x.n}}</div></div></sc-for></div>
+<div style="margin-top: 10px; display: flex; flex-direction: column"><sc-for list="{{times}}" as="t" hint-placeholder-count="6"><div style="display: grid; grid-template-columns: 88px minmax(0, 1fr) 92px; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid #f0efea"><span style="font-size: 12.5px; font-weight: 700; color: #17161a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.k}}</span><span title="{{t.tip}}" style="position: relative; height: 10px; border-radius: 5px; background: #f2f1ec"><span style="position: absolute; left: 0; top: 0; bottom: 0; width: {{t.w}}; border-radius: 5px; background: {{t.bg}}; transition: width .4s"></span><span style="position: absolute; top: -3px; bottom: -3px; left: {{t.mark}}; width: 2px; border-radius: 1px; background: #17161a; opacity: {{t.markOp}}"></span></span><span style="text-align: right"><span style="display: block; font-size: 12.5px; font-weight: 700; color: {{t.fg}}">{{t.real}}</span><span style="display: block; $sub; font-size: 10.5px">{{t.hrs}}</span></span></div></sc-for></div>
+<div style="margin-top: 8px; display: flex; align-items: center; gap: 14px; $sub; font-size: 11px"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 14px; height: 6px; border-radius: 3px; background: #2fa672"></span>real time</span><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 2px; height: 12px; border-radius: 1px; background: #17161a"></span>target</span></div>
+<div style="$soft; margin-top: 12px; padding: 10px 13px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px"><span style="width: 28px; height: 28px; $tile; border-radius: 9px; background: {{tipTile}}; color: {{tipInk}}"><ic n="spark" s="14"/></span><span style="flex: 1 1 180px; min-width: 0; font-size: 12.5px; font-weight: 600; color: #3a382f">{{timesTip}}</span><sc-if value="{{hasSlow}}" hint-placeholder-val="{{true}}"><button type="button" class="mk-b2" onClick="{{slowOpen}}" style="$btn2; height: 30px; background: #ffffff; font-size: 11.5px">{{slowBtn}}</button></sc-if></div>
+</section>
+</div>
+@@js
+    var sim = H.sim; var S = H.S; var P = H.P; var X = D.setStore(H); var s = X.s; var sid = X.sid;
+    var orders = sim.all ? sim.orders.filter(function (o) { return o.store === sid; }) : sim.orders;
+    var steps = D.flowNow(S, sid, orders); var sum = D.flowSum(S, sid); var tm = D.flowTimes(steps, sid);
+    var ids = steps.map(function (x) { return x.id; }); var first = steps[0]; var last = steps[steps.length - 1];
+    var open = steps.filter(function (x) { return x.id !== 'delivered'; }); var busiest = open.slice().sort(function (a, b) { return b.n - a.n; })[0] || first;
+    var selId = H.pick('fstep', 'step', busiest.id); var sel = steps.filter(function (x) { return x.id === selId; })[0] || busiest; var at = ids.indexOf(sel.id); var key = sid + ':' + sel.id;
+    var autoOn = D.plugOn(S, sid, 'automation'); var low = function (t) { t = String(t); return t.charAt(0).toLowerCase() + t.slice(1); }; var theWho = function (t) { var l = low(t); return /^nobody/.test(l) ? 'the team' : (/^the /.test(l) ? l : 'the ' + l); };
+    var KIND = function (x) { return x.own ? ['Step of this store', '#e9f6ef', '#177a53'] : (x.plug ? ['Step of a plugin', '#f2f1fc', '#4f4bcc'] : ['Step of the core', '#f2f1ec', '#5c5a54']); };
+    var plugOf = function (x) { return D.PLUGS.filter(function (q) { return q.name === x.plug; })[0] || { id: String(x.plug).toLowerCase(), name: x.plug }; };
+    var tog = function (t, n, on, flip) { return { t: t, n: n, on: on ? 'true' : 'false', track: on ? '#5b57d6' : '#d9d6ce', knob: on ? '18px' : '2px', flip: flip }; };
+    // One entry of a map in the shared store, written whole so an entry can also be taken out again. Undo gives back what was there.
+    var setKey = function (name, k, val, text, tone) { var m = Object.assign({}, H.now()[name] || {}); if (val === undefined) { delete m[k]; } else { m[k] = val; } var p = {}; p[name] = m; H.act(p, text, { tone: tone || 'ok', whole: true }); };
+    // The steps a store added are kept in the order they stand in, each one after the step before it, so the flow reads the same after any move.
+    var saveOrder = function (list, text, tone, extra) { var mine = {}; ((H.now().flowAdd || {})[sid] || []).concat(extra || []).forEach(function (a) { mine[a.id] = a; });
+      var out = []; list.forEach(function (id, i) { if (mine[id]) { out.push(Object.assign({}, mine[id], { after: i ? list[i - 1] : '' })); } });
+      var all = Object.assign({}, H.now().flowAdd || {}); all[sid] = out; H.act({ flowAdd: all }, text, { tone: tone || 'ok', whole: true }); };
+    var waitT = function (x, long) { return x.id === 'delivered' ? (x.n ? D.many(x.n, 'order') + ' arrived' : 'No order arrived yet') : (x.n ? D.many(x.n, 'order') + (x.n === 1 ? ' waits' : ' wait') + (x.id === 'placed' && long ? ' for the money' : '') : 'No order waits'); };
+    var LANE = { pick: 'To pick', pack: 'To pack', packed: 'Waits for the courier', way: 'On its way', done: 'Delivered' }; // the lanes of Fulfilment, each one after its step
+    var goOf = function (x) { return x.lane ? ['Fulfilment', H.go({}, { tab: x.lane })] : ['Orders', H.go({}, x.id === 'placed' ? { tab: 'pending' } : {})]; };
+    var targetT = function (h) { return h ? 'within ' + D.hrsText(h) : 'no target'; }; // 0 hours is no target, in the card, the detail and the chart alike
+    var nameTaken = function (v, but) { var n = String(v).trim().toLowerCase(); return steps.some(function (x) { return x.id !== but && x.k.toLowerCase() === n; }); };
+    var nextOwn = (function () { var mx = 0; var seen = function (k) { var m = /own(\d+)/.exec(k); if (m) { mx = Math.max(mx, Number(m[1])); } };
+      ((S.flowAdd || {})[sid] || []).forEach(function (a) { seen(a.id); }); ['flowName', 'flowWho', 'flowHrs', 'flowOff'].forEach(function (n) { Object.keys(S[n] || {}).forEach(function (k) { if (k.indexOf(sid + ':') === 0) { seen(k); } }); }); Object.keys((S.cfg || {})[sid] || {}).forEach(seen); return mx + 1; })();
+    H.forms.addStep = { title: 'Add a step', sub: 'A step of ' + X.name + ' only. An order waits at it until someone marks it done, or a workflow does.', icon: 'flag', w: 560, submit: 'Add the step',
+      fields: [{ k: 'name', label: 'Name', req: true, len: 24, span: 2, ph: 'Such as Quality check', check: function (v) { return nameTaken(v) ? 'A step already has this name.' : ''; } },
+        { k: 'after', label: 'It comes after', kind: 'select', req: true, opts: steps.map(function (x) { return [x.id, x.no + '. ' + x.k]; }) }, { k: 'who', label: 'Who does it', kind: 'select', req: true, opts: D.FLOW_TEAMS },
+        { k: 'hrs', label: 'Target', kind: 'num', req: true, min: 0, max: 720, step: 1, unit: 'hours', span: 2, help: 'How long an order may wait before this step is done. 0 means no target.' },
+        { k: 'info', kind: 'info', span: 2, label: 'The step shows at once on the board of an order and in the row of steps on Fulfilment, where its orders wait. The buyer does not see it on the tracking page until you switch that on.' }],
+      done: function (f) { var id = 'own' + nextOwn; var nm = String(f.name).trim(); var i = ids.indexOf(f.after); var list = ids.slice(); list.splice(i < 0 ? list.length : i + 1, 0, id); H.set({ fstep: id });
+        saveOrder(list, nm + ' is a step of ' + X.name + ' now, after ' + (steps[i] || last).k + '.', 'ok', [{ id: id, k: nm, who: f.who, hrs: Math.round(Number(f.hrs)) }]); } };
+    H.forms.stepEdit = { title: 'Change the step ' + sel.k, sub: sel.own ? 'A step ' + X.name + ' added.' : (sel.plug ? 'A step of the plugin ' + sel.plug + '. The name, the team and the target are yours to set.' : 'A step of the core. The name, the team and the target are yours to set.'), icon: 'edit', w: 520, submit: 'Save',
+      fields: [{ k: 'name', label: 'Name', req: true, len: 24, span: 2, help: sel.renamed || !sel.own ? 'It first was "' + sel.k0 + '". The team sees the name on the order and in Fulfilment, the buyer on the tracking page.' : 'The team sees the name on the order and in Fulfilment, the buyer on the tracking page.', check: function (v) { return nameTaken(v, sel.id) ? 'Another step already has this name.' : ''; } },
+        { k: 'who', label: 'Who does it', kind: 'select', req: true, opts: D.FLOW_TEAMS.indexOf(sel.who) < 0 ? [sel.who].concat(D.FLOW_TEAMS) : D.FLOW_TEAMS },
+        { k: 'hrs', label: 'Target', kind: 'num', req: true, min: 0, max: 720, step: 1, unit: 'hours', help: 'How long an order may wait before it reaches this step. 0 means no target.' }],
+      done: function (f) { var now = H.now(); var p = {}; var said = []; var nm = String(f.name).trim(); var h = Math.round(Number(f.hrs));
+        var map = function (name, val, same) { var m = Object.assign({}, now[name] || {}); if (same) { delete m[key]; } else { m[key] = val; } p[name] = m; };
+        if (nm !== sel.k) { map('flowName', nm, nm === sel.k0); said.push('is called ' + nm); }
+        if (f.who !== sel.who) { map('flowWho', f.who, false); said.push('is done by ' + low(f.who)); }
+        if (h !== sel.hrs) { map('flowHrs', h, false); said.push(h ? 'has a target of ' + D.many(h, 'hour') : 'has no target'); }
+        if (!said.length) { H.toast('Nothing changed in ' + sel.k + '.', { tone: 'info' }); return; }
+        H.act(p, sel.k + ' ' + said.join(' and ') + ' now.', { tone: 'ok', whole: true }); } };
+    var fixedT = sel.plug ? sel.k + ' comes from the plugin ' + sel.plug + '. It keeps the place the plugin gave it, and it leaves with the plugin when that is switched off for this store.' : sel.k + ' is a step of the core. Every order goes through it, so it keeps its place and cannot be deleted. You can rename it.';
+    var plugGo = function (x) { return H.go({ plug: plugOf(x).id }); };
+    var fixedSay = function () { H.toast(fixedT, sel.plug ? { tone: 'info', href: 'Module.dc.html', linkText: 'Open the plugin', go: plugGo(sel) } : { tone: 'info' }); };
+    var move = function (d) { return function () { if (!sel.own) { fixedSay(); return; } var j = at + d;
+      if (j < 1) { H.toast(sel.k + ' is already right after ' + first.k + '. An order always starts with ' + first.k + ', so nothing goes before it.', { tone: 'info' }); return; }
+      if (j >= steps.length) { H.toast(sel.k + ' is already the last step.', { tone: 'info' }); return; }
+      var other = steps[j]; var list = ids.slice(); list.splice(at, 1); list.splice(j, 0, sel.id); saveOrder(list, sel.k + ' now comes ' + (d < 0 ? 'before ' : 'after ') + other.k + '.'); }; };
+    var prev = steps[at - 1] || first; var next = steps[at + 1]; var seen = D.flowSeen(S, sid, sel); var real = tm.rows[at]; var kind = KIND(sel); var g0 = goOf(sel);
+    var seenN = steps.filter(function (x) { return D.flowSeen(S, sid, x); }).length; var lanes = steps.filter(function (x) { return x.lane && x.lane !== 'done'; });
+    var facts = { flowSteps: sum.steps };
+    if (!sim.all) { steps.forEach(function (x) { var k = { pick: 'lanePick', pack: 'lanePack', packed: 'lanePacked', way: 'laneWay' }[x.lane]; if (k) { facts[k] = x.n; } }); }
+    var mid = steps.filter(function (x) { return x.id !== 'placed' && x.id !== 'delivered'; }); var waiting = mid.reduce(function (a, x) { return a + x.n; }, 0); var most = mid.slice().sort(function (a, b) { return b.n - a.n; })[0]; var nOwn = steps.filter(function (x) { return x.own; }).length; var nPlug = steps.filter(function (x) { return x.plug; }).length; var autosAll = steps.reduce(function (a, x) { return a + x.auto.filter(function (y) { return !y.built; }).length; }, 0);
+    var untimed = tm.rows.filter(function (r) { return r.real === null; }).length;
+    // A workflow added to the step here: a ready one or one with its own name. It is a workflow of Mishka Automation with this step as its trigger.
+    var wfNext = 1 + ((S.flowWf || {})[sid] || []).reduce(function (mx, w) { return Math.max(mx, Number(String(w.id).slice(1)) || 0); }, 0);
+    H.forms.addWf = { title: 'Add a workflow to ' + sel.k, sub: 'It starts each time an order of ' + X.name + ' reaches ' + sel.k + '. More steps, waits and branches are added in Mishka Automation.', icon: 'flow', w: 520, submit: 'Add the workflow',
+      fields: [{ k: 'pick', label: 'What it does', kind: 'select', req: true, span: 2, opts: D.FLOW_WF.map(function (x) { return [x, x]; }).concat([['own', 'Something else, with a name of its own']]) },
+        { k: 'name', label: 'Name', req: true, len: 60, span: 2, ph: 'Such as Text the driver', when: { k: 'pick', is: 'own' }, check: function (v) { return sel.auto.some(function (a) { return a.t.toLowerCase() === String(v).trim().toLowerCase(); }) ? 'This step already starts a workflow with this name.' : ''; } },
+        { k: 'info', kind: 'info', span: 2, label: autoOn ? 'It is on at once, with a switch of its own.' : 'Mishka Automation is off in ' + X.name + ': it waits until the plugin is on.' }],
+      done: function (f) { var nm = f.pick === 'own' ? String(f.name).trim() : f.pick; if (sel.auto.some(function (a) { return a.t === nm; })) { H.toast(sel.k + ' already starts "' + nm + '".', { tone: 'info' }); return; }
+        var all = Object.assign({}, H.now().flowWf || {}); all[sid] = (all[sid] || []).concat([{ id: 'w' + wfNext, step: sel.id, t: nm }]); H.act({ flowWf: all }, '"' + nm + '" starts at ' + sel.k + ' now.', { tone: 'ok', whole: true }); } };
+    var rmWf = function (a) { var all = Object.assign({}, H.now().flowWf || {}); all[sid] = (all[sid] || []).filter(function (w) { return w.id !== a.i; }); H.act({ flowWf: all }, '"' + a.t + '" is taken off ' + sel.k + '.', { tone: 'warn', whole: true }); };
+    return {
+      facts: facts,
+      sp: X, storeName: X.name, io: D.io(H, { what: 'the steps', file: 'order-flow-' + sid, one: 'order flow', cols: ['Place', 'Step', 'First name', 'Kind', 'Who does it', 'Target in hours', 'Workflows', 'Shown to the buyer'] }),
+      headSub: 'An order of ' + X.name + ' goes through ' + D.many(steps.length, 'step') + '. Rename them, add your own, and pick the workflows each one starts. A plugin adds steps too, and every store keeps its own flow.',
+      addStep: H.form('addStep', { name: '', after: sel.id === last.id ? (steps[steps.length - 2] || last).id : sel.id, who: 'Packing team', hrs: 4 }),
+      autoOff: !autoOn, autoGo: H.go({ plug: 'automation' }),
+      stats: [
+        { k: 'Steps', v: String(steps.length), n: (steps.length - nOwn - nPlug) + ' of the core, ' + nPlug + ' of a plugin, ' + nOwn + ' of the store', icon: P.route, tile: '#f2f1fc', ink: '#4f4bcc', even: true, odd: false },
+        { k: 'Workflows that start', v: String(autoOn ? sum.autos : 0), n: autoOn ? (autosAll - sum.autos ? (autosAll - sum.autos) + ' switched off' : 'all of them are on') : 'Mishka Automation is off', icon: P.flow, tile: '#eef1fb', ink: '#3d55b8', even: true, odd: false },
+        Object.assign({ k: 'Paid, not delivered yet', v: String(waiting), n: most && most.n ? most.n + ' of them after ' + most.k + ', the most' : 'nothing waits now', icon: P.box, tile: '#fdf3dc', ink: '#8a5a00' }, H.flip(waiting)),
+        { k: first.k + ' to ' + last.k, v: D.hrsText(tm.total), n: (tm.target ? 'the target is ' + D.hrsText(tm.target) : 'no target') + (untimed ? ', ' + D.many(untimed, 'step') + ' not timed yet' : ''), icon: P.clock, tile: '#edf7f1', ink: '#177a53', even: true, odd: false }
+      ],
+      legend: [['Core', '#f2f1ec', '#5c5a54', 'Comes with Commerce. Every order goes through it.'], ['Plugin', '#f2f1fc', '#4f4bcc', 'Added by a plugin. It leaves with the plugin.'], ['This store', '#e9f6ef', '#177a53', 'Added on this board. It can be moved and deleted.']].map(function (l) { return { t: l[0], bg: l[1], fg: l[2], tip: l[3] }; }),
+      trackMin: '170px', trackMax: steps.length > 6 ? '25%' : '100%',
+      steps: steps.map(function (x, i) { var on = x.id === sel.id; var k = KIND(x); var g = goOf(x); var pl = x.plug ? plugOf(x) : null;
+        return { no: String(x.no), k: x.k, who: x.who, target: targetT(x.hrs), icon: P[x.icon] || P.flag, tile: k[1], ink: k[2], on: on ? 'true' : 'false', bd: on ? '#5b57d6' : '#ecebe6', bg: on ? '#faf9ff' : '#ffffff', sh: on ? '0 4px 14px rgba(79,75,204,0.12)' : 'none', noBg: on ? '#5b57d6' : '#f2f1ec', noFg: on ? '#ffffff' : '#5c5a54',
+          tip: x.k + ': ' + low(x.when), pick: function () { H.set({ fstep: x.id }); }, nT: waitT(x), nFg: x.n ? '#4f4bcc' : '#8a877f', href: g[0] + '.dc.html', go: g[1], goTip: 'Open them in ' + g[0],
+          isCore: x.core, isPlug: !!x.plug, isOwn: x.own, plug: x.plug, plugGo: pl ? H.go({ plug: pl.id }) : H.go({}), plugTip: x.plug ? 'Added by the plugin ' + x.plug + '. Open it.' : '',
+          autoT: (function () { var on = x.auto.filter(function (a) { return a.on; }).length; return x.auto.length ? (on === x.auto.length ? D.many(on, 'workflow') : on + ' of ' + D.many(x.auto.length, 'workflow')) : 'No workflow'; })(), autoFg: x.auto.some(function (a) { return a.on; }) ? '#5c5a54' : '#a8a5a0', hasNext: i < steps.length - 1 }; }),
+      selName: sel.no + '. ' + sel.k, selIcon: P[sel.icon] || P.flag, selTile: kind[1], selInk: kind[2], selKind: kind[0], selKindBg: kind[1], selKindFg: kind[2], selSub: 'Reached when: ' + low(sel.when) + '.',
+      selEdit: H.form('stepEdit', { name: sel.k, who: sel.who, hrs: sel.hrs }),
+      moveL: move(-1), moveR: move(1), moveOp: sel.own ? '1' : '0.5', moveLTip: sel.own ? 'Move ' + sel.k + ' one place earlier' : sel.k + ' keeps its place: why?', moveRTip: sel.own ? 'Move ' + sel.k + ' one place later' : sel.k + ' cannot move later: why?', delTip: sel.own ? 'Delete the step ' + sel.k : sel.k + ' cannot be deleted: why?',
+      selDel: !sel.own ? fixedSay : H.ask({ title: 'Delete the step ' + sel.k + '?', text: 'Orders then go from ' + prev.k + (next ? ' straight to ' + next.k : ' to the end') + '. ' + (sel.n ? D.many(sel.n, 'order') + ' at this step ' + (sel.n === 1 ? 'moves' : 'move') + ' on with it.' : 'No order waits at it now.') + ' The workflows that start here stay in Mishka Automation, without a trigger.', ok: 'Delete the step', tone: 'danger',
+        then: function () { saveOrder(ids.filter(function (id) { return id !== sel.id; }), sel.k + ' is deleted. Orders go from ' + prev.k + (next ? ' straight to ' + next.k : ' to the end') + '.', 'warn'); } }),
+      selRenamed: sel.renamed, renamedT: 'This step first was "' + sel.k0 + '". Emails and workflows that name the step follow the new name.', nameBack: function () { setKey('flowName', key, undefined, sel.k + ' is called ' + sel.k0 + ' again.'); },
+      selFixed: !sel.own, fixedT: fixedT, selIsPlug: !!sel.plug, selPlug: sel.plug, selPlugGo: sel.plug ? plugGo(sel) : H.go({}),
+      selTiles: [{ k: 'Who does it', v: sel.who, n: 'named on the order', fg: '#17161a' }, { k: 'Target', v: sel.hrs ? D.hrsText(sel.hrs) : 'No target', n: sel.hrs ? 'an order may wait' : 'it may take any time', fg: '#17161a' },
+        { k: 'Really takes', v: real.real === null ? 'Not known' : (real.real ? D.hrsText(real.real) : 'At once'), n: real.real === null ? 'no order went through yet' : (!sel.hrs ? 'no target to compare' : (real.over ? 'over the target' : 'inside the target')), fg: real.over ? '#8a5a00' : (real.real === null ? '#8a877f' : (sel.hrs ? '#177a53' : '#17161a')) },
+        { k: sel.id === 'delivered' ? 'Arrived' : (sel.id === 'placed' ? 'Wait for the money' : 'Wait here now'), v: sel.id === 'delivered' ? D.many(sel.n, 'order') : (sel.n ? D.many(sel.n, 'order') : 'Nobody'), n: 'seen in ' + g0[0] + (sel.id === 'placed' ? ', Awaiting payment' : (sel.lane && LANE[sel.lane] ? ', ' + LANE[sel.lane] : '')), fg: '#17161a' }],
+      addFlow: H.form('addWf', { pick: D.FLOW_WF[0], name: '' }),
+      autos: sel.auto.map(function (a) { var lock = a.built ? D.ruleLock({ shared: true }, sim.master) : '';
+        var n = a.built ? 'Built in: the same switch as on Rules and Fulfilment. Needs no Mishka Automation.' + (lock ? ' ' + lock : '')
+          : (!a.on ? 'Switched off. It does not start at this step.' : (!autoOn ? 'Waits: Mishka Automation is off in this store.' : 'Starts when: ' + low(sel.when) + '.')) + (a.made ? ' Added on this board.' : '');
+        var x = tog(a.t, n, a.on, a.built ? function () { if (lock) { H.toast('"' + a.t + '": ' + lock, { tone: 'info' }); return; } var q = {}; q[a.key] = {}; q[a.key][a.built] = !a.on; H.act(q, '"' + a.t + '" is ' + (a.on ? 'off' : 'on') + ' now, here, on Rules and on Fulfilment.', { tone: a.on ? 'warn' : 'ok' }); }
+          : function () { setKey('flowOff', key + ':' + a.i, a.on ? true : undefined, '"' + a.t + '" ' + (a.on ? 'no longer starts at ' : 'starts again at ') + sel.k + '.', a.on ? 'warn' : 'ok'); });
+        if (lock) { x.track = a.on ? '#b9b7e6' : '#e6e3dc'; } return x; }),
+      madeWfs: sel.auto.filter(function (a) { return a.made; }).map(function (a) { return { t: a.t, rm: function () { rmWf(a); } }; }), hasMade: sel.auto.some(function (a) { return a.made; }),
+      noAutos: !sel.auto.length,
+      seenTogs: [tog('The buyer sees this step', seen ? 'On the tracking page it reads "' + sel.k + '", with the time it was reached.' : 'Hidden on the tracking page. The buyer reads "' + prev.k + '" until the next step they can see.', seen,
+        function () { var p = {}; p['track:' + sel.id] = !seen; X.put(p, sel.k + (seen ? ' is hidden from the buyer on the tracking page.' : ' shows on the tracking page of the buyer.')); })],
+      doTiles: [{ k: first.k + ' to ' + last.k, v: D.hrsText(tm.total), n: 'target ' + D.hrsText(tm.target), fg: tm.total > tm.target ? '#8a5a00' : '#17161a' },
+        tm.slow ? { k: 'Slowest step', v: tm.slow.k, n: D.hrsText(tm.slow.real) + ' against ' + D.hrsText(tm.slow.hrs), fg: '#8a5a00' } : { k: 'Longest wait', v: tm.longest ? tm.longest.k : 'None yet', n: tm.longest ? D.hrsText(tm.longest.real) + ', inside its target' : 'no order went through', fg: '#17161a' }],
+      times: tm.rows.map(function (r) { var scale = Math.max(r.real || 0, r.hrs, 0.01) * 1.18; var none = r.real === null;
+        return { k: r.k, w: none ? '0%' : Math.max(r.real ? 2 : 0, Math.round(r.real / scale * 100)) + '%', bg: r.over ? '#e2a53a' : '#2fa672', mark: Math.round(r.hrs / scale * 100) + '%', markOp: r.hrs ? '0.85' : '0', real: none ? 'No order yet' : (r.real ? D.hrsText(r.real) : 'At once'), hrs: r.hrs ? 'target ' + D.hrsText(r.hrs) : 'no target',
+          fg: none ? '#8a877f' : (r.over ? '#8a5a00' : '#17161a'), tip: none ? r.k + ': no order went through it yet' : r.k + ': ' + (r.real ? D.hrsText(r.real) : 'at once') + (r.hrs ? ', target ' + D.hrsText(r.hrs) : '') }; }),
+      hasSlow: !!tm.slow && tm.slow.id !== sel.id, slowBtn: tm.slow ? 'Open ' + tm.slow.k : '', slowOpen: function () { if (tm.slow) { H.set({ fstep: tm.slow.id }); } }, tipTile: tm.slow ? '#fdf3dc' : '#edf7f1', tipInk: tm.slow ? '#8a5a00' : '#177a53',
+      timesTip: tm.slow ? tm.slow.k + ' takes ' + D.hrsText(tm.slow.real) + ' against a target of ' + D.hrsText(tm.slow.hrs) + '. Give the step more time, or let a workflow tell ' + theWho(steps.filter(function (x) { return x.id === tm.slow.id; })[0].who) + ' when an order waits too long.' : 'Every step is inside its target. ' + (tm.longest ? 'The longest wait is before ' + tm.longest.k + ': ' + D.hrsText(tm.longest.real) + '.' : ''),
+      showsSub: 'A change here shows on all three at once, with the names you gave the steps.',
+      shows: [
+        { t: 'An order', n: 'The steps run along the top of every order, with the workflows of each one.', icon: P.receipt, href: 'Order.dc.html', go: H.go(orders[0] ? { order: orders[0].id } : {}), btn: orders[0] ? 'Open ' + orders[0].no : 'Open an order', dir: 'row', gap: '6px 12px',
+          mini: steps.map(function (x) { return { t: x.k, dot: x.own ? '#2fa672' : (x.plug ? '#6d69e6' : '#a8a5a0'), fg: '#3a382f' }; }) },
+        { t: 'Fulfilment', n: 'Lanes where orders wait for the next step, and your steps.', icon: P.truck, href: 'Fulfilment.dc.html', go: H.go({}, {}), btn: 'Open Fulfilment', dir: 'row', gap: '6px 12px',
+          mini: steps.slice(1).filter(function (x) { return (x.lane && x.lane !== 'done') || x.own; }).map(function (x) { return { t: (x.own ? x.k : LANE[x.lane]) + ' · ' + x.n, dot: x.own ? '#2fa672' : (x.n ? '#e0a23a' : '#cfccc4'), fg: '#3a382f' }; }) },
+        { t: 'The tracking page', n: 'A page of the CMS, made of blocks in the page builder. The buyer sees ' + seenN + ' of ' + D.many(steps.length, 'step') + '.', icon: P.pin, href: 'Kit.dc.html', go: H.go({}, {}), btn: 'Open the shop pages', dir: 'row', gap: '6px 12px',
+          mini: steps.map(function (x) { var on = D.flowSeen(S, sid, x); return { t: x.k, dot: on ? '#2fa672' : '#e4e2dc', fg: on ? '#3a382f' : '#a8a5a0' }; }) }]
+    };

@@ -1,0 +1,86 @@
+@@meta
+title=Under Products: collections, kept by hand or filled by a rule
+height=1420
+tab=collections
+@@head
+[Commerce](Main) · [Products](Products) · Collections | Collections | {{headSub}}
+@@actions
+<io/><a class="mk-b2" href="Products.dc.html" onClick="{{noneGo}}" style="$btn2; height: 40px"><ic n="tag" s="14"/>{{noneText}}</a><button type="button" class="mk-btn" onClick="{{newCol}}" style="$btn"><ic n="plus" s="14" w="2.2"/>New collection</button>
+@@main
+<sc-if value="{{siteIsAll}}" hint-placeholder-val="{{false}}"><div style="$soft; padding: 10px 14px; display: flex; align-items: center; gap: 10px; background: #f2f1fc; border-color: #dcdaf7; color: #4f4bcc; font-size: 12.5px; font-weight: 700"><ic n="globe" s="15"/>All 3 stores. A collection belongs to one store; its name is on each card.</div></sc-if>
+<stats x="stats"/>
+<section style="$card; overflow: hidden">
+<div style="padding: 6px 20px 0"><utabs x="tabs"/></div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px 20px 14px"><search v="q" set="setQ" ph="Search a collection…" w="280"/><span style="flex: 1 1 auto"></span><span style="$sub">{{sumText}}</span></div>
+<div style="padding: 0 20px 18px; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px"><sc-for list="{{rows}}" as="c" hint-placeholder-count="6"><a class="mk-card" href="Collection.dc.html" onClick="{{c.go}}" style="$lnk; display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 14px; $soft; background: #ffffff; padding: 12px; opacity: {{c.op}}">
+<span style="display: grid; grid-template-columns: 1fr 1fr; gap: 4px; width: 104px; height: 104px"><sc-for list="{{c.tiles}}" as="t" hint-placeholder-count="4"><span style="border-radius: 9px; background: {{t.bg}}; color: {{t.fg}}; opacity: {{t.op}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round"><path d="{{t.icon}}"></path></svg></span></sc-for></span>
+<span style="min-width: 0; display: flex; flex-direction: column; gap: 4px"><span style="display: flex; align-items: baseline; gap: 8px; min-width: 0"><span style="font-family: 'Space Grotesk', sans-serif; font-size: 15px; font-weight: 600; color: #17161a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.name}}</span><sc-if value="{{c.hasLocal}}" hint-placeholder-val="{{false}}"><span dir="auto" style="$sub; font-size: 11.5px; white-space: nowrap">{{c.local}}</span></sc-if></span>
+<span style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px"><pill x="c.kindPill"/><span style="font-size: 12px; font-weight: 700; color: #17161a">{{c.nText}}</span></span>
+<span style="$sub; font-size: 11.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden">{{c.line}}</span>
+<span style="margin-top: auto; display: flex; flex-wrap: wrap; gap: 5px"><sc-for list="{{c.chips}}" as="h" hint-placeholder-count="2"><span style="$chip; font-size: 10.5px; padding: 2px 7px; background: {{h.bg}}; color: {{h.fg}}; border-color: {{h.bd}}">{{h.t}}</span></sc-for></span></span>
+</a></sc-for></div>
+<sc-if value="{{hasMore}}" hint-placeholder-val="{{false}}"><div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 20px; $sub; font-size: 11.5px"><span>{{moreText}}</span><button type="button" class="mk-b2" onClick="{{more}}" style="$btn2; height: 32px">Show more</button></div></sc-if>
+<empty x="none"/>
+</section>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: start">
+<section style="$card; padding: 20px">
+<h2 style="$h2">What a rule can look at</h2><div style="margin-top: 3px; $sub">An automatic collection checks every live product against its rules, each time something changes.</div>
+<div style="margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 8px"><sc-for list="{{fields}}" as="f" hint-placeholder-count="5"><button type="button" class="mk-b2" onClick="{{f.say}}" style="$chip; padding: 6px 10px; font-family: inherit; cursor: pointer"><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="{{f.icon}}"></path></svg>{{f.t}}</button></sc-for>
+<slot n="commerce:collections:rules" r="8"><sc-if value="{{ratingOn}}" hint-placeholder-val="{{true}}"><button type="button" class="mk-b2" onClick="{{ratingSay}}" title="Added by the plugin Product reviews" style="$chip; padding: 6px 10px; font-family: inherit; cursor: pointer; border-color: #e4e2f7; background: #f8f7fe; color: #4f4bcc"><ic n="puzzle" s="12" w="2"/>Rating</button></sc-if></slot></div>
+</section>
+<section style="$card; padding: 20px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px"><div><h2 style="$h2">In the menu of the site</h2><div style="margin-top: 3px; $sub">{{menuSub}}</div></div></div>
+<div style="margin-top: 10px; display: flex; flex-direction: column; gap: 5px"><sc-for list="{{menu}}" as="x" hint-placeholder-count="3"><div style="display: flex; align-items: center; gap: 10px; border-radius: 10px; background: #faf9f6; padding: 6px 8px 6px 12px"><span style="$mono; font-size: 10.5px; width: 14px">{{x.n}}</span><span style="flex: 1 1 auto; min-width: 0; font-size: 12.5px; font-weight: 700; color: #17161a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{x.name}}</span><span style="$sub; font-size: 11px">{{x.note}}</span><button type="button" class="mk-b2" onClick="{{x.up}}" aria-label="Move up in the menu" style="$ibtn; width: 26px; height: 26px; background: #ffffff; opacity: {{x.upOp}}"><span style="display: flex; transform: rotate(180deg)"><ic n="chevd" s="12" w="2.2"/></span></button><button type="button" class="mk-b2" onClick="{{x.down}}" aria-label="Move down in the menu" style="$ibtn; width: 26px; height: 26px; background: #ffffff; opacity: {{x.downOp}}"><ic n="chevd" s="12" w="2.2"/></button></div></sc-for></div>
+<sc-if value="{{noMenu}}" hint-placeholder-val="{{false}}"><div style="$soft; margin-top: 2px; padding: 12px 14px; $sub">{{noMenuText}}</div></sc-if>
+</section>
+</div>
+@@js
+    var sim = H.sim; var S = H.S; var P = H.P; var all = sim.all;
+    var cols = D.colsNow(sim, S); var q = H.val('cqsite', sim.site) === sim.site ? H.val('cq', '') : ''; var qq = q.trim().toLowerCase(); var tab = H.pick('ctab', 'tab', 'all');
+    var list = cols.map(function (c) { var r = D.colRow(c, sim, H); r.op = c.hidden ? '0.72' : '1';
+      r.chips = []; var chip = function (t, tone) { var c2 = D.TONE[tone]; r.chips.push({ t: t, bg: c2[0], fg: c2[1], bd: 'transparent' }); };
+      if (all) { r.chips.push({ t: r.store, bg: '#faf9f6', fg: '#3a382f', bd: '#ecebe6' }); } if (c.hidden) { chip('Hidden', 'mute'); } else { if (c.menu) { chip('In the menu', 'ok'); } if (c.home) { chip('On the home page', 'info'); } if (!c.menu && !c.home) { chip('By its address only', 'mute'); } }
+      var nDraft = c.prods.filter(function (p) { return p.status === 'draft'; }).length; var nArch = c.prods.filter(function (p) { return p.status === 'archived'; }).length; if (c.kind === 'manual' && nDraft) { chip(D.many(nDraft, 'draft'), 'warn'); } if (c.kind === 'manual' && nArch) { chip(nArch + ' archived', 'mute'); } if (!c.local) { chip('No ' + D.store(c.store).langs[1] + ' name', 'warn'); } if (c.plug) { var plugOff = c.plug === 'Product reviews' && !D.plugOn(S, c.store, 'reviews'); chip(plugOff ? c.plug + ' is off: nothing fits' : c.plug, plugOff ? 'warn' : 'info'); }
+      return r; });
+    var inTab = { all: function () { return true; }, manual: function (r) { return r.kind === 'manual'; }, rule: function (r) { return r.kind === 'rule'; }, hidden: function (r) { return r.hidden; } };
+    var rows = list.filter(function (r) { return (inTab[tab] || inTab.all)(r) && (!qq || r.text.indexOf(qq) >= 0); });
+    var inAny = {}; cols.forEach(function (c) { c.prods.forEach(function (p) { inAny[p.id] = true; }); }); var noCol = sim.prods.filter(function (p) { return p.status === 'live' && !inAny[p.id]; }).length;
+    var sid = all ? '' : sim.site; var st1 = sid ? D.store(sid) : null;
+    var prods = sid ? sim.per[sid].prods.filter(function (p) { return p.status !== 'archived'; }) : [];
+    var fv = (H.st.form && H.st.form.id === 'newCol' && H.st.fv) || {};
+    H.forms.newCol = { title: 'New collection', sub: st1 ? 'For ' + st1.name.replace(/\.$/, '') + '. A collection is a page of the site that lists some of the products.' : '', icon: 'folder', w: 660, submit: 'Create the collection',
+      fields: [{ k: 'name', label: 'Name', req: true, len: 40, ph: 'Such as New this winter', check: function (v) { return cols.some(function (c) { return c.store === sid && c.name.toLowerCase() === v.trim().toLowerCase(); }) ? 'A collection has this name already.' : ''; } },
+        { k: 'local', label: 'Name in ' + (st1 ? st1.langs[1] : 'the second language'), len: 40, ph: 'Empty shows the first name' },
+        { k: 'kind', label: 'How it is filled', kind: 'seg', val: 'manual', cols: 2, opts: [['manual', 'By hand', 'You pick the products and their order'], ['rule', 'By a rule', 'Every product that fits is in it']] },
+        { k: 'items', label: 'Products', kind: 'multi', opts: prods.map(function (p) { return [p.id, p.name]; }), when: { k: 'kind', is: 'manual' }, help: 'You can add more later. A draft product waits in it and shows once it is live.' },
+        { k: 'what', label: 'Rule', kind: 'select', val: 'price:lt', opts: D.RULE_OPTS, when: { k: 'kind', is: 'rule' } },
+        { k: 'value', label: 'Value', len: 40, ph: fv.what === 'type:is' ? 'Such as ' + (D.types(sid)[0] || 'Home') : (fv.what === 'rating:gte' ? 'Such as 4.5' : (fv.what === 'option:has' ? 'Such as Moss' : (fv.what === 'text:has' ? 'A word' : 'Such as ' + (st1 && st1.cur === 'JPY' ? '5000' : '40')))), when: { k: 'kind', is: 'rule' }, help: fv.what === 'stock:gt' ? 'This rule needs no value.' : 'More rules can be added on the page of the collection.', checkEmpty: true, check: function (v, vals) { return D.ruleCheck(vals.what, v, st1 ? st1.cur : 'USD'); } },
+        { k: 'menu', label: 'Show in the menu of the site', kind: 'toggle', val: true, note: 'Off keeps it reachable by its address and from blocks of the page builder.' }],
+      done: function (v) {
+        var id = 'c' + Date.now().toString(36); var c = { id: id, store: sid, name: v.name.trim(), kind: v.kind, items: v.kind === 'manual' ? (v.items || []) : [], rules: v.kind === 'rule' ? [D.ruleFrom(v.what, v.value)] : [], match: 'all', sort: v.kind === 'rule' ? 'best' : 'hand', local: (v.local || '').trim(), menu: !!v.menu, home: false, hidden: false, made: 0, note: '', plug: v.kind === 'rule' && v.what.indexOf('rating') === 0 ? 'Product reviews' : '' };
+        H.put({ newCols: (S.newCols || []).concat([c]) }); H.toast(c.name + ' is created.' + (v.kind === 'rule' ? ' It filled itself.' : ''), { tone: 'ok', href: 'Collection.dc.html', linkText: 'Open it', go: H.go({ collection: id }) }); } };
+    var order = (S.menuOrder || {})[sid] || []; var inMenu = cols.filter(function (c) { return c.menu && !c.hidden && c.store === sid; });
+    inMenu.sort(function (a, b) { var ia = order.indexOf(a.id), ib = order.indexOf(b.id); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); });
+    var move = function (i, d) { return function () { var j = i + d; if (j < 0 || j >= inMenu.length) { H.toast(j < 0 ? 'It is already first in the menu.' : 'It is already last in the menu.', { tone: 'info' }); return; } var ids = inMenu.map(function (c) { return c.id; }); var t = ids[i]; ids[i] = ids[j]; ids[j] = t; var o = {}; o[sid] = ids; H.put({ menuOrder: o }); }; };
+    var FIELD = [['coin', 'Price', 'Price: is under or over an amount. The lowest price of the variants counts.'], ['sliders', 'Option of a variant', 'Option: a product is in when one of its variants has the value, such as the glaze Moss.'], ['search', 'Name or tagline', 'Name or tagline: contains a word, such as Light roast.'], ['tag', 'Type', 'Type: is the type you gave the product in its editor.'], ['box', 'Stock', 'Stock: only products that are not sold out.']];
+    var cn = H.val('cn', 6);
+    return {
+      io: D.io(H, { what: 'collections', file: 'collections', all: list.length, shown: rows.length, cols: ['Handle', 'Name', 'Kind', 'Rule', 'Products', 'Shown in the shop'], match: ['Handle', 'Id'] }),
+      headSub: all ? 'The collections of every store. A collection is a page of a site that lists some of its products.' : 'The pages of ' + sim.store.name.replace(/\.$/, '') + ' that list some of its products. Keep one by hand, or let a rule fill it.',
+      noneText: noCol ? D.many(noCol, 'product') + ' in no collection' : 'All products', noneGo: H.go({}, noCol ? { col: 'none' } : {}),
+      newCol: all ? H.say('Pick one store first: a collection belongs to one store.', { tone: 'info' }) : H.form('newCol'),
+      stats: [
+        Object.assign({ k: 'Collections', v: String(list.length), n: list.filter(inTab.hidden).length ? list.filter(inTab.hidden).length + ' hidden from the site' : 'all on the site', icon: P.folder, tile: '#eeedfb', ink: '#4f4bcc' }, H.flip(list.length)),
+        Object.assign({ k: 'Kept by hand', v: String(list.filter(inTab.manual).length), n: 'you pick and order them', icon: P.list, tile: '#f2f1ec', ink: '#5c5a54' }, H.flip(list.filter(inTab.manual).length)),
+        Object.assign({ k: 'Automatic', v: String(list.filter(inTab.rule).length), n: 'a rule fills them', icon: P.bolt, tile: '#edf7f1', ink: '#177a53' }, H.flip(list.filter(inTab.rule).length)),
+        Object.assign({ k: 'Live products in none', v: String(noCol), n: noCol ? 'found by search only' : 'every product has a page to be found on', icon: P.tag, tile: noCol ? '#fdf3dc' : '#edf7f1', ink: noCol ? '#8a5a00' : '#177a53' }, H.flip(noCol))
+      ],
+      tabs: H.seg('ctab', [['all', 'All', list.length], ['manual', 'Kept by hand', list.filter(inTab.manual).length], ['rule', 'Automatic', list.filter(inTab.rule).length], ['hidden', 'Hidden', list.filter(inTab.hidden).length]], tab),
+      q: q, setQ: function (e) { H.set({ cq: e.target.value, cqsite: sim.site }); }, sumText: D.many(rows.length, 'collection') + ' shown.', rows: rows.slice(0, cn), hasMore: rows.length > cn, moreText: 'Showing ' + Math.min(cn, rows.length) + ' of ' + rows.length + '.', more: function () { H.set({ cn: cn + 6 }); },
+      none: { show: !rows.length, title: 'No collection matches', text: qq ? 'Nothing fits "' + q.trim() + '".' : 'No collection is of this kind yet.', btn: 'Show every collection', clear: function () { H.set({ cq: '', ctab: 'all' }); } },
+      fields: FIELD.map(function (x) { return { icon: P[x[0]], t: x[1], say: H.say(x[2], { tone: 'info' }) }; }), ratingOn: (all ? D.STORES.some(function (x) { return D.plugOn(S, x.id, 'reviews'); }) : D.plugOn(S, sid, 'reviews')), ratingSay: (all ? D.STORES.some(function (x) { return D.plugOn(S, x.id, 'reviews'); }) : D.plugOn(S, sid, 'reviews')) ? H.say('Rating: is at least a number of stars. This rule field comes from the plugin Product reviews, through the event commerce:collections:rules.', { tone: 'info' }) : function () { H.toast('Rating comes from the plugin Product reviews, which is switched off in this store.', { tone: 'warn', href: 'Modules.dc.html', linkText: 'Open Extend' }); },
+      menuSub: all ? 'Pick one store to see and order its menu.' : 'The order buyers see. The arrows move a collection.',
+      menu: inMenu.map(function (c, i) { return { n: String(i + 1), name: c.name, note: D.many(c.onSite, 'product'), up: move(i, -1), down: move(i, 1), upOp: i === 0 ? '0.35' : '1', downOp: i === inMenu.length - 1 ? '0.35' : '1' }; }),
+      noMenu: !inMenu.length, noMenuText: all ? 'Each store has its own menu.' : 'No collection is in the menu. Turn on "Show in the menu" on the page of a collection.'
+    };

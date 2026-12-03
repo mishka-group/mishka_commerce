@@ -1,0 +1,126 @@
+@@meta
+title=Under Storefront: languages of the shop and the money a buyer sees
+height=1960
+tab=languages
+@@head
+[Commerce](Main) · [Storefront](Kit) · Languages and currencies | Languages and currencies | {{headSub}}
+@@actions
+<io/><button type="button" class="mk-btn" onClick="{{addLang}}" style="$btn"><ic n="plus" s="14"/>Add a language</button>
+@@main
+<storepick/>
+<stats x="stats"/>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px; align-items: start">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<section style="$card; padding: 20px">
+<h2 style="$h2">Languages of {{storeName}}</h2><div style="margin-top: 3px; $sub">The languages are those of the site in the CMS. A visitor gets the one of the address, such as {{pathEx}}.</div>
+<div style="margin-top: 14px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px"><sc-for list="{{langs}}" as="l" hint-placeholder-count="2"><div style="$soft; padding: 14px; background: #ffffff">
+<div style="display: flex; align-items: center; gap: 11px"><span style="width: 40px; height: 40px; $tile; background: {{l.tile}}; color: {{l.ink}}; $mono; font-size: 12px; font-weight: 700; text-transform: uppercase">{{l.code}}</span><span style="flex: 1 1 auto; min-width: 0"><span style="display: block; font-size: 14px; font-weight: 700; color: #17161a">{{l.name}}</span><span style="display: block; $sub; font-size: 11px">{{l.n}}</span></span><sc-if value="{{l.main}}" hint-placeholder-val="{{true}}"><span style="$pill; background: #f2f1fc; color: #4f4bcc">Main</span></sc-if></div>
+<div style="margin-top: 12px; display: flex; flex-direction: column; gap: 8px"><sc-for list="{{l.parts}}" as="x" hint-placeholder-count="4"><div style="display: grid; grid-template-columns: 90px minmax(0, 1fr) 56px; gap: 10px; align-items: center"><span style="font-size: 11.5px; font-weight: 600; color: #3a382f">{{x.k}}</span><span style="height: 7px; border-radius: 4px; background: #f2f1ec; overflow: hidden"><span style="display: block; height: 100%; width: {{x.w}}; border-radius: 4px; background: {{x.bg}}"></span></span><span style="text-align: right; font-size: 11.5px; font-weight: 700; color: {{x.fg}}">{{x.v}}</span></div></sc-for></div>
+<div style="margin-top: 12px; display: flex; gap: 8px"><button type="button" class="mk-b2" onClick="{{l.miss}}" style="$btn2; height: 30px; font-size: 11.5px; flex: 1 1 auto">{{l.missText}}</button><sc-if value="{{l.canMain}}" hint-placeholder-val="{{false}}"><button type="button" class="mk-b2" onClick="{{l.makeMain}}" style="$btn2; height: 30px; font-size: 11.5px">Make it main</button></sc-if><sc-if value="{{l.canDrop}}" hint-placeholder-val="{{false}}"><button type="button" class="mk-b2" onClick="{{l.drop}}" style="$btn2; height: 30px; font-size: 11.5px">Remove</button></sc-if></div>
+</div></sc-for></div>
+</section>
+
+<section style="$card; overflow: hidden">
+<div style="padding: 18px 20px 12px; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px"><div><h2 style="$h2">Texts that are missing</h2><div style="margin-top: 3px; $sub">{{missSub}}</div></div><seg x="missSeg"/></div>
+<sc-for list="{{missing}}" as="p" hint-placeholder-count="4"><a class="mk-row" href="ProductEdit.dc.html" onClick="{{p.go}}" style="display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 120px 20px; gap: 12px; $tr; padding-top: 10px; padding-bottom: 10px; text-decoration: none; color: inherit"><span style="font-size: 12.5px; font-weight: 700; color: #17161a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{p.name}}</span><span style="$sub">{{p.what}}</span><span><pill x="p.st"/></span><span style="color: #a8a5a0; display: flex"><ic n="chevr" s="14" w="2"/></span></a></sc-for>
+<sc-if value="{{noMissing}}" hint-placeholder-val="{{false}}"><div style="margin: 0 20px; $soft; padding: 14px; display: flex; align-items: center; gap: 12px"><span style="width: 34px; height: 34px; $tile; background: #edf7f1; color: #177a53"><ic n="check" s="16"/></span><span style="font-size: 12.5px; font-weight: 700; color: #17161a">Every product has its name and description in this language.</span></div></sc-if>
+<div style="padding: 12px 20px; $sub; font-size: 11.5px">A text that is missing is shown in the main language, so a page is never empty. Import / Export gives a file a translator can fill.</div>
+</section>
+
+<section style="$card; padding: 20px">
+<div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 10px"><div><h2 style="$h2">Two kinds of text</h2><div style="margin-top: 3px; $sub">Your texts are translated here. The fixed texts of the shop come with the release.</div></div><button type="button" class="mk-b2" onClick="{{fixedHow}}" style="$btn2; height: 34px; flex: none"><ic n="code" s="13"/>For developers</button></div>
+<div style="margin-top: 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<div style="$soft; padding: 13px 14px"><div style="display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700; color: #17161a"><ic n="edit" s="14"/>Your texts</div><div style="margin-top: 5px; $sub; line-height: 1.5">Products, collections, shop pages and the emails you changed. Kept with the store, translated in this admin, live at once.</div></div>
+<div style="$soft; padding: 13px 14px"><div style="display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700; color: #17161a"><ic n="lock" s="14"/>Fixed texts</div><div style="margin-top: 5px; $sub; line-height: 1.5">{{fixedNote}}</div></div>
+</div>
+<div style="margin-top: 12px; display: flex; flex-direction: column"><sc-for list="{{fixed}}" as="x" hint-placeholder-count="2"><div style="display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid #f0efea"><span style="font-size: 12.5px; font-weight: 700; color: #17161a">{{x.lang}}</span><span style="height: 6px; border-radius: 999px; background: #f0efea; overflow: hidden"><span style="display: block; height: 100%; width: {{x.w}}; border-radius: 999px; background: {{x.bar}}"></span></span><span style="$sub; white-space: nowrap; color: {{x.fg}}">{{x.n}}</span></div></sc-for></div>
+<div style="margin-top: 10px; $sub; line-height: 1.5">A fixed text that is not in the catalog yet is shown in English. A change to one is made in the catalog of the site and goes live with the next build, not from this page.</div>
+</section>
+
+<section style="$card; padding: 20px">
+<h2 style="$h2">Addresses keep their script</h2><div style="margin-top: 3px; $sub">The address of a product is made from its name in each language, in the letters of that language.</div>
+<div style="margin-top: 12px; display: flex; flex-direction: column"><sc-for list="{{slugs}}" as="x" hint-placeholder-count="3"><div style="display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid #f0efea"><span style="$sub">{{x.lang}}</span><span style="$mono; font-size: 11.5px; color: #17161a; overflow-wrap: anywhere; direction: ltr; text-align: left">{{x.path}}</span></div></sc-for></div>
+</section>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 16px">
+<section style="$card; padding: 20px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px"><h2 style="$h2">Money</h2><button type="button" class="mk-b2" onClick="{{addCur}}" style="$btn2; height: 30px; font-size: 11.5px"><ic n="plus" s="12"/>Show a currency</button></div><div style="margin-top: 3px; $sub">{{moneySub}}</div>
+<div style="margin-top: 12px; display: flex; align-items: center; gap: 12px; $soft; padding: 12px 13px; background: #f7f6ff; border-color: #dcdaf7"><span style="width: 38px; height: 38px; $tile; background: #ffffff; color: #4f4bcc; $mono; font-size: 11.5px; font-weight: 700">{{cur}}</span><span style="flex: 1 1 auto"><span style="display: block; font-size: 13px; font-weight: 700; color: #17161a">Charged in {{cur}}</span><span style="display: block; $sub; font-size: 11.5px">Prices, orders, refunds and payouts. One for each store.</span></span><span style="$num; font-size: 15px">{{price}}</span></div>
+<div data-anycur="1" style="margin-top: 10px; display: flex; flex-direction: column; gap: 8px"><sc-for list="{{shown}}" as="c" hint-placeholder-count="2"><div style="display: flex; align-items: center; gap: 12px; $soft; padding: 10px 13px; opacity: {{c.op}}"><span style="width: 34px; height: 34px; $tile; background: #ffffff; border: 1px solid #ecebe6; color: #3a382f; $mono; font-size: 10.5px; font-weight: 700">{{c.code}}</span><span style="flex: 1 1 auto; min-width: 0"><span style="display: block; font-size: 12.5px; font-weight: 700; color: #17161a">{{c.price}}</span><span style="display: block; $sub; font-size: 11px">{{c.n}}</span><sc-if value="{{c.canHand}}" hint-placeholder-val="{{false}}"><button type="button" onClick="{{c.hand}}" style="margin-top: 3px; border: none; background: transparent; padding: 0; $more; font-size: 11px; cursor: pointer">{{c.handT}}</button></sc-if></span><button type="button" onClick="{{c.flip}}" aria-pressed="{{c.on}}" aria-label="Show prices in {{c.code}}" style="position: relative; flex: none; width: 38px; height: 22px; border: none; border-radius: 11px; background: {{c.track}}; cursor: pointer; transition: background .15s"><span style="position: absolute; top: 2px; left: {{c.knob}}; width: 18px; height: 18px; border-radius: 50%; background: #ffffff; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: left .15s"></span></button></div></sc-for></div>
+<div style="margin-top: 14px"><togs x="moneyTogs"/></div>
+<div style="margin-top: 12px"><slot0 n="commerce:languages:markets" what="its own prices for a market, such as a price list for one country"/></div>
+</section>
+
+<section style="$card; padding: 20px">
+<h2 style="$h2">Who sees what</h2>
+<div style="margin-top: 8px"><kv x="rules"/></div>
+</section>
+
+<section style="$card; padding: 20px">
+<h2 style="$h2">Also in each language</h2><div style="margin-top: 3px; $sub">Not only the products speak the language of the buyer.</div>
+<div style="margin-top: 10px; display: flex; flex-direction: column; gap: 8px"><sc-for list="{{also}}" as="x" hint-placeholder-count="3"><a class="mk-card" href="{{x.href}}" onClick="{{x.go}}" style="display: flex; align-items: center; gap: 11px; $soft; padding: 10px 12px; text-decoration: none; color: inherit"><span style="width: 32px; height: 32px; $tile; background: #ffffff; border: 1px solid #ecebe6; color: #3a382f"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round"><path d="{{x.icon}}"></path></svg></span><span style="flex: 1 1 auto; min-width: 0"><span style="display: block; font-size: 12.5px; font-weight: 700; color: #17161a">{{x.t}}</span><span style="display: block; $sub; font-size: 11px">{{x.n}}</span></span><span style="color: #a8a5a0; display: flex"><ic n="chevr" s="14" w="2"/></span></a></sc-for></div>
+</section>
+</div>
+</div>
+@@js
+    var sim = H.sim; var S = H.S; var P = H.P; var X = D.setStore(H); var s = X.s; var sid = X.sid; var m = X.m; var v = X.v;
+    var extra = D.langsAdded(S, sid); var mainName = D.langMain(S, sid); var base = D.langStats(sim, sid, S); var COL = { cols: [100, 60], mails: [100, 75], pages: [100, 88] };
+    var ALLL = [['Français', 'fr'], ['Deutsch', 'de'], ['한국어', 'ko'], ['Italiano', 'it'], ['Português', 'pt'], ['Nederlands', 'nl'], ['Türkçe', 'tr'], ['中文', 'zh']];
+    var langs = base.map(function (l, i) { return Object.assign({}, l, { idx: i, fresh: false }); }).concat(extra.map(function (code, j) { return { lang: D.LANGNAME[code] || code, code: code, main: false, rtl: false, ok: 0, part: 0, total: base[0].total, missing: [], pct: 0, idx: base.length + j, fresh: true }; }));
+    langs.forEach(function (l) { l.main = l.lang === mainName; }); langs = langs.filter(function (l) { return l.main; }).concat(langs.filter(function (l) { return !l.main; }));
+    var second = langs.filter(function (l) { return !l.main; })[0] || langs[0]; var mcode = H.val('lmiss', second.code); var ml = langs.filter(function (l) { return l.code === mcode; })[0] || second;
+    var prodsAll = D.prodsNow(S).filter(function (p) { return p.store === sid && p.status !== 'archived'; }); var missRows = ml.fresh ? prodsAll.map(function (p) { return { id: p.id, name: p.name, miss: 2 }; }) : ml.missing;
+    var free = ALLL.filter(function (a) { return extra.indexOf(a[1]) < 0 && !base.filter(function (b) { return b.code === a[1]; }).length; });
+    H.forms.addLang = { title: 'Add a language', sub: 'It is turned on for the shop of ' + X.name + '. Pages show the main language until the texts are there.', icon: 'lang', w: 520, submit: 'Add',
+      fields: [{ k: 'code', label: 'Language of the site', kind: 'select', req: true, opts: free.map(function (a) { return [a[1], a[0]]; }), help: 'The list is the languages of the CMS. A new one is added there first.' }, { k: 'copy', label: 'Start from', kind: 'select', val: 'empty', opts: [['empty', 'Empty texts, shown in the main language'], ['file', 'A file from a translator, with Import / Export']] }],
+      done: function (f) { var a = free.filter(function (x) { return x[1] === f.code; })[0] || free[0]; if (!a) { return; } var q = {}; q['lang:' + a[1]] = true; X.put(q, a[0] + ' is added. ' + (prodsAll.length ? D.many(prodsAll.length, 'product') + (prodsAll.length === 1 ? ' waits' : ' wait') + ' for ' + (prodsAll.length === 1 ? 'its' : 'their') + ' texts.' : 'No product needs a text yet.')); } };
+    var cdefs = D.SHOWCUR[sid]; var cOff = {}; var MOREC = ['AUD', 'CHF', 'KRW', 'SGD']; cdefs.forEach(function (c) { cOff[c[0]] = !!X.get('curOff:' + c[0], false); }); MOREC.forEach(function (k) { cOff[k] = !!X.get('curOff:' + k, false); }); var cAdd = MOREC.filter(function (k) { return X.get('curAdd:' + k, false); }); var MORE = [['AUD', 'A$', 1.52 * D.CUR[s.cur].usd, 2, 3], ['CHF', 'CHF ', 0.88 * D.CUR[s.cur].usd, 2, 2], ['KRW', '₩', 1380 * D.CUR[s.cur].usd, 0, 4], ['SGD', 'S$', 1.34 * D.CUR[s.cur].usd, 2, 2]];
+    var curs = cdefs.concat(MORE.filter(function (x) { return cAdd.indexOf(x[0]) >= 0; })); var canAdd = MORE.filter(function (x) { return cAdd.indexOf(x[0]) < 0; });
+    /* With the daily rates off, a rate is typed by hand: kept per store as sRate:<code> = {r, at}. While the daily rates are on, the provider rate is used and a typed one waits. */
+    var rateOn = !!X.get('rateDaily', true); var handOf = function (c) { var h = X.get('sRate:' + c[0], null); return !rateOn && h && h.r > 0 ? h : null; }; var rateOf = function (c) { var h = handOf(c); return h ? h.r : c[2]; };
+    var rTxt = function (r) { return r < 0.1 ? r.toFixed(4) : r.toFixed(2); }; var hc = curs.filter(function (c) { return c[0] === H.val('lrate', ''); })[0] || curs[0];
+    if (hc) { H.forms.handRate = { title: 'Set the rate by hand', sub: 'For ' + hc[0] + ' in ' + X.name + '. Visitors see prices in ' + hc[0] + ' at this rate; the order is still charged in ' + s.cur + '.', icon: 'coin', w: 480, submit: 'Save the rate',
+      fields: [{ k: 'rate', label: '1 ' + s.cur + ' is', kind: 'num', req: true, min: 0.0001, max: 1000000, step: 0.0001, unit: hc[0], span: 2, help: 'The last rate of the provider was 1 ' + s.cur + ' = ' + rTxt(hc[2]) + ' ' + hc[0] + '.',
+        check: function (v) { var n = Number(v); return n <= 0 ? 'A rate is more than 0.' : n > hc[2] * 3 || n < hc[2] / 3 ? 'That is far from the last rate of the provider (' + rTxt(hc[2]) + ' ' + hc[0] + '). Check the number, it is more than three times off.' : ''; } }],
+      done: function (f) { var r = Number(f.rate); var q = {}; q['sRate:' + hc[0]] = { r: r, at: Date.now() }; X.put(q, 'Prices in ' + hc[0] + ' use 1 ' + s.cur + ' = ' + rTxt(r) + ' ' + hc[0] + ' now, set by hand.'); } }; }
+    var roundOn = X.get('roundShown', true); var price = Math.round(s.aov); var show = function (c) { var n = price * rateOf(c); if (roundOn) { n = c[3] ? Math.ceil(n) - 0.01 : Math.ceil(n / 10) * 10; } return c[1] + n.toFixed(c[3]).replace(/\B(?=(\d{3})+(?!\d))/g, ','); };
+    H.forms.addCur = { title: 'Show a currency', sub: 'Visitors see the prices in it. The order is still charged in ' + s.cur + '.', icon: 'coin', w: 480, submit: 'Show it',
+      fields: canAdd.length ? [{ k: 'code', label: 'Currency', kind: 'select', req: true, opts: canAdd.map(function (c) { return [c[0], c[0]]; }) }] : [{ k: 'info', kind: 'info', span: 2, label: 'Every currency of the list is shown already.' }],
+      done: function (f) { if (!canAdd.length) { return; } var q = {}; q['curAdd:' + (f.code || canAdd[0][0])] = true; X.put(q, 'Visitors can see prices in ' + (f.code || canAdd[0][0]) + ' now.'); } };
+    var sample = prodsAll[0]; var tx = sample ? D.texts(sample) : [];
+    return {
+      facts: { langs: langs.length },
+      sp: X, storeName: X.name, io: D.io(H, { what: 'translations', file: 'translations-' + sid, all: prodsAll.length * langs.length, cols: ['Product id', 'Field'].concat(langs.map(function (l) { return l.lang; })), match: ['Product id and field'] }),
+      headSub: D.many(langs.length, 'language') + ' and ' + D.many(1 + curs.filter(function (c) { return !cOff[c[0]]; }).length, 'currency', 'currencies') + '. Charged in ' + s.cur + ', whatever the visitor sees.',
+      addLang: free.length ? H.form('addLang', { code: free[0][1], copy: 'empty' }) : H.say('Every language of the site is on already.', { tone: 'info' }), pathEx: 'https://' + s.host + D.shopPath(S, sid, second.lang, '/shop'),
+      stats: [
+        { k: 'Languages', v: String(langs.length), n: langs.map(function (l) { return l.lang; }).join(', '), icon: P.lang, tile: '#f2f1fc', ink: '#4f4bcc', even: true, odd: false },
+        { k: 'Products in ' + second.lang, v: second.pct + '%', n: second.ok + ' of ' + second.total + ' complete', icon: P.check, tile: second.pct < 100 ? '#fdf3dc' : '#edf7f1', ink: second.pct < 100 ? '#8a5a00' : '#177a53', even: true, odd: false },
+        { k: 'Charged in', v: s.cur, n: 'one currency for each store', icon: P.coin, tile: '#f2f1ec', ink: '#5c5a54', even: true, odd: false },
+        { k: 'Also shown in', v: String(curs.filter(function (c) { return !cOff[c[0]]; }).length), n: curs.filter(function (c) { return !cOff[c[0]]; }).map(function (c) { return c[0]; }).join(', ') || 'no other currency', icon: P.globe, tile: '#edf7f1', ink: '#177a53', even: true, odd: false }
+      ],
+      langs: langs.map(function (l) { var part = function (k, pct) { var bad = pct < 100; return { k: k, w: pct + '%', v: pct + '%', bg: bad ? '#e2a53a' : '#2fa672', fg: bad ? '#8a5a00' : '#177a53' }; }; var o = l.idx === 0 ? 0 : 1; var missN = l.fresh ? prodsAll.length : l.missing.length;
+        return { name: l.lang, code: l.code, main: l.main, tile: l.main ? '#f2f1fc' : '#f2f1ec', ink: l.main ? '#4f4bcc' : '#5c5a54', n: (l.rtl ? 'Right to left · ' : '') + (l.main ? 'addresses without a prefix' : 'addresses start with ' + D.langPrefix(S, sid, l.lang)),
+          parts: [part('Products', l.fresh ? 0 : l.pct), part('Collections', l.fresh ? 0 : COL.cols[o]), part('Emails', l.fresh ? 0 : COL.mails[o]), part('Shop pages', l.fresh ? 0 : COL.pages[o])],
+          missText: missN ? D.many(missN, 'product') + ' to translate' : 'Everything is translated', miss: function () { H.set({ lmiss: l.code }); H.toast(missN ? 'The list below shows what is missing in ' + l.lang + '.' : 'Nothing is missing in ' + l.lang + '.', { tone: 'info' }); },
+          canMain: !l.main && !l.fresh, makeMain: H.ask({ title: 'Make ' + l.lang + ' the main language?', text: 'Addresses without a prefix show ' + l.lang + ', and ' + mainName + ' moves to ' + '/' + (D.LANGCODE[mainName] || 'en') + '. Old addresses are redirected, so links and search results keep working.', ok: 'Make it main', tone: 'warn', then: function () { X.put({ mainLang: l.code }, l.lang + ' is the main language of the shop now.'); } }),
+          canDrop: l.fresh, drop: H.ask({ title: 'Remove ' + l.lang + '?', text: 'The shop pages in ' + l.lang + ' go away and their addresses lead to the ' + mainName + ' pages. Texts written in ' + l.lang + ' are kept, in case you add it again.', ok: 'Remove it', tone: 'warn', then: function () { var q = {}; q['lang:' + l.code] = false; X.put(q, l.lang + ' is removed from the shop of ' + X.name + '.'); } }) }; }),
+      missSub: missRows.length ? D.many(missRows.length, 'product') + ' in ' + ml.lang + '. Press one to write its texts.' : 'Nothing is missing in ' + ml.lang + '.', missSeg: H.seg('lmiss', langs.map(function (l) { return [l.code, langs.length > 3 ? l.code.toUpperCase() : l.lang]; }), second.code),
+      missing: missRows.slice(0, 8).map(function (p) { return { name: p.name, what: p.miss > 1 ? 'Name and description' : 'Description', st: p.miss > 1 ? D.pill('bad', 'Not started') : D.pill('warn', 'Partly'), go: H.go({ product: p.id }) }; }), noMissing: !missRows.length,
+      fixed: D.fixedTexts(S, sid).map(function (x) { return { lang: x.lang, w: x.pct + '%', bar: x.full ? '#3aa17e' : '#d9a441', fg: x.full ? '#177a53' : '#8a5a00', n: x.full ? 'All ' + H.num(D.FIXED_ALL) + ' texts' : H.num(x.miss) + ' of ' + H.num(D.FIXED_ALL) + ' not in the catalog' }; }),
+      fixedNote: 'Buttons, the cart, the checkout and the first wording of the emails: ' + H.num(D.FIXED_ALL) + ' texts from the Gettext catalog of the site, compiled into the release.',
+      fixedHow: H.drawer({ title: 'Fixed texts and Gettext', sub: 'How Commerce gets the texts it ships with', icon: 'code', tone: 'info', chips: [[H.num(D.FIXED_ALL) + ' texts', 'mute'], ['Compiled with the release', 'info']],
+        sections: [{ t: 'Where they come from', rows: [['Backend', 'The Gettext backend of the site'], ['Set in', 'gettext_backend of mishka_cms_core'], ['Used by', 'Commerce, Mishka Pay and the admin tables'], ['Languages', 'Those of the site in the CMS']] },
+          { t: 'To add or change a fixed text', list: [{ t: 'Collect the texts', n: 'mix setup gathers the texts of Commerce into the catalog of the site', r: '1', tone: 'mute' }, { t: 'Translate the catalog', n: 'One .po file for each language, in priv/gettext of the site', r: '2', tone: 'mute' }, { t: 'Build and deploy', n: 'Gettext is compiled, so the new texts arrive with the release', r: '3', tone: 'mute' }] },
+          { note: 'A plugin brings its own texts the same way, or names its own backend. Texts of the store never go into the catalog: they are content, kept for each language in the database.', tone: 'info' }] }),
+      slugs: sample ? langs.map(function (l) { var i = s.langs.indexOf(l.lang); var mi = s.langs.indexOf(mainName); var nm = (i >= 0 && tx[i] && tx[i].name) || (tx[mi] && tx[mi].name) || sample.name; return { lang: l.lang, path: D.shopPath(S, sid, l.lang, '/shop/') + D.slug(nm) }; }) : [],
+      cur: s.cur, price: m(price), moneySub: 'A visitor from another country can see prices in their own money. The order is charged in ' + s.cur + '.', addCur: H.form('addCur', { code: canAdd.length ? canAdd[0][0] : '' }),
+      shown: curs.map(function (c) { var on = !cOff[c[0]]; return { code: c[0], price: show(c), n: c[4] + '% of visitors · 1 ' + s.cur + ' = ' + rTxt(rateOf(c)) + ' ' + c[0] + (handOf(c) ? ', set by hand ' + D.ago(Math.max(0, (Date.now() - handOf(c).at) / 60000)) : (rateOn ? '' : ', the last rate of the provider')),
+        canHand: !rateOn, handT: handOf(c) ? 'Change the rate' : 'Set the rate by hand', hand: function () { H.set({ lrate: c[0] }); H.form('handRate', { rate: rTxt(rateOf(c)) })(); }, on: on ? 'true' : 'false', op: on ? '1' : '0.6', track: on ? '#5b57d6' : '#d9d6ce', knob: on ? '18px' : '2px',
+        flip: function () { var q = {}; q['curOff:' + c[0]] = on; X.put(q, on ? 'Prices are no longer shown in ' + c[0] + '.' : 'Visitors can see prices in ' + c[0] + ' again.'); } }; }),
+      moneyTogs: D.togs(H, sid, [['roundShown', 'Round the shown prices', 'So a visitor sees a neat price and not one with odd cents.', true], ['rateDaily', 'Take the rates from the provider each day', 'Off means you type the rates yourself.', true], ['payNote', 'Say which currency is charged', '"You pay in ' + s.cur + '" next to the total in the cart and at the checkout.', true]]),
+      rules: [['Language', 'From the address, then the browser'], ['Currency shown', 'From the country of the visitor'], ['Can be changed', 'By the visitor, in the footer of the shop'], ['Remembered', 'For the signed-in buyer, with the account']].map(function (x) { return { k: x[0], v: x[1], fg: '#17161a', ff: 'inherit' }; }),
+      also: [{ t: 'Emails', n: 'Each email in the language of the order', icon: P.mail, href: 'Emails.dc.html', go: H.go({}, {}) }, { t: 'Shop pages', n: 'Their own address in each language', icon: P.doc, href: 'Kit.dc.html', go: H.go({}, {}) }, { t: 'Products', n: 'Name, tagline and description', icon: P.box, href: 'Products.dc.html', go: H.go({}, {}) }]
+    };

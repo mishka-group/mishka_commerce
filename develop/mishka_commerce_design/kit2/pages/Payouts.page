@@ -1,0 +1,110 @@
+@@meta
+title=Under Payments: payouts, from the sales to the bank
+height=1700
+tab=payouts
+@@head
+[Commerce](Main) · [Payments](Providers) · Payouts | Payouts | {{headSub}}
+@@actions
+<io1/><button type="button" class="mk-btn" onClick="{{payNow}}" style="$btn; opacity: {{payNowOp}}"><ic n="bank" s="14"/>Pay out now</button>
+@@main
+<storepick/>
+<sc-if value="{{noProv}}" hint-placeholder-val="{{false}}"><div style="border-radius: 14px; border: 1px solid #f1dfae; background: #fdf3dc; color: #8a5a00; padding: 12px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px"><span style="width: 32px; height: 32px; $tile; background: #ffffff; color: #8a5a00"><ic n="plug" s="16"/></span><span style="flex: 1 1 320px; min-width: 0"><span style="display: block; font-size: 13px; font-weight: 700">{{noProvT}}</span><span style="display: block; font-size: 12px; font-weight: 500; opacity: 0.9">No new payout builds up. Money already on its way still arrives, and what is ready still goes out.</span></span><a href="Providers.dc.html" onClick="{{provGo}}" class="mk-b2" style="$btn2; text-decoration: none; border-color: #f1dfae; color: #8a5a00; font-weight: 800">Open Payments</a></div></sc-if>
+<sc-if value="{{hasBack}}" hint-placeholder-val="{{false}}"><div style="border-radius: 14px; border: 1px solid #f0d5dc; background: #fbeef1; color: #a23a52; padding: 12px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; animation: mk-fade .2s"><span style="width: 32px; height: 32px; $tile; background: #ffffff; color: #a23a52"><ic n="warn" s="16"/></span><span style="flex: 1 1 320px; min-width: 0"><span style="display: block; font-size: 13px; font-weight: 700">{{backT}}</span><span style="display: block; font-size: 12px; font-weight: 500; opacity: 0.9">The bank did not take it: the name on the account did not match. The money is back in the balance and waits.</span></span><button type="button" class="mk-b2" onClick="{{backDo}}" style="$btn2; border-color: #f0d5dc; color: #a23a52; font-weight: 800">Check the account and send again</button></div></sc-if>
+
+<section style="$dark; padding: 22px 24px">
+<div style="display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr); gap: 22px; align-items: end">
+<div><div style="font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #a8a5a0">Ready for the bank</div><div style="margin-top: 6px; font-family: 'Space Grotesk', sans-serif; font-size: 36px; font-weight: 600; letter-spacing: -0.02em; color: #6fd9a8">{{avail}}</div><div style="margin-top: 2px; font-size: 12px; font-weight: 600; color: #c9c6be">{{availN}}</div></div>
+<div><div style="font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #a8a5a0">Still settling</div><div style="margin-top: 6px; font-family: 'Space Grotesk', sans-serif; font-size: 24px; font-weight: 600; color: #ffffff">{{pending}}</div><div style="margin-top: 2px; font-size: 12px; font-weight: 600; color: #c9c6be">{{pendingN}}</div></div>
+<div><div style="font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #a8a5a0">In the bank, 30 days</div><div style="margin-top: 6px; font-family: 'Space Grotesk', sans-serif; font-size: 24px; font-weight: 600; color: #ffffff">{{banked}}</div><div style="margin-top: 2px; font-size: 12px; font-weight: 600; color: #c9c6be">{{bankedN}}</div></div>
+<div style="border-radius: 14px; background: #26252b; border: 1px solid #3a3940; padding: 12px 14px"><div style="display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700"><ic n="cal" s="14"/>{{nextT}}</div><div style="margin-top: 4px; font-size: 12px; font-weight: 500; color: #c9c6be">{{nextN}}</div></div>
+</div>
+<div style="margin-top: 18px; padding-top: 16px; border-top: 1px solid #2e2d33; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0"><sc-for list="{{path}}" as="x" hint-placeholder-count="4"><div style="position: relative; padding-right: 18px"><div style="display: flex; align-items: center; gap: 9px"><span style="width: 28px; height: 28px; flex: none; border-radius: 9px; background: {{x.bg}}; color: {{x.fg}}; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round"><path d="{{x.icon}}"></path></svg></span><span style="flex: 1 1 auto; height: 2px; background: {{x.line}}"></span></div><div style="margin-top: 7px; font-size: 12.5px; font-weight: 700; color: #ffffff">{{x.t}}</div><div style="font-size: 11.5px; font-weight: 500; color: #a8a5a0">{{x.n}}</div></div></sc-for></div>
+</section>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px; align-items: start">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<section style="$card; overflow: hidden">
+<div style="padding: 18px 20px 12px; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px"><div><h2 style="$h2">Payouts</h2><div style="margin-top: 3px; $sub">Each one is the sales of its days, less refunds and fees. Press one to see what is in it.</div></div><seg x="viewSeg"/></div>
+<div style="display: grid; grid-template-columns: 104px minmax(0, 0.9fr) 56px minmax(0, 1fr) minmax(0, 1fr) 128px; gap: 12px; $th"><span>Payout</span><span>Sales of</span><span>Orders</span><span style="text-align: right">Fees and refunds</span><span style="text-align: right">To the bank</span><span>State</span></div>
+<sc-for list="{{rows}}" as="p" hint-placeholder-count="6"><button type="button" class="mk-row" onClick="{{p.open}}" style="width: 100%; display: grid; grid-template-columns: 104px minmax(0, 0.9fr) 56px minmax(0, 1fr) minmax(0, 1fr) 128px; gap: 12px; $tr; padding-top: 11px; padding-bottom: 11px; border-left: none; border-right: none; border-top: none; background: transparent; text-align: left; font-family: inherit; cursor: pointer; color: inherit"><span style="$mono; font-weight: 600; color: #17161a">{{p.no}}</span><span style="font-size: 12px; font-weight: 600; color: #3a382f">{{p.days}}</span><span style="font-size: 12px; font-weight: 600; color: #3a382f">{{p.orders}}</span><span style="text-align: right; font-size: 12px; font-weight: 600; color: #a23a52; white-space: nowrap">{{p.cut}}</span><span style="text-align: right; $num; font-size: 13.5px; white-space: nowrap">{{p.net}}</span><span><pill x="p.st"/></span></button></sc-for>
+<empty x="none"/>
+<sc-if value="{{hasMore}}" hint-placeholder-val="{{false}}"><div style="padding: 10px 20px 0"><button type="button" class="mk-b2" onClick="{{moreDo}}" style="$btn2; width: 100%; height: 32px; font-size: 11.5px">{{moreText}}</button></div></sc-if>
+<div style="padding: 12px 20px; $sub; font-size: 11.5px">{{foot}}</div>
+</section>
+
+<section style="$card; padding: 20px">
+<h2 style="$h2">From the sales to the bank</h2><div style="margin-top: 3px; $sub">{{fallSub}}</div>
+<div style="margin-top: 14px; display: flex; flex-direction: column; gap: 10px"><sc-for list="{{fall}}" as="b" hint-placeholder-count="5"><div style="display: grid; grid-template-columns: 200px minmax(0, 1fr) 130px; gap: 12px; align-items: center"><span style="font-size: 12.5px; font-weight: 700; color: #17161a">{{b.k}}</span><span style="position: relative; height: 18px; border-radius: 6px; background: #f6f5f2"><span style="position: absolute; top: 0; bottom: 0; left: {{b.l}}; width: {{b.w}}; border-radius: 6px; background: {{b.bg}}"></span></span><span style="text-align: right; $num; font-size: 13px; color: {{b.fg}}">{{b.v}}</span></div></sc-for></div>
+<div style="$soft; margin-top: 14px; padding: 10px 13px; display: flex; align-items: center; gap: 10px"><span style="width: 28px; height: 28px; $tile; border-radius: 9px; background: #f2f1fc; color: #4f4bcc"><ic n="spark" s="14"/></span><span style="font-size: 12.5px; font-weight: 600; color: #3a382f">{{fallTip}}</span></div>
+</section>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 16px">
+<section style="$card; padding: 20px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px"><h2 style="$h2">Schedule and bank</h2><button type="button" class="mk-b2" onClick="{{editCycle}}" style="$btn2; height: 30px; font-size: 11.5px"><ic n="edit" s="12"/>Change</button></div>
+<div style="margin-top: 8px"><kv x="cycle"/></div>
+<div style="$soft; margin-top: 12px; padding: 10px 12px; $sub; font-size: 11.5px">The bank account is changed at the provider, with a check that it is yours. Commerce only shows it.</div>
+</section>
+
+<section style="$card; padding: 20px">
+<h2 style="$h2">Money that does not pass here</h2><div style="margin-top: 3px; $sub">Paid outside a provider, so there is no payout and no fee.</div>
+<div style="margin-top: 10px; display: flex; flex-direction: column; gap: 8px"><sc-for list="{{outside}}" as="x" hint-placeholder-count="2"><div style="display: flex; align-items: center; gap: 11px; $soft; padding: 10px 12px"><span style="width: 32px; height: 32px; $tile; background: #ffffff; border: 1px solid #ecebe6; color: #3a382f"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round"><path d="{{x.icon}}"></path></svg></span><span style="flex: 1 1 auto; min-width: 0"><span style="display: block; font-size: 12.5px; font-weight: 700; color: #17161a">{{x.t}}</span><span style="display: block; $sub; font-size: 11px">{{x.n}}</span></span><span style="$num; font-size: 13px; white-space: nowrap; flex: none">{{x.v}}</span></div></sc-for></div>
+<sc-if value="{{noOutside}}" hint-placeholder-val="{{false}}"><div style="$soft; margin-top: 10px; padding: 12px; $sub">Every payment of this store goes through a provider.</div></sc-if>
+</section>
+
+<section style="$card; padding: 20px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px"><h2 style="$h2">Held back</h2><pill x="heldPill"/></div>
+<div style="margin-top: 8px"><kv x="held"/></div>
+</section>
+
+<section style="$card; padding: 20px">
+<h2 style="$h2">For your books</h2><div style="margin-top: 3px; $sub">One file with a line for each order in each payout, so the bank statement can be matched.</div>
+<button type="button" class="mk-b2" onClick="{{io}}" style="$btn2; margin-top: 12px; width: 100%"><ic n="download" s="14"/>Export for the accountant</button>
+<div style="margin-top: 12px"><slot0 n="commerce:payouts:exports" what="a link to the books: an accounting plugin or an ERP connector posts each payout by itself"/></div>
+</section>
+</div>
+</div>
+@@js
+    var sim = H.sim; var S = H.S; var P = H.P; var X = D.setStore(H); var s = X.s; var sid = X.sid; var m = X.m; var v = X.v;
+    var list = D.payouts(sim, sid, S); var cyc = D.payCycle(S, sid); var cycle = cyc.key; var minPay = cyc.min; var p30 = D.pay30(sim, sid, S); var bal = D.balance(sim, S, sid);
+    var apiOn = D.payProvs(S, sid).filter(function (p) { return p.on; }); var noProv = !apiOn.length; var bank = (D.ACCT[sid] || {}).bank || 'the bank account of the store';
+    var view = H.val('pview', 'all'); var rows0 = list.filter(function (p) { return view === 'all' || (view === 'issue' ? p.state === 'back' : p.state !== 'back'); });
+    var more = H.val('pmore', false); var CUT = 8; var rows1 = more ? rows0 : rows0.slice(0, CUT);
+    var back = list.filter(function (p) { return p.state === 'back'; })[0];
+    var mix = D.DASH[sid].pay; var out = mix.filter(function (x) { return x[0] === 'cod' || x[0] === 'bank'; });
+    var days = function (p) { return p.early ? 'The ready balance' : (p.from === p.to ? D.day(p.from * 1440) : D.day(p.from * 1440) + ' to ' + D.day(p.to * 1440)); };
+    var dec = D.CUR[s.cur].dec;
+    H.forms.cycle = { title: 'Payout schedule', sub: 'How often ' + X.name + ' is paid. The provider holds a payment for ' + D.many(cyc.settle, 'day') + ' first.', icon: 'cal', w: 520, submit: 'Save',
+      fields: [{ k: 'cycle', label: 'How often', kind: 'seg', cols: 3, span: 2, req: true, opts: Object.keys(D.CYCLES).map(function (k) { return [k, D.CYCLES[k][4], D.CYCLES[k][0]]; }) }, { k: 'min', label: 'Only when there is at least', kind: 'num', min: 0, max: 9999999, step: dec ? 0.01 : 1, unit: D.CUR[s.cur].sym.trim(), span: 2, help: 'A smaller amount waits for the next payout. 0 pays whatever is there.' }],
+      done: function (f) { var c = D.CYCLES[f.cycle] ? f.cycle : cycle; var mn = Math.max(0, Number(f.min) || 0); var same = c === cycle && mn === minPay; X.put({ cycle: c, minPay: mn }, same ? 'Nothing changed: payouts still go out ' + D.CYCLES[c][1] + '.' : 'Payouts go out ' + D.CYCLES[c][1] + (mn ? ', when at least ' + m(mn) + ' is ready' : '') + '.'); } };
+    var drawer = function (p) { return H.drawer({ title: p.no, sub: (p.early ? 'Paid out early' : 'Sales of ' + days(p)) + ' · ' + X.name, icon: 'bank', tone: p.state === 'back' ? 'bad' : (p.state === 'way' ? 'info' : 'ok'), chips: [[m(p.net), p.state === 'back' ? 'bad' : 'ok'], [D.many(p.orders, 'order'), 'mute']],
+      sections: [{ t: 'What is in it', rows: p.early ? [['The balance that was ready', m(p.gross)], ['Fees', 'Taken when each payment was made'], ['To the bank', m(p.net)]] : [['Sales through providers', m(p.gross)], ['Refunds', p.refunds ? '- ' + m(p.refunds) : 'None'], ['Provider fees, ' + s.feePct + '% + ' + m(s.feeFix), '- ' + m(p.fee)]].concat(sim.cloud ? [['Mishka Cloud, ' + D.PLANS[s.plan].fee + '%', '- ' + m(p.platform)]] : []).concat([['To the bank', m(p.net)]]) },
+        { t: 'Where it is', rows: [['State', p.state === 'way' ? 'Sent, arrives in 1 to 2 working days' : (p.state === 'back' ? 'Sent back by the bank' : 'In the bank')], ['Sent', D.ago(p.ago)], ['Bank account', bank], ['On the statement as', 'STRIPE ' + p.no]] },
+        { note: 'Cash on delivery and bank transfer are not in a payout: that money reaches the bank on its own.', tone: 'info' }],
+      actions: [{ label: 'Orders of these days', kind: 'primary', file: 'Orders', sel: {}, hint: { tab: 'all' } }, { label: 'Download the statement', do: H.say(p.no + '.pdf is ready, with a line for each order.', { tone: 'ok' }) }] }); };
+    var mx = Math.max(p30.gross, 1); var per100 = { USD: 100, JPY: 10000, AED: 100 }[s.cur] || 100;
+    var payNow = function () { var all = Object.assign({}, H.now().payNow || {}); all[sid] = D.payNowOf(H.now(), sid).concat([{ amt: bal.ready, n: Math.max(1, Math.round(bal.ready / s.aov)) }]); H.act({ payNow: all }, m(bal.ready) + ' is on its way to ' + bank + '. It arrives in 1 to 2 working days.', { tone: 'ok' }); };
+    return {
+      facts: { bank30: Math.round(p30.banked) },
+      sp: X, io: D.io(H, { what: 'these payouts', file: 'payouts-' + sid, one: 'list of payouts', cols: ['Payout', 'Order', 'Day', 'Amount', 'Refund', 'Provider fee', 'Platform fee', 'Net', 'State'] }),
+      headSub: noProv ? 'No provider that pays out is connected for ' + X.name + ', so no new payout builds up.' : 'What the providers of ' + X.name + ' send to the bank. ' + cyc.label + ', ' + D.many(cyc.settle, 'day') + ' after the payment.',
+      noProv: noProv, noProvT: 'No provider that pays out to the bank is connected for ' + X.name, provGo: H.go({}, {}),
+      payNow: bal.ready > 0 ? H.ask({ title: 'Pay out ' + m(bal.ready) + ' now?', text: 'The whole balance that is ready goes to ' + bank + ' today instead of with the next payout. Some providers charge 1% for a payout outside the schedule.', ok: 'Pay out now', tone: 'warn', then: payNow }) : H.say('Nothing is ready for the bank right now.' + (bal.early ? ' The balance was paid out today.' : ''), { tone: 'info' }), payNowOp: bal.ready > 0 ? '1' : '0.55',
+      hasBack: !!back, backT: back ? 'Payout ' + back.no + ' of ' + m(back.net) + ' was sent back' : '', backDo: H.ask({ title: 'Send it again?', text: 'Check at the provider that the account is in the name of ' + (D.STOREINFO[sid] || {}).legal + '. When it is right, the payout goes out again today.', ok: 'It is right, send again', tone: 'warn', then: function () { X.put({ payoutFixed: true }, 'The payout is on its way again.'); } }),
+      avail: m(bal.ready), availN: bal.ready > 0 ? (noProv ? 'still goes out with the next payout' : 'goes out with the next payout') : (bal.early ? 'paid out today' : 'nothing ready yet'), pending: m(bal.settling), pendingN: 'payments of the last ' + D.many(cyc.settle, 'day'), banked: m(p30.banked), bankedN: D.many(p30.nPaid, 'payout') + ' in the last 30 days',
+      nextT: noProv ? (bal.ready > 0 ? 'Last payout: ' + cyc.next : 'No next payout') : 'Next payout: ' + cyc.next, nextN: noProv ? (bal.ready > 0 ? m(bal.ready) + ' to ' + bank + '. After that nothing new builds up.' : 'Nothing new builds up until a provider such as Stripe is connected.') : 'About ' + m(bal.ready + bal.settling * 0.5) + ' to ' + bank + (minPay ? ', if it is at least ' + m(minPay) : ''),
+      path: [['The buyer pays', 'card, wallet or a local way', 'card', '#26252b', '#b6b3ff'], ['The provider holds it', D.many(cyc.settle, 'day') + ', against refunds', 'clock', '#26252b', '#f3c66b'], ['Fees come off', s.feePct + '% + ' + m(s.feeFix) + (sim.cloud ? ', and the platform fee' : ''), 'percent', '#26252b', '#f3a0b3'], ['Your bank', (D.ACCT[sid] || {}).bank || '', 'bank', '#1f3a2f', '#6fd9a8']].map(function (x, i) { return { t: x[0], n: x[1], icon: P[x[2]], bg: x[3], fg: x[4], line: i < 3 ? '#3a3940' : 'transparent' }; }),
+      viewSeg: H.seg('pview', [['all', 'All'], ['ok', 'Went through'], ['issue', 'Problems']], 'all'),
+      rows: rows1.map(function (p) { return { no: p.no, days: days(p), orders: String(p.orders), cut: p.early ? 'None' : '- ' + m(p.refunds + p.fee + p.platform), net: m(p.net), st: D.POSTATE[p.state], open: drawer(p) }; }),
+      hasMore: rows0.length > CUT, moreText: more ? 'Show the newest ' + CUT : 'Show all ' + D.many(rows0.length, 'payout') + ' of 30 days', moreDo: function () { H.set({ pmore: !more }); },
+      none: { show: !rows0.length, title: 'No payout here', text: view === 'issue' ? 'Every payout reached the bank.' : 'Nothing to show.', btn: 'Show all payouts', clear: function () { H.set({ pview: 'all' }); } },
+      foot: 'Payouts of the last 30 days, ' + cyc.low + '. Older ones are at the provider, and each one is also written to Activity of the CMS.',
+      fallSub: 'The sales of the last 30 days through providers, added up.',
+      fall: [['Sales through providers', p30.gross, 0, '#5b57d6', '#17161a', ''], ['Refunds', p30.refunds, p30.gross - p30.refunds, '#c8546d', '#a23a52', '- '], ['Provider fees', p30.fee, p30.gross - p30.refunds - p30.fee, '#e2a53a', '#8a5a00', '- ']].concat(sim.cloud ? [['Mishka Cloud fee', p30.platform, p30.gross - p30.refunds - p30.fee - p30.platform, '#8b87ea', '#4f4bcc', '- ']] : []).concat([['Held, the last ' + D.many(p30.settle, 'day'), p30.hold, p30.sent, '#a8a5a0', '#5c5a54', '- '], ['Paid out', p30.sent, 0, '#2fa672', '#177a53', '']]).map(function (b) { return { k: b[0], v: b[1] || !b[5] ? b[5] + m(b[1]) : 'None', l: (b[2] / mx * 100).toFixed(1) + '%', w: Math.max(0.6, b[1] / mx * 100).toFixed(1) + '%', bg: b[3], fg: b[4] }; }),
+      fallTip: 'Of every ' + m(per100) + ' sold through a provider, ' + m(per100 * (p30.gross - p30.refunds - p30.fee - p30.platform) / mx) + ' reaches the bank.' + (p30.refunds > p30.fee ? ' Refunds take more than fees: look at Returns.' : ''),
+      editCycle: H.form('cycle', { cycle: cycle, min: minPay }),
+      cycle: [['How often', cyc.label], ['Held first', D.many(cyc.settle, 'day')], ['Smallest payout', minPay ? m(minPay) : 'No limit'], ['Bank account', (D.ACCT[sid] || {}).bank || 'not set'], ['Paid in', s.cur]].map(function (x) { return { k: x[0], v: x[1], fg: '#17161a', ff: 'inherit' }; }),
+      outside: out.map(function (x) { return { t: D.METHOD[x[0]], n: x[1] + '% of the payments · ' + (x[0] === 'cod' ? 'the courier settles weekly' : 'the buyer pays your account'), v: m(v.gross30 * x[1] / 100), icon: P[D.METHOD_ICON[x[0]]] }; }), noOutside: !out.length,
+      heldPill: v.disputes.length ? D.pill('warn', D.many(v.disputes.length, 'dispute')) : D.pill('ok', 'Nothing held'),
+      held: [['For open disputes', v.disputes.length ? m(v.disputes.reduce(function (a, o) { return a + o.total; }, 0)) : m(0)], ['Reserve asked by the provider', 'None'], ['Refunds not yet taken off', m(0)]].map(function (x) { return { k: x[0], v: x[1], fg: '#17161a', ff: 'inherit' }; })
+    };

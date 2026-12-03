@@ -1,0 +1,487 @@
+{
+  "artboards": [
+    {
+      "file": "Map.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 2590,
+      "title": "1 · Map: how the pages connect",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Main.dc.html",
+      "x": 1680,
+      "y": 0,
+      "w": 1440,
+      "h": 4760,
+      "title": "2 · Overview: the whole shop on one page, live",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Live.dc.html",
+      "x": 3190,
+      "y": 0,
+      "w": 1440,
+      "h": 2500,
+      "title": "3 · Under Overview: the live view, everything that moves in the shop in one picture",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Orders.dc.html",
+      "x": 4870,
+      "y": 0,
+      "w": 1440,
+      "h": 1640,
+      "title": "4 · Orders: every order, what is paid and what must ship",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Order.dc.html",
+      "x": 6380,
+      "y": 0,
+      "w": 1440,
+      "h": 1800,
+      "title": "5 · Opens from Orders: one order, from paid to delivered",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Products.dc.html",
+      "x": 0,
+      "y": 2830,
+      "w": 1440,
+      "h": 1580,
+      "title": "6 · Products: what the store sells, with stock and price",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Product.dc.html",
+      "x": 3200,
+      "y": 2830,
+      "w": 1440,
+      "h": 2290,
+      "title": "7 · Opens from Products: one product, its variants, stock and sales",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "ProductEdit.dc.html",
+      "x": 4720,
+      "y": 2830,
+      "w": 1440,
+      "h": 2695,
+      "title": "8 · Opens from a product: the editor, with options that build the variants",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Collections.dc.html",
+      "x": 6240,
+      "y": 2830,
+      "w": 1440,
+      "h": 1420,
+      "title": "9 · Under Products: collections, kept by hand or filled by a rule",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Collection.dc.html",
+      "x": 7760,
+      "y": 2830,
+      "w": 1440,
+      "h": 1420,
+      "title": "10 · Opens from Collections: one collection, its products and its rule",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Stock.dc.html",
+      "x": 9280,
+      "y": 2830,
+      "w": 1440,
+      "h": 2920,
+      "title": "11 · Under Products: stock of every variant, batches on their way and the log",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Fulfilment.dc.html",
+      "x": 0,
+      "y": 5990,
+      "w": 1440,
+      "h": 1670,
+      "title": "12 · Every paid order on its way out: pick, pack, hand over, track",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shipment.dc.html",
+      "x": 1510,
+      "y": 5990,
+      "w": 1440,
+      "h": 1640,
+      "title": "13 · Opens from Fulfilment and from an order: one parcel, from the shelf to the door",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Returns.dc.html",
+      "x": 3190,
+      "y": 5990,
+      "w": 1440,
+      "h": 1315,
+      "title": "14 · What buyers send back, why, and what each return waits for",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Return.dc.html",
+      "x": 4700,
+      "y": 5990,
+      "w": 1440,
+      "h": 1430,
+      "title": "15 · Opens from Returns and from an order: one return, from the ask to the refund",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Carts.dc.html",
+      "x": 6380,
+      "y": 5990,
+      "w": 1440,
+      "h": 1440,
+      "title": "16 · Carts that were left, where buyers stopped and what brings them back",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Cart.dc.html",
+      "x": 7890,
+      "y": 5990,
+      "w": 1440,
+      "h": 1320,
+      "title": "17 · Opens from Abandoned carts: one cart, where the buyer stopped and how to win it back",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Customers.dc.html",
+      "x": 9570,
+      "y": 5990,
+      "w": 1440,
+      "h": 1750,
+      "title": "18 · Everyone who bought or signed up, in groups that fill themselves",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Customer.dc.html",
+      "x": 11080,
+      "y": 5990,
+      "w": 1440,
+      "h": 2040,
+      "title": "19 · Opens from Customers: one buyer, their orders, carts, returns and data",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Discounts.dc.html",
+      "x": 12760,
+      "y": 5990,
+      "w": 1440,
+      "h": 2370,
+      "title": "20 · Codes and automatic discounts, with what each one brought and cost",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Discount.dc.html",
+      "x": 14270,
+      "y": 5990,
+      "w": 1440,
+      "h": 1650,
+      "title": "21 · Opens from Discounts: one discount, tried on a cart, with what it brought",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Shipping.dc.html",
+      "x": 0,
+      "y": 8600,
+      "w": 1440,
+      "h": 2350,
+      "title": "22 · Shipping: zones, rates and couriers of a store",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Zone.dc.html",
+      "x": 1510,
+      "y": 8600,
+      "w": 1440,
+      "h": 1680,
+      "title": "23 · Opens from Shipping: one zone, its countries, rates and parcels",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Providers.dc.html",
+      "x": 3190,
+      "y": 8600,
+      "w": 1440,
+      "h": 1920,
+      "title": "24 · Payments: how each store is paid, its providers and ways to pay",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Provider.dc.html",
+      "x": 4700,
+      "y": 8600,
+      "w": 1440,
+      "h": 1670,
+      "title": "25 · Opens from Payments: one provider of one store, its keys, events and ways to pay",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Tax.dc.html",
+      "x": 6380,
+      "y": 8600,
+      "w": 1440,
+      "h": 2060,
+      "title": "26 · Under Payments: tax, where a store collects it and what a cart is charged",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Payouts.dc.html",
+      "x": 8060,
+      "y": 8600,
+      "w": 1440,
+      "h": 1700,
+      "title": "27 · Under Payments: payouts, from the sales to the bank",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Kit.dc.html",
+      "x": 9740,
+      "y": 8600,
+      "w": 1440,
+      "h": 3190,
+      "title": "28 · Storefront: the shop pages of the CMS and the blocks Commerce brings to the page builder",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Languages.dc.html",
+      "x": 11420,
+      "y": 8600,
+      "w": 1440,
+      "h": 1960,
+      "title": "29 · Under Storefront: languages of the shop and the money a buyer sees",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Emails.dc.html",
+      "x": 13100,
+      "y": 8600,
+      "w": 1440,
+      "h": 2510,
+      "title": "30 · Under Storefront: the emails the shop sends to buyers, in each language",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Settings.dc.html",
+      "x": 14780,
+      "y": 8600,
+      "w": 1440,
+      "h": 2070,
+      "title": "31 · Settings of one store: its details, the rules of orders and stock, the team and the plan",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Modules.dc.html",
+      "x": 0,
+      "y": 12030,
+      "w": 1440,
+      "h": 3840,
+      "title": "32 · Extend: the plugins of the install, the library, and where plugins plug in",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Module.dc.html",
+      "x": 1510,
+      "y": 12030,
+      "w": 1440,
+      "h": 2170,
+      "title": "33 · Opens from Extend: one plugin, what it adds, its slots, events, settings and health",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Flow.dc.html",
+      "x": 3190,
+      "y": 12030,
+      "w": 1440,
+      "h": 1760,
+      "title": "34 · Order flow: the steps an order goes through in a store, who does each one and what it starts",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Rules.dc.html",
+      "x": 4870,
+      "y": 12030,
+      "w": 1440,
+      "h": 2430,
+      "title": "35 · Rules: everything a store does by itself, the built-in switches and the rules it made",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Fields.dc.html",
+      "x": 6550,
+      "y": 12030,
+      "w": 1440,
+      "h": 2170,
+      "title": "36 · Custom fields: the extra fields a store adds to its products, variants, orders, buyers and collections",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Developers.dc.html",
+      "x": 8230,
+      "y": 12030,
+      "w": 1440,
+      "h": 3540,
+      "title": "37 · Developers: the API keys, webhooks, deliveries and the API of one store",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Segments.dc.html",
+      "x": 9910,
+      "y": 12030,
+      "w": 1440,
+      "h": 2190,
+      "title": "38 · Segments: saved groups of buyers that fill themselves, and what to do with each one",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Stores.dc.html",
+      "x": 0,
+      "y": 16110,
+      "w": 1440,
+      "h": 1850,
+      "title": "39 · Stores: every store of the install on one board, for its owner",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Store.dc.html",
+      "x": 1510,
+      "y": 16110,
+      "w": 1440,
+      "h": 1970,
+      "title": "40 · Opens from Stores: one store as the owner of the install sees it, with its setup, numbers, usage and people",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Plan.dc.html",
+      "x": 3190,
+      "y": 16110,
+      "w": 1440,
+      "h": 2530,
+      "title": "41 · Plan and usage: what a store costs on Mishka Cloud or on your own server, and what it uses",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Mobile.dc.html",
+      "x": 4870,
+      "y": 16110,
+      "w": 1440,
+      "h": 1410,
+      "title": "42 · On a phone: the same Commerce admin in the hand, on four screens that work",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "MobSell.dc.html",
+      "x": 0,
+      "y": 18880,
+      "w": 1440,
+      "h": 1620,
+      "title": "43 · On a phone, selling: the live view, fulfilment, returns and carts in the hand",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "MobCat.dc.html",
+      "x": 1680,
+      "y": 18880,
+      "w": 1440,
+      "h": 1620,
+      "title": "44 · On a phone, catalogue: one product, a new product from the camera, stock and collections in the hand",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "MobBuy.dc.html",
+      "x": 3360,
+      "y": 18880,
+      "w": 1440,
+      "h": 1620,
+      "title": "45 · On a phone, buyers and offers: one customer, segments, discounts and a code to show",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "MobSet.dc.html",
+      "x": 5040,
+      "y": 18880,
+      "w": 1440,
+      "h": 1620,
+      "title": "46 · On a phone, set-up: shipping, payments, tax, payouts, the storefront, languages, emails and settings in the hand",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "MobExt.dc.html",
+      "x": 6720,
+      "y": 18880,
+      "w": 1440,
+      "h": 1620,
+      "title": "47 · On a phone, extend and stores: plugins, the order flow, rules, developers, the stores and the plan in the hand",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Reports.dc.html",
+      "x": 0,
+      "y": 20740,
+      "w": 1440,
+      "h": 1900,
+      "title": "48 · Under Overview: reports, every number of the shop as a table you can save, send and export",
+      "expand": "fill",
+      "is_interactive": true
+    }
+  ],
+  "launch": {
+    "view": "canvas"
+  }
+}

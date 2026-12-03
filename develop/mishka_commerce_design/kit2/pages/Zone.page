@@ -1,0 +1,140 @@
+@@meta
+title=Opens from Shipping: one zone, its countries, rates and parcels
+height=1680
+tab=shipping
+@@head
+[Commerce](Main) · [Shipping](Shipping) · {{crumb}} | {{name}} | {{sub}}
+@@h1
+<sc-if value="{{ok}}" hint-placeholder-val="{{true}}"><pill x="st"/></sc-if>
+@@actions
+<sc-if value="{{ok}}" hint-placeholder-val="{{true}}"><io1/><button type="button" class="mk-b2" onClick="{{pause}}" style="$btn2; height: 40px"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round"><path d="{{pauseIcon}}"></path></svg>{{pauseText}}</button><button type="button" class="mk-btn" onClick="{{newRate}}" style="$btn"><ic n="plus" s="14"/>New rate</button></sc-if>
+@@main
+<storepick/>
+<sc-if value="{{gone}}" hint-placeholder-val="{{false}}"><section style="$card"><div style="$empty"><span style="width: 44px; height: 44px; $tile; border-radius: 13px; background: #f2f1ec; color: #5c5a54"><ic n="globe" s="20"/></span><div style="font-family: 'Space Grotesk', sans-serif; font-size: 16px; font-weight: 600; color: #17161a">{{goneTitle}}</div><div style="$sub; max-width: 440px">{{goneText}}</div><a href="Shipping.dc.html" onClick="{{shipGo}}" class="mk-b2" style="$btn2; margin-top: 6px; text-decoration: none">Back to Shipping</a></div></section></sc-if>
+<sc-if value="{{ok}}" hint-placeholder-val="{{true}}">
+<stats x="stats"/>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px; align-items: start">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<section style="$card; overflow: hidden">
+<div style="padding: 18px 20px 12px; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px"><div><h2 style="$h2">Rates of this zone</h2><div style="margin-top: 3px; $sub">The buyer picks one at the delivery step. The first one that is offered is picked already.</div></div></div>
+<div style="display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.3fr) 96px 96px 108px; gap: 12px; $th"><span>Rate</span><span>Price</span><span>Picked</span><span>State</span><span></span></div>
+<sc-for list="{{rates}}" as="r" hint-placeholder-count="2"><div style="display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.3fr) 96px 96px 108px; gap: 12px; $tr; padding-top: 11px; padding-bottom: 11px; opacity: {{r.op}}"><span style="min-width: 0"><span style="display: block; font-size: 12.5px; font-weight: 700; color: #17161a">{{r.name}}</span><span style="display: block; $sub; font-size: 11px">{{r.carrier}} · {{r.eta}}</span></span><span style="font-size: 12px; font-weight: 600; color: #3a382f">{{r.price}}</span><span><span style="display: block; $num; font-size: 12.5px">{{r.picked}}</span><span style="display: block; margin-top: 4px; height: 5px; border-radius: 3px; background: #f2f1ec; overflow: hidden"><span style="display: block; height: 100%; width: {{r.pw}}; background: #5b57d6; border-radius: 3px"></span></span></span><span><pill x="r.st"/></span><span style="display: flex; justify-content: flex-end; gap: 6px"><button type="button" class="mk-b2" onClick="{{r.flip}}" title="{{r.flipTip}}" aria-label="{{r.flipTip}}" style="$ibtn"><svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="{{r.flipIcon}}"></path></svg></button><button type="button" class="mk-b2" onClick="{{r.edit}}" title="Change this rate" aria-label="Change this rate" style="$ibtn"><ic n="edit" s="13" w="2"/></button><button type="button" class="mk-b2" onClick="{{r.del}}" title="Delete this rate" aria-label="Delete this rate" style="$ibtn; color: #a23a52"><ic n="trash" s="13" w="2"/></button></span></div></sc-for>
+<sc-if value="{{paused}}" hint-placeholder-val="{{false}}"><div style="padding: 14px 20px; display: flex; align-items: center; gap: 10px; background: #f2f1ec; color: #5c5a54; font-size: 12.5px; font-weight: 600"><ic n="warn" s="15"/><span style="flex: 1 1 auto">The zone is paused, so none of its rates is offered. Buyers there are told the store does not deliver to them for now.</span></div></sc-if>
+<sc-if value="{{noRates}}" hint-placeholder-val="{{false}}"><div style="padding: 14px 20px; display: flex; align-items: center; gap: 10px; background: #fdf3dc; color: #8a5a00; font-size: 12.5px; font-weight: 600"><ic n="warn" s="15"/><span style="flex: 1 1 auto">No rate is offered, so buyers in this zone cannot finish the checkout.</span></div></sc-if>
+<div style="padding: 12px 20px; $sub; font-size: 11.5px">A change counts for new carts. Orders that are placed keep the delivery they paid for.</div>
+</section>
+
+<section style="$card; padding: 20px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px"><div><h2 style="$h2">Countries</h2><div style="margin-top: 3px; $sub">{{ccSub}}</div></div><search v="cq" set="setCq" ph="Search a country…" w="220"/></div>
+<div style="margin-top: 10px"><seg x="regionSeg"/></div>
+<div style="margin-top: 12px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px"><sc-for list="{{countries}}" as="c" hint-placeholder-count="9"><button type="button" onClick="{{c.flip}}" aria-pressed="{{c.on}}" title="{{c.tip}}" style="display: flex; align-items: center; gap: 9px; border-radius: 10px; border: 1px solid {{c.bd}}; background: {{c.bg}}; padding: 8px 10px; text-align: left; font-family: inherit; cursor: pointer; opacity: {{c.op}}"><span style="flex: none; width: 18px; height: 18px; box-sizing: border-box; border-radius: 6px; border: 1.5px solid {{c.boxBd}}; color: #ffffff; display: flex; align-items: center; justify-content: center; background: {{c.box}}"><ic n="check" s="11" w="3"/></span><span style="flex: 1 1 auto; min-width: 0"><span style="display: block; font-size: 12px; font-weight: 700; color: #17161a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.name}}</span><span style="display: block; $sub; font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.n}}</span></span></button></sc-for></div>
+<empty x="noCountry"/>
+<sc-if value="{{hasPages}}" hint-placeholder-val="{{true}}"><div style="margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px"><span style="$sub">{{pageText}}</span><span style="display: flex; gap: 6px"><button type="button" class="mk-b2" onClick="{{prev}}" style="$btn2; height: 30px; font-size: 11.5px; opacity: {{prevOp}}"><ic n="chevl" s="12" w="2"/>Earlier</button><button type="button" class="mk-b2" onClick="{{next}}" style="$btn2; height: 30px; font-size: 11.5px; opacity: {{nextOp}}">Later<ic n="chevr" s="12" w="2"/></button></span></div></sc-if>
+</section>
+
+<section style="$card; overflow: hidden">
+<div style="padding: 18px 20px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px"><div><h2 style="$h2">Latest parcels to this zone</h2><div style="margin-top: 3px; $sub">{{ordSub}}</div></div><a href="Orders.dc.html" onClick="{{ordersGo}}" style="$more">All orders</a></div>
+<sc-for list="{{orders}}" as="o" hint-placeholder-count="4"><a class="mk-row" href="Order.dc.html" onClick="{{o.go}}" style="display: grid; grid-template-columns: 110px minmax(0, 1.2fr) minmax(0, 1fr) 90px 120px; gap: 12px; $tr; padding-top: 10px; padding-bottom: 10px; text-decoration: none; color: inherit"><span style="$mono; font-weight: 600; color: #17161a">{{o.no}}</span><span style="min-width: 0"><span style="display: block; font-size: 12.5px; font-weight: 700; color: #17161a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{o.name}}</span><span style="display: block; $sub; font-size: 11px">{{o.place}}</span></span><span style="font-size: 12px; font-weight: 600; color: #3a382f; overflow-wrap: anywhere">{{o.ship}}</span><span style="text-align: right; $num; font-size: 12.5px">{{o.paid}}</span><span><pill x="o.ful"/></span></a></sc-for>
+<sc-if value="{{noOrders}}" hint-placeholder-val="{{false}}"><div style="padding: 16px 20px; $sub">No order went to this zone yet.</div></sc-if>
+</section>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 16px">
+<section style="$dark; padding: 20px">
+<div style="font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #a8a5a0">A parcel to {{name}}</div>
+<div style="margin-top: 10px; display: flex; align-items: flex-end; gap: 10px"><span style="font-family: 'Space Grotesk', sans-serif; font-size: 34px; font-weight: 600; letter-spacing: -0.02em">{{dayBig}}</span><span style="padding-bottom: 6px; font-size: 12.5px; font-weight: 600; color: #c9c6be">{{dayWord}}</span></div>
+<div style="margin-top: 14px; display: flex; align-items: flex-end; gap: 4px; height: 64px"><sc-for list="{{dayBars}}" as="b" hint-placeholder-count="8"><span title="{{b.tip}}" style="flex: 1 1 0; height: {{b.h}}; border-radius: 4px 4px 0 0; background: {{b.bg}}"></span></sc-for></div>
+<div style="margin-top: 5px; display: flex; justify-content: space-between; font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #a8a5a0"><span>{{dayMin}}</span><span>{{dayMax}}</span></div>
+<div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid #2e2d33; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px"><sc-for list="{{darkFacts}}" as="x" hint-placeholder-count="2"><div><div style="font-size: 10.5px; font-weight: 700; color: #a8a5a0">{{x.k}}</div><div style="margin-top: 2px; font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 600; color: {{x.fg}}">{{x.v}}</div></div></sc-for></div>
+</section>
+
+<section style="$card; padding: 20px">
+<h2 style="$h2">Postage of this zone</h2><div style="margin-top: 3px; $sub">The last 30 days.</div>
+<div style="margin-top: 8px"><kv x="money"/></div>
+<div style="$soft; margin-top: 12px; padding: 10px 12px; font-size: 12px; font-weight: 600; color: #3a382f">{{moneyTip}}</div>
+</section>
+
+<sc-if value="{{isHome}}" hint-placeholder-val="{{true}}"><section style="$card; padding: 20px">
+<h2 style="$h2">Without a courier</h2><div style="margin-top: 3px; $sub">For buyers near the shop, next to the rates of this zone. Both are set on Shipping.</div>
+<div style="margin-top: 12px; display: flex; flex-direction: column; gap: 8px"><sc-for list="{{nearRows}}" as="n" hint-placeholder-count="2"><a class="mk-card" href="Shipping.dc.html" onClick="{{n.go}}" style="display: flex; align-items: center; gap: 11px; $soft; padding: 10px 12px; text-decoration: none; color: inherit; background: #ffffff"><span style="width: 32px; height: 32px; $tile; background: #f2f1ec; color: #3a382f"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round"><path d="{{n.icon}}"></path></svg></span><span style="flex: 1 1 auto; min-width: 0"><span style="display: block; font-size: 12.5px; font-weight: 700; color: #17161a">{{n.t}}</span><span style="display: block; $sub; font-size: 11px; overflow-wrap: anywhere">{{n.n}}</span></span><pill x="n.st"/></a></sc-for></div>
+</section></sc-if>
+
+<sc-if value="{{abroad}}" hint-placeholder-val="{{true}}"><section style="$card; padding: 20px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px"><h2 style="$h2">Customs</h2><plug n="Parcel labels"/></div><div style="margin-top: 3px; $sub">Parcels of this zone cross a border.</div>
+<div style="margin-top: 12px"><togs x="customsTogs"/></div>
+<div style="margin-top: 12px"><kv x="customs"/></div>
+</section></sc-if>
+
+<section style="$card; padding: 20px">
+<h2 style="$h2">This zone</h2>
+<div style="margin-top: 8px"><kv x="facts"/></div>
+<div style="margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px"><button type="button" class="mk-b2" onClick="{{rename}}" style="$btn2"><ic n="edit" s="13"/>Rename</button><button type="button" class="mk-b2" onClick="{{del}}" style="$btn2; color: #a23a52; border-color: #f0d5dc"><ic n="trash" s="13"/>Delete the zone</button></div>
+<div style="margin-top: 12px"><slot0 n="commerce:zone:side" what="a card of its own, such as duties or a local holiday calendar"/></div>
+</section>
+</div>
+</div>
+</sc-if>
+@@js
+    var sim = H.sim; var S = H.S; var P = H.P; var want = H.sel('zone', ''); var ids = D.STORES.map(function (x) { return x.id; });
+    // The zone ids repeat across stores, so the store comes with the selection. A master in All stores picks the store here; a store admin sees the own store only.
+    var kept = S.sst && ids.indexOf(S.sst) >= 0 ? S.sst : 'kiln'; var asked = H.sel('zoneStore', ''); var sid = sim.all ? (ids.indexOf(asked) >= 0 ? asked : kept) : sim.site;
+    var hit = D.zonesNow(S, sid).filter(function (x) { return !want || x.id === want; })[0] || null;
+    if (!hit && want && sim.all && !asked) { ids.forEach(function (id) { if (!hit) { hit = D.zonesNow(S, id).filter(function (x) { return x.id === want; })[0] || null; } }); if (hit) { sid = hit.store; } }
+    var sp = { show: sim.all, seg: H.seg('zst', D.STORES.map(function (x) { return [x.id, x.name.replace(/\.$/, '')]; }), sid, function (id) { var first = D.zonesNow(H.now(), id)[0]; H.put({ sst: id }); H.go({ zone: first ? first.id : '', zoneStore: id })(); }) };
+    if (!hit) { var none = !want; var sn = D.store(sid).name.replace(/\.$/, '');
+      return { ok: false, gone: true, isHome: false, nearRows: [], sp: sp, crumb: 'Not found', name: none ? 'No zone yet' : 'Zone not found', sub: '', io: function () {}, shipGo: H.go({}),
+        goneTitle: none ? sn + ' has no zone yet' : 'This zone is not here any more', goneText: none ? 'Make one on Shipping: a zone is a group of countries with its own rates.' : 'It was deleted, or it belongs to another store. Its countries are in no zone until you add them to one.' }; }
+    var z = hit; sid = z.store; var s = D.store(sid); var cur = s.cur; var m = function (n) { return D.fm(n, s.cur); }; var v = sim.per[sid]; var zones = D.zonesNow(S, sid); var openRate = D.rateForm(H, sid, zones);
+    var s30 = D.SHIP30[sid]; var parcels = Math.round(v.orders30 * 0.96 * z.share / 100); var paid = s30[0] * z.share / 100 * (z.home ? 0.92 : 1.4); var cost = s30[1] * z.share / 100 * (z.home ? 0.9 : 1.55); var onTime = z.home ? 96 : (z.days > 9 ? 84 : 91);
+    var rs = z.rates; var liveR = rs.filter(function (r) { return r.live; }); var pickShare = function (r, i) { return !r.on || r.made ? 0 : (liveR.length < 2 ? 100 : (r.id === 'exp' ? 14 : (i === 0 ? 86 : Math.round(100 / liveR.length)))); };
+    var owner = {}; zones.forEach(function (x) { x.cc.forEach(function (c) { owner[c] = x; }); });
+    var region = H.val('zreg', 'all'); var cq = H.val('cq', ''); var qq = String(cq).trim().toLowerCase(); var regions = ['all'].concat(D.COUNTRIES.map(function (c) { return c[2]; }).filter(function (r, i, a) { return a.indexOf(r) === i; }));
+    var list = D.COUNTRIES.filter(function (c) { return (region === 'all' || c[2] === region) && (!qq || c[1].toLowerCase().indexOf(qq) >= 0 || c[0].toLowerCase() === qq); }).sort(function (a, b) { return (z.cc.indexOf(b[0]) >= 0 ? 1 : 0) - (z.cc.indexOf(a[0]) >= 0 ? 1 : 0); });
+    var PER = 12; var pages = Math.max(1, Math.ceil(list.length / PER)); var pg = Math.min(H.val('zpg', 0), pages - 1); var shown = list.slice(pg * PER, pg * PER + PER);
+    var orders = v.rows.filter(function (o) { return z.cc.indexOf(D.cust(o.cust).cc) >= 0 && o.ful !== 'none'; }).slice(0, 5);
+    H.forms.zoneName = { title: 'Rename the zone', sub: 'Only your team sees this name.', icon: 'edit', w: 460, submit: 'Save', fields: [{ k: 'name', label: 'Name', req: true, len: 40, span: 2 }], done: function (f) { var p = {}; p[z.id] = { name: String(f.name).trim() }; D.zonePatch(H, sid, p, 'The zone is called ' + String(f.name).trim() + ' now.'); } };
+    var pickOn = D.dsPickOn(S, sid); var placesL = D.dsPlaces(S, sid); var loc = D.dsLocal(S, sid); var toShip = function () { if (sim.all) { H.put({ sst: sid }); } };
+    var bars = [3, 9, 22, 31, 19, 9, 5, 2]; var maxB = 31; var base = Math.max(1, Math.round(z.days - 3));
+    return {
+      ok: true, gone: false, sp: sp, goneTitle: '', goneText: '', shipGo: H.go({}), paused: !z.on, crumb: z.name, name: z.name, sub: 'A zone of ' + s.name.replace(/\.$/, '') + ' · ' + D.many(z.cc.length, 'country', 'countries') + ' · ' + (z.on ? D.many(liveR.length, 'rate') + ' offered' : 'paused, no rate offered') + (z.share ? ' · ' + z.share + '% of the parcels' : ''),
+      st: z.on ? D.pill('ok', 'Delivers') : D.pill('mute', 'Paused'), io: D.io(H, { what: 'this zone', file: 'zone-' + z.id, one: 'zone', cols: ['Country', 'Rate', 'Courier', 'Price', 'Free from', 'Price by weight', 'Takes'] }),
+      pauseText: z.on ? 'Pause the zone' : 'Deliver again', pauseIcon: z.on ? P.pause : P.play, pause: z.on ? H.ask({ title: 'Pause ' + z.name + '?', text: 'Buyers with an address in ' + (z.cc.length === 1 ? D.country(z.cc[0]) : 'these ' + z.cc.length + ' countries') + ' are told that the store does not deliver there for now. Orders that are placed still go out.', ok: 'Pause', tone: 'warn', then: function () { var p = {}; p[z.id] = { off: true }; D.zonePatch(H, sid, p, z.name + ' is paused.'); } }) : function () { var p = {}; p[z.id] = { off: false }; D.zonePatch(H, sid, p, z.name + ' delivers again.'); },
+      newRate: openRate(null, z.id),
+      stats: [
+        { k: 'Parcels in 30 days', v: D.n(parcels), n: z.share + '% of all parcels', icon: P.box, tile: z.tile, ink: z.ink, even: true, odd: false },
+        { k: 'On the road', v: z.days ? D.many(Number(z.days.toFixed(1)), 'day') : 'No parcel yet', n: 'from handed over to delivered', icon: P.truck, tile: '#f2f1fc', ink: '#4f4bcc', even: true, odd: false },
+        { k: 'Arrive on time', v: parcels ? onTime + '%' : 'No parcel yet', n: 'inside what the rate says', icon: P.check, tile: onTime < 90 ? '#fdf3dc' : '#edf7f1', ink: onTime < 90 ? '#8a5a00' : '#177a53', even: true, odd: false },
+        { k: 'Delivery cost you', v: m(Math.max(0, cost - paid)), n: 'after what buyers paid', icon: P.coin, tile: '#f2f1ec', ink: '#5c5a54', even: true, odd: false }
+      ],
+      noRates: z.on && !liveR.length,
+      rates: rs.map(function (r, i) { var ps = pickShare(r, i); return { name: r.name, carrier: r.carrier, eta: r.eta, price: D.rateText(r, cur, S, sid), picked: r.made ? 'New' : ps + '%', pw: ps + '%', st: !z.on ? D.pill('mute', 'Paused') : (r.on ? D.pill('ok', 'Offered') : D.pill('mute', 'Off')), op: r.live ? '1' : '0.6', edit: openRate(r), flipTip: r.on ? 'Stop offering ' + r.name : 'Offer ' + r.name + ' again', flipIcon: r.on ? P.pause : P.play,
+        flip: function () { D.ratePatch(H, sid, r.id, { off: r.on }, r.name + (r.on ? ' is no longer offered at the checkout.' : ' is offered at the checkout again.')); },
+        del: H.ask({ title: 'Delete ' + r.name + '?', text: 'Buyers in ' + z.name + ' cannot pick it any more. Orders that used it keep it.' + (liveR.length === 1 && r.live ? ' It is the only rate on offer in the zone: without one, nobody there can check out.' : ''), ok: 'Delete', tone: 'bad', then: function () { D.ratePatch(H, sid, r.id, { gone: true }, r.name + ' is deleted.'); } }) }; }),
+      ccSub: D.many(z.cc.length, 'country', 'countries') + ' in this zone. A country is in one zone at a time: ticking one that is in another zone moves it here.', cq: cq, setCq: function (e) { H.set({ cq: e.target.value, zpg: 0 }); },
+      regionSeg: H.seg('zreg', regions.map(function (r) { return [r, r === 'all' ? 'All' : r]; }), 'all', function () { H.set({ zpg: 0 }); }),
+      countries: shown.map(function (c) { var mine = z.cc.indexOf(c[0]) >= 0; var o = owner[c[0]]; var other = o && o.id !== z.id; var homeOf = c[0] === s.home && mine;
+        return { name: c[1], n: mine ? (homeOf ? 'Home country' : 'In this zone') : (other ? 'In ' + o.name : 'In no zone'), on: mine ? 'true' : 'false', tip: mine ? (z.cc.length === 1 ? c[1] + ' is the only country of this zone' : 'Take ' + c[1] + ' out of this zone') : (other && o.cc.length === 1 ? c[1] + ' is the only country of ' + o.name : 'Add ' + c[1] + ' to this zone'), bd: mine ? '#cfccf5' : '#ecebe6', bg: mine ? '#f7f6ff' : '#ffffff', box: mine ? '#5b57d6' : '#ffffff', boxBd: mine ? '#5b57d6' : '#cfccc4', op: '1',
+          flip: function () { var p = {}; if (mine) { if (z.cc.length === 1) { H.toast(c[1] + ' is the only country of ' + z.name + ', and a zone needs at least one. To stop delivering there, pause or delete the zone.', { tone: 'warn' }); return; } p[z.id] = { cc: z.cc.filter(function (x) { return x !== c[0]; }) }; D.zonePatch(H, sid, p, c[1] + ' is out of ' + z.name + '. It is in no zone now.'); }
+            else { if (other && o.cc.length === 1) { H.toast(c[1] + ' is the only country of ' + o.name + ', and a zone needs at least one. To move it here, delete ' + o.name + ' on its own board first.', { tone: 'warn' }); return; }
+              p[z.id] = { cc: z.cc.concat([c[0]]) }; if (other) { p[o.id] = { cc: o.cc.filter(function (x) { return x !== c[0]; }) }; } D.zonePatch(H, sid, p, c[1] + (other ? ' moved from ' + o.name + ' to ' : ' is added to ') + z.name + '.'); } } }; }),
+      noCountry: { show: !shown.length, title: 'No country fits', text: 'Nothing fits "' + String(cq).trim() + '".', btn: 'Show all countries', clear: function () { H.set({ cq: '', zreg: 'all', zpg: 0 }); } },
+      hasPages: pages > 1, pageText: 'Page ' + (pg + 1) + ' of ' + pages + ' · ' + D.many(list.length, 'country', 'countries'), prev: function () { H.set({ zpg: Math.max(0, pg - 1) }); }, next: function () { H.set({ zpg: Math.min(pages - 1, pg + 1) }); }, prevOp: pg ? '1' : '0.45', nextOp: pg < pages - 1 ? '1' : '0.45',
+      ordSub: orders.length ? 'From the orders on these boards.' : '', ordersGo: H.go({}, {}), noOrders: !orders.length,
+      orders: orders.map(function (o) { var c = D.cust(o.cust); return { no: o.no, name: c.name, place: D.place(c), ship: o.shipName, paid: o.shipFree ? 'Free' : m(o.ship), ful: D.FUL[o.ful] || D.FUL.none, go: H.go({ order: o.id }) }; }),
+      dayBig: String(Number((z.days || 0).toFixed(1))), dayWord: (Number((z.days || 0).toFixed(1)) === 1 ? 'day' : 'days') + ' on the road, usual', dayBars: bars.map(function (b, i) { return { h: Math.round(b / maxB * 100) + '%', bg: i > 5 ? '#e2a53a' : '#8b87ea', tip: D.many(base + i, 'day') + ': ' + b + '% of parcels' }; }), dayMin: D.many(base, 'day'), dayMax: D.many(base + 7, 'day'),
+      darkFacts: [{ k: 'On time', v: parcels ? onTime + '%' : 'n/a', fg: onTime < 90 ? '#f3c66b' : '#6fd9a8' }, { k: 'Lost or sent back', v: z.home ? '0.3%' : '1.1%', fg: '#ffffff' }],
+      money: [['Buyers paid', m(paid)], ['Couriers cost', m(cost)], ['The gap', m(Math.max(0, cost - paid))], ['For each parcel', m(cost / Math.max(1, parcels))]].map(function (x) { return { k: x[0], v: x[1], fg: '#17161a', ff: 'inherit' }; }),
+      moneyTip: z.home ? (D.freeFrom(S, sid) ? 'Most of the gap is free delivery from ' + m(D.freeFrom(S, sid)) + ', which also makes carts bigger.' : 'No rate here goes free now, so buyers pay for every parcel.') : 'Parcels abroad cost more than buyers pay. A price by weight, or a higher first kg, closes the gap.',
+      isHome: !!z.home, nearRows: [{ t: 'Pickup at the shop', n: pickOn ? placesL.map(function (p) { return p.name; }).join(', ') + ' · always free' : 'Buyers cannot pick it at the checkout', st: pickOn ? D.pill('ok', D.many(placesL.length, 'place')) : D.pill('mute', 'Off'), icon: P.store, go: toShip },
+        { t: 'Local delivery', n: loc.on ? loc.where + ' · ' + (loc.price ? m(loc.price) : 'free') + (loc.min ? ' · from an order of ' + m(loc.min) : '') : 'The store does not bring orders itself', st: loc.on ? D.pill('ok', 'On') : D.pill('mute', 'Off'), icon: P.pin, go: toShip }],
+      abroad: !z.home, customsTogs: D.togs(H, sid, [['duty:' + z.id, 'Collect duties at the checkout', 'The buyer pays them with the order, so the courier asks for nothing at the door.', false], ['form:' + z.id, 'Print the customs form with the label', 'Filled from the products: what it is, worth, weight, where it was made.', true]]),
+      customs: [['Made in', D.country(s.home)], ['Product codes', 'From the product, field "customs code"'], ['Worth on the form', 'What the buyer paid, without delivery']].map(function (x) { return { k: x[0], v: x[1], fg: '#17161a', ff: 'inherit' }; }),
+      facts: [['Store', s.name], ['Countries', String(z.cc.length)], ['Rates', D.many(rs.length, 'rate') + ', ' + liveR.length + ' offered'], ['Courier', z.home ? D.homeCarrier(sid) : 'DHL Express']].map(function (x) { return { k: x[0], v: x[1], fg: '#17161a', ff: 'inherit' }; }),
+      rename: H.form('zoneName', { name: z.name }),
+      del: H.drawer({ title: 'Delete ' + z.name + '?', sub: 'A zone of ' + s.name.replace(/\.$/, '') + '.', icon: 'trash', tone: 'bad', chips: [[D.many(z.cc.length, 'country', 'countries'), 'mute'], [D.many(rs.length, 'rate'), 'mute']],
+        sections: [{ text: (z.cc.length === 1 ? D.country(z.cc[0]) + ' will be in no zone, so buyers there cannot check out.' : 'Its ' + z.cc.length + ' countries will be in no zone, so buyers there cannot check out.') + (rs.length === 1 ? ' Its one rate goes with it.' : (rs.length ? ' Its ' + rs.length + ' rates go with it.' : '')) + ' Orders that are placed are not touched.' },
+          { note: 'You go back to Shipping, where Undo brings the zone back.', tone: 'info' }],
+        actions: [{ label: 'Delete the zone', kind: 'danger', file: 'Shipping', do: function () { var was = H.now().zone || {}; var p = {}; p[z.id] = { gone: true }; D.zonePatch(H, sid, p);
+          var o = { zoneDel: { sid: sid, at: Date.now(), was: was, text: z.name + ' is deleted' + (rs.length ? ', with ' + (rs.length === 1 ? 'its rate' : 'its ' + D.many(rs.length, 'rate')) : '') + '.' } }; if (sim.all) { o.sst = sid; } H.put(o); } }] })
+    };

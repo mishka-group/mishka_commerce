@@ -1,0 +1,119 @@
+@@meta
+title=Under Payments: tax, where a store collects it and what a cart is charged
+height=2060
+tab=tax
+@@head
+[Commerce](Main) · [Payments](Providers) · Tax | Tax | {{headSub}}
+@@actions
+<io1/><button type="button" class="mk-btn" onClick="{{addReg}}" style="$btn"><ic n="plus" s="14"/>Collect in a new place</button>
+@@main
+<storepick/>
+<sc-if value="{{hasAlert}}" hint-placeholder-val="{{true}}"><div style="border-radius: 14px; border: 1px solid #f0d5dc; background: #fbeef1; color: #a23a52; padding: 12px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; animation: mk-fade .2s"><span style="width: 32px; height: 32px; $tile; background: #ffffff; color: #a23a52"><ic n="warn" s="16"/></span><span style="flex: 1 1 320px; min-width: 0"><span style="display: block; font-size: 13px; font-weight: 700">{{alertT}}</span><span style="display: block; font-size: 12px; font-weight: 500; opacity: 0.9">{{alertN}}</span></span><button type="button" class="mk-b2" onClick="{{alertDo}}" style="$btn2; border-color: #f0d5dc; color: #a23a52; font-weight: 800">{{alertBtn}}</button></div></sc-if>
+<stats x="stats"/>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px; align-items: start">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<section style="$card; overflow: hidden">
+<div style="padding: 18px 20px 12px"><h2 style="$h2">Where {{storeName}} collects tax</h2><div style="margin-top: 3px; $sub">{{homeNote}}</div></div>
+<sc-if value="{{hasRegs}}" hint-placeholder-val="{{true}}"><div style="display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 80px minmax(0, 1fr) 110px; gap: 12px; $th"><span>Place</span><span>Tax</span><span>Rate</span><span>Number</span><span>State</span></div>
+<sc-for list="{{regs}}" as="r" hint-placeholder-count="2"><div style="display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 80px minmax(0, 1fr) 110px; gap: 12px; $tr; padding-top: 11px; padding-bottom: 11px"><span style="display: flex; align-items: center; gap: 10px; min-width: 0"><span style="width: 30px; height: 30px; $tile; border-radius: 9px; background: #f2f1fc; color: #4f4bcc; $mono; font-size: 10.5px; font-weight: 700">{{r.cc}}</span><span style="font-size: 12.5px; font-weight: 700; color: #17161a">{{r.name}}</span></span><span style="font-size: 12px; font-weight: 600; color: #3a382f">{{r.tax}}</span><span style="$num; font-size: 13px">{{r.rate}}</span><span style="$mono; font-size: 11px">{{r.no}}</span><span><pill x="r.st"/></span></div></sc-for></sc-if>
+<sc-if value="{{noRegs}}" hint-placeholder-val="{{false}}"><div style="margin: 0 20px 4px; $soft; padding: 14px; display: flex; align-items: center; gap: 12px"><span style="width: 36px; height: 36px; $tile; background: #edf7f1; color: #177a53"><ic n="check" s="17"/></span><span><span style="display: block; font-size: 13px; font-weight: 700; color: #17161a">No tax is added to any order right now</span><span style="display: block; $sub">The store sells under the line of every place it watches. The list below shows how close each one is.</span></span></div></sc-if>
+<div style="padding: 12px 20px; $sub; font-size: 11.5px">The numbers and rates here are samples. Ask your accountant where the store has to register.</div>
+</section>
+
+<sc-if value="{{hasWatch}}" hint-placeholder-val="{{true}}"><section style="$card; padding: 20px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px"><div><h2 style="$h2">Lines to watch</h2><div style="margin-top: 3px; $sub">A place asks a store from outside to collect its tax once the sales there pass a line. Counted over the last 12 months.</div></div><span style="$pill; background: #f2f1fc; color: #4f4bcc">Watched by {{service}}</span></div>
+<div style="margin-top: 14px; display: flex; flex-direction: column; gap: 12px"><sc-for list="{{watch}}" as="w" hint-placeholder-count="4"><div style="display: grid; grid-template-columns: 150px minmax(0, 1fr) 150px 112px; gap: 14px; align-items: center"><span><span style="display: block; font-size: 12.5px; font-weight: 700; color: #17161a">{{w.name}}</span><span style="display: block; $sub; font-size: 11px">{{w.rate}}</span></span><span><span style="display: block; height: 10px; border-radius: 5px; background: #f2f1ec; overflow: hidden"><span style="display: block; height: 100%; width: {{w.w}}; border-radius: 5px; background: {{w.bar}}"></span></span><span style="display: block; margin-top: 4px; $sub; font-size: 11px">{{w.n}}</span></span><span style="text-align: right"><span style="display: block; $num; font-size: 14px; color: {{w.fg}}">{{w.pct}}</span><span style="display: block; $sub; font-size: 11px">{{w.left}}</span></span><span style="display: flex; justify-content: flex-end"><sc-if value="{{w.canReg}}" hint-placeholder-val="{{true}}"><button type="button" class="mk-b2" onClick="{{w.reg}}" style="$btn2; height: 30px; padding: 0 10px; font-size: 11.5px">Collect here</button></sc-if><sc-if value="{{w.isReg}}" hint-placeholder-val="{{false}}"><span style="$pill; background: #edf7f1; color: #177a53">Collecting</span></sc-if></span></div></sc-for></div>
+</section></sc-if>
+
+<section style="$card; padding: 20px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px"><div><h2 style="$h2">What a cart is charged</h2><div style="margin-top: 3px; $sub">The same answer the checkout gets from the tax service.</div></div><seg x="trySeg"/></div>
+<div style="margin-top: 12px; border-radius: 14px; border: 1px solid #ecebe6; overflow: hidden">
+<sc-for list="{{tryLines}}" as="l" hint-placeholder-count="4"><div style="display: flex; align-items: baseline; justify-content: space-between; gap: 14px; padding: 10px 14px; border-bottom: 1px solid #f0efea; background: {{l.bg}}"><span><span style="display: block; font-size: 12.5px; font-weight: {{l.fw}}; color: #17161a">{{l.k}}</span><sc-if value="{{l.hasN}}" hint-placeholder-val="{{false}}"><span style="display: block; $sub; font-size: 11px">{{l.n}}</span></sc-if></span><span style="$num; font-size: {{l.fs}}">{{l.v}}</span></div></sc-for>
+<div style="padding: 10px 14px; display: flex; align-items: flex-start; gap: 10px; background: #faf9f6"><span style="width: 24px; height: 24px; $tile; border-radius: 8px; background: #f2f1fc; color: #4f4bcc"><ic n="info" s="13"/></span><span style="font-size: 12px; font-weight: 600; color: #3a382f">{{tryWhy}}</span></div>
+</div>
+</section>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 16px">
+<section style="$card; padding: 20px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px"><h2 style="$h2">How it is worked out</h2><pill x="svcPill"/></div><div style="margin-top: 3px; $sub">Commerce keeps no tax tables. The tax service of the provider answers for each cart.</div>
+<div style="margin-top: 12px; display: flex; flex-direction: column; gap: 0"><sc-for list="{{steps}}" as="x" hint-placeholder-count="3"><div style="display: flex; gap: 12px"><span style="display: flex; flex-direction: column; align-items: center"><span style="width: 24px; height: 24px; flex: none; border-radius: 50%; background: #f2f1fc; color: #4f4bcc; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800">{{x.i}}</span><span style="flex: 1 1 auto; width: 2px; background: {{x.line}}"></span></span><span style="padding-bottom: 12px"><span style="display: block; font-size: 12.5px; font-weight: 700; color: #17161a">{{x.t}}</span><span style="display: block; $sub; font-size: 11.5px">{{x.n}}</span></span></div></sc-for></div>
+<a href="Provider.dc.html" onClick="{{svcGo}}" class="mk-b2" style="$btn2; width: 100%; box-sizing: border-box; text-decoration: none"><ic n="card" s="14"/>Open the provider</a>
+<div style="margin-top: 12px"><slot0 n="commerce:tax:services" what="another tax service, or fixed rates of your own for a place the service does not know"/></div>
+</section>
+
+<section style="$card; padding: 20px">
+<h2 style="$h2">Prices and tax</h2><div style="margin-top: 3px; $sub">How a buyer of {{storeName}} sees it.</div>
+<div style="margin-top: 12px"><seg x="inclSeg"/></div>
+<div style="margin-top: 8px; $sub; font-size: 11.5px">{{inclNote}}</div>
+<div style="margin-top: 14px"><togs x="taxTogs"/></div>
+</section>
+
+<section style="$card; padding: 20px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px"><h2 style="$h2">Business buyers</h2><a href="Customers.dc.html" onClick="{{custGo}}" style="$more">Customers</a></div><div style="margin-top: 3px; $sub">A tax number at the checkout, and buyers who are charged no tax.</div>
+<div style="margin-top: 12px"><togs x="bizTogs"/></div>
+<div style="$soft; margin-top: 12px; padding: 10px 12px; font-size: 12px; font-weight: 600; color: #3a382f">{{bizNote}}</div>
+<div style="margin-top: 12px"><slot0 n="commerce:tax:buyers" what="another check of a tax number, such as a look in the register of a country, or its own rule for who pays no tax"/></div>
+</section>
+
+<section style="$card; padding: 20px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px"><h2 style="$h2">Kinds of product</h2><a href="Products.dc.html" onClick="{{prodGo}}" style="$more">Products</a></div><div style="margin-top: 3px; $sub">The tax service picks the rate from the kind of each product.</div>
+<div style="margin-top: 10px; display: flex; flex-direction: column"><sc-for list="{{classes}}" as="c" hint-placeholder-count="2"><div style="display: flex; align-items: center; gap: 11px; padding: 9px 0; border-bottom: 1px solid #f0efea"><span style="flex: 1 1 auto; min-width: 0"><span style="display: block; font-size: 12.5px; font-weight: 700; color: #17161a">{{c.name}}</span><span style="display: block; $sub; font-size: 11px">{{c.n}}</span></span><span style="$pill; background: {{c.bg}}; color: {{c.fg}}">{{c.count}}</span></div></sc-for></div>
+<sc-if value="{{hasClassTip}}" hint-placeholder-val="{{false}}"><div style="$soft; margin-top: 12px; padding: 10px 12px; font-size: 12px; font-weight: 600; color: #3a382f">{{classTip}}</div></sc-if>
+</section>
+
+<section style="$card; padding: 20px">
+<h2 style="$h2">For the tax office</h2>
+<div style="margin-top: 8px"><kv x="filing"/></div>
+<button type="button" class="mk-b2" onClick="{{io}}" style="$btn2; margin-top: 12px; width: 100%"><ic n="download" s="14"/>Tax report for a period</button>
+</section>
+</div>
+</div>
+@@js
+    var sim = H.sim; var S = H.S; var P = H.P; var X = D.setStore(H); var s = X.s; var sid = X.sid; var m = X.m; var v = X.v;
+    var T = D.taxNow(S, sid, v); var t = T.t; var hot = T.watch.filter(function (w) { return !w.reg && w.pct >= 85; })[0]; var near = T.watch.filter(function (w) { return !w.reg; }).sort(function (a, b) { return b.pct - a.pct; })[0];
+    var regNames = T.regs.map(function (r) { return r[1]; }); var freshNames = T.fresh.map(function (w) { return w.name; }).join(' and ');
+    var reg = function (w) { return H.ask({ title: 'Collect tax in ' + w.name + '?', text: 'From now on a cart sent to ' + w.name + ' gets ' + w.rate + '% tax added at the checkout. You still have to register with the tax office there: ' + t.service + ' can file that for you. Orders that are placed do not change.', ok: 'Collect in ' + w.name, tone: 'warn', then: function () { var r = Object.assign({}, X.get('taxReg', {})); r[w.id] = true; X.put({ taxReg: r }, 'Carts sent to ' + w.name + ' now get ' + w.rate + '% tax.'); } }); };
+    var free = T.watch.filter(function (w) { return !w.reg; });
+    H.forms.taxReg = { title: 'Collect in a new place', sub: 'For ' + X.name + '. The tax service works out the rate for each address.', icon: 'percent', w: 520, submit: 'Collect here',
+      fields: free.length ? [{ k: 'id', label: 'Place', kind: 'select', req: true, opts: free.map(function (w) { return [w.id, w.name + ', ' + w.rate + '%']; }) }, { k: 'no', label: 'Tax number, if you have it', len: 30, ph: 'Can be added later', check: function (v) { return /^[A-Za-z0-9 .\/]*$/.test(String(v || '').trim()) ? '' : 'Only letters, numbers, spaces, dots and slashes.'; } }, { k: 'info', kind: 'info', span: 2, label: 'Other places are added by the tax service when the store starts selling there.' }] : [{ k: 'info', kind: 'info', span: 2, label: 'The store collects in every place it watches. A new place shows up here when the store starts selling there.' }],
+      done: function (f) { if (!free.length) { return; } var w = free.filter(function (x) { return x.id === f.id; })[0] || free[0]; var r = Object.assign({}, X.get('taxReg', {})); r[w.id] = true; var no = String(f.no || '').trim(); var nos = Object.assign({}, X.get('taxNo', {})); if (no) { nos[w.id] = no; } X.put(no ? { taxReg: r, taxNo: nos } : { taxReg: r }, 'Carts sent to ' + w.name + ' now get ' + w.rate + '% tax.'); } };
+    // The cart to try
+    var first = T.watch[0]; var places = [['home', t.home.split(',')[0]]].concat(first ? [['watch', first.name]] : []).concat([['far', sid === 'kiln' ? 'Germany' : (sid === 'matcha' ? 'France' : 'Qatar')]]);
+    var tp = H.val('tplace', 'home'); if (!places.filter(function (p) { return p[0] === tp; }).length) { tp = 'home'; }
+    var items = Math.round(s.aov * 1.2); var ship = D.SHIP[sid][0][3]; var rate = 0; var why = '';
+    if (tp === 'home') { rate = s.rate; why = rate ? t.regs[0][2] + ' of ' + rate + '% counts' + (T.incl ? ' and is already inside the prices, so the total does not grow.' : ' and is added at the checkout.') : t.homeNote; }
+    else if (tp === 'watch') { var w0 = T.watch[0]; rate = w0.reg ? w0.rate : 0; why = w0.reg ? 'The store collects in ' + w0.name + ', so ' + w0.rate + '% is added.' : 'The store does not collect in ' + w0.name + ' yet: its sales there are at ' + Math.round(w0.pct) + '% of the line.'; }
+    else { rate = 0; why = 'The parcel leaves the country, so no tax of the store is charged' + (T.incl ? ' and the tax comes off the price' : '') + '. The buyer may pay import tax at the door, unless duties are collected at the checkout.'; }
+    var inside = T.incl && tp !== 'far'; var base = T.incl && tp === 'far' ? items / (1 + s.rate / 100) : items; var taxShip = X.get('taxShip', true); var taxAmt = inside ? (items + (taxShip ? ship : 0)) * rate / (100 + rate) : (base + (taxShip ? ship : 0)) * rate / 100; var total = base + ship + (inside ? 0 : taxAmt);
+    var hasTeaTip = sid === 'matcha';
+    return {
+      sp: X, storeName: X.name, service: t.service, io: D.io(H, { what: 'this tax report', file: 'tax-' + sid, one: 'tax report', cols: ['Place', 'Tax', 'Rate', 'Sales', 'Taxable', 'Collected', 'Refunded', 'Orders'] }),
+      headSub: (T.regs.length ? 'Collected in ' + D.many(T.regs.length, 'place') + ', ' + (T.incl ? 'inside the prices' : 'added at the checkout') + '. ' : 'Nothing is collected yet. ') + 'Worked out by ' + t.service + ' for each cart.',
+      addReg: H.form('taxReg', { id: free.length ? free[0].id : '', no: '' }),
+      hasAlert: !!hot, alertT: hot ? hot.name + ' is at ' + Math.round(hot.pct) + '% of its line' : '', alertN: hot ? 'Sales there were ' + m(hot.sold) + ' in 12 months; the line is ' + m(hot.limit) + '. At this pace the store passes it in about 5 weeks. Start collecting before that.' : '', alertBtn: hot ? 'Collect in ' + hot.name : '', alertDo: hot ? reg(hot) : function () {},
+      stats: [
+        { k: 'Tax collected in 30 days', v: m(T.collected), n: T.more ? 'about ' + m(T.more) + ' more a month from ' + freshNames + ' from now on' : (T.collected ? 'kept apart from the sales' : 'no place collects yet'), icon: P.percent, tile: '#f2f1fc', ink: '#4f4bcc', even: true, odd: false },
+        { k: 'Places that collect', v: String(T.regs.length), n: regNames.length ? regNames.join(', ') : 'none yet, home is ' + t.home.split(',')[0], icon: P.pin, tile: '#edf7f1', ink: '#177a53', even: true, odd: false },
+        { k: 'Prices show', v: T.incl ? 'With tax' : 'Without tax', n: T.incl ? 'the total does not grow' : 'tax is a line at the checkout', icon: P.tag, tile: '#f2f1ec', ink: '#5c5a54', even: true, odd: false },
+        { k: 'Closest line', v: near ? Math.round(near.pct) + '%' : 'None', n: near ? near.name : 'nothing to watch', icon: P.target, tile: near && near.pct >= 85 ? '#fbeef1' : '#fdf3dc', ink: near && near.pct >= 85 ? '#a23a52' : '#8a5a00', even: true, odd: false }
+      ],
+      homeNote: t.homeNote, hasRegs: T.regs.length > 0, noRegs: !T.regs.length,
+      regs: T.regs.map(function (r) { return { cc: r[0], name: r[1], tax: r[2], rate: r[3] + '%', no: r[4], st: r[5] === 'new' ? D.pill('warn', 'Just started') : D.pill('ok', 'Registered') }; }),
+      hasWatch: T.watch.length > 0,
+      watch: T.watch.map(function (w) { var c = { ok: '#2fa672', bad: '#c8546d', warn: '#e2a53a', mute: '#8b87ea' }[w.tone]; return { name: w.name, rate: w.rate + '% when it counts', w: Math.min(100, Math.round(w.pct)) + '%', bar: c, n: m(w.sold) + ' of ' + m(w.limit), pct: Math.round(w.pct) + '%', fg: w.tone === 'bad' ? '#a23a52' : '#17161a', left: w.reg ? 'collecting' : m(w.limit - w.sold) + ' to go', canReg: !w.reg, isReg: w.reg, reg: reg(w) }; }),
+      trySeg: H.seg('tplace', places, 'home'),
+      tryLines: [{ k: 'Items', n: T.incl && tp === 'far' ? 'the price without the ' + s.rate + '% tax' : '', v: m(base) }, { k: 'Delivery', n: '', v: m(ship) }, { k: rate ? 'Tax, ' + rate + '%' : 'Tax', n: inside && rate ? 'already inside the lines above' : '', v: rate ? m(taxAmt) : 'None' }, { k: 'The buyer pays', n: '', v: m(total), bold: true }].map(function (l) { return { k: l.k, n: l.n, hasN: !!l.n, v: l.v, fw: l.bold ? '800' : '600', fs: l.bold ? '16px' : '13px', bg: l.bold ? '#faf9f6' : '#ffffff' }; }),
+      tryWhy: why,
+      svcPill: D.pill('ok', t.service), svcGo: H.go({ provider: 'stripe' }),
+      steps: [['The address', 'The checkout sends where the parcel goes, down to the postcode.'], ['The kind of product', 'Each line carries its kind, such as general goods or food.'], ['The answer', 'The service sends back the rate and the amount for each line. Commerce writes it on the order.']].map(function (x, i) { return { i: String(i + 1), t: x[0], n: x[1], line: i < 2 ? '#e4e2f7' : 'transparent' }; }),
+      inclSeg: H.seg('tincl', [['in', 'Tax is inside the prices'], ['out', 'Tax is added at the checkout']], T.incl ? 'in' : 'out', function (id) { if ((id === 'in') !== T.incl) { X.put({ taxIncl: id === 'in' }, id === 'in' ? 'Prices now hold the tax. The total at the checkout does not grow.' : 'Prices are now without tax. It is added as a line at the checkout.'); } }),
+      inclNote: T.incl && !s.rate ? 'A price of ' + m(Math.round(s.aov)) + ' is what the buyer pays. Where a tax counts, it is taken out of the price, not added.' : T.incl ? 'A price of ' + m(Math.round(s.aov)) + ' is what the buyer pays. Of it, ' + m(Math.round(s.aov) * s.rate / (100 + s.rate)) + ' is tax where ' + s.rate + '% counts.' : 'A price of ' + m(Math.round(s.aov)) + ' is without tax. Where a tax counts, it is added on top.',
+      taxTogs: D.togs(H, sid, [['taxShip', 'Tax the delivery too', 'Most places tax the delivery the way they tax the items.', true], ['taxLabel', 'Say it next to the price', T.incl ? '"Tax included" under the price on the product page.' : '"Plus tax" under the price on the product page.', T.incl]]),
+      custGo: H.go({}, {}), bizTogs: D.togs(H, sid, [['taxId', 'Ask business buyers for their tax number', 'A field at the checkout for a buyer who buys for a company. Its format is checked for the country of the buyer, and the number is printed on the invoice.', false], ['dNoTax', 'Charge no tax to buyers marked "no tax"', 'A buyer is marked on their own board, with the reason. Off means every buyer pays the tax of their place.', true]]),
+      bizNote: (function (n) { return n ? D.many(n, 'buyer') + ' of ' + X.name + (n === 1 ? ' is' : ' are') + ' marked "no tax" now.' : 'No buyer of ' + X.name + ' is marked "no tax" now.'; })(D.dsNoTax(S, sid)) + ' Whether a tax number takes the tax off is decided by ' + t.service + ' for each cart, not by Commerce.',
+      prodGo: H.go({}, {}), classes: t.classes.map(function (c) { return { name: c[0], n: c[1], count: D.many(c[2], 'product'), bg: c[2] ? '#f2f1fc' : '#f2f1ec', fg: c[2] ? '#4f4bcc' : '#5c5a54' }; }),
+      hasClassTip: hasTeaTip, classTip: 'Tea is a drink, and drinks can have their own rate. Every product of the store is in "Standard" now. Ask your accountant, then set the kind on the product.',
+      filing: [['Filed', s.rate || T.regs.length ? 'Every 3 months' : 'Nothing to file'], ['This period so far', m(T.collected * 2.1)], ['Next filing', s.rate || T.regs.length ? 'By Jan 31' : 'n/a'], ['Kept for', '7 years, with each order']].map(function (x) { return { k: x[0], v: x[1], fg: '#17161a', ff: 'inherit' }; })
+    };
