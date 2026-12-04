@@ -1,5 +1,5 @@
 @@meta
-title=Stores: every store of the install on one board, for its owner
+title=Stores: every store of the install on one page, for its owner
 height=1850
 tab=stores
 @@head
@@ -76,7 +76,7 @@ tab=stores
       note: 'Everything can be changed later, except the currency after the first order.',
       fields: [{ k: 'name', tab: 0, label: 'Name of the store', req: true, len: 40, span: 2, ph: 'Such as Northwind Paper', check: function (v) { var t = String(v).trim().toLowerCase(); return D.storesNow(sim, H.now()).some(function (x) { return nm(x.name).toLowerCase() === nm(t); }) ? 'A store with this name is already here.' : ''; } },
         { k: 'host', tab: 0, label: 'Address', req: true, len: 60, span: 2, ph: 'shop.example.com', help: cloud ? 'A domain you own. Mishka Cloud points it to the store and makes its certificate.' : 'A domain that points to this server. The CMS makes the site and its certificate.', check: function (v) { var h = hostOf(v); return !isHost(h) ? 'A domain is needed, such as shop.example.com. Each part has letters and digits, and a hyphen only inside.' : (D.storesNow(sim, H.now()).some(function (x) { return x.host === h; }) ? 'Another store already uses this address.' : ''); } },
-        { k: 'what', tab: 0, label: 'What it sells', len: 60, span: 2, ph: 'Such as paper goods and pens', help: 'A few words for this board. Buyers do not see it.' },
+        { k: 'what', tab: 0, label: 'What it sells', len: 60, span: 2, ph: 'Such as paper goods and pens', help: 'A few words for this page. Buyers do not see it.' },
         { k: 'cur', tab: 1, label: 'Currency', kind: 'select', val: 'USD', opts: D.STORE_CURS.map(function (c) { return [c[0], c[0] + ', ' + c[1]]; }), help: 'Prices, orders and payouts of this store are in it.' },
         { k: 'lang', tab: 1, label: 'Main language', kind: 'select', val: 'English', opts: D.STORE_LANGS.map(function (l) { return [l, l]; }), help: 'More are added later on Languages.' },
         { k: 'i1', tab: 1, kind: 'info', span: 2, label: 'Each store has its own currency and languages. A master sees all of them together in USD, at the rate of the day.' },

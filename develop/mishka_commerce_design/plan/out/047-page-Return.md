@@ -39,13 +39,13 @@ None. The page shows one return.
 ## Forms
 No form of its own; each step is a confirm.
 
-**Decline** (confirm with a reason; button "Decline", red). Text: "<buyer> gets an email with your reason. The order stays as it is."
+**Decline** (a form with a reason; button "Decline", red). Text: "<buyer> gets an email with your reason. The order stays as it is. This cannot be taken back."
 
 | Field | Kind | Required | Rule or help |
 | --- | --- | --- | --- |
-| Reason, the buyer reads it | text | yes | Placeholder "Such as: the 30 days are over". |
+| Reason, the buyer reads it | text area, up to 300 | yes | Placeholder "Such as: the 30 days are over". Over 300: a plain error with the count, nothing is cut. |
 
-Toast "Declined. <buyer> got your reason." with Undo.
+Toast "Declined. <buyer> got your reason by email. A declined return cannot be taken back." with no Undo.
 
 "Ask Automation" offers "Suggest a decision" (reads the words and photos against the return rules; a suggestion on the return, the decision stays yours) and "Draft the answer to the buyer" (in the language of the order; a draft you send). Export of this return: Order number, Buyer, Product, Reason, Words of the buyer, Photos, Way back, Money back as, Refund, Credit note, What happened.
 
@@ -68,7 +68,7 @@ Toast "Declined. <buyer> got your reason." with Undo.
 - Loading: skeleton strip and cards.
 - Not found: "This return is not here. It belongs to a store you are not looking at, or its order is gone." Link "Back to Returns".
 - Pills: the same words as #46 (Needs your answer, Approved, label sent, Approved, to the shop, Back here, to settle, Refunded, Store credit, Replaced, Declined).
-- Closed returns show no switches and no next step.
+- Closed returns show no switches and no next step. A declined return reads as such: the last step "Settled, nothing to settle", money "Declined: no money moves and nothing is sent again.", the way back "Nothing comes back". A closed return hides the label button and the message buttons and shows "Open the buyer" instead.
 
 ## Live
 - `commerce:<store>:returns`: a buyer's new photo or a step done elsewhere changes the strip, the pill and "What happened".
@@ -84,7 +84,7 @@ Toast "Declined. <buyer> got your reason." with Undo.
 7. "To the shop" only where pickup is on; "Keeps it" and "Store credit" only where the rules allow them.
 8. "Inside the rules" counts whole days from delivery to the ask against the days of the rules.
 9. A refund goes the way the order was paid, through `mishka_pay`.
-10. An action that sends money, an email or buys a label has one confirm and no Undo. A refund and store credit have no Undo; Approve, "It came back", "Send another one" and Decline keep theirs. An Undo takes back only its own step: once the return moved on (for example it was refunded), an older Undo leaves it as it is and says so.
+10. An action that sends money, an email or buys a label has one confirm and no Undo. A refund, store credit and Decline (the buyer gets the reason by email) have no Undo; Approve, "It came back" and "Send another one" keep theirs. An Undo takes back only its own step: once the return moved on (for example it was refunded), an older Undo leaves it as it is and says so.
 
 ## Data
 - Reads: `Return`, `ReturnLine`, `Order`, `OrderLine`, `Customer`, `StoreCredit` (balance), `Shipment` (delivered at, courier), the return rules, the payment and credit note from `mishka_pay`.

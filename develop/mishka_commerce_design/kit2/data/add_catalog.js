@@ -38,6 +38,9 @@
   // ----- A set of other products. Its stock is what the parts allow, its price is its own or the sum of the parts minus a percent.
   D.bSet = function (p) { var b = p && p.bSet; return b && b.on && (b.parts || []).length ? b : null; };
   D.bSetParts = function (b, S) { return ((b && b.parts) || []).map(function (it) { var x = D.variant(it[0], S); return x ? { sku: it[0], qty: Math.max(1, Math.floor(Number(it[1]) || 1)), p: x.p, v: x.v, name: x.p.name + (x.p.variants.length > 1 ? ', ' + x.v.label : '') } : null; }).filter(Boolean); };
+  // The open batch that brings units of a product, or null. A product with units on their way cannot become a set: the batch would add units a set cannot hold.
+  D.bSetBatch = function (p, S) { if (!p) { return null; } var skus = p.variants.map(function (v) { return v.sku; }); return D.batchesNow({ ids: [p.store] }, S).filter(function (b) { return b.lines.some(function (l) { return skus.indexOf(l.sku) >= 0; }); })[0] || null; };
+  D.bSetBatchText = function (b) { return 'Receive or remove its batch first: ' + b.name + '.'; };
   D.bSetLeft = function (b, sim, S) { var ps = D.bSetParts(b, S); if (!ps.length || ps.length < (b.parts || []).length) { return 0; } return ps.reduce(function (a, x) { return Math.min(a, Math.floor(sim.stockOf(x.sku).avail / x.qty)); }, D.MAXQ); };
   // The part that holds the set back: the one that allows the fewest sets.
   D.bSetTight = function (b, sim, S) { var ps = D.bSetParts(b, S); var hit = null; var low = D.MAXQ + 1; ps.forEach(function (x) { var n = Math.floor(sim.stockOf(x.sku).avail / x.qty); if (n < low) { low = n; hit = x; } }); return hit; };
@@ -96,4 +99,11 @@
   D.bMovePatch = function (r, from, to, n, S) {
     var at = D.bAtOf(r, S); var main = D.bPlacesOf(r.store, S)[0].id; var set = Object.assign({}, ((S && S.bAt) || {})[r.sku] || {});
     if (from !== main) { set[from] = (at[from] || 0) - n; } if (to !== main) { set[to] = (at[to] || 0) + n; } var o = {}; o[r.sku] = set; return { bAt: o };
+  };
+  // A move with its line in the stock log (S.moves, the log every other change of stock writes). Its Undo puts the units back and takes out its own line only.
+  D.bMoveDo = function (H, r, from, to, n, text) {
+    var was = H.now(); var id = 'mv' + Date.now().toString(36) + Math.floor(Math.random() * 1e4);
+    var line = { id: id, sku: r.sku, d: 0, why: 'Moved', note: 'Moved ' + n + ' from ' + from.name + ' to ' + to.name, born: H.T, who: H.sim.master ? 'master@example.com' : 'ana@kilnandco.example' };
+    H.put(D.bMovePatch(r, from.id, to.id, n, was)); H.swap({ moves: [line].concat(H.now().moves || []).slice(0, 60) }); var back = H.back(was, ['bAt']);
+    H.toast(text, { tone: 'ok', undo: function () { back(); H.swap({ moves: (H.now().moves || []).filter(function (x) { return x.id !== id; }) }); } });
   };

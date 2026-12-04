@@ -49,7 +49,7 @@ tab=overview
     var defProd = (function () { var live = prods.filter(function (p) { return p.status === 'live'; }); var mid = live.filter(function (p) { return p.variants.length >= 2 && p.variants.length <= 4; });
       return mid.filter(function (p) { return p.variants.some(function (v) { return sim.stockOf(v.sku).avail === 0; }); })[0] || mid.filter(function (p) { return p.variants.some(function (v) { return sim.stockOf(v.sku).state === 'low'; }); })[0] || mid[0] || live[0] || prods[0] || null; })();
     var defCol = cols.filter(function (c) { return c.kind === 'manual' && c.n >= 3 && !c.hidden; })[0] || cols[0] || null;
-    var nLow = rowsAll.filter(function (r) { return r.state === 'low'; }).length; var nOut = rowsAll.filter(function (r) { return r.state === 'out'; }).length;
+    var nLow = rowsAll.filter(function (r) { return D.stockIn(r, 'low'); }).length; var nOut = rowsAll.filter(function (r) { return D.stockIn(r, 'out'); }).length;
     /* One rule of an automatic collection, as it is picked on a phone. d: {what, value}; up writes the draft. */
     var RULE_SHORT = { 'price:lt': 'Price under', 'price:gt': 'Price over', 'option:has': 'Has the option', 'text:has': 'Name contains', 'type:is': 'Type is', 'stock:gt': 'Not sold out', 'rating:gte': 'Rating from' };
     var rulePick = function (sid, d, up, showErr) { var cur = D.store(sid).cur; var revOn = D.plugOn(S, sid, 'reviews'); var what = d.what || 'price:lt'; if (what === 'rating:gte' && !revOn) { what = 'price:lt'; } var value = d.value === undefined ? '' : d.value; var k = what.split(':')[0];
@@ -267,7 +267,7 @@ tab=overview
       } else if (s === 'stock') {
         /* Stock: what needs you first, and what is on its way. */
         var tab = H.val('qs' + i, '') || (nLow ? 'low' : (nOut ? 'out' : 'all')); var counting = Object.keys(obj('qc', i).n || {}).length;
-        var srows = rowsAll.filter(function (r) { return tab === 'all' || r.state === tab; }).sort(function (a, b) { var o = { out: 0, low: 1, ok: 2 }; return o[a.state] - o[b.state] || a.avail - b.avail; });
+        var srows = rowsAll.filter(function (r) { return D.stockIn(r, tab); }).sort(function (a, b) { var o = { out: 0, low: 1, ok: 2 }; return o[a.state] - o[b.state] || a.avail - b.avail; });
         var bid = H.val('qb' + i, '') || ''; var b0 = batches.filter(function (b) { return b.id === bid; })[0] || batches[0] || null; var way = tab === 'way';
         var fillsOf = function (b) { return b.lines.filter(function (l) { return sim.stockOf(l.sku).avail === 0; }); }; var waitsOf = function (b) { return fillsOf(b).reduce(function (a, l) { var x = D.variant(l.sku, S); return a + (x ? waitOf(x.p, x.v) : 0); }, 0); };
         var receive = function (b) { var fills = fillsOf(b).length; var ws = waitsOf(b); return H.ask({ title: 'Receive ' + b.name + '?', text: D.many(b.units, 'unit') + ' go on the shelf now: ' + b.lines.map(function (l) { return l.qty + ' × ' + l.name + ', ' + l.label; }).join('; ') + '.' + (fills ? ' Buyers can order the sold out ' + (fills === 1 ? 'variant' : 'variants') + ' again.' : ''), ok: 'Receive',

@@ -1,6 +1,6 @@
 @@meta
 title=Opens from Products: one product, its variants, stock and sales
-height=2290
+height=2340
 tab=products
 @@head
 [Commerce](Main) · [Products](Products) · {{name}} | {{name}} | {{sub}}
@@ -93,6 +93,12 @@ tab=products
 <sc-if value="{{noRel}}" hint-placeholder-val="{{false}}"><div style="$soft; margin-top: 2px; padding: 12px 14px; $sub; font-size: 11.5px">{{noRelText}}</div></sc-if>
 </section>
 
+<sc-if value="{{hasCf}}" hint-placeholder-val="{{true}}"><section style="$card; padding: 20px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px"><h2 style="$h2">Custom fields</h2><a href="ProductEdit.dc.html" onClick="{{editGo}}" aria-label="Change the custom fields in the editor" style="$more; font-size: 11.5px">Change</a></div>
+<div style="margin-top: 3px; $sub; font-size: 11.5px">{{cfSub}}</div>
+<div style="margin-top: 8px"><kv x="cfRows"/></div>
+</section></sc-if>
+
 <section style="$card; padding: 20px">
 <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px"><h2 style="$h2">Money on one unit</h2><span style="$sub">{{unitOf}}</span></div>
 <div style="margin-top: 10px; display: flex; flex-direction: column"><sc-for list="{{unit}}" as="m" hint-placeholder-count="5"><div style="display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: {{m.bt}}; font-size: {{m.fs}}; font-weight: {{m.fw}}; color: {{m.fg}}"><span>{{m.k}}</span><span style="font-family: 'Space Grotesk', sans-serif; white-space: nowrap">{{m.v}}</span></div></sc-for></div>
@@ -114,6 +120,9 @@ h1, p, div[style*="text-transform: uppercase"] { overflow-wrap: anywhere; }
     var pid = H.sel('product', ''); var found = pid ? D.prodNow(pid, S) : (sim.prods[0] || null);
     var foreign = !!found && !all && found.store !== sim.site; var blocked = !found || foreign;
     var p = blocked ? (sim.prods[0] || D.prodsNow(S)[0]) : found;
+    var cfRow = function (k, v) { return { k: k, v: v || 'Not set', fg: v ? '#17161a' : '#a8a5a0', ff: 'inherit' }; };
+    var cfRows = D.cfieldsNow(S, p.store).filter(function (f) { return f.rec === 'product'; }).map(function (f) { return cfRow(f.name, D.cfieldVal(f, p)); })
+      .concat(D.dsTypes(S, p.store).filter(function (t) { return t.on.indexOf('product') >= 0; }).map(function (t) { return cfRow(t.name, D.dsPick(t, p.id)); }));
     var s = D.store(p.store); var cur = s.cur; var m = function (n) { return D.fm(n, cur); }; var meta = D.meta(p);
     var cols = D.colsNow({ ids: [p.store], stockOf: sim.stockOf }, S); var mine = D.colsOf(p.id, cols);
     var row = D.bRowFix(D.prodRow(p, sim, S, H, cols), sim, S); var inc = D.incoming(sim, S);
@@ -169,6 +178,7 @@ h1, p, div[style*="text-transform: uppercase"] { overflow-wrap: anywhere; }
       viewSite: p.status === 'live' ? H.say('Opens ' + s.host + '/products/' + (p.slug || D.slug(p.name)) + ' in a new tab.', { tone: 'info' }) : H.say('It is not on the site: the product is ' + (p.status === 'draft' ? 'a draft' : 'archived') + '.', { tone: 'warn' }),
       duplicate: H.ask({ title: 'Duplicate ' + p.name + '?', text: 'A draft copy with the same texts, options and prices. The stock starts at 0 and every SKU gets -COPY at its end, because a SKU belongs to one variant.', ok: 'Make the copy', then: dup }),
       flipText: p.status === 'live' ? 'Set as draft' : (p.status === 'draft' ? 'Publish' : 'Bring back as draft'), flipStatus: p.status === 'live' ? H.ask({ title: 'Take ' + p.name + ' off the site?', text: 'It becomes a draft. Buyers no longer find it; ' + (srows.reduce(function (a, r) { return a + r.comm; }, 0) ? 'the open orders that hold it are still shipped.' : 'no open order holds it.'), ok: 'Set as draft', then: function () { var was = H.now(); setProd({ status: 'draft' }, ['Set as draft', 'Taken off the site']); H.toast(p.name + ' is a draft now.', { tone: 'ok', undo: H.back(was) }); } }) : (p.status === 'draft' ? publish : function () { setProd({ status: 'draft' }, ['Brought back as a draft', '']); H.toast(p.name + ' is a draft again.', { tone: 'ok' }); }),
+      hasCf: cfRows.length > 0, cfRows: cfRows, cfSub: D.many(cfRows.length, 'field') + ' of ' + s.name.replace(/\.$/, '') + ' for a product, with the record each record type picks.',
       editGo: H.go({ product: p.id }), stockGo: H.go({}, { q: p.name }), ordersGo: H.go({}, { product: p.id }),
       hasBanner: !!bn, bn: bn || {},
       varSub: p.opts && p.opts.length ? p.opts.map(function (o, i) { var seen = []; p.variants.forEach(function (v) { var part = (v.label.split(' / ')[i] || '').trim(); if (part && seen.indexOf(part) < 0) { seen.push(part); } }); return o + ': ' + seen.join(', '); }).join(' · ') : 'One variant, no options.',
@@ -191,7 +201,7 @@ h1, p, div[style*="text-transform: uppercase"] { overflow-wrap: anywhere; }
       relSub: relHand ? 'Picked by hand, in this order. The site shows them under the product.' : 'Chosen by the shop: bought together first, then the same collection.', noRel: !relRows.length, noRelText: relHand ? 'Nothing is picked yet. Pick up to 8 products in the editor.' : 'This store has no other live product to show yet.',
       nums: [{ k: 'Units, 30 days', v: D.n(u30), n: 'of ' + D.n(p.sold || 0) + ' since the start' }, { k: 'Sales, 30 days', v: m(rev), n: 'before shipping and tax' }, { k: 'Share of the store', v: (storeUnits ? Math.round(u30 / storeUnits * 100) : 0) + '%', n: 'of the units sold' }, { k: 'Sent back or refunded', v: String(backN), n: 'of the ' + D.many(ords.length, 'order') + ' shown here' }],
       days: days.map(function (d, i) { var last = i === days.length - 1; return { h: Math.max(3, Math.round(d / dMax * 100)) + '%', bg: last ? '#5b57d6' : '#cfccf5', tip: (last ? 'Today' : D.day((29 - i) * 1440)) + ': ' + (last ? d : d.toFixed(1)) + ' units' }; }), dayA: D.day(29 * 1440), dayB: D.day(15 * 1440),
-      ordSub: ords.length ? 'The ' + Math.min(5, ords.length) + ' newest of ' + ords.length + ' in the sample.' : 'Orders show here as they come in.',
+      ordSub: ords.length ? 'The ' + Math.min(5, ords.length) + ' newest of ' + ords.length + ' in the last 30 days.' : 'Orders show here as they come in.',
       orders: ords.slice(0, 5).map(function (o) { var r = D.orderRow(o, H); var took = o.lines.filter(function (l) { return l.prod === p.id; }).map(function (l) { return l.qty + ' × ' + l.label; }).join(', '); return { no: r.no, when: r.when, name: r.name, took: took, ful: r.ful, total: r.total, go: r.go }; }), noOrders: !ords.length,
       hasRating: !!rt, rating: rt ? rt[0].toFixed(1) : '', ratingN: rt ? D.n(rt[1]) + ' reviews' : '',
       reviews: revs.map(function (r, i) { var c = D.cust(r[0]); var a = H.av(c.name); var key = p.id + ':' + i; var st = rv[key] || {};

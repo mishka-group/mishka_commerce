@@ -102,7 +102,7 @@ tab=flow
       fields: [{ k: 'name', label: 'Name', req: true, len: 24, span: 2, ph: 'Such as Quality check', check: function (v) { return nameTaken(v) ? 'A step already has this name.' : ''; } },
         { k: 'after', label: 'It comes after', kind: 'select', req: true, opts: steps.map(function (x) { return [x.id, x.no + '. ' + x.k]; }) }, { k: 'who', label: 'Who does it', kind: 'select', req: true, opts: D.FLOW_TEAMS },
         { k: 'hrs', label: 'Target', kind: 'num', req: true, min: 0, max: 720, step: 1, unit: 'hours', span: 2, help: 'How long an order may wait before this step is done. 0 means no target.' },
-        { k: 'info', kind: 'info', span: 2, label: 'The step shows at once on the board of an order and in the row of steps on Fulfilment, where its orders wait. The buyer does not see it on the tracking page until you switch that on.' }],
+        { k: 'info', kind: 'info', span: 2, label: 'The step shows at once on the page of an order and in the row of steps on Fulfilment, where its orders wait. The buyer does not see it on the tracking page until you switch that on.' }],
       done: function (f) { var id = 'own' + nextOwn; var nm = String(f.name).trim(); var i = ids.indexOf(f.after); var list = ids.slice(); list.splice(i < 0 ? list.length : i + 1, 0, id); H.set({ fstep: id });
         saveOrder(list, nm + ' is a step of ' + X.name + ' now, after ' + (steps[i] || last).k + '.', 'ok', [{ id: id, k: nm, who: f.who, hrs: Math.round(Number(f.hrs)) }]); } };
     H.forms.stepEdit = { title: 'Change the step ' + sel.k, sub: sel.own ? 'A step ' + X.name + ' added.' : (sel.plug ? 'A step of the plugin ' + sel.plug + '. The name, the team and the target are yours to set.' : 'A step of the core. The name, the team and the target are yours to set.'), icon: 'edit', w: 520, submit: 'Save',
@@ -150,7 +150,7 @@ tab=flow
         Object.assign({ k: 'Paid, not delivered yet', v: String(waiting), n: most && most.n ? most.n + ' of them after ' + most.k + ', the most' : 'nothing waits now', icon: P.box, tile: '#fdf3dc', ink: '#8a5a00' }, H.flip(waiting)),
         { k: first.k + ' to ' + last.k, v: D.hrsText(tm.total), n: (tm.target ? 'the target is ' + D.hrsText(tm.target) : 'no target') + (untimed ? ', ' + D.many(untimed, 'step') + ' not timed yet' : ''), icon: P.clock, tile: '#edf7f1', ink: '#177a53', even: true, odd: false }
       ],
-      legend: [['Core', '#f2f1ec', '#5c5a54', 'Comes with Commerce. Every order goes through it.'], ['Plugin', '#f2f1fc', '#4f4bcc', 'Added by a plugin. It leaves with the plugin.'], ['This store', '#e9f6ef', '#177a53', 'Added on this board. It can be moved and deleted.']].map(function (l) { return { t: l[0], bg: l[1], fg: l[2], tip: l[3] }; }),
+      legend: [['Core', '#f2f1ec', '#5c5a54', 'Comes with Commerce. Every order goes through it.'], ['Plugin', '#f2f1fc', '#4f4bcc', 'Added by a plugin. It leaves with the plugin.'], ['This store', '#e9f6ef', '#177a53', 'Added on this page. It can be moved and deleted.']].map(function (l) { return { t: l[0], bg: l[1], fg: l[2], tip: l[3] }; }),
       trackMin: '170px', trackMax: steps.length > 6 ? '25%' : '100%',
       steps: steps.map(function (x, i) { var on = x.id === sel.id; var k = KIND(x); var g = goOf(x); var pl = x.plug ? plugOf(x) : null;
         return { no: String(x.no), k: x.k, who: x.who, target: targetT(x.hrs), icon: P[x.icon] || P.flag, tile: k[1], ink: k[2], on: on ? 'true' : 'false', bd: on ? '#5b57d6' : '#ecebe6', bg: on ? '#faf9ff' : '#ffffff', sh: on ? '0 4px 14px rgba(79,75,204,0.12)' : 'none', noBg: on ? '#5b57d6' : '#f2f1ec', noFg: on ? '#ffffff' : '#5c5a54',
@@ -170,7 +170,7 @@ tab=flow
       addFlow: H.form('addWf', { pick: D.FLOW_WF[0], name: '' }),
       autos: sel.auto.map(function (a) { var lock = a.built ? D.ruleLock({ shared: true }, sim.master) : '';
         var n = a.built ? 'Built in: the same switch as on Rules and Fulfilment. Needs no Mishka Automation.' + (lock ? ' ' + lock : '')
-          : (!a.on ? 'Switched off. It does not start at this step.' : (!autoOn ? 'Waits: Mishka Automation is off in this store.' : 'Starts when: ' + low(sel.when) + '.')) + (a.made ? ' Added on this board.' : '');
+          : (!a.on ? 'Switched off. It does not start at this step.' : (!autoOn ? 'Waits: Mishka Automation is off in this store.' : 'Starts when: ' + low(sel.when) + '.')) + (a.made ? ' Added on this page.' : '');
         var x = tog(a.t, n, a.on, a.built ? function () { if (lock) { H.toast('"' + a.t + '": ' + lock, { tone: 'info' }); return; } var q = {}; q[a.key] = {}; q[a.key][a.built] = !a.on; H.act(q, '"' + a.t + '" is ' + (a.on ? 'off' : 'on') + ' now, here, on Rules and on Fulfilment.', { tone: a.on ? 'warn' : 'ok' }); }
           : function () { setKey('flowOff', key + ':' + a.i, a.on ? true : undefined, '"' + a.t + '" ' + (a.on ? 'no longer starts at ' : 'starts again at ') + sel.k + '.', a.on ? 'warn' : 'ok'); });
         if (lock) { x.track = a.on ? '#b9b7e6' : '#e6e3dc'; } return x; }),

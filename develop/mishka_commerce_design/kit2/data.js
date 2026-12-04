@@ -193,7 +193,7 @@ function makeData() {
   D.tracking = function (o) { var h = 7; for (var i = 0; i < o.id.length; i++) { h = (h * 31 + o.id.charCodeAt(i)) % 1000000007; } var n = ('000000000' + h).slice(-9); return (o.shipId === 'exp' ? 'EX' : (o.shipId === 'std' ? 'SP' : 'IT')) + n + D.store(o.store).home; };
 
   // Returns a buyer asked for: id, order, why, state, minutes ago
-  D.RETURNS = { kiln: [['rt1', 'kiln10466', 'The lid does not sit flat', 'requested', 300], ['rt2', 'kiln10463', 'One mug arrived cracked', 'approved', 1700]], matcha: [], dar: [['rt3', 'dar5558', 'Ordered the steel one by mistake', 'requested', 95]] };
+  D.RETURNS = { kiln: [['rt1', 'kiln10466', 'The lid rocks when I pour', 'requested', 300], ['rt2', 'kiln10463', 'One mug arrived cracked', 'approved', 1700]], matcha: [], dar: [['rt3', 'dar5558', 'Ordered the steel one by mistake', 'requested', 95]] };
   // Carts that were left: who, value, minutes ago, how far they got, was the reminder sent
   D.CARTS = {
     kiln: [['zoe@carter.example', 96, 38, 'payment', false], ['a visitor', 64, 75, 'cart', false], ['priya.nair@example.com', 128, 190, 'shipping', true], ['a visitor', 42, 260, 'cart', false], ['kenji.w@example.com', 58, 410, 'payment', true], ['a visitor', 24, 900, 'cart', false]],
@@ -254,11 +254,14 @@ function makeData() {
     var prods = D.prodsNow(S).filter(function (p) { return p.store === s.id; });
     // Stock of each variant now: the sample number, plus what was changed by hand, minus what the orders that came in since took.
     // "comm" is what open orders still hold on the shelf, so on hand = avail + comm.
-    var stk = S.stk || {}; var took = {}, comm = {};
+    // A line of a set takes and holds its parts instead, quantity times the count of each part: a set has no units of its own.
+    var stk = S.stk || {}; var took = {}, comm = {}; var partsOf = {};
+    prods.forEach(function (p) { var b = p.bSet; if (!b || !b.on || !(b.parts || []).length) { return; } p.variants.forEach(function (v) { partsOf[v.sku] = b.parts.map(function (it) { return [it[0], Math.max(1, Math.floor(Number(it[1]) || 1))]; }); }); });
     rows.forEach(function (o) {
       var gone = o.pay === 'failed' || o.pay === 'canceled';
       var open = !gone && (o.ful === 'new' || o.ful === 'hold' || o.ful === 'packed' || o.ful === 'part' || (o.pay === 'pending' && o.ful === 'none'));
-      o.lines.forEach(function (l) { if (o.isLive && !gone) { took[l.sku] = (took[l.sku] || 0) + l.qty; } if (open && !l.sent) { comm[l.sku] = (comm[l.sku] || 0) + l.qty; } });
+      o.lines.forEach(function (l) { var units = partsOf[l.sku] ? partsOf[l.sku].map(function (it) { return [it[0], l.qty * it[1]]; }) : [[l.sku, l.qty]];
+        units.forEach(function (u) { if (o.isLive && !gone) { took[u[0]] = (took[u[0]] || 0) + u[1]; } if (open && !l.sent) { comm[u[0]] = (comm[u[0]] || 0) + u[1]; } }); });
     });
     var stock = {};
     prods.forEach(function (p) { p.variants.forEach(function (v) { var avail = Math.max(0, v.stock + (stk[v.sku] || 0) - (took[v.sku] || 0)); var at = D.lowAt(v.sku, S, s.id);

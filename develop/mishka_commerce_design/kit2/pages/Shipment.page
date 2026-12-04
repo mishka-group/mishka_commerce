@@ -62,7 +62,7 @@ tab=fulfil
     var sim = H.sim; var S = H.S; var P = H.P; var all = sim.all;
     var parcels = D.parcels(sim).filter(function (x) { return !D.aPickup(x.o, S); }); /* an order the buyer picks up at the shop is no parcel */ var want = H.sel('shipment', ''); var p = parcels.filter(function (x) { return x.id === want; })[0]; var orderThere = sim.orders.filter(function (o) { return o.id === want; })[0]; var pickThere = !!orderThere && D.aPickup(orderThere, S);
     var gone = !!want && !p; if (!p) { p = parcels.filter(function (x) { return x.state === 'moving'; })[0] || parcels[0]; } var ok = !gone && !!p;
-    if (!p) { return { ok: false, gone: true, goneT: 'No parcel on these boards', goneN: 'A parcel shows up here once an order is packed.', crumb: 'Parcel', name: 'Parcel', sub: '', io: function () {}, siteIsAll: all }; }
+    if (!p) { return { ok: false, gone: true, goneT: 'No parcel yet', goneN: 'A parcel shows up here once an order is packed.', crumb: 'Parcel', name: 'Parcel', sub: '', io: function () {}, siteIsAll: all }; }
     var o = p.o; var s = D.store(p.store); var c = p.cust; var a = H.av(c.name); var meta = (S.ship || {})[p.id] || {};
     var patch = function (x) { var m = Object.assign({}, H.now().ship || {}); m[p.id] = Object.assign({}, m[p.id] || {}, x); return { ship: m }; };
     var delivered = p.step >= 5; var back = p.state === 'back'; var frac = [0, 0, 0.25, 0.5, 0.75, 1][p.step] + (p.state === 'moving' && p.step === 3 ? 0.12 : 0);

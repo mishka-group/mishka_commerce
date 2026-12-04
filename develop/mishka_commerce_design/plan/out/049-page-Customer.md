@@ -37,14 +37,14 @@ None. The orders list shows the 6 newest; the full list is #26 searched by email
 ## Forms
 All are drawers in gervaz standard mode.
 
-**Store credit of <name>** (submit "Save"). Sub: the balance now; spent at the checkout before the card; the buyer gets an email by the CMS mailer when it changes.
+**Store credit of <name>** (submit "Save and email <first name>"). Sub: the balance now; spent at the checkout before the card; saving sends them an email by the CMS mailer; it ends with "This cannot be taken back." The form is the only confirm.
 | Field | Kind | Required | Rule or help |
 | --- | --- | --- | --- |
 | What to do | segmented | yes | Add (default), Take away. |
-| Amount | number, store currency | yes | From the smallest unit (0.01, or 1 for a currency without decimals) to the per-currency cap of a money-off discount. Take away: not more than the balance ("The balance is X: no more can be taken away." or "There is no balance to take from."). Decimals follow the currency. |
+| Amount | number, store currency | yes | From the smallest unit (0.01, or 1 for a currency without decimals) to the per-currency cap of a money-off discount. Take away: not more than the balance ("The balance is X: no more can be taken away." or "There is no balance to take from."). Decimals follow the currency. Help: "To correct it, change the credit again." |
 | Where it comes from | select, only for Add | no | A refund, kept as credit; A gesture, to say sorry (default); A gift, to say thank you. |
 | Reason | text, 120 | yes | For the team and the history, the same word as the refund form of #27. |
-Save writes one `StoreCredit` line. Toast: "X store credit for <name>. The balance is Y and comes off their next order." or "X is taken from the store credit of <name>. Y is left." with Undo.
+Save writes one `StoreCredit` line. Toast: "X store credit for <name>. The balance is Y and comes off their next order." or "X is taken from the store credit of <name>. Y is left.", then "The CMS mailer sent them an email." with no Undo.
 
 **Tax number of <name>** (submit "Save"): Tax number, text 24, empty removes it, checked by the buyer's country (US 9 digits, CA 9 digits with an optional RT and 4 digits, JP T and 13 digits, AE 15 digits, SA 15 digits starting with 3, NO 9 digits with NO and MVA optional; any other country two letters then 6 to 12 letters or digits); the help names the country and an example. Same value: "Nothing changed." Toast with Undo: "The tax number X is saved. It is printed on the next invoices of <name>."
 
@@ -91,7 +91,7 @@ Save writes one `StoreCredit` line. Toast: "X store credit for <name>. The balan
 7. A blocked buyer cannot place an order at the checkout, by email or by address; open orders stay.
 8. Merge only within one store and never with an erased buyer.
 9. A tag is added once per buyer, compared without case.
-10. An action that sends money, an email or buys a label has one confirm and no Undo. Merge, erase and "Send them their data" have no Undo.
+10. An action that sends money, an email or buys a label has one confirm and no Undo. Merge, erase, "Send them their data" and store credit changed by hand have no Undo; a wrong credit is corrected by changing the credit again.
 
 ## Data
 Reads: `Customer`, `Address`, `CustomerNote`, `StoreCredit`, `Order` and `OrderLine` (6 newest, products liked), `Cart` (left), `Return` (open), the CMS user (role, sign-in, blog comments), Activity (`MishkaCmsCore.Activity.RecordEntry`).

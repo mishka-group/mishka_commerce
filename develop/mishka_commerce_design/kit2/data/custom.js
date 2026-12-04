@@ -39,7 +39,7 @@
   D.RULE_NOTE = { autoCapture: 'Off only holds the card, and charges it when the parcel leaves.', autoCancel: 'After the days set in Settings. The stock goes back on the shelf.', autoArchive: 'It leaves the lists and stays in search and reports.', invoice: 'A PDF with the legal name, sent with the confirmation.',
     holdCart: 'For the minutes set in Settings, from the first step of the checkout.', backorder: 'For the whole store. One product can still allow it on its own page.', hideOut: 'Off shows it as sold out, with a "Tell me" button.', lowWarn: 'Through the notification centre of the CMS.',
     mail: 'Goes out when the parcel is handed to the courier.', slip: 'One print for the packer, with no second press.', sign: 'Costs more postage. The courier hands it only to a person.',
-    r1: 'The first email to a cart that has an address.', r2: 'The code is the one set on the Carts board.', r3: 'One more try, for carts that are still open.', restock: 'When it came back and was not faulty or damaged.', auto: 'Inside the days of the return rules, with a reason given.' };
+    r1: 'The first email to a cart that has an address.', r2: 'The code is the one set on the Carts page.', r3: 'One more try, for carts that are still open.', restock: 'When it came back and was not faulty or damaged.', auto: 'Inside the days of the return rules, with a reason given.' };
   D.niceAmt = function (n) { if (!(n > 0)) { return 0; } var p = Math.pow(10, Math.floor(Math.log(n) / Math.LN10)); return Math.round(n / p) * p; };
   // An amount that a few real orders of the store pass: the third largest total rounded down (over), or the third smallest rounded up (under).
   D.fitAmt = function (orders, over, aov) { var tot = orders.map(function (o) { return o.total; }).sort(function (a, b) { return over ? b - a : a - b; }); var x = tot[Math.min(2, tot.length - 1)];
@@ -137,7 +137,20 @@
       mine.sort(function (a, b) { return a.at - b.at; }); out = out.concat(mine.map(function (x) { return x.f; })); });
     return out; };
   // The value of a field on a real product, or on one of its variants: read from the product where it can be, steady otherwise. '' is no value.
-  D.cfieldVal = function (f, p, v) { var k = chash(f.id + ':' + (v ? v.id : p.id)) % 100; var has = !f.made && (f.need || k < f.fill * 100);
+  // Sample values that must agree with a record the product picks (the origin of a tea is the farm of its record), by store and field id.
+  D.CFIELD_FIX = { matcha: { origin: { matcha: 'Uji', starter: 'Uji', sencha: 'Yame', hojicha: 'Yame' } } };
+  // Files of the media of the CMS a field of the kind File can pick (a sample of the media library).
+  D.CFIELD_MEDIA = ['care-stoneware.pdf', 'size-chart.pdf', 'studio-photo.jpg', 'licence-2026.pdf'];
+  // What is wrong with a value of a custom field, or '' when it is fine. The editor and the imports use the same words.
+  D.cfieldCheck = function (f, val) { var t = String(val === undefined || val === null ? '' : val).trim(); var nm = f.name;
+    if (!t) { return f.need && f.kind !== 'bool' ? nm + ' is needed: give it a value.' : ''; }
+    if (f.kind === 'number') { var n = Number(t); return isNaN(n) || n < 0 || n > 9999999 || Math.abs(Math.round(n * 100) - n * 100) > 1e-6 ? nm + ' needs a number from 0 to 9,999,999, with two decimals at most.' : ''; }
+    if (f.kind === 'date') { var dc = D.discDayCheck(t); return dc ? nm + ': ' + dc.charAt(0).toLowerCase() + dc.slice(1) : ''; }
+    if (f.kind === 'link') { return t.length > 200 ? nm + ' has ' + t.length + ' characters. 200 at most.' : (/^https:\/\/[^\s.]+\.[^\s]+$/.test(t) ? '' : nm + ' needs a web address that starts with https://, such as https://example.com.'); }
+    if (f.kind === 'choice') { return f.choices.indexOf(t) < 0 ? nm + ' is one of ' + f.choices.join(', ') + '.' : ''; }
+    if (f.kind === 'file') { return t.length > 120 ? nm + ' has ' + t.length + ' characters. 120 at most.' : ''; }
+    return t.length > 120 ? nm + ' has ' + t.length + ' characters. 120 at most.' : ''; };
+  D.cfieldVal = function (f, p, v) { if (!v && p.cf && Object.prototype.hasOwnProperty.call(p.cf, f.id)) { return String(p.cf[f.id]); } var fix = ((D.CFIELD_FIX[f.store] || {})[f.id] || {})[p.id]; if (!v && fix && !f.made) { return fix; } var k = chash(f.id + ':' + (v ? v.id : p.id)) % 100; var has = !f.made && (f.need || k < f.fill * 100);
     var text = (p.name + ' ' + (p.tag || '') + ' ' + (v ? v.label : p.variants.map(function (x) { return x.label; }).join(' '))).toLowerCase();
     if (f.made) { return ''; }
     if (f.kind === 'bool') { return text.indexOf(f.name.toLowerCase()) >= 0 || has ? 'Yes' : 'No'; }

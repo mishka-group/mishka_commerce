@@ -107,7 +107,7 @@ A changed cell is marked, a wrong one is red. The bar reads "N changes in P prod
 ## Rules
 1. A product goes live only with at least one photo and a price above 0, from the bulk bar, the grid, #30 and #31 alike.
 2. "To sell" is the shelf minus what open orders hold. The shelf can never be set under what open orders hold.
-3. A set has no stock of its own: what it can sell is the smallest of (to sell of a part / units of that part in one set).
+3. A set has no stock of its own: what it can sell is the smallest of (to sell of a part / units of that part in one set). An open order of a set holds its parts, quantity times the units of each part.
 4. Low means to sell is at or under the low mark of the variant (5 unless Stock #34 sets another); sold out means 0 to sell. Only live products count in Low stock, Sold out and the tiles.
 5. With the Stock rule "Take a sold out product off the site" on, a live product with 0 to sell on every variant is hidden from the site; its status stays Live.
 6. On Mishka Cloud the plan caps products of a store; drafts and archived products count. Import and New product stop at the cap. On a store's own server there is no cap.

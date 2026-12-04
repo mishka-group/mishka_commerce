@@ -32,7 +32,7 @@ Screen by screen. Each screen has one wide action at the thumb with a short line
 10. **More**: the shared sheet of #64.
 
 ## Tabs and filters
-- Stock chips: Low, Sold out, All, On its way, each with its count. The first chip with rows is the default (Low, else Sold out, else All). Sort: sold out, then low, then in stock; fewer units first.
+- Stock chips: Low, Sold out, All, On its way, each with its count. Low and Sold out count variants of live products only, by the same rule as Stock (#34). The first chip with rows is the default (Low, else Sold out, else All). Sort: sold out, then low, then in stock; fewer units first.
 - Collections chips: All, By hand, By rule.
 - Add products: search over name, local name and tagline; 5 a page; "Show the next" and "Back to the first"; "1 to 5 of N · N ticked".
 - No saved views on the phone; the big pages keep them.

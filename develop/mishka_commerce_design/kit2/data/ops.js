@@ -59,6 +59,8 @@
   D.RSTEP = { requested: 1, approved: 2, received: 3, refunded: 4, swapped: 4, declined: 4 };
   D.RET_30 = { kiln: [['damaged', 5], ['mind', 4], ['faulty', 2], ['mistake', 1], ['other', 1]], matcha: [['damaged', 2], ['mind', 1]], dar: [['mistake', 2], ['late', 1]] };
   D.RET_RULES = { days: 30, pays: 'store', restock: true };
+  // The words of the buyer for a return, the same on the order, the return and the phone.
+  D.retWords = function (r) { var t = String(((D.RET_INFO[r.id] || {}).note) || r.why || '').trim(); return /[.!?]$/.test(t) ? t : t + '.'; };
   D.returnsAll = function (sim, S) { var rt = (S && S.rt) || {}; var more = [];
     sim.ids.forEach(function (id) { D.RET_MORE[id].forEach(function (r) { more.push({ id: r[0], order: r[1], why: r[2], state: rt[r[0]] || r[3], ago: r[4] + 0, store: id }); }); });
     return sim.returns.concat(more).map(function (r) { var o = D.order(r.order, sim); var info = D.RET_INFO[r.id] || { cat: 'other', wants: 'money', line: 0, qty: 1, photos: 0, note: r.why }; var l = o ? (o.lines[info.line] || o.lines[0]) : null;
@@ -156,6 +158,10 @@
       { t: 'Open to plugins', text: 'The steps of an order are a list. A plugin adds its own before or after any of them, such as picking in a warehouse, a quality check or a hand-over to a driver, and Commerce waits for it. What the step did is written to Activity of the CMS.' }]),
     actions: [{ label: 'Add a workflow on Order flow', kind: 'primary', file: 'Flow', sel: { step: s.id } }] }); };
   // One place for what a return does next, used by the list and by the board of one return.
+  // Declining a return is final: the buyer gets the reason by email. One confirm with a reason that is needed, then a toast without Undo.
+  D.retDeclineForm = function (H, id, who, then) { H.forms[id] = { title: 'Decline this return?', sub: who + ' gets an email with your reason. The order stays as it is. This cannot be taken back.', icon: 'undo', w: 520, submit: 'Decline',
+    fields: [{ k: 'why', label: 'Reason, the buyer reads it', kind: 'area', req: true, len: 300, span: 2, ph: 'Such as: the 30 days are over' }], done: function (v) { then(String(v.why || '').trim()); } }; return H.form(id); };
+  D.retDeclineText = function (who) { return 'Declined. ' + who + ' got your reason by email. A declined return cannot be taken back.'; };
   D.retSet = function (H, r, state, note) { var was = H.now().rt || {}; var rt = Object.assign({}, was); rt[r.id] = state; var p = { rt: rt }; var wasStock = { stk: H.now().stk, moves: H.now().moves };
     if (note && note.restock && r.line) { Object.assign(p, D.stockPatch(H, [[r.line.sku, r.info.qty]], 'Return', r.o.no + ', back on the shelf')); }
     if (note && note.made) { p.made = (H.now().made || []).concat([Object.assign({ born: H.T }, note.made)]); }

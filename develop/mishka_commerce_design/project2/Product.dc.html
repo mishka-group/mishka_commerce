@@ -41,10 +41,10 @@ button,input,select,textarea{font-family:inherit}
 h1, p, div[style*="text-transform: uppercase"] { overflow-wrap: anywhere; }
 </style>
 </helmet>
-<div style="position: relative; display: flex; flex-wrap: wrap; align-content: flex-start; min-height: 2290px; background: #f6f5f2; font-family: Manrope, ui-sans-serif, system-ui, sans-serif; color: #1b1a18; font-size: 13px; line-height: 1.45">
+<div style="position: relative; display: flex; flex-wrap: wrap; align-content: flex-start; min-height: 2340px; background: #f6f5f2; font-family: Manrope, ui-sans-serif, system-ui, sans-serif; color: #1b1a18; font-size: 13px; line-height: 1.45">
 <div style="flex: 0 0 100%; box-sizing: border-box; min-height: 40px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; padding: 6px 20px; background: #17161a; color: #ffffff; font-size: 11.5px; font-weight: 600"><span style="display: inline-flex; align-items: center; gap: 8px"><span style="border-radius: 20px; padding: 2px 9px; background: #6d69e6; font-size: 9.5px; font-weight: 800; letter-spacing: 0.06em">DESIGN VIEW</span><span title="Not part of the admin. These switches change every board at once." style="color: #9a98a3; white-space: nowrap">Not part of the admin</span></span><span title="Built with mishka_gervaz. Custom template: Detail page with small charts. Table: Variants and stock as tables." style="display: inline-flex; align-items: center; gap: 6px; border-radius: 8px; padding: 2px 9px; background: #2a2930; color: #d9d7e6; white-space: nowrap; cursor: help"><span style="color: #9a98a3">gervaz</span>Detail template</span><span style="flex: 1 1 auto"></span><span style="display: inline-flex; align-items: center; gap: 8px"><span style="color: #9a98a3">Hosting</span><span style="display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: #2a2930"><sc-for list="{{sh.dvMode}}" as="d" hint-placeholder-count="2"><button type="button" onClick="{{d.pick}}" aria-pressed="{{d.on}}" style="border: none; border-radius: 6px; height: 22px; padding: 0 9px; background: {{d.bg}}; color: {{d.fg}}; font-size: 11px; font-weight: 700; cursor: pointer; transition: background .15s">{{d.label}}</button></sc-for></span></span><span style="display: inline-flex; align-items: center; gap: 8px"><span style="color: #9a98a3">Signed in as</span><span style="display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: #2a2930"><sc-for list="{{sh.dvRole}}" as="d" hint-placeholder-count="2"><button type="button" onClick="{{d.pick}}" aria-pressed="{{d.on}}" style="border: none; border-radius: 6px; height: 22px; padding: 0 9px; background: {{d.bg}}; color: {{d.fg}}; font-size: 11px; font-weight: 700; cursor: pointer; transition: background .15s">{{d.label}}</button></sc-for></span></span><span style="display: inline-flex; align-items: center; gap: 8px"><span style="color: #9a98a3">Plugin slots</span><span style="display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: #2a2930"><sc-for list="{{sh.dvSlots}}" as="d" hint-placeholder-count="2"><button type="button" onClick="{{d.pick}}" aria-pressed="{{d.on}}" style="border: none; border-radius: 6px; height: 22px; padding: 0 9px; background: {{d.bg}}; color: {{d.fg}}; font-size: 11px; font-weight: 700; cursor: pointer; transition: background .15s">{{d.label}}</button></sc-for></span></span></div>
 
-<nav aria-label="Admin menu" style="flex: 0 0 266px; box-sizing: border-box; min-height: calc(2290px - 40px); background: #ffffff; border-right: 1px solid #ecebe6; padding: 16px 14px">
+<nav aria-label="Admin menu" style="flex: 0 0 266px; box-sizing: border-box; min-height: calc(2340px - 40px); background: #ffffff; border-right: 1px solid #ecebe6; padding: 16px 14px">
 <div style="position: sticky; top: 16px; height: 828px; display: flex; flex-direction: column">
 <div style="display: flex; align-items: center; gap: 12px; padding: 4px 6px 18px; margin-bottom: 6px; border-bottom: 1px solid #e6e4de">
 <div style="width: 44px; height: 44px; flex: none; box-sizing: border-box; border-radius: 14px; border: 1px solid #e4e2f7; background: #f8f7fe; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 16px rgba(79,75,204,0.14)"><span class="mk" role="img" aria-label="MishkaCMS"></span></div>
@@ -234,6 +234,12 @@ h1, p, div[style*="text-transform: uppercase"] { overflow-wrap: anywhere; }
 <sc-if value="{{noRel}}" hint-placeholder-val="{{false}}"><div style="border-radius: 12px; border: 1px solid #ecebe6; background: #faf9f6; margin-top: 2px; padding: 12px 14px; font-size: 12px; font-weight: 500; color: #6f6d68; font-size: 11.5px">{{noRelText}}</div></sc-if>
 </section>
 
+<sc-if value="{{hasCf}}" hint-placeholder-val="{{true}}"><section style="border-radius: 16px; border: 1px solid #ecebe6; background: #ffffff; box-shadow: 0 1px 2px rgba(30,28,24,0.04); padding: 20px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px"><h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; color: #17161a">Custom fields</h2><a href="ProductEdit.dc.html" onClick="{{editGo}}" aria-label="Change the custom fields in the editor" style="font-size: 12px; font-weight: 800; color: #4f4bcc; text-decoration: none; white-space: nowrap; font-size: 11.5px">Change</a></div>
+<div style="margin-top: 3px; font-size: 12px; font-weight: 500; color: #6f6d68; font-size: 11.5px">{{cfSub}}</div>
+<div style="margin-top: 8px"><div style="display: flex; flex-direction: column"><sc-for list="{{cfRows}}" as="r" hint-placeholder-count="5"><div style="display: flex; align-items: baseline; justify-content: space-between; gap: 14px; padding: 8px 0; border-bottom: 1px solid #f0efea"><span style="font-size: 12px; font-weight: 500; color: #6f6d68">{{r.k}}</span><span style="font-size: 12.5px; font-weight: 700; color: {{r.fg}}; font-family: {{r.ff}}; text-align: right; overflow-wrap: anywhere">{{r.v}}</span></div></sc-for></div></div>
+</section></sc-if>
+
 <section style="border-radius: 16px; border: 1px solid #ecebe6; background: #ffffff; box-shadow: 0 1px 2px rgba(30,28,24,0.04); padding: 20px">
 <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px"><h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; color: #17161a">Money on one unit</h2><span style="font-size: 12px; font-weight: 500; color: #6f6d68">{{unitOf}}</span></div>
 <div style="margin-top: 10px; display: flex; flex-direction: column"><sc-for list="{{unit}}" as="m" hint-placeholder-count="5"><div style="display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: {{m.bt}}; font-size: {{m.fs}}; font-weight: {{m.fw}}; color: {{m.fg}}"><span>{{m.k}}</span><span style="font-family: 'Space Grotesk', sans-serif; white-space: nowrap">{{m.v}}</span></div></sc-for></div>
@@ -360,7 +366,7 @@ h1, p, div[style*="text-transform: uppercase"] { overflow-wrap: anywhere; }
 </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"start": {"editor": null}, "$preview": {"width": 1440, "height": 2290}}'>
+<script type="text/x-dc" data-dc-script data-props='{"start": {"editor": null}, "$preview": {"width": 1440, "height": 2340}}'>
 class Component extends DCLogic {
   icons() { return this._ic || (this._ic = {"plus": "M12 5v14M5 12h14", "play": "M7 4.5l12 7.5-12 7.5z", "pause": "M8 5v14M16 5v14", "check": "M5 12.5l4.5 4.5L19 7.5", "checkc": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 12.5l2.5 2.5 4.5-5", "x": "M6 6l12 12M18 6L6 18", "chevd": "M6 9l6 6 6-6", "chevr": "M9 6l6 6-6 6", "back": "M15 6l-6 6 6 6", "search": "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16.5 16.5L20 20", "edit": "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4", "trash": "M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13", "eye": "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z", "copy": "M9 9h11v11H9zM5 15H4V4h11v1", "bolt": "M13 2L4 14h7l-1 8 9-12h-7z", "flow": "M5 4h5v5H5zM14 15h5v5h-5zM7.5 9v3.5a2 2 0 0 0 2 2H14", "user": "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0", "users": "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.500a6.500 6.500 0 0 1 3.500 5.500", "bot": "M12 3v3M6 6h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM9 11v2M15 11v2", "spark": "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z", "data": "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3", "plug": "M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4", "shield": "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z", "key": "M15 4a5 5 0 1 0 1.400 9.800L21 18.500V21h-2.500v-2H16v-2h-1.500l-2-2A5 5 0 0 0 15 4zM16.500 8.500h.010", "grid": "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z", "list": "M4 6h16M4 12h16M4 18h16", "doc": "M7 3h7l5 5v13H7zM14 3v5h5", "book": "M12 6c-2-1.5-5-2-8-1.5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-13c-3-.5-6 0-8 1.5zM12 6v13", "globe": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18", "code": "M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14", "clock": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2", "cal": "M5 6h14v14H5zM5 10h14M9 4v4M15 4v4", "chat": "M4 5h16v11H9l-5 4z", "send": "M4 12l16-8-6 16-3-7z", "link": "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1", "loop": "M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5", "branch": "M6 3v18M18 21v-6a4 4 0 0 0-4-4H6", "laptop": "M5 5h14v10H5zM2 19h20", "server": "M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01", "beaker": "M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3M7.5 15h9", "trend": "M4 16l5-5 4 4 7-8M15 7h5v5", "coin": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9 9.500h4.500a2 2 0 0 1 0 4H10a2 2 0 0 0 0 4h5M12 7v2.500M12 17v-1", "dots": "M5 12h.01M12 12h.01M19 12h.01", "filter": "M4 5h16l-6 8v6l-4-2v-4z", "pulse": "M3 12h4l2-6 4 12 3-9 2 3h3", "warn": "M12 4l9 15H3zM12 10v4M12 17h.01", "cog": "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1", "git": "M6 4v12M6 16a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM18 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 8c0 5-12 3-12 8", "bell": "M6 16v-5a6 6 0 1 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0", "moon": "M20 14A8 8 0 1 1 10 4a6.5 6.5 0 0 0 10 10z", "menu": "M4 7h16M4 12h16M4 17h16", "more": "M12 6h.01M12 12h.01M12 18h.01", "refresh": "M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7", "stop": "M7 7h10v10H7z", "lock": "M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3", "tag": "M4 4h8l8 8-8 8-8-8zM8.5 8.5h.01", "layers": "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17l9 5 9-5", "flag": "M5 21V4h11l-2 4 2 4H5", "star": "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.100L3.200 9.500l6.100-.900z", "mail": "M4 6h16v12H4zM4 7l8 6 8-6", "inbox": "M4 13l3-8h10l3 8v6H4zM4 13h5l1 2h4l1-2h5", "hash": "M9 4L7 20M17 4l-2 16M4 9h16M3 15h16", "undo": "M9 7L4 12l5 5M4 12h10a6 6 0 0 1 0 12", "ext": "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6", "info": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01", "target": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01", "wand": "M5 19L16 8l-2-2L3 17zM14 4v2M19 9h2M17.500 3.500l-1 1M20.500 12.500l-1-1", "folder": "M3 6h6l2 2h10v11H3z", "home": "M3 11l9-7 9 7M5 9.500V20h5v-6h4v6h5V9.500", "history": "M4 12a8 8 0 1 0 2.500-5.800L4 8.500M4 4v4.500h4.500M12 8v4l3 2", "sliders": "M5 6h8M17 6h2M5 12h2M11 12h8M5 18h10M19 18h0M15 4v4M9 10v4M17 16v4", "phone": "M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2", "upload": "M12 16V5M7 9l5-5 5 5M5 19h14", "download": "M12 4v11M7 11l5 5 5-5M5 19h14", "sandbox": "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8", "route": "M6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8 17h5a3 3 0 0 0 3-3v-1a3 3 0 0 0-3-3h-2a3 3 0 0 1-3-3h8", "at": "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM16 8v5a2.500 2.500 0 0 0 5 0v-1a9 9 0 1 0-4 7.500", "split": "M5 4v6a4 4 0 0 0 4 4h6a4 4 0 0 1 4 4v2M5 20v-6", "sun": "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M5.600 18.400L7 17M17 7l1.400-1.400", "swap": "M7 20V4M3 8l4-4 4 4M17 4v16M13 16l4 4 4-4", "pin": "M12 21s7-6.200 7-11a7 7 0 1 0-14 0c0 4.800 7 11 7 11zM12 12.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z", "layout": "M4 5h7v6H4zM4 14h7v5H4zM14 5h6v14h-6z", "photo": "M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5", "brush": "M15 4l5 5-9 9H6v-5zM13 6l5 5", "lang": "M4 6h9M8.500 4v2c0 4-2 7-4.500 8.500M6 10c1 2.500 3 4 5.500 5M13 20l4-9 4 9M14.300 17h5.400", "docs": "M8 3h8l4 4v10H8zM16 3v4h4M4 7v14h12", "cart": "M3 4h2l2.4 11h10.2L20 7H6.2M9 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM17 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2z", "box": "M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8", "card": "M3 6h18v12H3zM3 10h18M7 15h4", "receipt": "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6", "percent": "M19 5L5 19M7.5 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM16.5 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z", "file": "M14 3H6v18h12V7zM14 3v4h4", "bank": "M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18", "gavel": "M14 4l6 6M11 7l6 6M12.5 5.5l-6 6 6 6 6-6M4 21h9", "cup": "M5 8h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 4v1.5M11.5 4v1.5", "bowl": "M3 11h18a9 9 0 0 1-18 0zM9 20h6M9 7c0-1.5 1.5-1.5 1.5-3M13.5 7c0-1.5 1.5-1.5 1.5-3", "truck": "M3 6h11v10H3zM14 9h4l3 3.5V16h-7zM7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17.5 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z", "store": "M4 9l1.5-5h13L20 9M5 9v11h14V9M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0A2.7 2.7 0 0 0 20 9M10 20v-6h4v6", "puzzle": "M10 4a2 2 0 1 1 4 0v2h4v4h-1.5a2 2 0 1 0 0 4H18v5h-5v-1.5a2 2 0 1 0-4 0V20H5v-5h1.5a2 2 0 1 0 0-4H5V6h5z", "vase": "M9 3h6M10 3v3c-3 2-4 5-4 8a6 6 0 0 0 12 0c0-3-1-6-4-8V3", "leaf": "M5 19c0-8 5-14 14-14 0 9-6 14-14 14zM5 19c3-5 6-7 10-9", "print": "M7 8V4h10v4M6 17H4v-7h16v7h-2M7 14h10v6H7z", "cloud": "M7 18a4 4 0 0 1-.6-7.95A6 6 0 0 1 18 9.5a4.2 4.2 0 0 1-.5 8.5z", "plate": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9z", "pot": "M6 9h10v7a4 4 0 0 1-4 4h-2a4 4 0 0 1-4-4zM16 11h2a2 2 0 0 1 0 4h-2M6 12L3 9M9 9V7h4v2M11 7V5", "gift": "M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 110-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 100-5C13 2 12 7 12 7z", "grip": "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01", "chevl": "M15 6l-6 6 6 6"}); }
   // One sample world for every page of the Mishka Commerce design: one install of an agency with three stores.
@@ -558,7 +564,7 @@ makeData() {
   D.tracking = function (o) { var h = 7; for (var i = 0; i < o.id.length; i++) { h = (h * 31 + o.id.charCodeAt(i)) % 1000000007; } var n = ('000000000' + h).slice(-9); return (o.shipId === 'exp' ? 'EX' : (o.shipId === 'std' ? 'SP' : 'IT')) + n + D.store(o.store).home; };
 
   // Returns a buyer asked for: id, order, why, state, minutes ago
-  D.RETURNS = { kiln: [['rt1', 'kiln10466', 'The lid does not sit flat', 'requested', 300], ['rt2', 'kiln10463', 'One mug arrived cracked', 'approved', 1700]], matcha: [], dar: [['rt3', 'dar5558', 'Ordered the steel one by mistake', 'requested', 95]] };
+  D.RETURNS = { kiln: [['rt1', 'kiln10466', 'The lid rocks when I pour', 'requested', 300], ['rt2', 'kiln10463', 'One mug arrived cracked', 'approved', 1700]], matcha: [], dar: [['rt3', 'dar5558', 'Ordered the steel one by mistake', 'requested', 95]] };
   // Carts that were left: who, value, minutes ago, how far they got, was the reminder sent
   D.CARTS = {
     kiln: [['zoe@carter.example', 96, 38, 'payment', false], ['a visitor', 64, 75, 'cart', false], ['priya.nair@example.com', 128, 190, 'shipping', true], ['a visitor', 42, 260, 'cart', false], ['kenji.w@example.com', 58, 410, 'payment', true], ['a visitor', 24, 900, 'cart', false]],
@@ -619,11 +625,14 @@ makeData() {
     var prods = D.prodsNow(S).filter(function (p) { return p.store === s.id; });
     // Stock of each variant now: the sample number, plus what was changed by hand, minus what the orders that came in since took.
     // "comm" is what open orders still hold on the shelf, so on hand = avail + comm.
-    var stk = S.stk || {}; var took = {}, comm = {};
+    // A line of a set takes and holds its parts instead, quantity times the count of each part: a set has no units of its own.
+    var stk = S.stk || {}; var took = {}, comm = {}; var partsOf = {};
+    prods.forEach(function (p) { var b = p.bSet; if (!b || !b.on || !(b.parts || []).length) { return; } p.variants.forEach(function (v) { partsOf[v.sku] = b.parts.map(function (it) { return [it[0], Math.max(1, Math.floor(Number(it[1]) || 1))]; }); }); });
     rows.forEach(function (o) {
       var gone = o.pay === 'failed' || o.pay === 'canceled';
       var open = !gone && (o.ful === 'new' || o.ful === 'hold' || o.ful === 'packed' || o.ful === 'part' || (o.pay === 'pending' && o.ful === 'none'));
-      o.lines.forEach(function (l) { if (o.isLive && !gone) { took[l.sku] = (took[l.sku] || 0) + l.qty; } if (open && !l.sent) { comm[l.sku] = (comm[l.sku] || 0) + l.qty; } });
+      o.lines.forEach(function (l) { var units = partsOf[l.sku] ? partsOf[l.sku].map(function (it) { return [it[0], l.qty * it[1]]; }) : [[l.sku, l.qty]];
+        units.forEach(function (u) { if (o.isLive && !gone) { took[u[0]] = (took[u[0]] || 0) + u[1]; } if (open && !l.sent) { comm[u[0]] = (comm[u[0]] || 0) + u[1]; } }); });
     });
     var stock = {};
     prods.forEach(function (p) { p.variants.forEach(function (v) { var avail = Math.max(0, v.stock + (stk[v.sku] || 0) - (took[v.sku] || 0)); var at = D.lowAt(v.sku, S, s.id);
@@ -772,6 +781,11 @@ makeData() {
   D.CREDIT_SRC = { refund: ['A refund', 'undo', 'warn'], gesture: ['A gesture', 'chat', 'info'], gift: ['A gift', 'gift', 'ok'], taken: ['Taken away', 'x', 'bad'], merge: ['A merged account', 'link', 'mute'], order: ['A refund on an order', 'undo', 'warn'], spent: ['Spent on an order', 'cart', 'mute'] };
   D.creditBase = function (customerId) { return (D.CREDIT_BASE[customerId] || []).reduce(function (a, x) { return a + x[0]; }, 0); };
   D.creditOf = function (S, customerId) { return Math.round((D.creditBase(customerId) + ((((S || {}).credit) || {})[customerId] || 0)) * 100) / 100; };
+  // Store credit changed by hand is final: the buyer gets an email by the CMS mailer, so there is no Undo. To correct it, the credit is changed again.
+  D.CREDIT_FIX = 'To correct it, change the credit again.';
+  D.creditSet = function (H, customerId, n, src, why) { var now = H.now(); var p = { credit: {}, cCredit: {} }; p.credit[customerId] = Math.round((((now.credit || {})[customerId] || 0) + n) * 100) / 100;
+    p.cCredit[customerId] = ((now.cCredit || {})[customerId] || []).concat([{ n: n, src: src, why: why, at: Date.now() }]); H.put(p); };
+  D.creditAsk = function (title, who, ok, tone, then) { return { title: title, text: who + ' gets an email by the CMS mailer. ' + D.CREDIT_FIX + ' This cannot be taken back.', ok: ok, tone: tone, then: then }; };
   // The history of a balance, newest first. A change made on another board (a refund kept as credit, credit spent on an order) is one line of its own.
   D.creditLog = function (S, customerId) { S = S || {}; var made = ((S.cCredit || {})[customerId] || []); var here = made.reduce(function (a, x) { return a + x.n; }, 0); var other = Math.round((((S.credit || {})[customerId] || 0) - here) * 100) / 100;
     var out = made.map(function (x) { return { n: x.n, src: x.src, why: x.why, ago: Math.max(0, (Date.now() - x.at) / 60000) }; });
@@ -902,6 +916,9 @@ makeData() {
   // ----- A set of other products. Its stock is what the parts allow, its price is its own or the sum of the parts minus a percent.
   D.bSet = function (p) { var b = p && p.bSet; return b && b.on && (b.parts || []).length ? b : null; };
   D.bSetParts = function (b, S) { return ((b && b.parts) || []).map(function (it) { var x = D.variant(it[0], S); return x ? { sku: it[0], qty: Math.max(1, Math.floor(Number(it[1]) || 1)), p: x.p, v: x.v, name: x.p.name + (x.p.variants.length > 1 ? ', ' + x.v.label : '') } : null; }).filter(Boolean); };
+  // The open batch that brings units of a product, or null. A product with units on their way cannot become a set: the batch would add units a set cannot hold.
+  D.bSetBatch = function (p, S) { if (!p) { return null; } var skus = p.variants.map(function (v) { return v.sku; }); return D.batchesNow({ ids: [p.store] }, S).filter(function (b) { return b.lines.some(function (l) { return skus.indexOf(l.sku) >= 0; }); })[0] || null; };
+  D.bSetBatchText = function (b) { return 'Receive or remove its batch first: ' + b.name + '.'; };
   D.bSetLeft = function (b, sim, S) { var ps = D.bSetParts(b, S); if (!ps.length || ps.length < (b.parts || []).length) { return 0; } return ps.reduce(function (a, x) { return Math.min(a, Math.floor(sim.stockOf(x.sku).avail / x.qty)); }, D.MAXQ); };
   // The part that holds the set back: the one that allows the fewest sets.
   D.bSetTight = function (b, sim, S) { var ps = D.bSetParts(b, S); var hit = null; var low = D.MAXQ + 1; ps.forEach(function (x) { var n = Math.floor(sim.stockOf(x.sku).avail / x.qty); if (n < low) { low = n; hit = x; } }); return hit; };
@@ -960,6 +977,13 @@ makeData() {
   D.bMovePatch = function (r, from, to, n, S) {
     var at = D.bAtOf(r, S); var main = D.bPlacesOf(r.store, S)[0].id; var set = Object.assign({}, ((S && S.bAt) || {})[r.sku] || {});
     if (from !== main) { set[from] = (at[from] || 0) - n; } if (to !== main) { set[to] = (at[to] || 0) + n; } var o = {}; o[r.sku] = set; return { bAt: o };
+  };
+  // A move with its line in the stock log (S.moves, the log every other change of stock writes). Its Undo puts the units back and takes out its own line only.
+  D.bMoveDo = function (H, r, from, to, n, text) {
+    var was = H.now(); var id = 'mv' + Date.now().toString(36) + Math.floor(Math.random() * 1e4);
+    var line = { id: id, sku: r.sku, d: 0, why: 'Moved', note: 'Moved ' + n + ' from ' + from.name + ' to ' + to.name, born: H.T, who: H.sim.master ? 'master@example.com' : 'ana@kilnandco.example' };
+    H.put(D.bMovePatch(r, from.id, to.id, n, was)); H.swap({ moves: [line].concat(H.now().moves || []).slice(0, 60) }); var back = H.back(was, ['bAt']);
+    H.toast(text, { tone: 'ok', undo: function () { back(); H.swap({ moves: (H.now().moves || []).filter(function (x) { return x.id !== id; }) }); } });
   };
 
   // What the orders boards got after the comparison with other shop platforms: a change after the order is placed, the risk of a payment,
@@ -1060,6 +1084,131 @@ makeData() {
     return r; }; }());
   // The pill of a return, the same on every board: a return that comes to the shop, and one settled with store credit, say so.
   D.aRetPill = function (r, S, rules) { var x = D.aRet(r, S, rules); return r.state === 'approved' && x.back === 'shop' ? D.pill('info', 'Approved, to the shop') : (r.state === 'refunded' && x.paid === 'credit' ? D.pill('ok', 'Store credit') : (D.RSTATE[r.state] || D.RSTATE.requested)); };
+
+  // Set-up boards, what was added later: pickup places and local delivery (Shipping, Zone), product feeds, visits and tags, search and filters,
+  // policy pages (Storefront), record types (Custom fields), a shop that comes over from another platform (Stores), privacy requests (Settings), five more emails (Emails).
+  // The boards Shipping, Zone, Tax, Kit, Settings, Fields, Stores and Emails read this file.
+  // Shared store:
+  //   cfg {store: {pickup, taxId, riskHold}}       the three switches other boards read (pickup and riskHold are on unless set to false, taxId is off unless set)
+  //   cfg {store: {dLocalOn, dLocal: {by, zips, far, price, min, eta}}}   local delivery: the switch and its rule
+  //   cfg {store: {'dFeed:<id>': bool, dSearch: {looks, filters, syn}, 'dPol:<id>': 'none' | 'draft' | 'live', dNoTax: bool}}
+  //   dPlaces {store: [[id, name, address, hours, ready]]}   pickup places made on Shipping
+  //   dPlace {'store:id': {name, addr, hours, ready, gone}}   a change to one pickup place
+  //   dTypes {store: [[id, name, fields, on, records, picks, made]]}   record types made on Custom fields
+  //   dType {'store:id': {name, fields, on, gone}}   a change to one record type
+  //   dRecs {'store:id': [[name, [values]]]}   records added to a type
+  //   dMoves [{id, to, how, src, what, at}]   shops that are being brought over, started on Stores
+
+  // ---- Pickup at the shop. The switch is cfg[store].pickup. A place: id, name, address, hours, ready in (a key of D.DS_READY). Pickup is always free.
+  D.DS_READY = [['1h', '1 hour'], ['2h', '2 hours'], ['4h', '4 hours'], ['day', 'the next working day']];
+  D.dsReady = function (id) { return (D.DS_READY.filter(function (x) { return x[0] === id; })[0] || D.DS_READY[1])[1]; };
+  D.DS_PLACES = { kiln: [['p1', 'The studio', '1420 SE Alder Street, Portland, OR 97214', 'Monday to Saturday, 10:00 to 18:00', '2h']],
+    matcha: [['p1', 'Teramachi shop', '京都市中京区 寺町通 二条下ル', 'Every day, 11:00 to 19:00', '4h']],
+    dar: [['p1', 'The roastery', 'Al Quoz Industrial Area 3, Dubai', 'Saturday to Thursday, 9:00 to 21:00', '1h'], ['p2', 'Kiosk at the arts district', 'Warehouse 46, Al Quoz 1, Dubai', 'Every day, 10:00 to 22:00', 'day']] };
+  D.dsPickOn = function (S, sid) { return D.cfg(S, sid, 'pickup', true) !== false; };
+  D.dsPlaces = function (S, sid) { S = S || {}; var ch = S.dPlace || {};
+    return (D.DS_PLACES[sid] || []).concat((S.dPlaces || {})[sid] || []).map(function (p) { var c = ch[sid + ':' + p[0]] || {}; var ready = c.ready || p[4];
+      return { id: p[0], name: c.name || p[1], addr: c.addr || p[2], hours: c.hours || p[3], ready: ready, readyT: D.dsReady(ready), gone: !!c.gone, made: !!p[5] }; }).filter(function (p) { return !p.gone; }); };
+
+  // ---- Local delivery: the store brings the order itself, near the shop. By a list of postcodes or by distance, with a price and a smallest order.
+  D.DS_LOCAL = { kiln: { on: false, by: 'zip', zips: '97202, 97206, 97214, 97215, 97232', far: 5, price: 6, min: 30, eta: 'same' },
+    matcha: { on: true, by: 'zip', zips: '604-0931, 604-0932, 604-8005, 604-8006', far: 4, price: 500, min: 3000, eta: 'same' }, dar: { on: true, by: 'far', zips: '', far: 25, price: 15, min: 80, eta: 'next' } };
+  D.DS_LOCAL_ETA = [['same', 'The same day, for an order before 14:00'], ['next', 'The next working day'], ['pick', 'On a day the buyer picks at the checkout']];
+  D.dsZips = function (t) { var out = []; String(t || '').split(/[,\n]/).forEach(function (x) { x = x.trim().toUpperCase(); if (x && out.indexOf(x) < 0) { out.push(x); } }); return out; };
+  D.dsLocal = function (S, sid) { var b = D.DS_LOCAL[sid]; var o = Object.assign({}, b, D.cfg(S, sid, 'dLocal', {})); o.on = !!D.cfg(S, sid, 'dLocalOn', b.on); o.zipList = D.dsZips(o.zips);
+    var miles = D.wt(S, sid, 0, 'unit') === 'oz'; o.unit = miles ? 'miles' : 'km'; o.farT = miles ? D.many(o.far, 'mile') : o.far + ' km';
+    o.where = o.by === 'zip' ? D.many(o.zipList.length, 'postcode') : 'Up to ' + o.farT + ' from the shop'; o.etaT = (D.DS_LOCAL_ETA.filter(function (x) { return x[0] === o.eta; })[0] || D.DS_LOCAL_ETA[0])[1]; return o; };
+
+  // ---- Product feeds: other sites read the catalogue from a feed. A format: id, name, who reads it, plugin id ('' is part of Commerce), plugin name, icon, what a product needs to be in it.
+  D.DS_FEEDS = [['plain', 'Plain feed link', 'Any site or tool that reads a list of products', '', '', 'link', ['photo', 'price']], ['search', 'Shopping search', 'The shopping results of a search engine', 'feedsearch', 'Shopping search feed', 'search', ['photo', 'price', 'barcode']],
+    ['social', 'Social shop', 'A shop tab and product tags on a social network', 'feedsocial', 'Social shop feed', 'users', ['photo', 'price']], ['compare', 'Price comparison', 'Sites that compare prices, with price and stock', 'feedcompare', 'Price comparison feed', 'tag', ['price', 'barcode']]];
+  D.DS_LACK = { photo: 'no photo', price: 'no price', barcode: 'no barcode' };
+  // The products that lack a photo or a barcode, by store. A product lacks a price when none of its variants has one.
+  D.DS_NO_PHOTO = { kiln: ['seconds'], matcha: [], dar: ['qahwa'] };
+  D.DS_NO_CODE = { kiln: ['seconds', 'vase'], matcha: ['chawan', 'starter'], dar: ['dallah'] };
+  D.DS_FEED_BUILT = { kiln: 14, matcha: 41, dar: 6 };
+  D.dsLacks = function (sid, p) { var out = []; if ((D.DS_NO_PHOTO[sid] || []).indexOf(p.id) >= 0) { out.push('photo'); } if (!p.variants.some(function (x) { return x.price > 0; })) { out.push('price'); } if ((D.DS_NO_CODE[sid] || []).indexOf(p.id) >= 0) { out.push('barcode'); } return out; };
+  // The feeds of a store: the plain link, and each format of a plugin that is on there. n products are in it; out lists the ones left out, with why.
+  D.dsFeeds = function (S, sid) { var prods = D.prodsNow(S).filter(function (p) { return p.store === sid && p.status === 'live'; });
+    return D.DS_FEEDS.filter(function (f) { return !f[3] || D.plugOn(S, sid, f[3]); }).map(function (f) { var out = []; var why = {};
+      prods.forEach(function (p) { var l = D.dsLacks(sid, p).filter(function (x) { return f[6].indexOf(x) >= 0; }); if (l.length) { out.push({ id: p.id, name: p.name, why: l }); l.forEach(function (x) { why[x] = (why[x] || 0) + 1; }); } });
+      return { id: f[0], name: f[1], who: f[2], plug: f[3], plugName: f[4], icon: f[5], needs: f[6], on: !!D.cfg(S, sid, 'dFeed:' + f[0], true), all: prods.length, n: prods.length - out.length, out: out, why: why, built: D.DS_FEED_BUILT[sid] || 20,
+        noCode: prods.filter(function (p) { return f[6].indexOf('barcode') < 0 && D.dsLacks(sid, p).indexOf('barcode') >= 0 && !out.some(function (o) { return o.id === p.id; }); }).length }; }); };
+  D.dsFeedsOff = function (S, sid) { return D.DS_FEEDS.filter(function (f) { return f[3] && !D.plugOn(S, sid, f[3]); }).map(function (f) { return f[1]; }); };
+
+  // ---- Visits and tags. Commerce counts visits itself, with no cookie of another company. A tag of another company is a plugin: plugin id, what the tag is for.
+  D.DS_TAGS = [['tagstats', 'Analytics tag', 'Sends page views and orders to an analytics company'], ['tagads', 'Advertising tag', 'Tells an advertising company which ad led to an order']];
+  D.dsTags = function (S, sid) { return D.DS_TAGS.filter(function (t) { return D.plugOn(S, sid, t[0]); }).map(function (t) { var p = D.plug(t[0]); return { id: t[0], name: t[1], what: t[2], plugName: p ? p.name : t[1] }; }); };
+  // Of 100 visitors of the last 30 days: agreed in the cookie notice of the CMS, said no. The rest did not answer.
+  D.DS_CONSENT = { kiln: [61, 27], matcha: [74, 15], dar: [58, 30] };
+
+  // ---- Search and filters of the shop.
+  D.DS_LOOKS = [['name', 'Name'], ['text', 'Text of the product'], ['sku', 'SKU'], ['tags', 'Tags']];
+  D.DS_SYN = { kiln: ['mug = cup = tumbler', 'plate = dish', 'vase = pot'], matcha: ['matcha = 抹茶 = green tea powder', 'whisk = chasen = 茶筅', 'bowl = chawan'], dar: ['coffee = قهوة = beans', 'cup = finjan = فنجان'] };
+  D.dsSynParse = function (t) { var list = []; var bad = '';
+    String(t || '').split('\n').forEach(function (line) { var w = []; line.split('=').forEach(function (x) { x = x.trim(); if (x && w.indexOf(x) < 0) { w.push(x); } }); if (!w.length) { return; }
+      if (w.length < 2) { bad = bad || 'Each line needs at least two words with = between them, such as mug = cup.'; } else if (w.some(function (x) { return x.length > 30; })) { bad = bad || 'A word has at most 30 characters.'; } else { list.push(w.join(' = ')); } });
+    if (!bad && list.length > 40) { bad = 'At most 40 lines.'; } return { list: list, bad: bad }; };
+  D.dsSearch = function (S, sid) { var c = D.cfg(S, sid, 'dSearch', {}); var opts = [];
+    D.prodsNow(S).filter(function (p) { return p.store === sid && p.status !== 'archived'; }).forEach(function (p) { (p.opts || []).forEach(function (o) { if (opts.indexOf(o) < 0) { opts.push(o); } }); });
+    var fopts = [['price', 'Price'], ['stock', 'In stock']].concat(opts.map(function (o) { return ['opt:' + o, o]; })); var ok = function (id) { return fopts.some(function (x) { return x[0] === id; }); };
+    var fields = D.cfieldsNow(S, sid).filter(function (f) { return (f.rec === 'product' || f.rec === 'variant') && f.shows.indexOf('filter') >= 0 && opts.indexOf(f.name) < 0; }).map(function (f) { return f.name; });
+    return { looks: (c.looks || ['name', 'text', 'tags']).filter(function (id) { return D.DS_LOOKS.some(function (x) { return x[0] === id; }); }), filters: (c.filters || ['price', 'stock'].concat(opts.length ? ['opt:' + opts[0]] : [])).filter(ok), syn: c.syn || D.DS_SYN[sid] || [], lookOpts: D.DS_LOOKS, filterOpts: fopts, fields: fields }; };
+
+  // ---- Policy pages: pages of the CMS. id, name, address, where the shop links it. The state of each one by store: none (missing), draft or live.
+  D.DS_POLICY = [['refund', 'Refunds and returns', '/policies/refunds', ['Footer', 'Checkout', 'Emails']], ['privacy', 'Privacy', '/policies/privacy', ['Footer', 'Checkout']], ['terms', 'Terms of sale', '/policies/terms', ['Footer', 'Checkout']], ['delivery', 'Delivery', '/policies/delivery', ['Footer', 'Checkout']]];
+  D.DS_POLICY_AT = { kiln: { refund: 'live', privacy: 'live', terms: 'draft', delivery: 'none' }, matcha: { refund: 'live', privacy: 'live', terms: 'live', delivery: 'draft' }, dar: { refund: 'none', privacy: 'live', terms: 'live', delivery: 'none' } };
+  D.dsPolicies = function (S, sid) { return D.DS_POLICY.map(function (p) { var st = D.cfg(S, sid, 'dPol:' + p[0], (D.DS_POLICY_AT[sid] || {})[p[0]] || 'none');
+    return { id: p[0], name: p[1], path: p[2], links: p[3], state: st, live: st === 'live', draft: st === 'draft', none: st !== 'live' && st !== 'draft' }; }); };
+
+  // ---- Record types: reusable records of the shop's own kind. A product picks one through a field of the kind Record.
+  // id, name, fields [[name, kind of D.FIELD_KINDS]], the records that pick it (ids of D.FIELD_RECS), records [[name, [a value for each field]]], picks {product id: index of the record}
+  D.DS_TYPES = {
+    kiln: [['size', 'Size chart', [['Piece', 'text'], ['Height in cm', 'number'], ['Width in cm', 'number'], ['Holds', 'text']], ['product'], [['Mugs and cups', ['Mug', '9', '8.5', '250 to 350 ml']], ['Bowls', ['Ramen bowl', '9.5', '19', '1.1 litre']], ['Plates and platters', ['Dinner plate', '2.5', '26', '']]], { mug: 0, cups: 0, bowl: 1, plates: 2, platter: 2 }],
+      ['designer', 'Designer', [['Name', 'text'], ['Short story', 'text'], ['Portrait', 'file'], ['Site', 'link']], ['product', 'collection'], [['Nora Whitfield', ['Nora Whitfield', 'Throws every mug and bowl of the studio.', 'nora.jpg', 'https://kilnandco.example/nora']], ['Ana Morales', ['Ana Morales', 'Mixes the glazes and makes the vases.', 'ana.jpg', '']]], { mug: 0, bowl: 0, cups: 0, teapot: 0, vase: 1, dripper: 1 }],
+      ['care', 'Care guide', [['Dishwasher', 'bool'], ['Microwave', 'bool'], ['Note', 'text']], ['product'], [['Glazed stoneware', ['Yes', 'Yes', 'No sudden change from cold to hot.']], ['Unglazed clay', ['No', 'No', 'Wash by hand and let it dry in the air.']]], { mug: 0, plates: 0, bowl: 0, cups: 0, platter: 0, teapot: 0, dripper: 0, vase: 1 }]],
+    matcha: [['farm', 'Tea farm', [['Name', 'text'], ['Region', 'text'], ['Harvest', 'text'], ['Photo', 'file']], ['product'], [['Uji, Kyoto', ['Okuda farm', 'Uji, Kyoto', 'First flush, May', 'uji.jpg']], ['Yame, Fukuoka', ['Hoshino garden', 'Yame, Fukuoka', 'First flush, late April', 'yame.jpg']]], { matcha: 0, starter: 0, sencha: 1, hojicha: 1 }],
+      ['brew', 'Brewing guide', [['Water', 'text'], ['Grams', 'number'], ['Seconds', 'number']], ['product', 'variant'], [['Usucha', ['70 ml at 80 °C', '2', '15']], ['Sencha', ['200 ml at 70 °C', '5', '60']], ['Hojicha', ['250 ml at 95 °C', '5', '30']]], { matcha: 0, starter: 0, sencha: 1, hojicha: 2 }]],
+    dar: [['farm', 'Coffee farm', [['Country', 'text'], ['Region', 'text'], ['Altitude in m', 'number'], ['Process', 'text']], ['product'], [['Guji, Ethiopia', ['Ethiopia', 'Guji', '2100', 'Washed']], ['Haraz, Yemen', ['Yemen', 'Haraz', '2300', 'Natural']]], { guji: 0, haraz: 1 }],
+      ['brew', 'Brew guide', [['Method', 'text'], ['Grind', 'text'], ['Coffee to water', 'text']], ['product'], [['Espresso', ['Espresso machine', 'Fine', '1 to 2']], ['Dallah', ['Dallah on the stove', 'Coarse', '1 to 12']], ['Pour over', ['Paper filter', 'Medium', '1 to 16']]], { guji: 2, haraz: 2, blend: 0, qahwa: 1 }]] };
+  D.DS_TYPE_ON = ['product', 'variant', 'collection'];
+  D.dsTypes = function (S, sid) { S = S || {}; var ch = S.dType || {}; var more = S.dRecs || {}; var mine = D.prodsNow(S).filter(function (p) { return p.store === sid; }); var prods = mine.filter(function (p) { return p.status !== 'archived'; });
+    return (D.DS_TYPES[sid] || []).concat((S.dTypes || {})[sid] || []).map(function (t) { var c = ch[sid + ':' + t[0]] || {}; var name = c.name || t[1]; var picks = Object.assign({}, t[5] || {});
+      mine.forEach(function (p) { var own = (p.dPick || {})[t[0]]; if (own === undefined) { return; } if (own === null || own < 0) { delete picks[p.id]; } else { picks[p.id] = own; } });
+      var records = (t[4] || []).concat(more[sid + ':' + t[0]] || []).map(function (r) { return { name: r[0], vals: r[1] || [] }; });
+      return { id: t[0], name: name, key: D.cfieldKey(t[1], 0), fields: (c.fields || t[2]).map(function (f) { return { name: f[0], kind: f[1], kindT: D.fieldKind(f[1])[1] }; }), on: (c.on || t[3]).filter(function (r) { return D.DS_TYPE_ON.indexOf(r) >= 0; }), records: records, picks: picks,
+        picked: prods.filter(function (p) { return picks[p.id] !== undefined && records[picks[p.id]]; }).length, of: prods.length, gone: !!c.gone, made: !!t[6] }; }).filter(function (t) { return !t.gone; }); };
+  // The record a product picks in a type ('' when it picks none).
+  D.dsPick = function (t, productId) { var r = t.picks[productId] === undefined ? null : t.records[t.picks[productId]]; return r ? r.name : ''; };
+  // The index of the record a product picks in a type (-1 when it picks none). The product editor saves its pick as p.dPick {type id: index, or -1 for none}.
+  D.dsPickAt = function (t, productId) { var i = t.picks[productId]; return i === undefined || !t.records[i] ? -1 : i; };
+
+  // ---- A shop that comes over from another shop platform, with the plugin Mishka Migration. What comes over: id, name, what it means, found in the sample dry run, of them waiting for a decision.
+  D.DS_MOVE = [['products', 'Products', 'With variants, prices, stock and custom fields', 412, 3], ['photos', 'Photos', 'Copied into the media of the CMS', 1630, 0], ['buyers', 'Customers', 'Names, addresses and whether they said yes to email', 2890, 12],
+    ['orders', 'Orders, as history', 'In the lists and the reports. Nothing is charged or sent again', 7412, 0], ['codes', 'Discount codes', 'The codes that are still good, with their rules', 18, 2], ['redirects', 'Redirects from the old addresses', 'Each old address leads to its new page', 468, 0]];
+  D.DS_MOVE_HOW = [['file', 'An export file', 'The file the other shop platform gives you when you export the shop.'], ['api', 'Its API', 'Mishka Migration reads the old shop while it stays open. A read-only key is enough.'], ['sheets', 'Spreadsheets', 'One sheet for products, one for customers, one for orders. The plugin has a template for each.']];
+  D.dsMoveHow = function (id) { return (D.DS_MOVE_HOW.filter(function (x) { return x[0] === id; })[0] || D.DS_MOVE_HOW[0])[1]; };
+
+  // ---- Privacy requests of the last 30 days. Sent files: the sample past of a store, and each file sent on the board of a buyer. Erased people: only those erased on the board of a buyer.
+  D.DS_PRIV = { kiln: 2, matcha: 1, dar: 0 };
+  D.dsPrivacy = function (S, sid) { var pv = (S || {}).cPriv || {}; var sent = D.DS_PRIV[sid] || 0; var erased = 0;
+    Object.keys(pv).forEach(function (id) { var c = D.cust(id); if (!c || c.store !== sid) { return; } if (pv[id].sent) { sent++; } if (pv[id].erased) { erased++; } }); return { sent: sent, erased: erased, all: sent + erased }; };
+  // Buyers of a store that are marked "no tax" on their own board (the leaf cust[id].taxfree).
+  D.dsNoTax = function (S, sid) { var cu = (S || {}).cust || {}; return Object.keys(cu).filter(function (id) { var c = D.cust(id); return c && c.store === sid && cu[id].taxfree && !cu[id].merged; }).length; };
+
+  // ---- Emails of the newer features, in the shape of D.MAILS. They start to count with the first one that is sent, so they add nothing to the emails of the last 30 days.
+  D.DS_MAILS = [['pickready', 'Ready for pickup', 'When a pickup order is packed, with the address', 0, 0, true, 'store', 'Other moments, counted from the first one sent'], ['backstock', 'It is back in stock', 'To buyers who pressed "Tell me" on a sold out product', 0, 0, true, 'box', 'Other moments, counted from the first one sent'],
+    ['paylink', 'Pay for the change to your order', 'When a changed order costs more, with a payment link', 0, 0, true, 'card', 'Other moments, counted from the first one sent'], ['mydata', 'Your data file', 'When a buyer asks for a copy of their data', 0, 0, true, 'shield', 'Other moments, counted from the first one sent'],
+    ['credit', 'Store credit was added', 'When credit is added to the balance of a buyer', 0, 0, true, 'coin', 'Other moments, counted from the first one sent']];
+  D.dsMails = function (S, sid) { return D.DS_MAILS.filter(function (x) { return x[0] !== 'pickready' || D.dsPickOn(S, sid); }); };
+  D.DS_MAILTXT = { pickready: { en: ['Your order is ready for pickup', 'It is packed and waits for you at the shop. The address and the hours are below.'], es: ['Tu pedido está listo para recoger', 'Está preparado y te espera en la tienda. La dirección y el horario están abajo.'], ja: ['ご注文の準備ができました', '商品をご用意して店舗でお待ちしています。住所と営業時間は下記をご覧ください。'], ar: ['طلبك جاهز للاستلام', 'جهزنا طلبك وهو بانتظارك في المتجر. العنوان وساعات العمل في الأسفل.'] },
+    backstock: { en: ['It is back in stock', 'You asked us to tell you. It is on the shelf again, and it may go fast.'], es: ['Vuelve a estar disponible', 'Nos pediste que te avisáramos. Ya está de nuevo en la tienda y puede agotarse pronto.'], ja: ['再入荷のお知らせ', 'ご希望の商品が再入荷しました。数に限りがありますので、お早めにどうぞ。'], ar: ['عاد المنتج إلى المخزون', 'طلبت منا أن نخبرك. المنتج متوفر من جديد وقد ينفد سريعا.'] },
+    paylink: { en: ['Your order was changed', 'The change costs a little more. Pay the difference with the link below and we pack it right away.'], es: ['Hemos cambiado tu pedido', 'El cambio cuesta un poco más. Paga la diferencia con el enlace de abajo y lo preparamos enseguida.'], ja: ['ご注文内容を変更しました', '変更により差額が発生しました。下のリンクからお支払いいただくと、すぐに準備します。'], ar: ['تم تعديل طلبك', 'التعديل يكلف مبلغا إضافيا. ادفع الفرق من الرابط أدناه وسنجهز الطلب فورا.'] },
+    mydata: { en: ['Your data file', 'Here is everything we keep about you: your details, addresses and orders. The link works for 7 days.'], es: ['Tu archivo de datos', 'Aquí tienes todo lo que guardamos sobre ti: tus datos, direcciones y pedidos. El enlace funciona durante 7 días.'], ja: ['お客様データのファイル', '当店が保管しているお客様の情報です。ご登録内容、住所、注文履歴が入っています。リンクの有効期間は7日間です。'], ar: ['ملف بياناتك', 'هذا كل ما نحتفظ به عنك: بياناتك وعناوينك وطلباتك. الرابط صالح لمدة 7 أيام.'] },
+    credit: { en: ['You have store credit', 'We added credit to your balance. It is used first at your next checkout.'], es: ['Tienes saldo en la tienda', 'Hemos añadido saldo a tu cuenta. Se usa primero en tu próxima compra.'], ja: ['ストアクレジットを追加しました', '残高にクレジットを追加しました。次回のお会計で最初に使われます。'], ar: ['لديك رصيد في المتجر', 'أضفنا رصيدا إلى حسابك. يستخدم أولا عند الدفع في طلبك القادم.'] } };
+  // The button of each of these emails, and the words of the buttons the older emails do not have.
+  D.DS_MAILBTN = { pickready: 'place', backstock: 'product', paylink: 'pay', mydata: 'file', credit: 'shop' };
+  D.DS_BTNTXT = { place: { en: 'See the pickup place', es: 'Ver el punto de recogida', ja: '受け取り場所を見る', ar: 'عرض مكان الاستلام' }, product: { en: 'See the product', es: 'Ver el producto', ja: '商品を見る', ar: 'عرض المنتج' }, file: { en: 'Download the file', es: 'Descargar el archivo', ja: 'ファイルをダウンロード', ar: 'تنزيل الملف' } };
 
   // Help from a model, the only way Commerce has it: a workflow or a task of the plugin Mishka Automation. Commerce has no AI of its own.
   // Each place names the workflows it can start and where the result lands: always a draft or a suggestion a person accepts, never a silent change.
@@ -1242,7 +1391,7 @@ makeData() {
     ['MD-MAT-30', 40, 'Received', 1500, 'master@example.com', 'Uji, lot 11'], ['MD-CWN-TEN', -1, 'Damaged', 5200, 'master@example.com', 'Cracked in the kiln box'], ['MD-CHS', 12, 'Received', 8800, 'master@example.com', ''],
     ['DB-ESP-250', 60, 'Received', 5800, 'master@example.com', 'Roast of last Thursday'], ['DB-GUJ-250-WB', 40, 'Received', 5800, 'master@example.com', 'Roast of last Thursday'], ['DB-FNJ-GLD-6', -1, 'Damaged', 2300, 'master@example.com', 'One cup broken in the set'], ['DB-DLH-BRS', -1, 'Gift or sample', 7300, 'master@example.com', 'For the cafe window']
   ];
-  D.MOVE_TONE = { Received: 'ok', Counted: 'info', Damaged: 'bad', 'Gift or sample': 'mute', Correction: 'info', Order: 'mute', Refund: 'ok' };
+  D.MOVE_TONE = { Received: 'ok', Counted: 'info', Damaged: 'bad', 'Gift or sample': 'mute', Correction: 'info', Order: 'mute', Refund: 'ok', Moved: 'info' };
   // The movement log of the stores in view, newest first: what was changed by hand here, the sample history and one line for each fresh order.
   D.movesNow = function (sim, S, T) {
     var out = [];
@@ -1269,6 +1418,8 @@ makeData() {
   D.offSite = function (p, sim, S) { return !!D.cfg(S, p.store, 'hideOut', false) && p.status === 'live' && !p.oversell && p.variants.length > 0 && p.variants.every(function (v) { return sim.stockOf(v.sku).avail === 0; }); };
   // A variant counts as low or sold out for the shop only when its product is live.
   D.forSale = function (p) { return p.status === 'live'; };
+  // The tabs of a stock list: sold out and low count live products only (Stock, the phone and the Overview agree).
+  D.stockIn = function (r, tab) { if (tab === 'all') { return true; } if (tab === 'out' || tab === 'low') { return r.state === tab && D.forSale(r.p); } return false; };
   // One variant as the stock boards need it.
   D.stockRow = function (p, v, sim, inc) {
     var k = sim.stockOf(v.sku); var u = D.vUnits30(p, v, sim); var cost = D.vCost(p, v); var cur = D.store(p.store).cur;
@@ -1413,7 +1564,7 @@ makeData() {
   D.RULE_NOTE = { autoCapture: 'Off only holds the card, and charges it when the parcel leaves.', autoCancel: 'After the days set in Settings. The stock goes back on the shelf.', autoArchive: 'It leaves the lists and stays in search and reports.', invoice: 'A PDF with the legal name, sent with the confirmation.',
     holdCart: 'For the minutes set in Settings, from the first step of the checkout.', backorder: 'For the whole store. One product can still allow it on its own page.', hideOut: 'Off shows it as sold out, with a "Tell me" button.', lowWarn: 'Through the notification centre of the CMS.',
     mail: 'Goes out when the parcel is handed to the courier.', slip: 'One print for the packer, with no second press.', sign: 'Costs more postage. The courier hands it only to a person.',
-    r1: 'The first email to a cart that has an address.', r2: 'The code is the one set on the Carts board.', r3: 'One more try, for carts that are still open.', restock: 'When it came back and was not faulty or damaged.', auto: 'Inside the days of the return rules, with a reason given.' };
+    r1: 'The first email to a cart that has an address.', r2: 'The code is the one set on the Carts page.', r3: 'One more try, for carts that are still open.', restock: 'When it came back and was not faulty or damaged.', auto: 'Inside the days of the return rules, with a reason given.' };
   D.niceAmt = function (n) { if (!(n > 0)) { return 0; } var p = Math.pow(10, Math.floor(Math.log(n) / Math.LN10)); return Math.round(n / p) * p; };
   // An amount that a few real orders of the store pass: the third largest total rounded down (over), or the third smallest rounded up (under).
   D.fitAmt = function (orders, over, aov) { var tot = orders.map(function (o) { return o.total; }).sort(function (a, b) { return over ? b - a : a - b; }); var x = tot[Math.min(2, tot.length - 1)];
@@ -1511,7 +1662,20 @@ makeData() {
       mine.sort(function (a, b) { return a.at - b.at; }); out = out.concat(mine.map(function (x) { return x.f; })); });
     return out; };
   // The value of a field on a real product, or on one of its variants: read from the product where it can be, steady otherwise. '' is no value.
-  D.cfieldVal = function (f, p, v) { var k = chash(f.id + ':' + (v ? v.id : p.id)) % 100; var has = !f.made && (f.need || k < f.fill * 100);
+  // Sample values that must agree with a record the product picks (the origin of a tea is the farm of its record), by store and field id.
+  D.CFIELD_FIX = { matcha: { origin: { matcha: 'Uji', starter: 'Uji', sencha: 'Yame', hojicha: 'Yame' } } };
+  // Files of the media of the CMS a field of the kind File can pick (a sample of the media library).
+  D.CFIELD_MEDIA = ['care-stoneware.pdf', 'size-chart.pdf', 'studio-photo.jpg', 'licence-2026.pdf'];
+  // What is wrong with a value of a custom field, or '' when it is fine. The editor and the imports use the same words.
+  D.cfieldCheck = function (f, val) { var t = String(val === undefined || val === null ? '' : val).trim(); var nm = f.name;
+    if (!t) { return f.need && f.kind !== 'bool' ? nm + ' is needed: give it a value.' : ''; }
+    if (f.kind === 'number') { var n = Number(t); return isNaN(n) || n < 0 || n > 9999999 || Math.abs(Math.round(n * 100) - n * 100) > 1e-6 ? nm + ' needs a number from 0 to 9,999,999, with two decimals at most.' : ''; }
+    if (f.kind === 'date') { var dc = D.discDayCheck(t); return dc ? nm + ': ' + dc.charAt(0).toLowerCase() + dc.slice(1) : ''; }
+    if (f.kind === 'link') { return t.length > 200 ? nm + ' has ' + t.length + ' characters. 200 at most.' : (/^https:\/\/[^\s.]+\.[^\s]+$/.test(t) ? '' : nm + ' needs a web address that starts with https://, such as https://example.com.'); }
+    if (f.kind === 'choice') { return f.choices.indexOf(t) < 0 ? nm + ' is one of ' + f.choices.join(', ') + '.' : ''; }
+    if (f.kind === 'file') { return t.length > 120 ? nm + ' has ' + t.length + ' characters. 120 at most.' : ''; }
+    return t.length > 120 ? nm + ' has ' + t.length + ' characters. 120 at most.' : ''; };
+  D.cfieldVal = function (f, p, v) { if (!v && p.cf && Object.prototype.hasOwnProperty.call(p.cf, f.id)) { return String(p.cf[f.id]); } var fix = ((D.CFIELD_FIX[f.store] || {})[f.id] || {})[p.id]; if (!v && fix && !f.made) { return fix; } var k = chash(f.id + ':' + (v ? v.id : p.id)) % 100; var has = !f.made && (f.need || k < f.fill * 100);
     var text = (p.name + ' ' + (p.tag || '') + ' ' + (v ? v.label : p.variants.map(function (x) { return x.label; }).join(' '))).toLowerCase();
     if (f.made) { return ''; }
     if (f.kind === 'bool') { return text.indexOf(f.name.toLowerCase()) >= 0 || has ? 'Yes' : 'No'; }
@@ -1660,7 +1824,7 @@ makeData() {
     { id: 'pay', name: 'Mishka Pay', by: 'Mishka', kind: 'official', ver: '1.4.2', next: '', needed: true, lib: false, price: 'Free', icon: 'card', tile: '#f2f1fc', ink: '#4f4bcc', on: ['kiln', 'matcha', 'dar'],
       what: 'Takes the money: providers, ways to pay, refunds, payouts and tax.',
       slots: ['commerce:payments:providers', 'commerce:provider:methods', 'commerce:provider:side', 'commerce:tax:services'], events: ['commerce:payment:before_charge', 'commerce:refund:before_send', 'commerce:tax:before_calculate'],
-      adds: [['Providers', 'Stripe, PayPal, Cash on delivery and Bank transfer', 'Providers'], ['Board', 'Payments', 'Providers'], ['Board', 'Tax', 'Tax'], ['Board', 'Payouts', 'Payouts']], may: ['Read orders and carts', 'Write payments and refunds', 'Keep the keys of a provider, encrypted'] },
+      adds: [['Providers', 'Stripe, PayPal, Cash on delivery and Bank transfer', 'Providers'], ['Page', 'Payments', 'Providers'], ['Page', 'Tax', 'Tax'], ['Page', 'Payouts', 'Payouts']], may: ['Read orders and carts', 'Write payments and refunds', 'Keep the keys of a provider, encrypted'] },
     { id: 'automation', name: 'Mishka Automation', by: 'Mishka', kind: 'official', ver: '0.9.0', next: '', needed: false, lib: false, price: 'Free', icon: 'flow', tile: '#eef1fb', ink: '#3d55b8', on: ['kiln', 'matcha', 'dar'],
       what: 'Workflows that start at a step of an order, a cart that was left or a rule of the store.',
       slots: ['commerce:carts:recovery', 'commerce:order:steps'], events: ['commerce:order:before_step', 'commerce:cart:left', 'commerce:stock:ran_low', 'commerce:rule:before_run'],
@@ -1682,11 +1846,11 @@ makeData() {
     { id: 'gifts', name: 'Gift notes', by: 'Paper Crane', kind: 'community', ver: '1.0.4', next: '', needed: false, lib: false, price: 'Free', icon: 'gift', tile: '#fbeef1', ink: '#a23a52', on: ['kiln', 'dar'],
       what: 'A note from the buyer, printed on the slip with no prices.',
       slots: ['commerce:order:main', 'commerce:orders:columns', 'commerce:storefront:blocks'], events: ['commerce:order:before_place', 'commerce:order:before_print'],
-      adds: [['Card', 'The note on the board of an order', 'Order'], ['Column', 'Note, in the list of orders', 'Orders'], ['Block', 'A gift box at the checkout', 'Kit'], ['Field', 'Gift note, on an order', 'Fields']], may: ['Read orders', 'Write one field of an order'] },
+      adds: [['Card', 'The note on the page of an order', 'Order'], ['Column', 'Note, in the list of orders', 'Orders'], ['Block', 'A gift box at the checkout', 'Kit'], ['Field', 'Gift note, on an order', 'Fields']], may: ['Read orders', 'Write one field of an order'] },
     { id: 'migration', name: 'Mishka Migration', by: 'Mishka', kind: 'official', ver: '0.4.0', next: '', needed: false, lib: false, price: 'Free', icon: 'swap', tile: '#e9f6ef', ink: '#177a53', on: ['kiln', 'matcha', 'dar'],
       what: 'Brings a WooCommerce shop over: products, variants, photos, buyers, orders and the old addresses.',
       slots: ['commerce:io:sources'], events: ['commerce:io:before_import'],
-      adds: [['Import', 'WooCommerce as a source, on every board', 'Products']], may: ['Read a shop you connect', 'Write products, buyers and orders'] },
+      adds: [['Import', 'WooCommerce as a source, on every page', 'Products']], may: ['Read a shop you connect', 'Write products, buyers and orders'] },
     { id: 'giftcards', name: 'Gift cards', by: 'Mishka', kind: 'official', ver: '1.0.0', next: '', needed: false, lib: true, price: 'Free', icon: 'receipt', tile: '#f2f1fc', ink: '#4f4bcc', on: [],
       what: 'Cards with a balance, sold as a product and spent as a way to pay.', slots: ['commerce:discounts:kinds', 'commerce:provider:methods', 'commerce:product_edit:kinds'], events: ['commerce:payment:before_charge'], adds: [['Product kind', 'Gift card', 'ProductEdit'], ['Way to pay', 'Gift card balance', 'Providers']], may: ['Read orders', 'Write payments'] },
     { id: 'digital', name: 'Digital goods', by: 'Mishka', kind: 'official', ver: '0.8.0', next: '', needed: false, lib: true, price: 'Free', icon: 'download', tile: '#eef1fb', ink: '#3d55b8', on: [],
@@ -1702,7 +1866,7 @@ makeData() {
     { id: 'books', name: 'Accounting export', by: 'Ledgerline', kind: 'community', ver: '2.0.0', next: '', needed: false, lib: true, price: 'Paid', icon: 'book', tile: '#f2f1ec', ink: '#5c5a54', on: [],
       what: 'Every payout, fee and refund posted to your books by itself.', slots: ['commerce:payouts:exports'], events: ['commerce:payout:paid', 'commerce:refund:before_send'], adds: [['Export', 'A line in the books for each payout', 'Payouts']], may: ['Read payouts, fees and refunds'] },
     { id: 'sap', name: 'SAP connector', by: 'Mishka', kind: 'enterprise', ver: '1.0.0', next: '', needed: false, lib: true, price: 'Enterprise', icon: 'server', tile: '#f2f1ec', ink: '#17161a', on: [],
-      what: 'Products, stock, prices and orders in step with SAP, both ways.', slots: ['commerce:io:sources', 'commerce:stock:locations', 'commerce:order:steps'], events: ['commerce:io:before_import', 'commerce:io:before_export', 'commerce:order:before_step', 'commerce:stock:before_move'], adds: [['Import and export', 'SAP as a source and a target, on every board', 'Products'], ['Order step', 'Sent to SAP', 'Flow']], may: ['Read and write products, stock and orders', 'Call your SAP system'] },
+      what: 'Products, stock, prices and orders in step with SAP, both ways.', slots: ['commerce:io:sources', 'commerce:stock:locations', 'commerce:order:steps'], events: ['commerce:io:before_import', 'commerce:io:before_export', 'commerce:order:before_step', 'commerce:stock:before_move'], adds: [['Import and export', 'SAP as a source and a target, on every page', 'Products'], ['Order step', 'Sent to SAP', 'Flow']], may: ['Read and write products, stock and orders', 'Call your SAP system'] },
     { id: 'dsd', name: 'Direct store delivery', by: 'Mishka', kind: 'enterprise', ver: '0.9.0', next: '', needed: false, lib: true, price: 'Enterprise', icon: 'pin', tile: '#f2f1ec', ink: '#17161a', on: [],
       what: 'Route sales: a driver delivers to shops, takes orders on the way and settles at the end of the day.', slots: ['commerce:order:steps', 'commerce:fulfilment:carriers', 'commerce:io:sources'], events: ['commerce:order:before_step', 'commerce:stock:before_move', 'commerce:io:before_export'], adds: [['Order steps', 'Loaded on the van, handed over', 'Flow'], ['Courier', 'Your own drivers and routes', 'Fulfilment']], may: ['Read and write orders and stock', 'Follow a driver on the route'] }];
   D.PLUG_KIND = { official: ['Made by Mishka', 'info'], community: ['Community', 'mute'], enterprise: ['Enterprise', 'dark'] };
@@ -1872,7 +2036,7 @@ makeData() {
       fields.push({ k: 'key', label: 'Find a row by', kind: 'select', val: (o.match || ['Id'])[0], opts: (o.match || ['Id']).map(function (m) { return [m, m]; }), when: { k: 'do', is: 'import' } });
       fields.push({ k: 'dry', label: 'Try it first', kind: 'toggle', val: true, span: 2, note: 'Reads the file and says what would change. Nothing is saved.', when: { k: 'do', is: 'import' } });
     }
-    fields.push({ k: 'about', kind: 'info', span: 2, label: exportOnly ? 'The file has the same shape as the API. A long export goes on in the background: it is listed in Activity of the CMS and the notification centre tells you when it ends.' : 'Every board of Commerce has this, with the same file shapes as the API. A long run goes on in the background: it is listed in Activity of the CMS and the notification centre tells you when it ends.' });
+    fields.push({ k: 'about', kind: 'info', span: 2, label: exportOnly ? 'The file has the same shape as the API. A long export goes on in the background: it is listed in Activity of the CMS and the notification centre tells you when it ends.' : 'Every page of Commerce has this, with the same file shapes as the API. A long run goes on in the background: it is listed in Activity of the CMS and the notification centre tells you when it ends.' });
     H.forms.io = { title: one ? 'Export this ' + o.one : (exportOnly ? 'Export ' + noun : 'Import and export ' + noun), sub: sim.all ? (one ? 'One file with everything of this ' + o.one + '.' : (exportOnly ? 'All stores, in one file with a "store" column.' : 'All stores. An import goes into one store: the file names it in the "store" column.')) : 'In ' + sim.store.name.replace(/\.$/, '') + '.', icon: 'swap', w: 640, submit: 'Go on', busy: 'Working…', fields: fields,
       done: function (v) {
         var day = '2026-12-02'; var name = (o.file || 'rows') + '-' + (sim.all ? 'all' : sim.site) + '-' + day;
@@ -1950,6 +2114,8 @@ makeData() {
   D.RSTEP = { requested: 1, approved: 2, received: 3, refunded: 4, swapped: 4, declined: 4 };
   D.RET_30 = { kiln: [['damaged', 5], ['mind', 4], ['faulty', 2], ['mistake', 1], ['other', 1]], matcha: [['damaged', 2], ['mind', 1]], dar: [['mistake', 2], ['late', 1]] };
   D.RET_RULES = { days: 30, pays: 'store', restock: true };
+  // The words of the buyer for a return, the same on the order, the return and the phone.
+  D.retWords = function (r) { var t = String(((D.RET_INFO[r.id] || {}).note) || r.why || '').trim(); return /[.!?]$/.test(t) ? t : t + '.'; };
   D.returnsAll = function (sim, S) { var rt = (S && S.rt) || {}; var more = [];
     sim.ids.forEach(function (id) { D.RET_MORE[id].forEach(function (r) { more.push({ id: r[0], order: r[1], why: r[2], state: rt[r[0]] || r[3], ago: r[4] + 0, store: id }); }); });
     return sim.returns.concat(more).map(function (r) { var o = D.order(r.order, sim); var info = D.RET_INFO[r.id] || { cat: 'other', wants: 'money', line: 0, qty: 1, photos: 0, note: r.why }; var l = o ? (o.lines[info.line] || o.lines[0]) : null;
@@ -2047,6 +2213,10 @@ makeData() {
       { t: 'Open to plugins', text: 'The steps of an order are a list. A plugin adds its own before or after any of them, such as picking in a warehouse, a quality check or a hand-over to a driver, and Commerce waits for it. What the step did is written to Activity of the CMS.' }]),
     actions: [{ label: 'Add a workflow on Order flow', kind: 'primary', file: 'Flow', sel: { step: s.id } }] }); };
   // One place for what a return does next, used by the list and by the board of one return.
+  // Declining a return is final: the buyer gets the reason by email. One confirm with a reason that is needed, then a toast without Undo.
+  D.retDeclineForm = function (H, id, who, then) { H.forms[id] = { title: 'Decline this return?', sub: who + ' gets an email with your reason. The order stays as it is. This cannot be taken back.', icon: 'undo', w: 520, submit: 'Decline',
+    fields: [{ k: 'why', label: 'Reason, the buyer reads it', kind: 'area', req: true, len: 300, span: 2, ph: 'Such as: the 30 days are over' }], done: function (v) { then(String(v.why || '').trim()); } }; return H.form(id); };
+  D.retDeclineText = function (who) { return 'Declined. ' + who + ' got your reason by email. A declined return cannot be taken back.'; };
   D.retSet = function (H, r, state, note) { var was = H.now().rt || {}; var rt = Object.assign({}, was); rt[r.id] = state; var p = { rt: rt }; var wasStock = { stk: H.now().stk, moves: H.now().moves };
     if (note && note.restock && r.line) { Object.assign(p, D.stockPatch(H, [[r.line.sku, r.info.qty]], 'Return', r.o.no + ', back on the shelf')); }
     if (note && note.made) { p.made = (H.now().made || []).concat([Object.assign({ born: H.T }, note.made)]); }
@@ -2520,7 +2690,7 @@ makeData() {
     ['keydown', 'keyup'].forEach(function (n) { try { window.addEventListener(n, n === 'keydown' ? self._esc : self._escUp = function (e) { if (e.key === 'Escape' && self._escHeld) { self._escHeld = false; try { e.preventDefault(); e.stopPropagation(); } catch (x) {} } }, true); } catch (e) {} });
     this._tick = setInterval(function () {
       var h = window.innerHeight || 0;
-      var fill = h > 200 && h < 2290 - 40;
+      var fill = h > 200 && h < 2340 - 40;
       if (self._vis && (fill || Date.now() - self._last < ("Product" === 'Live' ? 900000 : 45000))) /* the live view keeps moving for a quarter of an hour without a touch */ { self.setState({ t: Date.now() }); }
     }, 1000);
     try { this._bc = new BroadcastChannel('mk-store'); this._bc.onmessage = function () { self.forceUpdate(); }; } catch (e) {}
@@ -2877,6 +3047,9 @@ makeData() {
     var pid = H.sel('product', ''); var found = pid ? D.prodNow(pid, S) : (sim.prods[0] || null);
     var foreign = !!found && !all && found.store !== sim.site; var blocked = !found || foreign;
     var p = blocked ? (sim.prods[0] || D.prodsNow(S)[0]) : found;
+    var cfRow = function (k, v) { return { k: k, v: v || 'Not set', fg: v ? '#17161a' : '#a8a5a0', ff: 'inherit' }; };
+    var cfRows = D.cfieldsNow(S, p.store).filter(function (f) { return f.rec === 'product'; }).map(function (f) { return cfRow(f.name, D.cfieldVal(f, p)); })
+      .concat(D.dsTypes(S, p.store).filter(function (t) { return t.on.indexOf('product') >= 0; }).map(function (t) { return cfRow(t.name, D.dsPick(t, p.id)); }));
     var s = D.store(p.store); var cur = s.cur; var m = function (n) { return D.fm(n, cur); }; var meta = D.meta(p);
     var cols = D.colsNow({ ids: [p.store], stockOf: sim.stockOf }, S); var mine = D.colsOf(p.id, cols);
     var row = D.bRowFix(D.prodRow(p, sim, S, H, cols), sim, S); var inc = D.incoming(sim, S);
@@ -2932,6 +3105,7 @@ makeData() {
       viewSite: p.status === 'live' ? H.say('Opens ' + s.host + '/products/' + (p.slug || D.slug(p.name)) + ' in a new tab.', { tone: 'info' }) : H.say('It is not on the site: the product is ' + (p.status === 'draft' ? 'a draft' : 'archived') + '.', { tone: 'warn' }),
       duplicate: H.ask({ title: 'Duplicate ' + p.name + '?', text: 'A draft copy with the same texts, options and prices. The stock starts at 0 and every SKU gets -COPY at its end, because a SKU belongs to one variant.', ok: 'Make the copy', then: dup }),
       flipText: p.status === 'live' ? 'Set as draft' : (p.status === 'draft' ? 'Publish' : 'Bring back as draft'), flipStatus: p.status === 'live' ? H.ask({ title: 'Take ' + p.name + ' off the site?', text: 'It becomes a draft. Buyers no longer find it; ' + (srows.reduce(function (a, r) { return a + r.comm; }, 0) ? 'the open orders that hold it are still shipped.' : 'no open order holds it.'), ok: 'Set as draft', then: function () { var was = H.now(); setProd({ status: 'draft' }, ['Set as draft', 'Taken off the site']); H.toast(p.name + ' is a draft now.', { tone: 'ok', undo: H.back(was) }); } }) : (p.status === 'draft' ? publish : function () { setProd({ status: 'draft' }, ['Brought back as a draft', '']); H.toast(p.name + ' is a draft again.', { tone: 'ok' }); }),
+      hasCf: cfRows.length > 0, cfRows: cfRows, cfSub: D.many(cfRows.length, 'field') + ' of ' + s.name.replace(/\.$/, '') + ' for a product, with the record each record type picks.',
       editGo: H.go({ product: p.id }), stockGo: H.go({}, { q: p.name }), ordersGo: H.go({}, { product: p.id }),
       hasBanner: !!bn, bn: bn || {},
       varSub: p.opts && p.opts.length ? p.opts.map(function (o, i) { var seen = []; p.variants.forEach(function (v) { var part = (v.label.split(' / ')[i] || '').trim(); if (part && seen.indexOf(part) < 0) { seen.push(part); } }); return o + ': ' + seen.join(', '); }).join(' · ') : 'One variant, no options.',
@@ -2954,7 +3128,7 @@ makeData() {
       relSub: relHand ? 'Picked by hand, in this order. The site shows them under the product.' : 'Chosen by the shop: bought together first, then the same collection.', noRel: !relRows.length, noRelText: relHand ? 'Nothing is picked yet. Pick up to 8 products in the editor.' : 'This store has no other live product to show yet.',
       nums: [{ k: 'Units, 30 days', v: D.n(u30), n: 'of ' + D.n(p.sold || 0) + ' since the start' }, { k: 'Sales, 30 days', v: m(rev), n: 'before shipping and tax' }, { k: 'Share of the store', v: (storeUnits ? Math.round(u30 / storeUnits * 100) : 0) + '%', n: 'of the units sold' }, { k: 'Sent back or refunded', v: String(backN), n: 'of the ' + D.many(ords.length, 'order') + ' shown here' }],
       days: days.map(function (d, i) { var last = i === days.length - 1; return { h: Math.max(3, Math.round(d / dMax * 100)) + '%', bg: last ? '#5b57d6' : '#cfccf5', tip: (last ? 'Today' : D.day((29 - i) * 1440)) + ': ' + (last ? d : d.toFixed(1)) + ' units' }; }), dayA: D.day(29 * 1440), dayB: D.day(15 * 1440),
-      ordSub: ords.length ? 'The ' + Math.min(5, ords.length) + ' newest of ' + ords.length + ' in the sample.' : 'Orders show here as they come in.',
+      ordSub: ords.length ? 'The ' + Math.min(5, ords.length) + ' newest of ' + ords.length + ' in the last 30 days.' : 'Orders show here as they come in.',
       orders: ords.slice(0, 5).map(function (o) { var r = D.orderRow(o, H); var took = o.lines.filter(function (l) { return l.prod === p.id; }).map(function (l) { return l.qty + ' × ' + l.label; }).join(', '); return { no: r.no, when: r.when, name: r.name, took: took, ful: r.ful, total: r.total, go: r.go }; }), noOrders: !ords.length,
       hasRating: !!rt, rating: rt ? rt[0].toFixed(1) : '', ratingN: rt ? D.n(rt[1]) + ' reviews' : '',
       reviews: revs.map(function (r, i) { var c = D.cust(r[0]); var a = H.av(c.name); var key = p.id + ':' + i; var st = rv[key] || {};
