@@ -193,7 +193,7 @@ tab=live
         bellFg: ring ? '#5b57d6' : 'transparent', bellTip: ring ? 'This one rang your bell' : '',
         pick: e.order ? function () { H.set({ lvTrace: e.order }); } : H.drawer({ title: e.text, sub: ks[0] + ' · ' + D.store(e.store).name + ' · ' + H.ago(e.ago), icon: ks[3], tone: e.warn ? 'warn' : 'info', chips: [[ks[0], 'info']].concat(ring ? [['Rang your bell', 'warn']] : []),
           sections: [{ t: 'What happened', rows: [['When', H.ago(e.ago)], ['Store', D.store(e.store).name]].concat(e.amt ? [['Worth', e.amt]] : []) }, { t: 'Good to know', text: KIND_TEXT[e.kind] }],
-          actions: [{ label: 'Open ' + (FILE_NAME[e.file] || 'its board'), kind: 'primary', file: e.file || 'Main', sel: e.sel || {} }] }) }; });
+          actions: [{ label: 'Open ' + (FILE_NAME[e.file] || 'its page'), kind: 'primary', file: e.file || 'Main', sel: e.sel || {} }] }) }; });
     var KIND_MANY = { order: 'Orders', money: 'Money', stock: 'Stock', parcel: 'Parcels', cart: 'Carts', shop: 'Visitors', mail: 'Emails', plugin: 'Plugins' };
     var kinds = [['all', 'All']].concat(Object.keys(KS).map(function (k) { return [k, KIND_MANY[k]]; })).map(function (k) { var n = k[0] === 'all' ? base.length : base.filter(function (e) { return e.kind === k[0]; }).length; var on = kind === k[0];
       return { label: k[1], n: n, on: on, bd: on ? '#5b57d6' : '#ecebe6', bg: on ? '#f2f1fc' : '#ffffff', fg: on ? '#4f4bcc' : '#3a382f', pick: function () { H.set({ lvKind: k[0], lvMore: 0 }); } }; });
@@ -231,7 +231,7 @@ tab=live
       mapH: mapPx + 'px', mapV: VH, wires: wires, boxes: boxes, hasFocus: !!focus, focusName: focus ? byId[focus].name : '', clearFocus: function () { H.set({ lvFocus: '', lvMore: 0 }); },
       mapNote: 'The order steps are the ones of ' + (all ? 'all stores of the view' : 'this store') + ': add a step on Order flow and it shows here.',
       q: q, setQ: function (e) { H.set({ lvQ: e.target.value, lvMore: 0 }); }, kinds: kinds, events: events, noEvents: !events.length, evGrid: '60px 56px minmax(0, 1fr) auto 14px',
-      noneText: t ? 'No line has "' + (String(q).trim().length > 40 ? String(q).trim().slice(0, 40) + '…' : String(q).trim()) + '"' + (focus ? ' at ' + byId[focus].name : '') + '.' : (focus && kind === 'all' ? 'Nothing happened at ' + byId[focus].name + ' in the last ' + WINMIN + ' minutes. Its board has the whole story.' : 'No line of this kind' + (focus ? ' at ' + byId[focus].name : '') + '.'), clearAll: function () { H.set({ lvQ: '', lvKind: 'all', lvFocus: '', lvMore: 0 }); },
+      noneText: t ? 'No line has "' + (String(q).trim().length > 40 ? String(q).trim().slice(0, 40) + '…' : String(q).trim()) + '"' + (focus ? ' at ' + byId[focus].name : '') + '.' : (focus && kind === 'all' ? 'Nothing happened at ' + byId[focus].name + ' in the last ' + WINMIN + ' minutes. Its page has the whole story.' : 'No line of this kind' + (focus ? ' at ' + byId[focus].name : '') + '.'), clearAll: function () { H.set({ lvQ: '', lvKind: 'all', lvFocus: '', lvMore: 0 }); },
       logSub: D.many(base.length, 'line') + ' in the last ' + WINMIN + ' minutes' + (focus ? ', only ' + byId[focus].name : '') + '. Press a line of an order to follow it.',
       pageText: 'Showing ' + page.length + ' of ' + shown.length + ', the newest on top.', canMore: shown.length > lim, moreText: 'Show ' + Math.min(PAGE, shown.length - lim) + ' more', moreEv: function () { H.set({ lvMore: more + 1 }); }, canLess: more > 0, less: function () { H.set({ lvMore: 0 }); },
       hasTrace: !!tr, noTrace: !tr, tr: tr || { rows: [], story: [] },

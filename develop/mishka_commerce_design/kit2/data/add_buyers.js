@@ -17,6 +17,11 @@
   D.CREDIT_SRC = { refund: ['A refund', 'undo', 'warn'], gesture: ['A gesture', 'chat', 'info'], gift: ['A gift', 'gift', 'ok'], taken: ['Taken away', 'x', 'bad'], merge: ['A merged account', 'link', 'mute'], order: ['A refund on an order', 'undo', 'warn'], spent: ['Spent on an order', 'cart', 'mute'] };
   D.creditBase = function (customerId) { return (D.CREDIT_BASE[customerId] || []).reduce(function (a, x) { return a + x[0]; }, 0); };
   D.creditOf = function (S, customerId) { return Math.round((D.creditBase(customerId) + ((((S || {}).credit) || {})[customerId] || 0)) * 100) / 100; };
+  // Store credit changed by hand is final: the buyer gets an email by the CMS mailer, so there is no Undo. To correct it, the credit is changed again.
+  D.CREDIT_FIX = 'To correct it, change the credit again.';
+  D.creditSet = function (H, customerId, n, src, why) { var now = H.now(); var p = { credit: {}, cCredit: {} }; p.credit[customerId] = Math.round((((now.credit || {})[customerId] || 0) + n) * 100) / 100;
+    p.cCredit[customerId] = ((now.cCredit || {})[customerId] || []).concat([{ n: n, src: src, why: why, at: Date.now() }]); H.put(p); };
+  D.creditAsk = function (title, who, ok, tone, then) { return { title: title, text: who + ' gets an email by the CMS mailer. ' + D.CREDIT_FIX + ' This cannot be taken back.', ok: ok, tone: tone, then: then }; };
   // The history of a balance, newest first. A change made on another board (a refund kept as credit, credit spent on an order) is one line of its own.
   D.creditLog = function (S, customerId) { S = S || {}; var made = ((S.cCredit || {})[customerId] || []); var here = made.reduce(function (a, x) { return a + x.n; }, 0); var other = Math.round((((S.credit || {})[customerId] || 0) - here) * 100) / 100;
     var out = made.map(function (x) { return { n: x.n, src: x.src, why: x.why, ago: Math.max(0, (Date.now() - x.at) / 60000) }; });

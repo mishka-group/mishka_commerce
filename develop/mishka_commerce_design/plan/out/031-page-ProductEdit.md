@@ -61,7 +61,7 @@ The variant table, one row a combination (or "One size"): Variant (with "new"), 
 
 Footer: "N variants. Prices are in <currency> and hold R% tax." or "tax is added at checkout".
 
-**A set of other products** (switch). Only one variant; it cannot be switched on while the product has units of its own on the shelf.
+**A set of other products** (switch). Only one variant; it cannot be switched on while the product has units of its own on the shelf, nor while a batch on its way holds it: "Receive or remove its batch first: <batch name>." (the switch refuses, and so does Save). The phone cannot make a set.
 
 | Field | Kind | Required | Rule or help |
 |---|---|---|---|
@@ -71,7 +71,7 @@ Footer: "N variants. Prices are in <currency> and hold R% tax." or "tax is added
 
 Below: what the set costs against its parts, and "It can sell N now: what its parts allow, and <part> holds it back." Then the plugin point `commerce:product_edit:set` ("another kind of set, such as one the buyer builds from a list of choices").
 
-**Custom fields**: one field a product field of the store (#56), "*" when required, with the key.
+**Custom fields**: one field a product field of the store (#56), "*" when required (the screen reader hears only the name, with "required"), with the key. Each kind is drawn as what it is: Text (up to 120 characters), Number (0 to 9,999,999, two decimals at most), Date (year-month-day, the same day check as the discount dates), Link (a web address that starts with https://, up to 200), Choice (a select of its choices), Yes or no (a switch), File (a picker of the media files of the CMS), Record (a select with "None" and the records of that type, starting on the record the product picks). A value that breaks its rule gets a plain error under the field, such as "Care note has 140 characters. 120 at most."; nothing is cut. A required field left empty stops the save: "<name> is needed: give it a value." The values and the picks are part of the draft and are saved with the product.
 
 **Status**: Live ("On the site. Buyers can find it and buy it."), Draft ("Only in the admin."), Archived ("Off the site and out of the lists, kept for the orders."). Store: a master making a new product picks it ("A product belongs to one store. A master picks it once; it cannot move later."); a change keeps the texts and resets the rest to that store. Otherwise the store and its currency show as text.
 
@@ -94,7 +94,7 @@ Then the plugin point `commerce:product_edit:sold_out` ("such as a waiting list 
 
 **Kind, shipping and tax**: Kind (Physical built in; Digital file needs the module that links Commerce to File seller; Subscription comes later), inside the plugin point `commerce:product_edit:kinds`; "Charge tax on this product" switch; Customs code ("such as 6912.00").
 
-Save checks everything, writes the product, its variants, texts, photos, set, hand collections and redirect at once, adds a log line ("Product created" or "Edited"), and moves every set priced by its parts. Toast: "<name> is created as a draft." or "... and live on <host>." or "<name> is saved. The site shows the new version." with "Open the product". Nothing changed: "Nothing changed, so there is nothing to save."
+Save checks everything, writes the product, its variants, texts, photos, set, custom fields and record picks, hand collections and redirect at once, adds a log line ("Product created" or "Edited"), and moves every set priced by its parts. Toast: "<name> is created as a draft." or "... and live on <host>." or "<name> is saved. The site shows the new version." with "Open the product" and Undo, which takes back this save only. Nothing changed: "Nothing changed, so there is nothing to save."
 
 ## Actions
 - Save: see Forms. With errors: "N things need a look before this can be saved." and the error box. With the plan full: the plan explanation.

@@ -66,7 +66,7 @@ Save: a `Segment` with one condition. Toast: ""<name>" is saved. N buyers fit ri
 - Call: the phone's dialler with the number from checkout; none before a first order. Email: a draft in the buyer's language, only with consent.
 - Tags: add one (24 letters, no commas, no repeat), remove one. Undo for each.
 - Newsletter switch (records consent with today's date), Tax-exempt (confirm with "Tax number or certificate", required, kept in the note). Undo.
-- Store credit: + three steps per currency, Clear; a buyer holds at most half the store's discount maximum. Undo.
+- Store credit: + three steps per currency, Clear; a buyer holds at most half the store's discount maximum. Each asks once ("<name> gets an email by the CMS mailer. To correct it, change the credit again. This cannot be taken back."), writes one `StoreCredit` line and its toast has no Undo.
 - Merge a double buyer: offered for the same name or the same street and postcode in the store; confirm "Merge <email> into <name>?", "The orders, the notes and the store credit of both go to <name>. The other sign-in stops working, and both addresses get an email by the CMS mailer. This cannot be taken back."; toast "<email> is merged into <name>. Both got an email." with no Undo.
 - Export their data: a zip of the account, orders and consent dates by a job; the notification centre tells when ready.
 - Block: confirm with a required reason, added to the note. Lift the block: one press.
@@ -98,7 +98,7 @@ Rules of #49, #50, #51 and #52 hold. The phone adds:
 5. A code is 3 to 20 capital letters and digits and unique in its store.
 6. Store credit of one buyer stays under its cap; Clear writes a negative entry, never edits the balance.
 7. A segment name is unique; a ready rule already saved is not offered again.
-8. An action that sends money, an email or buys a label has one confirm and no Undo. Merge and Erase cannot be taken back and have no Undo.
+8. An action that sends money, an email or buys a label has one confirm and no Undo. Merge, Erase and a change of store credit cannot be taken back and have no Undo.
 
 ## Data
 Reads: `Customer`, `Address`, `CustomerNote`, `StoreCredit`, `Order`, `OrderLine`, `Return`, `Cart`, `Segment`, `Discount`, `DiscountUse`, `StoreProfile`.

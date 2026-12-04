@@ -86,7 +86,7 @@ Import / Export uses the shared form of #3, with import (rows matched by Order n
 7. Every refund, also as store credit, makes a credit note on the order.
 8. The return rules belong to one store; its admin changes them.
 9. The rate pill turns red above 4% of orders.
-10. An action that sends money, an email or buys a label has one confirm and no Undo. A refund and store credit have no Undo; Approve, "It came back", "Send another one" and Decline keep theirs. An older Undo never takes back a refund made after it.
+10. An action that sends money, an email or buys a label has one confirm and no Undo. A refund, store credit and Decline (the buyer gets the reason by email) have no Undo; Approve, "It came back" and "Send another one" keep theirs. An older Undo never takes back a refund made after it.
 
 ## Data
 - Reads: `Return` (state, reason, wants, way back, asked at, store), `ReturnLine` (`OrderLine`, quantity), `Order`, `Customer`, the 30-day refunds from `mishka_pay`.

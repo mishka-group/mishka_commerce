@@ -45,7 +45,7 @@ tab=rules
 </section>
 
 <section style="$card; padding: 20px">
-<div style="display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px"><div><h2 style="$h2">Built in</h2><div style="margin-top: 3px; $sub">The switches that live on other boards, gathered. A switch here is the same switch there, so both always agree.</div></div><span style="$pill; background: #edf7f1; color: #177a53">{{builtPill}}</span></div>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px"><div><h2 style="$h2">Built in</h2><div style="margin-top: 3px; $sub">The switches that live on other pages, gathered. A switch here is the same switch there, so both always agree.</div></div><span style="$pill; background: #edf7f1; color: #177a53">{{builtPill}}</span></div>
 <div style="margin-top: 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start"><sc-for list="{{groups}}" as="g" hint-placeholder-count="5"><div style="$soft; padding: 14px; background: #ffffff; min-width: 0">
 <div style="display: flex; align-items: center; gap: 10px"><span style="width: 30px; height: 30px; $tile; border-radius: 9px; background: #f2f1ec; color: #3a382f"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" style="fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round"><path d="{{g.icon}}"></path></svg></span><span style="flex: 1 1 auto; min-width: 0"><span style="display: block; font-size: 13px; font-weight: 700; color: #17161a">{{g.name}}</span><span style="display: block; $sub; font-size: 11px">{{g.n}}</span></span><a href="{{g.href}}" onClick="{{g.go}}" style="$more; font-size: 11.5px">{{g.open}}</a></div>
 <div style="margin-top: 12px"><togs x="g.rows"/></div>
@@ -111,7 +111,7 @@ tab=rules
     var ruleOn = function (r) { return r.on && (autoOn || !(r.auto || r.ifs)); };
     var steps = D.flowNow(S, sid);
     var GI = { Orders: 'receipt', Stock: 'layers', Sending: 'truck', Carts: 'cart', Returns: 'undo' }; var gNames = []; built.forEach(function (r) { if (gNames.indexOf(r.group) < 0) { gNames.push(r.group); } });
-    var flipBuilt = function (r) { return function () { var lock = D.ruleLock(r, sim.master); if (lock) { H.toast('"' + r.t + '": ' + lock, { tone: 'info' }); return; } var text = '"' + r.t + '" is ' + (r.on ? 'off' : 'on') + ' now, here and on the ' + r.file + ' board.';
+    var flipBuilt = function (r) { return function () { var lock = D.ruleLock(r, sim.master); if (lock) { H.toast('"' + r.t + '": ' + lock, { tone: 'info' }); return; } var text = '"' + r.t + '" is ' + (r.on ? 'off' : 'on') + ' now, here and on the ' + r.file + ' page.';
       if (r.cfg) { var p = {}; p[r.cfg] = !r.on; X.put(p, text, r.on ? 'warn' : 'ok'); } else { var q = {}; q[r.key] = {}; q[r.key][r.id] = !r.on; H.act(q, text, { tone: r.on ? 'warn' : 'ok' }); } }; };
     return {
       facts: { rulesOn: sum.on },
@@ -135,7 +135,7 @@ tab=rules
           ranT: (on ? (autoOn ? '' : 'Waits for Mishka Automation. ') : 'Off. ') + (runsOf(r).ran ? 'Ran ' + D.many(runsOf(r).ran, 'time') + ' in 30 days, last ' + D.ago(runsOf(r).last) + '.' : (r.made ? 'New. It has not run yet.' : 'It did not run in the last 30 days.')),
           pick: function () { H.set({ rsel: r.id }); },
           flip: function () { patchRule(r, { on: !on }, '"' + r.name + '" is ' + (on ? 'off. It does nothing until you switch it on again.' : 'on again.'), on ? 'warn' : 'ok'); } }; }),
-      hasSel: !!sel, selName: sel ? sel.name : '', selSub: sel ? (sel.made ? 'Made on this board.' : 'A rule of ' + X.name + '.') + ' ' + (rs.ran ? 'Ran ' + D.many(rs.ran, 'time') + ' in 30 days.' : 'It has not run yet.') : '',
+      hasSel: !!sel, selName: sel ? sel.name : '', selSub: sel ? (sel.made ? 'Made on this page.' : 'A rule of ' + X.name + '.') + ' ' + (rs.ran ? 'Ran ' + D.many(rs.ran, 'time') + ' in 30 days.' : 'It has not run yet.') : '',
       selPill: !sel ? D.pill('mute', 'None') : (!sel.on ? D.pill('mute', 'Off') : (autoOn ? D.pill('ok', 'On') : D.pill('warn', 'Waits'))),
       selParts: !sel ? [] : [{ k: 'When', rows: [{ t: EV[sel.when] || sel.when }], hasN: true, n: sel.when }, { k: 'If', rows: sel.ifs.length ? sel.ifs.map(function (c) { return { t: D.ruleIf(c, cur) }; }) : [{ t: 'Always' }], hasN: sel.ifs.length > 1, n: 'all of them hold' },
         { k: 'Then', rows: sel.then.map(function (t) { return { t: t }; }), hasN: true, n: 'a workflow of Mishka Automation' }],

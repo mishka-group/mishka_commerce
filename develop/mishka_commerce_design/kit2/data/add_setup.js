@@ -85,13 +85,16 @@
     dar: [['farm', 'Coffee farm', [['Country', 'text'], ['Region', 'text'], ['Altitude in m', 'number'], ['Process', 'text']], ['product'], [['Guji, Ethiopia', ['Ethiopia', 'Guji', '2100', 'Washed']], ['Haraz, Yemen', ['Yemen', 'Haraz', '2300', 'Natural']]], { guji: 0, haraz: 1 }],
       ['brew', 'Brew guide', [['Method', 'text'], ['Grind', 'text'], ['Coffee to water', 'text']], ['product'], [['Espresso', ['Espresso machine', 'Fine', '1 to 2']], ['Dallah', ['Dallah on the stove', 'Coarse', '1 to 12']], ['Pour over', ['Paper filter', 'Medium', '1 to 16']]], { guji: 2, haraz: 2, blend: 0, qahwa: 1 }]] };
   D.DS_TYPE_ON = ['product', 'variant', 'collection'];
-  D.dsTypes = function (S, sid) { S = S || {}; var ch = S.dType || {}; var more = S.dRecs || {}; var prods = D.prodsNow(S).filter(function (p) { return p.store === sid && p.status !== 'archived'; });
-    return (D.DS_TYPES[sid] || []).concat((S.dTypes || {})[sid] || []).map(function (t) { var c = ch[sid + ':' + t[0]] || {}; var name = c.name || t[1]; var picks = t[5] || {};
+  D.dsTypes = function (S, sid) { S = S || {}; var ch = S.dType || {}; var more = S.dRecs || {}; var mine = D.prodsNow(S).filter(function (p) { return p.store === sid; }); var prods = mine.filter(function (p) { return p.status !== 'archived'; });
+    return (D.DS_TYPES[sid] || []).concat((S.dTypes || {})[sid] || []).map(function (t) { var c = ch[sid + ':' + t[0]] || {}; var name = c.name || t[1]; var picks = Object.assign({}, t[5] || {});
+      mine.forEach(function (p) { var own = (p.dPick || {})[t[0]]; if (own === undefined) { return; } if (own === null || own < 0) { delete picks[p.id]; } else { picks[p.id] = own; } });
       var records = (t[4] || []).concat(more[sid + ':' + t[0]] || []).map(function (r) { return { name: r[0], vals: r[1] || [] }; });
       return { id: t[0], name: name, key: D.cfieldKey(t[1], 0), fields: (c.fields || t[2]).map(function (f) { return { name: f[0], kind: f[1], kindT: D.fieldKind(f[1])[1] }; }), on: (c.on || t[3]).filter(function (r) { return D.DS_TYPE_ON.indexOf(r) >= 0; }), records: records, picks: picks,
         picked: prods.filter(function (p) { return picks[p.id] !== undefined && records[picks[p.id]]; }).length, of: prods.length, gone: !!c.gone, made: !!t[6] }; }).filter(function (t) { return !t.gone; }); };
   // The record a product picks in a type ('' when it picks none).
   D.dsPick = function (t, productId) { var r = t.picks[productId] === undefined ? null : t.records[t.picks[productId]]; return r ? r.name : ''; };
+  // The index of the record a product picks in a type (-1 when it picks none). The product editor saves its pick as p.dPick {type id: index, or -1 for none}.
+  D.dsPickAt = function (t, productId) { var i = t.picks[productId]; return i === undefined || !t.records[i] ? -1 : i; };
 
   // ---- A shop that comes over from another shop platform, with the plugin Mishka Migration. What comes over: id, name, what it means, found in the sample dry run, of them waiting for a decision.
   D.DS_MOVE = [['products', 'Products', 'With variants, prices, stock and custom fields', 412, 3], ['photos', 'Photos', 'Copied into the media of the CMS', 1630, 0], ['buyers', 'Customers', 'Names, addresses and whether they said yes to email', 2890, 12],

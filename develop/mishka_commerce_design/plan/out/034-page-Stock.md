@@ -27,9 +27,9 @@ The shop owner and whoever keeps the shelf see every variant of the store with w
 6. The count bar in count mode: "Counting the shelf", "N variants changed" (and how many are wrong), Cancel, "Save the count".
 7. The table, columns in order: Variant (colour tile, product name as a button, variant label, SKU, marks "draft", "off the site: sold out", "a set" with its parts as a tooltip, "N buyers wait"), Store (All stores only), To sell (number and pill; an input in count mode), Held by orders, On the shelf ("its parts" for a set), On its way ("+N"), Low from (a button with the number), Lasts about, a button "Change the stock". 12 rows, "Show more variants" adds 12. Footer: "Showing N of M variants. To sell is what a buyer can order now; on the shelf is that plus what open orders hold." and, with sets, "A set counts through its parts, so it adds no units of its own."
    - Lasts about: sold out reads "back soon" (green, a batch is coming) or "nothing coming" (red); else "no sales yet", "over 4 months" or "N days" (amber under 14).
-8. Card "What moved": "Every change of stock, newest first. An order writes its own line as it comes in." A switch All, By hand, Orders. A line: the change (+ green, minus red), product and variant, a note ("Sold through the checkout", "Sold by hand, in the admin", or the note and who), the order number as a link or the reason pill, the age. 8 lines, "Show more" adds 8. A new line is highlighted.
+8. Card "What moved": "Every change of stock, newest first. An order writes its own line as it comes in." A switch All, By hand, Orders. A line: the change (+ green, minus red, 0 grey for a move between places), product and variant, a note ("Sold through the checkout", "Sold by hand, in the admin", or the note and who), the order number as a link or the reason pill, the age. 8 lines, "Show more" adds 8. A new line is highlighted.
 9. Card "Rules of the stock": two switches (see Actions) and three fixed lines: "When a variant is sold out: As its product says: stop, pre-order or email"; "An order holds its units: From the checkout until it ships"; "An unpaid order: Holds them for 3 days".
-10. Card "Where the stock is": per store its city ("The address parcels leave from") and units on the shelf, then its places, each with "N units" and "in N variants". Buttons "Move stock" and "Add a place", the plugin point `commerce:stock:locations` (a place of another kind, such as a warehouse with bins or a market stall), and the note "The shop and a storeroom are built in, and every place counts as stock to sell. A warehouse system with bins, scanners and pick walks stays a plugin."
+10. Card "Where the stock is": per store its city ("The address parcels leave from") and units on the shelf, then its places, each with "N units" and "in N variants". Buttons "Move stock" and "Add a place", the plugin point `commerce:stock:locations` (a place of another kind, such as a warehouse with bins or a market stall), and a note that names the real places of the store ("The shop is the one place of this store" or "The places of this store are Shop and Storeroom"), says every place counts as stock to sell, and ends "A warehouse system with bins, scanners and pick walks stays a plugin."
 
 ## Tabs and filters
 - Tabs: All; Sold out (state out, live products); Low (state low, live products); Held by orders (held above 0); On its way (a batch brings it). A tab change shows a short skeleton.
@@ -53,7 +53,7 @@ Toast "<product>, <variant>: +N, now M to sell." plus "Buyers can order it again
 
 **Expect a batch** (drawer; submit "Add the batch"): What it is (text up to 40, required, "Such as Kiln firing 49"); Arrives in (0 to 365 days, whole, default 7); Variant (select of the store's variants with "N to sell", required); Units (1 to 9,999, whole, default 12); note "One variant on each line here. A batch with many lines is read from a file with Import / Export." Toast "<name> is expected in N days." (or "today").
 
-**Move stock** (drawer; submit "Move the units"). Sub: "What the store can sell stays the same; only where the units are changes." Store (All stores only; only stores with two places or more); From and To (places with their units); Find a variant (text up to 40); Variant (first 20 that fit, with "N here", "Nothing in <place> fits..."); Units (whole, 1 or more, at most what is in From: "Only N of it are in <place>."). Toast "N × <variant> moved from A to B. What the store can sell stays the same." with Undo.
+**Move stock** (drawer; submit "Move the units"). Sub: "What the store can sell stays the same; only where the units are changes." Store (All stores only; only stores with two places or more); From and To (places with their units); Find a variant (text up to 40); Variant (first 20 that fit, with "N here", "Nothing in <place> fits..."); Units (whole, 1 or more, at most what is in From, one message: "<place> holds N of it."). Toast "N × <variant> moved from A to B. What the store can sell stays the same. The stock log has a line for it." with Undo, which puts the units back and takes out its own log line.
 
 **Add a place** (drawer; submit "Add the place"): Store (All stores only); Name (text up to 30, required, unique in the store, at most 6 places: "A store holds 6 places. More than that is the work of a warehouse plugin."); What it is (text up to 60). Toast "<name> is a place of <store> now. It is empty: fill it with Move stock." with Undo.
 
@@ -82,11 +82,11 @@ Toast "<product>, <variant>: +N, now M to sell." plus "Buyers can order it again
 
 ## Rules
 1. To sell = shelf minus what open orders hold, never below 0. On the shelf = to sell + held.
-2. Held: orders new, on hold, packed or partly shipped (lines not sent), or awaiting payment and not shipped. Failed or canceled orders hold nothing.
+2. Held: orders new, on hold, packed or partly shipped (lines not sent), or awaiting payment and not shipped. Failed or canceled orders hold nothing. A line of a set takes and holds its parts: its quantity times the units of each part in one set.
 3. Sold out at 0 to sell; low when to sell is at or under "Low from" (default 5). Sold out and Low count live products only, the same number as #29, #23 and the bell.
 4. Every change is a `StockMove` with a reason; no number is edited in place. A variant holds at most 99,999.
-5. A set has no stock: it sells min(parts to sell / units in the set), rounded down, and adds nothing to the sums.
-6. Moving changes where units are, never to sell. An order takes from the Shop first. A store has at most 6 places; the Shop cannot be removed, another place only when empty.
+5. A set has no stock: it sells min(parts to sell / units in the set), rounded down, and adds nothing to the sums. An order of a set holds nothing of its own, only its parts.
+6. Moving changes where units are, never to sell. Each move writes one line in the log: "Moved N from A to B", who and when; its Undo takes out that line. An order takes from the Shop first. A store has at most 6 places; the Shop cannot be removed, another place only when empty.
 7. Buyers wait only on live products set to "email" when sold out, and only while it is sold out. Receiving stock mails them "It is back" through the CMS mailer.
 8. "Take a sold out product off the site" hides a live product when every variant is at 0, except a pre-order product.
 9. A batch and a place belong to one store.
@@ -112,7 +112,7 @@ Toast "<product>, <variant>: +N, now M to sell." plus "Buyers can order it again
 - Low from is set per variant.
 - A batch made here has one variant; a batch of many lines comes by import.
 - Places are simple (Shop plus up to 5); bins are a plugin.
-- The log mixes hand changes and order lines.
+- The log mixes hand changes, moves between places and order lines.
 - Open: the permission of the two switches (the same settings as #55).
 - Open: "Holds them for 3 days" is fixed text; #55 sets the unpaid days.
 

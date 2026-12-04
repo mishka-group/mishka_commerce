@@ -29,7 +29,7 @@ The selling day in the hand: the owner glances at who is on the shop now and wha
 - Each phone screen keeps its own chip. The default is the first chip with rows (Fulfilment: Packed, then To pack, then On its way).
 
 ## Forms
-- Decline a return: a confirm sheet with one required field "Reason, the buyer reads it" (placeholder "Such as: the 30 days are over"). The buyer gets an email with the reason.
+- Decline a return: a confirm sheet with one required field "Reason, the buyer reads it" (up to 300 characters, a plain error over it; placeholder "Such as: the 30 days are over"). The buyer gets an email with the reason; the sheet ends with "This cannot be taken back."
 - Export (#3), export only: "what the four phones show", columns Kind, Number, Buyer, What, Worth, State.
 
 ## Actions
@@ -38,7 +38,7 @@ The selling day in the hand: the owner glances at who is on the shop now and wha
 - Packed: "Hand N parcels to <carrier>" (or "the couriers"), on the ticked parcels: moves them to On its way; each buyer gets the tracking link when the send rule is on. With the rule on it asks "Hand over N parcels?", "They are marked as shipped and each buyer gets the tracking link by email. This cannot be taken back." and the toast has no Undo; with it off, no confirm, no word about email, and the toast "N parcels handed over." has Undo. A pickup order in the lane is not ticked or handed to a courier: its line reads "Ready for pickup · pickup at the shop". Nothing ticked: "Tick the parcels the courier takes."
 - On its way: "Mark N parcels delivered" on the ticked ones, for a missing courier scan. Toast with Undo.
 - One return, by state: "Approve" (the buyer gets the return label; toast with Undo); "It came back" (confirm; the item goes back on the shelf, or is written off in Stock when damaged or faulty; toast with Undo); "Refund <amount>" (confirm "Refund <amount>?": back the way it was paid, a credit note, an email to the buyer by the CMS mailer, "This cannot be taken back."; toast "<amount> is on its way back to <name>. A refund cannot be taken back. A new charge is a new order." with no Undo) or "Send another one" (confirm; a free order linked to the original, waiting in Fulfilment; toast with Undo). The steps, their confirms and their sums are those of #47, run by the same code: a return that asked for store credit gives the credit with its own confirm and no Undo, and a buyer who keeps the item or brings it to the shop gets no label.
-- Decline: confirm with reason; toast "Declined. <Buyer> got your reason." with Undo.
+- Decline: confirm with reason; toast "Declined. <Buyer> got your reason by email. A declined return cannot be taken back." with no Undo.
 - Carts: "Remind N buyers", one email each in the language they shopped in; confirm "Send N reminders?" ending "Buyers who did not agree to emails are skipped. This cannot be taken back."; toast "N reminders sent." with no Undo.
 - One cart: "Send the reminder" (confirm "Send a reminder to <name>?", "One email with what is in the cart and a link back to it, in the language they shopped in. This cannot be taken back."; toast "A reminder went to <name>." with no Undo); "Reminder sent" is greyed ("One reminder a cart. A second one is a rule on Rules."); "No email to write to" is greyed.
 - An event line without an order: a toast with the line; older lines are in Activity of the CMS.
@@ -66,7 +66,7 @@ The selling day in the hand: the owner glances at who is on the shop now and wha
 6. The stream shows the last 10 minutes; older lines are in Activity.
 7. A return is counted from the delivery day; after the return time the store may still approve it.
 8. When the return rule puts the postage on the buyer, it comes off the refund unless the item was faulty or damaged.
-9. An action that sends money, an email or buys a label has one confirm and no Undo. Approve, "It came back", "Send another one", Decline, "delivered" and a hand-over with the email rule off keep their Undo.
+9. An action that sends money, an email or buys a label has one confirm and no Undo. Decline emails the buyer, so it has none. Approve, "It came back", "Send another one", "delivered" and a hand-over with the email rule off keep their Undo.
 
 ## Data
 - Reads, writes and aggregates: the same as #24, #44, #46, #47, #40 and #41; nothing is read only for the phone.

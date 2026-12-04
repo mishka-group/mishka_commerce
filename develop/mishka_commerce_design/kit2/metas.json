@@ -152,7 +152,7 @@
  },
  "Product": {
   "title": "Opens from Products: one product, its variants, stock and sales",
-  "height": "2290",
+  "height": "2340",
   "tab": "products"
  },
  "ProductEdit": {
@@ -226,7 +226,7 @@
   "tab": "stores"
  },
  "Stores": {
-  "title": "Stores: every store of the install on one board, for its owner",
+  "title": "Stores: every store of the install on one page, for its owner",
   "height": "1850",
   "tab": "stores"
  },
