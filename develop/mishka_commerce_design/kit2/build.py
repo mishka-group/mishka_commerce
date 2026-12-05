@@ -37,6 +37,9 @@ MENU = [
     ["extend", "Extend", "Modules", "", False, [["flow", "Order flow", "Flow", 5, False], ["rules", "Rules", "Rules", 5, False], ["fields", "Custom fields", "Fields", 5, False], ["developers", "Developers", "Developers", 5, False]], 5],
     ["settings", "Settings", "Settings", "", False, [["stores", "Stores", "Stores", 6, True], ["plan", "Plan and usage", "Plan", 6, False]], 4],
 ]
+# Settings a store keeps for itself (saved as <key>@<store>), not shared by every store.
+PER_STORE = ["cartRules", "shipRules", "retRules", "cRemind"]
+PER_STORE_JS = "[" + ", ".join(f"'{k}'" for k in PER_STORE) + "]"
 BUILT = sorted(p.stem for p in (KIT / "pages").glob("*.page"))
 # A plugin slot: a place of a page where a plugin of mishka_installer adds its own piece. "Show plugin slots" in the design bar outlines them.
 SLOT_TAG = ('<sc-if value="{{sh.slotOn}}" hint-placeholder-val="{{false}}"><span style="position: absolute; %(pos)s; z-index: 2; display: inline-flex; align-items: center; gap: 5px; border-radius: 6px; padding: 1px 7px; background: #5b57d6; color: #ffffff; font-family: \'JetBrains Mono\', monospace; font-size: 9.5px; font-weight: 600; white-space: nowrap; animation: mk-fade .2s"><ic n="puzzle" s="10" w="2"/>%(n)s</span></sc-if>')
@@ -254,7 +257,7 @@ def hub_wrap(page, stem):
 
 def finish(page, s, meta, runtime, data, stem):
     page = hub_wrap(page, stem)
-    rt = runtime.replace("STORE_KEY", "'mk-store-1'").replace("PER_STORE", "['cartRules', 'shipRules', 'retRules', 'cRemind']").replace("DESIGN_H", meta["height"]).replace("PAGE_FILE", json.dumps(stem + ".dc.html")).replace("PAGE_NAME", json.dumps(stem)).replace("HUB_VIA", json.dumps(hub_via(stem))).replace("EVAL_SUITE", json.dumps({"Bots": "bots", "Agents": "coding", "Checks": "checks", "Hub": "hub", "Library": "tools", "Knowledge": "knowledge", "Workflows": "steps"}.get(stem, "steps"))).replace("PAGE_TAB", json.dumps(meta["tab"])).replace("MENU.forEach", json.dumps(MENU) + ".forEach").replace("BUILT_PAGES", json.dumps(BUILT))
+    rt = runtime.replace("STORE_KEY", "'mk-store-1'").replace("PER_STORE", PER_STORE_JS).replace("DESIGN_H", meta["height"]).replace("PAGE_FILE", json.dumps(stem + ".dc.html")).replace("PAGE_NAME", json.dumps(stem)).replace("HUB_VIA", json.dumps(hub_via(stem))).replace("EVAL_SUITE", json.dumps({"Bots": "bots", "Agents": "coding", "Checks": "checks", "Hub": "hub", "Library": "tools", "Knowledge": "knowledge", "Workflows": "steps"}.get(stem, "steps"))).replace("PAGE_TAB", json.dumps(meta["tab"])).replace("MENU.forEach", json.dumps(MENU) + ".forEach").replace("BUILT_PAGES", json.dumps(BUILT))
     assert "MENU" not in rt
     js = (
         "class Component extends DCLogic {\n"

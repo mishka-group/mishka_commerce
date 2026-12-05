@@ -38,11 +38,11 @@ def split(page):
 
 shell = B["expand"]((KIT / "shell.html").read_text()).replace("/_blob/72da7a9bd92001f6aa40e0fa608c15d9", logo_uri)
 shell_head, shell_body = split(shell)
-assert "%%STYLE%%" in shell_head and "%%MINH%%" in shell_body and "%%MAIN%%" in shell_body and "%%TITLE%%" not in shell_head + shell_body
+assert "%%STYLE%%" in shell_head and "%%MINH%%" in shell_body and "%%MAIN%%" in shell_body and "%%SHAPE%%" in shell_body and "%%TITLE%%" not in shell_head + shell_body
 (OUT / "shell.js").write_text("// The admin chrome every page sits in, with the shared form window, drawer, question and toasts.\nwindow.__SHELL__ = " + js({"head": shell_head, "body": shell_body}) + ";\n")
 
 rt = (KIT / "runtime.js").read_text()
-rt = (rt.replace("STORE_KEY", "'mk-store-1'").replace("DESIGN_H", "self.META.h").replace("PAGE_FILE", "self.META.file")
+rt = (rt.replace("STORE_KEY", "'mk-store-1'").replace("PER_STORE", B["PER_STORE_JS"]).replace("DESIGN_H", "self.META.h").replace("PAGE_FILE", "self.META.file")
       .replace("PAGE_TAB", "this.META.tab").replace("EVAL_SUITE", "this.META.suite").replace("MENU.forEach", json.dumps(B["MENU"]) + ".forEach").replace("BUILT_PAGES", json.dumps(B["BUILT"]))
       .replace("HUB_VIA", "{}").replace("PAGE_NAME", "''"))  # the local site moves between pages itself
 assert "MENU" not in rt
@@ -69,7 +69,7 @@ for path in sorted((KIT / "pages").glob("*.page")):
         head, whole = split(B["bare_page"](s, meta, shell, stem))
         rec = {"title": meta.get("title", stem), "h": int(meta["height"]), "head": head, "body": whole, "js": code}
     else:
-        rec = {"title": title, "h": int(meta["height"]), "style": s.get("style", ""), "main": body, "js": code}
+        rec = {"title": title, "h": int(meta["height"]), "style": s.get("style", ""), "shape": B["shapes"].bar(stem), "main": body, "js": code}
     text = f"// Board: {rec['title']}\nwindow.__page({json.dumps(stem)}, {js(rec)});\n"
     (OUT / "pages" / f"{stem}.js").write_text(text); total += len(text); names.append(stem)
 
