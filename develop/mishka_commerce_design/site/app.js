@@ -83,7 +83,7 @@
   function put(s, a, b) { return s.split(a).join(b); }
   window.__page = function (name, rec) {
     var whole = rec.body !== undefined;
-    PAGES[name] = { title: rec.title, head: whole ? rec.head : put(SHELL.head, '%%STYLE%%', rec.style || ''), body: whole ? rec.body : put(put(SHELL.body, '%%MINH%%', String(rec.h)), '%%MAIN%%', rec.main), script: rec.js };
+    PAGES[name] = { title: rec.title, head: whole ? rec.head : put(SHELL.head, '%%STYLE%%', rec.style || ''), body: whole ? rec.body : put(put(put(SHELL.body, '%%MINH%%', String(rec.h)), '%%SHAPE%%', rec.shape || ''), '%%MAIN%%', rec.main), script: rec.js };
   };
   function show(name) {
     var page = PAGES[name];

@@ -2696,7 +2696,7 @@ makeData() {
   scope(r) { return r.site && r.site !== 'all' ? r.site : 'kiln'; }
   store() {
     var r = this.raw(); var sc = this.scope(r); var o = Object.assign({}, r);
-    PER_STORE.forEach(function (k) { var v = r[k + '@' + sc]; if (v !== undefined) { o[k] = v; } });
+    ['cartRules', 'shipRules', 'retRules', 'cRemind'].forEach(function (k) { var v = r[k + '@' + sc]; if (v !== undefined) { o[k] = v; } });
     return o;
   }
   // An undo that takes back one change and leaves newer changes alone. It is made right after the change: it keeps the leaves that differ between
@@ -2732,7 +2732,7 @@ makeData() {
     var s = this.raw(); var o = {}; var sc = this.scope(s);
     Object.keys(s).forEach(function (k) { o[k] = s[k]; });
     Object.keys(patch).forEach(function (k0) {
-      var v = patch[k0]; var k = PER_STORE.indexOf(k0) >= 0 ? k0 + '@' + sc : k0; if (k !== k0 && o[k] === undefined && o[k0] !== undefined) { o[k] = o[k0]; }
+      var v = patch[k0]; var k = ['cartRules', 'shipRules', 'retRules', 'cRemind'].indexOf(k0) >= 0 ? k0 + '@' + sc : k0; if (k !== k0 && o[k] === undefined && o[k0] !== undefined) { o[k] = o[k0]; }
       if (!whole && v && typeof v === 'object' && !Array.isArray(v) && o[k] && typeof o[k] === 'object' && !Array.isArray(o[k])) { o[k] = Object.assign({}, o[k], v); } else { o[k] = v; }
     });
     this._mem = o;
