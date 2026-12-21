@@ -4,22 +4,36 @@
 
 defmodule MishkaCommerce.Application do
   @moduledoc """
-  Mishka Commerce's OTP application. It supervises the mishka_installer hooks the extension ships,
-  each of which registers on its event when it starts.
+  Mishka Commerce's OTP application. It supervises the process group plugins run in
+  (`MishkaCommerce.PluginRun`) and the mishka_installer hooks the extension ships, each of which
+  registers on its event when it starts.
   """
 
   use Application
 
-  @plugins []
+  alias MishkaCommerce.{Areas, PluginRun}
+
+  # The hooks on the CMS's own events that belong to no one area. An area ships its own.
+  @shared [
+    MishkaCommerce.Hooks.Settings,
+    MishkaCommerce.Hooks.Install,
+    MishkaCommerce.Hooks.Seed,
+    MishkaCommerce.Hooks.Doctor,
+    MishkaCommerce.Hooks.SidebarStatus,
+    MishkaCommerceWeb.SidebarMenu
+  ]
 
   @doc """
-  Every mishka_installer plugin this extension ships, all of which `start/2` supervises. A plugin
-  left out of it never registers, so the event it listens on never reaches it.
+  Every mishka_installer plugin this extension ships, all of which `start/2` supervises: the shared
+  hooks above and what each area adds (`MishkaCommerce.Areas.plugins/0`). A plugin left out never
+  registers, so the event it listens on never reaches it.
   """
   @spec plugins() :: [module()]
-  def plugins, do: @plugins
+  def plugins, do: @shared ++ Areas.plugins()
 
   @impl true
-  def start(_type, _args),
-    do: Supervisor.start_link(plugins(), strategy: :one_for_one, name: MishkaCommerce.Supervisor)
+  def start(_type, _args) do
+    children = [{Task.Supervisor, name: PluginRun.supervisor()} | plugins()]
+    Supervisor.start_link(children, strategy: :one_for_one, name: MishkaCommerce.Supervisor)
+  end
 end

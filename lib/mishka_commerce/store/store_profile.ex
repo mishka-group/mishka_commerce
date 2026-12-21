@@ -1,0 +1,341 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerce.Store.StoreProfile do
+  @moduledoc """
+  What a site is as a store: one row a site, made when Commerce is installed on it
+  (`MishkaCommerce.Provision`). It holds what is printed (the legal name, the address, the phone), what
+  every amount and date is counted in (the currency, the time zone, the weights), the order numbers, and
+  whether the store sells (`state`).
+
+  A plain switch or number of the store is a setting, not a column (ADR 0010,
+  `MishkaCommerce.Settings`).
+
+  The three `last_..._number` counters move only by an atomic update inside the action that uses the
+  number, so two orders never get one. No action accepts them.
+
+  A profile is only ever made by the install (`:install`), which makes the permissions with it, so there
+  is no create form and no create for a master.
+
+  Anybody may read a store's currency, time zone and weights and whether it sells, which the shop's pages
+  need (`:public_current`). The rest needs `admin:dashboard:commerce:settings`.
+
+  ## Real time
+
+  A write is announced as `commerce:store_profile:created|updated`, for one site too
+  (`commerce:store_profile:<site_id>:...`), and on the `store` topic (`MishkaCommerce.Topics`).
+  """
+
+  use Ash.Resource,
+    otp_app: :mishka_commerce,
+    domain: MishkaCommerce,
+    data_layer: AshPostgres.DataLayer,
+    notifiers: [Ash.Notifier.PubSub],
+    extensions: [AshEvents.Events, GuardedStruct.AshResource, MishkaGervaz.Resource],
+    fragments: [MishkaCommerce.Resources.Fragments.SettingsPolicies]
+
+  use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
+
+  alias MishkaCmsCore.Runtime.Resources.Changes.TenantFromSite
+  alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
+
+  @details [:legal_name, :address, :phone, :weight_unit, :time_zone]
+  @public [:id, :site_id, :currency, :time_zone, :weight_unit, :state]
+
+  postgres do
+    table "mishka_commerce_store_profiles"
+    repo Application.compile_env!(:mishka_cms_core, :repo)
+
+    references do
+      reference :site, on_delete: :delete
+    end
+  end
+
+  events do
+    event_log MishkaCommerce.EventLog
+    only_actions [:install, :update, :master_update]
+  end
+
+  guardedstruct do
+    auto_wire true
+
+    field :legal_name, :string,
+      derives: "sanitize(trim, squish) validate(optional=[string, max_len=80])"
+
+    field :address, :string, derives: "sanitize(trim) validate(optional=[string, max_len=200])"
+
+    field :phone, :string,
+      derives: "sanitize(trim, squish) validate(optional=[string, max_len=24])"
+
+    field :order_prefix, :string,
+      derives: "sanitize(trim) validate(optional=[string, regex=^[A-Z0-9]{2,4}$])"
+  end
+
+  mishka_gervaz do
+    form do
+      identity do
+        name :store_details
+      end
+
+      source do
+        actions do
+          create :install
+          update {:master_update, :update}
+          read {:master_get, :read}
+        end
+
+        access :create, false
+      end
+
+      groups do
+        group :details do
+          fields [:legal_name, :address, :phone, :weight_unit, :time_zone]
+
+          ui do
+            columns 2
+          end
+        end
+      end
+
+      fields do
+        field :legal_name, :text do
+          required true
+          max_length 80
+
+          ui do
+            span 2
+            label fn -> dgettext("mishka_gervaz", "Legal name") end
+          end
+        end
+
+        field :address, :textarea do
+          required true
+          max_length 200
+
+          ui do
+            span 2
+            rows 3
+            label fn -> dgettext("mishka_gervaz", "Address") end
+          end
+        end
+
+        field :phone, :text do
+          max_length 24
+
+          ui do
+            label fn -> dgettext("mishka_gervaz", "Phone") end
+          end
+        end
+
+        field :weight_unit, :select do
+          options &MishkaCommerce.Store.StoreProfile.weight_options/0
+
+          ui do
+            label fn -> dgettext("mishka_gervaz", "Weights") end
+          end
+        end
+
+        field :time_zone, :select do
+          mode :search
+          page_size 20
+          options &MishkaCommerce.Store.StoreProfile.time_zone_options/0
+
+          ui do
+            span 2
+            label fn -> dgettext("mishka_gervaz", "Time zone") end
+
+            description fn ->
+              dgettext(
+                "mishka_gervaz",
+                "Reports, \"today\" and the cut-off for same-day sending use this time."
+              )
+            end
+          end
+        end
+      end
+
+      submit do
+        update do
+          label fn -> dgettext("mishka_gervaz", "Save") end
+          loading_label fn -> dgettext("mishka_gervaz", "Saving…") end
+        end
+      end
+
+      presentation do
+        ui_adapter MishkaCmsCoreWeb.UIAdapters.Admin
+      end
+    end
+  end
+
+  actions do
+    read :read do
+      description "The store's profile."
+      primary? true
+      pagination keyset?: true, required?: false
+    end
+
+    read :current do
+      description "The profile of the tenant's store, one row or none."
+      get? true
+      validate {TenantContext, require_master: false}
+    end
+
+    read :public_current do
+      description "What anybody may know of the store: its currency, time zone, weights and state."
+      get? true
+      prepare build(select: @public)
+      validate {TenantContext, require_master: false}
+    end
+
+    create :install do
+      description "Makes the site a store, with the defaults it starts from."
+      primary? true
+      accept [:order_prefix]
+      validate {TenantContext, require_master: false}
+    end
+
+    update :update do
+      description "Changes the details of the admin's own store."
+      primary? true
+      require_atomic? false
+      accept @details
+      validate present([:legal_name, :address])
+      validate {TenantContext, require_master: false}
+    end
+
+    update :master_update do
+      description "Changes the details of any store, for a master."
+      require_atomic? false
+      multitenancy :bypass
+      accept @details
+      validate present([:legal_name, :address])
+      validate {TenantContext, require_master: true}
+      change TenantFromSite
+    end
+  end
+
+  policies do
+    policy action(:public_current) do
+      authorize_if always()
+    end
+  end
+
+  pub_sub do
+    module MishkaCommerce.Topics
+    prefix "commerce"
+
+    publish_all :create, ["store_profile", [nil, :site_id], "created"]
+    publish_all :create, ["area", "store", "created"]
+    publish_all :update, ["store_profile", [nil, :site_id], "updated"]
+    publish_all :update, ["area", "store", "changed"]
+  end
+
+  validations do
+    validate {MishkaCommerce.Store.Validations.TimeZone, attribute: :time_zone},
+      where: changing(:time_zone)
+  end
+
+  attributes do
+    uuid_v7_primary_key :id
+
+    attribute :legal_name, :string do
+      public? true
+      constraints max_length: 80
+      description "The name the store's papers are in. Nothing until its admin fills it in."
+    end
+
+    attribute :address, :string do
+      public? true
+      constraints max_length: 200
+      description "The address printed on its papers, as it is written there."
+    end
+
+    attribute :phone, :string do
+      public? true
+      constraints max_length: 24
+    end
+
+    attribute :currency, :string do
+      allow_nil? false
+      default "USD"
+      public? true
+      constraints min_length: 3, max_length: 3
+      description "The ISO 4217 code every amount of the store is in."
+    end
+
+    attribute :time_zone, :string do
+      allow_nil? false
+      default "Etc/UTC"
+      public? true
+      constraints max_length: 64
+      description "The IANA time zone its days start and end in."
+    end
+
+    attribute :weight_unit, :atom do
+      allow_nil? false
+      default :metric
+      public? true
+      constraints one_of: [:metric, :imperial]
+      description "Grams and kilograms, or ounces and pounds."
+    end
+
+    attribute :home_country, :string do
+      public? true
+      constraints min_length: 2, max_length: 2
+      description "The ISO 3166 code of the country it sells from."
+    end
+
+    attribute :order_prefix, :string do
+      allow_nil? false
+      public? true
+      constraints max_length: 4
+      description "What its order numbers start with: `KIL` of `KIL-1001`."
+    end
+
+    attribute :last_order_number, :integer, allow_nil?: false, default: 1000, public?: true
+    attribute :last_invoice_number, :integer, allow_nil?: false, default: 1000, public?: true
+    attribute :last_credit_note_number, :integer, allow_nil?: false, default: 1000, public?: true
+
+    attribute :state, :atom do
+      allow_nil? false
+      default :setting_up
+      public? true
+      constraints one_of: [:setting_up, :open, :paused, :closed]
+    end
+
+    attribute :paused_reason, :string do
+      public? true
+      constraints max_length: 200
+    end
+
+    attribute :goal_minor, :integer do
+      public? true
+      constraints min: 0
+      description "What the store wants to sell in a month, in its currency's smallest unit."
+    end
+
+    attribute :plan, :string, public?: true
+    attribute :coming_plan, :string, public?: true
+
+    create_timestamp :inserted_at, public?: true
+    update_timestamp :updated_at, public?: true
+  end
+
+  identities do
+    identity :one_per_site, [:site_id]
+  end
+
+  @doc "The choices of the weights field."
+  @spec weight_options() :: [{String.t(), String.t()}]
+  def weight_options do
+    [
+      {dgettext("mishka_gervaz", "Grams and kilograms"), "metric"},
+      {dgettext("mishka_gervaz", "Ounces and pounds"), "imperial"}
+    ]
+  end
+
+  @doc "Every IANA time zone, by name."
+  @spec time_zone_options() :: [{String.t(), String.t()}]
+  def time_zone_options, do: Enum.map(Localize.known_timezones(), &{&1, &1})
+end
