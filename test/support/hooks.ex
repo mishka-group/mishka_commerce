@@ -38,13 +38,11 @@ defmodule MishkaCommerce.Test.Hooks.Asked do
   def ask(%{do: :throw} = payload, _site_id), do: throw(payload)
   def ask(%{do: :exit} = payload, _site_id), do: exit({:noproc, {GenServer, :call, [payload]}})
   def ask(%{do: :die}, _site_id), do: Process.exit(self(), :kill)
-  def ask(%{do: :no_clause} = payload, _site_id), do: only_a_text(payload)
+  def ask(%{do: :no_clause} = payload, _site_id), do: Enum.each([payload], &String.upcase/1)
   def ask(%{do: :key_error} = payload, _site_id), do: Map.fetch!(payload, :no_such_key)
   def ask(%{do: :wrong} = payload, _site_id), do: {:error, payload}
   def ask(%{do: :hang}, _site_id), do: receive(do: (:never -> :ok))
   def ask(payload, _site_id), do: {:ok, payload}
-
-  defp only_a_text(text), do: String.upcase(text)
 end
 
 defmodule MishkaCommerce.Test.Hooks.AskedNext do
