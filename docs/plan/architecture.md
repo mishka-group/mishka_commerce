@@ -65,7 +65,8 @@ lib/mishka_commerce/
   plugins.ex                                MishkaCommerce.Plugins: all/2, fetch/3, infos/2, on?/2
   plugin/                                   one contract module per plugin kind (section 7)
   permissions.ex                            names, areas/0, roles/0 (ready sets of permissions)
-  provision.ex                              manifest/0, ensure!/3; the "installer:extension:install" hook
+  provision.ex                              manifest/0, ensure!/3; hooks/install.ex calls it on
+                                            "installer:extension:install"
   topics.ex                                 MishkaCommerce.Topics: every PubSub topic, once
   money.ex                                  MishkaCommerce.Money (section 5)
   numbers.ex                                MishkaCommerce.Numbers: every shared number, one read each
@@ -75,14 +76,16 @@ lib/mishka_commerce/
                                             area's own (Area.settings/0), folded for "settings:register"
   event_log.ex                              MishkaCommerce.EventLog (AshEvents)
   _helpers.ex, __helpers/                   MishkaCommerce.Helpers, Helpers.StoreField, Helpers.FormStore
-  resources/__fragments/                    one policy fragment per permission area
+  resources/__fragments/policies.ex         one policy fragment per permission area, of one shape
   resources/__checks/, __changes/, __validations/   shared by more than one area
   hooks/                                    hooks on CMS events that belong to no one area
-                                            (settings, sidebar status, doctor, seed, search, needs)
+                                            (install, settings, sidebar status, doctor, seed, search,
+                                            needs)
   test/                                     the test kit, shipped in lib (section 15)
   <area>/                                   one folder per area, below
     area.ex                                 MishkaCommerce.<Area>.Area: plugins/0, routes/1, menu/0,
-                                            settings/0, topics/0, samples/0
+                                            settings/0, topics/0, samples/0, listeners/0 (modules with
+                                            heard/3 that hear every notice, as the store's rules do)
     domain.ex                               MishkaCommerce.<Area>.Domain: a Spark fragment of the domain
     <resource>.ex                           MishkaCommerce.<Area>.<Resource>
     __changes/ __validations/ __calculations/ __preparations/ __fragments/ __helpers/
@@ -144,15 +147,18 @@ a page issue wins); `CollectionItem`, `BatchLine`, `Hold`, `Refund`, `SegmentMem
   `Delivery`, `Return`, `Customer`, `Discount`, `Payment`, `Payout`, `Storefront`, `Settings`,
   `Extend`, `Developer`, `Store`, `Plan`, `Erase`. A fragment gives: the multitenancy block, the
   `site` relationship, the read policy (`AccessPermissions` with both `admin:dashboard:commerce:<area>`
-  and `admin:api:commerce:<area>`), the write policy, the site fence, the `:master_read` action
-  (`multitenancy :bypass`, `validate {TenantContext, require_master: true}`) and the master create
-  twin (`change TenantFromSite`). No sibling repo has such a fragment yet
-  (`automation:lib/mishka_automation/resources/channel.ex:93,165-178` writes it inline); ours is the
-  inline shape moved into a fragment once.
-- A resource names its fragment and nothing else for policy. A public read (a live product for a
-  visitor) is an extra named action with its own policy in the resource: `:public_read`,
-  `:public_get`, filtered to what a visitor may see, never the admin read with a bypass.
-- A system action (a job's step, a webhook's sync, a signal's listener) forbids every actor and lets
+  and `admin:api:commerce:<area>`), the write policy, the site fence, and a master's reads
+  `:master_read` and `:master_get` (`multitenancy :bypass`,
+  `validate {TenantContext, require_master: true}`). The write twins of a master stay in the resource:
+  only it knows what they accept, and the core's permission check reads `TenantContext` and
+  `TenantFromSite` off the action itself.
+- A resource names its fragment and nothing else for the admin's policy. An action that is not the
+  admin's says so by its name, and its policy stands in the resource: `public_...` (a visitor's:
+  `:public_read`, `:public_get`, filtered to what a visitor may see, never the admin read with a
+  bypass), `my_...` (a signed-in buyer's own) and `system_...` (a job's, a webhook's, a signal's).
+  `MishkaCommerce.Resources.Checks.AdminAction` keeps the area's policies off those three. One that
+  has no policy of its own is refused to everybody.
+- A `system_` action (a job's step, a webhook's sync, a signal's listener) forbids every actor and lets
   in `AshOban.Checks.AshObanInteraction` or the signal. `authorize?: false` appears nowhere outside
   the documented lookups of the test kit.
 - Master and site: test `AdminSite.master?/1`, never `site_id == nil`. A master with a store picked
@@ -166,7 +172,7 @@ a page issue wins); `CollectionItem`, `BatchLine`, `Hold`, `Refund`, `SegmentMem
   gives a set to a CMS user by writing the core's `UserPermission` rows, and counts people per set by
   comparing their rows with the sets. Nothing new is stored.
 - **Buyer rights**: a buyer is a CMS site user with no admin permission. Buyer actions are named
-  (`:my_orders`, `:my_order`, `:ask_return`, `:my_addresses`) and filter on
+  (`:my_orders`, `:my_order`, `:my_ask_return`, `:my_addresses`) and filter on
   `customer.user_id == ^actor(:id)`. A guest reaches only cart actions, by the visitor key (section 12).
 
 ## 4. Resources
@@ -180,7 +186,7 @@ needs them; add one only with that read.
 
 | Resource | Attributes | Identities and indexes | Notes |
 |---|---|---|---|
-| `StoreProfile` | `currency`, `time_zone`, `legal_name`, `address` (guarded sub_field), `phone`, `order_prefix`, `last_order_number`, `last_invoice_number`, `last_credit_note_number`, `state` (`setting_up`, `open`, `paused`, `closed`), `paused_reason`, `goal_minor`, `plan`, `coming_plan`, `home_country`, `weight_unit` | unique `[:site_id]` | Log. One row a store, made by install. Counters move only by atomic update inside the action that uses the number. Every plain switch is a core setting, not a column (ADR 0010) |
+| `StoreProfile` | `currency`, `time_zone`, `legal_name`, `address` (plain text of at most 200, as #55 draws it), `phone`, `order_prefix`, `last_order_number`, `last_invoice_number`, `last_credit_note_number`, `state` (`setting_up`, `open`, `paused`, `closed`), `paused_reason`, `goal_minor`, `plan`, `coming_plan`, `home_country`, `weight_unit` | unique `[:site_id]` | Log. One row a store, made by `:install` alone, so it has no create form. `legal_name` and `address` are empty until its keeper fills them, which its form then asks for. Counters move only by atomic update inside the action that uses the number. Every plain switch is a core setting, not a column (ADR 0010) |
 | `SavedView` | `page` (the list key), `name`, `filters` (dynamic_field), `columns`, `sort`, `scope` (`mine`, `store`), `user_id`, `position` | unique `[:site_id, :page, :user_id, :name]` | used by every list and by Reports |
 
 ### catalogue
@@ -394,8 +400,8 @@ points at a `FlowStep` row, and `:move_step` checks the move against the store's
 ## 7. Events and plugins
 
 All names are written once, as functions of `MishkaCommerce.Events`, and each past-tense event is
-fired by a function of that module whose body holds the literal name, because Mishka Automation finds
-trigger events by reading literal names in compiled code (`automation:` ADR 12, `events.ex:50-58`).
+answered by a function of that module. `MishkaCommerce.Hooks.Notices` gives the notices to the
+installer's `Discovery`, whose list Mishka Automation offers as what a workflow starts on.
 
 There are three kinds of name (ADR 0001):
 
@@ -410,17 +416,22 @@ There are three kinds of name (ADR 0001):
 
 `MishkaCommerce.PluginRun` is the only way a `commerce:*` event runs.
 
-- `ask(event, payload, site_id, opts)`: reads the plugins of the event from the installer's registry
-  (`MishkaInstaller.Event.Event.get(:event, event)`), drops the ones the store switched off
-  (`Plugins.on?/2`), and runs the rest in priority order through `Hook.call/3` with both
-  `cannot_run: :refuse` and `raised: :refuse`, inside a time limit (2 seconds by default, a store
-  setting per event group, 0 in tests). It answers `{:ok, payload}` or `{:refuse, sentence}`. A raise,
-  a wrong reply, an exit, a time-out and "cannot run" are all a refusal with a translated sentence
-  that names the plugin. A plugin refuses by setting `refuse:` to a sentence in the payload.
+- Both walk the plugins the installer has started on the event (`Plugins.running/1`), in its order,
+  without those the store switched off, settled once as the event starts (`Plugins.on?/2`). They do not
+  use `Hook.call/3`: it cannot run a part of an event's plugins, lets a later plugin take back a
+  refusal, and logs an exception's message, which can hold the payload.
+- `ask(event, payload, site_id, opts)` answers `{:ok, payload}` or `{:refuse, sentence}`, inside a time
+  limit (`limit:`, 2 seconds by default). The first refusal ends the walk, whatever form it has. A
+  raise, a wrong reply, an exit, a time-out and "cannot run" are all a refusal with a translated
+  sentence that names the plugin. Of an answer only the keys `Events.changes/1` lists for the question
+  are taken; the caller checks them as it checks a form's.
 - `tell(event, payload, site_id)`: runs after commit, never in the caller's transaction, never under
   a limit the caller waits on. A failure is logged, counted and shown on the plugin's page; it never
-  undoes what happened.
-- Each run emits `[:mishka_cms, :commerce_plugin, :run, :start | :stop | :exception]` with the event,
+  undoes what happened, and never keeps the notice from the next plugin.
+- What failed is written down by `MishkaCommerce.Failure` alone: the error's name and where, never a
+  message, a reason or an argument, which can hold a buyer's email. The text a plugin's page shows is the
+  run's `failure:` in telemetry.
+- Each run emits `[:mishka_cms, :commerce_plugin, :run, :start | :stop]` with the event,
   the plugin key, the site and the outcome. `Extend.PluginDay` and the health line on Extend are
   built from that.
 - Because the installer's switch is global, the per-store switch is a setting,

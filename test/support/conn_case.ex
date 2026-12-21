@@ -1,0 +1,54 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerce.ConnCase do
+  @moduledoc """
+  Test case for the admin pages: a sandboxed connection, `localhost` served as the CMS serves its
+  first site (`MishkaCmsCore.Test.Admin.serve_localhost!/1`), and `conn` signed in as a master.
+  `@tag :store` makes that site a store too (`MishkaCommerce.Test.open/1`), as `store`.
+
+  A page reads its site from a cache of the whole node, so a module that uses this is `async: false`.
+  """
+
+  use ExUnit.CaseTemplate
+
+  alias MishkaCmsCore.Test.{Admin, Text}
+
+  using do
+    quote do
+      @endpoint MishkaCommerce.TestEndpoint
+
+      import Phoenix.ConnTest
+      import Phoenix.LiveViewTest
+      import MishkaCmsCore.Test.Factory
+      import MishkaCommerce.ConnCase
+    end
+  end
+
+  setup tags do
+    MishkaCmsCore.DataCase.setup_sandbox(tags)
+    served = Admin.serve_localhost!(%{})
+
+    case tags[:store] do
+      true -> Map.put(served, :store, MishkaCommerce.Test.open(served.site))
+      _not_yet -> served
+    end
+  end
+
+  @doc "A connection signed in as an admin of `site` who holds `permissions`."
+  @spec admin_conn(struct(), [String.t()]) :: Plug.Conn.t()
+  defdelegate admin_conn(site, permissions), to: Admin, as: :narrow_conn
+
+  @doc "The words of the element `data-testid`, without the marks a formatted message carries. `nil` when it is not drawn."
+  @spec words(struct(), String.t()) :: String.t() | nil
+  def words(view, testid) do
+    view
+    |> Phoenix.LiveViewTest.render()
+    |> LazyHTML.from_document()
+    |> LazyHTML.query(~s([data-testid="#{testid}"]))
+    |> Enum.map(&(&1 |> LazyHTML.text() |> String.replace(~r/\s+/u, " ") |> String.trim()))
+    |> List.first()
+    |> Text.unmarked()
+  end
+end

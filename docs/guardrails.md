@@ -19,6 +19,7 @@ One-time per clone: `git config core.hooksPath .githooks`.
 | Spark DSL | `mix spark.formatter --check`, `mix spark.cheat_sheets --check` (not run yet: this repo defines no DSL) | stale `locals_without_parens`, stale DSL cheat sheets |
 | Lint | `mix credo --strict` (with `ex_slop` and `jump_credo_checks`, `.credo.exs`) | bugs, smells, patterns written by habit |
 | Patterns | `mix mishka_commerce.credence` (`test/support/mix/tasks/`) | code that works but is written the slow or roundabout way |
+| Authorizers | `mix mishka_commerce.authorizers` (`test/support/mix/tasks/`) | a resource, or an action of one, that no policy guards |
 | Security | `mix sobelow --config` (`.sobelow-conf`) | unsafe code and config |
 | Types | `mix dialyzer` (exceptions in `.dialyzer_ignore.exs`, each with its reason) | wrong shapes |
 | Copies | `mix ex_dna --max-clones 0` | copied code |
@@ -29,11 +30,11 @@ One-time per clone: `git config core.hooksPath .githooks`.
 
 Rules no general tool knows become tests here. A `FRICTION.md` row seen twice becomes one.
 
-The first ones the plan asks for are not built yet: they come with stage C0 (#4).
-
 | Check | Where | What it will catch |
 |---|---|---|
-| One store never sees another | the tenant test, from the first resource on | a read, a count or a get that answers a row of another store; a create or update that names another store's record; a master who does not see both through All stores |
-| Every resource has its authorizer | the authorizer task of #4 | a resource with no policies |
-| The schema is what the resources say | the schema test of #4 | a table or a column that drifted from its resource |
-| Every table and form is mishka_gervaz's | a test over `lib/`, with the first page | a `<table>`, `<form>`, `<.form>` or `<input>` written by hand outside this repo's gervaz adapter, templates and field types |
+| One store never sees another | `test/mishka_commerce/tenant_test.exs`, with `MishkaCommerce.Test.TenantCase` | a read, a count or a get that answers a row of another store; a create or update that names another store's record; a master who does not see both through All stores |
+| Every resource has its authorizer | `test/mishka_commerce/authorizers_test.exs`, and the step of `mix ci` | a resource with no policies |
+| The schema is what the resources say | `test/mishka_commerce_test.exs` | a table or a column that drifted from its resource |
+| A failure is written down with nothing of a buyer | `test/mishka_commerce/safe_failures_test.exs` | an exception's message or an `inspect` in a log, outside `MishkaCommerce.Failure` |
+| A plugin runs only through `PluginRun` | the same file | a `Hook.call` on a `commerce:*` event, or on a computed name |
+| Every table and form is mishka_gervaz's | planned (lane 1.2): a test over `lib/` | a `<table>`, `<form>`, `<.form>` or `<input>` written by hand outside this repo's gervaz adapter, templates and field types |

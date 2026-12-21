@@ -7,18 +7,18 @@ whether it is current.
 |---|---|---|
 | [../AGENTS.md](../AGENTS.md) | the agent rules: hard rules, the loop, testing, PRs | current |
 | [contracts.md](contracts.md) | fixed shapes: task report, commit, PR, issue, handoff | current |
-| [guardrails.md](guardrails.md) | every check, the tool that runs it and what it catches | current; the project checks are planned |
+| [guardrails.md](guardrails.md) | every check, the tool that runs it and what it catches | current |
 | [agents/domain.md](agents/domain.md) | how agents read the glossary and the ADRs | current |
 | [agents/issue-tracker.md](agents/issue-tracker.md) | where the issues are and how to read and make one | current |
 | [agents/triage-labels.md](agents/triage-labels.md) | the triage labels, and which are not on the tracker yet | current |
-| [agents/extension-wiring.md](agents/extension-wiring.md) | how the extension joins the CMS: application plugins, routes, sidebar, install, admin pages | the shape to build in stage C0 (#4) |
+| [agents/extension-wiring.md](agents/extension-wiring.md) | how the extension joins the CMS: application plugins, routes, sidebar, install, admin pages | current |
 | [agents/admin-pages.md](agents/admin-pages.md) | the shape of an admin page and the generic pieces of the core | the shape to build |
 | [agents/testing.md](agents/testing.md) | the test structure each feature brings, the models to copy, and keeping tests fast | current |
 | [agents/ash.md](agents/ash.md) | the Ash ecosystem: what we use, what we do not yet, and why | current |
 | [agents/guarded-struct.md](agents/guarded-struct.md) | how every struct is declared: the feature for each shape, nested, in Ash | current |
 | [agents/insider.md](agents/insider.md) | watching a running dev node with `insider-lab` | current |
 | [../FRICTION.md](../FRICTION.md) | the guesses log and what catches each one now | current |
-| [../TODO.md](../TODO.md) | placeholders and known gaps | current, empty |
+| [../TODO.md](../TODO.md) | placeholders and known gaps | current |
 | [../GLOSSARY.md](../GLOSSARY.md) | the words this project uses | current |
 | [plan/architecture.md](plan/architecture.md) | the design every builder works from: areas, resources, money, concurrency, events and plugin contracts, jobs, the gervaz adapter and templates, the public shop, payments, privacy | the shape to build |
 | [plan/build-order.md](plan/build-order.md) | the waves and lanes: who owns which files, tests, done-when, the browser walk, the work in other repos | the plan to build from |

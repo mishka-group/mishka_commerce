@@ -55,8 +55,8 @@ tabs = PageParts.all("my_extension.record", :tab, %{actor: user, site_id: site_i
 - A malformed part is dropped and logged; a part the person lacks the permissions of is not drawn.
 - A plugin proves itself with `use MishkaCmsCore.Test.PagePartsCase, plugin: …, page: …, kind: …`.
 
-How the plan's names sit on `PageParts` is not decided: an open row in `FRICTION.md`. Decide it in stage
-C0 (#4), before the first page.
+The plan's names sit on `PageParts` through `MishkaCommerce.Events.place/1` (ADR 0001): a plugin draws at
+`commerce:order:side` with `use MishkaCommerce.Slot, place: MishkaCommerce.Events.order_side()`.
 
 ## A record page
 
