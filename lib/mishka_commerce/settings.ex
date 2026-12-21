@@ -1,0 +1,96 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerce.Settings do
+  @moduledoc """
+  Commerce's plain switches and numbers: settings of the core (`MishkaCmsCore.Settings`), named
+  `commerce.<area>.<key>`, one value a store (ADR 0010).
+
+  An area defines its own in `c:MishkaCommerce.Area.settings/0`, with the default, the limits and the
+  help in one place:
+
+      MishkaCommerce.Settings.define("commerce.orders.unpaid_days", :integer,
+        default: 3, min: 1, max: 14, label: gettext_noop("Cancel an unpaid order after"))
+
+  and every reader and form goes through here:
+
+      MishkaCommerce.Settings.get("commerce.orders.unpaid_days", site_id)
+      #=> 3
+      MishkaCommerce.Settings.put(actor, "commerce.orders.unpaid_days", 5, site_id)
+      #=> {:ok, 5}
+
+  A read is a cache lookup, no query. A write is the actor's: it needs
+  `admin:dashboard:commerce:settings` (or its `admin:api:` twin), except under `commerce.plugin.`,
+  where a store keeps its plugins' switches and settings and which `admin:dashboard:commerce:extend`
+  opens.
+
+  They are drawn on Commerce's own Settings page, so the core's settings page does not list them.
+  """
+
+  alias MishkaCmsCore.Settings
+  alias MishkaCommerce.Areas
+
+  @prefix "commerce."
+  @writers ["admin:dashboard:commerce:settings", "admin:api:commerce:settings"]
+  @plugin_writers ["admin:dashboard:commerce:extend", "admin:api:commerce:extend"]
+
+  @doc "A setting of a store, as `MishkaCmsCore.Settings.define/3` takes it."
+  @spec define(String.t(), Settings.input_type(), keyword()) :: Settings.definition()
+  def define(@prefix <> _key = key, type, opts \\ []) do
+    own = [
+      scope: :site,
+      source: :extension,
+      category: "commerce",
+      permission: @writers,
+      visible: false
+    ]
+
+    Settings.define(key, type, Keyword.merge(own, opts))
+  end
+
+  @doc "Every definition Commerce registers: the areas' own, and who writes the rest."
+  @spec definitions() :: [Settings.definition()]
+  def definitions do
+    [
+      define(@prefix, :string, match: :prefix),
+      define("commerce.plugin.", :string, match: :prefix, permission: @plugin_writers)
+    ] ++ Areas.settings()
+  end
+
+  @doc "The store's value of `key`, its default when the store never set it."
+  @spec get(String.t(), String.t() | nil) :: term()
+  def get(@prefix <> _key = key, site_id), do: Settings.get(key, default(key), site_id)
+
+  @doc "Sets `key` for the store, as `actor`, cast and checked against its definition."
+  @spec put(map(), String.t(), term(), String.t()) :: {:ok, term()} | {:error, term()}
+  def put(actor, @prefix <> _key = key, value, site_id) when is_binary(site_id) do
+    with {:ok, checked} <- checked(key, value) do
+      Settings.put_as(actor, key, checked,
+        site_id: site_id,
+        source: :extension,
+        category: "commerce"
+      )
+    end
+  end
+
+  # What a plugin keeps under its own name was cast by the plugin's own struct.
+  defp checked("commerce.plugin." <> _key, value), do: {:ok, value}
+
+  defp checked(key, value) do
+    with %{} = definition <- Settings.definition(key),
+         :error <- Settings.cast(definition, value) do
+      {:error, :invalid_value}
+    else
+      nil -> {:error, :unknown_setting}
+      cast -> cast
+    end
+  end
+
+  defp default(key) do
+    case Settings.definition(key) do
+      nil -> nil
+      %{default: default} -> default
+    end
+  end
+end
