@@ -1,7 +1,7 @@
 # Decisions
 
-An ADR here is one decision in one short file: what the context was, what we decided and why. There is
-none yet.
+An ADR here is one decision in one short file: what the context was, what we decided and why. The
+first ones were written with the plan in `docs/plan/`.
 
 - The format is [ADR-FORMAT.md](../../.claude/skills/domain-modeling/ADR-FORMAT.md): a title and one to
   three sentences, more only when it helps.

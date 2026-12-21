@@ -232,3 +232,79 @@ and in the bell.
 **Draft**:
 What Mishka Automation hands back for a job Commerce named. Nothing changes until a person accepts it
 (#22).
+
+## Building it
+
+**Area**:
+One part of Commerce with its own folder, resources, pages and tests (catalogue, stock, orders and so
+on). Shared files only fold what the areas give (ADR 0003).
+_Avoid_: module, context
+
+**Lane**:
+One builder's piece of a wave in `docs/plan/build-order.md`, with the files it owns.
+
+**Place**:
+A slot seen from the code: the name `commerce:<page>:<place>` mapped to a page part of the core
+(ADR 0001). The admin's word stays slot.
+
+**Plugin kind**:
+A list a plugin adds to (rates, carriers, product kinds, report kinds, import formats), as a contract
+module with its contract test case.
+_Avoid_: provider (that is a payment provider), driver
+
+**Product kind**:
+What a product is once its line is paid. `physical` is built in; any other is a plugin kind that
+delivers the line, ends its access on a refund and shows the buyer what they got (ADR 0013).
+_Avoid_: product type (the design's "type" is this), digital product (one kind among others)
+
+**Question**:
+An event named `before_<verb>`: its answer is read, and a plugin that fails refuses the action.
+
+**Notice (of Commerce)**:
+An event in the past tense: it tells what happened and nothing is read back. Not the CMS notice a
+person gets in the notification centre.
+
+**Store profile**:
+The one row of a store's own facts: currency, time zone, legal name, state, counters. Its plain
+switches are core settings (ADR 0010).
+
+**Key set**:
+One of a store's two sets of provider keys, `test` or `live`.
+_Avoid_: slot (a slot is a place on a page), environment
+
+**Hold**:
+Units a checkout has taken for a short time; it becomes "taken" when the order is placed, or is given
+back when it expires (ADR 0006). "Held" on the Stock page counts both.
+_Avoid_: reservation, lock
+
+**Snapshot**:
+The priced state of a cart at one moment: lines, discounts, delivery, tax, total. An order is placed
+from it, never from what the browser sent.
+
+**Visitor key**:
+A random value the CMS keeps in a visitor's session and hands to a page's blocks; a guest's cart is
+found by it (ADR 0002).
+_Avoid_: cart token, session id
+
+**Shop block**:
+A kit component of Commerce (`commerce-<name>`) that the page builder places on a shop page.
+_Avoid_: widget (that is a dashboard card)
+
+**Day total**:
+The money numbers of one store for one day, moved in the same transaction as the order (ADR 0011).
+
+**Document**:
+An invoice or a credit note: a number and a frozen copy of what it says.
+
+**Ready set**:
+A named list of permissions (shop manager, packer, support, bookkeeper) Commerce gives a CMS user
+until the CMS has named roles.
+_Avoid_: role (in code; the page may say role)
+
+**Sample world**:
+The three stores of the design (US dollar, yen with tax in the prices, dirham right to left), seeded
+in development so a page can be compared with its board.
+
+**Design bar**:
+The dark "DESIGN VIEW" bar and the "Boards" button of the design. Test tools of the design, never
+built.
