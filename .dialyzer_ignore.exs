@@ -2,5 +2,11 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-# Every exception names its file and warning, with the reason written above the list.
-[]
+# Every exception names its file and warning, with its reason here.
+#
+# `MishkaCommerce.TestRouter` has no route yet, so Phoenix's own `match_route/4` always answers
+# `:error` in it and Dialyzer reads the branch of a found route as dead. Delete the line with the
+# first route.
+[
+  {"deps/phoenix/lib/phoenix/router.ex", :pattern_match}
+]
