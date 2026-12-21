@@ -5,20 +5,45 @@
 defmodule MishkaCommerceTest do
   use MishkaCommerce.DataCase, async: true
 
-  test "every plugin the extension ships is supervised" do
+  alias MishkaCmsCore.Runtime.Handlers.BootHandler
+  alias MishkaCommerce.{PluginRun, Repo}
+
+  test "everything the extension ships is supervised, with the process group plugins run in" do
     running =
       for {plugin, _pid, _type, _mods} <- Supervisor.which_children(MishkaCommerce.Supervisor),
           do: plugin
 
-    assert Enum.sort(running) == Enum.sort(MishkaCommerce.Application.plugins())
+    assert Enum.sort(running) ==
+             Enum.sort([PluginRun.supervisor() | MishkaCommerce.Application.plugins()])
   end
 
-  test "a store's site is written through this extension's repo" do
-    site = create_site!()
+  test "the CMS's Oban gets the queues the extension's jobs run in" do
+    config = BootHandler.extension_queues([queues: [commerce: 3]], [:mishka_commerce])
 
-    assert {:ok, %{num_rows: 1}} =
-             MishkaCommerce.Repo.query("SELECT 1 FROM sites WHERE id = $1", [
-               Ecto.UUID.dump!(site.id)
-             ])
+    assert Enum.sort(config[:queues]) == [
+             commerce: 3,
+             commerce_hooks: 5,
+             commerce_io: 2,
+             commerce_mail: 5,
+             commerce_numbers: 2,
+             mishka_pay_inbox: 5
+           ]
+  end
+
+  test "each table is what its resource says" do
+    for resource <- Ash.Domain.Info.resources(MishkaCommerce),
+        Ash.Resource.Info.data_layer(resource) == AshPostgres.DataLayer do
+      table = AshPostgres.DataLayer.Info.table(resource)
+
+      %{rows: rows} =
+        Repo.query!("SELECT column_name FROM information_schema.columns WHERE table_name = $1", [
+          table
+        ])
+
+      said = resource |> Ash.Resource.Info.attributes() |> Enum.map(&to_string(&1.source))
+
+      assert Enum.sort(List.flatten(rows)) == Enum.sort(said),
+             "#{table} is not what #{inspect(resource)} says: run MIX_ENV=test mix ash.codegen"
+    end
   end
 end
