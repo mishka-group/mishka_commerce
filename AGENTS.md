@@ -158,12 +158,16 @@ Before writing a new piece, find the same shape already built and follow it (pat
    import format or a card on a page is a plugin on a Mishka Installer event, and every place another
    package may want to extend fires an event. Commerce stays small: a warehouse system, a point of
    sale, a marketplace, a tax engine or an AI of its own never goes into it (#1).
-6. **mishka_gervaz for every admin table and form**: declare them in the resource's DSL. When a list
-   needs a shape the stock template cannot draw, write a custom template
-   (`use MishkaGervaz.Table.Behaviours.Template`), as `MishkaBlogWeb.Templates.PostCard` does, not a
-   hand-written page. Before declaring one, read how mishka_cms_core's runtime, mishka_blog and
-   mishka_document declare the same kind (the table in "Learn from the existing code") and follow
-   that shape: same sections, options, master and site handling, names.
+6. **mishka_gervaz for every table and every form, no exception** (owner, 2026-12-21): declare them in
+   the resource's DSL. No hand-written `<table>`, `<form>`, `<.form>` or input exists on any page. When the
+   stock look or shape cannot draw what the design shows, the answer is a custom one **inside this repo**,
+   still run by gervaz: a UI adapter (`MishkaGervaz.Behaviours.UIAdapter`), a table template
+   (`use MishkaGervaz.Table.Behaviours.Template`), a form template or a field type. Never a page of its
+   own markup. Before declaring one, read how mishka_automation, mishka_blog, mishka_document and
+   mishka_cms_core's runtime do the same kind (the table in "Learn from the existing code") and follow
+   that shape: same sections, options, master and site handling, names. What gervaz itself cannot do and
+   several extensions need goes into gervaz, on its one branch (#19). A test fails on a hand-written
+   table or form in `lib/` (it comes with the first page, `docs/guardrails.md`).
 7. **Performance and safety first**: no `rescue`, `try` or `catch` on a path many users hit unless
    nothing else works; count the queries a change adds.
 8. **Local-only stays local**: an extension linked for development, and its config lines, are never

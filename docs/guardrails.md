@@ -36,3 +36,4 @@ The first ones the plan asks for are not built yet: they come with stage C0 (#4)
 | One store never sees another | the tenant test, from the first resource on | a read, a count or a get that answers a row of another store; a create or update that names another store's record; a master who does not see both through All stores |
 | Every resource has its authorizer | the authorizer task of #4 | a resource with no policies |
 | The schema is what the resources say | the schema test of #4 | a table or a column that drifted from its resource |
+| Every table and form is mishka_gervaz's | a test over `lib/`, with the first page | a `<table>`, `<form>`, `<.form>` or `<input>` written by hand outside this repo's gervaz adapter, templates and field types |
