@@ -1,0 +1,67 @@
+<%!--
+SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+
+SPDX-License-Identifier: Apache-2.0
+--%>
+
+<div class="flex flex-col gap-4" data-testid="commerce-settings">
+  <div>
+    <div class="mb-2 text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[#5b57d6]">
+      <.link
+        navigate={path(@socket, "/admin/dashboard/commerce")}
+        class="text-inherit no-underline"
+      >
+        {gettext("Commerce")}
+      </.link>
+      · {gettext("Settings")}
+    </div>
+    <h1 class="m-0 font-['Newsreader'] text-[32px] font-medium leading-[1.05] tracking-[-0.01em] text-[#17161a]">
+      {gettext("Settings")}
+    </h1>
+    <p
+      class="mt-2 mb-0 max-w-[640px] text-[13.5px] font-medium text-[#7c7a75]"
+      data-testid="commerce-settings-scope"
+    >
+      {(@context.site_id &&
+          gettext(
+            "Everything here is of {$store} only. Another store of this install has its own settings.",
+            store: @context.site_name
+          )) || gettext("Settings are of one store. Pick the store to see and change its own.")}
+    </p>
+  </div>
+
+  <section
+    :if={!@context.site_id}
+    class="max-w-[520px] rounded-2xl border border-[#ecebe6] bg-white p-5 shadow-[0_1px_2px_rgba(30,28,24,0.04)]"
+    data-testid="commerce-settings-store-pick"
+  >
+    <h2 class="m-0 mb-3 font-['Space_Grotesk'] text-[16px] font-semibold text-[#17161a]">
+      {gettext("Which store?")}
+    </h2>
+    <.live_component
+      module={MishkaGervaz.Form.Web.Live}
+      id="commerce-settings-store-pick-form"
+      resource={MishkaCommerce.Store.StorePick}
+      current_user={@current_user}
+      submit={:external}
+    />
+  </section>
+
+  <div
+    :if={@context.site_id}
+    class="grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] items-start gap-4 max-[980px]:grid-cols-1"
+  >
+    <div :for={sections <- [@main, @side]} class="flex min-w-0 flex-col gap-4">
+      <PageParts.part
+        :for={section <- sections}
+        part={section}
+        id={section_id(section)}
+        record={@context}
+        context={@context}
+      />
+    </div>
+  </div>
+
+  <Ask.window question={@question} />
+  <Toast.toasts toasts={@gervaz_toasts} ui={AdminUI} />
+</div>
