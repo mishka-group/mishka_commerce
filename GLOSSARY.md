@@ -1,0 +1,234 @@
+# Mishka Commerce
+
+A shop inside a Mishka CMS site: one install, many stores, each with its own payments. The tenant words
+are the host's own (`mishka_cms` `GLOSSARY.md` and `AGENTS.md`); they are repeated here so no one
+guesses. The Commerce words are the ones the plan (#1), the shared design (#3) and the page issues use.
+
+## Tenants
+
+**Site**:
+One tenant, served on its own host; every tenant resource here carries `site_id`.
+_Avoid_: tenant (in UI text), workspace, account, organization
+
+**Master user**:
+A user with no `site_id` (`MishkaCmsCore.Accounts.Helper.master_user?/1`); it reaches every site,
+limited by its permissions, and signs in at `/auth?master_user=true`.
+_Avoid_: admin, superuser, root, global user
+
+**Site user**:
+A user with a `site_id`; it reads and writes only its own site, whatever it holds.
+_Avoid_: tenant user, local user, customer (a customer is a buyer)
+
+**Global record**:
+A row with no `site_id` on a resource that allows it, seen by every site next to its own rows
+(`Preparations.SiteWithGlobals`) and written only by a master user. Commerce plans none.
+_Avoid_: shared record, default record, system record
+
+**Extension**:
+A package the host installs and wires through Mishka Installer; Mishka Commerce is one.
+_Avoid_: module, app, add-on
+
+**Hook**:
+A `use MishkaInstaller.Event.Hook` module: it registers on a Mishka Installer event and adds or
+changes behaviour without touching the code that fires the event.
+_Avoid_: plugin (for one hook module), callback, listener
+
+## Stores
+
+**Store**:
+One site of the CMS with Commerce on it: its own products, orders, buyers, payment keys, languages and
+currency.
+_Avoid_: tenant, shop account
+
+**All stores**:
+What a master sees when no store is picked: every list gains a store column, and money is shown in one
+currency at today's rate. A change is always made in one store.
+
+**Store admin**:
+A site user who runs one store and has no store switch.
+
+**Plugin**:
+What a store switches on or off on the Extend page (#58): it adds columns, cards, order steps, rates,
+providers and the like. One that is off leaves no part on any page.
+_Avoid_: app, add-on
+
+**Slot**:
+A named place on a page that a plugin fills, `commerce:<page>:<place>` (`commerce:order:side`).
+_Avoid_: hook (the module that fills it)
+
+**Event**:
+A name Commerce fires through Mishka Installer. `commerce:<record>:before_<verb>` runs before
+something happens and its answer is read; a past tense (`commerce:order:placed`) only tells.
+
+**Plan**:
+What a store on Mishka Cloud pays for, with its limits as meters (#63). A self-hosted store has no
+limits.
+
+## Catalogue
+
+**Product**:
+What a store sells, with texts per language, photos, options and variants (#30, #31).
+
+**Option**:
+A choice a product offers, such as size or colour; its values make the variants.
+
+**Variant**:
+One sellable version of a product, with its own SKU, price, cost, barcode, weight and stock.
+
+**Set**:
+A product made of other products. It has no stock of its own: it sells what its parts allow, and an
+order of it holds the parts. Its resource is `Bundle` in the plan (#5).
+
+**Collection**:
+A group of products with a page on the site, kept **by hand** (a person picks them and their order) or
+**by rule** (every live product that fits is in it).
+
+**Custom field**:
+A field a store adds to its records on the Custom fields page (#56), beside **record types** of its own.
+
+## Stock
+
+**Stock**:
+How many units of a variant a store has, per place (#34).
+
+**On the shelf**:
+Every unit that is there: to sell plus held.
+
+**Held**:
+Units open orders have taken and that are not shipped yet.
+
+**To sell**:
+What a buyer can order now: on the shelf minus held, never below 0.
+
+**Place**:
+Where stock is kept (a shop, a store room); its resource is `Location` in the plan.
+
+**Stock move**:
+One line of the stock log. Every change of a number is a stock move, never an edited number.
+
+**Batch**:
+Units on their way to a place, expected first and received later.
+
+**Pre-order**:
+Selling a sold-out variant with a ship-by date and a cap; the other answers are to stop, or "tell me
+when it is back".
+
+## Orders
+
+**Cart**:
+What a visitor has picked and not paid. It holds stock only at checkout.
+
+**Abandoned cart**:
+A cart that was left, listed with the step it stopped at; the **reminder rule** of the store may mail
+its buyer (#40).
+
+**Checkout**:
+The step where a cart is paid, hosted or embedded by mishka_pay. A paid checkout becomes an order
+exactly once.
+
+**Order**:
+What a buyer placed, with its lines, payment, delivery, documents and timeline (#27).
+
+**Order flow**:
+The list of steps an order of a store goes through, kept as data: a store renames and adds steps, and a
+plugin adds its own (#28).
+_Avoid_: order status list (the list is not fixed)
+
+**Step**:
+One stage of the order flow, with who does it and a target time.
+
+**Test order**:
+An order paid in the provider's test mode: marked, holds no stock and counts in no number.
+
+**Credit note**:
+The numbered document a refund makes beside the invoice.
+
+## Delivery
+
+**Fulfilment**:
+The work between a paid order and its hand-over: pick, pack, wait for the courier, shown as lanes (#44).
+
+**Shipment**:
+One parcel of an order, followed to the door (#45).
+
+**Shipping zone**:
+A group of countries with its own rates (#43).
+
+**Rate**:
+What delivery costs in a zone: flat, by weight, or free from an amount.
+
+**Carrier**:
+Who takes the parcel. A carrier with live rates comes as a plugin. The design also says courier.
+
+**Pickup**:
+A buyer collects the order at a pickup place of the store; it never needs a label.
+
+**Local delivery**:
+The store brings the order itself, by postcode or distance.
+
+## Returns and money
+
+**Return**:
+What a buyer asks to send back from their order page: decided, received, then refunded (#47).
+
+**Refund**:
+Money given back for an order, to the way it was paid or as store credit. It is final.
+
+**Provider**:
+A payment provider of a store (#35), reached only through mishka_pay, with a test and a live set of
+keys.
+_Avoid_: gateway
+
+**Payout**:
+What a provider sends from the store's sales to its bank, less refunds and fees (#53).
+
+**Platform fee**:
+The share Mishka Cloud takes of the payments it moves; none on cash or bank transfer.
+
+**Store credit**:
+What a store owes a customer, kept by Commerce as a ledger and not at the provider, spent at the next
+checkout.
+_Avoid_: gift card (that is a plugin)
+
+**Final action**:
+A change that cannot be taken back (a refund, an erase, a label bought, a key revoked): its confirm says
+so and it has no Undo.
+
+## Buyers and offers
+
+**Customer**:
+A buyer of one store, tied to a CMS user (#49).
+_Avoid_: site user, client
+
+**Segment**:
+A group of customers saved as conditions, not as names: who fits is in, who stops fitting is out (#50).
+
+**Discount**:
+An offer of a store: a **code** a buyer types, or an **automatic** one every cart that fits gets (#51).
+
+**Merge**:
+Two customer records made into one. It is final.
+
+**Erase**:
+A buyer's name, email and addresses are removed and the orders stay for the books. It is final.
+
+## Running the store
+
+**Rule**:
+When something happens, if a condition holds, then do something, for one store (#57). A **built-in rule**
+is a switch that lives on another page and is listed there too.
+_Avoid_: workflow (that is Mishka Automation's)
+
+**Report**:
+A saved choice of what to count and how to split it, over the numbers the Overview uses (#25).
+
+**Saved view**:
+The filters of a list kept under a name, for oneself or for every admin of the store.
+
+**Needs you**:
+What waits for a person (orders to ship, low stock, returns, a failed payout): one list, on the Overview
+and in the bell.
+
+**Draft**:
+What Mishka Automation hands back for a job Commerce named. Nothing changes until a person accepts it
+(#22).

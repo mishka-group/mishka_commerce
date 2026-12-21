@@ -1,0 +1,94 @@
+# Admin pages: how they are built, and what goes to the core
+
+Every Commerce admin page follows one shape, the one the Mishka extensions share. Read this before
+building a page. The page's own issue (#23 to #69) says what is on it, and #3 says what all pages share
+and which gervaz shape each one has. No page is built yet.
+
+Read first, in the `__extensions/` folder of the CMS checkout:
+
+- a plain list page: `mishka_document/lib/mishka_document_web/live/admin/dashboard/tag/` with its
+  resource, and `mishka_blog/lib/mishka_blog/resources/tag.ex`;
+- a list with a custom look: `mishka_blog/lib/mishka_blog_web/templates/post_card.ex` and
+  `mishka_document/lib/mishka_document_web/templates/issue_card.ex`;
+- a page of numbers: `mishka_blog/lib/mishka_blog_web/live/admin/dashboard/analytics/` and the widgets
+  in `mishka_blog/lib/mishka_blog/dashboard/widgets/`.
+
+## The shape
+
+- **The resource declares the table** in its `mishka_gervaz do table … end` block: `identity`,
+  `source` (`read {:master_read, :read}`, `preload master: [:site]`), `columns`, `filters`,
+  `bulk_actions`, `realtime`, `pagination`, `url_sync`, `empty_state`, `error_state`, and
+  `presentation do template …; ui_adapter MishkaCmsCoreWeb.UIAdapters.Admin end`.
+- **A look the stock template cannot draw is a custom gervaz table template**
+  (`MishkaGervaz.Table.Behaviours.Template`: `render/1`, `render_item/1`, `render_empty/1`,
+  `render_loading/1`, ending with `Templates.Shared.render_overlays/1`). A second view is a second
+  template in `switchable_templates` (Products as a table or a gallery, #29).
+- **The page is thin**: `use MishkaCmsCore.ExtensionLiveView`, the core's site pick on mount
+  (`on_mount MishkaCmsCore.Accounts.AdminSite`), URL state through
+  `MishkaGervaz.Table.Web.UrlSync.decode/3` into `@url_state`, the table as
+  `<.live_component module={MishkaGervaz.Table.Web.Live} …>`, toasts through `MishkaGervaz.Toast`.
+- **Stores:** a master picks the store in the core's top bar switcher
+  (`MishkaCmsCore.Accounts.AdminSite`). On one store the page acts as that store's admin; on All stores
+  it shows every store's rows with a store column, money in one currency at today's rate, and a form
+  that makes something starts with the store.
+- **Live:** the table's `realtime` follows its resource (`<prefix>:created | :updated | :destroyed`,
+  the blog's convention). The topics a Commerce page listens to are in the "Live updates" table of #3
+  (`commerce:<store>:orders`, ...); a page never spells a topic by itself.
+- **Bulk and row actions:** gervaz `bulk_actions` call the resource's update actions; a confirm comes
+  first where the page's issue asks. A final action has no Undo (AGENTS.md, rule 28).
+- **Import / Export** and saved views are on every list (#3, #18). What gervaz lacks for them is asked
+  in #19; until it lands, a component here does the job, written so it can be dropped.
+
+## Places a plugin fills
+
+The plan gives every place on a page a name, `commerce:<page>:<place>` (the list is on #3), and all
+names are written once in `MishkaCommerce.Events`. The core has a ready mechanism for parts of a page:
+`MishkaCmsCoreWeb.Live.Admin.PageParts`, on the event `"dashboard:page_parts"`:
+
+```elixir
+tabs = PageParts.all("my_extension.record", :tab, %{actor: user, site_id: site_id, record: record})
+```
+
+- A part is `PageParts.Part`: `key` (an extension's starts with its name and a dot), `label`
+  (`gettext_noop`), `order`, `permissions` (any one is enough), `component` or `render`, `count`,
+  `shown?`, `handle`, `area`, `icon`, `tone`.
+- A malformed part is dropped and logged; a part the person lacks the permissions of is not drawn.
+- A plugin proves itself with `use MishkaCmsCore.Test.PagePartsCase, plugin: …, page: …, kind: …`.
+
+How the plan's names sit on `PageParts` is not decided: an open row in `FRICTION.md`. Decide it in stage
+C0 (#4), before the first page.
+
+## A record page
+
+One order, One product, One customer and the other "One ..." pages are drawn on
+`MishkaCmsCoreWeb.Live.Admin.RecordPage`: `frame/1` (trail, title, pills, buttons, the "More actions"
+menu, the tabs) and `not_here/1` for a record the person may not read or that is gone. A record that
+moves is read once for the page, its blocks are worked out from that read, and a live burst is read once
+(`LivePage.soon/2`). A page adds no route or menu entry of its own outside `Routes` and `SidebarMenu`.
+
+## A resource with many pages
+
+When the pages of a resource make its file long, a page's additions (attributes, actions,
+calculations, its gervaz table) go into its own Spark fragment in `resources/__fragments/`, one line
+each in `fragments: [...]`.
+
+## Generic pieces in mishka_cms_core (hard rule 3)
+
+These are what every extension's admin page needs. Use them; when a generic piece is missing, add it to
+the core, not here:
+
+| Piece | In the core |
+|---|---|
+| Site pick on mount, Site cell | `MishkaCmsCore.Accounts.AdminSite`, `MishkaCmsCoreWeb.Templates.SiteCell` |
+| Live page, pause live, countdown, copy | `MishkaCmsCoreWeb.Live.Admin.LivePage` |
+| Parts another extension adds | `MishkaCmsCoreWeb.Live.Admin.PageParts`, `MishkaCmsCore.Test.PagePartsCase` |
+| Record page frame, tabs in the address, not here | `MishkaCmsCoreWeb.Live.Admin.RecordPage` |
+| A block that reads by itself, with "Try again" | `MishkaCmsCoreWeb.Live.Admin.Panel` |
+| Window, drawer, discard guard | `MishkaCmsCoreWeb.Live.Admin.Windows` (`drawer/1`, `open(socket, id, :drawer)`) |
+| Confirm, a reason, a word to type | `MishkaCmsCoreWeb.Live.Admin.Ask` (`reason:`, `answer:`) |
+| Address names, picked rows | `UrlNames`, `Picked` (same folder) |
+| Sidebar count | `MishkaCmsCore.Sidebar.Counts` |
+| A file handed to the browser | `MishkaCmsCoreWeb.DownloadController` |
+| Overview cards | `MishkaCmsCore.Dashboard.Widget` |
+
+Checked 2026-12-21 against the core's admin helpers.

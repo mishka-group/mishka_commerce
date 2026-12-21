@@ -1,0 +1,102 @@
+# The Ash ecosystem: what Mishka Commerce uses, and why not yet
+
+Hard rules 21 and 22. Read the newest docs before designing: hexdocs for each package at the
+version in `mix.lock` (and the newest one), its CHANGELOG, and the Ash blog
+(<https://ash-hq.org/blog>). The local copies are in `deps/<pkg>/documentation`.
+
+These facts were read in the docs or found in sibling extensions (Ash 3.38.1 to 3.42.0, AshPostgres
+2.16.0, AshOban 0.10.3; last read 2026-12-20). Commerce has no resource yet: check a fact again when
+you first rely on it.
+
+## Always
+
+- **Multi-tenant:** every resource is a site row, `multitenancy do strategy :attribute; attribute
+  :site_id; global? false end`, read and written only through Ash with the tenant.
+- **Event-based:** every change is broadcast (`Ash.Notifier.PubSub`, the topics of #3) and fires a
+  mishka_installer event; a resource reacting to another's action is a signal (below).
+- **Logged:** the extension has its own event log (AshEvents), so every tracked resource shows in
+  Activity with no wiring in the core (#4). `mishka_document` has one to read.
+
+## Signals (Ash 3.36+)
+
+`deps/ash/documentation/topics/resources/signals.md`, `dsls/DSL-Ash.Signals.md`, and the blog
+post <https://ash-hq.org/blog/introducing-signals/>.
+
+- A signal module (`use Ash.Signals`, `signals do signal :name do argument … end end`) is the
+  contract. The emitting action declares `emit Module, :name, fields: [...]`; the listening
+  resource declares `signals_in do from Module do on :name, :action, opts end end`.
+- Inline delivery (the default) runs the listener as a nested action in the emitter's
+  transaction: a failing listener rolls the emitter back. `delivery: {AshOban.Signals, queue: …}`
+  inserts a job in the same transaction that runs after commit and retries.
+- Listeners run as the emitter's actor and tenant, so policies apply. Compile-time checks catch an
+  unknown signal or field. `Ash.Signals.Test.assert_emits_signal/4` in tests.
+- Fire and forget: when the caller needs a result back, call the other resource directly.
+- An inline listener that refuses rolls the emitter back. A slow listener, or one that should hear
+  later, uses the `AshOban.Signals` delivery; the emitter does not change.
+- A listener's policy lets only the signal in, so no person runs it by hand.
+- **Lock order:** when an inline listener locks rows of its own, write down one order for the whole
+  chain. A listener that would lock the other way is delivered after commit.
+- The `:ash_signals` compiler runs only in the top project: the CMS runs it for every extension, and
+  this repo's `mix.exs` adds it only in the test env, where the suite is the top project.
+
+Commerce emits no signal yet.
+
+## AshOban triggers on site rows
+
+A trigger's scheduler runs with no tenant (`list_tenants` defaults to `[nil]`), so on a
+`global? false` resource it fails with "require a tenant". The way that works: the
+trigger reads through a system-only read action (`multitenancy :allow_global`, keyset pagination) with `use_tenant_from_record? true`. It is one query over every
+site per tick, and each job carries its row's site, so the worker's read and action run in that site.
+The policy of that read lets only AshOban's private context pass. Not `list_tenants`: a function that
+returns every site id is a query per site per tick, most of them empty.
+
+## Temporal resources (Ash, experimental)
+
+`deps/ash/documentation/topics/advanced/temporal-resources.md`, the AshPostgres guide
+`temporal-resources`, and <https://ash-hq.org/blog/introducing-temporal-resources/>.
+
+- `temporal do strategy :context; attribute :valid_at end` on a resource whose period attribute
+  is an `Ash.Type.Range` over `:utc_datetime_usec`. `as_of:` on reads, writes, loads, aggregates
+  and calculations, passed like `tenant`; `now()` is anchored to it. A write `as_of` a future
+  time schedules a change with no job.
+- AshPaperTrail `mode :temporal_inline` keeps who changed what on the temporal rows.
+- The blog's comparison: of paper trail, event-driven, event sourcing, AshEvents and temporal
+  resources, only temporal resources answer "the state at a past time" in ordinary queries and
+  take changes dated in the future, with the current state still in tables and ordinary app code.
+
+**Requirements and limits:** AshPostgres on **PostgreSQL 18+** (`PRIMARY KEY (id, valid_at
+WITHOUT OVERLAPS)`, `PERIOD` foreign keys with no `ON DELETE` / `ON UPDATE`), concurrent writes
+retried up to 25 times then `AshPostgres.Temporal.WriteConflict`, one point in time per read,
+custom changes and validations marked temporal-safe, manual actions not handled.
+
+**PostgreSQL 18+ is required here** (`MishkaCommerce.Repo.min_pg_version/0`), as in the CMS and the
+shared CI, so temporal resources may be used. Commerce uses none yet.
+
+- A temporal read is one instant, never "all of history" (the guide's limits). A history a person pages
+  through keeps its own rows.
+- Every change, validation and preparation on a temporal resource declares `temporal_safe?/1`;
+  `PERIOD` foreign keys take no `on_delete`, so cascades are written as Ash changes.
+
+## Ash 3.42 (read 2026-12-15)
+
+- **Keysets only on keyset pages** (`show_keysets_for_all_actions?` is false): a read page carries
+  `__metadata__.keyset` on its rows only when the page was asked by keyset (`after`, `before`), or when
+  the action is keyset-only. A page that needs "load older" asks by keyset from its first read.
+
+## Rate limits at the door
+
+A counter that runs before any Ash action (an address, a key, a webhook) is
+`MishkaCmsCore.Runtime.States.RateLimitState`. `ash_rate_limiter` limits one action per actor, and it
+counts every run, not only the failures.
+
+## Still to check before we write our own
+
+- **AshStateMachine** (0.3.1) for a record that moves between states: a return, a shipment, a cart. Its
+  refusal (`AshStateMachine.Errors.NoMatchingTransition`) is worded for a developer, so a page says it
+  in its own translated sentence. The order flow is different: its steps are data a store and a
+  plugin add to (#28), so a fixed table of states does not fit it.
+- **AshArchival** (2.0.5): it turns every destroy into an archive and filters archived rows out of
+  reads. The core uses it for its runtime resources. Decide per resource whether "archived" is a state
+  the lists show, or a deleted row that is kept.
+- **AshPaperTrail**: `mishka_blog` uses it for versions. The log of Commerce is AshEvents (#1), so say
+  why before adding both to one resource.
