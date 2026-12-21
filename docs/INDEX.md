@@ -11,7 +11,7 @@ whether it is current.
 | [agents/domain.md](agents/domain.md) | how agents read the glossary and the ADRs | current |
 | [agents/issue-tracker.md](agents/issue-tracker.md) | where the issues are and how to read and make one | current |
 | [agents/triage-labels.md](agents/triage-labels.md) | the triage labels, and which are not on the tracker yet | current |
-| [agents/extension-wiring.md](agents/extension-wiring.md) | how the extension joins the CMS: application plugins, routes, sidebar, install, admin pages | the shape to build in stage C0 (#4) |
+| [agents/extension-wiring.md](agents/extension-wiring.md) | how the extension joins the CMS: application plugins, routes, sidebar, install, admin pages | current |
 | [agents/admin-pages.md](agents/admin-pages.md) | the shape of an admin page and the generic pieces of the core | the shape to build |
 | [agents/testing.md](agents/testing.md) | the test structure each feature brings, the models to copy, and keeping tests fast | current |
 | [agents/ash.md](agents/ash.md) | the Ash ecosystem: what we use, what we do not yet, and why | current |

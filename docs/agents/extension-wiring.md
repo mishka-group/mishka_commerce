@@ -1,7 +1,6 @@
 # Extension wiring: how Mishka Commerce joins Mishka CMS
 
-Mishka Commerce is a Mishka CMS extension like `mishka_document` and `mishka_blog`. Today it is an
-empty project; stage C0 (#4) builds what this page describes. It will have:
+Mishka Commerce is a Mishka CMS extension like `mishka_document` and `mishka_blog`. It has:
 
 - a `_web` side with its own routes;
 - admin pages under `/admin/dashboard/commerce`;
@@ -30,24 +29,28 @@ page, a route, a menu entry or a plugin. Paths are in the `__extensions/` folder
 
 ## The modules
 
-The first three exist; the rest arrive with C0 and the stages after it.
-
 ```
-lib/mishka_commerce.ex                      MishkaCommerce: the Ash domain (gains MishkaGervaz.Domain
-                                            and MishkaGervaz.Messages in C0)
+lib/mishka_commerce.ex                      MishkaCommerce: the Ash domain, made of each area's fragment
 lib/mishka_commerce/application.ex          plugins/0 + start/2 (below)
+lib/mishka_commerce/area.ex, areas.ex       what an area adds, and the areas folded into one answer each
+lib/mishka_commerce/<area>/area.ex          the area's plugins, routes, menu entries, settings
+lib/mishka_commerce/<area>/domain.ex        the area's resources, a Spark fragment of the domain
 lib/mishka_commerce/repo.ex                 AshPostgres.Repo; installed_extensions matches the host's
 lib/mishka_commerce/provision.ex            manifest/0 + ensure!/3 through ExtensionProvision
 lib/mishka_commerce/permissions.ex          the permission names, admin:dashboard:commerce:<area>
 lib/mishka_commerce/events.ex               every "commerce:*" event name, written once
-lib/mishka_commerce/plugin_run.ex           the one way a "commerce:*" event is fired (#4)
-lib/mishka_commerce/plugins/                the hooks (use MishkaInstaller.Event.Hook)
-lib/mishka_commerce_web/routes.ex           @behaviour MishkaCmsCore.ExtensionRouter
-lib/mishka_commerce_web/sidebar_menu.ex     "sidebar:menus": the menu and every page's gate
+lib/mishka_commerce/plugin_run.ex           the one way a "commerce:*" event is fired
+lib/mishka_commerce/plugin.ex, plugin/      how a plugin kind is built, and the kinds
+lib/mishka_commerce/hooks/                  the hooks that belong to no one area
+lib/mishka_commerce_web/routes.ex           @behaviour MishkaCmsCore.ExtensionRouter, folded from the areas
+lib/mishka_commerce_web/sidebar_menu.ex     "sidebar:menus", folded from the areas
+lib/mishka_commerce_web/parts/<area>/       page parts, such as a section of the Settings page
 lib/mishka_commerce_web/live/admin/dashboard/<page>/index.ex + index.html.heex
-lib/mishka_commerce_web/templates/          custom mishka_gervaz templates
-test/support/                               the test router, endpoint, DataCase
+test/support/                               the test router, endpoint, DataCase, ConnCase
 ```
+
+**To add something, write it in your area's `area.ex`**: a hook, a page, a menu entry or a setting goes
+in that module's callback, a resource in the area's `domain.ex`. No shared file changes.
 
 A **hook** is a `use MishkaInstaller.Event.Hook` module; a **plugin**, in the admin's words, is what a
 store owner switches on the Extend page (`GLOSSARY.md`). Every hook is listed in
@@ -55,51 +58,28 @@ store owner switches on the Extend page (`GLOSSARY.md`). Every hook is listed in
 
 ## 1. The application: every hook in one list
 
-```elixir
-defmodule MishkaCommerce.Application do
-  use Application
-
-  # Sets a store up on a site when an admin asks for it (`installer:extension:install`).
-  @provision [MishkaCommerce.Plugins.Installer]
-  # The entry in the admin sidebar (`sidebar:menus`).
-  @sidebar_menus [MishkaCommerceWeb.SidebarMenu]
-  # One group per event, each with a comment naming it.
-
-  @doc "Every mishka_installer plugin this extension ships; one left out never registers."
-  @spec plugins() :: [module()]
-  def plugins, do: @provision ++ @sidebar_menus
-
-  @impl true
-  def start(_type, _args) do
-    Supervisor.start_link(plugins(), strategy: :one_for_one, name: MishkaCommerce.Supervisor)
-  end
-end
-```
+`MishkaCommerce.Application.plugins/0` is the hooks of `lib/mishka_commerce/hooks/` and the sidebar menu,
+then `MishkaCommerce.Areas.plugins/0`: what each area's `plugins/0` lists. The supervisor starts them
+all, next to the process group plugins run in.
 
 Rules:
 
-- A hook works only once it is in `plugins/0`.
-- Group the hooks by the event they listen on, with one comment per group.
+- A hook works only once it is in its area's `plugins/0`.
 - Oban and its queues belong to the host (`AshOban.config/2` over the host's `:ash_domains`). The
   extension never starts Oban.
 
 ## 2. Routes: `MishkaCommerceWeb.Routes`
 
+An area answers its routes from its `routes/1`, and `MishkaCommerceWeb.Routes` folds them:
+
 ```elixir
-defmodule MishkaCommerceWeb.Routes do
-  @behaviour MishkaCmsCore.ExtensionRouter
-
-  @impl true
-  def routes(:admin) do
-    [
-      {:live, "/commerce", MishkaCommerceWeb.Live.Admin.Dashboard.Overview.Index, :index},
-      {:live, "/commerce/orders", MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index, :index}
-    ]
-  end
-
-  def routes(:api), do: []
-  def routes(_), do: []
+# lib/mishka_commerce/orders/area.ex
+@impl true
+def routes(:admin) do
+  [{:live, "/commerce/orders", MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index, :index}]
 end
+
+def routes(_type), do: []
 ```
 
 - **`:admin`:** mounted under `/admin/dashboard` in the host's live session, behind sign-in.
@@ -113,29 +93,25 @@ end
 
 ## 3. The sidebar: `MishkaCommerceWeb.SidebarMenu`
 
+The areas' `menu/0` entries, folded in the order of `MishkaCommerce.Areas.all/0`:
+
 ```elixir
-use MishkaInstaller.Event.Hook, event: "sidebar:menus", initial: %{priority: 50}
-
-@items Enum.map(
-         [
-           %{extension: :mishka_commerce, key: "commerce", label: gettext_noop("Commerce"),
-             icon: "hero-shopping-bag", path: "/admin/dashboard/commerce",
-             module: MishkaCommerceWeb.Live.Admin.Dashboard.Overview.Index,
-             group: "plugins", order: 40, permissions: @any_area,
-             credit_name: "Mishka Commerce", credit_url: "https://mishka.tools/cms/extensions/commerce"},
-           %{extension: :mishka_commerce, key: "commerce.order", label: gettext_noop("One order"),
-             path: "/admin/dashboard/commerce/orders/:id",
-             module: MishkaCommerceWeb.Live.Admin.Dashboard.Order.Show,
-             nav: false, permissions: @order}
-         ],
-         &MishkaCmsCore.Sidebar.Item.new!/1
-       )
-
-def permissions(key), do: MishkaCmsCore.Sidebar.permissions(@items, key)
-
 @impl true
-def call(%{items: items} = data), do: {:reply, %{data | items: items ++ @items}}
+def menu do
+  [
+    %{key: "commerce.orders", parent: "commerce", label: gettext_noop("Orders"),
+      path: "/admin/dashboard/commerce/orders",
+      module: MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index, order: 20,
+      permissions: ["admin:dashboard:commerce:order"]},
+    %{key: "commerce.order", label: gettext_noop("One order"),
+      path: "/admin/dashboard/commerce/orders/:id",
+      module: MishkaCommerceWeb.Live.Admin.Dashboard.Order.Show, nav: false,
+      permissions: ["admin:dashboard:commerce:order"]}
+  ]
+end
 ```
+
+The row "Commerce" itself is declared by `MishkaCommerce.Store.Area`.
 
 - The menu of #3 has one entry, Commerce, and two levels under it, with counts on Orders and
   Products. It appears under **Plugins**.
@@ -154,7 +130,7 @@ def call(%{items: items} = data), do: {:reply, %{data | items: items ++ @items}}
   (catalogue, stock, order, refund, delivery, ...). For the admin JSON:API the CMS uses the same names
   under `admin:api:`.
 
-## 4. Install on a site: `Plugins.Installer` + `Provision`
+## 4. Install on a site: `Hooks.Install` + `Provision`
 
 - **The installer plugin.** It subscribes to `installer:extension:install` with
   `extra: [%{label:, summary:, fields: []}]`. That subscription is the whole registration: the

@@ -16,4 +16,12 @@ Find the placeholders in code with:
 grep -rn "# TODO" lib
 ```
 
-Nothing is open yet: no page is built.
+## Overview
+
+- "Check and repair" opens the core's modal, which draws with a kit's modal: the button comes with the
+  shop's kit (lane 4.3, #7). Until then the same checks are in the CMS's own "check and repair" window.
+
+## Settings
+
+- The store's currency is shown and not changed: changing it with orders in the store needs the
+  currency lane (2.4, #39).

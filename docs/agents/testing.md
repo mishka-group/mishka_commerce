@@ -39,23 +39,23 @@ text view for failures.
 What exists today:
 
 ```
-test/test_helper.exs                 MishkaCmsCore.Test.Boot.start!/1: registry, repo, Oban, the sweep of
-                                     hooks named MishkaCommerce.Test.Hooks.*
-test/support/data_case.ex            MishkaCommerce.DataCase: the core's sandbox and its
-                                     MishkaCmsCore.Test.Factory (sites, users, permissions)
-test/support/{router,endpoint}.ex    the test host, which gains scopes with the first page
-test/mishka_commerce_test.exs        the first test
+lib/mishka_commerce/test/test.ex     MishkaCommerce.Test, the kit: setup!/1 for test_helper.exs, store/1,
+                                     actor/2 (a ready set, a list of names, :nobody, :master), plug_in/2,
+                                     switch!/3, put!/3, listen/2, watch_telemetry/2, queries/1
+lib/mishka_commerce/test/tenant_case.ex  MishkaCommerce.Test.TenantCase: each resource, two stores
+test/support/data_case.ex            MishkaCommerce.DataCase: the core's sandbox and factory
+test/support/conn_case.ex            MishkaCommerce.ConnCase: a signed-in person on an admin page
+test/support/hooks.ex                the suite's plugins, MishkaCommerce.Test.Hooks.*
+test/support/{router,endpoint}.ex    the test host
 ```
 
-What the first stages add (no test kit is in `lib/` yet):
+**A new resource** adds a `row/2` clause to `test/mishka_commerce/tenant_test.exs`, which fails by the
+resource's name until it has one. The schema test and the authorizer task find it by themselves.
 
-- the test kit in `lib/mishka_commerce/test/`, so a store's own plugin is tested the same way. It
-  compiles outside the test environment: it needs only ExUnit and the core's factory;
+What the next stages add:
+
 - a contract case for each kind of plugin (a carrier, a rate, an order step, an import format);
-- a `ConnCase` in `test/support/` with the first page;
-- the tenant test, which reads every resource of the domain and fails until a new one is covered
-  (stage C0, #4). `mishka_blog/test/mishka_blog_web/api/json/cross_site_test.exs` and
-  `mishka_document/test/mishka_document/tenant_site_filter_test.exs` are the examples to read;
+- a sample world, an order's story and its assertions, in the kit (lane 1.3);
 - payments through mishka_pay's own stand-ins, and once against the provider's sandbox before a
   payment stage is called done (#1).
 
