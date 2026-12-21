@@ -21,6 +21,7 @@ defmodule MishkaCommerce.MixProject do
       aliases: aliases(),
       elixirc_paths: elixirc_paths(Mix.env()),
       description: description(),
+      usage_rules: usage_rules(),
       package: package(),
       homepage_url: "https://mishka.tools/cms/extensions/commerce",
       source_url: @source_url,
@@ -66,13 +67,48 @@ defmodule MishkaCommerce.MixProject do
     ]
   end
 
-  def cli, do: [preferred_envs: [ci: :test, "mishka_commerce.credence": :test]]
+  def cli do
+    [
+      preferred_envs: [
+        ci: :test,
+        "mishka_commerce.credence": :test,
+        "mishka_commerce.authorizers": :test
+      ]
+    ]
+  end
 
   # Run "mix help compile.app" to learn about applications.
   def application do
     [
       extra_applications: [:logger],
-      mod: {MishkaCommerce.Application, []}
+      mod: {MishkaCommerce.Application, []},
+      env: [oban_queues: oban_queues()]
+    ]
+  end
+
+  # The queues Commerce's jobs run in, which the CMS adds to its own Oban
+  # (`MishkaCmsCore.Runtime.Handlers.BootHandler.extension_queues/2`).
+  defp oban_queues do
+    [
+      commerce: 10,
+      commerce_mail: 5,
+      commerce_numbers: 2,
+      commerce_io: 2,
+      commerce_hooks: 5,
+      mishka_pay_inbox: 5
+    ]
+  end
+
+  # `mix usage_rules.sync` writes the dependencies' rules between its own markers at the end of
+  # AGENTS.md, as links, and leaves what is written by hand above them.
+  defp usage_rules do
+    [
+      file: "AGENTS.md",
+      usage_rules: [
+        {:elixir, link: :markdown},
+        {:otp, link: :markdown},
+        {~r/.*/, link: :markdown}
+      ]
     ]
   end
 
@@ -82,13 +118,19 @@ defmodule MishkaCommerce.MixProject do
       {:ash_postgres, "~> 2.16"},
       {:ash_phoenix, "~> 2.3"},
       {:ash_oban, "~> 0.10.3"},
+      {:ash_state_machine, "~> 0.3.1"},
+      {:ash_events, "~> 0.8.2"},
+      {:ash_json_api, "~> 1.8"},
       {:oban, "~> 2.24"},
       {:telemetry, "~> 1.4"},
       mishka_dep(:guarded_struct, "~> 0.1.12"),
       mishka_dep(:mishka_cms_core, "~> 0.0.10"),
       mishka_dep(:mishka_installer, "~> 0.1.19"),
       mishka_dep(:mishka_gervaz, "~> 0.0.16"),
+      mishka_dep(:mishka_pay, "~> 0.0.4"),
       {:igniter, "~> 0.9", only: [:dev, :test]},
+      {:usage_rules, "~> 1.3", only: [:dev]},
+      {:lazy_html, "~> 0.1", only: :test},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:sobelow, "~> 0.20.0", only: [:dev, :test], runtime: false},
       {:mix_audit, "~> 2.1", only: [:dev, :test], runtime: false},
@@ -103,14 +145,16 @@ defmodule MishkaCommerce.MixProject do
   # A Mishka package is its sibling checkout `../<name>` when this repo sits in the folder that holds
   # the family (`../mishka_cms_core` is there too), and its Hex release otherwise, so a lone old
   # checkout beside this one is never taken. Only a git checkout counts, so the copy Mix fetched into
-  # a host's `deps/` never does, and a `hex.*` task always takes Hex, as a package must.
+  # a host's `deps/` never does, and a `hex.*` task always takes Hex, as a package must. A sibling
+  # overrides the one another sibling asks for: in a worktree, whose siblings are links, the same
+  # checkout has two paths.
   defp mishka_dep(name, requirement) do
     sibling? =
       Enum.all?([:mishka_cms_core, name], &File.dir?(Path.expand("../#{&1}/.git", __DIR__))) and
         not Enum.any?(System.argv(), &String.starts_with?(&1, "hex."))
 
     case sibling? do
-      true -> {name, [path: "../#{name}"]}
+      true -> {name, path: "../#{name}", override: true}
       false -> {name, requirement}
     end
   end
@@ -127,6 +171,7 @@ defmodule MishkaCommerce.MixProject do
         "format --check-formatted",
         "credo --strict",
         "mishka_commerce.credence",
+        "mishka_commerce.authorizers",
         "sobelow --config",
         "deps.audit",
         "deps.unlock --check-unused",

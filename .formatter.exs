@@ -4,7 +4,18 @@
 
 # Used by "mix format"
 [
-  import_deps: [:ash_oban, :ash_postgres, :ash_phoenix, :ash, :mishka_gervaz, :guarded_struct],
+  import_deps: [
+    :ash_oban,
+    :ash_postgres,
+    :ash_phoenix,
+    :ash_state_machine,
+    :ash_events,
+    :ash_json_api,
+    :ash,
+    :mishka_gervaz,
+    :guarded_struct,
+    :stream_data
+  ],
   subdirectories: ["priv/*/migrations"],
   plugins: [Spark.Formatter, Phoenix.LiveView.HTMLFormatter],
   # Rewrites deprecated syntax (`unless`, charlists, bitstring modifiers, pipe call parens), so

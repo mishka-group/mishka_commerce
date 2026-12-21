@@ -63,6 +63,10 @@ config :spark,
 # extension is compiled — the CMS sets them to its own; on its own it uses the ones below. Being
 # compile-time and strict is deliberate: a host that forgets to configure this is told at build time,
 # not by a crash in production.
+# Whose admin pages `extension_routes(:admin)` mounts in the suite's router: on its own, this
+# extension's.
+config :mishka_cms_core, extensions: [MishkaCmsCoreWeb, MishkaCommerceWeb]
+
 config :mishka_cms_core,
   repo: MishkaCommerce.Repo,
   endpoint: MishkaCommerce.TestEndpoint,
