@@ -22,7 +22,8 @@ defmodule MishkaCommerce.Provision do
   alias MishkaCmsCore.Accounts.AdminSite
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Install
-  alias MishkaCmsCore.Runtime.{ExtensionProvision, Site}
+  alias MishkaCmsCore.Install.Bootstrap
+  alias MishkaCmsCore.Runtime.Site
   alias MishkaCommerce.Permissions
   alias MishkaCommerce.Store.StoreProfile
 
@@ -75,11 +76,11 @@ defmodule MishkaCommerce.Provision do
   end
 
   defp written(site_id, actor) do
-    permissions = ExtensionProvision.ensure_permissions(manifest())
+    {:ok, %{created: created}} = Bootstrap.ensure_permissions(Permissions.all())
 
     %{
       version: version(),
-      permissions: permissions,
+      permissions: Enum.map(created, & &1.name),
       components: [],
       pages: [],
       snippets: [],

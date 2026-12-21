@@ -34,7 +34,7 @@ defmodule MishkaCommerce.Test.TenantCase do
   @everything ["admin:dashboard:commerce:*"]
 
   @doc "A row of `resource` in `store`, made as its area makes one."
-  @callback row(resource :: Ash.Resource.t(), store :: Test.store()) :: Ash.Resource.record()
+  @callback row(resource :: Ash.Resource.t(), store :: Test.store()) :: Ash.Resource.Record.t()
 
   using opts do
     quote do
