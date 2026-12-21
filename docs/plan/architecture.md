@@ -1,8 +1,5 @@
 # Mishka Commerce: architecture
 
-Mishka Automation is private, so this file says only "Automation's own" where a pattern of it is the model;
-a builder with access gets the exact file in the brief of the lane.
-
 The one design every builder works from. It names modules, resources, events and shared pieces so
 parallel lanes do not invent them twice. It holds no code. Where it and a page issue differ on what a
 page shows, the page issue wins; where they differ on a name or a shape, this page wins and the
@@ -25,7 +22,7 @@ text.
 | gervaz saved views, export, edit in the row, drag to reorder, lanes, read mode, head cards | not built. `features` accepts `:export`, `:reorder`, `:inline_edit` as names only, no code reads them | `gervaz:lib/mishka_gervaz/table/dsl/presentation.ex:126-160` |
 | gervaz wizard review step | `summary true` is stored and verified, nothing draws it | `gervaz:lib/mishka_gervaz/form/entities/step.ex` |
 | gervaz that does exist | `switchable_templates`, `Templates.MediaGallery`, tabs with counts, `bulk_actions`, `realtime` (with `also`), form modes `:standard`, `:tabs`, `:wizard` with `step ... save true`, `url_sync`, custom field types by module, `:relation` search, `:key_list`, `:nested`, `:choice_cards`, `:upload` | `gervaz:lib/mishka_gervaz/table/dsl/`, `form/types/field.ex`, `form/dsl/layout.ex:103` |
-| A custom UI adapter | `use MishkaGervaz.Behaviours.UIAdapter, fallback: MishkaCmsCoreWeb.UIAdapters.Admin` | `gervaz:lib/mishka_gervaz/behaviours/ui_adapter.ex:11-62`, Automation's own |
+| A custom UI adapter | `use MishkaGervaz.Behaviours.UIAdapter, fallback: MishkaCmsCoreWeb.UIAdapters.Admin` | `gervaz:lib/mishka_gervaz/behaviours/ui_adapter.ex:11-62`, `automation:lib/mishka_automation_web/ui_adapter.ex:66` |
 | Parts of a page from plugins | `PageParts.all(page, kind, context)` on `"dashboard:page_parts"`; 13 kinds | `core:lib/mishka_cms_core_web/live/admin/page_parts.ex:161-173` |
 | Dashboard customize mode | locked in the dashboard page; the layout key is fixed to `dashboard.layout.<user_id>` | `core:lib/mishka_cms_core/dashboard/widget.ex:1007` |
 | Named roles, a cookie "agreed" call, a money helper, API keys with scopes | not in the core | checked 2026-12-21 |
@@ -45,10 +42,10 @@ text.
 | mishka_pay inbox | an Ash resource the host owns (`MishkaPay.Ash.Resource`, `kind :inbox`), global, identity `[:provider, :event_id]`; queue `mishka_pay_inbox` | `pay:lib/mishka_pay/ash/kinds.ex:356,771` |
 | mishka_pay events | `mishka_pay:payment:changed` and `mishka_pay:<kind>:changed` fire for every listener in the node; there is no refund or payout event | `pay:lib/mishka_pay/events.ex` |
 | mishka_pay refunds | one refund per payment unless the keys say `refunds: :many`, then each refund needs its `reference` | `pay:lib/mishka_pay/provider_kit.ex:42-55` |
-| Automation triggers | any installer event with a literal name of three parts or more can start a workflow; `before_*` is not offered. `MishkaAutomation.Triggers.heard/3` does not exist | Automation's own |
-| Automation "ask a model" | built: `MishkaAutomation.AI.Call.text/2` and `object/2` with a job name; jobs join on `"automation:model_jobs"`. There is no stored draft | Automation's own |
-| "Can Automation be used here" | no single function: `Code.ensure_loaded?/1`, `Install.Extensions.installed?/2`, `MishkaAutomation.Settings.Switch.on?/1` | Automation's own |
-| Automation's log | own rows and `activity:sources`, not AshEvents. Mishka Document does use AshEvents | Automation's own |
+| Automation triggers | any installer event with a literal name of three parts or more can start a workflow; `before_*` is not offered. `MishkaAutomation.Triggers.heard/3` does not exist | `automation:lib/mishka_automation/triggers/events.ex:50-58,416` |
+| Automation "ask a model" | built: `MishkaAutomation.AI.Call.text/2` and `object/2` with a job name; jobs join on `"automation:model_jobs"`. There is no stored draft | `automation:lib/mishka_automation/ai/call.ex:182-186` |
+| "Can Automation be used here" | no single function: `Code.ensure_loaded?/1`, `Install.Extensions.installed?/2`, `MishkaAutomation.Settings.Switch.on?/1` | `automation:lib/mishka_automation/settings/switch.ex:49` |
+| Automation's log | own rows and `activity:sources`, not AshEvents. Mishka Document does use AshEvents | `automation:lib/mishka_automation/activity.ex:21` |
 
 ## 2. Folder and module map
 
@@ -150,7 +147,7 @@ a page issue wins); `CollectionItem`, `BatchLine`, `Hold`, `Refund`, `SegmentMem
   and `admin:api:commerce:<area>`), the write policy, the site fence, the `:master_read` action
   (`multitenancy :bypass`, `validate {TenantContext, require_master: true}`) and the master create
   twin (`change TenantFromSite`). No sibling repo has such a fragment yet
-  (Automation's own writes it inline); ours is the
+  (`automation:lib/mishka_automation/resources/channel.ex:93,165-178` writes it inline); ours is the
   inline shape moved into a fragment once.
 - A resource names its fragment and nothing else for policy. A public read (a live product for a
   visitor) is an extra named action with its own policy in the resource: `:public_read`,
@@ -435,7 +432,7 @@ There are three kinds of name (ADR 0001):
 
 Each kind is a guarded_struct contract in `lib/mishka_commerce/plugin/<kind>.ex`, used as
 `use MishkaCommerce.Plugin.<Kind>, key: ..., label: ..., summary: ...`, built the way Mishka
-Automation builds its 25 kinds (Automation's own). The `use`
+Automation builds its 25 kinds (`automation:lib/mishka_automation/plugins.ex:15-41`). The `use`
 makes the module a hook on the kind's event. `Plugins.all(kind, site_id)` lists the ones that are
 running and on for the store; nothing calls a plugin to discover it. Every kind has a contract case
 in the test kit.
@@ -626,7 +623,7 @@ in each real case, and the compare check walks the same states with real account
 the core's `MishkaCmsCore.Layouts.SiteSwitcher`, drawn only for a master with two or more sites. No
 page draws a second one and no drop-down repeats a master badge. A settings page that works on one
 store while All stores is picked uses the "Settings for" pick and writes through `AdminSite.keep/2`,
-as Automation's own does.
+as `automation:lib/mishka_automation_web/settings/` does.
 
 ### Shared pieces, defined once
 
@@ -637,7 +634,7 @@ as Automation's own does.
 | Components | `MishkaCommerceWeb.Components` | `page_head/1`, `action_bar/1`, `card/1`, `block/1`, `facts/1`, `stat_tile/1`, `head_cards/1`, `pill/1`, `state_pill/1`, `chip/1`, `money/1`, `store_label/1`, `banner/1`, `steps_strip/1`, `timeline/1`, `spark/1`, `bars/1`, `line_chart/1`, `meter/1`, `list_state/1` (skeleton, empty with its one action, nothing found with "clear filters", error), `drawer_section/1`, `toggle_row/1`, `choice_cards/1` |
 | Shared page parts | `MishkaCommerceWeb.Shared.SavedViews`, `.IoButton` and `.IoForm`, `.AskButton`, `.LiveSwitch`, `.StorePick` | LiveComponents every list uses; each exists once (#3 "Done when") |
 | Places | `MishkaCommerceWeb.Slots.place/1` | draws the parts of a place by name through `PageParts.all/3`; draws nothing when none |
-| Store field | `MishkaCommerce.Helpers.StoreField`, `Helpers.FormStore` | the site field of a form: `field :site_id, :relation`, `mode :search`, `show_on :create`, shown to a master on All stores, handed and read-only when a store is picked, absent for a store admin (Automation's own) |
+| Store field | `MishkaCommerce.Helpers.StoreField`, `Helpers.FormStore` | the site field of a form: `field :site_id, :relation`, `mode :search`, `show_on :create`, shown to a master on All stores, handed and read-only when a store is picked, absent for a store admin (`automation:lib/mishka_automation/__helpers/site_field.ex`) |
 | Record page | the core's `RecordPage.frame/1`, `not_here/1` | every "One ..." page; its blocks are page parts, so a later area adds a block without touching the page file |
 | Drawer, confirm | the core's `Windows.drawer/1`, `Ask.ask/5` | every form in a drawer; a final action's confirm says "This cannot be taken back." and its toast has no Undo |
 | Async block | the core's `Panel.read/3` | a block that reads by itself, with "Try again" |
@@ -665,15 +662,15 @@ pages that hold no rows and no fields, each with its reason.
 **Rows that are not a table of ours** (plugins of the installer, providers and payouts of mishka_pay,
 the stream of events, bills of the plan) are still gervaz tables: a resource on
 `Ash.DataLayer.Simple` whose read takes its rows from the source, as
-Automation's own does. **A form over settings**
+`automation:lib/mishka_automation/resources/hub_site_rule.ex:13,249` does. **A form over settings**
 is a gervaz form on such a resource too, whose update writes through `Settings.put_as/4`, with the
-fields drawn by a field type, as Automation's own
+fields drawn by a field type, as `automation:lib/mishka_automation_web/field_types/setting_fields.ex:24`
 and its settings pages (`settings/limits.ex`, `settings/channels.ex`) do.
 
 **The adapter.** `MishkaCommerceWeb.UIAdapter`:
 `use MishkaGervaz.Behaviours.UIAdapter, fallback: MishkaCmsCoreWeb.UIAdapters.Admin, pieces: [...]`
 (`gervaz:lib/mishka_gervaz/behaviours/ui_adapter.ex:11-62`; the closest example is
-Automation's own, with its list of what it overrides and why at
+`automation:lib/mishka_automation_web/ui_adapter.ex:66`, with its list of what it overrides and why at
 lines 22-60). It overrides only the pieces the design draws differently (the toggle row, the choice
 card, the money input, the pill cell, the drawer's foot, the tab strip with counts, the filter chips)
 and adds the pieces our templates and field types ask for. It is the only module that writes an
@@ -688,16 +685,16 @@ filter bar, selection and pagination.
 
 | Template | Draws | Closest example to copy | Pages |
 |---|---|---|---|
-| `Templates.Rows` | the design's list: dense rows with a swatch, two-line cells, pills, a row menu, tabs with counts above | Automation's own | Orders (#26), Products table view (#29), Stock (#34), Returns (#46), Customers (#48), Segments (#50), Discounts (#51), Abandoned carts (#40), Payouts (#53), Custom fields (#56), Rules (#57), Developers (#60), Stores (#61), each report's table (#25) |
+| `Templates.Rows` | the design's list: dense rows with a swatch, two-line cells, pills, a row menu, tabs with counts above | `automation:lib/mishka_automation_web/templates/run_rows.ex:5` | Orders (#26), Products table view (#29), Stock (#34), Returns (#46), Customers (#48), Segments (#50), Discounts (#51), Abandoned carts (#40), Payouts (#53), Custom fields (#56), Rules (#57), Developers (#60), Stores (#61), each report's table (#25) |
 | `Templates.MiniRows` | a small table inside a card of a detail page: no filter bar, no page chrome, a "see all" link | `mishka_document/lib/mishka_document_web/templates/document_section.ex` | lines, payments, shipments and documents on One order (#27); variants, stock and latest orders on One product (#30); orders and addresses on One customer (#49); rates and latest parcels on One zone (#43); uses on One discount (#52); products of One collection (#33); deliveries of a webhook (#60); registrations on Tax (#37); languages and currencies (#39); bills (#63); runs of a plugin (#59) |
 | `Templates.Gallery` and its cards `ProductCard`, `CollectionCard`, `ProviderCard`, `PluginCard`, `ZoneCard`, `CarrierCard`, `StoreCard` | a grid of cards; the second view of a table through `switchable_templates` | `mishka_blog/lib/mishka_blog_web/templates/post_card.ex:39`, `collection_card.ex`; `gervaz:lib/mishka_gervaz/table/templates/media_gallery.ex` | Products gallery (#29), Collections (#32), Payments (#35), Extend (#58), Shipping zones and couriers (#42), Stores cards (#61) |
-| `Templates.Lanes` | the same rows grouped in columns by a field, a card moved by an action; "load more" per lane | Automation's own; the `"load_more_group"` event at `gervaz:lib/mishka_gervaz/table/web/events.ex:26` | Fulfilment (#44), with `Templates.Rows` as its list view |
-| `Templates.GroupedList` | rows under group headings, a switch on each row | Automation's own | Emails (#54), built-in rules (#57), the switches of a Settings card where they are rows (#55) |
-| `Templates.Stream` | newest first, load-more, rows slide in, held when "Paused" | Automation's own; `realtime ... also` in `gervaz:lib/mishka_gervaz/table/dsl/realtime.ex:136` | the stream of the Live view (#24), "What happened" on One order, One product and One customer, the stock log (#34) |
+| `Templates.Lanes` | the same rows grouped in columns by a field, a card moved by an action; "load more" per lane | `automation:lib/mishka_automation_web/templates/workflow_lanes.ex:27` and `workflow_board.ex`; the `"load_more_group"` event at `gervaz:lib/mishka_gervaz/table/web/events.ex:26` | Fulfilment (#44), with `Templates.Rows` as its list view |
+| `Templates.GroupedList` | rows under group headings, a switch on each row | `automation:lib/mishka_automation_web/templates/channel_rows.ex` | Emails (#54), built-in rules (#57), the switches of a Settings card where they are rows (#55) |
+| `Templates.Stream` | newest first, load-more, rows slide in, held when "Paused" | `automation:lib/mishka_automation_web/templates/event_log.ex:5`; `realtime ... also` in `gervaz:lib/mishka_gervaz/table/dsl/realtime.ex:136` | the stream of the Live view (#24), "What happened" on One order, One product and One customer, the stock log (#34) |
 | `Templates.EditGrid` | rows whose cells are the adapter's inputs, saved by one action; the bulk edit grid and "edit in the row" | none in a sibling: built on the `Template` behaviour, each cell an adapter piece, each save the resource's update action | the bulk edit grid of Products (#29), shelf numbers and "low from" on Stock (#34), count the shelf mode (#34), the variant prices tab |
 | `Templates.StepCards` | a line of cards in a kept order, moved by buttons (and by drag once gervaz has it) | `workflow_lanes.ex` for the card, `MishkaGervaz.Table.Web.Live.reorder/2` at `gervaz:lib/mishka_gervaz/table/web/live.ex:237` | Order flow (#28), the order of ways to pay (#35), a hand collection's products (#33), the menu order of collections (#32) |
 | `Templates.Tracking` | rows as a vertical line of steps with a dot each | `event_log.ex` | tracking events of One shipment (#45), the steps of One return (#47) |
-| phone cards | not a template of its own: every template above has its narrow drawing, and a stock table uses `responsive mobile_layout :cards` (`gervaz:lib/mishka_gervaz/table/dsl/presentation.ex:56`) | Automation's own for the bar | #64 to #69 |
+| phone cards | not a template of its own: every template above has its narrow drawing, and a stock table uses `responsive mobile_layout :cards` (`gervaz:lib/mishka_gervaz/table/dsl/presentation.ex:56`) | `automation:lib/mishka_automation_web/thumb_bar.ex` for the bar | #64 to #69 |
 
 A cell the stock column types cannot draw is a column type (`MishkaGervaz.Table.Behaviours.ColumnType`,
 `gervaz:lib/mishka_gervaz/table/behaviours/column_type.ex`): `Columns.Money`, `Columns.StatePill`,
@@ -728,17 +725,17 @@ used as `field :x, Module`. Each draws its inputs through adapter pieces.
 | Field type | For | Closest example |
 |---|---|---|
 | `FieldTypes.Money` | an amount in the store's currency, parsed to minor units, with the currency's digits | `gervaz:lib/mishka_gervaz/form/types/field/` number types |
-| `FieldTypes.VariantMatrix` | options and their values to the grid of variants with SKU, price, stock (#31) | Automation's own |
+| `FieldTypes.VariantMatrix` | options and their values to the grid of variants with SKU, price, stock (#31) | `automation:lib/mishka_automation_web/field_types/limit_rows.ex:21` |
 | `FieldTypes.RuleRows` | a key list of field, op, value: collection rules, segment conditions, a rule's "if" and "then", a discount's limits | gervaz `:key_list` (`gervaz:lib/mishka_gervaz/form/types/field/key_list.ex`), `limit_rows.ex:21` |
-| `FieldTypes.RateSettings`, `FieldTypes.KindFields` | the fields of a `conditional_field` that follow a kind (a rate's kind, a discount's kind, a product kind's section, a custom field's kind) | Automation's own |
+| `FieldTypes.RateSettings`, `FieldTypes.KindFields` | the fields of a `conditional_field` that follow a kind (a rate's kind, a discount's kind, a product kind's section, a custom field's kind) | `automation:lib/mishka_automation_web/field_types/setting_fields.ex:24` |
 | `FieldTypes.StructFields` | a whole settings form made from a plugin's guarded_struct (#59) or a provider's credential fields (#36): one input per field, kind and limits read from the struct | `setting_fields.ex:24` |
-| `FieldTypes.ChoiceCards` | choice cards with a picture and a line of help, where gervaz's `:choice_cards` lacks what the design shows | Automation's own |
+| `FieldTypes.ChoiceCards` | choice cards with a picture and a line of help, where gervaz's `:choice_cards` lacks what the design shows | `automation:lib/mishka_automation_web/field_types/template_cards.ex:20` |
 | `FieldTypes.Countries` | countries and regions of a zone, with "the rest of the world" | gervaz `:relation` in `:search_multi` mode |
 | `FieldTypes.Lines` | the lines of an order being made or changed: variant search, quantity, the difference shown | gervaz `:nested` (`gervaz:lib/mishka_gervaz/form/types/field/nested.ex`) |
 | `FieldTypes.Photos` | product photos in order, over the core adapter's `media:` extra | `core:lib/mishka_cms_core_web/ui_adapters/admin.ex` |
 | `FieldTypes.CustomFields` | the store's custom fields of a record (#56), in the product, order and customer forms | `setting_fields.ex:24` |
 | `FieldTypes.Review` | the wizard's last step: what will be saved (gervaz keeps `summary true` but draws nothing yet) | `gervaz:lib/mishka_gervaz/form/entities/step.ex` |
-| `Helpers.StoreField` | the store of a form, for a master | Automation's own |
+| `Helpers.StoreField` | the store of a form, for a master | `automation:lib/mishka_automation/__helpers/site_field.ex` |
 
 **What is neither a table nor a form** and so is a function component of
 `MishkaCommerceWeb.Components`: a chart, a stat tile, the steps strip of an order, the map of the
@@ -909,7 +906,7 @@ Commerce writes no provider code. Everything goes through `MishkaPay` functions 
   `Settings.put_as/4`. A setting has its default, its limits and its help text in one place.
 - The Settings page (#55) is our page, made of sections that are page parts
   (`PageParts.all("commerce.settings", :section, ctx)`), the way Automation's is
-  (Automation's own). Each area registers its own
+  (`automation:lib/mishka_automation_web/settings/index.ex:113`). Each area registers its own
   section, and `commerce:settings:sections` is that same place for a plugin.
 - A plugin's settings (#59) are a guarded_struct of the plugin; the form is made from it, and the
   values are settings `commerce.plugin.<key>.<name>`.

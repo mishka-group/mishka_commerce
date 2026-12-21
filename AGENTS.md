@@ -176,7 +176,8 @@ Before writing a new piece, find the same shape already built and follow it (pat
 10. **Private stays private**: Mishka Commerce will be open source. A sibling extension in
     `__extensions/` that is not public on GitHub (check with `gh repo view`) is private: take its
     patterns, never its names, code, text, data or details, into this repo, its issues or commits.
-    Mishka Automation is private too: name it only as the optional dependency the plan names (#22).
+    Mishka Automation is the exception (owner, 2026-12-21): it will be public, so its names, files and
+    patterns may be cited here and stay cited. In code it is still only an optional dependency (#22).
 11. **No secrets** in files, issues, commits or chat. A store's provider keys are sealed
     in its settings and handed to mishka_pay (#6).
 12. **Generate with Igniter, never by hand or with plain mix**: every project, dependency, resource,
@@ -186,7 +187,9 @@ Before writing a new piece, find the same shape already built and follow it (pat
     - a dependency: `mix igniter.install <package>` (it runs the package's own installer);
     - Ash: `mix ash.gen.domain` and `mix ash.gen.resource` (Igniter tasks), then
       `mix ash.codegen <name>` for migrations and snapshots;
-    - a new mix task of our own: `mix igniter.gen.task`.
+    - a new mix task of our own: `mix igniter.gen.task`. **Every mix command we ship is an
+      `Igniter.Mix.Task`** (owner, 2026-12-21), never a bare `Mix.Task`; only a check that writes no file,
+      such as a Credo or CI task, may be one, and it says why.
     Edit what the task wrote; never write a migration or a snapshot yourself. Run with `--dry-run`
     first when the change is large.
     **Before writing any Igniter code** (our own task, an installer, a generator), read how
@@ -212,7 +215,8 @@ Before writing a new piece, find the same shape already built and follow it (pat
     change; CI then runs them with `--check`. Pin the extension list once in `mix.exs` as aliases, as
     `guarded_struct/mix.exs` does.
 
-16. **Every macro is a Spark DSL, an Ash extension when it can be**: a DSL, a `use` that writes code
+16. **Every macro is a Spark DSL, an Ash extension when it can be** (owner, 2026-12-21: in every place that
+    needs one): a DSL, a `use` that writes code
     or any `defmacro` that declares something is built with Spark (`Spark.Dsl`,
     `Spark.Dsl.Extension`: sections, entities, transformers, verifiers, an `Info` module), never
     hand-written macros. When it configures a resource or a domain, make it an Ash extension

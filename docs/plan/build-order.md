@@ -117,7 +117,8 @@ they only fold what each area gives:
   IoButton and the IoForm shell, AskButton, LiveSwitch, StorePick); `thumb_bar.ex`;
   `store/saved_view.ex`; `__helpers/store_field.ex`, `form_store.ex`;
   `test/mishka_commerce_web/no_hand_markup_test.exs` and the routes check beside it.
-- **Reads first:** Automation's UI adapter, templates and field types; `mishka_blog/lib/mishka_blog_web/templates/`; `mishka_document/lib/mishka_document_web/templates/`;
+- **Reads first:** `mishka_automation/lib/mishka_automation_web/ui_adapter.ex`, its `templates/` and
+  `field_types/`; `mishka_blog/lib/mishka_blog_web/templates/`; `mishka_document/lib/mishka_document_web/templates/`;
   the core's `MishkaCmsCoreWeb.TableTemplate` and `Templates.CardChrome`; gervaz's
   `table/behaviours/template.ex`, `form/behaviours/template.ex`, `form/behaviours/field_type.ex`,
   `form/templates/standard.ex`.
