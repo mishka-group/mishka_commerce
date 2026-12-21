@@ -18,7 +18,8 @@ names or "findings". Push only when the owner says so.
 
 ## Pull request
 
-One open PR per repo; each task is a commit in it. Title in commit style. Body:
+This repo takes commits on `master` and no PR (AGENTS.md, "Where a change goes"). Every other repo has one open
+PR; each task is a commit in it. Title in commit style. Body:
 
 1. `## 👀 At a glance`: a Mermaid diagram (before and after, or the flow) with emojis.
 2. One row per problem: Before / Now / Test it (the fastest check and the expected result).

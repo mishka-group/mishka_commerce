@@ -38,8 +38,9 @@ the design in `develop/`, the code in `lib/`.
 
 ## Where a change goes
 
-Commerce is built across several repos. Put each fix in the repo that owns the behaviour, as a
-commit in that repo's one open PR:
+Commerce is built across several repos. Put each fix in the repo that owns the behaviour. Work in this
+repo is committed and pushed to `master` (owner, 2026-12-21); a fix in any other repo goes on that repo's
+one branch, pushed, with one open PR the owner merges:
 
 | The fix is in | Repo |
 |---|---|
@@ -52,7 +53,7 @@ commit in that repo's one open PR:
 | a gervaz form, table or field that cannot do the job | `mishka_gervaz` (#19; a fix there, never a copy here) |
 | host wiring, JS bundling, dev config | `mishka_cms` |
 
-A new fix goes on the repo's open PR, or on one new local branch when none is open. When a fix needs
+A new fix in another repo goes on its open PR, or on one new branch, pushed with its PR, when none is open. When a fix needs
 another package's new release, that package is released first. An issue in a public repo names
 nothing private.
 
@@ -78,8 +79,9 @@ agents read them only. Each agent works in its own clone or worktree (`<repo>_eN
 port, its own database (`DB_NAME`), its own `MIX_TEST_PARTITION`, and its own browser tab, opened
 at `http://127.0.0.1:<port>`. Links given to the owner say `http://localhost:<port>`.
 
-A task is done when every clone it used is committed and pushed to the PR branch (`git status`
-clean, not ahead of origin), then the clone is removed.
+A task is done when everything it made is committed and pushed: here on `master`, in another repo on its
+PR branch. A worktree is removed only after its commits are proven to be there
+(`git branch --contains <commit>`, `git status` clean, no stash), so no code is lost.
 
 **A browser check on the host.** The host compiles the checkout its `__extensions/` holds, so a pushed
 piece shows only after that checkout is pulled (`git pull --ff-only`) and the server restarted. A 500
@@ -87,10 +89,9 @@ with `PendingCodegen` after the restart means a resource changed (yours or anoth
 `mix ash.codegen <what_changed>` and `mix ash.migrate` in `mishka_cms` (its migrations are
 gitignored), then reload.
 
-**One branch per repo before a merge.** Before a PR is merged, check every repo the work touched:
-every worktree, temporary branch and agent clone. Each commit is in the PR branch, or belongs to a PR
-already merged; local config lines of a clone are the only thing left out. Nothing of the task lives
-on a side branch when its PR merges.
+**One branch per repo.** Before a stage ends, check every repo the work touched: every worktree,
+temporary branch and agent clone. Each commit is on `master` here, or on the other repo's one PR branch;
+local config lines of a clone are the only thing left out.
 
 ## Dependencies' usage rules
 
@@ -399,8 +400,9 @@ The exact shapes are in `docs/contracts.md`.
 - Every issue and PR gets the existing labels and its version's milestone, and a blocking issue is
   set as a GitHub dependency too (`docs/contracts.md`, "Labels, milestones and what blocks what").
 
-- One open PR per repo; a new task is a commit in it. Commits are
-  `type(scope): what the code now does`, staged by path. Push only on the owner's word.
+- Here, a task is commits on `master`, pushed once `mix ci` passes (owner, 2026-12-21). In any other
+  repo it is commits on the repo's one open PR. Commits are `type(scope): what the code now does`,
+  staged by path; never amend, force-push or rebase what is pushed.
 - A PR body is short, for the tester: `## 👀 At a glance` (a Mermaid diagram with emojis), one row
   per problem (**Before**, **Now**, **Test it**), the change shown small where it helps, one checks
   line, and `Fixes #N` (or `Part of #N`).
@@ -426,7 +428,7 @@ Commits, the check results, the guesses (rows in `FRICTION.md`), what is left, a
 `docs/handoffs/YYYY-MM-DD-<task-slug>.md` written with the `writing-for-agents` skill. There is no
 root handoff file: the newest file in `docs/handoffs/` is the handoff.
 
-Before the handoff: CI green on the last pushed commit, the branch not behind `master`, and every
+Before the handoff: CI green on the last pushed commit, nothing unpushed, and every
 clone clean and pushed.
 
 ## Agent skills
