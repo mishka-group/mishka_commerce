@@ -18,9 +18,8 @@ defmodule MishkaCommerce.Events do
       does something, and its answer is read;
     * a **notice** (`notices/0`): told with `MishkaCommerce.PluginRun.tell/3` after it happened.
 
-  Mishka Automation finds a notice in the compiled code that tells it
-  (`MishkaInstaller.Event.Discovery` follows a name function through `tell/3`), so telling a notice
-  is all it takes for it to start a workflow.
+  `MishkaCommerce.Hooks.Notices` gives the notices to the installer's list of events, which Mishka
+  Automation offers as what a workflow starts on, so a new one needs nothing more.
 
   A new name is one line in the block of its own area below.
   """
@@ -158,49 +157,52 @@ defmodule MishkaCommerce.Events do
     "commerce:fulfilment:carriers" => "commerce:shipping:carriers"
   }
 
-  @questions [
+  # {name, the keys of the payload a plugin may change}. With none it lets the thing go on or refuses.
+  @changes [
     # Catalogue
-    "commerce:product:before_publish",
-    "commerce:product:before_delete",
-    "commerce:product:before_show",
+    {"commerce:product:before_publish", []},
+    {"commerce:product:before_delete", []},
+    {"commerce:product:before_show", []},
     # Stock
-    "commerce:stock:before_move",
+    {"commerce:stock:before_move", []},
     # Carts and checkout
-    "commerce:cart:before_add",
-    "commerce:checkout:before_start",
+    {"commerce:cart:before_add", [:unit_price_minor]},
+    {"commerce:checkout:before_start", []},
     # Orders
-    "commerce:order:before_place",
-    "commerce:order:before_step",
-    "commerce:order:before_change",
-    "commerce:order:before_refund",
+    {"commerce:order:before_place", []},
+    {"commerce:order:before_step", []},
+    {"commerce:order:before_change", []},
+    {"commerce:order:before_refund", []},
     # Pay
-    "commerce:refund:before_send",
-    "commerce:tax:before_calculate",
+    {"commerce:refund:before_send", []},
+    {"commerce:tax:before_calculate", [:lines]},
     # Returns
-    "commerce:return:before_accept",
+    {"commerce:return:before_accept", []},
     # Delivery
-    "commerce:shipment:before_label",
+    {"commerce:shipment:before_label", []},
     # Offers
-    "commerce:discount:before_apply",
+    {"commerce:discount:before_apply", [:amount_minor]},
     # Buyers
-    "commerce:customer:before_merge",
+    {"commerce:customer:before_merge", []},
     # Storefront
-    "commerce:search:before_query",
+    {"commerce:search:before_query", [:query]},
     # Mail
-    "commerce:email:before_send",
+    {"commerce:email:before_send", [:subject, :body]},
     # Custom
-    "commerce:fields:before_save",
+    {"commerce:fields:before_save", []},
     # Io
-    "commerce:io:before_import",
-    "commerce:io:before_export",
+    {"commerce:io:before_import", [:rows]},
+    {"commerce:io:before_export", [:rows]},
     # Extend
-    "commerce:extend:before_switch_off",
+    {"commerce:extend:before_switch_off", []},
     # Store
-    "commerce:store:before_create",
-    "commerce:store:before_pause",
-    "commerce:store:before_close",
-    "commerce:plan:before_change"
+    {"commerce:store:before_create", []},
+    {"commerce:store:before_pause", []},
+    {"commerce:store:before_close", []},
+    {"commerce:plan:before_change", []}
   ]
+
+  @questions Enum.map(@changes, &elem(&1, 0))
 
   @notices [
     # Catalogue
@@ -274,6 +276,18 @@ defmodule MishkaCommerce.Events do
   @doc "The questions asked before Commerce does something."
   @spec questions() :: [String.t()]
   def questions, do: @questions
+
+  @doc """
+  The keys of a question's payload a plugin may change. `MishkaCommerce.PluginRun.ask/4` leaves the rest
+  as the caller gave them.
+
+      MishkaCommerce.Events.changes("commerce:cart:before_add")
+      #=> [:unit_price_minor]
+  """
+  @spec changes(String.t()) :: [atom()]
+  for {name, keys} <- @changes do
+    def changes(unquote(name)), do: unquote(keys)
+  end
 
   @doc "The notices told after something happened."
   @spec notices() :: [String.t()]

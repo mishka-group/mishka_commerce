@@ -23,10 +23,11 @@ defmodule MishkaCommerce.Plugin.Question do
         end
       end
 
-  `{:ok, payload}` lets it go on, with the payload changed or not; the next plugin gets what this one
-  answered. `{:refuse, sentence}` stops it, and the sentence, already translated, is what the person
-  reads. A plugin that raises, exits, answers anything else or takes too long refuses too: a question
-  fails closed. So it must be fast and write nothing.
+  `{:ok, payload}` lets it go on. Of the payload only what the question says may change is read
+  (`MishkaCommerce.Events.changes/1`), and the next plugin is given it. `{:refuse, sentence}` stops it,
+  and the sentence, already translated, is what the person reads. A plugin that raises, exits, answers
+  anything else or takes too long refuses too: a question fails closed. So it must be fast and write
+  nothing.
   """
 
   use GuardedStruct, fragments: [MishkaCommerce.Plugin.Base]
@@ -52,7 +53,14 @@ defmodule MishkaCommerce.Plugin.Question do
       unquote(opts |> Keyword.fetch!(:on) |> Plugin.hook(opts))
 
       @impl MishkaInstaller.Event.Hook
-      def call(payload, meta), do: MishkaCommerce.PluginRun.answer(__MODULE__, payload, meta)
+      def call(payload), do: unquote(__MODULE__).reply(ask(payload, payload.site_id), payload)
     end
   end
+
+  # What `ask` answered, as a hook answers. `MishkaCommerce.PluginRun` judges it.
+  @doc false
+  @spec reply(term(), map()) :: {:reply, term()} | {:reply, :halt, map()} | :wrong_reply
+  def reply({:ok, answered}, _payload), do: {:reply, answered}
+  def reply({:refuse, why}, payload), do: {:reply, :halt, Map.put(payload, :refuse, why)}
+  def reply(_other, _payload), do: :wrong_reply
 end

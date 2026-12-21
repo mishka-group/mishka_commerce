@@ -5,11 +5,11 @@
 defmodule MishkaCommerce.Test.Hooks.Asked do
   @moduledoc """
   A question's plugin that does what the payload's `:do` says, so one module shows each way a plugin
-  answers.
+  answers. When it fails it takes the payload with it, as a careless plugin does.
   """
 
   use MishkaCommerce.Plugin.Question,
-    on: MishkaCommerce.Events.order_before_place(),
+    on: MishkaCommerce.Events.cart_before_add(),
     key: "test.asked",
     label: "The asked plugin",
     summary: "Answers as the payload says.",
@@ -17,39 +17,64 @@ defmodule MishkaCommerce.Test.Hooks.Asked do
 
   @impl true
   def ask(%{do: :refuse}, _site_id), do: {:refuse, "We do not sell this today."}
-  def ask(%{do: :raise}, _site_id), do: raise("a bug in a plugin")
-  def ask(%{do: :exit}, _site_id), do: exit(:a_dead_service)
-  def ask(%{do: :wrong}, _site_id), do: :yes
-  def ask(%{do: :empty_refusal}, _site_id), do: {:refuse, ""}
+  def ask(%{do: {:answer, answer}}, _site_id), do: answer
+  def ask(%{do: {:put, key, value}} = payload, _site_id), do: {:ok, Map.put(payload, key, value)}
+  def ask(%{do: :speak}, _site_id), do: {:refuse, Gettext.get_locale(MishkaCmsCore.Gettext)}
+
+  def ask(%{do: :discount} = payload, _site_id),
+    do: {:ok, %{payload | unit_price_minor: payload.unit_price_minor - 100}}
+
+  def ask(%{do: :rewrite} = payload, _site_id),
+    do: {:ok, %{payload | cart: nil, quantity: -1, site_id: "another"}}
+
+  def ask(%{do: :drop}, _site_id), do: {:ok, %{}}
+
+  def ask(%{do: {:meet, test}} = payload, _site_id) do
+    send(test, {:met, self()})
+    receive(do: (:go_on -> {:ok, payload}))
+  end
+
+  def ask(%{do: :raise} = payload, _site_id), do: raise("a bug with #{inspect(payload)}")
+  def ask(%{do: :throw} = payload, _site_id), do: throw(payload)
+  def ask(%{do: :exit} = payload, _site_id), do: exit({:noproc, {GenServer, :call, [payload]}})
+  def ask(%{do: :die}, _site_id), do: Process.exit(self(), :kill)
+  def ask(%{do: :no_clause} = payload, _site_id), do: only_a_text(payload)
+  def ask(%{do: :key_error} = payload, _site_id), do: Map.fetch!(payload, :no_such_key)
+  def ask(%{do: :wrong} = payload, _site_id), do: {:error, payload}
   def ask(%{do: :hang}, _site_id), do: receive(do: (:never -> :ok))
+  def ask(payload, _site_id), do: {:ok, payload}
 
-  def ask(%{do: :speak}, _site_id),
-    do: {:refuse, Gettext.get_locale(MishkaCmsCore.Gettext)}
-
-  def ask(payload, site_id), do: {:ok, Map.put(payload, :seen_by, site_id)}
+  defp only_a_text(text), do: String.upcase(text)
 end
 
 defmodule MishkaCommerce.Test.Hooks.AskedNext do
-  @moduledoc "A second plugin of the same question, which says what the first one gave it."
+  @moduledoc "A second plugin of the same question, which doubles the price it was given."
 
   use MishkaCommerce.Plugin.Question,
-    on: MishkaCommerce.Events.order_before_place(),
+    on: MishkaCommerce.Events.cart_before_add(),
     key: "test.asked_next",
     label: "The next plugin",
-    summary: "Adds what it was given.",
+    summary: "Doubles the price.",
     priority: 20
 
   @impl true
-  def ask(payload, _site_id), do: {:ok, Map.put(payload, :next_saw, payload[:seen_by])}
+  def ask(%{unit_price_minor: price} = payload, _site_id),
+    do: {:ok, %{payload | unit_price_minor: price * 2}}
+
+  def ask(payload, _site_id), do: {:ok, payload}
 end
 
-defmodule MishkaCommerce.Test.Hooks.PlainRefusal do
+defmodule MishkaCommerce.Test.Hooks.Plain do
   @moduledoc "Another package's plain hook on a question, with no contract of Commerce."
 
-  use MishkaInstaller.Event.Hook, event: "commerce:order:before_place"
+  use MishkaInstaller.Event.Hook, event: "commerce:cart:before_add", initial: %{priority: 5}
 
   @impl true
-  def call(%{do: :plain} = payload), do: {:reply, Map.put(payload, :refuse, "Refused plainly.")}
+  def call(%{plain: :refuse} = payload),
+    do: {:reply, Map.put(payload, :refuse, "Refused plainly.")}
+
+  def call(%{plain: :halt} = payload), do: {:reply, :halt, payload}
+  def call(%{plain: :raise} = payload), do: raise("a bug with #{inspect(payload)}")
   def call(payload), do: {:reply, payload}
 end
 
@@ -78,8 +103,11 @@ defmodule MishkaCommerce.Test.Hooks.HeardBadly do
     priority: 10
 
   @impl true
-  def heard(%{fail: :raise}, _site_id), do: raise("a bug in a plugin")
-  def heard(%{fail: :exit}, _site_id), do: exit(:a_dead_service)
+  def heard(%{fail: :raise} = payload, _site_id), do: raise("a bug with #{inspect(payload)}")
+
+  def heard(%{fail: :exit} = payload, _site_id),
+    do: exit({:noproc, {GenServer, :call, [payload]}})
+
   def heard(_payload, _site_id), do: :ok
 end
 
@@ -153,13 +181,4 @@ defmodule MishkaCommerce.Test.Hooks.FreeRate do
 
   @impl true
   def quote(_cart), do: {:ok, 0}
-end
-
-defmodule MishkaCommerce.Test.Tells do
-  @moduledoc "Code that tells a notice as Commerce does, for the discovery of events to find."
-
-  alias MishkaCommerce.{Events, PluginRun}
-
-  @doc false
-  def paid(order, site_id), do: PluginRun.tell(Events.order_paid(), %{order: order}, site_id)
 end

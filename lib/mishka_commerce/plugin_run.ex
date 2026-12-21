@@ -5,14 +5,24 @@
 defmodule MishkaCommerce.PluginRun do
   @moduledoc """
   The one way a `commerce:*` event runs (ADR 0001): `ask/4` before Commerce does something, `tell/3`
-  after it did.
+  after it did. Both walk the plugins started on the event, in the installer's order, without the ones
+  the store switched off (ADR 0009). Which those are is settled once, as the event starts: a switch
+  turned meanwhile counts from the next one.
 
   ## A question fails closed
 
-  `ask/4` answers `{:ok, payload}` or `{:refuse, sentence}`. A plugin refuses with a sentence
-  (`MishkaCommerce.Plugin.Question`); a plugin that raises, exits, answers something else, takes too
-  long or is started but not loaded refuses as well, with a sentence that names it. A question no
-  plugin of the store answers costs no process and no query.
+  `ask/4` answers `{:ok, payload}` or `{:refuse, sentence}`. A question no plugin of the store answers
+  costs no process and no query. Otherwise each plugin is asked in turn, and:
+
+    * **the first refusal is the answer.** No later plugin is asked, so none can undo it;
+    * **a refusal in any form refuses**: `{:refuse, sentence}`, or `:refuse` or `"refuse"` in the payload
+      whatever its value. One without a sentence to show gets ours;
+    * a plugin that raises, throws, exits, takes too long, is started but not loaded, stops the others
+      with no refusal, or answers anything but a plain map refuses as well, with a sentence that names
+      it;
+    * **only what the question says may change is taken from an answer**
+      (`MishkaCommerce.Events.changes/1`). Every other key stays as the caller gave it, left out or
+      changed. What is taken is still another package's input: check it as you check a form's.
 
   The plugins run in a process of their own under the limit (`limit:`, 2 seconds). That process has
   its own database connection, so **ask before you open the transaction**: it does not see what is
@@ -20,41 +30,49 @@ defmodule MishkaCommerce.PluginRun do
 
   ## A notice never fails its caller
 
-  `tell/3` answers `:ok` at once and runs the plugins, then Commerce's own listeners
+  `tell/3` answers `:ok` at once and hands the payload to each plugin, then to Commerce's own listeners
   (`c:MishkaCommerce.Area.listeners/0`), in a supervised process. **Tell after commit.** One that
-  fails is logged and counted, and the others still hear it. A name that is not in
-  `MishkaCommerce.Events` is a mistake in the code and raises in both.
+  fails is logged and counted, and the others still hear it, whatever it answers.
+
+  An event that is not in `MishkaCommerce.Events` is a mistake in the code and raises in both.
 
   ## Another package's hook
 
   A plain mishka_installer hook on a `commerce:*` event runs too, for every store: it has no key and
-  so no switch. In a question it refuses by putting a sentence under `:refuse` in the payload.
+  so no switch. In a question it refuses by putting `:refuse` in the payload.
+
+  ## What is written down
+
+  Nothing of the payload: a failure is logged by `MishkaCommerce.Failure`, and telemetry has the names
+  below. A plugin's own logs, and those of a process it starts, are its own.
 
   ## Telemetry
 
-    * `[:mishka_cms, :commerce_plugin, :run, :start | :stop | :exception]`, a span for each plugin of
-      Commerce's contracts that ran: `%{event:, plugin:, module:, site_id:, outcome:}`, the outcome
-      (on `:stop`) `:ok` or `:refused`;
+    * `[:mishka_cms, :commerce_plugin, :run, :start | :stop]`, a span for each plugin that ran:
+      `%{event:, plugin:, module:, site_id:}`, the plugin's key (nil for a plain hook), and on `:stop`
+      an `outcome:` too, `:ok`, `:refused`, `:raised`, `:exited` or `:wrong_reply`, with `failure:`, the
+      text for a page that shows how the plugin does (nil when it did well). A plugin stopped by the
+      limit has no `:stop`;
     * `[:mishka_cms, :commerce_plugin, :refused]`, once for each question refused: `%{event:, site_id:,
-      plugin:, reason:}`, the reason `:refused`, `:raised`, `:exited`, `:timeout`, `:wrong_reply` or
-      `:cannot_run`;
+      plugin:, reason:}`, the reason an outcome above, `:timeout` or `:cannot_run`;
     * `[:mishka_cms, :commerce_plugin, :told]`, once a notice was handed to everybody: `%{event:,
-      site_id:, outcome:}`, the outcome `:ok`, `:raised` or `:cannot_run`.
+      site_id:, outcome:}`, the outcome `:ok` or `:cannot_run`.
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
   require Logger
 
-  alias MishkaCommerce.{Areas, Events, Plugins}
+  alias MishkaCommerce.{Areas, Events, Failure, Plugins}
   alias MishkaGervaz.Messages
-  alias MishkaInstaller.Event.{Hook, ModuleStateCompiler}
+  alias MishkaInstaller.Event.ModuleStateCompiler
 
   @supervisor MishkaCommerce.TaskSupervisor
   @run [:mishka_cms, :commerce_plugin, :run]
   @refused [:mishka_cms, :commerce_plugin, :refused]
   @told [:mishka_cms, :commerce_plugin, :told]
   @limit 2_000
+  @refusals [:refuse, "refuse"]
 
   @questions Events.questions()
   @notices Events.notices()
@@ -73,51 +91,62 @@ defmodule MishkaCommerce.PluginRun do
       end
   """
   @spec ask(String.t(), map(), String.t(), keyword()) :: {:ok, map()} | {:refuse, String.t()}
-  def ask(event, payload, site_id, opts \\ [])
+  def ask(event, payload, site_id, opts \\ []) do
+    asked = payload!(event, @questions, payload, site_id)
 
-  def ask(event, payload, site_id, opts)
-      when event in @questions and is_map(payload) and is_binary(site_id) do
-    asked = Map.put(payload, :site_id, site_id)
+    case plugins(event, site_id) do
+      {:ok, []} ->
+        {:ok, asked}
 
-    case answered?(event, site_id) do
-      true ->
-        event
-        |> limited(asked, site_id, Keyword.get(opts, :limit, @limit))
+      {:ok, plugins} ->
+        plugins
+        |> limited(event, asked, Keyword.get(opts, :limit, @limit))
         |> decide(event, site_id)
 
+      :cannot_run ->
+        refuse({:cannot_run, nil, nil}, event, site_id)
+    end
+  end
+
+  # The message never holds what was given: whoever catches it may log it.
+  defp payload!(event, events, payload, site_id) do
+    given? = is_map(payload) and not is_struct(payload) and is_binary(site_id)
+
+    case event in events and given? and not refuses?(payload) do
+      true ->
+        Map.put(payload, :site_id, site_id)
+
       false ->
-        {:ok, asked}
+        raise ArgumentError,
+              "MishkaCommerce.PluginRun takes an event of MishkaCommerce.Events, a map with no refusal " <>
+                "in it and a store's id"
     end
   end
 
-  # A chain with a started plugin that is not loaded is asked whatever the store switched off: it
-  # cannot say which plugin it is missing.
-  defp answered?(event, site_id) do
+  defp plugins(event, site_id) do
     case ModuleStateCompiler.event_module(event) do
-      nil ->
-        false
-
-      compiled ->
-        compiled.mode() != :ok or Enum.any?(Plugins.running(event), &Plugins.on?(&1, site_id))
+      nil -> {:ok, []}
+      compiled -> plugins(compiled.mode(), event, site_id)
     end
   end
 
-  defp limited(event, payload, site_id, limit) do
+  defp plugins(:ok, event, site_id),
+    do: {:ok, event |> Plugins.running() |> Enum.filter(&Plugins.on?(&1, site_id))}
+
+  # A started plugin is not loaded. Which one is not known, so no switch of the store's is asked.
+  defp plugins(_error, _event, _site_id), do: :cannot_run
+
+  defp limited(plugins, event, payload, limit) do
     ref = make_ref()
-    meta = %{site_id: site_id, event: event, asker: {self(), ref}}
-
-    run =
-      Messages.in_caller_locale(fn ->
-        Hook.call(event, payload, cannot_run: :cannot_run, raised: :raised, meta: meta)
-      end)
-
-    task = Task.Supervisor.async_nolink(@supervisor, run)
+    asker = {self(), ref}
+    walk = Messages.in_caller_locale(fn -> walk(plugins, event, payload, asker) end)
+    task = Task.Supervisor.async_nolink(@supervisor, walk)
 
     answer = Task.yield(task, limit) || Task.shutdown(task, :brutal_kill)
     {answer, last_at(ref, nil)}
   end
 
-  # The plugin that was running last: the one to name when the answer is not its own.
+  # The plugin that was asked last: the one to name when the walk did not come to its end.
   defp last_at(ref, module) do
     receive do
       {^ref, :at, next} -> last_at(ref, next)
@@ -126,35 +155,119 @@ defmodule MishkaCommerce.PluginRun do
     end
   end
 
-  defp decide({{:ok, %{refuse: sentence}}, at}, event, site_id)
-       when is_binary(sentence) and sentence != "",
-       do: refuse(:refused, sentence, at, event, site_id)
+  defp walk(plugins, event, payload, {asker, ref}) do
+    changes = Events.changes(event)
 
-  defp decide({{:ok, payload}, _at}, _event, _site_id) when is_map(payload), do: {:ok, payload}
+    Enum.reduce_while(plugins, {:ok, payload}, fn plugin, {:ok, given} ->
+      send(asker, {ref, :at, plugin})
 
-  defp decide({answer, at}, event, site_id) do
-    reason = reason(answer)
-    refuse(reason, sentence(reason, name(at)), at, event, site_id)
+      case run(plugin, event, given, &judge/1) do
+        {:ok, answered} -> {:cont, {:ok, Map.merge(given, Map.take(answered, changes))}}
+        {outcome, sentence} -> {:halt, {outcome, sentence, plugin}}
+      end
+    end)
   end
 
-  defp reason({:ok, reason}) when reason in [:raised, :cannot_run], do: reason
-  defp reason({:ok, _other}), do: :wrong_reply
-  defp reason({:exit, _reason}), do: :exited
-  defp reason(nil), do: :timeout
+  # What a plugin of a question answered, as the installer's hooks answer.
+  defp judge({:reply, answered}) when is_map(answered) and not is_struct(answered),
+    do: judged(answered, {:ok, answered})
 
-  defp refuse(reason, sentence, at, event, site_id) do
+  # Stopping the others is only for a refusal: they might have refused.
+  defp judge({:reply, :halt, answered}) when is_map(answered) and not is_struct(answered),
+    do: judged(answered, {:wrong_reply, nil})
+
+  defp judge(_other), do: {:wrong_reply, nil}
+
+  defp judged(answered, otherwise) do
+    case refuses?(answered) do
+      true -> refusal(answered)
+      false -> otherwise
+    end
+  end
+
+  defp refuses?(payload), do: Enum.any?(@refusals, &is_map_key(payload, &1))
+
+  defp refusal(answered) do
+    case Enum.find(Map.values(Map.take(answered, @refusals)), &sentence?/1) do
+      nil -> {:wrong_reply, nil}
+      sentence -> {:refused, sentence}
+    end
+  end
+
+  defp sentence?(value),
+    do: is_binary(value) and String.valid?(value) and String.trim(value) != ""
+
+  # A plugin's code, whatever it does: the outcome with what `read` made of its answer.
+  defp run(plugin, event, %{site_id: site_id} = payload, read) do
+    names = %{event: event, plugin: key(plugin), module: plugin, site_id: site_id}
+
+    :telemetry.span(@run, names, fn ->
+      {{outcome, _value} = answer, failure} =
+        caught("The plugin #{inspect(plugin)}", event, fn ->
+          plugin |> call(payload, %{site_id: site_id, event: event}) |> read.()
+        end)
+
+      {answer, Map.merge(names, %{outcome: outcome, failure: failure})}
+    end)
+  end
+
+  defp key(plugin) do
+    case Plugins.contract?(plugin) do
+      true -> Plugins.plugin_key(plugin)
+      false -> nil
+    end
+  end
+
+  defp call(plugin, payload, meta) do
+    case Code.ensure_loaded?(plugin) and function_exported?(plugin, :call, 2) do
+      true -> plugin.call(payload, meta)
+      false -> plugin.call(payload)
+    end
+  end
+
+  defp caught(what, event, fun) do
+    case fun.() do
+      {:wrong_reply, _value} = answer ->
+        Logger.error("[MishkaCommerce] #{what} gave a wrong answer to #{event}")
+        {answer, "wrong answer"}
+
+      answer ->
+        {answer, nil}
+    end
+  catch
+    kind, reason ->
+      Failure.log("#{what} on #{event}", kind, reason, __STACKTRACE__)
+      {{outcome(kind), nil}, Failure.text(kind, reason)}
+  end
+
+  defp outcome(:exit), do: :exited
+  defp outcome(_raised), do: :raised
+
+  defp decide({{:ok, {:ok, payload}}, _at}, _event, _site_id), do: {:ok, payload}
+  defp decide({{:ok, refused}, _at}, event, site_id), do: refuse(refused, event, site_id)
+
+  defp decide({{:exit, _reason}, at}, event, site_id),
+    do: refuse({:exited, nil, at}, event, site_id)
+
+  defp decide({nil, at}, event, site_id), do: refuse({:timeout, nil, at}, event, site_id)
+
+  defp refuse({reason, sentence, plugin}, event, site_id) do
     :telemetry.execute(@refused, %{count: 1}, %{
       event: event,
       site_id: site_id,
-      plugin: at && Plugins.plugin_key(at),
+      plugin: key(plugin),
       reason: reason
     })
 
-    {:refuse, sentence}
+    {:refuse, sentence || sentence(reason, name(plugin))}
   end
 
-  defp name(nil), do: gettext("A plugin of this store")
-  defp name(module), do: module.info().label
+  defp name(plugin) do
+    case Plugins.contract?(plugin) do
+      true -> plugin.info().label
+      false -> gettext("A plugin of this store")
+    end
+  end
 
   defp sentence(:timeout, plugin),
     do:
@@ -162,6 +275,9 @@ defmodule MishkaCommerce.PluginRun do
 
   defp sentence(:cannot_run, plugin),
     do: gettext("{$plugin} is on but could not be started, so nothing was done.", plugin: plugin)
+
+  defp sentence(:wrong_reply, plugin),
+    do: gettext("{$plugin} stopped this and did not say why.", plugin: plugin)
 
   defp sentence(_failed, plugin),
     do: gettext("{$plugin} stopped with an error, so nothing was done.", plugin: plugin)
@@ -172,108 +288,32 @@ defmodule MishkaCommerce.PluginRun do
       PluginRun.tell(Events.order_paid(), %{order: order}, order.site_id)
   """
   @spec tell(String.t(), map(), String.t()) :: :ok
-  def tell(event, payload, site_id)
-      when event in @notices and is_map(payload) and is_binary(site_id) do
-    told = Map.put(payload, :site_id, site_id)
-    meta = %{site_id: site_id, event: event, asker: nil}
-
-    {:ok, _pid} =
-      Task.Supervisor.start_child(@supervisor, fn ->
-        event
-        |> Hook.call(told, cannot_run: :cannot_run, raised: :raised, meta: meta)
-        |> told(event, told, site_id)
-      end)
-
+  def tell(event, payload, site_id) do
+    told = payload!(event, @notices, payload, site_id)
+    {:ok, _pid} = Task.Supervisor.start_child(@supervisor, fn -> hand(event, told) end)
     :ok
   end
 
-  defp told(answer, event, payload, site_id) do
-    Enum.each(Areas.listeners(), &listen(&1, event, payload, site_id))
-
-    :telemetry.execute(@told, %{count: 1}, %{
-      event: event,
-      site_id: site_id,
-      outcome: if(answer in [:raised, :cannot_run], do: answer, else: :ok)
-    })
+  defp hand(event, %{site_id: site_id} = payload) do
+    outcome = hand(plugins(event, site_id), event, payload)
+    Enum.each(Areas.listeners(), &listen(&1, event, payload))
+    :telemetry.execute(@told, %{count: 1}, %{event: event, site_id: site_id, outcome: outcome})
   end
 
-  defp listen(listener, event, payload, site_id),
-    do: isolated(listener, event, fn -> listener.heard(event, payload, site_id) end)
-
-  @doc false
-  @spec answer(module(), map(), map() | nil) :: {:reply, map()} | {:reply, :halt, map()}
-  def answer(module, payload, meta) do
-    meta = meta(meta, payload, module)
-
-    case Plugins.on?(module, meta.site_id) do
-      true ->
-        at(meta.asker, module)
-
-        span(module, meta, fn -> payload |> module.ask(meta.site_id) |> reply(payload) end)
-
-      false ->
-        {:reply, payload}
-    end
+  defp hand({:ok, plugins}, event, payload) do
+    Enum.each(plugins, &run(&1, event, payload, fn _answer -> {:ok, nil} end))
+    :ok
   end
 
-  defp at(nil, _module), do: :ok
-  defp at({asker, ref}, module), do: send(asker, {ref, :at, module})
-
-  defp reply({:ok, answered}, _payload) when is_map(answered), do: {{:reply, answered}, :ok}
-
-  defp reply({:refuse, sentence}, payload) when is_binary(sentence) and sentence != "",
-    do: {{:reply, :halt, Map.put(payload, :refuse, sentence)}, :refused}
-
-  defp reply(other, _payload),
-    do:
-      raise(
-        ArgumentError,
-        "ask/2 answers {:ok, map} or {:refuse, sentence}, got: #{inspect(other)}"
-      )
-
-  @doc false
-  @spec hand(module(), map(), map() | nil) :: {:reply, map()}
-  def hand(module, payload, meta) do
-    meta = meta(meta, payload, module)
-
-    if Plugins.on?(module, meta.site_id),
-      do: isolated(module, meta.event, fn -> span(module, meta, heard(module, payload, meta)) end)
-
-    {:reply, payload}
+  defp hand(:cannot_run, event, _payload) do
+    Logger.error("[MishkaCommerce] A plugin on #{event} is started but not loaded: none heard it")
+    :cannot_run
   end
 
-  defp heard(module, payload, %{site_id: site_id}),
-    do: fn -> {module.heard(payload, site_id), :ok} end
-
-  # A hook called without PluginRun (another package firing the event itself) has no meta of ours.
-  defp meta(%{site_id: _site_id, asker: _asker} = meta, _payload, _module), do: meta
-
-  defp meta(_other, payload, module),
-    do: %{site_id: payload[:site_id], event: module.config(:__event__), asker: nil}
-
-  defp span(module, %{event: event, site_id: site_id}, fun) do
-    metadata = %{
-      event: event,
-      plugin: Plugins.plugin_key(module),
-      module: module,
-      site_id: site_id
-    }
-
-    :telemetry.span(@run, metadata, fn ->
-      {result, outcome} = fun.()
-      {result, Map.put(metadata, :outcome, outcome)}
+  defp listen(listener, event, %{site_id: site_id} = payload) do
+    caught(inspect(listener), event, fn ->
+      listener.heard(event, payload, site_id)
+      {:ok, nil}
     end)
-  end
-
-  # What another package's code does here must not stop the next listener from hearing the notice.
-  defp isolated(module, event, fun) do
-    fun.()
-    :ok
-  catch
-    kind, reason ->
-      Logger.error(
-        "[MishkaCommerce] #{inspect(module)} failed on #{event}: " <>
-          Exception.format(kind, reason, __STACKTRACE__)
-      )
   end
 end

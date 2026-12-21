@@ -18,6 +18,7 @@ defmodule MishkaCommerce.Application do
     MishkaCommerce.Hooks.Settings,
     MishkaCommerce.Hooks.Install,
     MishkaCommerce.Hooks.Seed,
+    MishkaCommerce.Hooks.Notices,
     MishkaCommerce.Hooks.Doctor,
     MishkaCommerce.Hooks.SidebarStatus,
     MishkaCommerceWeb.SidebarMenu

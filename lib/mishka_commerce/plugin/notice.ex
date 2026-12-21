@@ -44,7 +44,10 @@ defmodule MishkaCommerce.Plugin.Notice do
       unquote(opts |> Keyword.fetch!(:on) |> Plugin.hook(opts))
 
       @impl MishkaInstaller.Event.Hook
-      def call(payload, meta), do: MishkaCommerce.PluginRun.hand(__MODULE__, payload, meta)
+      def call(payload) do
+        heard(payload, payload.site_id)
+        {:reply, payload}
+      end
     end
   end
 end

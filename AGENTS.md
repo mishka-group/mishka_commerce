@@ -180,6 +180,9 @@ Before writing a new piece, find the same shape already built and follow it (pat
     patterns may be cited here and stay cited. In code it is still only an optional dependency (#22).
 11. **No secrets** in files, issues, commits or chat. A store's provider keys are sealed
     in its settings and handed to mishka_pay (#6).
+    **Nothing of a buyer is written down when code fails**: a failure is logged with
+    `MishkaCommerce.Failure`, never with `Exception.format`, `Exception.message` or an `inspect` of a
+    value; the same goes for telemetry metadata and the text a page shows about a plugin.
 12. **Generate with Igniter, never by hand or with plain mix**: every project, dependency, resource,
     domain, migration and install step comes from an Igniter task, never `mix new`, `mix phx.new`
     alone or a hand edit of `mix.exs`:

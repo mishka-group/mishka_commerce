@@ -7,7 +7,7 @@ defmodule MishkaCommerce.EventsTest do
 
   alias MishkaCmsCoreWeb.Live.Admin.PageParts
   alias MishkaCommerce.Events
-  alias MishkaInstaller.Event.Discovery
+  alias MishkaInstaller.Event.Hook
 
   test "a name is one of four sorts, once, and has a function of its own" do
     assert Events.all() == Enum.uniq(Events.all())
@@ -45,10 +45,14 @@ defmodule MishkaCommerce.EventsTest do
     for name <- Events.notices(), do: refute(name =~ ":before_")
   end
 
-  test "code that tells a notice through its name function is found, so a workflow can start on it" do
-    # The node's own scan runs as it boots: a message to its process is answered after it.
-    :sys.get_state(Discovery)
-    assert {:ok, _entry} = Discovery.fetch(Events.order_paid())
-    assert Discovery.fetch(Events.order_changed()) == :error
+  test "the installer lists each notice, so a workflow can start on it, and no question of ours" do
+    listed = for %{event: name} <- Hook.call("mishka_installer:event:discovery", []), do: name
+    assert Events.notices() -- listed == []
+    assert Events.questions() -- listed == Events.questions()
+  end
+
+  test "a question says what a plugin may change" do
+    assert Events.changes(Events.cart_before_add()) == [:unit_price_minor]
+    assert Events.changes(Events.order_before_place()) == []
   end
 end
