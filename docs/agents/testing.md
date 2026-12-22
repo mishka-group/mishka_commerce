@@ -98,6 +98,13 @@ store". A name in a sentence stands between marks of direction: compare it with 
 `import MishkaCommerce.Test.Catalogue`: `draft/3` and `live/3` make a product through its real action,
 `variant/3` finds one of its variants, `save/3` saves it as the person who is there.
 
+## Buyers in a test, and two at once
+
+`import MishkaCommerce.Test.Buyers`: `customer/3` (with `address:`, `note:`, `credit:`), `credit/3`, `agrees/3`,
+`account/3` for a person who signs in on the shop, and `signs_in/2`. A rule that rests on a lock or a unique index
+is proved with `MishkaCommerce.Test.AtOnce`: `committed/1` runs on real connections and deletes what it made,
+`run/2` does one thing several times at the same moment. Take the lock out once and see the test fail.
+
 ## What a visitor may not learn
 
 A new resource with a `public_` or `my_` read is walked by `test/mishka_commerce/visitor_leaks_test.exs`

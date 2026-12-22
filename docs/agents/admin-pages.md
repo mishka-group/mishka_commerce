@@ -128,3 +128,16 @@ the core, not here:
 | Overview cards | `MishkaCmsCore.Dashboard.Widget` |
 
 Checked 2026-12-21 against the core's admin helpers.
+
+### Customers and One customer: what a lane adds
+
+| A lane wants | It writes |
+|---|---|
+| a tile over the list, or over one customer | `use MishkaCommerce.Slot, place: Events.customers_tiles()` or `Events.customer_tiles()` |
+| the groups over the list | the same at `Events.customers_groups()` |
+| a card in the wide column, or in the narrow one | `Events.customer_main()`, `Events.customer_side()` |
+| a button of the head | `Events.customer_actions()` |
+| a line of what happened that is the plugin's own | `Events.customer_timeline()` |
+| its own rows moved by a merge | a listener on `MishkaCommerce.Buyers.Signals` and a line in `Buyers.Merge.moves/2` |
+
+A place with no part draws nothing. A part gets `record` (the customer) and `user`.
