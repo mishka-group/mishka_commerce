@@ -44,6 +44,7 @@ defmodule MishkaCommerce.Store.StoreProfile do
 
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
+  alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Runtime.Resources.Changes.TenantFromSite
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
   alias MishkaCommerce.Helpers.TimeZones
@@ -51,7 +52,32 @@ defmodule MishkaCommerce.Store.StoreProfile do
   @details [:legal_name, :address, :phone, :weight_unit, :time_zone]
   @facts @details ++ [:currency, :home_country, :order_prefix, :plan, :goal_minor]
   @needed dgettext_noop("errors", "is required")
-  @public [:id, :site_id, :currency, :time_zone, :weight_unit, :state]
+  @names ["admin:dashboard:commerce:settings", "admin:api:commerce:settings"]
+  @hidden [
+    :legal_name,
+    :address,
+    :phone,
+    :home_country,
+    :order_prefix,
+    :last_order_number,
+    :last_invoice_number,
+    :last_credit_note_number,
+    :paused_reason,
+    :goal_minor,
+    :plan,
+    :coming_plan
+  ]
+  @public [
+    :id,
+    :site_id,
+    :currency,
+    :time_zone,
+    :weight_unit,
+    :state,
+    :version,
+    :inserted_at,
+    :updated_at
+  ]
 
   postgres do
     table "mishka_commerce_store_profiles"
@@ -253,6 +279,16 @@ defmodule MishkaCommerce.Store.StoreProfile do
     end
   end
 
+  field_policies do
+    field_policy @hidden do
+      authorize_if {AccessPermissions, permissions: @names}
+    end
+
+    field_policy :* do
+      authorize_if always()
+    end
+  end
+
   pub_sub do
     module MishkaCommerce.Topics
     prefix "commerce"
@@ -273,18 +309,24 @@ defmodule MishkaCommerce.Store.StoreProfile do
 
     attribute :legal_name, :string do
       public? true
+      filterable? false
+      sortable? false
       constraints max_length: 80
       description "The name the store's papers are in. Nothing until its admin fills it in."
     end
 
     attribute :address, :string do
       public? true
+      filterable? false
+      sortable? false
       constraints max_length: 200
       description "The address printed on its papers, as it is written there."
     end
 
     attribute :phone, :string do
       public? true
+      filterable? false
+      sortable? false
       constraints max_length: 24
     end
 
@@ -314,6 +356,8 @@ defmodule MishkaCommerce.Store.StoreProfile do
 
     attribute :home_country, :string do
       public? true
+      filterable? false
+      sortable? false
       constraints min_length: 2, max_length: 2
       description "The ISO 3166 code of the country it sells from."
     end
@@ -321,13 +365,35 @@ defmodule MishkaCommerce.Store.StoreProfile do
     attribute :order_prefix, :string do
       allow_nil? false
       public? true
+      filterable? false
+      sortable? false
       constraints max_length: 4
       description "What its order numbers start with: `KIL` of `KIL-1001`."
     end
 
-    attribute :last_order_number, :integer, allow_nil?: false, default: 1000, public?: true
-    attribute :last_invoice_number, :integer, allow_nil?: false, default: 1000, public?: true
-    attribute :last_credit_note_number, :integer, allow_nil?: false, default: 1000, public?: true
+    attribute :last_order_number, :integer do
+      allow_nil? false
+      default 1000
+      public? true
+      filterable? false
+      sortable? false
+    end
+
+    attribute :last_invoice_number, :integer do
+      allow_nil? false
+      default 1000
+      public? true
+      filterable? false
+      sortable? false
+    end
+
+    attribute :last_credit_note_number, :integer do
+      allow_nil? false
+      default 1000
+      public? true
+      filterable? false
+      sortable? false
+    end
 
     attribute :state, :atom do
       allow_nil? false
@@ -338,17 +404,30 @@ defmodule MishkaCommerce.Store.StoreProfile do
 
     attribute :paused_reason, :string do
       public? true
+      filterable? false
+      sortable? false
       constraints max_length: 200
     end
 
     attribute :goal_minor, :integer do
       public? true
+      filterable? false
+      sortable? false
       constraints min: 0
       description "What the store wants to sell in a month, in its currency's smallest unit."
     end
 
-    attribute :plan, :string, public?: true
-    attribute :coming_plan, :string, public?: true
+    attribute :plan, :string do
+      public? true
+      filterable? false
+      sortable? false
+    end
+
+    attribute :coming_plan, :string do
+      public? true
+      filterable? false
+      sortable? false
+    end
 
     create_timestamp :inserted_at, public?: true
     update_timestamp :updated_at, public?: true
