@@ -68,6 +68,20 @@ store". A name in a sentence stands between marks of direction: compare it with 
 
 `import MishkaCommerce.Test.Catalogue`: `draft/3` and `live/3` make a product through its real action,
 `variant/3` finds one of its variants, `save/3` saves it as the person who is there.
+`words/2` are its texts and `picture/1` a picture of the store.
+
+## Stock in a test
+
+`import MishkaCommerce.Test.Stock`: `stocked/4` puts units on the shelf, `hold/4`, `take/3` and `ship/4` are a checkout,
+its order and a parcel, `wait_out/1` lets the time of every checkout be over, `run_jobs/1` is the clock.
+`assert_stock/3` compares a variant's numbers, and `assert_adds_up/1` proves that every number of the store is what its
+moves and holds come to: end a test of a new way to change stock with it.
+
+## A page in a test
+
+A press or a filter answers before the table's own load does, so a page test lets the page settle before it reads. The
+copies of `settled/1` in the page tests are being merged into one helper of the kit: look for that one first, and write no
+new copy.
 
 ## Buyers in a test, and two at once
 

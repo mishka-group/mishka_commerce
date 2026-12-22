@@ -10,7 +10,7 @@ backend and no `priv/gettext` of its own. Current.
   `.match` (no `ngettext`). A page's values come wrapped in bidi isolates; text that is stored or
   leaves a page (the API's answer, an invoice, a kept log line, a mail, a
   name) goes through `MishkaCmsCore.Localized.plain/3` with a `gettext_noop/1` msgid, and has
-  none. A test compares through `unmarked/1`, `words/1` or `attribute_words/3`.
+  none. A test compares through `MishkaCommerce.ConnCase.unmarked/1`.
 - Work in another process (a task, a job) is worded by the caller, or through
   `MishkaGervaz.Messages.start_async/4` and `assign_async/4` on a page: a task has no locale.
 - A permission name is written whole (`~w(admin:dashboard:commerce:order admin:dashboard:commerce:refund)`),
