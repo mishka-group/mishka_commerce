@@ -133,10 +133,9 @@ defmodule MishkaCommerce.Offers.Figures do
   defp summed(uses, amount, currency) do
     uses
     |> Enum.group_by(&{&1.site_id, &1.currency}, amount)
-    |> Enum.map(fn {{site_id, from}, minors} ->
-      shown(Enum.sum(minors), from, currency, site_id)
+    |> Enum.reduce(0, fn {{site_id, from}, minors}, sum ->
+      sum + shown(Enum.sum(minors), from, currency, site_id)
     end)
-    |> Enum.sum()
     |> money(currency)
   end
 

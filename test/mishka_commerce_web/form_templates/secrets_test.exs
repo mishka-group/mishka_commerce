@@ -15,6 +15,7 @@ defmodule MishkaCommerceWeb.FormTemplates.SecretsTest do
 
   import ExUnit.CaptureLog
 
+  alias AshEvents.Events.ReplayChangeWrapper
   alias MishkaCommerce.Helpers.Secret
   alias MishkaCommerce.Resources.Changes.SealSecrets
   alias MishkaCommerce.Samples.{Connection, Order, Rule}
@@ -196,8 +197,14 @@ defmodule MishkaCommerceWeb.FormTemplates.SecretsTest do
 
     for %{accept: accept} = action <- actions, name in accept do
       Enum.any?(everywhere ++ action.changes, fn
-        %{change: {SealSecrets, opts}} -> opts[:attribute] == name
-        _another -> false
+        %{change: {SealSecrets, opts}} ->
+          opts[:attribute] == name
+
+        %{change: {ReplayChangeWrapper, change: %{change: {SealSecrets, opts}}}} ->
+          opts[:attribute] == name
+
+        _another ->
+          false
       end)
     end
     |> Enum.all?()

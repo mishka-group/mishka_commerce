@@ -65,7 +65,7 @@ defmodule MishkaCommerceWeb.Parts.Offers.Moves do
   end
 
   @doc "Who acts, and in which store: the discount's own, for a master on All stores too."
-  @spec as(map(), struct()) :: keyword()
+  @spec as(map(), map()) :: keyword()
   def as(%{site_id: nil} = master, %{site_id: site_id}),
     do: [actor: AdminSite.acting(master, site_id), tenant: site_id]
 

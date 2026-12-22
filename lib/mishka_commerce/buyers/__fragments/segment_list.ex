@@ -14,6 +14,7 @@ defmodule MishkaCommerce.Buyers.Fragments.SegmentList do
 
   alias MishkaCommerce.Helpers.StoreField
   alias MishkaCommerceWeb.FieldTypes.RuleRows
+  alias MishkaCommerceWeb.FormTemplates.TypedPick
   alias MishkaCommerceWeb.Parts.Buyers.{SegmentCells, SegmentWords}
   alias MishkaCommerceWeb.Shared.Search
   alias MishkaCommerceWeb.Templates.Columns
@@ -256,6 +257,12 @@ defmodule MishkaCommerce.Buyers.Fragments.SegmentList do
             extra %{most: 3, joined: gettext_noop("And")}
           end
         end
+      end
+
+      events do
+        relation TypedPick.Relation
+        validation TypedPick.Validation
+        submit TypedPick.Submit
       end
 
       hooks do

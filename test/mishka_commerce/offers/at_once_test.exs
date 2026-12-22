@@ -154,7 +154,7 @@ defmodule MishkaCommerce.Offers.AtOnceTest do
 
       answers = AtOnce.run(@buyers, fn _n -> cancel(id, site_id(world)) end)
 
-      assert answers |> Enum.map(&elem(&1, 1)) |> Enum.sum() == 1
+      assert Enum.sum_by(answers, &elem(&1, 1)) == 1
       assert {counted(world), kept(world)} == {1, 1}
     end)
   end

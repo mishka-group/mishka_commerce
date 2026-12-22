@@ -27,6 +27,8 @@ defmodule MishkaCommerce.Plugin.DiscountKind do
   The form of a discount draws the guarded struct `fields/0` names and keeps its values. Who may use the
   discount, when it runs, its limits and what it goes together with stay Commerce's.
 
+  Its fields ask for no secret, since `take_off/3` calls nobody: a key belongs in the plugin's own settings.
+
   `take_off/3` is asked many times while a buyer shops, so it is fast and pure: it reads no database and
   writes nothing. It is given the lines the discount is for, each with what is left of its price after an
   automatic discount, and says what to take off which. More than is left of a line is held to it. One that

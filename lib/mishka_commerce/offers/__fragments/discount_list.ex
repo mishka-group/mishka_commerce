@@ -16,6 +16,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
 
   alias MishkaCommerce.Helpers.StoreField
   alias MishkaCommerceWeb.FieldTypes.{Money, StructFields}
+  alias MishkaCommerceWeb.FormTemplates.TypedPick
   alias MishkaCommerceWeb.Parts.Offers.{Fields, List, Words}
   alias MishkaCommerceWeb.Shared.Search
   alias MishkaCommerceWeb.Templates.Columns
@@ -620,6 +621,12 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
             end
           end
         end
+      end
+
+      events do
+        relation TypedPick.Relation
+        validation TypedPick.Validation
+        submit TypedPick.Submit
       end
 
       hooks do

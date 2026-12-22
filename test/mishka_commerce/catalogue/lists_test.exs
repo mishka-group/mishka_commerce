@@ -38,6 +38,7 @@ defmodule MishkaCommerce.Catalogue.ListsTest do
       draft: 1,
       hidden: 0,
       waiting: 0,
+      sets: 0,
       archived: 0,
       variants: 3,
       low: 2,

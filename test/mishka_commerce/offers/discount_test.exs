@@ -309,7 +309,7 @@ defmodule MishkaCommerce.Offers.DiscountTest do
       %{id: id} = thing(world, :spring)
       codes = MishkaCommerce.discount_codes!(id, as(world))
 
-      assert codes |> Enum.map(& &1.code) |> Enum.uniq() |> length() == 500
+      assert codes |> MapSet.new(& &1.code) |> MapSet.size() == 500
       assert Enum.all?(codes, &(&1.code =~ ~r/\AMAKERS-[A-HJKMNP-Z2-9]{10}\z/ and &1.limit == 1))
 
       {:ok, file} =

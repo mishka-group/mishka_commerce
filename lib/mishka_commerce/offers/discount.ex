@@ -59,7 +59,9 @@ defmodule MishkaCommerce.Offers.Discount do
   }
 
   alias MishkaCommerce.Offers.{DiscountCode, DiscountUse}
+  alias MishkaCommerce.Offers.Kinds
   alias MishkaCommerce.Offers.Validations.{Gives, OfTheStore}
+  alias MishkaCommerce.Resources.Changes.SealSecrets
 
   @needed dgettext_noop("errors", "is required")
   @rules [
@@ -175,6 +177,7 @@ defmodule MishkaCommerce.Offers.Discount do
       validate Gives
       validate OfTheStore
       change Runs
+      change {SealSecrets, attribute: :data, struct: &__MODULE__.data_struct/1}
       change FirstCode
     end
 
@@ -189,6 +192,7 @@ defmodule MishkaCommerce.Offers.Discount do
       validate Gives
       validate OfTheStore
       change Runs
+      change {SealSecrets, attribute: :data, struct: &__MODULE__.data_struct/1}
       change FirstCode
     end
 
@@ -211,6 +215,7 @@ defmodule MishkaCommerce.Offers.Discount do
       validate Gives
       validate OfTheStore
       change Runs
+      change {SealSecrets, attribute: :data, struct: &__MODULE__.data_struct/1}
       change AnotherCode
     end
 
@@ -342,6 +347,7 @@ defmodule MishkaCommerce.Offers.Discount do
       allow_nil? false
       default %{}
       public? true
+      sensitive? true
       description "What a plugin's kind keeps, checked by its own struct."
     end
 
@@ -523,4 +529,9 @@ defmodule MishkaCommerce.Offers.Discount do
   identities do
     identity :one_per_store, [:id]
   end
+
+  @doc "The struct a plugin's kind keeps its fields in, for `SealSecrets`; nil for a built-in kind."
+  @spec data_struct(Ash.Changeset.t()) :: module() | nil
+  def data_struct(changeset),
+    do: changeset |> Ash.Changeset.get_attribute(:kind) |> Kinds.fields(changeset.tenant)
 end
