@@ -17,7 +17,7 @@ defmodule MishkaCommerceWeb.Shared.Refusal do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  alias Ash.Error.Changes.{InvalidAttribute, InvalidChanges}
+  alias Ash.Error.Changes.{InvalidArgument, InvalidAttribute, InvalidChanges}
 
   @doc "The sentence of `error`."
   @spec sentence(term()) :: String.t()
@@ -29,7 +29,7 @@ defmodule MishkaCommerceWeb.Shared.Refusal do
   def sentence(_unknown), do: unknown()
 
   defp said(%module{message: message, vars: vars})
-       when module in [InvalidAttribute, InvalidChanges] and is_binary(message) do
+       when module in [InvalidArgument, InvalidAttribute, InvalidChanges] and is_binary(message) do
     case String.contains?(message, "{") and vars == [] do
       true -> message
       false -> Gettext.dgettext(MishkaCmsCore.Gettext, "errors", message, Map.new(vars))

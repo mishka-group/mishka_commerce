@@ -8,6 +8,10 @@ defmodule MishkaCommerceWeb.Templates.MiniRows do
   `MishkaCommerceWeb.Templates.Rows`. The card's title and its "See all" link are the page's
   (`MishkaCommerceWeb.Components.card/1`).
 
+  `head: false` in its `template_options` leaves the names of the columns out, for a log that reads as sentences.
+
+  A log that goes on names its `more:`, the words of the button that reads the next rows, and gets a foot with it.
+
   For the small tables of one order, product, customer, zone, discount and collection, webhook
   deliveries, tax registrations, languages and currencies, bills and a plugin's runs.
   """
@@ -40,7 +44,7 @@ defmodule MishkaCommerceWeb.Templates.MiniRows do
     <div id={@static.id}>
       <Parts.list table={@table} surface={false} filters={false}>
         <Parts.sheet table={@table}>
-          <Parts.head table={@table} />
+          <Parts.head :if={@table.options[:head] != false} table={@table} />
           <div id={"#{@static.id}-rows"} role="rowgroup" phx-update="stream">
             <Parts.row
               :for={{id, record} <- @stream}
@@ -59,7 +63,7 @@ defmodule MishkaCommerceWeb.Templates.MiniRows do
   defp table(assigns) do
     table = Parts.prepare(assigns)
     options = Map.merge(%{min_width: 420, dense: true}, table.options)
-    Map.merge(table, %{options: options, ticks?: false})
+    Map.merge(table, %{options: options, ticks?: false, foot?: options[:more] != nil})
   end
 
   @impl true

@@ -224,6 +224,40 @@ defmodule MishkaCommerce.Test.Hooks.Buyers do
   end
 end
 
+defmodule MishkaCommerce.Test.Hooks.StockFilter do
+  @moduledoc "A filter of the Stock page's list."
+
+  use Phoenix.Component
+
+  use MishkaCommerce.Slot,
+    place: MishkaCommerce.Events.stock_filters(),
+    key: "test.stock_filter",
+    label: "Supplier",
+    summary: "Says where it is.",
+    render: {__MODULE__, :part},
+    permissions: ["admin:dashboard:commerce:stock"]
+
+  @doc false
+  def part(assigns), do: ~H|<span data-testid="test-stock-filter">Any supplier</span>|
+end
+
+defmodule MishkaCommerce.Test.Hooks.StockPlaces do
+  @moduledoc "A line under the places of the Stock page."
+
+  use Phoenix.Component
+
+  use MishkaCommerce.Slot,
+    place: MishkaCommerce.Events.stock_locations(),
+    key: "test.stock_places",
+    label: "Warehouse",
+    summary: "Says where it is.",
+    render: {__MODULE__, :part},
+    permissions: ["admin:dashboard:commerce:stock"]
+
+  @doc false
+  def part(assigns), do: ~H|<div data-testid="test-stock-places">Bins of the warehouse</div>|
+end
+
 defmodule MishkaCommerce.Test.Hooks.Bank do
   @moduledoc "Knows two rates of the dollar, and one that is no rate."
 

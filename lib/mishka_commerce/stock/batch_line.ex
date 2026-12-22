@@ -19,6 +19,7 @@ defmodule MishkaCommerce.Stock.BatchLine do
     references do
       reference :batch, on_delete: :delete, match_with: [site_id: :site_id], match_type: :full
       reference :variant, on_delete: :delete, match_with: [site_id: :site_id], match_type: :full
+      reference :shelf, ignore?: true
     end
 
     custom_indexes do
@@ -56,6 +57,11 @@ defmodule MishkaCommerce.Stock.BatchLine do
     belongs_to :variant, MishkaCommerce.Catalogue.Variant do
       allow_nil? false
       attribute_public? true
+    end
+
+    belongs_to :shelf, MishkaCommerce.Stock.Shelf do
+      source_attribute :variant_id
+      define_attribute? false
     end
   end
 

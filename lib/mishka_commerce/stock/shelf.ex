@@ -26,6 +26,7 @@ defmodule MishkaCommerce.Stock.Shelf do
     otp_app: :mishka_commerce,
     domain: MishkaCommerce,
     fragments: [
+      MishkaCommerce.Stock.Fragments.ShelfTable,
       MishkaCommerce.Stock.Fragments.Kept,
       MishkaCommerce.Resources.Fragments.StockPolicies
     ]
@@ -211,6 +212,14 @@ defmodule MishkaCommerce.Stock.Shelf do
     end
 
     calculate :live, :boolean, expr(product.status == :live)
+    calculate :draft, :boolean, expr(product.status == :draft)
+    calculate :sold_out_way, :atom, expr(product.sold_out_way)
+
+    calculate :all_gone,
+              :boolean,
+              expr(live and product.sold_out_way != :pre_order and product.sold_out) do
+      description "Whether its product has nothing left, so a store that hides those does not show it."
+    end
 
     calculate :lasts,
               :integer,
@@ -236,28 +245,41 @@ defmodule MishkaCommerce.Stock.Shelf do
       description "What needs somebody first: sold out, then low, then the rest."
     end
 
-    calculate :product_name, :string do
-      argument :language, :string, allow_nil?: false
+    calculate :name,
+              :string,
+              expr(
+                first(product.texts,
+                  field: :name,
+                  query: [filter: expr(not is_nil(name)), sort: [inserted_at: :asc]],
+                  authorize?: false
+                )
+              ) do
+      description "What its product is called, in the language it was first written in."
+    end
 
-      calculation expr(
-                    first(product.texts,
-                      field: :name,
-                      query: [filter: expr(language == ^arg(:language))],
-                      authorize?: false
-                    )
-                  )
+    calculate :known_as,
+              :string,
+              expr(
+                fragment(
+                  "lower(concat_ws(' ', ?, ?, (SELECT string_agg(o.v, ' ') FROM jsonb_each_text(?) AS o(k, v))))",
+                  name,
+                  sku,
+                  option_values
+                )
+              ) do
+      description "What a picker of a variant searches in."
     end
   end
 
   aggregates do
-    sum :on_shelf, :levels, :on_shelf, default: 0, authorize?: false
-    sum :held, :levels, :held, default: 0, authorize?: false
-    sum :pre_ordered, :levels, :pre_ordered, default: 0, authorize?: false
-    exists :is_set, :parts, authorize?: false
-    min :set_units, :parts, :makes, authorize?: false
-    sum :coming, :coming_lines, :quantity, default: 0, authorize?: false
-    count :waiting, :requests, authorize?: false
-    sum :sold_lately, :late_sales, :quantity, default: 0, authorize?: false
+    sum :on_shelf, :levels, :on_shelf, default: 0, authorize?: false, multitenancy: :bypass
+    sum :held, :levels, :held, default: 0, authorize?: false, multitenancy: :bypass
+    sum :pre_ordered, :levels, :pre_ordered, default: 0, authorize?: false, multitenancy: :bypass
+    exists :is_set, :parts, authorize?: false, multitenancy: :bypass
+    min :set_units, :parts, :makes, authorize?: false, multitenancy: :bypass
+    sum :coming, :coming_lines, :quantity, default: 0, authorize?: false, multitenancy: :bypass
+    count :waiting, :requests, authorize?: false, multitenancy: :bypass
+    sum :sold_lately, :late_sales, :quantity, default: 0, authorize?: false, multitenancy: :bypass
   end
 
   identities do

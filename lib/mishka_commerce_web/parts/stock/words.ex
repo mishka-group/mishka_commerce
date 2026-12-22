@@ -1,0 +1,101 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerceWeb.Parts.Stock.Words do
+  @moduledoc "How the Stock page names a variant, a number of units, a reason and a wait."
+
+  use Gettext, backend: MishkaCmsCore.Gettext
+
+  alias MishkaCmsCore.Localized
+
+  @doc "The name of the product, or the SKU while it has none."
+  @spec product(map()) :: String.t()
+  def product(%{name: name}) when is_binary(name) and name != "", do: name
+  def product(%{sku: sku}), do: sku
+
+  @doc "The values of its options, such as \"Moss, Large\", or nothing."
+  @spec options(map()) :: String.t() | nil
+  def options(%{option_values: %{} = values}) when map_size(values) > 0,
+    do: values |> Enum.sort() |> Enum.map_join(", ", &elem(&1, 1))
+
+  def options(_plain), do: nil
+
+  @doc "The product and its options on one line."
+  @spec variant(map() | nil) :: String.t()
+  def variant(nil), do: gettext("A variant that is gone")
+
+  def variant(shelf),
+    do: [product(shelf), options(shelf)] |> Enum.filter(& &1) |> Enum.join(", ")
+
+  @doc "A number of units."
+  @spec units(integer()) :: String.t()
+  def units(count) do
+    gettext(
+      ".input {$count :number}\n.match $count\none {{{$count} unit}}\n* {{{$count} units}}",
+      count: count
+    )
+  end
+
+  @doc "A number of variants."
+  @spec variants(integer()) :: String.t()
+  def variants(count) do
+    gettext(
+      ".input {$count :number}\n.match $count\none {{{$count} variant}}\n* {{{$count} variants}}",
+      count: count
+    )
+  end
+
+  @doc "A number of days."
+  @spec days(integer()) :: String.t()
+  def days(count) do
+    gettext(
+      ".input {$count :number}\n.match $count\none {{{$count} day}}\n* {{{$count} days}}",
+      count: count
+    )
+  end
+
+  @doc "How many buyers wait."
+  @spec waits(integer()) :: String.t()
+  def waits(count) do
+    gettext(
+      ".input {$count :number}\n.match $count\none {{{$count} buyer waits}}\n* {{{$count} buyers wait}}",
+      count: count
+    )
+  end
+
+  @doc "How long what is left lasts, and its color."
+  @spec lasts(map()) :: {String.t(), String.t()}
+  def lasts(%{state: :sold_out, coming: coming}) when coming > 0,
+    do: {gettext("back soon"), "text-[#177a53]"}
+
+  def lasts(%{state: :sold_out}), do: {gettext("nothing coming"), "text-[#a23a52]"}
+  def lasts(%{lasts: nil}), do: {gettext("no sales yet"), "text-[#5c5a54]"}
+  def lasts(%{lasts: days}) when days > 120, do: {gettext("over 4 months"), "text-[#5c5a54]"}
+  def lasts(%{lasts: days}) when days < 14, do: {days(days), "text-[#8a5a00]"}
+  def lasts(%{lasts: days}), do: {days(days), "text-[#5c5a54]"}
+
+  @doc "The word of a change, and its tone."
+  @spec kind(atom()) :: {String.t(), atom()}
+  def kind(:start), do: {gettext("First stock"), :info}
+  def kind(:received), do: {gettext("Received"), :ok}
+  def kind(:counted), do: {gettext("Counted"), :info}
+  def kind(:damaged), do: {gettext("Damaged"), :bad}
+  def kind(:gift), do: {gettext("Gift or sample"), :blue}
+  def kind(:correction), do: {gettext("Correction"), :mute}
+  def kind(:sold), do: {gettext("Sold"), :mute}
+  def kind(:returned), do: {gettext("Returned"), :ok}
+  def kind(way) when way in [:moved_out, :moved_in], do: {gettext("Moved"), :mute}
+
+  @doc "The reasons a person gives for a change."
+  @spec reasons() :: [{String.t(), atom()}]
+  def reasons do
+    for kind <- [:counted, :received, :damaged, :gift, :correction, :start],
+        do: {kind |> kind() |> elem(0), kind}
+  end
+
+  @doc "A change as people write it: +12 or -3."
+  @spec signed(integer()) :: String.t()
+  def signed(units) when units > 0, do: "+" <> Localized.number(units)
+  def signed(units), do: Localized.number(units)
+end
