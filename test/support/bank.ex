@@ -57,10 +57,10 @@ if :offline_payment in MishkaPay.Ash.Resource.Kinds.kinds() do
     end
 
     @impl true
-    def mark_paid(_received, _keys), do: {:error, :not_in_a_test}
+    def mark_paid(_received, _keys), do: {:error, RuntimeError.exception("not in a test")}
 
     @impl true
-    def cancel_payment(_id, _keys, _opts), do: {:error, :not_in_a_test}
+    def cancel_payment(_id, _keys, _opts), do: {:error, RuntimeError.exception("not in a test")}
 
     defp reference(id), do: id |> String.split("/") |> hd()
   end
