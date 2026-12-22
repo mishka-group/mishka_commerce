@@ -173,28 +173,28 @@ defmodule MishkaCommerce.Catalogue.Content.Texts do
 
   defp numbered(slug), do: Enum.map(@numbers, &"#{slug}-#{&1}")
 
-  defp taken([], _state), do: MapSet.new()
+  defp taken([], _state), do: []
 
   defp taken(slugs, %{id: id, site_id: site_id}) do
     ProductText
     |> Ash.Query.filter(slug in ^slugs and product_id != ^id)
     |> Ash.Query.select([:language, :slug])
     |> Ash.read!(tenant: site_id, authorize?: false)
-    |> MapSet.new(&{&1.language, &1.slug})
+    |> Enum.map(&{&1.language, &1.slug})
   end
 
   defp free({:kept, slug}, _language, _taken), do: {:ok, slug}
   defp free({:error, message}, _language, _taken), do: {:error, message}
 
   defp free({:typed, slug}, language, taken) do
-    case MapSet.member?(taken, {language, slug}) do
+    case {language, slug} in taken do
       true -> {:error, dgettext_noop("errors", "another product has this address")}
       false -> {:ok, slug}
     end
   end
 
   defp free({:named, slug}, language, taken) do
-    free = Enum.find([slug | numbered(slug)], &(not MapSet.member?(taken, {language, &1})))
+    free = Enum.find([slug | numbered(slug)], &({language, &1} not in taken))
     {:ok, free || "#{slug}-#{System.unique_integer([:positive])}"}
   end
 

@@ -48,8 +48,8 @@ defmodule MishkaCommerce.Catalogue.SamplesTest do
     products =
       MishkaCommerce.list_products!([load: [:is_set, :parts]] ++ as(person(world, :owner)))
 
-    assert [%{parts: parts, status: :live}] = Enum.filter(products, & &1.is_set)
-    assert length(parts) == 4
+    assert [%{parts: [_tea, _whisk, _scoop, _bowl], status: :live}] =
+             Enum.filter(products, & &1.is_set)
 
     {world, _sample, _filled} = filled(:kiln)
 

@@ -90,7 +90,7 @@ defmodule MishkaCommerce.Catalogue.ListsTest do
     end
 
     {rows, three} = Test.queries(list.(world))
-    assert length(rows) == 3
+    assert [_one, _two, _three] = rows
     assert Enum.sort_by(rows, & &1.name_in) == rows
 
     assert %{variant_count: 2, price_from: 2800, is_set: false} =

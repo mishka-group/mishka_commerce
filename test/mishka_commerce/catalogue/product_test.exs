@@ -38,7 +38,7 @@ defmodule MishkaCommerce.Catalogue.ProductTest do
 
       variants = variants(world, :mug)
       assert length(variants) == 12
-      assert Enum.uniq(Enum.map(variants, & &1.option_values)) |> length() == 12
+      assert variants |> MapSet.new(& &1.option_values) |> MapSet.size() == 12
 
       assert %{sku: "KC-STO-OAT-250-YES", option_values: values} = hd(variants)
       assert values == %{"Glaze" => "Oat", "Size" => "250 ml", "Handle" => "Yes"}
