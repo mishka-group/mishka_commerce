@@ -46,7 +46,7 @@ defmodule MishkaCommerceWeb.UIAdapter.Pieces do
     mute: {"bg-[#f2f1ec] text-[#5c5a54]", "bg-[#a8a5a0]"}
   }
 
-  @field "w-full rounded-[11px] border border-[#e2e0d9] bg-white text-[13px] text-[#17161a] outline-none transition-shadow placeholder:text-[#a8a5a0] focus:border-[#8b87ea] focus:shadow-[0_0_0_3px_rgba(109,105,230,0.16)] disabled:cursor-not-allowed disabled:bg-[#f7f6f3] disabled:text-[#6f6d68] read-only:bg-[#f7f6f3]"
+  @field "w-full rounded-[11px] border border-[#e2e0d9] bg-white text-[13px] text-[#17161a] outline-none transition-shadow placeholder:text-[#a8a5a0] focus:border-[#8b87ea] focus:shadow-[0_0_0_3px_rgba(109,105,230,0.16)] disabled:cursor-not-allowed disabled:bg-[#f7f6f3] disabled:text-[#6f6d68] [&:is(input,textarea):read-only]:bg-[#f7f6f3]"
   @focus "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5b57d6]"
 
   @typedoc "A tone of the design: a good state, one to look at, a bad one, an active one, a quiet one."
