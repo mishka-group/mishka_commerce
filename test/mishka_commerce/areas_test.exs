@@ -22,9 +22,16 @@ defmodule MishkaCommerce.AreasTest do
       for {:live, path, module, _action} <- Routes.routes(:admin),
           do: {"/admin/dashboard" <> path, module}
 
-    entries = Enum.map(SidebarMenu.items(), &{&1.path, &1.module})
+    {links, opened_from_one} = Enum.split_with(SidebarMenu.items(), &(&1.nav != false))
+    linked = Enum.uniq_by(links, & &1.path)
+    modules = Enum.map(linked ++ opened_from_one, & &1.module)
 
-    assert Enum.sort(pages) == entries |> Enum.uniq() |> Enum.sort()
+    assert Enum.sort(modules) == pages |> Enum.map(&elem(&1, 1)) |> Enum.sort()
+    for %{path: path, module: module} <- linked, do: assert({path, module} in pages)
+
+    for %{mark: mark} <- opened_from_one,
+        do: assert(mark in Enum.map(links, & &1.key))
+
     for %{key: key} <- SidebarMenu.items(), do: assert(SidebarMenu.permissions(key) != [])
   end
 

@@ -45,7 +45,7 @@ defmodule MishkaCommerceWeb.Templates.Gallery do
   @impl true
   def render(assigns) do
     table = Parts.prepare(assigns)
-    surface? = table.options[:surface] == true
+    surface? = Parts.surface?(table, false)
     assigns = assign(assigns, table: table, surface?: surface?)
 
     ~H"""

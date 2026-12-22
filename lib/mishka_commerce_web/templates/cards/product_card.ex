@@ -9,11 +9,14 @@ defmodule MishkaCommerceWeb.Templates.Cards.ProductCard do
       %{name: "Drip cone", sub: "Ceramics · 3 variants", photo: nil, swatch: "#e2d6bf", icon: "cup",
         state: :live, price: %Money{}, stock: "24 on the shelf", stock_state: :in_stock,
         dots: ["#8a5a00", "#3a382f"], store: "Kiln & Co."}
+
+  `mark` is words in colour before `sub`, `price` may be a pair, and with `stock_states`, `stock_note` and `stock_tone`
+  the stock has a bar for each variant and says what they mean, as `MishkaCommerceWeb.Templates.Columns.Stock` does.
   """
 
   use Phoenix.Component
 
-  alias MishkaCommerceWeb.{Components, Design}
+  alias MishkaCommerceWeb.{Components, Design, Shared}
 
   @spec card(map()) :: Phoenix.LiveView.Rendered.t()
   def card(assigns) do
@@ -44,19 +47,43 @@ defmodule MishkaCommerceWeb.Templates.Cards.ProductCard do
     <div class="p-3.5">
       <div class="truncate text-[13px] font-bold text-[#17161a]">{@entry.name}</div>
       <div :if={@entry[:sub]} class="mt-0.5 truncate text-[11px] font-medium text-[#6f6d68]">
-        {@entry.sub}
+        <b :if={@entry[:mark]} class="me-1 font-bold text-[#4f4bcc]">{@entry.mark}</b>{@entry.sub}
       </div>
       <Components.store_label :if={@entry[:store]} name={@entry.store} class="mt-1" />
       <div class="mt-2 flex items-center justify-between gap-2">
-        <Components.money money={@entry[:price]} />
+        <Components.money :if={!is_tuple(@entry[:price])} money={@entry[:price]} />
+        <span
+          :if={is_tuple(@entry[:price])}
+          class={["truncate text-[12.5px] font-semibold text-[#17161a]", Components.space_font()]}
+        >
+          {Shared.Money.words(@entry.price)}
+        </span>
         <span
           :if={@entry[:stock]}
-          class={["text-[11px] font-bold", Design.entry(:stock, @entry[:stock_state] || :in_stock).fg]}
+          class={["flex-none text-[11px] font-bold", stock_tone(@entry)]}
         >
           {@entry.stock}
+        </span>
+      </div>
+      <div :if={@entry[:stock_note]} class="mt-1.5 flex items-center justify-between gap-2">
+        <span aria-hidden="true" class="flex flex-wrap gap-[2px]">
+          <span
+            :for={state <- @entry[:stock_states] || []}
+            class={["h-[5px] w-[9px] rounded-[2px]", Design.entry(:stock, state).dot]}
+          ></span>
+        </span>
+        <span class={["flex-none text-[11px] font-semibold", stock_tone(@entry)]}>
+          {@entry.stock_note}
         </span>
       </div>
     </div>
     """
   end
+
+  defp stock_tone(%{stock_tone: tone}), do: Design.tone(tone).fg
+
+  defp stock_tone(%{stock_state: state}) when is_atom(state) and not is_nil(state),
+    do: Design.entry(:stock, state).fg
+
+  defp stock_tone(_entry), do: Design.entry(:stock, :in_stock).fg
 end

@@ -122,8 +122,10 @@ defmodule MishkaCommerceWeb.ThumbBar do
     end
   end
 
+  # A plain number says how many there are, and only a toned one that something waits.
   defp waiting(counts, key) do
     case counts do
+      %{^key => {_count, :plain}} -> 0
       %{^key => {count, _tone}} when is_integer(count) -> count
       _none -> 0
     end

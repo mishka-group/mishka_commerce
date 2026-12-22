@@ -113,6 +113,23 @@ menu, the tabs) and `not_here/1` for a record the person may not read or that is
 moves is read once for the page, its blocks are worked out from that read, and a live burst is read once
 (`LivePage.soon/2`). A page adds no route or menu entry of its own outside `Routes` and `SidebarMenu`.
 
+## A list and its one-record page
+
+`Products` and `Product` are the pair to copy:
+
+| Need | Where it is |
+|---|---|
+| Tabs, tiles, ready views and the foot from one count | `Catalogue.counts/1`, given by the `:state` filter's counts and read by `Parts.Catalogue.ProductTiles` |
+| What a line says, in a fixed number of queries | one batched `:listed` calculation (`Catalogue.Calculations.Listed`) |
+| One set of filters for two tables | a fragment (`ProductFilters`) with the same `url_sync` prefix in both |
+| A page key in the address beside the table's | `preserve_params [:grid]` in `url_sync` |
+| Changes to many rows with an Undo, each in its own store | `Parts.Catalogue.Moves` |
+| A page that is no menu entry | an item with `nav: false` and `mark:` in the area's `menu/0`; without it the core refuses the page |
+| Buttons of plugins in a head | `Slots.actions/1`, answered by `"commerce_part"` with `Slots.handle/4` |
+| A button to a page of a later lane | `Shared.Pages.path/2`, `nil` until its route is there |
+| The number in the menu | a notifier and an `@reboot` action (`Catalogue.Notifiers.CountProducts`); a plain tone is no badge on a phone |
+| A menu at the end of a row | `actions_layout do dropdown [:more] end` |
+
 ## A resource with many pages
 
 When the pages of a resource make its file long, a page's additions (attributes, actions,
