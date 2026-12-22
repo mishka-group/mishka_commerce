@@ -304,6 +304,12 @@ defmodule MishkaCommerce.Catalogue.Variant do
       argument :language, :string, allow_nil?: false
     end
 
+    calculate :known_as,
+              :string,
+              expr(string_downcase(string_join([product.known_as, sku], " "))) do
+      description "What a picker of a variant searches in: what its product is known as, and its SKU."
+    end
+
     calculate :units_left, :integer, expr(shelf.to_sell)
     calculate :sku_key, :string, expr(fragment("lower(?)", sku))
 

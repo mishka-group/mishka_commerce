@@ -32,6 +32,39 @@ defmodule MishkaCommerce.Catalogue.Kinds do
   def known?(kind, site_id), do: kind in keys(site_id)
 
   @doc """
+  The kinds a product of the store may be of, for a person to pick from: `{key, label, summary}`, each in the reader's
+  language, `physical` first.
+  """
+  @spec choices(String.t()) :: [{String.t(), String.t(), String.t()}]
+  def choices(site_id) do
+    physical =
+      {@physical, gettext("Physical goods"), gettext("It has stock, a weight and a parcel.")}
+
+    [
+      physical
+      | Enum.map(Plugins.infos(ProductKind, site_id), &{&1.key, said(&1.label), said(&1.summary)})
+    ]
+  end
+
+  defp said(words), do: Gettext.gettext(MishkaCmsCore.Gettext, words)
+
+  @doc """
+  The guarded_struct of what `kind` keeps for a product or a variant (`c:MishkaCommerce.Plugin.ProductKind.editor_section/1`),
+  or nothing: it keeps none, the store has it off, or it failed.
+  """
+  @spec section(String.t(), :product | :variant, String.t()) :: module() | nil
+  def section(@physical, _of, _site_id), do: nil
+
+  def section(kind, of, site_id) do
+    with {:ok, plugin} <- Plugins.fetch(ProductKind, kind, site_id),
+         {:ok, section} <- run(plugin, :editor_section, [of]) do
+      section
+    else
+      _off_or_failed -> nil
+    end
+  end
+
+  @doc """
   What a kind keeps for a product or a variant, checked by the struct the kind gives for it
   (`c:MishkaCommerce.Plugin.ProductKind.editor_section/1`), as a plain map to store.
   """

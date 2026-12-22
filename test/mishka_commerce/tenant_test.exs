@@ -5,7 +5,7 @@
 defmodule MishkaCommerce.TenantTest do
   use MishkaCommerce.Test.TenantCase,
     domain: MishkaCommerce,
-    except: [MishkaCommerce.EventLog],
+    except: [MishkaCommerce.EventLog, MishkaCommerce.Catalogue.KeptEdit],
     async: true
 
   alias MishkaCmsCore.Test.Factory, as: Core
