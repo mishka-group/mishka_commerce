@@ -12,6 +12,7 @@ defmodule MishkaCommerce.Pay.Fragments.TaxPlaces do
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerce.Pay.TaxTry
+  alias MishkaCommerceWeb.FormTemplates.TypedPick
   alias MishkaCommerceWeb.Parts.Pay.TaxPlace
   alias MishkaCommerceWeb.Templates.{Actions, MiniRows}
 
@@ -197,6 +198,12 @@ defmodule MishkaCommerce.Pay.Fragments.TaxPlaces do
             placeholder fn -> dgettext("mishka_gervaz", "Can be added later") end
           end
         end
+      end
+
+      events do
+        relation TypedPick.Relation
+        validation TypedPick.Validation
+        submit TypedPick.Submit
       end
 
       presentation do
