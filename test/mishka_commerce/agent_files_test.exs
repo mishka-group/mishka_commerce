@@ -292,20 +292,19 @@ defmodule MishkaCommerce.AgentFilesTest do
     path = page |> Path.dirname() |> Path.join(link) |> Path.expand() |> Path.relative_to_cwd()
 
     case Path.split(path) do
-      ["deps", "mishka_" <> _name = package | _rest] ->
-        File.exists?(path) or not checkout?(package)
-
-      ["deps" | _rest] ->
-        File.exists?(path)
+      ["deps", package | _rest] ->
+        File.exists?(path) or beside_or_released?(package)
 
       _ours ->
         File.exists?(path)
     end
   end
 
-  defp checkout?(package) do
-    File.dir?(Path.join("deps", package)) and
-      not File.exists?(Path.join(["deps", package, ".hex"]))
+  defp beside_or_released?(package) do
+    folder = Path.join("deps", package)
+    ours? = package =~ ~r/^(mishka_.+|guarded_struct)$/
+
+    not File.dir?(folder) or (ours? and File.exists?(Path.join(folder, ".hex")))
   end
 
   defp paths(text) do
