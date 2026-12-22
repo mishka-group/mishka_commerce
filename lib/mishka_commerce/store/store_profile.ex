@@ -15,6 +15,16 @@ defmodule MishkaCommerce.Store.StoreProfile do
   The three `last_..._number` counters move only by an atomic update inside the action that uses the
   number, so two orders never get one. No action accepts them.
 
+  ## What a person changes
+
+    * `:update`, the details;
+    * `:renumber`, the prefix of the next order numbers;
+    * `:change_currency`, only while the store holds no amount in the old one
+      (`MishkaCommerce.Store.Validations.NoAmounts`): a price is a number of the currency's smallest unit, so
+      it would mean another amount;
+    * `:pause` and `:open`, whether it sells. The plugins are asked before a pause
+      (`commerce:store:before_pause`) and told of both (`commerce:store:paused`, `commerce:store:opened`).
+
   A profile is only ever made by the install (`:install`), which makes the permissions with it, so there
   is no create form and no create for a master.
 
@@ -47,6 +57,8 @@ defmodule MishkaCommerce.Store.StoreProfile do
   alias MishkaCmsCore.Runtime.Resources.Changes.TenantFromSite
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
   alias MishkaCommerce.Helpers.TimeZones
+  alias MishkaCommerce.Store.Changes.{AskStore, TellStore}
+  alias MishkaCommerce.Store.Validations.{KnownCurrency, NoAmounts}
 
   @details [:legal_name, :address, :phone, :weight_unit, :time_zone]
   @facts @details ++ [:currency, :home_country, :order_prefix, :plan, :goal_minor]
@@ -64,7 +76,17 @@ defmodule MishkaCommerce.Store.StoreProfile do
 
   events do
     event_log MishkaCommerce.EventLog
-    only_actions [:install, :update, :master_update, :system_set_up]
+
+    only_actions [
+      :install,
+      :update,
+      :master_update,
+      :system_set_up,
+      :renumber,
+      :change_currency,
+      :pause,
+      :open
+    ]
   end
 
   guardedstruct do
@@ -79,7 +101,7 @@ defmodule MishkaCommerce.Store.StoreProfile do
       derives: "sanitize(trim, squish) validate(optional=[string, max_len=24])"
 
     field :order_prefix, :string,
-      derives: "sanitize(trim) validate(optional=[string, regex=^[A-Z0-9]{2,4}$])"
+      derives: "sanitize(trim, upcase) validate(optional=[string, regex=^[A-Z0-9]{2,4}$])"
   end
 
   mishka_gervaz do
@@ -231,6 +253,57 @@ defmodule MishkaCommerce.Store.StoreProfile do
       validate present(:address), message: @needed
       validate {TenantContext, require_master: true}
       change TenantFromSite
+    end
+
+    update :renumber do
+      description "Gives the next order numbers another prefix. The numbers given stay as they are."
+      require_atomic? false
+      accept [:order_prefix]
+      validate present(:order_prefix), message: @needed
+      validate {TenantContext, require_master: false}
+      change optimistic_lock(:version)
+    end
+
+    update :change_currency do
+      description "Charges in another currency, while the store holds no amount in the old one."
+      require_atomic? false
+      accept [:currency]
+      validate {TenantContext, require_master: false}
+      validate KnownCurrency, where: changing(:currency)
+      validate {NoAmounts, []}, where: changing(:currency), before_action?: true
+      change set_attribute(:goal_minor, nil), where: changing(:currency)
+      change optimistic_lock(:version)
+    end
+
+    update :pause do
+      description "Stops the sale: the products stay visible and nobody can buy. A plugin may refuse."
+      require_atomic? false
+      accept [:paused_reason]
+
+      validate attribute_equals(:state, :open),
+        message: dgettext_noop("errors", "The store is not open.")
+
+      validate {TenantContext, require_master: false}
+      change set_attribute(:state, :paused)
+      change {AskStore, question: :before_pause}
+      change {TellStore, event: :paused}
+    end
+
+    update :open do
+      description "Opens a store that was paused, or that is set up and has the details its papers need."
+      require_atomic? false
+      accept []
+
+      validate attribute_in(:state, [:setting_up, :paused]),
+        message: dgettext_noop("errors", "The store is open, or closed for good.")
+
+      validate present([:legal_name, :address]),
+        message: dgettext_noop("errors", "The store needs its legal name and its address first.")
+
+      validate {TenantContext, require_master: false}
+      change set_attribute(:state, :open)
+      change set_attribute(:paused_reason, nil)
+      change {TellStore, event: :opened}
     end
 
     update :system_set_up do
