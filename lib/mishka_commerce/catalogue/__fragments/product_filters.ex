@@ -19,6 +19,7 @@ defmodule MishkaCommerce.Catalogue.Fragments.ProductFilters do
 
   alias MishkaCommerce.Catalogue
   alias MishkaCommerce.Catalogue.ProductList
+  alias MishkaCommerce.Helpers.Reader
 
   @every &__MODULE__.every_product?/1
 
@@ -41,7 +42,9 @@ defmodule MishkaCommerce.Catalogue.Fragments.ProductFilters do
           visible @every
 
           counts fn _query, state ->
-            if every_product?(state), do: Catalogue.counts(scope(state)), else: %{}
+            if every_product?(state),
+              do: Catalogue.counts(Reader.opts(state.current_user)),
+              else: %{}
           end
 
           apply fn query, value, _state -> ProductList.narrow(query, :state, value) end
@@ -114,7 +117,7 @@ defmodule MishkaCommerce.Catalogue.Fragments.ProductFilters do
 
       hooks do
         on_load fn query, %{filter_values: values, current_user: user} ->
-          shown = query |> ProductList.shown(values) |> ProductList.of(user)
+          shown = query |> ProductList.shown(values) |> Reader.over(user.site_id)
           {:cont, shown}
         end
       end
@@ -124,7 +127,4 @@ defmodule MishkaCommerce.Catalogue.Fragments.ProductFilters do
   @doc "Whether the table is of every product, and not of the variants of one."
   @spec every_product?(map()) :: boolean()
   def every_product?(%{filter_values: values}), do: not is_map_key(values, :product_id)
-
-  defp scope(%{current_user: %{site_id: nil} = master}), do: [actor: master]
-  defp scope(%{current_user: %{site_id: site_id} = user}), do: [actor: user, tenant: site_id]
 end

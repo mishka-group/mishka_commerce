@@ -119,8 +119,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customers.Index do
   def handle_info({:buyers_picked, _what, []}, socket),
     do: {:noreply, Toast.push(socket, :info, gettext("They are not on the list any more."))}
 
-  def handle_info({:buyers_picked, :tag, customers}, socket),
-    do: {:noreply, socket |> assign(:picked, customers) |> FormWindow.show(@tag)}
+  def handle_info({:buyers_picked, :tag, customers}, socket) do
+    new_socket = socket |> assign(:picked, customers) |> FormWindow.show(@tag)
+    {:noreply, new_socket}
+  end
 
   def handle_info({:buyers_picked, :merge, [one, other]}, socket),
     do: {:noreply, merge(socket, one, other)}
@@ -189,16 +191,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customers.Index do
   end
 
   defp merge(socket, %{site_id: site_id} = one, %{site_id: site_id} = other) do
-    case one.is_erased or other.is_erased do
-      true ->
-        words =
-          gettext("An erased person cannot be merged: there is no name or email left to keep.")
+    if one.is_erased or other.is_erased do
+      words =
+        gettext("An erased person cannot be merged: there is no name or email left to keep.")
 
-        Toast.push(socket, :warn, words)
-
-      false ->
-        user = AdminSite.acting(socket.assigns.current_user, site_id)
-        socket |> MergeWindow.both(one, other, user) |> FormWindow.show(MergeWindow.id())
+      Toast.push(socket, :warn, words)
+    else
+      user = AdminSite.acting(socket.assigns.current_user, site_id)
+      socket |> MergeWindow.both(one, other, user) |> FormWindow.show(MergeWindow.id())
     end
   end
 

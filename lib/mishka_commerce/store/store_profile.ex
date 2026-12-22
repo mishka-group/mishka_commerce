@@ -55,10 +55,12 @@ defmodule MishkaCommerce.Store.StoreProfile do
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
+  alias MishkaCmsCore.Layouts.SidebarStatus
   alias MishkaCmsCore.Runtime.Resources.Changes.TenantFromSite
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
+  alias MishkaCommerce.Events
   alias MishkaCommerce.Helpers.TimeZones
-  alias MishkaCommerce.Store.Changes.{AskStore, TellStore}
+  alias MishkaCommerce.Resources.Changes.{Ask, Tell}
   alias MishkaCommerce.Store.Validations.{KnownCurrency, NoAmounts}
   alias MishkaCommerceWeb.FormTemplates.TypedPick
 
@@ -265,6 +267,11 @@ defmodule MishkaCommerce.Store.StoreProfile do
       primary? true
       accept [:order_prefix]
       validate {TenantContext, require_master: false}
+
+      change {Ask,
+              question: Events.store_before_create(), payload: &__MODULE__.to_make/2, on: :state}
+
+      change {Tell, notice: Events.store_created(), payload: :store}
     end
 
     update :update do
@@ -318,8 +325,9 @@ defmodule MishkaCommerce.Store.StoreProfile do
 
       validate {TenantContext, require_master: false}
       change set_attribute(:state, :paused)
-      change {AskStore, question: :before_pause}
-      change {TellStore, event: :paused}
+      change {Ask, question: Events.store_before_pause(), payload: :store, on: :state}
+      change {Tell, notice: Events.store_paused(), payload: :store}
+      change after_transaction(&__MODULE__.sidebar/3)
     end
 
     update :open do
@@ -336,7 +344,8 @@ defmodule MishkaCommerce.Store.StoreProfile do
       validate {TenantContext, require_master: false}
       change set_attribute(:state, :open)
       change set_attribute(:paused_reason, nil)
-      change {TellStore, event: :opened}
+      change {Tell, notice: Events.store_opened(), payload: :store}
+      change after_transaction(&__MODULE__.sidebar/3)
     end
 
     update :system_set_up do
@@ -513,6 +522,22 @@ defmodule MishkaCommerce.Store.StoreProfile do
     update_timestamp :updated_at, public?: true
   end
 
+  relationships do
+    has_many :stock_levels, MishkaCommerce.Stock.StockLevel do
+      source_attribute :site_id
+      destination_attribute :site_id
+    end
+  end
+
+  aggregates do
+    sum :stock_cost_minor, :stock_levels, :cost_minor do
+      default 0
+      authorize? false
+      multitenancy :bypass
+      description "What the units on its shelves cost (`MishkaCommerce.Stock.Figures`)."
+    end
+  end
+
   identities do
     identity :one_per_site, [:site_id]
   end
@@ -525,4 +550,21 @@ defmodule MishkaCommerce.Store.StoreProfile do
       {dgettext("mishka_gervaz", "Ounces and pounds"), "imperial"}
     ]
   end
+
+  @doc "What the plugins are asked before a site becomes a store: there is no profile yet, so what it starts with."
+  @spec to_make(Ash.Changeset.t(), term()) :: {:ok, %{store: map()}}
+  def to_make(%{tenant: site_id} = changeset, _actor) do
+    prefix = Ash.Changeset.get_attribute(changeset, :order_prefix)
+    {:ok, %{store: %{site_id: site_id, order_prefix: prefix}}}
+  end
+
+  @doc "Has the sidebar of every open page read again whether the store is paused (`MishkaCommerce.Hooks.SidebarStatus`)."
+  @spec sidebar(Ash.Changeset.t(), {:ok, struct()} | {:error, term()}, term()) ::
+          {:ok, struct()} | {:error, term()}
+  def sidebar(_changeset, {:ok, %{site_id: site_id}} = result, _context) do
+    SidebarStatus.changed(site_id)
+    result
+  end
+
+  def sidebar(_changeset, result, _context), do: result
 end

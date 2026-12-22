@@ -35,8 +35,9 @@ defmodule MishkaCommerce.Stock.Shelf do
 
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
-  alias MishkaCommerce.Stock.Changes.AskMove
-  alias MishkaCommerce.Stock.Manual.{ByHand, LowFrom}
+  alias MishkaCommerce.Events
+  alias MishkaCommerce.Resources.Changes.Ask
+  alias MishkaCommerce.Stock.Actions.{ByHand, LowFrom}
   alias MishkaCommerce.Stock.Preparations.ShelfList
 
   @catalogue ["admin:dashboard:commerce:catalogue", "admin:api:commerce:catalogue"]
@@ -93,7 +94,10 @@ defmodule MishkaCommerce.Stock.Shelf do
         argument :location_id, :uuid
         argument :seen, :integer
         validate {TenantContext, require_master: master?}
-        change AskMove
+
+        change {Ask,
+                question: Events.stock_before_move(), payload: &__MODULE__.asked/2, on: :units}
+
         manual {ByHand, does: :change}
       end
     end
@@ -108,7 +112,10 @@ defmodule MishkaCommerce.Stock.Shelf do
         argument :to_id, :uuid, allow_nil?: false
         argument :units, :integer, allow_nil?: false, constraints: [min: 1, max: 99_999]
         validate {TenantContext, require_master: master?}
-        change AskMove
+
+        change {Ask,
+                question: Events.stock_before_move(), payload: &__MODULE__.asked/2, on: :units}
+
         manual {ByHand, does: :move}
       end
     end
@@ -284,5 +291,16 @@ defmodule MishkaCommerce.Stock.Shelf do
 
   identities do
     identity :one_per_store, [:id]
+  end
+
+  @doc "What the plugins are asked before a person changes or moves the units of one variant (`MishkaCommerce.Resources.Changes.Ask`)."
+  @spec asked(Ash.Changeset.t(), struct() | nil) :: {:ok, %{move: map()}}
+  def asked(%{data: %{id: id}, arguments: arguments}, actor) do
+    about =
+      arguments
+      |> Map.take([:way, :units, :kind, :note, :from_id, :to_id, :location_id])
+      |> Map.put_new(:kind, :moved)
+
+    {:ok, %{move: Map.merge(about, %{variant_ids: [id], actor_id: actor && actor.id})}}
   end
 end

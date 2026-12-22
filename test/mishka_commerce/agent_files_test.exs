@@ -257,10 +257,7 @@ defmodule MishkaCommerce.AgentFilesTest do
   defp reached([], seen), do: seen
 
   defp reached([page | rest], seen) do
-    case page in seen do
-      true -> reached(rest, seen)
-      false -> reached(next(page) ++ rest, [page | seen])
-    end
+    if page in seen, do: reached(rest, seen), else: reached(next(page) ++ rest, [page | seen])
   end
 
   defp next(page) do

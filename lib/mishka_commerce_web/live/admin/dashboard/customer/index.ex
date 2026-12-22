@@ -311,17 +311,15 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
 
   defp saved(%StoreCredit{amount_minor: minor}, socket) do
     words =
-      case minor > 0 do
-        true ->
-          gettext("{$name} has {$balance} of store credit now.",
-            name: name(socket),
-            balance: Money.format(socket.assigns.balance)
-          )
-
-        false ->
-          gettext("It is taken away. {$balance} is left.",
-            balance: Money.format(socket.assigns.balance)
-          )
+      if minor > 0 do
+        gettext("{$name} has {$balance} of store credit now.",
+          name: name(socket),
+          balance: Money.format(socket.assigns.balance)
+        )
+      else
+        gettext("It is taken away. {$balance} is left.",
+          balance: Money.format(socket.assigns.balance)
+        )
       end
 
     ok(socket, words)
@@ -396,10 +394,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
   defp fit(%{country: nil}), do: nil
 
   defp fit(%{tax_number: number, country: country}) do
-    case TaxNumber.fits?(number, country) do
-      true -> {:ok, gettext("Looks right for {$country}", country: Countries.name(country))}
-      false -> {:warn, gettext("Does not fit {$country}", country: Countries.name(country))}
-    end
+    if TaxNumber.fits?(number, country),
+      do: {:ok, gettext("Looks right for {$country}", country: Countries.name(country))},
+      else: {:warn, gettext("Does not fit {$country}", country: Countries.name(country))}
   end
 
   defp tax_help(%{country: nil}),

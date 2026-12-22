@@ -27,10 +27,9 @@ defmodule MishkaCommerce.Buyers.Changes.Happened do
 
   @impl true
   def init(opts) do
-    case opts[:kind] in CustomerEvent.kinds() do
-      true -> {:ok, opts}
-      false -> {:error, "Happened needs a :kind of CustomerEvent"}
-    end
+    if opts[:kind] in CustomerEvent.kinds(),
+      do: {:ok, opts},
+      else: {:error, "Happened needs a :kind of CustomerEvent"}
   end
 
   @impl true

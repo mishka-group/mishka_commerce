@@ -18,7 +18,7 @@ defmodule MishkaCommerce.Stock.MoveForm do
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerce.Helpers.StoreField
-  alias MishkaCommerce.Stock.Manual.FromForm
+  alias MishkaCommerce.Stock.Actions.FromForm
   alias MishkaCommerceWeb.FormTemplates.TypedPick
   alias MishkaCommerceWeb.Parts.Stock.Change
 

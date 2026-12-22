@@ -27,7 +27,8 @@ defmodule MishkaCommerce.Catalogue.Content.Parts do
     with :ok <- one_variant(state),
          :ok <- no_part(state),
          :ok <- fits(given, state) do
-      {:ok, given |> Enum.with_index() |> Enum.map(&row(&1, held))}
+      rows = given |> Enum.with_index() |> Enum.map(&row(&1, held))
+      {:ok, rows}
     end
   end
 

@@ -167,7 +167,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Settings.Index do
 
   def handle_info({:commerce, "store", _moment, _about} = message, socket) do
     hand_on(message, socket)
-    {:noreply, socket |> sections() |> state()}
+    new_socket = socket |> sections() |> state()
+    {:noreply, new_socket}
   end
 
   def handle_info(message, socket) do

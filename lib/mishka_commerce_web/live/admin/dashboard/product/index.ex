@@ -70,8 +70,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Product.Index do
   end
 
   @impl true
-  def handle_params(%{"id" => id}, _uri, socket),
-    do: {:noreply, socket |> assign(id: id) |> load()}
+  def handle_params(%{"id" => id}, _uri, socket) do
+    new_socket = socket |> assign(id: id) |> load()
+    {:noreply, new_socket}
+  end
 
   defp load(%{assigns: %{id: id, current_user: user}} = socket) do
     case ProductSheet.read(id, user) do
@@ -91,16 +93,20 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Product.Index do
   end
 
   @impl true
-  def handle_event("product_status", %{"to" => to}, %{assigns: %{product: %{id: id}}} = socket),
-    do: {:noreply, socket |> status(to, id) |> load()}
+  def handle_event("product_status", %{"to" => to}, %{assigns: %{product: %{id: id}}} = socket) do
+    new_socket = socket |> status(to, id) |> load()
+    {:noreply, new_socket}
+  end
 
   def handle_event(
         "product_language",
         %{"language" => language, "state" => state},
         %{assigns: %{product: %{}}} = socket
       )
-      when state in ["live", "draft"],
-      do: {:noreply, socket |> language(language, state, true) |> load()}
+      when state in ["live", "draft"] do
+    new_socket = socket |> language(language, state, true) |> load()
+    {:noreply, new_socket}
+  end
 
   def handle_event("commerce_part", %{"key" => key} = params, socket),
     do: {:noreply, Slots.handle("commerce:product:actions", key, socket, params)}
@@ -147,14 +153,18 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Product.Index do
   def handle_info({:commerce, _area, _moment, _about} = message, socket),
     do: {:noreply, LivePage.heard_row(socket, message, %{}, &load/1)}
 
-  def handle_info({:toast_undo, {:product_moves, moves}}, socket),
-    do: {:noreply, socket |> Moves.undo(moves) |> load()}
+  def handle_info({:toast_undo, {:product_moves, moves}}, socket) do
+    new_socket = socket |> Moves.undo(moves) |> load()
+    {:noreply, new_socket}
+  end
 
   def handle_info(
         {:toast_undo, {:product_language, code, state}},
         %{assigns: %{product: %{}}} = socket
-      ),
-      do: {:noreply, socket |> language(code, state, false) |> load()}
+      ) do
+    new_socket = socket |> language(code, state, false) |> load()
+    {:noreply, new_socket}
+  end
 
   def handle_info({:commerce_grid, :saved, ids}, socket) do
     new_socket = socket |> Toast.push(:ok, VariantCells.saved(length(ids))) |> load()

@@ -8,17 +8,15 @@ defmodule MishkaCommerce.Stock.Figures do
   master looks at all of them.
   """
 
-  import Ecto.Query, only: [from: 2]
-
   require Ash.Query
 
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
+  alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerce.Money
-  alias MishkaCommerce.Stock.{Batch, BatchLine, Shelf, StockLevel}
+  alias MishkaCommerce.Stock.{Batch, BatchLine, Shelf}
   alias MishkaCommerce.Store.Helpers.Rates
   alias MishkaCommerce.Store.StoreProfile
 
-  @repo Application.compile_env!(:mishka_cms_core, :repo)
   @catalogue ["admin:dashboard:commerce:catalogue"]
   @shared "USD"
 
@@ -45,11 +43,10 @@ defmodule MishkaCommerce.Stock.Figures do
 
   # A set has no units of its own, and only what is on the site is sold out or low.
   defp shelves(%{site_id: site_id} = user) do
-    action = if site_id, do: :list, else: :master_list
     live = &Ash.Query.filter(Shelf, live and state == ^&1)
 
     Shelf
-    |> Ash.Query.for_read(action, %{}, actor: user, tenant: site_id)
+    |> Ash.Query.for_read(Reader.action(site_id, :list, :master_list), %{}, Reader.opts(user))
     |> Ash.aggregate!([
       {:variants, :count},
       {:sets, :count, query: Ash.Query.filter(Shelf, is_set)},
@@ -61,8 +58,8 @@ defmodule MishkaCommerce.Stock.Figures do
   end
 
   defp batches(%{site_id: site_id} = user) do
-    action = if site_id, do: :read, else: :master_read
-    opts = [actor: user, tenant: site_id]
+    action = Reader.action(site_id, :read, :master_read)
+    opts = Reader.opts(user)
 
     expected =
       Batch
@@ -81,15 +78,16 @@ defmodule MishkaCommerce.Stock.Figures do
 
   @doc """
   What the units on the shelves cost: in the store's currency, or for every store summed in USD at each store's own
-  rate. Nothing for somebody who may not read a cost.
+  rate. Nothing for somebody who may not read a cost, which is what decides here: who counts the stock need not hold
+  the settings of the store, whose profile names the currency.
   """
   @spec worth(map()) :: worth() | nil
   def worth(user) do
     if AccessPermissions.match?(user, %{}, permissions: @catalogue), do: summed(user)
   end
 
-  defp summed(%{site_id: nil}) do
-    {known, unknown} = costs() |> @repo.all() |> Enum.map(&in_shared/1) |> Enum.split_with(& &1)
+  defp summed(%{site_id: nil} = master) do
+    {known, unknown} = master |> stores() |> Enum.map(&in_shared/1) |> Enum.split_with(& &1)
 
     %{
       money: Enum.reduce(known, money(0, @shared), &Money.add(&2, &1)),
@@ -97,32 +95,32 @@ defmodule MishkaCommerce.Stock.Figures do
     }
   end
 
-  defp summed(%{site_id: site_id}) do
-    query = costs()
+  defp summed(user) do
+    case stores(user) do
+      [%{currency: currency, stock_cost_minor: minor}] ->
+        %{money: money(minor, currency), without_rate: 0}
 
-    case @repo.all(from([_level, _variant, store] in query, where: store.site_id == ^site_id)) do
-      [{_site_id, currency, minor}] -> %{money: money(minor, currency), without_rate: 0}
-      [] -> nil
+      [] ->
+        nil
     end
   end
 
-  # One sum a store: Ash has no group by.
-  defp costs do
-    from(level in StockLevel,
-      join: variant in "mishka_commerce_variants",
-      on: variant.id == level.variant_id,
-      join: store in StoreProfile,
-      on: store.site_id == level.site_id,
-      group_by: [store.site_id, store.currency],
-      select:
-        {store.site_id, store.currency,
-         type(sum(level.on_shelf * coalesce(variant.cost_minor, 0)), :integer)}
+  defp stores(%{site_id: site_id} = user) do
+    StoreProfile
+    |> Reader.over(site_id)
+    |> Ash.Query.filter(exists(stock_levels, true))
+    |> Ash.Query.load(:stock_cost_minor)
+    |> Ash.Query.for_read(
+      Reader.action(site_id, :read, :master_read),
+      %{},
+      [authorize?: false] ++ Reader.opts(user)
     )
+    |> Ash.read!()
   end
 
-  defp in_shared({_site_id, @shared, minor}), do: money(minor, @shared)
+  defp in_shared(%{currency: @shared, stock_cost_minor: minor}), do: money(minor, @shared)
 
-  defp in_shared({site_id, currency, minor}) do
+  defp in_shared(%{site_id: site_id, currency: currency, stock_cost_minor: minor}) do
     with %Rates{} = rates <- Rates.of(site_id),
          {:ok, money} <- Rates.convert(rates, money(minor, currency), @shared) do
       money

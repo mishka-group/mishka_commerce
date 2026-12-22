@@ -20,10 +20,9 @@ defmodule MishkaCommerce.Buyers.Changes.Tagged do
 
   @impl true
   def init(opts) do
-    case opts[:way] in [:add, :remove] do
-      true -> {:ok, opts}
-      false -> {:error, "Tagged needs the :way, :add or :remove"}
-    end
+    if opts[:way] in [:add, :remove],
+      do: {:ok, opts},
+      else: {:error, "Tagged needs the :way, :add or :remove"}
   end
 
   @impl true

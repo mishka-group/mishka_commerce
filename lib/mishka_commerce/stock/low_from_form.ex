@@ -17,7 +17,7 @@ defmodule MishkaCommerce.Stock.LowFromForm do
 
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
-  alias MishkaCommerce.Stock.Manual.FromForm
+  alias MishkaCommerce.Stock.Actions.FromForm
 
   mishka_gervaz do
     form do

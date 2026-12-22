@@ -13,7 +13,7 @@ defmodule MishkaCommerce.Catalogue.Notifiers.CountProducts do
 
   ## Telemetry
 
-  `[:mishka_commerce, :catalogue, :live_counted]` after a store is counted, with `:site_id`; measurement `:products`.
+  `[:mishka_cms, :commerce_catalogue, :live_counted]` after a store is counted, with `:site_id`; measurement `:products`.
   """
 
   use Ash.Notifier
@@ -67,8 +67,12 @@ defmodule MishkaCommerce.Catalogue.Notifiers.CountProducts do
   defp put(site_id, products) do
     Counts.put(@key, products, :plain, site_id)
 
-    :telemetry.execute([:mishka_commerce, :catalogue, :live_counted], %{products: products}, %{
-      site_id: site_id
-    })
+    :telemetry.execute(
+      [:mishka_cms, :commerce_catalogue, :live_counted],
+      %{products: products},
+      %{
+        site_id: site_id
+      }
+    )
   end
 end

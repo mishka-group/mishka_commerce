@@ -44,7 +44,8 @@ defmodule MishkaCommerce.Catalogue.Content.Variants do
          {:ok, rows} <- with_kind(rows, state),
          {:ok, rows} <- Sku.fill(rows, state),
          :ok <- removable(rows, state) do
-      {:ok, rows |> Enum.with_index() |> Enum.map(&placed/1)}
+      placed = rows |> Enum.with_index() |> Enum.map(&placed/1)
+      {:ok, placed}
     end
   end
 
@@ -69,15 +70,13 @@ defmodule MishkaCommerce.Catalogue.Content.Variants do
     count = Enum.reduce(options, 1, fn {_name, values}, count -> count * length(values) end)
     most = Content.limits().variants
 
-    case count > most do
-      true ->
-        message =
-          dgettext_noop("errors", "make %{made} variants, and a product has %{most} at most")
+    if count > most do
+      message =
+        dgettext_noop("errors", "make %{made} variants, and a product has %{most} at most")
 
-        {:error, [{nil, :options, message, [made: count, most: most]}]}
-
-      false ->
-        {:ok, matrix(options, moved(state))}
+      {:error, [{nil, :options, message, [made: count, most: most]}]}
+    else
+      {:ok, matrix(options, moved(state))}
     end
   end
 

@@ -14,7 +14,8 @@ defmodule MishkaCommerce.Catalogue.ProductSheet do
 
   require Ash.Query
 
-  alias MishkaCommerce.Catalogue.{Product, ProductList}
+  alias MishkaCommerce.Catalogue.Product
+  alias MishkaCommerce.Helpers.Reader
 
   @load [
     :listed,
@@ -43,11 +44,12 @@ defmodule MishkaCommerce.Catalogue.ProductSheet do
     Product
     |> Ash.Query.filter(id == ^id)
     |> Ash.Query.load(@load)
-    |> ProductList.of(user)
-    |> Ash.Query.for_read(action(user), %{}, ProductList.scope(user))
+    |> Reader.over(user.site_id)
+    |> Ash.Query.for_read(
+      Reader.action(user.site_id, :read, :master_read),
+      %{},
+      Reader.opts(user)
+    )
     |> Ash.read_one()
   end
-
-  defp action(%{site_id: nil}), do: :master_read
-  defp action(_of_a_store), do: :read
 end

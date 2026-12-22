@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-defmodule MishkaCommerce.Stock.Manual.FromForm do
+defmodule MishkaCommerce.Stock.Actions.FromForm do
   @moduledoc """
   What a form of the Stock page with no table of its own does (`does: :low_from` or `:move`): the action of the
   shelf, as the person who sent it, on the variant as that person may read it. Its `called` is the variant's
@@ -15,7 +15,7 @@ defmodule MishkaCommerce.Stock.Manual.FromForm do
   require Ash.Query
 
   alias Ash.Error.Changes.{InvalidArgument, InvalidAttribute}
-  alias MishkaCommerce.Stock.Helpers.Acting
+  alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerce.Stock.Shelf
   alias MishkaCommerceWeb.Parts.Stock.Words
 
@@ -31,7 +31,7 @@ defmodule MishkaCommerce.Stock.Manual.FromForm do
     asked = changeset.attributes
 
     with {:ok, shelf} <- shelf(asked.variant_id, actor),
-         by = Acting.opts(actor, shelf.site_id),
+         by = Reader.acting(actor, shelf.site_id),
          {:ok, done} <- run(opts[:does], shelf, asked, by) do
       form = struct(changeset.resource, asked)
       {:ok, answered(%{form | id: Ash.UUID.generate(), called: Words.variant(shelf)}, done)}

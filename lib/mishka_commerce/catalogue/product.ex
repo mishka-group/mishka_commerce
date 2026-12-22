@@ -84,21 +84,22 @@ defmodule MishkaCommerce.Catalogue.Product do
     Photo,
     ProductText,
     RelatedProduct,
+    Sellable,
     Variant
   }
 
   alias MishkaCommerce.Catalogue.Changes.{
-    AskFirst,
     Duplicate,
     KeepSellable,
     SaveContent,
     SetLanguage,
-    Tell,
     Version
   }
 
   alias MishkaCommerce.Catalogue.Notifiers.CountProducts
   alias MishkaCommerce.Catalogue.Validations.{Free, KnownKind, PreOrder, WithinPlan}
+  alias MishkaCommerce.Events
+  alias MishkaCommerce.Resources.Changes.{Ask, Tell}
   alias MishkaCommerce.Stock.Preparations.OnTheSite
   alias MishkaCommerce.Store.StoreProfile
 
@@ -220,7 +221,7 @@ defmodule MishkaCommerce.Catalogue.Product do
       validate {TenantContext, require_master: false}
       validate WithinPlan
       change SaveContent
-      change {Tell, event: :created}
+      change {Tell, notice: Events.product_created(), payload: :product}
     end
 
     create :master_create do
@@ -231,7 +232,7 @@ defmodule MishkaCommerce.Catalogue.Product do
       validate WithinPlan
       change TenantFromSite
       change SaveContent
-      change {Tell, event: :created}
+      change {Tell, notice: Events.product_created(), payload: :product}
     end
 
     create :duplicate do
@@ -243,7 +244,7 @@ defmodule MishkaCommerce.Catalogue.Product do
       validate WithinPlan
       change Duplicate
       change SaveContent
-      change {Tell, event: :created}
+      change {Tell, notice: Events.product_created(), payload: :product}
     end
 
     update :update do
@@ -256,7 +257,7 @@ defmodule MishkaCommerce.Catalogue.Product do
       change Version
       change SaveContent
       change KeepSellable
-      change {Tell, event: :updated}
+      change {Tell, notice: Events.product_updated(), payload: :product}
     end
 
     update :master_update do
@@ -270,7 +271,7 @@ defmodule MishkaCommerce.Catalogue.Product do
       change Version
       change SaveContent
       change KeepSellable
-      change {Tell, event: :updated}
+      change {Tell, notice: Events.product_updated(), payload: :product}
     end
 
     update :set_language do
@@ -281,7 +282,7 @@ defmodule MishkaCommerce.Catalogue.Product do
       validate {TenantContext, require_master: false}
       change Version
       change SetLanguage
-      change {Tell, event: :updated}
+      change {Tell, notice: Events.product_updated(), payload: :product}
     end
 
     update :publish do
@@ -297,9 +298,12 @@ defmodule MishkaCommerce.Catalogue.Product do
       change set_attribute(:published_at, &DateTime.utc_now/0)
       change set_attribute(:draft_step, nil)
       change Version
-      change {AskFirst, question: :product_before_publish, check: :sellable}
+
+      change {Ask,
+              question: Events.product_before_publish(), payload: &Sellable.asked/2, on: :status}
+
       change KeepSellable
-      change {Tell, event: :published}
+      change {Tell, notice: Events.product_published(), payload: :product}
     end
 
     update :unpublish do
@@ -313,7 +317,7 @@ defmodule MishkaCommerce.Catalogue.Product do
 
       change set_attribute(:status, :draft)
       change Version
-      change {Tell, event: :updated}
+      change {Tell, notice: Events.product_updated(), payload: :product}
     end
 
     update :hide do
@@ -327,7 +331,7 @@ defmodule MishkaCommerce.Catalogue.Product do
 
       change set_attribute(:status, :hidden)
       change Version
-      change {Tell, event: :updated}
+      change {Tell, notice: Events.product_updated(), payload: :product}
     end
 
     update :archive do
@@ -338,7 +342,7 @@ defmodule MishkaCommerce.Catalogue.Product do
       validate {Free, from: :sets}
       change set_attribute(:status, :archived)
       change Version
-      change {Tell, event: :updated}
+      change {Tell, notice: Events.product_updated(), payload: :product}
     end
 
     update :restore do
@@ -353,7 +357,7 @@ defmodule MishkaCommerce.Catalogue.Product do
       validate WithinPlan
       change set_attribute(:status, :draft)
       change Version
-      change {Tell, event: :updated}
+      change {Tell, notice: Events.product_updated(), payload: :product}
     end
 
     action :system_count_live do
@@ -366,10 +370,11 @@ defmodule MishkaCommerce.Catalogue.Product do
     end
 
     update :system_touch do
-      description "Counts the version up after one of its variants changed on its own."
+      description "Counts the version up after one of its variants changed on its own, or its price followed a part's."
       require_atomic? false
       accept []
       change atomic_update(:version, expr(version + 1))
+      change {Tell, notice: Events.product_updated(), payload: :product}
     end
 
     destroy :destroy do
@@ -379,8 +384,8 @@ defmodule MishkaCommerce.Catalogue.Product do
       validate {TenantContext, require_master: false}
       validate {Free, from: :all}
       change Version
-      change {AskFirst, question: :product_before_delete}
-      change {Tell, event: :deleted}
+      change {Ask, question: Events.product_before_delete(), payload: :product, on: :status}
+      change {Tell, notice: Events.product_deleted(), payload: :product}
     end
   end
 

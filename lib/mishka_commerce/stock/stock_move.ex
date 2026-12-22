@@ -26,7 +26,7 @@ defmodule MishkaCommerce.Stock.StockMove do
   use Ash.Resource,
     otp_app: :mishka_commerce,
     domain: MishkaCommerce,
-    notifiers: [Ash.Notifier.PubSub, MishkaCommerce.Stock.Notifiers.Tell],
+    notifiers: [Ash.Notifier.PubSub],
     fragments: [
       MishkaCommerce.Stock.Fragments.MoveTable,
       MishkaCommerce.Stock.Fragments.Kept,
@@ -35,8 +35,10 @@ defmodule MishkaCommerce.Stock.StockMove do
     ]
 
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
+  alias MishkaCommerce.Events
   alias MishkaCommerce.Resources.Calculations.DoneBy
-  alias MishkaCommerce.Stock.Manual.ByHand
+  alias MishkaCommerce.Resources.Changes.Tell
+  alias MishkaCommerce.Stock.Actions.ByHand
 
   @by_hand [:start, :received, :counted, :damaged, :gift, :correction]
   @kinds @by_hand ++ [:sold, :returned, :moved_out, :moved_in]
@@ -114,6 +116,7 @@ defmodule MishkaCommerce.Stock.StockMove do
       description "Writes a change down, from the change itself."
       primary? true
       accept @fields
+      change {Tell, notice: Events.stock_moved(), payload: :move}
     end
   end
 

@@ -43,5 +43,4 @@ all or nothing, never more than there is, no deadlock, safe to run again. To cal
 - `Ash.bulk_update` with a nested action that fails rolls back the outer transaction and loses the error's path:
   `rollback_on_error?: false`, as in `Stock.count/2`.
 - Loads over every store need `multitenancy :bypass_all`; plain `:bypass` leaves the nested ones without a tenant.
-- `stock/__manual/` holds the manual actions of the page's forms. The skill's folder for them is `__actions`: a new one
-  goes there.
+- `stock/__actions/` holds the manual and generic actions. `stock/sheet.ex` reads one variant, place or batch for the page.

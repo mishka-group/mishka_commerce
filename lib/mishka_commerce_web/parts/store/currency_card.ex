@@ -42,10 +42,9 @@ defmodule MishkaCommerceWeb.Parts.Store.CurrencyCard do
   defp rounded(%{price: price, comes_to: %{minor: exact} = comes_to, shown: %{minor: shown}}) do
     said = [price: Money.format(price), exact: Money.format(comes_to)]
 
-    case shown > exact do
-      true -> gettext("{$price} comes to {$exact}, rounded up for visitors.", said)
-      false -> gettext("{$price} comes to {$exact}, rounded for visitors.", said)
-    end
+    if shown > exact,
+      do: gettext("{$price} comes to {$exact}, rounded up for visitors.", said),
+      else: gettext("{$price} comes to {$exact}, rounded for visitors.", said)
   end
 
   defp from(nil, _site_id), do: gettext("No rate yet, so visitors do not see it.")

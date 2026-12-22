@@ -140,7 +140,7 @@ defmodule MishkaCommerce.Resources.Changes.SealSecrets do
   defp secret(typed, _now), do: seal(typed)
 
   # Code that writes back what it read hands a sealed text, which is not sealed twice.
-  defp seal(%Secret{} = secret), do: {:ok, secret |> Secret.reveal() |> Secret.seal()}
+  defp seal(%Secret{} = secret), do: {:ok, Secret.seal(Secret.reveal(secret))}
 
   defp seal(text) when is_binary(text) and text != "" do
     case Secret.open(text) do

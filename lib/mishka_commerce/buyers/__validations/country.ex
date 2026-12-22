@@ -12,20 +12,16 @@ defmodule MishkaCommerce.Buyers.Validations.Country do
 
   @impl true
   def init(opts) do
-    case is_atom(opts[:attribute]) do
-      true -> {:ok, opts}
-      false -> {:error, "Country needs the :attribute it is about"}
-    end
+    if is_atom(opts[:attribute]),
+      do: {:ok, opts},
+      else: {:error, "Country needs the :attribute it is about"}
   end
 
   @impl true
   def validate(changeset, opts, _context) do
-    case Ash.Changeset.get_attribute(changeset, opts[:attribute]) in [nil | Countries.codes()] do
-      true ->
-        :ok
-
-      false ->
+    if Ash.Changeset.get_attribute(changeset, opts[:attribute]) in [nil | Countries.codes()],
+      do: :ok,
+      else:
         {:error, field: opts[:attribute], message: dgettext_noop("errors", "is not a country")}
-    end
   end
 end

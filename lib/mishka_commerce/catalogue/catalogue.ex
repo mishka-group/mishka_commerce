@@ -27,6 +27,7 @@ defmodule MishkaCommerce.Catalogue do
 
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCommerce.Catalogue.{Product, ProductType, Variant}
+  alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerce.Stock.Shelf
 
   @most 100
@@ -79,12 +80,12 @@ defmodule MishkaCommerce.Catalogue do
     |> Map.merge(variants)
   end
 
-  defp read(resource, opts) do
-    case opts[:tenant] do
-      nil -> Ash.Query.for_read(resource, :master_read, %{}, opts)
-      _site_id -> Ash.Query.for_read(resource, :read, %{}, opts)
-    end
-  end
+  defp read(resource, opts),
+    do: Ash.Query.for_read(resource, Reader.action(opts[:tenant], :read, :master_read), %{}, opts)
+
+  @doc "How many products `user` may read, the archived too: of their store, or of every store for a master on All stores."
+  @spec count(map()) :: non_neg_integer()
+  def count(user), do: Product |> read(Reader.opts(user)) |> Ash.count!()
 
   @doc "The types the products of a person's store have, or of every store for a master on All stores."
   @spec types(map() | nil) :: [String.t()]

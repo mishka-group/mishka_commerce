@@ -13,16 +13,14 @@ defmodule MishkaCommerce.Store.Validations.KnownCurrency do
 
   @impl true
   def validate(changeset, _opts, _context) do
-    case changeset |> Ash.Changeset.get_attribute(:currency) |> Currencies.known?() do
-      true ->
-        :ok
-
-      false ->
-        {:error,
-         InvalidAttribute.exception(
-           field: :currency,
-           message: dgettext_noop("errors", "This is no currency we know.")
-         )}
+    if changeset |> Ash.Changeset.get_attribute(:currency) |> Currencies.known?() do
+      :ok
+    else
+      {:error,
+       InvalidAttribute.exception(
+         field: :currency,
+         message: dgettext_noop("errors", "This is no currency we know.")
+       )}
     end
   end
 end

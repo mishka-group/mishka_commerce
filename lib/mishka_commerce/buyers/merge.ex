@@ -40,7 +40,7 @@ defmodule MishkaCommerce.Buyers.Merge do
   alias Ash.Error.Changes.InvalidChanges
   alias MishkaCommerce.Buyers.{Address, Customer, CustomerNote, Helpers, Signals}
   alias MishkaCommerce.Buyers.Changes.StillHere
-  alias MishkaCommerce.{Events, Money, PluginRun}
+  alias MishkaCommerce.Money
   alias MishkaCommerce.Offers.DiscountUse
 
   @most_tags 20
@@ -101,27 +101,23 @@ defmodule MishkaCommerce.Buyers.Merge do
   @impl true
   def change(changeset, _opts, _context) do
     changeset
-    |> Changeset.before_transaction(&asked/1)
     |> Changeset.before_action(&joined/1)
     |> Changeset.after_action(&moved/2)
   end
 
-  defp asked(%{valid?: false} = changeset), do: changeset
-
-  defp asked(%{data: kept, tenant: site_id} = changeset) do
+  @doc """
+  The two customers the plugins are asked about before a merge (`MishkaCommerce.Resources.Changes.Ask`). Two who cannot
+  become one are refused, and nobody is asked.
+  """
+  @spec asked(Changeset.t(), struct() | nil) ::
+          {:ok, %{customer: struct(), other: struct()}} | {:error, Exception.t()}
+  def asked(%{data: kept} = changeset, _actor) do
     with {:ok, %Customer{} = other} <- other(changeset),
-         nil <- why_not(kept, other),
-         {:ok, _payload} <-
-           PluginRun.ask(
-             Events.customer_before_merge(),
-             %{customer: kept, other: other},
-             site_id
-           ) do
-      changeset
+         nil <- why_not(kept, other) do
+      {:ok, %{customer: kept, other: other}}
     else
-      {:refuse, sentence} -> refused(changeset, sentence)
-      sentence when is_binary(sentence) -> refused(changeset, sentence)
-      _not_of_this_store -> refused(changeset, @missing)
+      sentence when is_binary(sentence) -> {:error, refusal(sentence)}
+      _not_of_this_store -> {:error, refusal(@missing)}
     end
   end
 
@@ -134,7 +130,9 @@ defmodule MishkaCommerce.Buyers.Merge do
   end
 
   defp refused(changeset, sentence),
-    do: Changeset.add_error(changeset, InvalidChanges.exception(fields: [:id], message: sentence))
+    do: Changeset.add_error(changeset, refusal(sentence))
+
+  defp refusal(sentence), do: InvalidChanges.exception(fields: [:id], message: sentence)
 
   # Both as they are now, held until the end. The other gives way first, so its email and its account are free.
   defp joined(%{valid?: false} = changeset), do: changeset

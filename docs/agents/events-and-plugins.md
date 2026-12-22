@@ -18,11 +18,17 @@ and nowhere else. Decisions: ADR 0001, 0009, 0013, 0016. Current.
   nothing uncommitted. **Tell after commit.**
 - Give the payload the record and never a secret, a buyer's text or an address. `site_id` is added for you.
 - What comes back is another package's input: check it as you check a form's.
-- **Do not copy a change that asks or tells.** Seven places have one each today: `catalogue/__changes/ask_first.ex`,
-  `stock/__changes/ask_move.ex`, `store/__changes/ask_store.ex` and `buyers/merge.ex` ask; `catalogue/__changes/tell.ex`,
-  `store/__changes/tell_store.ex` and `stock/__notifiers/tell.ex` tell. They are being merged into one shared change for asking and
-  one for telling, in `lib/mishka_commerce/resources/__changes/`. When those are there, use them. Until then call `PluginRun`
-  from the change of your own action and say so in your handoff.
+- **An action asks and tells with the two shared changes**, `MishkaCommerce.Resources.Changes.Ask` and `.Tell`. Write no change of
+  your own for it: name the event and the payload, a key for the record or a function of yours that answers the map.
+
+  ```elixir
+  change {Ask, question: Events.store_before_pause(), payload: :store, on: :state}
+  change {Tell, notice: Events.store_paused(), payload: :store}
+  ```
+
+  `Ask.ask/4` asks once for many records. `Tell` with `news:` tells several things, or nothing. It tells after the outermost
+  commit, so an action inside another's transaction is told only when the whole stays.
+- `PluginRun` is called straight only by code that reads what a plugin changed. `code_design_test.exs` names each.
 
 ## A new event is done when
 

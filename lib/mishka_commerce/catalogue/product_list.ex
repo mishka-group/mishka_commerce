@@ -30,7 +30,6 @@ defmodule MishkaCommerce.Catalogue.ProductList do
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCommerce.Catalogue.Variant
 
-  @every_store %{shared: %{private: %{multitenancy: :bypass_all}}}
   @states ~w(live draft hidden archived)
 
   @doc "The query narrowed by one filter, or put in its order. A value it does not know changes nothing."
@@ -86,14 +85,4 @@ defmodule MishkaCommerce.Catalogue.ProductList do
   def shown(query, %{product_id: id}) when is_binary(id), do: Query.new(query)
   def shown(query, %{state: state}) when state not in [nil, ""], do: Query.new(query)
   def shown(query, _values), do: of_product(Query.new(query), expr(status != :archived))
-
-  @doc "The query for who reads it: a master on All stores reads the parts of the products of every store too."
-  @spec of(Query.t(), map()) :: Query.t()
-  def of(query, %{site_id: nil}), do: Query.set_context(query, @every_store)
-  def of(query, _of_a_store), do: query
-
-  @doc "The options a person reads products with: their own store, or none for a master on All stores."
-  @spec scope(map()) :: keyword()
-  def scope(%{site_id: nil} = master), do: [actor: master]
-  def scope(%{site_id: site_id} = user), do: [actor: user, tenant: site_id]
 end

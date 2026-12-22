@@ -26,14 +26,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Overview.Index do
   on_mount(MishkaCmsCore.Accounts.AdminSite)
 
   alias MishkaCmsCore.Localized
-  alias MishkaCmsCore.Runtime.Site
   alias MishkaCmsCoreWeb.Live.Admin.Components.ExtensionInstallerPanel
   alias MishkaCommerce.Offers.Guesses
   alias MishkaCommerce.{Permissions, Provision, Topics}
-  alias MishkaCommerce.Store.StoreProfile
   alias MishkaCommerceWeb.Shared.StoreName
-
-  require Ash.Query
 
   @impl true
   def mount(_params, _session, %{assigns: %{current_user: user}} = socket) do
@@ -65,11 +61,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Overview.Index do
   # The sites this person may set up here: their own, or for a master on All stores every active
   # one, asked only while no site is a store.
   defp offer(socket, %{site_id: nil} = master) do
-    sites =
-      case Ash.exists?(StoreProfile, action: :master_read, authorize?: false, actor: master) do
-        true -> []
-        false -> active_sites()
-      end
+    sites = Provision.offered(master)
 
     socket
     |> assign(offered: sites, may_provision?: sites != [])
@@ -82,16 +74,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Overview.Index do
     |> ExtensionInstallerPanel.start_on(site_id)
   end
 
-  defp active_sites do
-    Site
-    |> Ash.Query.for_read(:read_any, %{}, authorize?: false)
-    |> Ash.Query.filter(active == true)
-    |> Ash.Query.select([:id, :name])
-    |> Ash.Query.sort(name: :asc)
-    |> Ash.read!()
-    |> Enum.map(&{&1.name, &1.id})
-  end
-
   defp gate(socket),
     do: assign(socket, :installer?, ExtensionInstallerPanel.showing_installer?(socket))
 
@@ -99,18 +81,26 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Overview.Index do
   def handle_event("extension_install", params, socket) do
     %{may_provision?: allowed?} = socket.assigns
 
-    {:noreply,
-     socket |> ExtensionInstallerPanel.install(asked(socket, params), allowed?) |> gate()}
+    new_socket =
+      socket |> ExtensionInstallerPanel.install(asked(socket, params), allowed?) |> gate()
+
+    {:noreply, new_socket}
   end
 
-  def handle_event("extension_site", params, socket),
-    do: {:noreply, socket |> ExtensionInstallerPanel.choose(asked(socket, params)) |> gate()}
+  def handle_event("extension_site", params, socket) do
+    new_socket = socket |> ExtensionInstallerPanel.choose(asked(socket, params)) |> gate()
+    {:noreply, new_socket}
+  end
 
-  def handle_event("extension_open", _params, socket),
-    do: {:noreply, socket |> ExtensionInstallerPanel.open() |> gate()}
+  def handle_event("extension_open", _params, socket) do
+    new_socket = socket |> ExtensionInstallerPanel.open() |> gate()
+    {:noreply, new_socket}
+  end
 
-  def handle_event("extension_skip", _params, socket),
-    do: {:noreply, socket |> ExtensionInstallerPanel.close() |> gate()}
+  def handle_event("extension_skip", _params, socket) do
+    new_socket = socket |> ExtensionInstallerPanel.close() |> gate()
+    {:noreply, new_socket}
+  end
 
   # A site's admin sets up their own site whatever the form sent, and a master only one this page
   # offered.

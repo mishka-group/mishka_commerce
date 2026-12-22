@@ -4,8 +4,8 @@
 
 defmodule MishkaCommerce.Catalogue.Changes.PriceMoved do
   @moduledoc """
-  After a variant's own price changed: its product counts a version up, so an editor that has it open
-  is told, and the sets that follow the price move with it (`MishkaCommerce.Catalogue.SetPrice`).
+  After a variant's own price changed: its product counts a version up, so an editor that has it open and
+  the plugins are told, and the sets that follow the price move with it (`MishkaCommerce.Catalogue.SetPrice`).
   """
 
   use Ash.Resource.Change
@@ -20,8 +20,7 @@ defmodule MishkaCommerce.Catalogue.Changes.PriceMoved do
         |> Ash.get!(variant.product_id, tenant: variant.site_id, authorize?: false)
         |> SetPrice.touch!()
 
-      with {:ok, sets} <- SetPrice.follow(product, [variant.id], actor),
-           do: {:ok, Ash.Resource.put_metadata(variant, :followed, sets)}
+      with :ok <- SetPrice.follow(product, [variant.id], actor), do: {:ok, variant}
     end)
   end
 end

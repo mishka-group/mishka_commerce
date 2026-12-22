@@ -13,6 +13,18 @@ defmodule MishkaCommerce.Catalogue.Sellable do
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCommerce.Catalogue.{Kinds, Product}
 
+  @doc """
+  What the plugins are asked before the product goes live (`MishkaCommerce.Resources.Changes.Ask`). One that lacks
+  something is refused with what it lacks, and nobody is asked.
+  """
+  @spec asked(Ash.Changeset.t(), term()) :: {:ok, %{product: struct()}} | {:error, [keyword()]}
+  def asked(%{data: product}, _actor) do
+    case missing(product) do
+      [] -> {:ok, %{product: product}}
+      missing -> {:error, missing}
+    end
+  end
+
   @doc "What is missing, each as the errors of a changeset: `[field:, message:]`. Nothing when it can be sold."
   @spec missing(struct()) :: [keyword()]
   def missing(%{id: id, site_id: site_id}) do

@@ -31,6 +31,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Products.Index do
   on_mount(MishkaCmsCore.Accounts.AdminSite)
 
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, Windows}
+  alias MishkaCommerce.Catalogue
   alias MishkaCommerce.Catalogue.{Product, ProductExport, Variant}
   alias MishkaCommerce.Store.IoRequest
   alias MishkaCommerceWeb.{Components, ProductExportController, UIAdapter}
@@ -141,11 +142,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Products.Index do
     )
   end
 
-  defp all(%{assigns: %{current_user: %{site_id: nil} = master}}),
-    do: Ash.count!(Product, action: :master_read, actor: master)
-
-  defp all(%{assigns: %{current_user: %{site_id: site_id} = user}}),
-    do: Ash.count!(Product, actor: user, tenant: site_id)
+  defp all(%{assigns: %{current_user: user}}), do: Catalogue.count(user)
 
   @impl true
   def handle_info({:row_action, event, %{"id" => id}}, socket) when is_binary(id),
