@@ -24,7 +24,7 @@ defmodule MishkaCommerceWeb.Parts.Pay.HeardRow do
   end
 
   @doc "The messages in the provider's name that were refused in one day, in one line."
-  @spec refused(%{count: pos_integer()}) :: String.t()
+  @spec refused(%{:count => pos_integer(), optional(atom()) => any()}) :: String.t()
   def refused(%{count: count}) do
     gettext(
       ".input {$count :number}\n.match $count\none {{{$count} message with a wrong signature}}\n* {{{$count} messages with a wrong signature}}",

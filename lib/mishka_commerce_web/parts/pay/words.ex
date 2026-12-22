@@ -67,7 +67,8 @@ defmodule MishkaCommerceWeb.Parts.Pay.Words do
   def needs(_another), do: gettext("It is not of an order of this store.")
 
   @doc "The amount of a payment's row."
-  @spec amount(%{amount: Decimal.t(), currency: String.t()}) :: String.t()
+  @spec amount(%{:amount => Decimal.t(), :currency => String.t(), optional(atom()) => any()}) ::
+          String.t()
   def amount(%{amount: amount, currency: currency}),
     do: currency |> Elixir.Money.new!(amount) |> Money.from_pay() |> Money.format()
 end

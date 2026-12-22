@@ -38,7 +38,8 @@ defmodule MishkaCommerceWeb.Parts.Pay.TaxPlace do
   end
 
   @doc "The name of a place in the reader's language."
-  @spec name(%{country: String.t(), region: String.t() | nil}) :: String.t()
+  @spec name(%{:country => String.t(), :region => String.t() | nil, optional(atom()) => any()}) ::
+          String.t()
   def name(%{country: country, region: region}) when is_binary(region),
     do: "#{Countries.name(country)}, #{region}"
 

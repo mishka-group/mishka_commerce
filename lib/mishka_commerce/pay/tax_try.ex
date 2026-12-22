@@ -79,7 +79,7 @@ defmodule MishkaCommerce.Pay.TaxTry do
   def possible?(%{state: state}), do: state == :collecting
 
   @doc "Whether the answer for `place` is that of its capital."
-  @spec at_capital?(TaxRegistration.t()) :: boolean()
+  @spec at_capital?(%{:country => String.t(), optional(atom()) => any()}) :: boolean()
   def at_capital?(%{country: country}), do: country == "US"
 
   @doc "Asks the tax service for a cart of `items` sent to `place`."

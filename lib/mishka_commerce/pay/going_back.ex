@@ -31,7 +31,7 @@ defmodule MishkaCommerce.Pay.GoingBack do
     end
   end
 
-  @type payment :: %{going_back: map()}
+  @type payment :: %{:going_back => map(), optional(atom()) => any()}
 
   @doc "Every refund the payment keeps."
   @spec refunds(payment()) :: [struct()]

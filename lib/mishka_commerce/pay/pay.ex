@@ -181,7 +181,11 @@ defmodule MishkaCommerce.Pay do
   `asked` has the `:way`, `:success_url`, `:cancel_url` and what else `checkout/2` shows the provider. Asked twice it is
   one checkout, and another way ends the one before. What is still held or waited for is not asked for again.
   """
-  @spec checkout_order(String.t(), %{id: String.t(), total: Money.t()}, map()) ::
+  @spec checkout_order(
+          String.t(),
+          %{:id => String.t(), :total => Money.t(), optional(atom()) => any()},
+          map()
+        ) ::
           {:ok, map()} | {:error, String.t()}
   def checkout_order(site_id, %{id: _id, total: %Money{} = total} = order, %{way: key} = asked) do
     :ok = Moves.outside!("checkout_order/3")
@@ -202,7 +206,11 @@ defmodule MishkaCommerce.Pay do
   The order `order` costs something else now, or was cancelled (a total of nothing): what was opened to pay it is ended
   when it asks for another sum than is owed. Call it after commit.
   """
-  @spec order_changed(String.t(), %{id: String.t(), total: Money.t()}) :: :ok
+  @spec order_changed(String.t(), %{
+          :id => String.t(),
+          :total => Money.t(),
+          optional(atom()) => any()
+        }) :: :ok
   def order_changed(site_id, order) do
     :ok = Moves.outside!("order_changed/2")
     Opening.order_changed(site_id, order)

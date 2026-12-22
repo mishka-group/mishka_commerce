@@ -168,7 +168,7 @@ defmodule MishkaCommerce.Carts.Snapshot do
     do: {:error, [%{field: field, action: :main_validator, message: message}]}
 
   @doc "The snapshot an attempt keeps, or nil for one that pays an order there already is."
-  @spec of(%{snapshot: map()}) :: t() | nil
+  @spec of(%{:snapshot => map(), optional(atom()) => any()}) :: t() | nil
   def of(%{snapshot: kept}) when kept == %{}, do: nil
 
   def of(%{snapshot: kept}) do
