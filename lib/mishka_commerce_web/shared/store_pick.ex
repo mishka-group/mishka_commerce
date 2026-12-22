@@ -30,7 +30,7 @@ defmodule MishkaCommerceWeb.Shared.StorePick do
   @spec name(String.t() | nil) :: String.t() | nil
   def name(nil), do: nil
 
-  def name(site_id) do
+  def name(site_id) when is_binary(site_id) do
     case SiteState.get(site_id) do
       {:ok, %{name: name}} -> name
       {:error, :not_found} -> gettext("this store")
