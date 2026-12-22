@@ -184,6 +184,18 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discounts.Index do
 
   ## The words of the page
 
+  defp of_stores(count) do
+    gettext(
+      """
+      .input {$count :number}
+      .match $count
+      one {{Your {$count} store, money in USD.}}
+      *   {{All {$count} stores, money in USD.}}\
+      """,
+      count: count
+    )
+  end
+
   defp runs_now(%{states: %{on: count}}) do
     gettext(
       """

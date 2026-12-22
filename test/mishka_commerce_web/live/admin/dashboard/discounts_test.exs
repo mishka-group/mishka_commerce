@@ -154,6 +154,38 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
       assert words(view, "commerce-discounts-unrated") =~ "JPY"
     end
 
+    test "of a master is in dollars, and says so where a store has no rate", %{conn: conn} do
+      [rated, unrated] =
+        for _store <- 1..2,
+            do: World.world() |> World.store(:tea, currency: "JPY") |> World.store()
+
+      MishkaCommerce.show_currency!(%{code: "USD", rate: "0.01"},
+        tenant: rated.site.id,
+        authorize?: false
+      )
+
+      for {store, name} <- [{rated, "Haru"}, {unrated, "Fuyu"}] do
+        discount(store, name)
+        sold(store, String.upcase(name))
+      end
+
+      all = open(conn)
+      assert ["$50.20", "$4.80", "×10.5 back"] = amounts_of(all, "HARU")
+      assert ["¥5,020", "no rate to USD", "¥480", "×10.5 back"] = amounts_of(all, "FUYU")
+    end
+
+    # What stands under "Sales with it" and "Given away" of the discount with this code.
+    defp amounts_of(view, code) do
+      view
+      |> render()
+      |> LazyHTML.from_document()
+      |> LazyHTML.query("#commerce-discounts [role=row]")
+      |> Enum.find(&(LazyHTML.text(&1) =~ code))
+      |> LazyHTML.query("[role=cell] span.block")
+      |> Enum.map(&(&1 |> LazyHTML.text() |> unmarked() |> String.trim()))
+      |> Enum.filter(&(&1 =~ ~r/^[$¥×]|USD/u))
+    end
+
     test "says when somebody tries many codes, and so does the Overview", %{
       seller: seller,
       site: site,
@@ -248,38 +280,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
       assert render(view) =~ "works at the checkout now"
     end
 
-    test "comes filled in for a segment, of this store alone", %{site: site, store: store} do
-      segment = fn store ->
-        condition = %{"field" => "tag", "op" => "has", "value" => "Studio"}
-
-        MishkaCommerce.create_segment!(
-          %{name: "Studios", conditions: [condition]},
-          by(store)
-        )
-      end
-
-      mine = segment.(store)
-      theirs = segment.(Test.store())
-      seller = admin_conn(site, @both)
-
-      view = open(seller, "#{@path}?segment=#{mine.id}")
-      assert has_element?(view, "#commerce-discount-new form")
-      assert has_element?(view, "#commerce-discount-new option[value='#{mine.id}'][selected]")
-
-      for id <- [theirs.id, "nonsense"],
-          do:
-            refute(
-              has_element?(open(seller, "#{@path}?segment=#{id}"), "#commerce-discount-new form")
-            )
-    end
-
-    test "has the kinds of the plugins that are on", %{seller: seller, store: store} do
-      refute render(open(seller)) =~ "commerce-discounts-kind-"
-      Test.plug_in(store, SecondCheaper)
-      view = open(seller)
-
-      assert has_element?(
-               view,
     test "says who gets it, for everybody and for one segment", %{seller: seller, store: store} do
       condition = %{"field" => "tag", "op" => "has", "value" => "Studio"}
 
@@ -361,6 +361,38 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
       refute says.(%{"percent" => "150"}) =~ "Example: buy"
     end
 
+    test "comes filled in for a segment, of this store alone", %{site: site, store: store} do
+      segment = fn store ->
+        condition = %{"field" => "tag", "op" => "has", "value" => "Studio"}
+
+        MishkaCommerce.create_segment!(
+          %{name: "Studios", conditions: [condition]},
+          by(store)
+        )
+      end
+
+      mine = segment.(store)
+      theirs = segment.(Test.store())
+      seller = admin_conn(site, @both)
+
+      view = open(seller, "#{@path}?segment=#{mine.id}")
+      assert has_element?(view, "#commerce-discount-new form")
+      assert has_element?(view, "#commerce-discount-new option[value='#{mine.id}'][selected]")
+
+      for id <- [theirs.id, "nonsense"],
+          do:
+            refute(
+              has_element?(open(seller, "#{@path}?segment=#{id}"), "#commerce-discount-new form")
+            )
+    end
+
+    test "has the kinds of the plugins that are on", %{seller: seller, store: store} do
+      refute render(open(seller)) =~ "commerce-discounts-kind-"
+      Test.plug_in(store, SecondCheaper)
+      view = open(seller)
+
+      assert has_element?(
+               view,
                "[data-testid='commerce-discounts-kind-#{SecondCheaper.info().key}']"
              )
     end
@@ -384,6 +416,19 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
       usual = words(view, "commerce-discount-total")
       view |> element("[phx-click=try][phx-value-option=big]") |> render_click()
       refute words(view, "commerce-discount-total") == usual
+    end
+
+    test "tells its history in the days of the store", %{conn: conn} do
+      tokyo = World.world() |> World.store(:tea, time_zone: "Asia/Tokyo") |> World.store()
+      spring = discount(tokyo, "Spring")
+
+      MishkaCommerce.Repo.update_all(
+        from(e in MishkaCommerce.EventLog, where: e.site_id == ^tokyo.site.id),
+        set: [occurred_at: ~U[2026-03-10 20:00:00.000000Z]]
+      )
+
+      history = conn |> open("#{@path}/#{spring.id}") |> words("commerce-discount-history-rows")
+      assert history =~ Localized.date(~D[2026-03-11])
     end
 
     test "tells the staff the whole reason it does not count", %{seller: seller, store: store} do
@@ -416,19 +461,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
       view = open(seller, "#{@path}/#{spring.id}")
       assert press(view, "commerce-discount-duplicate") =~ "Open the copy"
       assert length(MishkaCommerce.list_discounts!(by(store))) == 2
-    end
-
-    test "tells its history in the days of the store", %{conn: conn} do
-      tokyo = World.world() |> World.store(:tea, time_zone: "Asia/Tokyo") |> World.store()
-      spring = discount(tokyo, "Spring")
-
-      MishkaCommerce.Repo.update_all(
-        from(e in MishkaCommerce.EventLog, where: e.site_id == ^tokyo.site.id),
-        set: [occurred_at: ~U[2026-03-10 20:00:00.000000Z]]
-      )
-
-      history = conn |> open("#{@path}/#{spring.id}") |> words("commerce-discount-history-rows")
-      assert history =~ Localized.date(~D[2026-03-11])
     end
 
     test "is given another code while it is a draft, with an Undo", %{

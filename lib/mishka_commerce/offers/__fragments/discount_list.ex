@@ -48,7 +48,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
             :segment_name
           ]
 
-          master [:site]
+          master [:site, :month_in_dollars]
         end
       end
 
@@ -132,7 +132,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
 
         column :sales do
           static true
-          requires [:month_sales, :currency]
+          requires [:month_sales, :month_given, :month_in_dollars, :currency]
           label fn -> dgettext("mishka_gervaz", "Sales with it") end
           render &List.sales/1
 
@@ -145,7 +145,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
 
         column :given do
           static true
-          requires [:month_given, :month_sales, :currency]
+          requires [:month_sales, :month_given, :month_in_dollars, :currency]
           label fn -> dgettext("mishka_gervaz", "Given away") end
           render &List.given/1
 
