@@ -19,7 +19,7 @@ defmodule MishkaCommerceWeb.FormTemplates.SecretsTest do
   alias MishkaCommerceWeb.UIAdapter
   alias MishkaGervaz.Resource.Info.Form, as: FormInfo
 
-  @path "/admin/dashboard/commerce-samples/forms"
+  @path "/admin/dashboard/commerce-pieces/forms"
   @kept "hush-kept"
   @typed "hush-typed"
 

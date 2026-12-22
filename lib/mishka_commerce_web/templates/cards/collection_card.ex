@@ -1,0 +1,70 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerceWeb.Templates.Cards.CollectionCard do
+  @moduledoc """
+  A collection of products (`MishkaCommerceWeb.Templates.Gallery`):
+
+      %{name: "Winter mugs", other_name: "冬のマグ", pill: Design.pill(:ok, "By rule"), count: "18 products",
+        note: "Everything tagged winter…", chips: ["In the menu"], store: "Kiln & Co.",
+        tiles: [%{photo: nil, swatch: "#e2d6bf", icon: "cup"}, …]}
+
+  The first four `tiles` are drawn as a square of small pictures.
+  """
+
+  use Phoenix.Component
+
+  alias MishkaCommerceWeb.Components
+  alias MishkaCommerceWeb.Templates.Parts
+
+  @spec card(map()) :: Phoenix.LiveView.Rendered.t()
+  def card(assigns) do
+    ~H"""
+    <div class="grid grid-cols-[104px_minmax(0,1fr)] gap-3.5 p-3.5">
+      <div aria-hidden="true" class="grid h-fit grid-cols-2 gap-1">
+        <Components.swatch
+          :for={tile <- tiles(@entry[:tiles])}
+          photo={tile[:photo]}
+          swatch={tile[:swatch]}
+          icon={tile[:icon] || "box"}
+          size={50}
+        />
+      </div>
+      <div class="flex min-w-0 flex-col">
+        <div class={["truncate text-[15px] font-semibold text-[#17161a]", Components.space_font()]}>
+          {@entry.name}
+        </div>
+        <div :if={@entry[:other_name]} class="truncate text-[11.5px] font-medium text-[#6f6d68]">
+          <bdi>{@entry.other_name}</bdi>
+        </div>
+        <Components.store_label :if={@entry[:store]} name={@entry.store} class="mt-0.5" />
+        <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+          <Components.pill :if={@entry[:pill]} entry={@entry.pill} />
+          <span class="text-[11.5px] font-bold text-[#5c5a54]">{@entry[:count]}</span>
+        </div>
+        <p
+          :if={@entry[:note]}
+          class="m-0 mt-1.5 line-clamp-2 text-[11.5px] font-medium text-[#6f6d68]"
+        >
+          {@entry.note}
+        </p>
+        <div :if={@entry[:chips]} class="mt-2 flex flex-wrap gap-1.5">
+          <Components.chip :for={chip <- @entry.chips}>{chip}</Components.chip>
+        </div>
+        <Parts.row_buttons
+          :if={@table.actions?}
+          table={@table}
+          record={@record}
+          class="mt-2 flex-wrap"
+        />
+      </div>
+    </div>
+    """
+  end
+
+  defp tiles(tiles) do
+    given = Enum.take(tiles || [], 4)
+    given ++ List.duplicate(%{}, 4 - length(given))
+  end
+end

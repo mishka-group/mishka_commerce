@@ -25,6 +25,9 @@ defmodule MishkaCommerce.Store.Area do
 
   def routes(_type), do: []
 
+  @impl true
+  def topics, do: ["views"]
+
   # The Overview comes before the row it shares its path with, so the sidebar marks the page itself.
   @impl true
   def menu do

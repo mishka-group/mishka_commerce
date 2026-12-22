@@ -13,11 +13,20 @@ defmodule MishkaCommerce.TenantTest do
     async: true
 
   alias MishkaCommerce.Pay
-  alias MishkaCommerce.Store.StoreProfile
+  alias MishkaCommerce.Store.{SavedView, StoreProfile}
+  alias MishkaCommerce.Test
   alias MishkaCommerce.Test.Factory
 
   @impl true
   def row(StoreProfile, %{profile: profile}), do: profile
+
+  def row(SavedView, %{site: site} = store) do
+    MishkaCommerce.save_view!(
+      %{page: "orders", name: "To ship", scope: :store, filters: %{"state" => "to_ship"}},
+      actor: Test.actor(store, :packer),
+      tenant: site.id
+    )
+  end
 
   def row(Pay.Connection, store) do
     Factory.create!(store, Pay.Connection, %{

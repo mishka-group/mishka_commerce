@@ -223,7 +223,8 @@ _Avoid_: workflow (that is Mishka Automation's)
 A saved choice of what to count and how to split it, over the numbers the Overview uses (#25).
 
 **Saved view**:
-The filters of a list kept under a name, for oneself or for every admin of the store.
+The filters and the order of a list kept under a name, for oneself or for every admin of the store. A
+master who looks at All stores keeps views of that look, which no store sees.
 
 **Needs you**:
 What waits for a person (orders to ship, low stock, returns, a failed payout): one list, on the Overview
@@ -325,6 +326,14 @@ _Avoid_: mock, fake
 
 **Story**:
 A world, and later an order, as text line by line, printed when a test fails.
+
+**Pieces page**:
+Every table template and form template on sample rows, in development and tests only.
+_Avoid_: kitchen sink, styleguide
+
+**Gate**:
+What decides, for one reader, what a table shows and which of its events run
+(`MishkaCommerceWeb.Templates.Gate`).
 
 **Design bar**:
 The dark "DESIGN VIEW" bar and the "Boards" button of the design. Test tools of the design, never

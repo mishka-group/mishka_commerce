@@ -9,7 +9,7 @@ defmodule MishkaCommerceWeb.FormTemplates.SamplesTest do
 
   alias MishkaCommerce.Samples
 
-  @path "/admin/dashboard/commerce-samples/forms"
+  @path "/admin/dashboard/commerce-pieces/forms"
 
   defp page(conn, query) do
     {:ok, view, _html} = live(conn, @path <> "?" <> URI.encode_query(query))
