@@ -35,6 +35,8 @@ defmodule MishkaCommerce.TenantTest do
   }
 
   alias MishkaCommerce.Buyers.{Segment, SegmentMember}
+  alias MishkaCommerce.Delivery.{Box, LocalDelivery, PickupPoint}
+  alias MishkaCommerce.Delivery.{ShippingRate, ShippingZone, ZoneCountry}
   alias MishkaCommerce.Offers.{Discount, DiscountCode, DiscountUse}
   alias MishkaCommerce.Pay
   alias MishkaCommerce.Stock
@@ -74,6 +76,29 @@ defmodule MishkaCommerce.TenantTest do
       tenant: site.id
     )
   end
+
+  def row(ShippingZone, store),
+    do: Factory.create!(store, ShippingZone, %{name: "Home", countries: ["US"]})
+
+  def row(ZoneCountry, %{site: %{id: site_id}} = store) do
+    row(ShippingZone, store)
+    [country] = Ash.read!(ZoneCountry, tenant: site_id, authorize?: false, page: false)
+    country
+  end
+
+  def row(ShippingRate, store) do
+    zone = row(ShippingZone, store)
+    Factory.create!(store, ShippingRate, %{zone_id: zone.id, name: "Post", takes: "2 days"})
+  end
+
+  def row(PickupPoint, store),
+    do: Factory.create!(store, PickupPoint, %{name: "Here", address: "1 Street", hours: "Always"})
+
+  def row(LocalDelivery, store),
+    do: Factory.create!(store, LocalDelivery, %{postcodes: ["97214"]})
+
+  def row(Box, store),
+    do: Factory.create!(store, Box, %{name: "Small", size: "20 cm", weight_grams: 100})
 
   def row(Customer, store), do: customer(store)
 
