@@ -21,6 +21,7 @@ defmodule MishkaCommerce.Buyers.Segments do
   alias Ash.Changeset
   alias MishkaCommerce.Buyers.{Customer, Segment, SegmentFields, SegmentMember}
   alias MishkaCommerce.{Events, PluginRun}
+  alias MishkaCommerce.Helpers.Reader
 
   @typedoc "Who fits now, who of them takes emails, and every customer of the store."
   @type standing :: %{
@@ -82,11 +83,9 @@ defmodule MishkaCommerce.Buyers.Segments do
   """
   @spec numbers(map()) :: map()
   def numbers(%{site_id: site_id} = actor) do
-    action = if site_id, do: :read, else: :master_read
-
     segments =
       Segment
-      |> Ash.Query.for_read(action, %{}, actor: actor, tenant: site_id)
+      |> Ash.Query.for_read(Reader.action(site_id, :read, :master_read), %{}, Reader.opts(actor))
       |> Ash.Query.load([:discounts_count, :standing])
       |> Ash.read!()
 

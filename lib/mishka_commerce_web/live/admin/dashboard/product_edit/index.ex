@@ -51,7 +51,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
 
   on_mount(MishkaCmsCore.Accounts.AdminSite)
 
-  alias MishkaCmsCore.Accounts.AdminSite
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCmsCore.Runtime.States.SiteState
@@ -59,6 +58,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
   alias MishkaCommerce.Catalogue
   alias MishkaCommerce.Catalogue.Helpers.Stores
   alias MishkaCommerce.Catalogue.{Kinds, Product, ProductSheet}
+  alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerce.Limits
   alias MishkaCommerceWeb.{Components, UIAdapter}
   alias MishkaCommerceWeb.Parts.Catalogue.Editor.{Cards, Draft, Held}
@@ -128,7 +128,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
   defp at(socket, _nowhere), do: socket
 
   defp store(%{assigns: %{current_user: user}} = socket, site_id) do
-    editor = if user.site_id, do: user, else: AdminSite.acting(user, site_id)
+    editor = Keyword.fetch!(Reader.acting(user, site_id), :actor)
     facts = Map.get(Stores.facts([site_id]), site_id, %{currency: nil})
     [main | _more] = languages = Languages.site(site_id)
 
