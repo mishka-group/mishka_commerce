@@ -13,7 +13,8 @@ defmodule MishkaCommerce.Offers.QuietTest do
   alias MishkaCommerce.{EventLog, Topics}
 
   @code "HUSHCODE"
-  @secrets [@code, "hushcode", "HUSHY-", "Quiet Mara"]
+  @other "HUSHAGAIN"
+  @secrets [@code, @other, "hushcode", "hushagain", "HUSHY-", "Quiet Mara"]
   @counted for name <- [
                  :taken,
                  :given_back,
@@ -34,7 +35,13 @@ defmodule MishkaCommerce.Offers.QuietTest do
       |> customer(:mara, name: "Quiet Mara")
       |> act("makes one", &MishkaCommerce.create_discount(facts, as(&1)), keep: :ten)
       |> act("makes it twice", &MishkaCommerce.create_discount(facts, as(&1)))
-      |> act("duplicates", &MishkaCommerce.duplicate_discount(thing(&1, :ten).id, as(&1)))
+      |> act("duplicates", &MishkaCommerce.duplicate_discount(thing(&1, :ten).id, as(&1)),
+        keep: :copy
+      )
+      |> act(
+        "types a code on the copy",
+        &MishkaCommerce.update_discount(thing(&1, :copy), %{new_code: @other}, as(&1))
+      )
       |> act(
         "makes many",
         &MishkaCommerce.make_discount_codes(thing(&1, :ten), 5, %{prefix: "HUSHY"}, as(&1))

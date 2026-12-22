@@ -176,13 +176,17 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SegmentsTest do
   test "a master on All stores sees every store's, each named", %{conn: conn, store: store} do
     other = Test.store()
     segment(store)
+    customer(other, "Somebody", %{tag: "Studio"})
     %{id: id} = segment(other, "Elsewhere")
     view = open(conn, "#{@path}?seg=#{id}")
     html = render(view)
     assert html =~ "Studios" and html =~ other.site.name
     assert words(view, "commerce-segments-tile-all") =~ "2"
     refute has_element?(view, "[data-testid=commerce-segments-ideas]")
-    assert words(view, "commerce-segment-now") =~ "0"
+    assert words(view, "commerce-segment-now") =~ "1"
+
+    assert view |> element("#commerce-segment-members-#{id}") |> render() =~
+             "somebody@example.com"
   end
 
   test "a plugin's field is in what a segment can look at", %{keeper: keeper, store: store} do

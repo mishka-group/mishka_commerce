@@ -4,8 +4,8 @@
 
 defmodule MishkaCommerce.Offers.Changes.Copied do
   @moduledoc """
-  Fills a new draft with the rules of another discount of the store: the name with ", copy" after it, and the
-  code with the next number that is free. The many codes and the uses are not copied.
+  Fills a new draft with the rules of another discount of the store: the name with ", copy" after it, and a
+  fresh code nobody can guess, never one worked out from the original's. The many codes and the uses are not copied.
   """
 
   use Ash.Resource.Change
@@ -43,12 +43,11 @@ defmodule MishkaCommerce.Offers.Changes.Copied do
   defp copied(%{tenant: site_id} = changeset, actor) do
     id = Changeset.get_argument(changeset, :discount_id)
 
-    case Ash.get(Discount, id, load: [:code], tenant: site_id, actor: actor) do
+    case Ash.get(Discount, id, tenant: site_id, actor: actor) do
       {:ok, original} ->
         name = String.slice(original.name, 0, 45) <> ", " <> gettext("copy")
 
         changeset
-        |> Changeset.set_context(%{copy_of: original.code})
         |> Changeset.force_change_attributes(Map.take(original, @kept))
         |> Changeset.force_change_attributes(%{name: String.slice(name, 0, 60), status: :draft})
 
@@ -57,11 +56,8 @@ defmodule MishkaCommerce.Offers.Changes.Copied do
     end
   end
 
-  defp coded(%{context: %{copy_of: code}}, %{automatic: false, site_id: site_id} = discount)
-       when is_binary(code) do
-    with :ok <- code |> Codes.next(site_id) |> List.wrap() |> Codes.write(discount),
-         do: {:ok, discount}
-  end
+  defp coded(_changeset, %{automatic: false} = discount),
+    do: with(:ok <- Codes.write([Codes.word()], discount), do: {:ok, discount})
 
   defp coded(_changeset, discount), do: {:ok, discount}
 end

@@ -132,6 +132,24 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
       assert has_element?(view, "[data-testid=commerce-discounts-free-delivery-each]")
     end
 
+    test "says when somebody tries many codes, and so does the Overview", %{
+      seller: seller,
+      site: site,
+      store: store
+    } do
+      owner = admin_conn(site, ["admin:dashboard:commerce:*"])
+      refute has_element?(open(seller), "[data-testid=commerce-discounts-guesses]")
+      {:ok, cart} = Offers.Cart.builder(%{currency: "USD", lines: []})
+
+      for n <- 1..200,
+          do: Offers.price(cart, store.site.id, code: "NO#{n}", visitor: "#{n}", address: nil)
+
+      assert words(open(seller), "commerce-discounts-guesses") =~ "many discount codes"
+
+      assert words(open(owner, "/admin/dashboard/commerce"), "commerce-overview-needs-guesses") =~
+               "many discount codes"
+    end
+
     test "is not for who holds only orders", %{site: site, store: store} do
       %{id: id} = discount(store, "Spring")
       orders = admin_conn(site, ["admin:dashboard:commerce:order"])
@@ -296,6 +314,28 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
       view = open(seller, "#{@path}/#{spring.id}")
       assert press(view, "commerce-discount-duplicate") =~ "Open the copy"
       assert length(MishkaCommerce.list_discounts!(by(store))) == 2
+    end
+
+    test "is given another code while it is a draft, with an Undo", %{
+      seller: seller,
+      store: store
+    } do
+      draft = discount(store, "Spring", %{start: :draft})
+      view = open(seller, "#{@path}/#{draft.id}")
+      press(view, "commerce-discount-edit-open")
+
+      assert fill(view, "commerce-discount-edit", %{"new_code" => "no good"}) =~
+               "3 to 20 letters and digits"
+
+      fill(view, "commerce-discount-edit", %{"new_code" => "maker"})
+      assert has_element?(view, "[data-testid=commerce-discount-code]", "MAKER")
+      undo(view)
+      assert has_element?(view, "[data-testid=commerce-discount-code]", "SPRING")
+
+      MishkaCommerce.start_discount!(draft, by(store))
+      view = open(seller, "#{@path}/#{draft.id}")
+      press(view, "commerce-discount-edit-open")
+      refute has_element?(view, "#commerce-discount-edit [name='form[new_code]']")
     end
 
     test "is deleted only once it does not run, and comes back", %{seller: seller, store: store} do

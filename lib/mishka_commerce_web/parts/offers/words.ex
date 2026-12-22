@@ -151,7 +151,7 @@ defmodule MishkaCommerceWeb.Parts.Offers.Words do
   defp from(found, _none), do: found
 
   defp how(state) do
-    code = Fields.value(state, :code)
+    code = Fields.value(state, code_field(state))
 
     cond do
       not Fields.by_code?(state) ->
@@ -162,10 +162,16 @@ defmodule MishkaCommerceWeb.Parts.Offers.Words do
           code: code |> to_string() |> String.trim() |> String.upcase()
         )
 
+      state.mode == :update ->
+        gettext("The buyer types its code at the checkout.")
+
       true ->
         gettext("We make a code nobody can guess, and the buyer types it at the checkout.")
     end
   end
+
+  defp code_field(%{mode: :update}), do: :new_code
+  defp code_field(_new), do: :code
 
   defp example(%{kind: "free_delivery"} = offer, currency) do
     gettext("Example: a parcel of {$delivery} is sent for free{$from}.",

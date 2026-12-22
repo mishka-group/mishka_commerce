@@ -224,23 +224,75 @@ defmodule MishkaCommerce.Offers.DiscountTest do
     end
   end
 
-  test "a copy is a draft with the next free number on its code", %{world: world} do
-    copy = fn world ->
-      act(
-        world,
-        "duplicates",
-        &MishkaCommerce.duplicate_discount(thing(&1, :spring).id, as(&1)),
+  describe "a copy" do
+    defp copied(world, of) do
+      world
+      |> act("duplicates", &MishkaCommerce.duplicate_discount(thing(&1, of).id, as(&1)),
         keep: :copy
       )
+      |> assert_ok()
+      |> again(:copy)
     end
 
-    world =
-      world |> discount(:spring, code: "SPRING10", limit_total: 5) |> copy.() |> assert_ok()
+    test "is a draft with the same rules, no uses, and none of the single codes", %{world: world} do
+      world =
+        world
+        |> customer(:mara)
+        |> discount(:spring, code: "SPRING10", limit_total: 5)
+        |> buys(:first, "SPRING10", by: :mara)
+        |> assert_ok()
 
-    first = thing(again(world, :copy), :copy)
-    assert {first.name, first.code, first.state} == {"Spring, copy", "SPRING2", :draft}
-    assert {first.percent, first.limit_total, first.uses_count} == {10, 5, 0}
-    assert world |> copy.() |> again(:copy) |> thing(:copy) |> Map.get(:code) == "SPRING3"
+      %{id: id} = thing(world, :spring)
+
+      MishkaCommerce.make_discount_codes!(id, 20, %{prefix: "MAKERS"}, as(world))
+      copy = world |> copied(:spring) |> thing(:copy)
+
+      assert {copy.name, copy.state, copy.uses_count} == {"Spring, copy", :draft, 0}
+      assert {copy.percent, copy.limit_total} == {10, 5}
+      assert MishkaCommerce.discount_codes!(copy.id, as(world)) == []
+
+      assert [%{batch: nil, uses_count: 0}] =
+               MishkaCommerce.Offers.DiscountCode
+               |> Ash.Query.filter_input(%{discount_id: copy.id})
+               |> Ash.read!(tenant: copy.site_id, authorize?: false)
+    end
+
+    test "has a code of its own that nobody works out from the first", %{world: world} do
+      world = discount(world, :spring, code: nil)
+      codes = for _ <- 1..20, do: world |> copied(:spring) |> thing(:copy) |> Map.get(:code)
+
+      assert length(Enum.uniq([thing(world, :spring).code | codes])) == 21
+      assert Enum.all?(codes, &(&1 =~ ~r/\A[A-HJKMNP-Z2-9]{10}\z/))
+
+      shared =
+        for a <- codes, b <- codes, a < b, do: String.slice(a, 0, 5) == String.slice(b, 0, 5)
+
+      refute Enum.any?(shared)
+    end
+
+    test "gets the code its seller types, until it starts", %{world: world} do
+      typed = fn world, code ->
+        does(world, "types #{code}", &MishkaCommerce.update_discount(&1, %{new_code: code}, &2))
+      end
+
+      world
+      |> discount(:other, code: "TAKEN")
+      |> discount(:spring, code: "SPRING10", start: :draft)
+      |> typed.("no good")
+      |> assert_refused("letters and digits")
+      |> typed.("taken")
+      |> assert_refused("exists already")
+      |> typed.("summer")
+      |> assert_ok()
+      |> again(:spring)
+      |> tap(&assert(thing(&1, :spring).code == "SUMMER"))
+      |> discount(:next, code: "SPRING10", start: :draft)
+      |> does("starts", &MishkaCommerce.start_discount/2, :next)
+      |> assert_ok()
+      |> again(:next)
+      |> does("types", &MishkaCommerce.update_discount(&1, %{new_code: "LATER"}, &2), :next)
+      |> assert_refused("while the discount is a draft")
+    end
   end
 
   describe "many codes at once" do

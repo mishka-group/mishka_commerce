@@ -9,7 +9,6 @@ defmodule MishkaCommerce.Offers.Changes.FirstCode do
   """
 
   use Ash.Resource.Change
-  use Gettext, backend: MishkaCmsCore.Gettext
 
   alias Ash.Changeset
   alias MishkaCommerce.Offers.Codes
@@ -25,16 +24,12 @@ defmodule MishkaCommerce.Offers.Changes.FirstCode do
   defp coded(changeset, nil), do: coded(changeset, Codes.word())
 
   defp coded(changeset, code) do
-    case code =~ ~r/\A[A-Z0-9]{3,20}\z/ do
+    case Codes.typed?(code) do
       true ->
         Changeset.after_action(changeset, &written(&1, &2, code))
 
       false ->
-        Codes.wrong(
-          changeset,
-          :code,
-          dgettext_noop("errors", "is 3 to 20 letters and digits, with no spaces")
-        )
+        Codes.wrong(changeset, :code, Codes.shape())
     end
   end
 

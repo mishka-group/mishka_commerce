@@ -145,7 +145,7 @@ SPDX-License-Identifier: Apache-2.0
         module={Live}
         id={members_id(@picked)}
         resource={SegmentMember}
-        current_user={@current_user}
+        current_user={AdminSite.acting(@current_user, @picked.site_id)}
         fixed_filters={%{segment: @picked.id}}
       />
       <p

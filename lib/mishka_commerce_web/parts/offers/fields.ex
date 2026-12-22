@@ -50,6 +50,10 @@ defmodule MishkaCommerceWeb.Parts.Offers.Fields do
   @spec by_code?(map()) :: boolean()
   def by_code?(state), do: value(state, :automatic) != true
 
+  @doc "Whether the discount being changed is a draft with a code, which can still get another one."
+  @spec draft_with_code?(map()) :: boolean()
+  def draft_with_code?(state), do: by_code?(state) and value(state, :status) == :draft
+
   @doc "What a discount of the picked store can give, the plugins' kinds last."
   @spec kinds(map()) :: [{String.t(), String.t()}]
   def kinds(state) do

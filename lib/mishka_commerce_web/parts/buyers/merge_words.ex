@@ -176,6 +176,18 @@ defmodule MishkaCommerceWeb.Parts.Buyers.MergeWords do
   defp move(%{key: :credit, amount: %Money{} = amount}),
     do: gettext("{$amount} of store credit", amount: Money.format(amount))
 
+  defp move(%{key: :discounts, count: count}) do
+    gettext(
+      """
+      .input {$count :number}
+      .match $count
+      one {{{$count} use of a discount}}
+      *   {{{$count} uses of discounts}}\
+      """,
+      count: count
+    )
+  end
+
   # What another part of the shop or a plugin moves says itself in words.
   defp move(%{label: label}) when is_binary(label), do: label
 end

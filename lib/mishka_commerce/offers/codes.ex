@@ -4,13 +4,18 @@
 
 defmodule MishkaCommerce.Offers.Codes do
   @moduledoc """
-  The words of codes: how a typed one is read, and how many are made that nobody can guess.
+  The words of codes: how a typed one is read, and how the ones nobody can guess are made.
 
-  One of the many is a prefix, a dash and ten characters of 31 drawn by the system's own random source: 819 million
-  million for each prefix, or 49 bits. Somebody who may try a million codes a day finds one of 5,000 after some 450
-  years, so the code itself is what keeps it, and the limits on tries only help. The letters that look like a digit (I, L, O) and the digits 0 and 1 are left out, since a
-  person reads the code off a card.
+  Every made code comes from `word/0`: one of the many (with a prefix and a dash before it), one that was left empty,
+  and the code of a copy. It is ten characters of 31, drawn by the system's strong random source: 819 million million,
+  or 49 bits. Somebody who may try a million codes a day finds one of 5,000 after some 450 years, so the code itself is
+  what keeps it, and the limits on tries only help. No made code is worked out from another one.
+
+  The letters that look like a digit (I, L, O) and the digits 0 and 1 are left out, since a person reads the code off a
+  card.
   """
+
+  use Gettext, backend: MishkaCmsCore.Gettext
 
   require Ash.Query
 
@@ -35,6 +40,14 @@ defmodule MishkaCommerce.Offers.Codes do
   end
 
   def read(_nothing), do: nil
+
+  @doc "Whether a code is one a seller may type."
+  @spec typed?(String.t()) :: boolean()
+  def typed?(code), do: code =~ ~r/\A[A-Z0-9]{3,20}\z/
+
+  @doc "What a seller may type, as the message of a field."
+  @spec shape() :: String.t()
+  def shape, do: dgettext_noop("errors", "is 3 to 20 letters and digits, with no spaces")
 
   @doc "`count` different codes that start with `prefix`."
   @spec made(String.t(), pos_integer()) :: [String.t()]
@@ -75,14 +88,6 @@ defmodule MishkaCommerce.Offers.Codes do
     end
   end
 
-  @doc "Whether the store has this code now."
-  @spec taken?(String.t(), String.t()) :: boolean()
-  def taken?(code, site_id) do
-    DiscountCode
-    |> Ash.Query.filter(code_is(text: ^code) and is_nil(retired_at))
-    |> Ash.exists?(tenant: site_id, authorize?: false)
-  end
-
   @doc "Whether another discount of the store has codes with this prefix."
   @spec prefix_taken?(String.t(), String.t(), String.t()) :: boolean()
   def prefix_taken?(prefix, discount_id, site_id) do
@@ -119,9 +124,20 @@ defmodule MishkaCommerce.Offers.Codes do
 
   @doc "Takes the many codes of a discount away. One an order used stays, retired, since the order names it."
   @spec drop_batch(struct()) :: :ok
-  def drop_batch(%{id: id, site_id: site_id}) do
+  def drop_batch(discount), do: drop(discount, true)
+
+  @doc "Takes the one code away that is not of the many, in the same way."
+  @spec drop_typed(struct()) :: :ok
+  def drop_typed(discount), do: drop(discount, false)
+
+  defp drop(%{id: id, site_id: site_id}, batch?) do
     opts = [tenant: site_id, authorize?: false, return_errors?: true]
-    many = Ash.Query.filter(DiscountCode, discount_id == ^id and is_batch and is_nil(retired_at))
+
+    many =
+      Ash.Query.filter(
+        DiscountCode,
+        discount_id == ^id and is_batch == ^batch? and is_nil(retired_at)
+      )
 
     %{status: :success} =
       many
@@ -132,18 +148,6 @@ defmodule MishkaCommerce.Offers.Codes do
       Ash.bulk_update(many, :system_retire, %{retired_at: DateTime.utc_now()}, opts)
 
     :ok
-  end
-
-  @doc "The code with the next number the store has not: `SPRING10` gives `SPRING2`, `SPRING3` and so on."
-  @spec next(String.t(), String.t()) :: String.t()
-  def next(code, site_id) do
-    base = code |> String.replace(~r/\d+\z/, "") |> String.slice(0, 16)
-    base = if String.length(base) < 2, do: "CODE", else: base
-
-    2
-    |> Stream.iterate(&(&1 + 1))
-    |> Stream.map(&(base <> Integer.to_string(&1)))
-    |> Enum.find(&(not taken?(&1, site_id)))
   end
 
   @doc "Reads a code by its words, with its discount, or nothing."

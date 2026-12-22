@@ -235,8 +235,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
   def handle_info({:form_saved, :update, %Discount{id: id}}, %{assigns: %{id: id}} = socket) do
     before = socket.assigns.discount
     socket = found(socket)
-    undo = {:rules, id, Map.take(before, @rules)}
-    {:noreply, Toast.push(socket, :ok, saved(before, socket.assigns.discount), undo: undo)}
+    now = socket.assigns.discount
+    undo = {:rules, id, before |> Map.take(@rules) |> Map.merge(old_code(before, now))}
+    {:noreply, Toast.push(socket, :ok, saved(before, now), undo: undo)}
   end
 
   def handle_info({:form_saved, :create, %CodesForm{count: count}}, socket),
@@ -253,6 +254,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
   end
 
   def handle_info(_message, socket), do: {:noreply, socket}
+
+  defp old_code(%{code: same}, %{code: same}), do: %{}
+  defp old_code(%{code: code}, _now), do: %{new_code: code}
 
   defp saved(%{state: same}, %{state: same}),
     do: gettext("Saved. The next cart gets the new rules.")

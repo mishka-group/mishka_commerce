@@ -99,7 +99,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
           render &List.gives/1
 
           ui do
-            width "minmax(180px,1.4fr)"
+            width "minmax(170px,1.4fr)"
             extra %{phone: :line}
           end
         end
@@ -124,7 +124,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
           render &List.used/1
 
           ui do
-            width "minmax(120px,1fr)"
+            width "minmax(118px,1fr)"
             extra %{phone: :line}
           end
         end
@@ -136,7 +136,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
           render &List.sales/1
 
           ui do
-            width "110px"
+            width "92px"
             align :right
             extra %{phone: :aside}
           end
@@ -149,7 +149,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
           render &List.given/1
 
           ui do
-            width "110px"
+            width "92px"
             align :right
             extra %{phone: :hide}
           end
@@ -161,7 +161,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
 
           ui do
             type Columns.StatePill
-            width "104px"
+            width "98px"
             extra %{kind: :discount, phone: :pill}
           end
         end
@@ -210,7 +210,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
 
       row_actions do
         actions_layout do
-          width "150px"
+          width "198px"
         end
 
         action :copy do
@@ -219,7 +219,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
           visible &List.has_code?/2
 
           ui do
-            label fn -> dgettext("mishka_gervaz", "Copy the code") end
+            label fn -> dgettext("mishka_gervaz", "Copy") end
             icon "copy"
           end
         end
@@ -284,7 +284,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
         template MishkaCommerceWeb.Templates.Rows
 
         template_options dense: true,
-                         min_width: 980,
+                         min_width: 1040,
                          testid: "commerce-discounts",
                          more: &List.more/0,
                          empty_text: &List.empty_text/0
@@ -320,6 +320,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
             :name,
             :automatic,
             :code,
+            :new_code,
             :kind,
             :percent,
             :amount_minor,
@@ -422,6 +423,25 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
               dgettext(
                 "mishka_gervaz",
                 "3 to 20 letters and digits, with no spaces. Anybody can guess a code like SUMMER10 or pass it on, so treat it as public. For an offer that is meant for few, leave this empty and we make a code nobody can guess, or pick a segment below."
+              )
+            end
+          end
+        end
+
+        field :new_code, :text do
+          virtual true
+          show_on :update
+          max_length 20
+          visible &Fields.draft_with_code?/1
+
+          ui do
+            span 2
+            label fn -> dgettext("mishka_gervaz", "Another code") end
+
+            description fn ->
+              dgettext(
+                "mishka_gervaz",
+                "3 to 20 letters and digits, with no spaces. Leave it empty to keep the code it has. Once it starts, the code stays."
               )
             end
           end

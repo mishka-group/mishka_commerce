@@ -49,6 +49,7 @@ defmodule MishkaCommerce.Offers.Discount do
   alias MishkaCommerce.Buyers.{Helpers, Segment}
 
   alias MishkaCommerce.Offers.Changes.{
+    AnotherCode,
     Copied,
     DropCodes,
     FirstCode,
@@ -176,7 +177,7 @@ defmodule MishkaCommerce.Offers.Discount do
     end
 
     create :duplicate do
-      description "A draft with the same rules, the name \"…, copy\" and the next free number on its code."
+      description "A draft with the same rules, the name \"…, copy\" and a fresh code nobody can guess."
       accept []
       argument :discount_id, :uuid, allow_nil?: false
       validate {TenantContext, require_master: false}
@@ -184,15 +185,17 @@ defmodule MishkaCommerce.Offers.Discount do
     end
 
     update :update do
-      description "Changes the rules, from the next cart on. The kind and the code stay."
+      description "Changes the rules, from the next cart on. The kind stays, and the code too once it is no draft."
       primary? true
       require_atomic? false
       accept @rules ++ [:starts_on]
+      argument :new_code, :string, sensitive?: true, constraints: [max_length: 40]
       validate {TenantContext, require_master: false}
       validate present(:name), message: @needed
       validate Gives
       validate OfTheStore
       change Runs
+      change AnotherCode
     end
 
     update :pause do
