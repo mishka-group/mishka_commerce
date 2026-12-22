@@ -37,4 +37,6 @@ Rules no general tool knows become tests here. A `FRICTION.md` row seen twice be
 | The schema is what the resources say | `test/mishka_commerce_test.exs` | a table or a column that drifted from its resource |
 | A failure is written down with nothing of a buyer | `test/mishka_commerce/safe_failures_test.exs` | an exception's message or an `inspect` in a log, outside `MishkaCommerce.Failure` |
 | A plugin runs only through `PluginRun` | the same file | a `Hook.call` on a `commerce:*` event, or on a computed name |
-| Every table and form is mishka_gervaz's | planned (lane 1.2): a test over `lib/` | a `<table>`, `<form>`, `<.form>` or `<input>` written by hand outside this repo's gervaz adapter, templates and field types |
+| Every table and form is mishka_gervaz's | `test/mishka_commerce_web/no_hand_markup_test.exs` | a `<table>`, `<form>`, `<.form>` or `<input>` written by hand outside this repo's gervaz adapter, templates and field types |
+| Every page mounts gervaz | `test/mishka_commerce_web/routes_test.exs` | an admin route whose page has no gervaz table or form and does not say why |
+| A table shows and runs no more than gervaz allows | `test/mishka_commerce_web/templates/gate_test.exs` | a column, filter, action or field shown to who may not see it; a hidden action run by an event sent by hand; a grid cell saved in another store; a table without the gate |

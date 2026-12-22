@@ -1,0 +1,85 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerceWeb.Shared.LiveSwitch do
+  @moduledoc """
+  How every Commerce page stays live, on top of the core's `MishkaCmsCoreWeb.Live.Admin.LivePage`.
+
+  `switch/1` is the "Live" button `MishkaCommerceWeb.Components.page_head/1` draws when it is given the
+  page's `@live_held`: "Live", "Paused" while the reader holds the page, and "Reconnecting" while its
+  socket is lost.
+
+  `tables/3` is the one line of a page's `mount`: its gervaz tables follow their resources, and stand
+  still while the page is held.
+
+      socket
+      |> LiveSwitch.tables(&Topics.topic("orders", &1), &refresh/1)
+  """
+
+  use Phoenix.Component
+  use Gettext, backend: MishkaCmsCore.Gettext
+
+  import Phoenix.LiveView, only: [attach_hook: 4]
+
+  alias MishkaCmsCoreWeb.Live.Admin.LivePage
+  alias MishkaCommerce.Topics
+  alias MishkaGervaz.Table.Realtime
+  alias Phoenix.LiveView.JS
+
+  @doc """
+  Follows the `areas` of the store's news (`MishkaCommerce.Topics`), hands the page's tables their
+  own broadcasts and holds both while the page is paused. `refresh` is the page's own read, given the
+  socket, run once for a burst.
+  """
+  @spec tables(Phoenix.LiveView.Socket.t(), String.t() | [String.t()], LivePage.refresh()) ::
+          Phoenix.LiveView.Socket.t()
+  def tables(socket, areas, refresh) when is_function(refresh, 1) do
+    topics = fn site_id -> areas |> List.wrap() |> Enum.map(&Topics.topic(&1, site_id)) end
+
+    socket
+    |> attach_hook(:commerce_live_hold, :handle_info, &hold_row(&1, &2, refresh))
+    |> Realtime.attach()
+    |> LivePage.follow(topics)
+  end
+
+  defp hold_row(%Phoenix.Socket.Broadcast{} = message, socket, refresh) do
+    case LivePage.held(socket) do
+      nil -> {:cont, socket}
+      _waiting -> {:halt, LivePage.heard_row(socket, message, %{}, refresh)}
+    end
+  end
+
+  defp hold_row(_message, socket, _refresh), do: {:cont, socket}
+
+  @doc "The Live button. `held` is the page's `@live_held`."
+  attr(:held, :any, default: nil)
+  attr(:id, :string, default: "commerce-live")
+
+  @spec switch(map()) :: Phoenix.LiveView.Rendered.t()
+  def switch(assigns) do
+    ~H"""
+    <span
+      id={@id}
+      class="inline-flex max-[640px]:[&_button]:h-11"
+      phx-disconnected={
+        JS.hide(to: "##{@id}-on") |> JS.show(to: "##{@id}-off", display: "inline-flex")
+      }
+      phx-connected={JS.show(to: "##{@id}-on", display: "inline-flex") |> JS.hide(to: "##{@id}-off")}
+    >
+      <span id={"#{@id}-on"} class="inline-flex">
+        <LivePage.live_toggle held={@held} testid={@id} />
+      </span>
+      <span
+        id={"#{@id}-off"}
+        role="status"
+        data-testid={"#{@id}-reconnecting"}
+        class="hidden h-10 items-center gap-2 rounded-[10px] border border-[#ecebe6] bg-white px-3 text-xs font-bold text-[#6f6d68] max-[640px]:h-11"
+      >
+        <span class="mk-blink size-2 rounded-full bg-[#a6a49d]"></span>
+        {gettext("Reconnecting")}
+      </span>
+    </span>
+    """
+  end
+end

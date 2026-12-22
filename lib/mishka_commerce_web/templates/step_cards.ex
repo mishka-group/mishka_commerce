@@ -1,0 +1,258 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerceWeb.Templates.StepCards do
+  @moduledoc """
+  Records that stand in an order of their own, each moved up or down: the steps an order goes through,
+  the ways to pay, the products of a collection put together by hand, and the collections of the menu.
+
+  `template_options entry: {module, function}` makes, from a record:
+
+      %{name: "Paid", icon: "card", tone: :ok, note: "Runs 2 workflows", who: "The customer",
+        target: "Within 1 hour", waiting: "3 orders", waiting_path: "/…", source: "Core",
+        plugin: false, share: 62}
+
+  Only `name` is needed. `look: :flow` draws the cards beside each other with an arrow between; without it,
+  one line each.
+
+  The arrows are there for whom the resource's row action `:move` is (`MishkaCommerceWeb.Templates.Gate`),
+  so a step that cannot be moved is one its `visible` says no to:
+
+      action :move do
+        type :event
+        event "move"
+        visible fn step, _state -> not step.fixed end
+      end
+
+  A press reaches the page as `{:row_action, "move", %{"list" => table id, "id" => _, "to" => place}}`,
+  the place counted from 0; the page keeps the order in its domain and calls
+  `MishkaGervaz.Table.Web.Live.reorder/2`. The resource's other row
+  actions, such as a switch or Remove, stand at the end. Its resource says `keep_loaded_records true`.
+  """
+
+  use MishkaCmsCoreWeb.TableTemplate
+
+  table_template do
+    features [:paginate]
+  end
+
+  alias MishkaCommerceWeb.{Components, Design}
+  alias MishkaCommerceWeb.Templates.{Gate, Parts}
+  alias Phoenix.LiveView.JS
+
+  @impl true
+  def name, do: :commerce_step_cards
+
+  @impl true
+  def label, do: gettext("Order of steps")
+
+  @impl true
+  def icon, do: "hero-list-bullet"
+
+  @impl true
+  def description, do: gettext("One card a step, moved up or down")
+
+  @impl true
+  def render(assigns) do
+    table = Parts.prepare(assigns)
+    records = Gate.open(assigns.state.loaded_records)
+
+    steps =
+      for {record, place} <- Enum.with_index(records) do
+        %{
+          record: record,
+          place: place,
+          entry: Parts.entry(table.options, record, assigns.state),
+          last?: place == length(records) - 1,
+          moves?: Gate.opens?(assigns.static, assigns.state, :move, record)
+        }
+      end
+
+    assigns = assign(assigns, table: table, steps: steps, flow?: table.options[:look] == :flow)
+
+    ~H"""
+    <div id={@static.id}>
+      <Parts.list table={@table} surface={false} filters={false}>
+        <ol class={[
+          "m-0 flex list-none p-0",
+          (@flow? && "flex-wrap items-stretch gap-y-3 max-[640px]:flex-col") || "flex-col gap-1.5"
+        ]}>
+          <li
+            :for={step <- @steps}
+            id={"#{@static.id}-step-#{step.record.id}"}
+            class={(@flow? && "flex min-w-0 items-center max-[640px]:flex-col") || "min-w-0"}
+            data-testid={@table.testid <> "-step"}
+          >
+            <.flow_card :if={@flow?} step={step} table={@table} />
+            <.line_card :if={!@flow?} step={step} table={@table} />
+            <span
+              :if={@flow? and not step.last?}
+              aria-hidden="true"
+              class="flex w-6 flex-none justify-center text-[#a6a49d] max-[640px]:h-5 max-[640px]:rotate-90 rtl:rotate-180"
+            >
+              <Components.glyph name="chevr" size={14} />
+            </span>
+          </li>
+        </ol>
+      </Parts.list>
+    </div>
+    """
+  end
+
+  attr(:step, :map, required: true)
+  attr(:table, :map, required: true)
+
+  defp flow_card(assigns) do
+    ~H"""
+    <div class="relative flex w-[206px] flex-1 flex-col gap-1.5 self-stretch rounded-[14px] border-[1.5px] border-[#ecebe6] bg-white p-3.5 max-[640px]:w-full">
+      <Parts.open_link table={@table} record={@step.record} />
+      <div class="flex items-center gap-2">
+        <span class="flex size-[22px] items-center justify-center rounded-full bg-[#f1f0ec] text-[11px] font-extrabold text-[#5c5a54]">
+          {@step.place + 1}
+        </span>
+        <Components.tile
+          :if={@step.entry[:icon]}
+          icon={@step.entry.icon}
+          tone={@step.entry[:tone] || :info}
+          size={28}
+        />
+        <span class="ms-auto">
+          <.moves step={@step} table={@table} />
+        </span>
+      </div>
+      <div class="text-sm font-bold text-[#17161a]">{@step.entry.name}</div>
+      <div :if={@step.entry[:who]} class="text-[11.5px] font-medium text-[#5c5a54]">
+        {@step.entry.who}
+      </div>
+      <div :if={@step.entry[:target]} class="text-[11px] font-semibold text-[#6f6d68]">
+        {@step.entry.target}
+      </div>
+      <.link
+        :if={@step.entry[:waiting]}
+        navigate={@step.entry[:waiting_path]}
+        class="relative z-[1] inline-flex w-fit items-center text-xs font-extrabold text-[#4f4bcc] no-underline max-[640px]:min-h-11 hover:underline"
+      >
+        {@step.entry.waiting}
+      </.link>
+      <div class="mt-auto flex flex-wrap items-center gap-1.5 pt-1">
+        <Components.chip :if={@step.entry[:source]} plugin={@step.entry[:plugin] == true}>
+          {@step.entry.source}
+        </Components.chip>
+        <span :if={@step.entry[:note]} class="text-[11px] font-medium text-[#6f6d68]">
+          {@step.entry.note}
+        </span>
+      </div>
+      <Parts.row_buttons :if={@table.actions?} table={@table} record={@step.record} class="" />
+    </div>
+    """
+  end
+
+  attr(:step, :map, required: true)
+  attr(:table, :map, required: true)
+
+  defp line_card(assigns) do
+    ~H"""
+    <div class="relative flex items-center gap-3 rounded-[10px] bg-[#faf9f6] py-1.5 ps-3 pe-2">
+      <Parts.open_link table={@table} record={@step.record} />
+      <span class={["w-5 flex-none text-[11px] font-semibold text-[#6f6d68]", Components.mono_font()]}>
+        {@step.place + 1}
+      </span>
+      <Components.tile
+        :if={@step.entry[:icon]}
+        icon={@step.entry.icon}
+        tone={@step.entry[:tone] || :info}
+        size={28}
+      />
+      <span class="min-w-0 flex-1">
+        <span class="block truncate text-[12.5px] font-bold text-[#17161a]">{@step.entry.name}</span>
+        <span :if={@step.entry[:note]} class="block truncate text-[11px] font-medium text-[#6f6d68]">
+          {@step.entry.note}
+        </span>
+      </span>
+      <span
+        :if={@step.entry[:share]}
+        class="flex w-[110px] flex-none items-center gap-2 max-[640px]:hidden"
+      >
+        <Components.meter
+          value={@step.entry.share}
+          max={100}
+          label={@step.entry.name}
+          shown={"#{@step.entry.share}%"}
+          class="h-1.5 w-full"
+        />
+        <span class={["text-[11px] font-bold text-[#5c5a54]", Design.tone(:mute).fg]}>
+          {@step.entry.share}%
+        </span>
+      </span>
+      <.moves step={@step} table={@table} />
+      <Parts.row_buttons :if={@table.actions?} table={@table} record={@step.record} class="" />
+    </div>
+    """
+  end
+
+  attr(:step, :map, required: true)
+  attr(:table, :map, required: true)
+
+  defp moves(assigns) do
+    ~H"""
+    <span :if={@step.moves?} class="relative z-[1] flex flex-none gap-1">
+      <.move
+        :for={{way, to, off?} <- ways(@step)}
+        table={@table}
+        id={@step.record.id}
+        to={to}
+        off={off?}
+        way={way}
+        label={move_words(way, @step.entry.name)}
+        testid={"#{@table.testid}-#{way}"}
+      />
+    </span>
+    """
+  end
+
+  defp ways(%{place: place, last?: last?}),
+    do: [{:up, place - 1, place == 0}, {:down, place + 1, last?}]
+
+  attr(:table, :map, required: true)
+  attr(:id, :any, required: true)
+  attr(:to, :integer, required: true)
+  attr(:off, :boolean, required: true)
+  attr(:way, :atom, required: true)
+  attr(:label, :string, required: true)
+  attr(:testid, :string, required: true)
+
+  defp move(assigns) do
+    ~H"""
+    <button
+      type="button"
+      phx-click={JS.push("custom_event", value: moved(@table, @id, @to), target: @table.myself)}
+      disabled={@off}
+      aria-label={@label}
+      title={@label}
+      class="mk-b2 inline-flex size-[26px] cursor-pointer items-center justify-center rounded-lg border border-[#ecebe6] bg-white text-[#5c5a54] disabled:cursor-default disabled:opacity-40 max-[640px]:size-11"
+      data-testid={@testid}
+    >
+      <Components.glyph name="chevd" size={12} class={@way == :up && "rotate-180"} />
+    </button>
+    """
+  end
+
+  defp moved(table, id, to),
+    do: %{event: "move", values: Jason.encode!(%{list: table.static.id, id: id, to: to})}
+
+  defp move_words(:up, name), do: gettext("Move {$name} up", name: name)
+  defp move_words(:down, name), do: gettext("Move {$name} down", name: name)
+
+  @impl true
+  def render_item(assigns) do
+    assigns = assign(assigns, :table, Parts.prepare(assigns))
+
+    ~H"""
+    <Parts.row id={@id} table={@table} record={@record} />
+    """
+  end
+
+  @impl true
+  def render_loading(assigns), do: Parts.loading(assigns)
+end

@@ -1,0 +1,76 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerceWeb.Templates.MiniRows do
+  @moduledoc """
+  A short list inside a card of a page: no filters, ticks or foot, the same columns as
+  `MishkaCommerceWeb.Templates.Rows`. The card's title and its "See all" link are the page's
+  (`MishkaCommerceWeb.Components.card/1`).
+
+  For the small tables of one order, product, customer, zone, discount and collection, webhook
+  deliveries, tax registrations, languages and currencies, bills and a plugin's runs.
+  """
+
+  use MishkaCmsCoreWeb.TableTemplate
+
+  table_template do
+    features [:sort]
+  end
+
+  alias MishkaCommerceWeb.Templates.Parts
+
+  @impl true
+  def name, do: :commerce_mini_rows
+
+  @impl true
+  def label, do: gettext("Short table")
+
+  @impl true
+  def icon, do: "hero-bars-3"
+
+  @impl true
+  def description, do: gettext("A few rows inside a card")
+
+  @impl true
+  def render(assigns) do
+    assigns = assign(assigns, :table, table(assigns))
+
+    ~H"""
+    <div id={@static.id}>
+      <Parts.list table={@table} surface={false} filters={false}>
+        <Parts.sheet table={@table}>
+          <Parts.head table={@table} />
+          <div id={"#{@static.id}-rows"} role="rowgroup" phx-update="stream">
+            <Parts.row
+              :for={{id, record} <- @stream}
+              id={id}
+              table={@table}
+              record={record}
+              class="last:border-b-0"
+            />
+          </div>
+        </Parts.sheet>
+      </Parts.list>
+    </div>
+    """
+  end
+
+  defp table(assigns) do
+    table = Parts.prepare(assigns)
+    options = Map.merge(%{min_width: 420, dense: true}, table.options)
+    Map.merge(table, %{options: options, ticks?: false})
+  end
+
+  @impl true
+  def render_item(assigns) do
+    assigns = assign(assigns, :table, table(assigns))
+
+    ~H"""
+    <Parts.row id={@id} table={@table} record={@record} />
+    """
+  end
+
+  @impl true
+  def render_loading(assigns), do: Parts.loading(assigns)
+end
