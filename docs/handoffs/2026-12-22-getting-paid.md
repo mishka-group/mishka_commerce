@@ -145,3 +145,18 @@ other, because mishka_pay checks the provider's sum; the test that matters is tw
 The tests: `life_test.exs` plays random runs in two shops on one account and asks the provider's books, the orders and
 "Needs you" (`LIFE_RUNS=200` for more). `at_once_test.exs` runs the races on real connections, `driving_test.exs` and
 `owed_test.exs` say each rule once.
+
+## Still plain functions
+
+`Pay.checkout/2`, `checkout_order/3`, `cart_changed/3`, `order_changed/2`, `refresh/1`, `place_order/1`, `settle/3`,
+`capture/1`, `refund/3`, `accept/2` and `give_back/2` are functions of a module. They are best as actions with code
+interfaces of the domain. Their names and answers stay as they are for lanes 4.4 and 5.1. What it would take:
+
+- those of one row (`refresh`, `place_order`, `capture`, `refund`, `give_back`, `accept`) as update actions of `Checkout`
+  and `Payment` with `transaction? false` and a manual body in `pay/__actions/`, since they ask a provider in the middle;
+- `checkout`, `checkout_order`, `cart_changed`, `order_changed` as generic actions of `Checkout`, also with no transaction;
+- `settle/3` as an update of `Checkout` that joins the caller's transaction and returns its answer as a value: an
+  `{:error, _}` of an action would undo the notice it just wrote;
+- a policy for each: the system's own (`forbid_if always()`), but for `accept`, `give_back` and `refund`, which have a person.
+
+`accept/2` and `give_back/2` already run the actions of the same names as the person who pressed, so no policy is missed.

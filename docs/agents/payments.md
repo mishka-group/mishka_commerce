@@ -1,0 +1,66 @@
+# The pay area
+
+For whoever changes `lib/mishka_commerce/pay/` or calls it from the checkout, the orders or the returns. Why it is built
+so: [ADR 0020](../adr/0020-a-payment-settles-only-its-own-stored-attempt.md). Every state and every event, in tables:
+[the handoff](../handoffs/2026-12-22-getting-paid.md).
+
+## Where things are
+
+| You look for | It is in |
+|---|---|
+| What other lanes call | `pay/pay.ex` (`MishkaCommerce.Pay`) |
+| One attempt to pay, and the only place that changes its state | `pay/checkout.ex`, `pay/moves.ex` |
+| Which money belongs to which order | `pay/settling.ex` |
+| Opening a checkout at the provider | `pay/opening.ex` |
+| The job that brings money to its order | `pay/driving.ex`, trigger `:drive` of `pay/payment.ex` |
+| The job that asks the provider when no message came | `pay/tending.ex`, trigger `:tend` of `pay/checkout.ex` |
+| Paid, given back, owed | `pay/figures.ex` |
+| Money given back, and the cap | `pay/refunding.ex` |
+| A store's keys and mode | `pay/connection.ex`, `pay/keys.ex`, `pay/hooks/credentials.ex` |
+| Which of the store's ways to pay, in which order | `pay/way.ex`, `pay/ways.ex`, the plugin kind `plugin/pay_way.ex` |
+| Tax | `pay/tax.ex`, `pay/tax_registration.ex`, the plugin kind `plugin/tax_service.ex` |
+| The provider's messages | `mishka_commerce_web/controllers/webhook_controller.ex`, `pay/hooks/` |
+| A provider that answers as we tell it, for tests | `lib/mishka_commerce/test/provider.ex`, `test/support/bank.ex` |
+
+## The calls others use, and what they promise
+
+- `Pay.checkout/2` asks for the money of a cart. The same attempt asked twice opens one page. It keeps its own frozen
+  copy of what is bought (`snapshot`): write the order from that.
+- `Pay.checkout_order/3` asks for what an order still owes, never for more, one attempt at a time.
+- `Pay.cart_changed/3` and `Pay.order_changed/2` end what asks for something else by now. Call them after commit.
+- `Pay.settle/3` is the gate: an order counts as paid only by it, and says so once. It belongs in the transaction that
+  writes the order, and is the only one here that does.
+- `MishkaCommerce.Pay.Placing` is the behaviour of the module that writes orders. Its `place/2` runs many times, also at once.
+- `Pay.figures/3` and `Pay.paid_in_full?/1` say how an order stands. Ask them; keep no copy.
+- `Pay.refund/3` never gives back more than is left. The same `reference` is the same refund.
+- `Pay.accept/2` and `Pay.give_back/2` run as the person in `actor:`.
+
+Every one that asks a provider raises inside a transaction. Every `{:error, sentence}` can be shown to a person.
+
+## What must stay true
+
+1. No money is without an order **and** without a notice. The database holds it (`money_has_an_order_or_a_notice`).
+2. A cart becomes one order, and a payment settles one attempt, its own.
+3. Lock the cart, then its attempts by id, then the payments by id. Everybody, orders and carts too.
+4. Nothing asks a provider in a transaction. Write what has to happen, and let a job do it until it is answered.
+5. A message is only a hint: the row at the provider is read, and an older answer never replaces a newer one.
+6. Money of another store on the same account is kept as information. It is never accepted and never given back here.
+7. A test payment is no sale, and no figure counts it.
+8. A key is sealed when it is saved and is never in HTML, a log, an export, the event log or a job.
+
+`test/mishka_commerce/pay/life_test.exs` plays random runs against 1, 2, 5 and 6 (`LIFE_RUNS=200` for more), and
+`at_once_test.exs` runs the races on real connections. When you add an event or a state, add it to both and to the tables.
+
+## Traps
+
+- The listener of `mishka_pay:payment:changed` is stopped after 5 seconds and its answer is dropped. Do nothing in it but
+  start the job.
+- A declined card does not end an attempt: the buyer's page is still open.
+- A payment by hand is `:pending` until a person marks it. An order may be placed on it; nothing is paid.
+- Ask what a provider can do (`MishkaPay.Provider.capable/2`, `Keys.by_hand?/1`), never for its name.
+- The attempts of a disconnected provider stay payable and refundable: its keys are kept.
+- mishka_pay 0.0.4 on Hex has no by hand provider. What needs the newer one asks for it when it compiles
+  (`MishkaPay.Ash.Resource.Kinds.kinds/0`), so the package builds with both.
+- Dialyzer says functions of mishka_pay do not exist: the PLT is older than the sibling. Remove
+  `_build/test/dialyxir_*.plt.hash` and run it once more.
+- A test that commits for real uses `MishkaCommerce.Test.AtOnce` in a module with `async: false`.

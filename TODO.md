@@ -44,6 +44,8 @@ grep -rn "# TODO" lib
 - With the product editor (lane 3.2): "Add product", "Edit" and "Translate" draw once its routes are there
   (`MishkaCommerceWeb.Shared.Pages`).
 - With the storefront: "View on the site" and the whole address. Now the card shows the last part of it.
+- The queue `mishka_pay_inbox` of mishka_pay's own retry job has to be named in the host's Oban config, beside
+  `commerce_pay`. Without it a message that failed once is not tried again by mishka_pay; our own jobs still find the money.
 - With their lanes: the custom fields' card, the payment fee of "Money on one unit", "Ask Automation".
 - The phone board (#64) has a live switch and one sheet for price and stock. Here the phone has the page in one column.
 
