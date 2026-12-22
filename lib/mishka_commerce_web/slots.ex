@@ -17,6 +17,7 @@ defmodule MishkaCommerceWeb.Slots do
 
   alias MishkaCmsCoreWeb.Live.Admin.PageParts
   alias MishkaCommerce.Events
+  alias MishkaCommerceWeb.Components
 
   @doc """
   The parts of the place `name` that `user` sees, each a `PageParts.Part`. `about` is what else the
@@ -71,6 +72,46 @@ defmodule MishkaCommerceWeb.Slots do
       record={@record}
       context={@context}
     />
+    """
+  end
+
+  @doc """
+  Draws the parts of a place of buttons (`:header_action`): a part with a look of its own as it is, and any other as a button
+  with its label and icon, whose press sends the page `"commerce_part"` with the part's `key`. The page answers it with
+  `handle/4`.
+  """
+  attr(:name, :string, required: true)
+  attr(:user, :any, required: true)
+  attr(:record, :any, default: nil)
+  attr(:about, :map, default: %{})
+
+  @spec actions(map()) :: Phoenix.LiveView.Rendered.t()
+  def actions(assigns) do
+    assigns =
+      assign(assigns,
+        parts: parts(assigns.name, assigns.user, assigns.about),
+        context: context(assigns.user, assigns.about)
+      )
+
+    ~H"""
+    <%= for part <- @parts do %>
+      <PageParts.part
+        :if={part.component || part.render}
+        part={part}
+        id={"#{String.replace(@name, ":", "-")}-#{part.key}"}
+        record={@record}
+        context={@context}
+      />
+      <Components.action_button
+        :if={!(part.component || part.render)}
+        icon={part.icon}
+        phx-click="commerce_part"
+        phx-value-key={part.key}
+        data-testid={"commerce-part-#{part.key}"}
+      >
+        {label(part)}
+      </Components.action_button>
+    <% end %>
     """
   end
 end

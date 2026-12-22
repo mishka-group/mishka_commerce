@@ -38,7 +38,7 @@ defmodule MishkaCommerceWeb.Templates.Rows do
 
     ~H"""
     <div id={@static.id}>
-      <Parts.list table={@table}>
+      <Parts.list table={@table} surface={Parts.surface?(@table, true)}>
         <Parts.sheet table={@table}>
           <Parts.head table={@table} />
           <div id={"#{@static.id}-rows"} role="rowgroup" phx-update="stream">
