@@ -70,10 +70,21 @@ defmodule MishkaCommerce.Test do
     |> Keyword.put_new(:permissions, names)
     |> Boot.start!()
 
-    # The areas' settings with their defaults, which the CMS registers as it boots.
-    _definitions = MishkaCmsCore.Settings.load_definitions()
+    :ok = load_settings!(Keyword.fetch!(opts, :repo))
     :ok = MishkaPay.Test.setup!()
     Desk.open!()
+  end
+
+  # The core loads every definition as it boots, and seeds the defaults of its own: here in a transaction that is
+  # rolled back, so the suite's database stays empty.
+  defp load_settings!(repo) do
+    {:error, :loaded} =
+      repo.transaction(fn ->
+        Settings.load_definitions()
+        repo.rollback(:loaded)
+      end)
+
+    :ok
   end
 
   @doc """
@@ -128,7 +139,7 @@ defmodule MishkaCommerce.Test do
   @doc """
   Puts `plugin`, a module made with one of Commerce's contracts, in for `store` alone: it joins its
   event for the rest of the run, off for every store, and is switched on here. So the test is
-  `async: true`.
+  `async: true`. One that Commerce ships is on for every store already and stays so.
 
   With a plugin and no store, or with a mishka_installer hook of another package, which has no switch,
   see `plug_in/1`.
@@ -139,8 +150,7 @@ defmodule MishkaCommerce.Test do
     case Plugins.contract?(plugin) do
       true ->
         key = Plugins.plugin_key(plugin)
-        :ok = SettingsState.put(nil, switch_key(key), %{"value" => false})
-        :ok = Desk.join(plugin, plugin.config(:__event__), priority(plugin))
+        if plugin not in MishkaCommerce.Application.plugins(), do: join_off(plugin, key)
         switch!(store, key, true)
 
       false ->
@@ -163,6 +173,11 @@ defmodule MishkaCommerce.Test do
   """
   @spec plug_in(module()) :: :ok
   def plug_in(plugin) when is_atom(plugin), do: plug_in(plugin, %{})
+
+  defp join_off(plugin, key) do
+    :ok = SettingsState.put(nil, switch_key(key), %{"value" => false})
+    :ok = Desk.join(plugin, plugin.config(:__event__), priority(plugin))
+  end
 
   defp priority(plugin) do
     case Plugins.contract?(plugin) do
@@ -215,7 +230,7 @@ defmodule MishkaCommerce.Test do
   def put!(store, "commerce.plugin." <> _own = key, value), do: cached(store, key, value)
 
   def put!(store, "commerce." <> _own = key, value) do
-    with %{} = definition <- Settings.definition(key),
+    with %{} = definition <- MishkaCommerce.Settings.definition(key),
          {:ok, checked} <- Settings.cast(definition, value) do
       cached(store, key, checked)
     else

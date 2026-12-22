@@ -12,7 +12,8 @@ defmodule MishkaCommerceWeb.Templates.Gallery do
                        card_width: 214
 
   `card_width` is the least width of a card in pixels, 300 when not said; `columns: 1` puts every card on
-  a line of its own. The card carries the record's own buttons (the resource's row actions), and opens
+  a line of its own, `gap: 8` is the pixels between two, 14 when not said, and `plain: true` leaves out the frame,
+  for lines inside a card of the page. The card carries the record's own buttons (the resource's row actions), and opens
   what its `row` block names. A card component is any module with `card/1`, given `entry`, `record`,
   `table`, and a slot of buttons.
 
@@ -53,7 +54,7 @@ defmodule MishkaCommerceWeb.Templates.Gallery do
           id={"#{@static.id}-rows"}
           role="list"
           phx-update="stream"
-          class={["grid gap-3.5", @surface? && "px-5 pt-1 pb-4 max-[980px]:px-0"]}
+          class={["grid", @surface? && "px-5 pt-1 pb-4 max-[980px]:px-0"]}
           style={grid(@table.options)}
         >
           <.item :for={{id, record} <- @stream} id={id} table={@table} record={record} />
@@ -63,11 +64,13 @@ defmodule MishkaCommerceWeb.Templates.Gallery do
     """
   end
 
-  defp grid(%{columns: 1}), do: "grid-template-columns: minmax(0,1fr)"
-
   defp grid(options),
-    do:
-      "grid-template-columns: repeat(auto-fill,minmax(min(#{options[:card_width] || 300}px,100%),1fr))"
+    do: "gap: #{options[:gap] || 14}px; grid-template-columns: #{columns(options)}"
+
+  defp columns(%{columns: 1}), do: "minmax(0,1fr)"
+
+  defp columns(options),
+    do: "repeat(auto-fill,minmax(min(#{options[:card_width] || 300}px,100%),1fr))"
 
   attr(:id, :string, required: true)
   attr(:table, :map, required: true)
@@ -89,8 +92,8 @@ defmodule MishkaCommerceWeb.Templates.Gallery do
       id={@id}
       role="listitem"
       class={[
-        "mk-card gervaz-row relative min-w-0 overflow-hidden has-[.gervaz-row-checkbox:checked]:border-[#5b57d6]",
-        Components.surface()
+        "gervaz-row relative min-w-0 has-[.gervaz-row-checkbox:checked]:border-[#5b57d6]",
+        !@table.options[:plain] && ["mk-card overflow-hidden", Components.surface()]
       ]}
       data-testid={@table.testid <> "-card"}
     >

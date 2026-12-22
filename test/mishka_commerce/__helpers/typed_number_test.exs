@@ -31,6 +31,8 @@ defmodule MishkaCommerce.Helpers.TypedNumberTest do
   test "one mark with three digits after it is what the reader's language makes of it" do
     assert read("1,234") == "1234"
     assert read("1.234", decimals: 3) == "1.234"
+    assert read("0,006", decimals: 8) == "0.006"
+    assert read("0.0066", decimals: 8) == "0.0066"
     assert read("1.234", marks: {",", "."}) == "1234"
     assert read("1,234", marks: {",", "."}, decimals: 3) == "1.234"
   end

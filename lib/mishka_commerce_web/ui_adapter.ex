@@ -227,7 +227,7 @@ defmodule MishkaCommerceWeb.UIAdapter do
     assigns
     |> defaults(
       class: [
-        "flex flex-col gap-[5px] [&:has([role=switch])>label]:hidden [&:has([data-heads-itself])>label]:hidden [&_[data-role=gervaz-boolean-control]]:py-0",
+        "flex flex-col gap-[5px] [&:has([role=switch])>label]:hidden [&:has([data-heads-itself])>label]:hidden [&_[data-invalid]:has([data-role=commerce-money-input])]:ring-0 [&_[data-invalid]_[data-role=commerce-money-input]>input]:border-[#c0392b] [&_[data-role=gervaz-boolean-control]]:py-0",
         "[&_[data-role=gervaz-multi-select]]:flex-row [&_[data-role=gervaz-multi-select]]:flex-wrap [&_[data-role=gervaz-multi-select]]:gap-[7px] [&_[data-role=gervaz-multi-select]]:py-0",
         "[&_[data-role=gervaz-input-units]]:bg-white [&_[data-role=gervaz-input-prefix]]:text-xs [&_[data-role=gervaz-input-prefix]]:text-[#6f6d68] [&_[data-role=gervaz-input-suffix]]:text-xs [&_[data-role=gervaz-input-suffix]]:text-[#6f6d68]"
       ],

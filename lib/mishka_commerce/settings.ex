@@ -25,11 +25,14 @@ defmodule MishkaCommerce.Settings do
   where a store keeps its plugins' switches and settings and which `admin:dashboard:commerce:extend`
   opens.
 
+  A write is a row of the store's history (`MishkaCommerce.Store.SettingChange`), and is told on the `store`
+  topic (`MishkaCommerce.Topics`) with the key as its id, so an open page shows it.
+
   They are drawn on Commerce's own Settings page, so the core's settings page does not list them.
   """
 
   alias MishkaCmsCore.Settings
-  alias MishkaCommerce.Areas
+  alias MishkaCommerce.{Areas, Topics}
 
   @prefix "commerce."
   @writers ["admin:dashboard:commerce:settings", "admin:api:commerce:settings"]
@@ -58,6 +61,18 @@ defmodule MishkaCommerce.Settings do
     ] ++ Areas.settings()
   end
 
+  @doc """
+  The definition of a plain switch or number, `nil` for a key nobody defined. It is the core's, which holds what every
+  extension registered, or the area's own on a node where the core has not loaded them yet.
+  """
+  @spec definition(String.t()) :: Settings.definition() | nil
+  def definition(@prefix <> _key = key),
+    do: Settings.definition(key) || Enum.find(Areas.settings(), &(&1.key == key))
+
+  @doc "Every definition a store has a value of, an extension's under `commerce.` too, in the order they were registered."
+  @spec listed() :: [Settings.definition()]
+  def listed, do: Enum.uniq_by(Settings.definitions("commerce") ++ Areas.settings(), & &1.key)
+
   @doc "The store's value of `key`, its default when the store never set it."
   @spec get(String.t(), String.t() | nil) :: term()
   def get(@prefix <> _key = key, site_id), do: Settings.get(key, default(key), site_id)
@@ -65,20 +80,42 @@ defmodule MishkaCommerce.Settings do
   @doc "Sets `key` for the store, as `actor`, cast and checked against its definition."
   @spec put(map(), String.t(), term(), String.t()) :: {:ok, term()} | {:error, term()}
   def put(actor, @prefix <> _key = key, value, site_id) when is_binary(site_id) do
-    with {:ok, checked} <- checked(key, value) do
-      Settings.put_as(actor, key, checked,
-        site_id: site_id,
-        source: :extension,
-        category: "commerce"
-      )
+    with {:ok, checked} <- checked(key, value),
+         {:ok, saved} <-
+           Settings.put_as(actor, key, checked,
+             site_id: site_id,
+             source: :extension,
+             category: "commerce"
+           ) do
+      remember(actor, key, saved, site_id)
+      Topics.tell("store", :changed, key, site_id)
+      {:ok, saved}
     end
+  end
+
+  defp remember(_actor, "commerce.plugin." <> _own, _value, _site_id), do: :ok
+
+  defp remember(actor, key, value, site_id) do
+    shown =
+      case definition(key) do
+        %{type: type} when type in [:boolean, :integer, :select] -> to_string(value)
+        _typed -> nil
+      end
+
+    MishkaCommerce.record_setting_change!(%{key: key, value: shown},
+      actor: actor,
+      tenant: site_id,
+      authorize?: false
+    )
+
+    :ok
   end
 
   # What a plugin keeps under its own name was cast by the plugin's own struct.
   defp checked("commerce.plugin." <> _key, value), do: {:ok, value}
 
   defp checked(key, value) do
-    with %{} = definition <- Settings.definition(key),
+    with %{} = definition <- definition(key),
          :error <- Settings.cast(definition, value) do
       {:error, :invalid_value}
     else
@@ -88,7 +125,7 @@ defmodule MishkaCommerce.Settings do
   end
 
   defp default(key) do
-    case Settings.definition(key) do
+    case definition(key) do
       nil -> nil
       %{default: default} -> default
     end

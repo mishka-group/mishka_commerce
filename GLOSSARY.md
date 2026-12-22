@@ -44,6 +44,29 @@ _Avoid_: tenant, shop account
 What a master sees when no store is picked: every list gains a store column, and money is shown in one
 currency at today's rate. A change is always made in one store.
 
+**Shown currency**:
+A currency a visitor may read prices in, at a typed rate or a plugin's. The order is still charged in the
+store's own currency.
+_Avoid_: second currency, payment currency
+
+**Exchange rate**:
+What one unit of the store's currency is in a shown currency. A **typed rate** is the seller's; a **given
+rate** is a plugin's. Bare "rate" is a delivery price.
+
+**Neat price**:
+A shown price after rounding to one without odd cents, when the store asks for it.
+
+**Switch of the store**:
+A choice on the Settings page that Commerce follows by itself (on, off or a number). In the code a
+`Store.Rule`; the word "rule" on a page is a rule of #57.
+
+**Set-up tile**:
+One line of the card "Set up elsewhere": where another part of the store stands, and the way to its page.
+
+**Your texts** and **fixed texts**:
+What a seller writes (a product's name), kept with the store and live at once; and the words Commerce ships
+with, in the site's Gettext catalogue, live with the next build.
+
 **Store admin**:
 A site user who runs one store and has no store switch.
 
