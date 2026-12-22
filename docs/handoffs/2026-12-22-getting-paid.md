@@ -182,3 +182,20 @@ store first. What the boards show and the pages do not have yet, each with its l
 | "Export" | not there: the payments of a store have no list of their own yet, only what needs a person |
 | The ways to pay as a table with a head | `StepCards`, as every order a person sets by hand |
 | "Tax number" and "Stop" as buttons of a place | in the menu of its row: three buttons do not fit beside a long country |
+
+## Broken on purpose
+
+Each of these was taken out of a copy of the code, and the tests had to go red.
+
+| Taken out | A direct test sees it | The random runs of `life_test.exs` see it |
+|---|---|---|
+| an ended attempt still counts, a second attempt does not end the first, a late one is not closed, another store's sale | yes | yes |
+| the refund cap, asking the provider, the cap of what an order owes, the mark of an attempt given back | yes | no: a gap in `TODO.md` |
+| the lock on a cart, the lock on refunds | yes, `at_once_test.exs` | it runs one step at a time |
+| a cart paid twice, money nobody hears of, a stale move | yes | not run alone |
+
+## The shapes
+
+`Pay.GoingBack` and `Carts.Snapshot` are each one nested shape, made by `builder/1`. The keys are one too, `Pay.Keys`, and a plugin's
+provider may bring its own (`Keys.struct_of/1`): that is why `test_keys` and `live_keys` stay maps on the row, checked by
+the shape in `FittingKeys` and then sealed.

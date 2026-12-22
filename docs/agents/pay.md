@@ -81,6 +81,8 @@ Every one that asks a provider raises inside a transaction. Every `{:error, sent
 - A declined card does not end an attempt: the buyer's page is still open.
 - A payment by hand is `:pending` until a person marks it. An order may be placed on it; nothing is paid.
 - Ask what a provider can do (`MishkaPay.Provider.capable/2`, `Keys.by_hand?/1`), never for its name.
+- The keys of a connection are one shape, `Pay.Keys` or the provider's own, built in `FittingKeys` before they are sealed. The
+  columns are maps because a plugin's provider has fields we do not know.
 - The attempts of a disconnected provider stay payable and refundable: its keys are kept.
 - mishka_pay 0.0.4 on Hex has no by hand provider. What needs the newer one asks for it when it compiles
   (`MishkaPay.Ash.Resource.Kinds.kinds/0`), so the package builds with both.
