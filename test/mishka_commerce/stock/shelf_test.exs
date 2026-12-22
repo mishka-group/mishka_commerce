@@ -458,9 +458,9 @@ defmodule MishkaCommerce.Stock.ShelfTest do
     end
 
     one = world() |> store(:kiln) |> live(:mug)
-    many = Enum.reduce([:a, :b, :c, :d, :e, :f, :g], one, &live(&2, &1))
-
     assert {%{last: {:ok, [_only]}}, queries} = cost.(one)
+
+    many = Enum.reduce([:a, :b, :c, :d, :e, :f, :g], one, &live(&2, &1))
     assert {%{last: {:ok, eight}}, ^queries} = cost.(many)
     assert length(eight) == 8
   end
