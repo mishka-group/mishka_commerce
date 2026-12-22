@@ -110,7 +110,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Segments.Index do
   @impl true
   def handle_event("new", params, %{assigns: %{current_user: user}} = socket) do
     idea = Enum.find(ideas(user), &(&1.key == params["idea"]))
-    filled = if idea, do: %{name: idea.name, conditions: idea.conditions}, else: %{}
+
+    filled =
+      if idea, do: %{name: idea.name, conditions: idea.conditions}, else: %{conditions: [%{}]}
+
     defaults = Map.put(filled, :site_id, user.site_id)
     new_socket = socket |> assign(:defaults, defaults) |> FormWindow.show(@new)
     {:noreply, new_socket}

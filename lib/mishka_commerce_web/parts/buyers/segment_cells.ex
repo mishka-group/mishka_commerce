@@ -14,12 +14,28 @@ defmodule MishkaCommerceWeb.Parts.Buyers.SegmentCells do
   alias MishkaCommerceWeb.Components
   alias MishkaCommerceWeb.Parts.Buyers.{List, SegmentWords}
   alias MishkaCommerceWeb.Parts.Offers
+  alias MishkaCommerceWeb.UIAdapter
 
   @page "/admin/dashboard/commerce/segments"
 
   @doc "The page with this segment picked."
   @spec path(map()) :: String.t()
   def path(%{id: id}), do: "#{@page}?seg=#{id}"
+
+  @doc "How many buyers fit what the form asks for now. That nobody does is a warning."
+  @spec fits(map(), map()) :: Phoenix.LiveView.Rendered.t()
+  def fits(assigns, state) do
+    assigns = assign(assigns, count: SegmentWords.fits(state))
+
+    ~H"""
+    <div :if={@count} class="mb-4" data-testid="commerce-segment-fits">
+      <UIAdapter.alert
+        type={(@count == 0 && :warning) || :info}
+        content={SegmentWords.fitting(@count)}
+      />
+    </div>
+    """
+  end
 
   @spec note(map()) :: String.t()
   def note(%{note: note}), do: note || gettext("No note")
