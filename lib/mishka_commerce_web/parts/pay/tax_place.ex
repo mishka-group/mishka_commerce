@@ -31,7 +31,7 @@ defmodule MishkaCommerceWeb.Parts.Pay.TaxPlace do
       >
         {@code}
       </span>
-      <span class="truncate text-[12.5px] font-bold text-[#17161a]">{@name}</span>
+      <span class="min-w-0 text-[12.5px] font-bold text-[#17161a]">{@name}</span>
     </span>
     """
   end
