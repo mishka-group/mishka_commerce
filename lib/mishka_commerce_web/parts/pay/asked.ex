@@ -15,13 +15,12 @@ defmodule MishkaCommerceWeb.Parts.Pay.Asked do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  alias MishkaCmsCore.Settings, as: Definitions
   alias MishkaCmsCoreWeb.Live.Admin.Ask
   alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerce.Pay.{Area, WayInfo, WayRow}
   alias MishkaCommerce.Settings
   alias MishkaCommerceWeb.Parts.Pay.Words
-  alias MishkaCommerceWeb.Shared.Refusal
+  alias MishkaCommerceWeb.Shared.{Refusal, StoreSwitch}
   alias MishkaGervaz.Toast
   alias MishkaPay.Provider
   alias Phoenix.LiveView.Socket
@@ -31,33 +30,15 @@ defmodule MishkaCommerceWeb.Parts.Pay.Asked do
 
   @doc "The words of the settings of money, by their keys: `%{title:, help:}`."
   @spec rules() :: %{String.t() => %{title: String.t(), help: String.t()}}
-  def rules do
-    Map.new(Area.settings(), fn %{key: key} = setting ->
-      {key,
-       %{title: Definitions.text(setting.label), help: Definitions.text(setting.description)}}
-    end)
-  end
+  def rules, do: StoreSwitch.rules(Area)
 
   @doc "Turns the setting `key` over."
   @spec flip(Socket.t(), String.t(), refresh()) :: Socket.t()
-  def flip(%{assigns: %{site_id: site_id, current_user: actor}} = socket, key, refresh) do
-    on? = not Settings.get(key, site_id)
-
-    case Settings.put(actor, key, on?, site_id) do
-      {:ok, _saved} ->
-        said = [what: rules()[key].title]
-
-        sentence =
-          if on?,
-            do: gettext("{$what}: on now.", said),
-            else: gettext("{$what}: off now.", said)
-
-        socket |> refresh.() |> Toast.push(:ok, sentence, undo: {:pay, {:setting, key, on?}})
-
-      {:error, error} ->
-        Toast.push(socket, :error, Refusal.sentence(error))
-    end
-  end
+  def flip(socket, key, refresh),
+    do:
+      StoreSwitch.flip(socket, key, Area, refresh,
+        undo: fn on? -> {:pay, {:setting, key, on?}} end
+      )
 
   @doc "Offers the way `id` at the checkout, or no longer does."
   @spec offer(Socket.t(), String.t(), boolean(), refresh()) :: Socket.t()

@@ -1,0 +1,464 @@
+<%!--
+SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+
+SPDX-License-Identifier: Apache-2.0
+--%>
+
+<div class="mk-page flex flex-col gap-4" data-testid="commerce-shipping">
+  <Components.design_styles nonce={assigns[:csp_nonce]} user={@current_user} />
+  <Components.page_head
+    title={gettext("Shipping")}
+    crumbs={[
+      %{label: gettext("Commerce"), navigate: path(@socket, "/admin/dashboard/commerce")},
+      %{label: gettext("Shipping")}
+    ]}
+    live_held={@live_held}
+  >
+    <:sub><span data-testid="commerce-shipping-scope">{said_of(assigns)}</span></:sub>
+    <:actions :if={@store?}>
+      <Components.action_button
+        icon="globe"
+        phx-click={FormWindow.open(@windows.zone)}
+        aria-haspopup="dialog"
+        data-testid="commerce-shipping-zone-new-open"
+      >
+        {gettext("New zone")}
+      </Components.action_button>
+      <Components.action_button
+        :if={@zones != []}
+        variant={:primary}
+        icon="plus"
+        phx-click={FormWindow.open(@windows.rate)}
+        aria-haspopup="dialog"
+        data-testid="commerce-shipping-rate-new-open"
+      >
+        {gettext("New rate")}
+      </Components.action_button>
+    </:actions>
+  </Components.page_head>
+
+  <StorePick.card :if={!@site_id} id="commerce-shipping-store-pick" current_user={@current_user} />
+
+  <Components.banner
+    :if={@site_id && !@store?}
+    title={gettext("This site is not a store yet.")}
+    testid="commerce-shipping-no-store"
+  >
+    <:action>
+      <Components.action_button
+        variant={:primary}
+        navigate={path(@socket, "/admin/dashboard/commerce")}
+      >
+        {gettext("Set it up")}
+      </Components.action_button>
+    </:action>
+  </Components.banner>
+
+  <Components.banner
+    :if={@store? && !@home}
+    icon="pin"
+    title={gettext("Say which country the shop is in.")}
+    testid="commerce-shipping-no-home"
+  >
+    {gettext("Pickup and local delivery are offered only to buyers in the same country.")}
+    <:action>
+      <Components.action_button navigate={path(@socket, "/admin/dashboard/commerce/settings")}>
+        {gettext("Open Settings")}
+      </Components.action_button>
+    </:action>
+  </Components.banner>
+
+  <Components.head_cards :if={@store?} cards={stats(assigns)} testid="commerce-shipping-stats" />
+
+  <div
+    :if={@store?}
+    class="grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] items-start gap-4 max-[980px]:grid-cols-1"
+  >
+    <div class="flex min-w-0 flex-col gap-4">
+      <Components.card
+        title={gettext("Where {$store} delivers", store: @site_name)}
+        sub={
+          gettext(
+            "A zone is a group of countries with its own rates. A buyer sees the rates of the zone the address is in."
+          )
+        }
+        testid="commerce-shipping-zones-card"
+      >
+        <:tools>
+          <Components.pill
+            entry={Design.pill(:info, cover_said(assigns))}
+            testid="commerce-shipping-cover"
+          />
+        </:tools>
+        <.live_component
+          module={Table}
+          id={@tables.zones}
+          resource={ShippingZone}
+          current_user={@current_user}
+        />
+        <Components.block
+          :if={@uncovered != []}
+          class="mt-3.5 px-3 py-2.5"
+          testid="commerce-shipping-gap"
+        >
+          <div class="flex flex-wrap items-center gap-2.5">
+            <Components.tile icon="spark" tone={:warn} size={28} />
+            <span class="min-w-0 flex-[1_1_220px] text-[12.5px] font-semibold text-[#3a382f]">
+              {gap_said(@uncovered)}
+            </span>
+            <Components.action_button
+              variant={:small}
+              phx-click="gap"
+              aria-haspopup="dialog"
+              data-testid="commerce-shipping-gap-open"
+            >
+              {gettext("See them")}
+            </Components.action_button>
+          </div>
+        </Components.block>
+      </Components.card>
+
+      <div class="grid grid-cols-2 items-start gap-4 max-[760px]:grid-cols-1">
+        <Components.card
+          title={gettext("Pickup at the shop")}
+          sub={gettext("The buyer comes for the order. Always free, and no label is bought.")}
+          testid="commerce-shipping-pickup"
+        >
+          <:tools>
+            <Components.pill entry={pickup_pill(assigns)} testid="commerce-shipping-pickup-state" />
+          </:tools>
+          <Components.toggle_row
+            on={@on.pickup}
+            title={@rules[key(:pickup)].title}
+            help={@rules[key(:pickup)].help}
+            phx-click="setting"
+            phx-value-key={key(:pickup)}
+            testid="commerce-shipping-switch-pickup"
+          />
+          <div class={["mt-3", !@on.pickup && "opacity-60"]}>
+            <.live_component
+              module={Table}
+              id={@tables.places}
+              resource={PickupPoint}
+              current_user={@current_user}
+            />
+          </div>
+          <Components.action_button
+            variant={:small}
+            icon="plus"
+            phx-click={FormWindow.open(@windows.place)}
+            aria-haspopup="dialog"
+            class="mt-2.5"
+            data-testid="commerce-shipping-place-new-open"
+          >
+            {gettext("Add a place")}
+          </Components.action_button>
+          <div class="mt-3 empty:hidden">
+            <Slots.place name={Events.shipping_pickup()} user={@current_user} />
+          </div>
+        </Components.card>
+
+        <Components.card
+          title={gettext("Local delivery")}
+          sub={gettext("Your own delivery near the shop, with no courier and no label.")}
+          testid="commerce-shipping-local-card"
+        >
+          <:tools>
+            <Components.pill entry={local_pill(assigns)} testid="commerce-shipping-local-state" />
+          </:tools>
+          <Components.toggle_row
+            on={local?(assigns)}
+            title={gettext("Bring orders near the shop yourself")}
+            help={gettext("A choice at the delivery step for a buyer in your area.")}
+            phx-click="local"
+            testid="commerce-shipping-switch-local"
+          />
+          <div :if={@local} class={["mt-2", !@local.offered && "opacity-60"]}>
+            <Components.facts lines testid="commerce-shipping-local-facts">
+              <:fact label={gettext("Area")}>{Words.area(@local, @unit)}</:fact>
+              <:fact label={gettext("Price")}>
+                {Kinds.amount(@local.price_minor, @currency)}
+              </:fact>
+              <:fact label={gettext("Smallest order")}>
+                {(@local.from_minor == 0 && gettext("Any order")) ||
+                  Kinds.amount(@local.from_minor, @currency)}
+              </:fact>
+              <:fact label={gettext("It arrives")}>
+                <span class="inline-block first-letter:uppercase">{Rates.arrives(@local.arrives)}</span>
+              </:fact>
+            </Components.facts>
+            <% {shown, more} = codes(@local) %>
+            <div :if={shown != []} class="mt-2.5 flex flex-wrap gap-[5px]">
+              <Components.chip :for={code <- shown}>
+                <bdi class={Components.mono_font()}>{code}</bdi>
+              </Components.chip>
+              <Components.chip :if={more != []}>
+                {gettext("and {$count} more", count: length(more))}
+              </Components.chip>
+            </div>
+          </div>
+          <Components.action_button
+            variant={:small}
+            icon="edit"
+            phx-click={
+              FormWindow.open(@windows.local, if(@local, do: [record_id: @local.id], else: []))
+            }
+            aria-haspopup="dialog"
+            class="mt-3"
+            data-testid="commerce-shipping-local-open"
+          >
+            {(@local && gettext("Change the area and the price")) ||
+              gettext("Set the area and the price")}
+          </Components.action_button>
+          <div class="mt-3 empty:hidden">
+            <Slots.place name={Events.shipping_local()} user={@current_user} />
+          </div>
+        </Components.card>
+      </div>
+    </div>
+
+    <div class="flex min-w-0 flex-col gap-4">
+      <Components.card
+        title={gettext("Try a cart")}
+        sub={gettext("What a buyer sees at the delivery step. Nothing is saved.")}
+        testid="commerce-shipping-try"
+      >
+        <div :if={@countries != []} class="mb-3">
+          <div class="mb-1.5 text-[11px] font-bold text-[#6f6d68]">{gettext("Delivered to")}</div>
+          <Components.segmented
+            options={@countries}
+            value={@try.country}
+            event="try_country"
+            label={gettext("Where the cart is sent")}
+            testid="commerce-shipping-try-country"
+          />
+        </div>
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2.5">
+          <span class="text-[11px] font-bold text-[#6f6d68]">{gettext("The cart")}</span>
+          <Components.segmented
+            options={TryOut.sizes()}
+            value={@try.size}
+            event="try_size"
+            label={gettext("How big the cart is")}
+            testid="commerce-shipping-try-size"
+          />
+        </div>
+        <TryOut.step
+          answer={@answer}
+          cart={@carts[@try.size]}
+          currency={@currency}
+          unit={@unit}
+          local={@local}
+        />
+      </Components.card>
+
+      <Components.card
+        title={gettext("Couriers")}
+        sub={
+          gettext(
+            "A courier says its own price for each cart. It comes from a plugin; Commerce only asks."
+          )
+        }
+        testid="commerce-shipping-couriers-card"
+      >
+        <.live_component
+          module={Table}
+          id={@tables.couriers}
+          resource={CourierRow}
+          current_user={@current_user}
+        />
+        <Components.toggle_row
+          :if={@courier_count > 0}
+          on={@on.live_prices}
+          title={@rules[key(:live_prices)].title}
+          help={@rules[key(:live_prices)].help}
+          phx-click="setting"
+          phx-value-key={key(:live_prices)}
+          testid="commerce-shipping-switch-live-prices"
+        />
+      </Components.card>
+
+      <Components.card
+        title={gettext("Boxes")}
+        sub={
+          gettext(
+            "The weight of the usual box is added to the items, so a price by weight is right."
+          )
+        }
+        testid="commerce-shipping-boxes-card"
+      >
+        <:tools>
+          <Components.action_button
+            variant={:small}
+            icon="plus"
+            phx-click={FormWindow.open(@windows.box)}
+            aria-haspopup="dialog"
+            data-testid="commerce-shipping-box-new-open"
+          >
+            {gettext("Add a box")}
+          </Components.action_button>
+        </:tools>
+        <.live_component
+          module={Table}
+          id={@tables.boxes}
+          resource={Box}
+          current_user={@current_user}
+        />
+      </Components.card>
+
+      <Components.card
+        title={gettext("What buyers are told")}
+        sub={gettext("On the product page and in the cart.")}
+        testid="commerce-shipping-told"
+      >
+        <div class="divide-y divide-[#f0efea]">
+          <Components.toggle_row
+            :for={switch <- [:show_takes, :same_day, :free_line]}
+            on={@on[switch]}
+            title={@rules[key(switch)].title}
+            help={@rules[key(switch)].help}
+            phx-click="setting"
+            phx-value-key={key(switch)}
+            testid={"commerce-shipping-switch-#{switch}"}
+          />
+        </div>
+      </Components.card>
+    </div>
+  </div>
+
+  <%= if @store? do %>
+    <.live_component
+      module={FormWindow}
+      id={@windows.zone}
+      resource={ShippingZone}
+      current_user={@current_user}
+      defaults={defaults(assigns)}
+      title={gettext("New zone")}
+      sub={
+        gettext("A group of countries that share their delivery rates, in {$store}.",
+          store: @site_name
+        )
+      }
+      icon="globe"
+      width={600}
+      save={gettext("Create")}
+    />
+    <.live_component
+      module={FormWindow}
+      id={@windows.rate}
+      resource={ShippingRate}
+      current_user={@current_user}
+      defaults={rate_defaults(assigns)}
+      title={gettext("New delivery rate")}
+      sub={
+        gettext("What a buyer in the zone picks at the checkout of {$store}.", store: @site_name)
+      }
+      icon="truck"
+      width={600}
+      save={gettext("Add the rate")}
+    />
+    <.live_component
+      module={FormWindow}
+      id={@windows.rate_edit}
+      resource={ShippingRate}
+      current_user={@current_user}
+      defaults={defaults(assigns)}
+      title={gettext("Change the rate")}
+      sub={gettext("New carts get it. Orders that are placed keep theirs.")}
+      icon="edit"
+      width={600}
+    />
+    <.live_component
+      module={FormWindow}
+      id={@windows.place}
+      resource={PickupPoint}
+      current_user={@current_user}
+      defaults={defaults(assigns)}
+      title={gettext("Add a pickup place")}
+      sub={gettext("Where buyers of {$store} come for their order.", store: @site_name)}
+      icon="store"
+      save={gettext("Add the place")}
+    />
+    <.live_component
+      module={FormWindow}
+      id={@windows.place_edit}
+      resource={PickupPoint}
+      current_user={@current_user}
+      defaults={defaults(assigns)}
+      title={gettext("Change the pickup place")}
+      sub={gettext("A pickup place of {$store}.", store: @site_name)}
+      icon="store"
+    />
+    <.live_component
+      module={FormWindow}
+      id={@windows.local}
+      resource={LocalDelivery}
+      current_user={@current_user}
+      defaults={defaults(assigns)}
+      title={gettext("Local delivery")}
+      sub={
+        gettext("Where {$store} brings an order itself, and what it costs the buyer.",
+          store: @site_name
+        )
+      }
+      icon="pin"
+      width={600}
+    />
+    <.live_component
+      module={FormWindow}
+      id={@windows.box}
+      resource={Box}
+      current_user={@current_user}
+      defaults={defaults(assigns)}
+      title={gettext("Add a box")}
+      sub={gettext("What an order is packed in.")}
+      icon="box"
+      width={520}
+      save={gettext("Add")}
+    />
+    <.live_component
+      module={FormWindow}
+      id={@windows.box_edit}
+      resource={Box}
+      current_user={@current_user}
+      defaults={defaults(assigns)}
+      title={gettext("Change the box")}
+      icon="box"
+      width={520}
+    />
+
+    <Windows.drawer
+      id={@windows.gap}
+      ui={UIAdapter}
+      show={false}
+      title={gettext("Countries in no zone")}
+      sub={gettext("Buyers there read that the store does not deliver to them yet.")}
+      icon="globe"
+      tone={:warn}
+      chips={[]}
+    >
+      <Components.drawer_section title={Words.countries(length(@uncovered))}>
+        <div class="flex flex-wrap gap-1.5" data-testid="commerce-shipping-gap-countries">
+          <Components.chip :for={
+            name <- @uncovered |> Enum.map(&Countries.name/1) |> Localized.sort_by(& &1)
+          }>
+            {name}
+          </Components.chip>
+        </div>
+      </Components.drawer_section>
+      <:footer>
+        <Components.action_button
+          variant={:primary}
+          phx-click="gap_zone"
+          aria-haspopup="dialog"
+          data-testid="commerce-shipping-gap-zone"
+        >
+          {gettext("Make a zone for them")}
+        </Components.action_button>
+      </:footer>
+    </Windows.drawer>
+  <% end %>
+
+  <Ask.window question={@question} />
+  <Toast.toasts toasts={@gervaz_toasts} ui={UIAdapter} />
+</div>

@@ -29,6 +29,7 @@ current. A page that is not reachable from here fails `test/mishka_commerce/agen
 | [agents/carts.md](agents/carts.md) | the snapshot: what is being bought, frozen for each attempt to pay | current; the cart comes with lane 5.1 |
 | [agents/pay.md](agents/pay.md) | getting paid: the calls the other lanes use, what must stay true, the traps | current |
 | [agents/offers.md](agents/offers.md) | discounts and segments, and what carts and orders call | current |
+| [agents/delivery.md](agents/delivery.md) | zones, rates, pickup, local delivery, couriers, and the one call of the checkout | current |
 | [agents/store.md](agents/store.md) | the store, settings, languages, currencies | current |
 | [agents/tables-and-forms.md](agents/tables-and-forms.md) | our gervaz adapter, templates, field types, windows | current |
 | [agents/events-and-plugins.md](agents/events-and-plugins.md) | firing an event, adding a place or a kind | current |
@@ -84,6 +85,7 @@ line here, under its area.
 | buyers | [data and pages](handoffs/2026-12-22-buyers.md) |
 | getting paid | [the core](handoffs/2026-12-22-getting-paid.md), [the pages put right](handoffs/2026-12-22-payfix.md) |
 | discounts and segments | [data and pages](handoffs/2026-12-22-discounts-segments.md) |
+| delivery | [data and pages](handoffs/2026-12-22-shipping.md) |
 | stock | [data and page](handoffs/2026-12-22-stock.md) |
 | store, settings, languages | [settings](handoffs/2026-12-22-settings.md) |
 | tables and forms | [tables](handoffs/2026-12-22-tables.md), [forms](handoffs/2026-12-22-forms.md) |

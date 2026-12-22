@@ -8,7 +8,6 @@ defmodule MishkaCommerceWeb.Pieces.AnyCard do
   use Phoenix.Component
 
   alias MishkaCommerceWeb.Design
-  alias MishkaCommerceWeb.Pieces.Samples
   alias MishkaCommerceWeb.Templates.Cards
 
   @doc false
@@ -74,17 +73,29 @@ defmodule MishkaCommerceWeb.Pieces.AnyCard do
       {Cards.ZoneCard,
        %{
          name: "Europe",
-         places: "27 countries",
-         share: "41% of orders",
-         days: "2 to 5 days",
+         places: "27 countries · Austria, Belgium, France and 24 more",
+         count: "2 rates",
+         note: "1 offered",
+         on?: true,
+         blocked?: false,
          rates: [
-           %{name: "Standard", rule: "Up to 2 kg", price: Samples.money(690), days: "3–5 days"},
-           %{name: "Express", rule: "Any weight", price: Samples.money(1800), days: "1–2 days"}
+           rate("standard", "Standard", "3 to 5 days", "$6.90", true),
+           rate("express", "Express", "1 to 2 days", "$18.00", false)
          ]
        }}
 
   defp sample(:zone_empty),
-    do: {Cards.ZoneCard, %{name: "Gulf", places: "6 countries", on?: false, rates: []}}
+    do:
+      {Cards.ZoneCard,
+       %{
+         name: "Gulf",
+         places: "6 countries",
+         count: "No rate",
+         note: "Nothing offered",
+         on?: false,
+         blocked?: true,
+         rates: []
+       }}
 
   defp sample(:carrier),
     do:
@@ -108,4 +119,17 @@ defmodule MishkaCommerceWeb.Pieces.AnyCard do
            %{label: "Waiting", value: "12"}
          ]
        }}
+
+  defp rate(id, name, days, price, on?) do
+    %{
+      id: id,
+      name: name,
+      days: days,
+      price: price,
+      on?: on?,
+      pill: Design.pill((on? && :ok) || :mute, (on? && "Offered") || "Not offered"),
+      switch: "Offer #{name} or not",
+      edit: "Change #{name}"
+    }
+  end
 end

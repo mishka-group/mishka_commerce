@@ -45,6 +45,7 @@ first ones were written with the plan in `docs/plan/`.
 | [0027](0027-no-count-of-strangers-refuses-a-buyer.md) | No count that strangers can fill refuses a buyer's code | discounts |
 | [0028](0028-the-state-of-a-discount-is-worked-out.md) | The state of a discount is worked out, never kept | discounts |
 | [0029](0029-a-segment-is-conditions-and-tells-only-who-may-see-buyers.md) | A segment is conditions, and tells nothing to who may not see buyers | buyers, discounts |
+| [0030](0030-one-call-says-what-a-cart-may-choose.md) | One call says what a cart may choose, and a price nobody gave is no price | delivery, orders |
 | [0031](0031-a-person-decides-and-a-job-asks-the-provider.md) | A person decides, and a job asks the provider | payments, tax |
 
 Take the highest number you can see on every open branch and add one.

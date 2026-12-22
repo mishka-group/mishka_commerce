@@ -7,7 +7,7 @@ defmodule MishkaCommerceWeb.Templates.Cards.CarrierCard do
   A courier (`MishkaCommerceWeb.Templates.Gallery`):
 
       %{name: "DHL Express", note: "38 parcels on their way", on_time: "96%", tone: :ok,
-        store: "Kiln & Co."}
+        pill: Design.pill(:ok, "Connected"), store: "Kiln & Co."}
 
   `on_time` is the share of parcels that came when they should, in `tone`.
   """
@@ -21,11 +21,14 @@ defmodule MishkaCommerceWeb.Templates.Cards.CarrierCard do
   @spec card(map()) :: Phoenix.LiveView.Rendered.t()
   def card(assigns) do
     ~H"""
-    <div id={@id} class="flex items-center gap-3 px-3.5 py-3">
+    <div
+      id={@id}
+      class="flex items-center gap-3 rounded-xl border border-[#ecebe6] bg-[#faf9f6] px-3.5 py-3"
+    >
       <Components.tile icon="truck" tone={:blue} size={32} />
       <div class="min-w-0 flex-1">
         <div class="truncate text-[12.5px] font-bold text-[#17161a]">{@entry.name}</div>
-        <div :if={@entry[:note]} class="truncate text-[11px] font-medium text-[#6f6d68]">
+        <div :if={@entry[:note]} class="text-[11px] font-medium text-[#6f6d68]">
           {@entry.note}
         </div>
         <Components.store_label :if={@entry[:store]} name={@entry.store} />
@@ -36,6 +39,7 @@ defmodule MishkaCommerceWeb.Templates.Cards.CarrierCard do
         </div>
         <div class="text-[10.5px] font-medium text-[#6f6d68]">{gettext("on time")}</div>
       </div>
+      <Components.pill :if={@entry[:pill]} entry={@entry.pill} />
       <Parts.row_buttons :if={@table.actions?} table={@table} record={@record} />
     </div>
     """

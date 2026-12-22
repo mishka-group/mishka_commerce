@@ -16,16 +16,7 @@ defmodule MishkaCommerceWeb.Parts.Offers.Fields do
   alias MishkaCommerce.Offers.Kinds
   alias MishkaCommerceWeb.FieldTypes.{Money, StructFields}
 
-  @doc "The value a field of the form has now, as its action read it."
-  @spec value(map(), atom()) :: term()
-  def value(%{form: %{source: %AshPhoenix.Form{source: %Changeset{} = changeset}}}, field) do
-    case Changeset.fetch_argument(changeset, field) do
-      {:ok, value} -> value
-      :error -> Changeset.get_attribute(changeset, field)
-    end
-  end
-
-  def value(_state, _field), do: nil
+  defdelegate value(state, field), to: FormStore
 
   @doc "Whether what is typed into a field was refused, so `value/2` has nothing of it."
   @spec refused?(map(), atom()) :: boolean()
