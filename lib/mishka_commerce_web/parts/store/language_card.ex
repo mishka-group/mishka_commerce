@@ -59,7 +59,7 @@ defmodule MishkaCommerceWeb.Parts.Store.LanguageCard do
   defp left_said(counted) do
     gettext(
       ".input {$count :number}\n.match $count\none {{{$count} text to translate}}\n* {{{$count} texts to translate}}",
-      count: counted |> Enum.map(&elem(&1, 1)) |> Enum.sum()
+      count: Enum.sum_by(counted, &elem(&1, 1))
     )
   end
 
