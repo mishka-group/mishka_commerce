@@ -38,6 +38,7 @@ Rules no general tool knows become tests here. A `FRICTION.md` row seen twice be
 | The schema is what the resources say | `test/mishka_commerce_test.exs` | a table or a column that drifted from its resource |
 | A failure is written down with nothing of a buyer | `test/mishka_commerce/safe_failures_test.exs` | an exception's message or an `inspect` in a log, outside `MishkaCommerce.Failure` |
 | A plugin runs only through `PluginRun` | the same file | a `Hook.call` on a `commerce:*` event, or on a computed name |
+| A map with known keys is a guarded_struct | coming with the lane `shape` | an attribute of type `:map` that no shape checks. Until then read `docs/agents/guarded-struct.md`, "Decide where a shape belongs" |
 | The files for agents are true | `test/mishka_commerce/agent_files_test.exs` | a page under `docs/` nobody can reach from `docs/INDEX.md`; an ADR with no line in the list, or a number used twice; a link or a path that points nowhere; an area with code and no guide; an event, a place or a plugin contract that the usage rules leave out, or mark "now" or "not yet" against the code; an example in them that no test runs; a private package's name |
 | Every table and form is mishka_gervaz's | `test/mishka_commerce_web/no_hand_markup_test.exs` | a `<table>`, `<form>`, `<.form>` or `<input>` written by hand outside this repo's gervaz adapter, templates and field types |
 | Every page mounts gervaz | `test/mishka_commerce_web/routes_test.exs` | an admin route whose page has no gervaz table or form and does not say why |

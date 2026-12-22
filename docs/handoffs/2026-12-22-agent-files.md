@@ -31,6 +31,8 @@ The rules, the guides and the rules for who builds on Commerce are complete for 
 
 - Where the skill and `AGENTS.md` disagreed: `FRICTION.md`, 2026-12-22.
 - Code that is no job runs a `system_` action under four conditions: `docs/agents/ash.md`.
+- Mishka Automation's pattern with guarded_struct is the preferred one (owner, 2026-12-22): `AGENTS.md`, rule 13, and
+  "Decide where a shape belongs" in `docs/agents/guarded-struct.md`. The lane `shape` changes the plain maps and adds the check.
 - The plan and the handoffs are not held to the paths they name: one is about files to come, the other about its day.
 - `develop/` is outside the check for private names until its sources are cleaned: an open row in `FRICTION.md`.
 

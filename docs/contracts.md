@@ -8,6 +8,8 @@ Go through the list before you land. Each line is done, or named in the handoff 
 
 - [ ] **The skill was followed**: `mishka-code-design` and its reference for what you touched, then the hard rules. Where
   they disagreed, the row is in `FRICTION.md`.
+- [ ] **Shapes are guarded_struct**, each on its line of "Decide where a shape belongs" in
+  `docs/agents/guarded-struct.md`: one nested shape, no small struct modules beside it, no new plain map.
 - [ ] **The area's guide** in `docs/agents/` says what is true now. A new area has its guide.
 - [ ] **The usage rules**: an event, a place or a kind that now runs says "now", with its payload and its example.
 - [ ] **`GLOSSARY.md`** has each new word, and only one word for each thing.
@@ -85,7 +87,7 @@ library bug: example code in a fenced block, the workaround used today, one `Don
 
 - Done: commits and PRs.
 - Checks: each one with its result.
-- Files for agents: the lines of "Landing", each "updated" or "not needed" with why: skill, guide, usage rules,
+- Files for agents: the lines of "Landing", each "updated" or "not needed" with why: skill, shapes, guide, usage rules,
   glossary, ADR, friction, todo, index.
 - Guessed: links to the `FRICTION.md` rows.
 - Next.

@@ -171,6 +171,9 @@ The words are in `GLOSSARY.md` (Site, Master user, Site user, Global record), th
 13. **guarded_struct for every shape, in its advanced form**: every struct and map-shaped value, inside
     an Ash resource (`GuardedStruct.AshResource`, `auto_wire true`) or outside it, is a
     guarded_struct; never `defstruct`, a hand-made `new/1` or several small modules for one shape.
+    **The pattern of Mishka Automation with guarded_struct is always the preferred one** (owner,
+    2026-12-22): one nested shape made through `builder/1` in place of several small struct modules, so
+    files go away.
     Nest with `sub_field`, `structs: true` and `conditional_field` instead of two or four related
     structs; use `derives:`, `auto:`, `from:`, `on:`, `domain:`, `authorized_fields:`,
     `dynamic_field` and `main_validator` before writing code. Read `docs/agents/guarded-struct.md`
