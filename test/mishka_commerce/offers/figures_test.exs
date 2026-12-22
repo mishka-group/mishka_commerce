@@ -58,7 +58,7 @@ defmodule MishkaCommerce.Offers.FiguresTest do
     assert for_many == for_few
     assert {numbers.uses, numbers.orders} == {2_003, 2_003}
     assert {numbers.sales.minor, numbers.given.minor} == {2_003 * 900, 2_003 * 100}
-    assert days |> Enum.map(&elem(&1, 1)) |> Enum.sum() == 1_003
+    assert Enum.sum_by(days, &elem(&1, 1)) == 1_003
 
     {_again, most} = Test.most_rows(fn -> {numbers(busy), days(busy)} end)
     assert most <= 6
