@@ -33,6 +33,7 @@ Rules no general tool knows become tests here. A `FRICTION.md` row seen twice be
 | Check | Where | What it will catch |
 |---|---|---|
 | One store never sees another | `test/mishka_commerce/tenant_test.exs`, with `MishkaCommerce.Test.TenantCase` | a read, a count or a get that answers a row of another store; a create or update that names another store's record; a master who does not see both through All stores |
+| No answer tells a visitor what is hidden | `test/mishka_commerce/visitor_leaks_test.exs`, with `MishkaCommerce.Test.VisitorLeaks` | in every resource a visitor's or a buyer's read reaches: a relationship to hidden fields that can be filtered or sorted through; a hidden or sensitive field that can be asked about; a field only a `select` keeps back; a public aggregate over rows that person may not read. A visitor's filters and sorts, JSON:API's too, are sent and must be refused |
 | Every resource has its authorizer | `test/mishka_commerce/authorizers_test.exs`, and the step of `mix ci` | a resource with no policies |
 | The schema is what the resources say | `test/mishka_commerce_test.exs` | a table or a column that drifted from its resource |
 | A failure is written down with nothing of a buyer | `test/mishka_commerce/safe_failures_test.exs` | an exception's message or an `inspect` in a log, outside `MishkaCommerce.Failure` |

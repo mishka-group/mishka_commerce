@@ -86,22 +86,6 @@ defmodule MishkaCommerce.Catalogue.VisitorTest do
       end
 
       assert plain.price_minor == 2000
-
-      assert [] =
-               Variant
-               |> Ash.Query.for_read(:public_read, %{}, opts)
-               |> Ash.Query.filter_input(%{cost_minor: %{gt: 1}})
-               |> Ash.read!()
-
-      dear = fn through ->
-        Product
-        |> Ash.Query.for_read(:public_read, %{}, opts)
-        |> Ash.Query.filter_input(%{through => %{cost_minor: %{gt: 1}}})
-        |> Ash.read()
-      end
-
-      assert {:ok, []} = dear.(:variants)
-      assert {:error, %Ash.Error.Invalid{}} = dear.(:public_variants)
     end
 
     owner = world |> person(:owner) |> as()

@@ -34,6 +34,14 @@ defmodule MishkaCommerce.Catalogue.Product do
   `commerce:product:before_publish`, before the transaction. A save of a live product keeps to the same
   three.
 
+  ## What a visitor may ask about
+
+  The tags, the kind's data, the draft's step and each language's state are for the store's own people. A
+  field policy hides their values, and none of them can be filtered or sorted on, since an answer to a
+  filter tells the value as well. `variants` and the other relationships of the admin's are private: a
+  page loads them, and no input from outside goes through them. A page that filters on such a field does
+  it with a private calculation that takes the text, as `found_by` does.
+
   ## Two people at once
 
   Every change counts `version` up and is refused, as a stale record, when the row was changed since it
@@ -55,7 +63,7 @@ defmodule MishkaCommerce.Catalogue.Product do
     domain: MishkaCommerce,
     data_layer: AshPostgres.DataLayer,
     notifiers: [Ash.Notifier.PubSub],
-    extensions: [AshEvents.Events, GuardedStruct.AshResource],
+    extensions: [AshEvents.Events, AshJsonApi.Resource, GuardedStruct.AshResource],
     fragments: [MishkaCommerce.Resources.Fragments.CataloguePolicies]
 
   use Gettext, backend: MishkaCmsCore.Gettext
@@ -87,7 +95,7 @@ defmodule MishkaCommerce.Catalogue.Product do
   alias MishkaCommerce.Catalogue.Validations.{Free, KnownKind, PreOrder, WithinPlan}
 
   @names ["admin:dashboard:commerce:catalogue", "admin:api:commerce:catalogue"]
-  @hidden [:kind_data, :draft_step, :tags, :name_in, :language_states]
+  @hidden [:kind_data, :draft_step, :tags, :language_states]
   @facts [
     :kind,
     :type,
@@ -119,6 +127,10 @@ defmodule MishkaCommerce.Catalogue.Product do
       index [:type]
       index [:tags], using: "gin", all_tenants?: true
     end
+  end
+
+  json_api do
+    type "commerce_product"
   end
 
   events do
@@ -468,6 +480,8 @@ defmodule MishkaCommerce.Catalogue.Product do
       allow_nil? false
       default []
       public? true
+      filterable? false
+      sortable? false
       constraints max_length: 50, items: [max_length: 40]
     end
 
@@ -482,11 +496,15 @@ defmodule MishkaCommerce.Catalogue.Product do
       allow_nil? false
       default %{}
       public? true
+      filterable? false
+      sortable? false
       description "What its kind keeps for it, checked by the kind's own struct."
     end
 
     attribute :draft_step, :integer do
       public? true
+      filterable? false
+      sortable? false
       constraints min: 1, max: 20
       description "Where a person left the making of it. Nothing once it was live."
     end
@@ -510,7 +528,7 @@ defmodule MishkaCommerce.Catalogue.Product do
   relationships do
     has_many :texts, ProductText, public?: true
     has_many :options, OptionType, public?: true, sort: [position: :asc]
-    has_many :variants, Variant, public?: true, sort: [position: :asc]
+    has_many :variants, Variant, sort: [position: :asc]
     has_many :photos, Photo, public?: true, sort: [position: :asc]
     has_many :parts, Bundle, public?: true, sort: [position: :asc]
     has_many :related, RelatedProduct, public?: true, sort: [position: :asc]
@@ -524,8 +542,6 @@ defmodule MishkaCommerce.Catalogue.Product do
     has_many :public_texts, ProductText, read_action: :public_read, public?: true
     has_many :public_options, OptionType, read_action: :public_read, public?: true
 
-    # A filter through a relationship is not held to the field policies of what it reaches, so a
-    # visitor could find a cost by asking for one above each number.
     has_many :public_variants, Variant do
       public? true
       read_action :public_read
@@ -547,7 +563,6 @@ defmodule MishkaCommerce.Catalogue.Product do
 
   calculations do
     calculate :name_in, :string do
-      public? true
       description "The name in `language`, for a list and its sort."
       argument :language, :string, allow_nil?: false
 
@@ -585,12 +600,14 @@ defmodule MishkaCommerce.Catalogue.Product do
 
     calculate :language_states, :map, MishkaCommerce.Catalogue.Calculations.LanguageStates do
       public? true
+      filterable? false
+      sortable? false
       description "`live`, `draft` or `not_translated` for each language of the site."
     end
   end
 
   aggregates do
-    count :variant_count, :variants, public?: true
+    count :variant_count, :variants
 
     min :price_from, :variants, :price_minor do
       public? true

@@ -88,11 +88,11 @@ defmodule MishkaCommerce.Catalogue.Photo do
     belongs_to :media, MishkaCmsCore.Runtime.Media do
       domain MishkaCmsCore.Runtime
       allow_nil? false
-      public? true
+      attribute_public? true
     end
 
     belongs_to :variant, MishkaCommerce.Catalogue.Variant do
-      public? true
+      attribute_public? true
     end
   end
 

@@ -77,7 +77,7 @@ defmodule MishkaCommerce.Catalogue.Bundle do
   relationships do
     belongs_to :part_variant, MishkaCommerce.Catalogue.Variant do
       allow_nil? false
-      public? true
+      attribute_public? true
     end
 
     belongs_to :public_part_variant, MishkaCommerce.Catalogue.Variant do

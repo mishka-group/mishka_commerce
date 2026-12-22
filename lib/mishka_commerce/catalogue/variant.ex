@@ -27,7 +27,7 @@ defmodule MishkaCommerce.Catalogue.Variant do
   use Ash.Resource,
     otp_app: :mishka_commerce,
     domain: MishkaCommerce,
-    extensions: [AshEvents.Events, GuardedStruct.AshResource],
+    extensions: [AshEvents.Events, AshJsonApi.Resource, GuardedStruct.AshResource],
     fragments: [
       MishkaCommerce.Resources.Fragments.CataloguePolicies,
       MishkaCommerce.Catalogue.Fragments.Part
@@ -53,7 +53,10 @@ defmodule MishkaCommerce.Catalogue.Variant do
     :barcode,
     :weight_grams,
     :position,
-    :active
+    :active,
+    :version,
+    :inserted_at,
+    :updated_at
   ]
   @fields [
     :sku,
@@ -96,6 +99,10 @@ defmodule MishkaCommerce.Catalogue.Variant do
       :set_low_mark,
       :system_follow_parts
     ]
+  end
+
+  json_api do
+    type "commerce_variant"
   end
 
   guardedstruct do
@@ -217,6 +224,8 @@ defmodule MishkaCommerce.Catalogue.Variant do
 
     attribute :cost_minor, :integer do
       public? true
+      filterable? false
+      sortable? false
       constraints min: 0, max: 2_000_000_000
       description "What it costs the store. Never shown to a visitor."
     end
@@ -232,6 +241,8 @@ defmodule MishkaCommerce.Catalogue.Variant do
       allow_nil? false
       default 5
       public? true
+      filterable? false
+      sortable? false
       constraints min: 0, max: 99_999
       description "Its stock is low from this many units down."
     end
@@ -252,6 +263,8 @@ defmodule MishkaCommerce.Catalogue.Variant do
       allow_nil? false
       default %{}
       public? true
+      filterable? false
+      sortable? false
       description "What the product's kind keeps for it (`MishkaCommerce.Plugin.ProductKind`)."
     end
 
@@ -269,6 +282,8 @@ defmodule MishkaCommerce.Catalogue.Variant do
       define_attribute? false
       read_action :public_read
       public? true
+      filterable? false
+      sortable? false
     end
 
     has_many :in_sets, MishkaCommerce.Catalogue.Bundle do

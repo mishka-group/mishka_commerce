@@ -90,7 +90,7 @@ defmodule MishkaCommerce.Catalogue.RelatedProduct do
   relationships do
     belongs_to :related_product, MishkaCommerce.Catalogue.Product do
       allow_nil? false
-      public? true
+      attribute_public? true
     end
 
     belongs_to :public_related_product, MishkaCommerce.Catalogue.Product do
@@ -98,6 +98,8 @@ defmodule MishkaCommerce.Catalogue.RelatedProduct do
       define_attribute? false
       read_action :public_read
       public? true
+      filterable? false
+      sortable? false
     end
   end
 

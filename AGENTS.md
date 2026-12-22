@@ -317,6 +317,15 @@ Before writing a new piece, find the same shape already built and follow it (pat
     `:master_read` and changes one store; every form works for a master (with a store choice) and for
     a store admin. The tenant test covers a resource from its first commit. A store's keys are never
     used for another.
+    **What a visitor is not shown, no answer tells.** A filter or a sort on a hidden field gives its
+    value away, and Ash does not hold one that goes through a relationship to the field policies at
+    its end. So on a resource with a `public_` or `my_` read, or reached from one: a field that is not
+    for everybody has a field policy, `filterable? false` and `sortable? false` (leaving it out of a
+    `select` hides nothing); a relationship to a resource with such fields is private, or has the same
+    two; a public aggregate counts only rows that person may read. A page of the admin's that filters
+    on such a field uses a private calculation with an argument, as `Product.found_by` does.
+    `test/mishka_commerce/visitor_leaks_test.exs` walks every resource; an exception is named there
+    with its reason.
 26. **Event names follow one rule** and are written once, in `MishkaCommerce.Events`:
     `commerce:<page>:<place>` is a place on a page a plugin fills, `commerce:<record>:before_<verb>`
     runs before Commerce does something and its answer is read, and a past tense

@@ -54,7 +54,7 @@ defmodule MishkaCommerce.Catalogue.Fragments.Part do
   relationships do
     belongs_to :product, MishkaCommerce.Catalogue.Product do
       allow_nil? false
-      public? true
+      attribute_public? true
     end
   end
 end
