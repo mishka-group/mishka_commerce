@@ -74,9 +74,9 @@ defmodule MishkaCommerce.Stock.Figures do
       BatchLine
       |> Ash.Query.for_read(action, %{}, opts)
       |> Ash.Query.filter(batch.state == :expected)
-      |> Ash.sum!(:quantity)
+      |> Ash.sum!(:quantity, default: 0)
 
-    Map.put(expected, :coming, coming || 0)
+    Map.put(expected, :coming, coming)
   end
 
   @doc """

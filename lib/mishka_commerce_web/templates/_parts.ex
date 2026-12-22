@@ -58,7 +58,7 @@ defmodule MishkaCommerceWeb.Templates.Parts do
   alias MishkaCmsCoreWeb.Live.Admin.PageParts
   alias MishkaCommerceWeb.{Components, Slots}
   alias MishkaCommerceWeb.Templates.Gate
-  alias MishkaCommerceWeb.UIAdapter.Icons
+  alias MishkaCommerceWeb.UIAdapter.{Icons, Pieces}
   alias MishkaGervaz.Table.Templates.Shared
   alias MishkaGervaz.Table.Web.State
   alias Phoenix.LiveView.JS
@@ -291,9 +291,8 @@ defmodule MishkaCommerceWeb.Templates.Parts do
         phx-target={@table.myself}
         class="contents"
       >
-        <input
+        <Pieces.hidden_input
           :for={filter <- @quiet}
-          type="hidden"
           name={filter.name}
           value={@table.state.filter_values[filter.name]}
         />
