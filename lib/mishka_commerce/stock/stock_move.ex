@@ -36,7 +36,7 @@ defmodule MishkaCommerce.Stock.StockMove do
 
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
   alias MishkaCommerce.Events
-  alias MishkaCommerce.Resources.Calculations.DoneBy
+  alias MishkaCommerce.Resources.Calculations.{DoneBy, StoreTime}
   alias MishkaCommerce.Resources.Changes.Tell
   alias MishkaCommerce.Stock.Actions.ByHand
 
@@ -191,6 +191,10 @@ defmodule MishkaCommerce.Stock.StockMove do
 
     calculate :by, :term, {DoneBy, of: :actor_id} do
       description "Who changed it, for a reader of the log who may not open the people of the site."
+    end
+
+    calculate :store_time, :term, {StoreTime, of: :inserted_at} do
+      description "When it changed, on the clock of the store."
     end
   end
 

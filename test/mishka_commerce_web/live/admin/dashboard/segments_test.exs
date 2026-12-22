@@ -123,6 +123,37 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SegmentsTest do
     assert names(store) == []
   end
 
+  test "a new one opens with one condition to fill in", %{keeper: keeper} do
+    view = open(keeper)
+    press(view, "commerce-segments-new")
+    at_rest(view)
+    assert has_element?(view, "#commerce-segment-new [data-row='0']")
+    refute has_element?(view, "#commerce-segment-new [data-row='1']")
+  end
+
+  test "a new one that nobody fits says so as a warning, and one that somebody fits does not", %{
+    keeper: keeper
+  } do
+    view = open(keeper)
+    press(view, "commerce-segments-new")
+    at_rest(view)
+
+    fitting = fn tag ->
+      conditions = %{"0" => %{"field" => "tag", "op" => "has", "value" => tag}}
+
+      view
+      |> element("#commerce-segment-new form")
+      |> render_change(%{"form" => %{"name" => "Studios", "conditions" => conditions}})
+
+      at_rest(view)
+      notice = view |> element("#commerce-segment-new [role=alert]") |> render()
+      {words(view, "commerce-segment-fits"), notice =~ "bg-[#fbf1df]"}
+    end
+
+    assert {"2 buyers fit" <> _rest, false} = fitting.("Studio")
+    assert {"Nobody fits right now." <> _rest, true} = fitting.("Nothing")
+  end
+
   test "it is renamed, and deleted when nothing uses it, each with an Undo", %{
     site: site,
     store: store

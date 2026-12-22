@@ -11,7 +11,8 @@ defmodule MishkaCommerce.Offers.DiscountTest do
   import MishkaCommerce.Test.Offers
 
   alias MishkaCommerce.EventLog
-  alias MishkaCommerce.Offers.{CodeFile, Codes, Days, DiscountCode}
+  alias MishkaCommerce.Helpers.TimeZones
+  alias MishkaCommerce.Offers.{CodeFile, Codes, DiscountCode}
 
   @base %{name: "Spring", kind: "percent", percent: 10}
 
@@ -120,7 +121,7 @@ defmodule MishkaCommerce.Offers.DiscountTest do
 
   describe "one state" do
     test "follows from what a person decided, the days and the uses", %{world: world} do
-      today = Days.today(site_id(world))
+      today = TimeZones.today(site_id(world))
       later = Date.add(today, 3)
 
       world =
@@ -139,7 +140,7 @@ defmodule MishkaCommerce.Offers.DiscountTest do
     test "a day begins at midnight in the time zone of the store" do
       for {store, zone} <- [kiln: "America/Los_Angeles", matcha: "Asia/Tokyo"] do
         world = world() |> store(store, time_zone: zone)
-        later = Date.add(Days.today(site_id(world)), 5)
+        later = Date.add(TimeZones.today(site_id(world)), 5)
 
         spring =
           world
@@ -155,7 +156,7 @@ defmodule MishkaCommerce.Offers.DiscountTest do
     end
 
     test "pause, resume, start now and its undo", %{world: world} do
-      later = Date.add(Days.today(site_id(world)), 3)
+      later = Date.add(TimeZones.today(site_id(world)), 3)
 
       world =
         world
@@ -184,7 +185,7 @@ defmodule MishkaCommerce.Offers.DiscountTest do
     end
 
     test "a changed day moves the state, and one that passed ends it", %{world: world} do
-      today = Days.today(site_id(world))
+      today = TimeZones.today(site_id(world))
       changes = fn facts -> &MishkaCommerce.update_discount(&1, facts, &2) end
 
       world

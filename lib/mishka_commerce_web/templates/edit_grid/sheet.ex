@@ -9,11 +9,22 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
     * **What is typed is kept** until it is saved or left on purpose. A filter, a search or another page takes a row out of
       sight and not its changes: the bar counts them, and Save saves them too. A cell typed back to its first value is no change
       any more.
-    * **Each cell keeps what it said** when the typing into it began. When it says something else by the time of the save,
-      somebody changed it meanwhile: nothing is saved, the cell says what it is now, and a second save keeps what was typed.
+    * **A box never changes under the person.** The browser leaves the box somebody stands in as it is, also after they left
+      it, and tells nobody. So the number in a box stays, the cell says what the record is now, and a press on "Show it" draws
+      a new box with that. What each box shows, and the value of the record it stands for, are in `boxes`.
+    * **A save compares with what the box showed.** When the record says something else than the box stood for, somebody
+      changed it meanwhile: nothing is saved, the cell says what it is now in the words of every form (`MishkaCommerceWeb.FormTemplates.Meanwhile`), and a second save keeps what
+      was typed.
+    * **Enter saves what stands in the box**, though the browser has not told of it yet. So Save is never `disabled`, which
+      would stop Enter too: with nothing typed it is drawn pale and does nothing.
     * **A wrong cell says so when it is left**, through the option `check`, and stops the save: all of it is saved, or nothing
       and the bar names the first cell that needs a look. What only the resource can refuse comes back from `save`, with the
       rest kept.
+    * **A saved box says what was typed**, "13" for 13.00, and stands for what was saved. What the save changed beside it, with
+      nobody else in between, is drawn anew.
+    * **A row out of sight keeps the boxes that were typed into**, and what was wrong with them, since nobody can type them over.
+    * **A save asks again who may type what**: the records are read as the person, in their store. A cell that is closed to them,
+      or whose record moved, is told; one the screen has not is not opened by that read.
 
   After a save the page is told `{:commerce_grid, :saved, ids}`, with the ids of the records that were kept. Leaving with
   changes is asked first: Cancel here, a link of the admin through
@@ -28,6 +39,7 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
 
   alias MishkaCmsCoreWeb.Live.Admin.PageParts
   alias MishkaCommerceWeb.{Components, Slots}
+  alias MishkaCommerceWeb.FormTemplates.Meanwhile
   alias MishkaCommerceWeb.Templates.EditGrid.Leaving
   alias MishkaCommerceWeb.Templates.{Gate, Parts}
   alias MishkaGervaz.Table.Templates.Shared
@@ -38,7 +50,6 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
 
   @clean %{
     drafts: %{},
-    seen: %{},
     wrong: %{},
     errors: %{},
     pressed?: false,
@@ -48,31 +59,32 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
 
   @impl true
   def mount(socket) do
-    new_socket = socket |> assign(@clean) |> assign(rows: [], names: %{}, was: %{})
+    new_socket = socket |> assign(@clean) |> assign(rows: [], names: %{}, boxes: %{})
     {:ok, new_socket}
   end
 
   @impl true
   def update(%{table: table, records: records} = assigns, socket) do
     rows = Enum.map(records, &row(table, &1))
-    was = was(socket.assigns.was, socket.assigns.rows, rows)
-    new_socket = socket |> assign(assigns) |> assign(rows: rows, was: was)
+    boxes = boxes(socket.assigns, rows)
+    new_socket = socket |> assign(assigns) |> assign(rows: rows, boxes: boxes)
     {:ok, new_socket}
   end
 
-  # What a cell said before the value it has now, each of them. The browser leaves the box a person stands in
-  # as it is, so an old value can come back with a save, and nobody typed it.
-  defp was(was, before, rows) do
-    now = Map.new(rows, &{&1.id, &1.cells})
+  defp boxes(%{boxes: boxes, drafts: drafts, rows: before}, rows) do
+    shown = MapSet.new(before, & &1.id)
+    typed = Map.new(drafts, fn {id, fields} -> {id, Map.take(boxes[id], Map.keys(fields))} end)
 
-    for %{id: id, cells: cells} <- before,
-        {name, %{value: value}} <- cells,
-        %{value: new} <- [now[id][name]],
-        text(new) != text(value),
-        reduce: was do
-      was -> put(was, id, name, [text(value) | was[id][name] || []])
+    for %{id: id, cells: cells} <- rows, into: typed do
+      old = if id in shown, do: boxes[id], else: typed[id]
+
+      {id,
+       for({name, %{} = cell} <- cells, into: %{}, do: {name, (old || %{})[name] || box(cell)})}
     end
   end
+
+  defp box(%{value: value}, round \\ 0),
+    do: %{shows: text(value), stands_for: text(value), round: round}
 
   defp row(table, record),
     do: %{record: Gate.open(record), id: to_string(record.id), cells: cells(table, record)}
@@ -83,7 +95,6 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
       else: %{}
   end
 
-  # What a person may not read, they may not type over either.
   defp open_cell(column, record, state) do
     if not Gate.forbidden?(record, column.name), do: cell(column, Gate.open(record), state)
   end
@@ -117,27 +128,48 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
   def handle_event("stay", _params, socket), do: {:noreply, assign(socket, :leaving?, false)}
   def handle_event("cancel", _params, socket), do: {:noreply, assign(socket, @clean)}
 
+  def handle_event("show", params, socket) do
+    new_socket = socket |> show(params) |> check() |> settle()
+    {:noreply, new_socket}
+  end
+
+  defp show(%{assigns: %{rows: rows, boxes: boxes, drafts: drafts}} = socket, params) do
+    for %{id: id, cells: cells} <- rows,
+        {name, %{} = cell} <- cells,
+        box = boxes[id][name],
+        other?(cell, box),
+        asked?(params, id, name, drafts),
+        reduce: socket do
+      socket ->
+        socket
+        |> forget(:drafts, id, name)
+        |> forget(:errors, id, name)
+        |> update(:boxes, &put(&1, id, name, box(cell, box.round + 1)))
+    end
+  end
+
+  defp asked?(%{"id" => id, "name" => name}, id, name, _drafts), do: true
+  defp asked?(%{"id" => _another}, _id, _name, _drafts), do: false
+  defp asked?(_all, id, name, drafts), do: is_nil(drafts[id][name])
+
+  defp other?(%{value: value}, %{stands_for: before}), do: text(value) != before
+
   ## What was typed
 
   defp take(%{assigns: %{rows: rows}} = socket, params) do
     for %{id: id, cells: cells, record: record} <- rows,
         {name, %{value: value}} <- cells,
-        new = typed(params, id, name, socket.assigns),
+        new = typed(params, id, name),
         reduce: socket do
       socket -> type(socket, {id, name}, text(value), new, record)
     end
   end
 
-  # The browser names the one cell a change is of; a save brings every cell on the screen.
-  defp typed(%{"_target" => ["rows", id, name], "rows" => rows}, id, name, _assigns),
+  defp typed(%{"_target" => ["rows", id, name], "rows" => rows}, id, name),
     do: word(rows, id, name)
 
-  defp typed(%{"_target" => ["rows" | _another]}, _id, _name, _assigns), do: nil
-
-  defp typed(params, id, name, %{drafts: drafts, was: was}) do
-    new = word(params["rows"], id, name)
-    if is_map_key(drafts[id] || %{}, name) or new not in (was[id][name] || []), do: new
-  end
+  defp typed(%{"_target" => ["rows" | _another]}, _id, _name), do: nil
+  defp typed(params, id, name), do: word(params["rows"], id, name)
 
   defp word(%{} = rows, id, name) do
     case rows do
@@ -148,22 +180,26 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
 
   defp word(_none, _id, _name), do: nil
 
-  defp type(%{assigns: %{drafts: drafts, seen: seen}} = socket, {id, name}, now, new, record) do
+  defp type(%{assigns: %{drafts: drafts, boxes: boxes}} = socket, {id, name}, now, new, record) do
+    %{shows: shows} = box = boxes[id][name]
+
     cond do
       new == drafts[id][name] ->
         socket
 
-      new in [now, seen[id][name]] ->
+      new == shows ->
+        socket |> forget(:drafts, id, name) |> forget(:errors, id, name)
+
+      new == now ->
         socket
         |> forget(:drafts, id, name)
-        |> forget(:seen, id, name)
         |> forget(:errors, id, name)
+        |> update(:boxes, &put(&1, id, name, %{box | shows: new, stands_for: now}))
 
       true ->
         socket
         |> forget(:errors, id, name)
         |> update(:drafts, &put(&1, id, name, new))
-        |> update(:seen, &put(&1, id, name, seen[id][name] || now))
         |> update(:names, &Map.put(&1, id, Parts.row_label(socket.assigns.table.options, record)))
     end
   end
@@ -187,7 +223,6 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
 
   ## What is wrong with it
 
-  # A row out of sight cannot be typed over, so what was wrong with it still is.
   defp check(%{assigns: %{rows: rows, drafts: drafts, wrong: wrong, table: table}} = socket) do
     shown = Map.new(rows, &{&1.id, &1})
     hidden = for {id, words} <- wrong, not is_map_key(shown, id), into: %{}, do: {id, words}
@@ -232,32 +267,29 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
 
   defp save(%{assigns: %{drafts: drafts}} = socket) when drafts == %{}, do: socket
 
-  # The records are read again as the person, in their store, and each change asked again of the cells
-  # that record has for them now.
-  defp save(%{assigns: %{drafts: drafts, seen: seen, table: %{state: state} = table}} = socket) do
-    now =
-      for record <- Gate.records(state, Map.keys(drafts)),
-          row = row(table, record),
-          into: %{},
-          do: {row.id, row}
-
+  defp save(%{assigns: %{drafts: drafts, boxes: boxes, table: table}} = socket) do
+    now = again(table, Map.keys(drafts))
     gone = gone(drafts, now)
     left = without(drafts, gone)
-    met = met(left, now, seen)
+    met = met(left, now, boxes)
     edits = edits(now, left)
     wrong = wrong(edits, table)
 
     socket
     |> assign(drafts: left, wrong: wrong, pressed?: true, saved?: false)
-    |> update(:seen, &meet(without(&1, gone), met, now))
-    |> keep(edits, gone, met)
+    |> update(:boxes, &meet(&1, met, now))
+    |> keep(edits, gone, met, now)
   end
 
-  defp keep(%{assigns: %{wrong: wrong}} = socket, _edits, gone, met)
+  defp again(%{state: state} = table, ids) do
+    for record <- Gate.records(state, ids), row = row(table, record), into: %{}, do: {row.id, row}
+  end
+
+  defp keep(%{assigns: %{wrong: wrong}} = socket, _edits, gone, met, _now)
        when wrong != %{} or met != %{},
        do: assign(socket, :errors, Map.merge(gone, met))
 
-  defp keep(%{assigns: %{drafts: drafts, table: table}} = socket, edits, gone, _met) do
+  defp keep(%{assigns: %{drafts: drafts, table: table}} = socket, edits, gone, _met, now) do
     %{options: %{save: {module, function}}, state: state} = table
     refused = if edits == [], do: %{}, else: apply(module, function, [edits, state])
 
@@ -272,16 +304,38 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
     end
 
     left = Map.new(refused, fn {id, words} -> {id, Map.take(drafts[id], Map.keys(words))} end)
+    kept = without(drafts, refused)
+    later = again(table, saved)
 
     socket
     |> assign(drafts: left, errors: Map.merge(gone, refused), saved?: saved != [])
-    |> update(:seen, &only(&1, left))
+    |> update(:rows, fn rows -> Enum.map(rows, &redrawn(&1, later[&1.id])) end)
+    |> update(:boxes, &stand(&1, kept, now, Map.merge(now, later)))
   end
 
-  defp only(cells, left),
-    do: for({id, fields} <- left, into: %{}, do: {id, Map.take(cells[id], Map.keys(fields))})
+  defp redrawn(row, nil), do: row
 
-  # A cell the person had when they typed and has no more: the record moved, or was closed to them.
+  defp redrawn(%{cells: cells} = row, %{cells: later}) do
+    now = Map.new(cells, fn {name, cell} -> {name, cell && later[name]} end)
+    %{row | cells: now}
+  end
+
+  defp stand(boxes, kept, now, later) do
+    for {id, %{cells: cells}} <- later,
+        {name, %{} = cell} <- cells,
+        box = boxes[id][name],
+        reduce: boxes do
+      boxes -> put(boxes, id, name, stands(box, kept[id][name], now[id].cells[name], cell))
+    end
+  end
+
+  defp stands(box, typed, _before, cell) when is_binary(typed),
+    do: %{box | shows: typed, stands_for: text(cell.value)}
+
+  defp stands(box, nil, before, cell) do
+    if other?(cell, box) and not other?(before, box), do: box(cell, box.round + 1), else: box
+  end
+
   defp gone(drafts, now) do
     for {id, fields} <- drafts,
         cells = (now[id] || %{cells: %{}}).cells,
@@ -291,25 +345,26 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
         do: {id, Map.new(lost, &{&1, gettext("You cannot change this any more")})}
   end
 
-  # A cell somebody changed since the typing into it began, to something else than what was typed.
-  defp met(drafts, now, seen) do
+  defp met(drafts, now, boxes) do
     for {id, fields} <- drafts,
         words =
           for(
             {name, new} <- fields,
             cell = now[id].cells[name],
-            text(cell.value) not in [seen[id][name], new],
+            text(cell.value) not in [boxes[id][name].stands_for, new],
             into: %{},
-            do: {name, meanwhile(shown(cell))}
+            do: {name, meanwhile(cell)}
           ),
         words != %{},
         into: %{},
         do: {id, words}
   end
 
-  defp meet(seen, met, now) do
-    for {id, words} <- met, {name, _words} <- words, reduce: seen do
-      seen -> put(seen, id, name, text(now[id].cells[name].value))
+  defp meet(boxes, met, now) do
+    for {id, words} <- met, {name, _words} <- words, reduce: boxes do
+      boxes ->
+        %{value: value} = now[id].cells[name]
+        put(boxes, id, name, %{boxes[id][name] | stands_for: text(value)})
     end
   end
 
@@ -319,12 +374,18 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
 
   defp shown(%{value: value}), do: text(value)
 
-  defp meanwhile(""), do: gettext("Somebody emptied this meanwhile. Save again to keep yours.")
+  defp newer(cell, box) do
+    if other?(cell, box), do: cell |> shown() |> now_words()
+  end
 
-  defp meanwhile(value) do
-    gettext("Somebody changed this to “{$value}” meanwhile. Save again to keep yours.",
-      value: value
-    )
+  defp now_words(""), do: gettext("Now it is empty.")
+  defp now_words(value), do: gettext("Now it is {$value}.", value: value)
+
+  defp meanwhile(cell) do
+    case shown(cell) do
+      "" -> Meanwhile.said(nil)
+      value -> Meanwhile.said(value)
+    end
   end
 
   @impl true
@@ -334,6 +395,7 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
         count: cells(assigns.drafts),
         look: look(assigns),
         hidden: hidden(assigns),
+        newer: newer(assigns),
         leave: leave(assigns),
         shown?: Parts.shown(assigns.table) == :rows,
         open?: Gate.opens?(assigns.table.static, assigns.table.state, :edit_cells)
@@ -367,6 +429,16 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
           >
             {said([changes_words(@count), hidden_words(@hidden), !@pressed? && fix_words(@look)])}
           </span>
+          <button
+            :if={@newer > 0}
+            type="button"
+            phx-click="show"
+            phx-target={@myself}
+            class="cursor-pointer border-0 bg-transparent p-0 text-xs font-bold text-[#cfcdf7] underline max-[640px]:min-h-11"
+            data-testid={@table.testid <> "-grid-show"}
+          >
+            {newer_words(@newer)}
+          </button>
           <span class="flex-1"></span>
           <button
             type="button"
@@ -378,8 +450,8 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
           </button>
           <button
             type="submit"
-            disabled={@count == 0}
-            class="h-8 cursor-pointer rounded-[9px] border-0 bg-[#5b57d6] px-3.5 text-xs font-extrabold text-white disabled:cursor-default disabled:opacity-50 max-[640px]:h-11"
+            aria-disabled={@count == 0 && "true"}
+            class="h-8 cursor-pointer rounded-[9px] border-0 bg-[#5b57d6] px-3.5 text-xs font-extrabold text-white aria-disabled:cursor-default aria-disabled:opacity-50 max-[640px]:h-11"
             data-testid={@table.testid <> "-grid-save"}
           >
             {Parts.words(@table.options[:save_label]) || save_words(@count)}
@@ -432,11 +504,15 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
                   :if={row.cells[to_string(column.name)]}
                   ui={@table.static.ui_adapter}
                   id={"#{@id}-#{row.id}-#{column.name}"}
+                  row={row.id}
+                  field={to_string(column.name)}
+                  target={@myself}
                   name={"rows[#{row.id}][#{column.name}]"}
                   label={Parts.column_label(column)}
                   of={Parts.row_label(@table.options, row.record)}
                   cell={row.cells[to_string(column.name)]}
                   draft={get_in(@drafts, [row.id, to_string(column.name)])}
+                  box={@boxes[row.id][to_string(column.name)]}
                   error={get_in(@errors, [row.id, to_string(column.name)])}
                   wrong={get_in(@wrong, [row.id, to_string(column.name)])}
                   pressed?={@pressed?}
@@ -479,54 +555,77 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
   attr(:of, :string, required: true)
   attr(:cell, :map, required: true)
   attr(:draft, :string, default: nil)
+  attr(:box, :map, required: true)
+  attr(:row, :string, required: true)
+  attr(:field, :string, required: true)
+  attr(:target, :any, required: true)
   attr(:error, :string, default: nil)
   attr(:wrong, :string, default: nil)
   attr(:pressed?, :boolean, default: false)
   attr(:testid, :string, required: true)
 
-  # What a check found wrong while the person still types waits, hidden, until they leave the cell.
   defp cell(assigns) do
     assigns =
       assign(assigns,
         words: assigns.error || assigns.wrong,
+        newer: newer(assigns.cell, assigns.box),
         waits?: is_nil(assigns.error) and not assigns.pressed?
       )
 
     ~H"""
-    <label class="group/cell block" data-testid={@testid} data-changed={@draft && "true"}>
-      <span class="sr-only max-[980px]:not-sr-only max-[980px]:mb-1 max-[980px]:block max-[980px]:text-[10.5px] max-[980px]:font-bold max-[980px]:text-[#6f6d68]">
-        {@label}<span class="sr-only">, {@of}</span>
-      </span>
-      <.dynamic_component
-        module={@ui}
-        function={input(@cell[:type])}
-        id={@id}
-        name={@name}
-        value={@draft || @cell.value}
-        options={@cell[:options]}
-        placeholder={@cell[:placeholder]}
-        prompt={nil}
-        min={@cell[:min]}
-        step={@cell[:step] || "any"}
-        class={input_class(@draft, @words, @waits?)}
-        aria_invalid={@words && "true"}
-        phx_debounce={200}
-      />
-      <span
-        :if={@words}
-        role="alert"
-        class={[
-          "mt-1 block text-[11px] font-semibold text-[#a53a52]",
-          @waits? && "group-focus-within/cell:hidden"
-        ]}
-        data-testid={@testid <> "-error"}
+    <div data-testid={@testid} data-changed={@draft && "true"}>
+      <label class="group/cell block">
+        <span class="sr-only max-[980px]:not-sr-only max-[980px]:mb-1 max-[980px]:block max-[980px]:text-[10.5px] max-[980px]:font-bold max-[980px]:text-[#6f6d68]">
+          {@label}<span class="sr-only">, {@of}</span>
+        </span>
+        <.dynamic_component
+          module={@ui}
+          function={input(@cell[:type])}
+          id={"#{@id}-#{@box.round}"}
+          name={@name}
+          value={@draft || @box.shows}
+          options={@cell[:options]}
+          placeholder={@cell[:placeholder]}
+          prompt={nil}
+          min={@cell[:min]}
+          step={@cell[:step] || "any"}
+          class={input_class(@draft, @words, @waits?)}
+          aria_invalid={@words && "true"}
+          phx_debounce={200}
+        />
+        <span
+          :if={@words}
+          role="alert"
+          class={[
+            "mt-1 block text-[11px] font-semibold text-[#a53a52]",
+            @waits? && "group-focus-within/cell:hidden"
+          ]}
+          data-testid={@testid <> "-error"}
+        >
+          {@words}
+        </span>
+        <span :if={@cell[:note] && !@words} class="mt-1 block text-[11px] font-medium text-[#6f6d68]">
+          {@cell.note}
+        </span>
+      </label>
+      <p
+        :if={@newer}
+        class="m-0 mt-1 text-[11px] leading-[1.45] font-semibold text-[#8a5a12]"
+        data-testid={@testid <> "-newer"}
       >
-        {@words}
-      </span>
-      <span :if={@cell[:note] && !@words} class="mt-1 block text-[11px] font-medium text-[#6f6d68]">
-        {@cell.note}
-      </span>
-    </label>
+        <span role="status">{@newer}</span>
+        <button
+          type="button"
+          phx-click="show"
+          phx-value-id={@row}
+          phx-value-name={@field}
+          phx-target={@target}
+          class="cursor-pointer border-0 bg-transparent p-0 font-bold text-[#4f4bcc] underline max-[640px]:min-h-11"
+        >
+          {gettext("Show it")}<span class="sr-only">, {@label}, {@of}</span>
+        </button>
+      </p>
+    </div>
     """
   end
 
@@ -562,12 +661,19 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
   defp hidden(%{drafts: drafts, rows: rows}),
     do: drafts |> Map.drop(Enum.map(rows, & &1.id)) |> cells()
 
+  defp newer(%{rows: rows, boxes: boxes, drafts: drafts}) do
+    Enum.sum_by(rows, fn %{id: id, cells: cells} ->
+      Enum.count(cells, fn {name, cell} ->
+        is_map(cell) and is_nil(drafts[id][name]) and other?(cell, boxes[id][name])
+      end)
+    end)
+  end
+
   defp look(%{wrong: wrong, errors: errors}), do: wrong |> over(errors) |> cells()
 
   defp over(wrong, errors),
     do: Map.merge(wrong, errors, fn _id, one, two -> Map.merge(one, two) end)
 
-  # The first cell that needs a look, in the order of the screen, and then those out of sight.
   defp first(%{wrong: wrong, errors: errors, rows: rows, table: %{columns: columns}}, names) do
     words = over(wrong, errors)
     ids = Enum.map(rows, & &1.id)
@@ -594,6 +700,13 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
 
   defp hidden_words(0), do: nil
   defp hidden_words(count), do: gettext("{$count} out of sight", count: count)
+
+  defp newer_words(count) do
+    gettext(
+      ".input {$count :number}\n.match $count\none {{Show the {$count} that changed meanwhile}}\n* {{Show the {$count} that changed meanwhile}}",
+      count: count
+    )
+  end
 
   defp fix_words(0), do: nil
   defp fix_words(count), do: gettext("{$count} to fix", count: count)

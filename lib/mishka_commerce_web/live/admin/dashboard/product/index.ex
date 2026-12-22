@@ -36,7 +36,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Product.Index do
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, LivePage, Panel, RecordPage, Windows}
   alias MishkaCommerce.Catalogue.{Collections, ProductExport, ProductSheet, Variant}
   alias MishkaCommerce.Catalogue.Helpers.{History, Stores}
-  alias MishkaCommerce.Helpers.Bidi
+  alias MishkaCommerce.Helpers.{Bidi, TimeZones}
   alias MishkaCommerceWeb.{Components, Design, ProductExportController, Slots, UIAdapter}
 
   alias MishkaCommerceWeb.Parts.Catalogue.{
@@ -85,6 +85,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Product.Index do
           same: same(product),
           page_title: ProductRow.name(product),
           store: StoreName.of(product.site_id),
+          added_at: TimeZones.at(product.inserted_at, product.site_id),
           facts: Map.get(Stores.facts([product.site_id]), product.site_id, %{})
         )
         |> Panel.read(:happened, fn -> {:ok, History.last(product, user, @lines)} end)

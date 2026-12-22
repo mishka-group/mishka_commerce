@@ -259,10 +259,10 @@
     "since_days": 3,
     "tags": [],
     "address": {
-      "line1": "No address given yet",
+      "line1": "415 Juniper Street",
       "city": "Seattle",
       "region": "WA",
-      "postcode": null,
+      "postcode": "98104",
       "country": "US"
     },
     "tax_number": null,

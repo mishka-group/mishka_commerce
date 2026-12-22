@@ -88,12 +88,12 @@ defmodule MishkaCommerce.Offers do
   alias Ash.Changeset
   alias MishkaCommerce.{Buyers, Events, PluginRun, Settings}
   alias MishkaCommerce.Buyers.Customer
+  alias MishkaCommerce.Helpers.TimeZones
 
   alias MishkaCommerce.Offers.{
     Applied,
     Apply,
     Cart,
-    Days,
     Discount,
     DiscountCode,
     DiscountUse,
@@ -471,7 +471,7 @@ defmodule MishkaCommerce.Offers do
           amount_minor: part.amount_minor,
           delivery_minor: part.delivery_minor,
           sales_minor: order.sales_minor,
-          day: Days.today(site_id)
+          day: TimeZones.today(site_id)
         },
         tenant: site_id,
         authorize?: false

@@ -46,6 +46,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collection.Index do
   }
 
   alias MishkaCommerce.Events
+  alias MishkaCommerce.Helpers.TimeZones
   alias MishkaCommerceWeb.{Components, Slots, UIAdapter}
 
   alias MishkaCommerceWeb.Parts.Catalogue.{CollectionCards, CollectionMoves, CollectionPanels}
@@ -98,6 +99,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collection.Index do
       list: "#{@list}-#{by(collection)}",
       user: AdminSite.acting(user, site_id),
       store: StoreName.of(site_id),
+      made_at: TimeZones.at(collection.inserted_at, site_id),
       fits: fits(collection),
       outside: Collections.just_outside(collection)
     )
@@ -196,7 +198,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collection.Index do
 
   ## The words of the page
 
-  defp under(%{note: note, inserted_at: made}, store) do
+  defp under(%{note: note}, made, store) do
     from =
       gettext("A collection of {$store}, made {$date}.", store: store, date: Localized.date(made))
 

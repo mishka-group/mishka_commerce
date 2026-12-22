@@ -9,7 +9,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
 
   Everything on it is read and written in the customer's own store, for a master on All stores too
   (`MishkaCmsCore.Accounts.AdminSite.acting/2`). A customer of another store, and one that never was, is the
-  same "not here". One who was merged into another opens the one who stayed. The address holds the id alone.
+  same "not here", as is an id that is none. One who was merged into another opens the one who stayed. The address holds the id alone.
 
   ## Places
 
@@ -21,6 +21,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
     * `commerce:customer:side` - a card of the narrow column
 
   Each part is given the customer as its record.
+
+  The page reads its own again when another person or a job changes something of a customer. A read that fails for another
+  reason than "not here" is logged, and the page says no more than that.
   """
 
   use MishkaCmsCore.ExtensionLiveView
@@ -117,14 +120,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
     end
   end
 
-  # What is not there is no failure; anything else is, and the page still says no more than that.
   defp unread({:error, %{errors: [%NotFound{} | _none]}}), do: :ok
   defp unread(:error), do: :ok
 
   defp unread({:error, error}),
     do: Failure.log("a customer was not read for their page", :error, error, [])
 
-  # A text that is no id is not here either.
   defp customer(user, id) do
     with {:ok, id} <- Ecto.UUID.cast(id), do: read(user, id)
   end
@@ -139,6 +140,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
     acting = AdminSite.acting(socket.assigns.current_user, site_id)
     user = if socket.assigns.current_user.site_id, do: socket.assigns.current_user, else: acting
     opts = [actor: user, tenant: site_id]
+    profile = MishkaCommerce.public_store_profile!(opts)
 
     socket
     |> assign(
@@ -146,7 +148,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
       user: user,
       store: socket.assigns.all_sites && StoreName.of(site_id),
       balance: Buyers.credit(customer),
-      currency: MishkaCommerce.public_store_profile!(opts).currency,
+      currency: profile.currency,
+      zone: profile.time_zone,
       consent: consent(customer, opts),
       merged: MishkaCommerce.customers_merged_with!(customer.id, opts)
     )
@@ -156,7 +159,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
   defp consent(%{id: id}, opts),
     do: MishkaCommerce.customer_consent!(id, :email, opts ++ [not_found_error?: false])
 
-  # Another person or a job changed something of a customer: this page reads its own again.
   defp heard(%{assigns: %{customer: nil}} = socket), do: socket
 
   defp heard(%{assigns: %{customer: %{id: id}}} = socket) do
@@ -368,27 +370,26 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
   defp called(%{name: name}) when is_binary(name) and name != "", do: name
   defp called(%{email: email}), do: email
 
-  defp since(%{inserted_at: at}), do: gettext("Here since {$day}", day: Localized.date(at))
+  defp since(%{inserted_at: at}, zone), do: gettext("Here since {$day}", day: day(at, zone))
+
+  defp day(at, zone), do: at |> DateTime.shift_zone!(zone) |> Localized.date()
 
   defp under(%{is_erased: true}), do: gettext("Erased. What is left is what the books need.")
   defp under(_customer), do: gettext("Who they are, what they have and what you know of them.")
 
-  # The address their parcels go to, or the first one there is.
   defp home(%{main_address: %{} = address}), do: Lines.one_line(address)
   defp home(_none), do: nil
 
   defp language(%{language: nil}), do: gettext("The store's own")
   defp language(%{language: language}), do: Localized.language(language)
 
-  defp emails(%{agreed: true} = consent), do: gettext("Yes, since {$day}", day: said_on(consent))
+  defp emails(%{agreed: true, at: at}, zone),
+    do: gettext("Yes, since {$day}", day: day(at, zone))
 
-  defp emails(%{agreed: false} = consent),
-    do: gettext("Taken back on {$day}", day: said_on(consent))
+  defp emails(%{agreed: false, withdrawn_at: at}, zone),
+    do: gettext("Taken back on {$day}", day: day(at, zone))
 
-  defp emails(nil), do: gettext("Never said yes, so no news goes to them")
-
-  defp said_on(%{agreed: true, at: at}), do: Localized.date(at)
-  defp said_on(%{withdrawn_at: at}), do: Localized.date(at)
+  defp emails(nil, _zone), do: gettext("Never said yes, so no news goes to them")
 
   defp proof(%{agreed: true, source: source}), do: Lines.source(source)
   defp proof(_none), do: nil

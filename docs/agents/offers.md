@@ -59,7 +59,8 @@ Locks, in this order: the order's own rows, **customer, discounts by id, code**,
   what was sent.
 - `FOR UPDATE` and an aggregate do not go together: hold the row with `MishkaCommerce.system_lock_discount/2`, then read.
 - On All stores the actor has no store. An action takes `Moves.as/2`, a table inside a page `AdminSite.acting/2`.
-- Money of a store with no rate is named (`unrated`), and never drawn as zero.
+- Money of a store with no rate is named (`unrated`, and `:no_rate` of `month_in_dollars`), and never drawn as zero.
+- On All stores a row's money is `month_in_dollars`, since rows of different currencies stand together. A store's own list shows its own.
 - 200 tries in a test are `Guesses.watch/1`, not 200 prices.
 
 ## To add something

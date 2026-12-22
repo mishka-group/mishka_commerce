@@ -13,6 +13,7 @@ defmodule MishkaCommerce.Offers.OrderTest do
   require Ash.Query
 
   alias MishkaCmsCore.Notify.Notification
+  alias MishkaCommerce.Helpers.TimeZones
   alias MishkaCommerce.Offers
   alias MishkaCommerce.Offers.{DiscountUse, Figures, Guesses}
   alias MishkaCommerce.Test
@@ -24,7 +25,6 @@ defmodule MishkaCommerce.Offers.OrderTest do
   defp uses(world, name), do: thing(again(world, name), name).uses_count
   defp reason(applied), do: applied.why_not && applied.why_not.reason
 
-  # What so many wrong codes leave behind, counted as `price/3` counts them and with none looked up.
   defp guessed(world, times, who \\ []) do
     for n <- 1..times do
       mine = Map.merge(%{visitor: "guesser-#{n}", account: nil, address: nil}, Map.new(who))
@@ -177,7 +177,8 @@ defmodule MishkaCommerce.Offers.OrderTest do
       assert Guesses.waiting(seller) == nil
       price(world, "GUESS200")
       guessed(world, 30)
-      assert %DateTime{} = Guesses.waiting(seller)
+      told_at = Guesses.waiting(seller)
+      assert told_at.time_zone == TimeZones.of(site_id(world))
       assert Guesses.waiting(packer) == nil
 
       told = Ash.Query.filter(Notification, type == "commerce:discount:guessed")
@@ -362,7 +363,7 @@ defmodule MishkaCommerce.Offers.OrderTest do
         MishkaCommerce.update_discount!(thing(again(world, :spring), :spring), facts, as(world))
       end
 
-      yesterday = Date.add(Offers.Days.today(site_id(world)), -1)
+      yesterday = Date.add(TimeZones.today(site_id(world)), -1)
 
       change.(%{starts_on: Date.add(yesterday, -5), ends_on: yesterday})
       assert {:refuse, ended} = order(priced, mara, cart(world))
@@ -508,7 +509,7 @@ defmodule MishkaCommerce.Offers.OrderTest do
 
     days = Figures.by_day(thing(world, :spring), actor: person(world))
     assert length(days) == 30
-    assert List.last(days) == {Offers.Days.today(site_id(world)), 1}
+    assert List.last(days) == {TimeZones.today(site_id(world)), 1}
 
     spring =
       MishkaCommerce.get_discount!(

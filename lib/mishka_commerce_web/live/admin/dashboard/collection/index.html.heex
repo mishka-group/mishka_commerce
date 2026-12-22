@@ -45,7 +45,7 @@ SPDX-License-Identifier: Apache-2.0
       />
       <Components.store_label :if={@all_sites} name={@store} />
     </:pill>
-    <:sub>{under(@collection, @store)}</:sub>
+    <:sub>{under(@collection, @made_at, @store)}</:sub>
     <:actions>
       <Components.action_button
         icon="swap"

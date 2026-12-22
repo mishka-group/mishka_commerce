@@ -196,9 +196,7 @@ defmodule MishkaCommerce.Buyers.Fragments.SegmentList do
       layout do
         notice :fits do
           position :before_submit
-          type :info
-          visible &SegmentWords.counted?/1
-          content &SegmentWords.fits/1
+          render &SegmentCells.fits/2
         end
       end
 

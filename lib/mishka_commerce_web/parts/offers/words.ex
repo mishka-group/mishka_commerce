@@ -94,7 +94,13 @@ defmodule MishkaCommerceWeb.Parts.Offers.Words do
 
     case offer(state) do
       {:ok, offer} ->
-        [how(state), example(offer, currency), beginning(state), limits(state)]
+        [
+          how(state),
+          first_order(state),
+          example(offer, currency),
+          beginning(state),
+          limits(state)
+        ]
         |> Enum.reject(&is_nil/1)
         |> Enum.join(" ")
 
@@ -109,7 +115,7 @@ defmodule MishkaCommerceWeb.Parts.Offers.Words do
     facts =
       Map.new([:percent, :amount_minor, :buy_count, :get_count], &{&1, Fields.value(state, &1)})
 
-    if filled?(kind, facts) do
+    if filled?(kind, facts) and not Fields.refused?(state, :percent) do
       {:ok, offer} =
         facts
         |> Map.reject(&match?({_key, nil}, &1))
@@ -125,8 +131,10 @@ defmodule MishkaCommerceWeb.Parts.Offers.Words do
   defp filled?("percent", %{percent: percent}), do: is_integer(percent) and percent in 1..100
   defp filled?("amount", %{amount_minor: minor}), do: is_integer(minor) and minor > 0
 
-  defp filled?("buy_x_get_y", %{buy_count: buy, get_count: get}),
-    do: is_integer(buy) and is_integer(get) and buy > 0 and get > 0
+  defp filled?("buy_x_get_y", %{buy_count: buy, get_count: get, percent: percent}),
+    do:
+      is_integer(buy) and is_integer(get) and buy > 0 and get > 0 and
+        (is_nil(percent) or percent in 1..100)
 
   defp filled?(kind, _facts), do: is_binary(kind)
 
@@ -149,24 +157,61 @@ defmodule MishkaCommerceWeb.Parts.Offers.Words do
 
   defp from(found, _none), do: found
 
-  defp how(state) do
+  defp how(state), do: state |> way() |> got_by(segment(state))
+
+  defp way(state) do
     code = Fields.value(state, code_field(state))
 
     cond do
-      not Fields.by_code?(state) ->
-        gettext("Every cart that fits gets it by itself.")
-
-      is_binary(code) and code != "" ->
-        gettext("The buyer types {$code} at the checkout.",
-          code: code |> to_string() |> String.trim() |> String.upcase()
-        )
-
-      state.mode == :update ->
-        gettext("The buyer types its code at the checkout.")
-
-      true ->
-        gettext("We make a code nobody can guess, and the buyer types it at the checkout.")
+      not Fields.by_code?(state) -> :by_itself
+      is_binary(code) and code != "" -> {:typed, String.upcase(String.trim(code))}
+      state.mode == :update -> :its_code
+      true -> :made
     end
+  end
+
+  defp segment(state) do
+    case Fields.value(state, :segment_id) do
+      id when is_binary(id) ->
+        Enum.find_value(Fields.segments(state), :gone, fn {name, one} ->
+          one == id && {:in, name}
+        end)
+
+      _none ->
+        :everybody
+    end
+  end
+
+  defp got_by(_way, :gone), do: gettext("Its segment is gone, so nobody can use it.")
+
+  defp got_by(:by_itself, :everybody), do: gettext("Every cart that fits gets it by itself.")
+
+  defp got_by(:by_itself, {:in, name}),
+    do: gettext("Every cart of a buyer in {$segment} that fits gets it by itself.", segment: name)
+
+  defp got_by({:typed, code}, :everybody),
+    do: gettext("The buyer types {$code} at the checkout.", code: code)
+
+  defp got_by({:typed, code}, {:in, name}),
+    do: gettext("A buyer in {$segment} types {$code} at the checkout.", segment: name, code: code)
+
+  defp got_by(:its_code, :everybody), do: gettext("The buyer types its code at the checkout.")
+
+  defp got_by(:its_code, {:in, name}),
+    do: gettext("A buyer in {$segment} types its code at the checkout.", segment: name)
+
+  defp got_by(:made, :everybody),
+    do: gettext("We make a code nobody can guess, and the buyer types it at the checkout.")
+
+  defp got_by(:made, {:in, name}),
+    do:
+      gettext(
+        "We make a code nobody can guess, and a buyer in {$segment} types it at the checkout.",
+        segment: name
+      )
+
+  defp first_order(state) do
+    if Fields.value(state, :first_order_only), do: gettext("It counts only on a first order.")
   end
 
   defp code_field(%{mode: :update}), do: :new_code
@@ -182,8 +227,12 @@ defmodule MishkaCommerceWeb.Parts.Offers.Words do
   defp example(%{kind: "buy_x_get_y", buy_count: buy, get_count: get} = offer, currency) do
     applied = counted(offer, @thing, buy + get, currency)
 
-    gettext("Example: {$count} things of {$price} cost {$after} instead of {$before}.",
+    gettext(
+      "Example: buy {$buy} at {$price} each and get {$get} more {$cheaper}. All {$count} cost {$after} instead of {$before}.",
+      buy: Localized.number(buy),
+      get: Localized.number(get),
       count: Localized.number(buy + get),
+      cheaper: cheaper(offer.percent || 100),
       price: money(@thing, currency),
       before: money(applied.items_minor, currency),
       after: money(applied.total_minor, currency)
@@ -200,6 +249,11 @@ defmodule MishkaCommerceWeb.Parts.Offers.Words do
       from: from_words(offer, currency)
     )
   end
+
+  defp cheaper(100), do: gettext("for free")
+
+  defp cheaper(percent),
+    do: gettext("at {$percent} off", percent: Localized.number(percent / 100, format: :percent))
 
   defp from_words(%{cart_from_minor: from}, currency) when from > 0,
     do: gettext(", and a cart below {$amount} gets nothing", amount: money(from, currency))

@@ -19,6 +19,7 @@ defmodule MishkaCommerce.Offers.Changes.Runs do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias Ash.Changeset
+  alias MishkaCommerce.Helpers.TimeZones
   alias MishkaCommerce.Offers.{Days, Kinds}
 
   @needed dgettext_noop("errors", "is required")
@@ -37,7 +38,7 @@ defmodule MishkaCommerce.Offers.Changes.Runs do
   defp run(%{valid?: false} = changeset, _opts), do: changeset
 
   defp run(changeset, now: true) do
-    today = Days.today(changeset.tenant)
+    today = TimeZones.today(changeset.tenant)
 
     changeset
     |> Changeset.force_change_attributes(%{status: :on, starts_on: today, starts_at: now()})
@@ -73,7 +74,7 @@ defmodule MishkaCommerce.Offers.Changes.Runs do
         wrong(changeset, :starts_on, @needed)
 
       day ->
-        case Date.compare(day, Days.today(changeset.tenant)) do
+        case Date.compare(day, TimeZones.today(changeset.tenant)) do
           :gt -> begins(changeset)
           _today_or_before -> wrong(changeset, :starts_on, after_today())
         end
@@ -81,7 +82,7 @@ defmodule MishkaCommerce.Offers.Changes.Runs do
   end
 
   defp started(changeset, _now) do
-    today = Days.today(changeset.tenant)
+    today = TimeZones.today(changeset.tenant)
 
     Changeset.force_change_attributes(changeset, %{
       status: :on,
