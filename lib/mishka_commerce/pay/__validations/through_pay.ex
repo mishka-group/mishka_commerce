@@ -4,8 +4,8 @@
 
 defmodule MishkaCommerce.Pay.Validations.ThroughPay do
   @moduledoc """
-  An action that is only half of what a person asked for: `MishkaCommerce.Pay.accept/2` also has the order placed, and
-  `MishkaCommerce.Pay.give_back/2` also sends the money. Called by itself it is refused.
+  An action that is only half of what a person asked for: `MishkaCommerce.Pay.accept/2` also has the order placed. Called
+  by itself it is refused.
   """
 
   use Ash.Resource.Validation

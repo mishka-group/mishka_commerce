@@ -44,13 +44,11 @@ defmodule MishkaCommerce.Pay do
   of the refund's own row, so a job that runs twice gives the money back once. It never gives back more than was taken,
   whoever else gives back at the same moment (`MishkaCommerce.Pay.Refunding`).
 
-  What asks a provider raises inside a transaction of the caller: `checkout/2`, `checkout_order/3`, `cart_changed/3`,
-  `order_changed/2`, `refresh/1`, `place_order/1`, `capture/1`, `refund/3`, `accept/2` and `give_back/2`. Only `settle/3`
-  belongs in one.
+  `give_back/2` is for money with no order. It only writes that somebody decided so; the job sends it, as often as it
+  takes (`MishkaCommerce.Pay.SendingBack`). Only a payment settled by hand says who gave the money back.
 
-  What is true now is the answer: the money may have been sent by an earlier press nobody heard the end of. Held
-  money was never taken, so it is let go. The payment's own id names its refund, so it is sent once. Only a payment
-  settled by hand says who gave the money back.
+  What asks a provider raises inside a transaction of the caller: `checkout/2`, `checkout_order/3`, `cart_changed/3`,
+  `order_changed/2`, `refresh/1`, `place_order/1`, `capture/1`, `refund/3` and `accept/2`. Only `settle/3` belongs in one.
 
   ## What goes wrong
 
@@ -86,7 +84,7 @@ defmodule MishkaCommerce.Pay do
     Tenant
   }
 
-  alias MishkaCommerce.Pay.{Driving, Figures, Keys, Moves, Refunding, Tending, Way, WayInfo}
+  alias MishkaCommerce.Pay.{Driving, Figures, Moves, Refunding, Tending, Trouble, Way, WayInfo}
   alias MishkaCommerce.Pay.Validations.ThroughPay
 
   alias MishkaCommerce.Plugin.PayWay
@@ -487,7 +485,8 @@ defmodule MishkaCommerce.Pay do
     with {:ok, _taken} = taken <-
            span(:capture, payment, fn ->
              MishkaPay.capture_payment(payment.provider, payment.provider_id, payment.tenant)
-           end) do
+           end)
+           |> worded() do
       _or_by_the_job = with {:ok, now} <- Tending.read(payment), do: Driving.drive(now)
       taken
     end
@@ -514,35 +513,7 @@ defmodule MishkaCommerce.Pay do
           {:ok, MishkaPay.Refund.t()} | {:error, String.t()}
   def refund(%Payment{} = payment, money, opts) when is_struct(money, Money) or money == :all do
     :ok = Moves.outside!("refund/3")
-    reference = Keyword.fetch!(opts, :reference)
-
-    case Refunding.ask(payment, money, reference) do
-      {:ask, minor} -> sent(payment, minor, reference, opts)
-      {:done, refund} -> {:ok, refund}
-      {:error, sentence} -> {:error, sentence}
-    end
-  end
-
-  defp sent(payment, minor, reference, opts) do
-    {:ok, money} = Money.new(minor, payment.currency)
-
-    attrs =
-      Map.merge(
-        %{
-          provider: payment.provider,
-          tenant: payment.tenant,
-          payment_id: payment.provider_id,
-          amount: to_pay(money),
-          reference: reference
-        },
-        by_hand(payment, opts)
-      )
-
-    span(:refund, payment, fn ->
-      answer = MishkaPay.refund(attrs)
-      :ok = Refunding.answered(payment, reference, answer)
-      answer
-    end)
+    payment |> Refunding.give(money, opts) |> worded()
   end
 
   @doc """
@@ -591,25 +562,13 @@ defmodule MishkaCommerce.Pay do
   end
 
   @doc """
-  Gives all that is left of a payment with no order back, as the person in `opts` (`actor:`). It is written first, so
-  no order takes the payment meanwhile, and the same press again sends nothing twice. Final.
+  Decides that all that is left of a payment with no order goes back, as the person in `opts` (`actor:`), who needs the
+  permission to give money back too. No order takes the payment from then on. The job sends it, and
+  `give_back_trouble` of the payment says what is in its way. The same press again is "Try again", and gives nothing
+  back twice. Final.
   """
   @spec give_back(Payment.t(), keyword()) :: {:ok, Payment.t()} | {:error, term()}
-  def give_back(%Payment{} = payment, opts) do
-    :ok = Moves.outside!("give_back/2")
-
-    with {:ok, kept} <- decided(payment, :give_back, opts) do
-      sent = send_back(kept)
-      went(Tending.read(kept), sent, kept)
-    end
-  end
-
-  defp went({:ok, %{status: status} = now}, _sent, _kept) when status in [:refunded, :canceled],
-    do: {:ok, now}
-
-  defp went({:ok, now}, {:ok, _done}, _kept), do: {:ok, now}
-  defp went({:error, _not_read}, {:ok, _done}, kept), do: {:ok, kept}
-  defp went(_read, {:error, sentence}, _kept), do: {:error, sentence}
+  def give_back(%Payment{} = payment, opts), do: decided(payment, :give_back, opts)
 
   defp decided(payment, action, opts) do
     how = [action: action, tenant: payment.site_id, context: ThroughPay.context()]
@@ -626,28 +585,14 @@ defmodule MishkaCommerce.Pay do
     end
   end
 
-  defp send_back(%{status: :authorized} = payment) do
-    span(:refund, payment, fn ->
-      MishkaPay.cancel_payment(payment.provider, payment.provider_id, payment.tenant)
-    end)
-  end
-
-  defp send_back(payment),
-    do: refund(payment, :all, reference: payment.id, by: payment.given_back_by_id)
-
-  defp by_hand(%{provider: provider}, opts) do
-    if Keys.by_hand?(provider),
-      do: opts |> Keyword.take([:by, :note]) |> Map.new(),
-      else: %{}
-  end
-
-  @doc false
+  @doc "Asks a provider with `fun`, inside the telemetry of `name`, and answers what it said."
+  @spec span(atom(), map(), (-> answer)) :: answer when answer: {:ok, term()} | {:error, term()}
   def span(name, %{site_id: site_id, provider: provider, key_set: key_set}, fun) do
     meta = %{site_id: site_id, provider: provider, key_set: key_set}
 
     :telemetry.span(@event ++ [name], meta, fn ->
       answer = fun.()
-      {worded(answer), Map.put(meta, :outcome, outcome(answer))}
+      {answer, Map.put(meta, :outcome, outcome(answer))}
     end)
   end
 
@@ -662,28 +607,9 @@ defmodule MishkaCommerce.Pay do
   @spec worded({:ok, term()} | {:error, term()}) :: {:ok, term()} | {:error, String.t()}
   def worded({:ok, _done} = ok), do: ok
   def worded({:error, sentence}) when is_binary(sentence), do: {:error, sentence}
-  def worded({:error, error}), do: {:error, sentence(error)}
 
-  defp sentence(%MishkaPay.Errors.MissingCredentials{}),
-    do: gettext("The keys of this provider are missing or cannot be read. Save them again.")
-
-  defp sentence(%MishkaPay.Errors.Declined{}), do: gettext("The bank declined the payment.")
-
-  defp sentence(%MishkaPay.Errors.Unsupported{}),
-    do: gettext("This provider cannot do that.")
-
-  defp sentence(%MishkaPay.Errors.Rejected{code: "tax_not_set_up"}),
-    do: gettext("The tax service of your provider is not turned on yet.")
-
-  defp sentence(%MishkaPay.Errors.Rejected{status: status}) when status == 429 or status >= 500,
-    do: gettext("The provider has trouble right now. Try again in a minute.")
-
-  defp sentence(%MishkaPay.Errors.Rejected{}),
-    do: gettext("The provider refused it. Look at its own page for the reason.")
-
-  defp sentence(%MishkaPay.Errors.Invalid{}),
-    do: gettext("The provider was asked for something it does not take. Tell the store about it.")
-
-  defp sentence(_other),
-    do: gettext("The provider could not be reached. Try again in a minute.")
+  def worded({:error, error}) do
+    sentence = error |> Trouble.of() |> Trouble.sentence()
+    {:error, sentence}
+  end
 end

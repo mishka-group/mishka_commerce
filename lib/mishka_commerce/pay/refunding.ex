@@ -10,27 +10,68 @@ defmodule MishkaCommerce.Pay.Refunding do
 
   A refund goes through three states, by its reference: `asked`; `sent`, when the provider said yes; and `seen`, when an
   answer the provider was asked for later was written, so its sum has the refund (`seen/1`). The first two are counted
-  beside the provider's sum. When it says no, the refund is forgotten. When nobody knows, because it did not answer, it
-  stays `asked`: the same reference is sent again and is the same refund there.
+  beside the provider's sum. When nobody knows, because it did not answer, it stays `asked`: the same reference is sent
+  again and is the same refund there.
 
-  Only an answer that says for certain that nothing moved counts as a no. Any other leaves it open whether the money
-  went back.
+  Only an answer that says for certain that nothing moved counts as a no (`MishkaCommerce.Pay.Trouble`), and even that
+  one is not believed at once: a refund that was made, and whose answer was lost, is refused when it is sent again, since
+  nothing is left. So the payment is read again before a refund is called refused and forgotten. The provider's own list
+  says whether it is there, by its reference; for a provider with no list its sum says so. When neither can be read,
+  nobody knows, and the refund stays `asked`.
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  alias MishkaCommerce.Money
-  alias MishkaCommerce.Pay.{Figures, GoingBack, Payment, Settling, Tending}
-  alias MishkaPay.Errors.{Declined, Invalid, MissingCredentials, Rejected, Unsupported}
+  alias MishkaCommerce.{Money, Pay}
+  alias MishkaCommerce.Pay.{Figures, GoingBack, Keys, Payment, Settling, Tending, Trouble}
+  alias MishkaPay.Provider
+
+  @failed [:failed, :canceled]
 
   @doc """
-  Writes that `money` is asked to be given back as `reference`. `{:ask, minor}` lets the provider be asked, and
-  `{:done, refund}` is a refund that was made before.
+  Gives `money` of a payment back, as `MishkaCommerce.Pay.refund/3` says. A refund we refuse ourselves answers a
+  sentence, one that the provider did not make its error.
   """
-  @spec ask(Payment.t(), Money.t() | :all, String.t()) ::
-          {:ask, pos_integer()} | {:done, MishkaPay.Refund.t()} | {:error, String.t()}
-  def ask(payment, money, reference) do
-    locked(payment, fn now ->
+  @spec give(Payment.t(), Money.t() | :all, keyword()) ::
+          {:ok, MishkaPay.Refund.t()} | {:error, term()}
+  def give(payment, money, opts) do
+    reference = Keyword.fetch!(opts, :reference)
+
+    case ask(payment, money, reference) do
+      {:ask, minor} -> sent(payment, minor, reference, opts)
+      {:done, refund} -> {:ok, refund}
+      {:error, sentence} -> {:error, sentence}
+    end
+  end
+
+  defp sent(payment, minor, reference, opts) do
+    {:ok, money} = Money.new(minor, payment.currency)
+
+    attrs =
+      Map.merge(
+        %{
+          provider: payment.provider,
+          tenant: payment.tenant,
+          payment_id: payment.provider_id,
+          amount: Pay.to_pay(money),
+          reference: reference
+        },
+        by_hand(payment, opts)
+      )
+
+    Pay.span(:refund, payment, fn ->
+      answered(payment, reference, MishkaPay.refund(attrs))
+    end)
+  end
+
+  defp by_hand(%{provider: provider}, opts) do
+    if Keys.by_hand?(provider),
+      do: opts |> Keyword.take([:by, :note]) |> Map.new(),
+      else: %{}
+  end
+
+  defp ask(payment, money, reference) do
+    Settling.locked(payment, fn now ->
       case {GoingBack.find(now, reference), amount(now, money)} do
         {nil, {:ok, minor}} ->
           asked(now, reference, minor)
@@ -75,57 +116,103 @@ defmodule MishkaCommerce.Pay.Refunding do
   end
 
   defp asked(payment, reference, minor) do
-    write(payment, reference, %{minor: minor})
+    outside = GoingBack.outside(payment, Pay.refunded(payment).minor)
+    write(payment, reference, %{minor: minor, outside: outside})
     {:ask, minor}
   end
 
   defp again(_payment, %{state: "asked", minor: minor}), do: {:ask, minor}
 
-  defp again(payment, %{minor: minor, reference: reference, id: id}) do
-    {:ok, amount} = Money.new(minor, payment.currency)
-    {:ok, amount} = Money.to_pay(amount)
-
-    MishkaPay.Refund.builder(%{
-      provider: payment.provider,
-      tenant: payment.tenant,
-      payment_id: payment.provider_id,
-      amount: amount,
-      reference: reference,
-      id: id
-    })
-    |> case do
+  defp again(payment, kept) do
+    case built(payment, kept) do
       {:ok, refund} -> {:done, refund}
       {:error, _never} -> {:error, gettext("Nothing is left to give back.")}
     end
   end
 
-  @doc "Writes what the provider answered to the refund `reference`, and reads the payment again after a yes."
-  @spec answered(Payment.t(), String.t(), {:ok, MishkaPay.Refund.t()} | {:error, term()}) :: :ok
-  def answered(payment, reference, {:ok, %{id: id}}) do
-    now = DateTime.to_iso8601(DateTime.utc_now())
-    locked(payment, &write(&1, reference, %{state: "sent", id: id, at: now}))
-    _read_now_or_by_the_job = Tending.read(payment)
-    :ok
+  defp built(payment, %{minor: minor, reference: reference, id: id}) do
+    {:ok, amount} = Money.new(minor, payment.currency)
+
+    MishkaPay.Refund.builder(%{
+      provider: payment.provider,
+      tenant: payment.tenant,
+      payment_id: payment.provider_id,
+      amount: Pay.to_pay(amount),
+      reference: reference,
+      id: id
+    })
   end
 
-  def answered(payment, reference, {:error, error}) do
-    if refused?(error) do
-      locked(payment, fn payment ->
+  defp answered(payment, reference, {:ok, %{status: status}}) when status in @failed,
+    do: {:error, forgotten(payment, reference, :refused)}
+
+  defp answered(payment, reference, {:ok, %{id: id}} = made) do
+    now = DateTime.to_iso8601(DateTime.utc_now())
+    Settling.locked(payment, &write(&1, reference, %{state: "sent", id: id, at: now}))
+    _read_now_or_by_the_job = Tending.read(payment)
+    made
+  end
+
+  defp answered(payment, reference, {:error, error}) do
+    if Trouble.certain?(error),
+      do: refused(payment, reference, error),
+      else: {:error, error}
+  end
+
+  defp refused(payment, reference, error) do
+    with {:ok, now} <- Tending.read(payment),
+         {:ok, made} <- made(now, reference) do
+      case made do
+        nil -> {:error, forgotten(payment, reference, error)}
+        refund -> answered(payment, reference, {:ok, refund})
+      end
+    else
+      _nobody_knows -> {:error, :no_answer}
+    end
+  end
+
+  defp forgotten(payment, reference, error) do
+    Settling.locked(payment, fn payment ->
+      if match?(%{state: "asked"}, GoingBack.find(payment, reference)) do
         kept = GoingBack.drop(payment, reference)
         Settling.write(payment, :system_going_back, %{going_back: kept})
-      end)
-    end
+      end
+    end)
 
-    :ok
+    error
   end
 
-  defp refused?(%Rejected{code: "idempotency_error"}), do: false
-  defp refused?(%Rejected{status: status}), do: status in 400..499 and status != 409
+  defp made(%{provider: provider} = payment, reference) do
+    case Provider.capable(provider, :refund_read) do
+      {:ok, _it_has_a_list} -> listed(payment, reference, nil)
+      {:error, _it_has_none} -> in_sum(payment, reference)
+    end
+  end
 
-  defp refused?(%module{}),
-    do: module in [Declined, Invalid, MissingCredentials, Unsupported]
+  defp listed(%{provider: provider, tenant: tenant} = payment, reference, from) do
+    asked = [payment_id: payment.provider_id, limit: 100, after: from]
 
-  defp refused?(_other), do: false
+    with {:ok, page} <- MishkaPay.list_refunds(provider, tenant, asked) do
+      case {Enum.find(page.items, &ours?(&1, reference)), page.next} do
+        {nil, nil} -> {:ok, nil}
+        {nil, next} -> listed(payment, reference, next)
+        {refund, _next} -> {:ok, refund}
+      end
+    end
+  end
+
+  defp ours?(%{reference: reference, status: status}, reference),
+    do: status not in @failed
+
+  defp ours?(_another, _reference), do: false
+
+  defp in_sum(payment, reference) do
+    case GoingBack.in_sum?(payment, reference, Pay.refunded(payment).minor) do
+      true -> built(payment, GoingBack.find(payment, reference))
+      false -> {:ok, nil}
+      :unknown -> {:error, :no_answer}
+    end
+  end
 
   @doc "Marks what was sent before `payment` was read at its provider as seen: the provider's sum has it."
   @spec seen(Payment.t()) :: {:ok, Payment.t()}
@@ -153,15 +240,5 @@ defmodule MishkaCommerce.Pay.Refunding do
       going_back: GoingBack.put(payment, reference, changes),
       drive_at: DateTime.utc_now()
     })
-  end
-
-  defp locked(%{id: id, site_id: site_id}, fun) do
-    {:ok, {:said, answer}} =
-      Ash.transaction(Payment, fn ->
-        answer = id |> Settling.payment(site_id, :for_update) |> fun.()
-        {:said, answer}
-      end)
-
-    answer
   end
 end

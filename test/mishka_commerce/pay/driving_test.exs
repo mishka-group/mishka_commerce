@@ -186,8 +186,7 @@ defmodule MishkaCommerce.Pay.DrivingTest do
           fn -> Pay.place_order(checkout) end,
           fn -> Pay.capture(payment) end,
           fn -> Pay.refund(payment, usd(1), reference: "r") end,
-          fn -> Pay.accept(payment, as(world)) end,
-          fn -> Pay.give_back(payment, as(world)) end
+          fn -> Pay.accept(payment, as(world)) end
         ] do
       assert_raise ArgumentError, ~r/after the commit/, fn ->
         MishkaCommerce.Repo.transaction(ask)
@@ -222,7 +221,7 @@ defmodule MishkaCommerce.Pay.DrivingTest do
       assert {:error, "The mug is sold out."} = Pay.accept(now.payment, as(now.world))
       assert %{accepted_at: nil, needs: :superseded} = row(now.world, now.payment.provider_id)
       assert [_still] = needs_you(now.world)
-      assert {:ok, %{status: :refunded}} = Pay.give_back(now.payment, as(now.world))
+      assert {:ok, %{status: :refunded}} = sent_back(now.world, now.payment, as(now.world))
       assert Orders.all(now.orders) == %{}
     end
 
@@ -245,11 +244,9 @@ defmodule MishkaCommerce.Pay.DrivingTest do
       assert {:ok, %{order_id: "" <> _}} = Pay.accept(row(now.world, id), as(now.world))
     end
 
-    test "or gives back only through what does the whole of it", now do
-      for action <- [:accept, :give_back] do
-        assert {:error, %Ash.Error.Invalid{}} =
-                 Ash.update(now.payment, %{}, [action: action] ++ as(now.world))
-      end
+    test "does it only through what does the whole of it", now do
+      assert {:error, %Ash.Error.Invalid{}} =
+               Ash.update(now.payment, %{}, [action: :accept] ++ as(now.world))
 
       assert %{accepted_at: nil, given_back_at: nil} = row(now.world, now.payment.provider_id)
     end
