@@ -122,7 +122,7 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
 
       <%= if !@one? do %>
         <div class="flex flex-wrap items-end gap-2.5 rounded-[12px] bg-[#f6f5f2] px-3.5 py-3">
-          <span class="flex-[1_1_120px] self-center text-[12px] font-bold text-[#3a382f]">
+          <span class="flex-[1_1_120px] self-center text-[12px] max-[640px]:basis-full font-bold text-[#3a382f]">
             {gettext("Set for every variant")}
           </span>
           <.every
@@ -421,7 +421,7 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
       placeholder={gettext("New value")}
       maxlength={200}
       disabled={@disabled}
-      class="w-[120px]! max-[640px]:w-auto! max-[640px]:flex-1"
+      class="w-[120px]! max-[640px]:w-auto! max-[640px]:min-w-[130px] max-[640px]:flex-1"
       phx-blur={
         Phoenix.LiveView.JS.push("editor",
           target: @myself,
@@ -446,7 +446,7 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
 
   defp every(assigns) do
     ~H"""
-    <div class="w-[92px] max-[640px]:w-auto max-[640px]:flex-1">
+    <div class="w-[92px] max-[640px]:w-auto max-[640px]:flex-[1_1_84px]">
       <span aria-hidden="true" class="mb-1 block text-[11px] font-bold text-[#5c5a54]">{@label}</span>
       <UIAdapter.cell_input
         id={"#{@form}-#{@name}"}
