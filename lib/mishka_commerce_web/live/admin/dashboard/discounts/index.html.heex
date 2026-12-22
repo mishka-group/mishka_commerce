@@ -21,7 +21,7 @@ SPDX-License-Identifier: Apache-2.0
     testid="commerce-discounts-head"
   >
     <:sub>
-      <span :if={is_nil(@store)}>{gettext("All your stores, money in USD.")}</span>
+      <span :if={@numbers.stores}>{of_stores(@numbers.stores)}</span>
       {runs_now(@numbers)}
       {gettext("A code is typed by the buyer, an automatic one counts by itself.")}
     </:sub>

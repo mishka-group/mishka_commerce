@@ -81,9 +81,9 @@ defmodule MishkaCommerceWeb.Parts.Stock.Log do
     """
   end
 
-  @doc "When, as people say it, with the exact time on hover."
+  @doc "When, as people say it, with the exact time of the store on hover."
   @spec at(map()) :: Phoenix.LiveView.Rendered.t()
-  def at(%{inserted_at: at}) do
+  def at(%{store_time: at}) do
     assigns = %{__changed__: nil, at: at}
 
     ~H"""

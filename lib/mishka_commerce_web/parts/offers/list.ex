@@ -5,7 +5,8 @@
 defmodule MishkaCommerceWeb.Parts.Offers.List do
   @moduledoc """
   What the list of discounts draws and asks (`MishkaCommerce.Offers.Fragments.DiscountList`): its cells, its filters and
-  which button a row has. The numbers are of the last 30 days, in the money of the discount.
+  which button a row has. The numbers are of the last 30 days, in the money of the discount, or in US dollars for a master
+  over all stores (`MishkaCommerce.Offers.Calculations.MonthInDollars`). A store with no rate keeps its own money there.
   """
 
   use Phoenix.Component
@@ -170,12 +171,31 @@ defmodule MishkaCommerceWeb.Parts.Offers.List do
 
   @doc "What the orders that used it came to."
   @spec sales(map()) :: Phoenix.LiveView.Rendered.t()
-  def sales(discount), do: amount(discount.month_sales, discount.currency, nil)
+  def sales(discount) do
+    case month(discount) do
+      {sales, _given, currency, :rated} -> amount(sales, currency, nil)
+      {sales, _given, currency, :no_rate} -> amount(sales, currency, no_rate(sales))
+    end
+  end
 
   @doc "What buyers did not pay because of it, and how many times that came in as sales."
   @spec given(map()) :: Phoenix.LiveView.Rendered.t()
-  def given(%{month_given: given, month_sales: sales, currency: currency}),
-    do: amount(given, currency, back(sales, given))
+  def given(discount) do
+    {sales, given, currency, _rated} = month(discount)
+    amount(given, currency, back(sales, given))
+  end
+
+  defp month(%{month_in_dollars: %{sales: sales, given: given}}),
+    do: {sales, given, "USD", :rated}
+
+  defp month(%{month_in_dollars: :no_rate} = discount),
+    do: {discount.month_sales, discount.month_given, discount.currency, :no_rate}
+
+  defp month(%{month_sales: sales, month_given: given, currency: currency}),
+    do: {sales, given, currency, :rated}
+
+  defp no_rate(sales) when sales > 0, do: gettext("no rate to USD")
+  defp no_rate(_nothing), do: nil
 
   @doc "\"×6.4 back\": the sales for each 1 given away, or nil."
   @spec back(integer() | nil, integer() | nil) :: String.t() | nil

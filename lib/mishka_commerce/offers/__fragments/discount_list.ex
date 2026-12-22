@@ -48,7 +48,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
             :segment_name
           ]
 
-          master [:site]
+          master [:site, :month_in_dollars]
         end
       end
 
@@ -132,7 +132,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
 
         column :sales do
           static true
-          requires [:month_sales, :currency]
+          requires [:month_sales, :month_given, :month_in_dollars, :currency]
           label fn -> dgettext("mishka_gervaz", "Sales with it") end
           render &List.sales/1
 
@@ -145,7 +145,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
 
         column :given do
           static true
-          requires [:month_given, :month_sales, :currency]
+          requires [:month_sales, :month_given, :month_in_dollars, :currency]
           label fn -> dgettext("mishka_gervaz", "Given away") end
           render &List.given/1
 
@@ -220,7 +220,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
           visible &List.has_code?/2
 
           ui do
-            label fn -> dgettext("mishka_gervaz", "Copy") end
+            label fn -> dgettext("mishka_gervaz", "Copy the code") end
             icon "copy"
           end
         end
@@ -323,10 +323,10 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
             :code,
             :new_code,
             :kind,
-            :percent,
             :amount_minor,
             :buy_count,
             :get_count,
+            :percent,
             :data
           ]
 
@@ -460,21 +460,6 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
           end
         end
 
-        field :percent, :number do
-          default 10
-          min 1
-          max 100
-          visible &Fields.percent?/1
-
-          ui do
-            label &Fields.percent_label/0
-
-            description fn ->
-              dgettext("mishka_gervaz", "A whole number from 1 to 100.")
-            end
-          end
-        end
-
         field :amount_minor, Money do
           visible &Fields.amount?/1
           options &Fields.amount/1
@@ -490,7 +475,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
           visible &Fields.buy_get?/1
 
           ui do
-            label fn -> dgettext("mishka_gervaz", "The buyer pays for") end
+            label fn -> dgettext("mishka_gervaz", "Items bought at full price") end
             placeholder "2"
           end
         end
@@ -501,12 +486,25 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
           visible &Fields.buy_get?/1
 
           ui do
-            label fn -> dgettext("mishka_gervaz", "And gets this many cheaper") end
+            label fn -> dgettext("mishka_gervaz", "Items then cheaper") end
             placeholder "1"
 
             description fn ->
               dgettext("mishka_gervaz", "The cheapest ones in the cart.")
             end
+          end
+        end
+
+        field :percent, :number do
+          default 10
+          min 1
+          max 100
+          visible &Fields.percent?/1
+
+          ui do
+            label &Fields.percent_label/0
+
+            description &Fields.percent_help/1
           end
         end
 
@@ -533,11 +531,11 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
         end
 
         field :segment_id, :select do
-          include_nil fn -> dgettext("mishka_gervaz", "Every buyer") end
           options &Fields.segments/1
 
           ui do
             label fn -> dgettext("mishka_gervaz", "For") end
+            placeholder fn -> dgettext("mishka_gervaz", "Every buyer") end
 
             description fn ->
               dgettext("mishka_gervaz", "Every buyer, or one of the segments of this store.")

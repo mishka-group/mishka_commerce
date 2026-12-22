@@ -6,10 +6,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductTest do
   # Not async: `localhost` is served from the node's site cache (`MishkaCommerce.ConnCase`).
   use MishkaCommerce.ConnCase, async: false
 
+  import Ecto.Query, only: [from: 2]
   import MishkaCommerce.Test.Catalogue, except: [live: 2, live: 3, words: 2]
   import MishkaCommerce.Test.Stock, only: [stocked: 3]
   import MishkaCommerce.Test.World, except: [store: 1, store: 2]
 
+  alias MishkaCmsCore.Localized
   alias MishkaCommerce.Catalogue.{Product, ProductSheet}
   alias MishkaCommerce.Test
   alias MishkaCommerce.Test.{Hooks, World}
@@ -70,6 +72,19 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductTest do
              view,
              "a[href$='edit?at=sold_out'][data-testid=commerce-product-sold-out-change]"
            )
+  end
+
+  test "the day it was added is the store's own", %{conn: conn} do
+    world = World.world() |> World.store(:tea, time_zone: "Asia/Tokyo") |> selling(:mug)
+    %{id: id} = thing(world, :mug)
+
+    MishkaCommerce.Repo.update_all(
+      from(p in "mishka_commerce_products", where: p.id == type(^id, Ecto.UUID)),
+      set: [inserted_at: ~U[2026-03-10 20:00:00.000000Z]]
+    )
+
+    {:ok, view, _html} = live(conn, @path <> id)
+    assert view |> ready() |> render() =~ Localized.date(~D[2026-03-11])
   end
 
   test "a language with no text is not translated yet, and is no draft", %{

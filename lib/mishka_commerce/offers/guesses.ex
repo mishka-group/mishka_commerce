@@ -33,6 +33,7 @@ defmodule MishkaCommerce.Offers.Guesses do
   alias MishkaCmsCore.Notify.Notification
   alias MishkaCmsCore.Runtime.States.RateLimitState
   alias MishkaCommerce.Failure
+  alias MishkaCommerce.Helpers.TimeZones
   alias MishkaCommerce.Offers.Helpers
 
   @window :timer.minutes(10)
@@ -150,7 +151,10 @@ defmodule MishkaCommerce.Offers.Guesses do
          do: Failure.log("the sellers were not told of many tries", :error, error, [])
   end
 
-  @doc "When this person was last told that many codes are tried, while they have not read it: a line of \"Needs you\"."
+  @doc """
+  When this person was last told that many codes are tried, on the clock of the store it was in, while they have not read
+  it: a line of "Needs you".
+  """
   @spec waiting(map()) :: DateTime.t() | nil
   def waiting(%{id: _id} = user) do
     Notification
@@ -161,7 +165,7 @@ defmodule MishkaCommerce.Offers.Guesses do
     |> Ash.read_one!()
     |> case do
       nil -> nil
-      %{inserted_at: at} -> at
+      %{inserted_at: at, site_id: site_id} -> TimeZones.at(at, site_id)
     end
   end
 end

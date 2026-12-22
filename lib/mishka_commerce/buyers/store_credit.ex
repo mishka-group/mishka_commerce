@@ -48,7 +48,7 @@ defmodule MishkaCommerce.Buyers.StoreCredit do
   alias MishkaCommerce.Buyers.Changes.Posted
   alias MishkaCommerce.Buyers.{Helpers, MoveCredit}
   alias MishkaCommerce.Buyers.Signals.CustomerMerged
-  alias MishkaCommerce.Resources.Calculations.DoneBy
+  alias MishkaCommerce.Resources.Calculations.{DoneBy, StoreTime}
 
   @needed dgettext_noop("errors", "is required")
   @staff_only [:reason, :source, :actor_id, :done_by, :refund_id]
@@ -264,6 +264,10 @@ defmodule MishkaCommerce.Buyers.StoreCredit do
   calculations do
     calculate :done_by, :term, {DoneBy, of: :actor_id} do
       description "Who of the staff did it, as far as the reader may know. Nobody for a buyer's own act and the system's."
+    end
+
+    calculate :store_time, :term, {StoreTime, of: :inserted_at} do
+      description "When it was written, on the clock of the store."
     end
   end
 

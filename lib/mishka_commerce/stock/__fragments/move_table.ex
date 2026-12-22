@@ -26,7 +26,7 @@ defmodule MishkaCommerce.Stock.Fragments.MoveTable do
         end
 
         preload do
-          always [:to_place, :by]
+          always [:to_place, :by, :store_time]
           master [:site]
         end
       end
@@ -73,7 +73,7 @@ defmodule MishkaCommerce.Stock.Fragments.MoveTable do
 
         column :inserted_at do
           static true
-          requires [:inserted_at]
+          requires [:inserted_at, :store_time]
           label fn -> dgettext("mishka_gervaz", "When") end
           render &Log.at/1
 

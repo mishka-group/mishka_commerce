@@ -11,6 +11,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discounts.Index do
   they make one. The list and the form are `MishkaCommerce.Offers.Fragments.DiscountList`.
 
   The kinds of `commerce:discount:kinds` are in the form, and are named in "Where a code can come from".
+
+  `?segment=<id>`, from "Make a discount for them" on Segments, opens the form with that segment filled in.
   """
 
   use MishkaCmsCore.ExtensionLiveView
@@ -84,7 +86,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discounts.Index do
     {:ok, new_socket}
   end
 
-  # "Make a discount for them" on Segments opens the form with the segment filled in.
   defp for_segment(%{assigns: %{current_user: %{site_id: site_id}}} = socket, %{"segment" => id})
        when is_binary(site_id) do
     with {:ok, id} <- Ecto.UUID.cast(id),
@@ -175,7 +176,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discounts.Index do
 
   def handle_info(_message, socket), do: {:noreply, socket}
 
-  # The line and the numbers as they are by now, and what happened.
   defp told(socket, id, tone, words, opts \\ []) do
     Live.touch(@list, [id])
     new_socket = socket |> numbers() |> Toast.push(tone, words, opts)
@@ -183,6 +183,18 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discounts.Index do
   end
 
   ## The words of the page
+
+  defp of_stores(count) do
+    gettext(
+      """
+      .input {$count :number}
+      .match $count
+      one {{Your {$count} store, money in USD.}}
+      *   {{All {$count} stores, money in USD.}}\
+      """,
+      count: count
+    )
+  end
 
   defp runs_now(%{states: %{on: count}}) do
     gettext(
