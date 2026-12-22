@@ -336,14 +336,15 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Segments.Index do
       %{
         label: gettext("Agreed to email"),
         value: Localized.number(mail),
-        note: said_no(now - mail),
+        note: said_no(now, now - mail),
         testid: "commerce-segment-mail"
       }
     ]
   end
 
-  defp said_no(0), do: gettext("everyone said yes")
-  defp said_no(count), do: gettext("{$count} did not", count: Localized.number(count))
+  defp said_no(0, _count), do: gettext("nobody yet")
+  defp said_no(_now, 0), do: gettext("everyone said yes")
+  defp said_no(_now, count), do: gettext("{$count} did not", count: Localized.number(count))
 
   defp ideas(%{site_id: nil}), do: []
 

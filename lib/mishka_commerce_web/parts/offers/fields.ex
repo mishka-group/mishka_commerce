@@ -12,7 +12,7 @@ defmodule MishkaCommerceWeb.Parts.Offers.Fields do
 
   alias Ash.Changeset
   alias MishkaCommerce.Buyers.Segments
-  alias MishkaCommerce.Helpers.FormStore
+  alias MishkaCommerce.Helpers.{FormStore, TimeZones}
   alias MishkaCommerce.Offers.Kinds
   alias MishkaCommerceWeb.FieldTypes.{Money, StructFields}
 
@@ -24,6 +24,28 @@ defmodule MishkaCommerceWeb.Parts.Offers.Fields do
     do: Enum.any?(errors, &(Map.get(&1, :field) == field))
 
   def refused?(_state, _field), do: false
+
+  @doc """
+  The first day a discount can end: the day it starts, or today in its store when that is later. One that has ended already
+  keeps its own last day. `nil` while no store is picked.
+  """
+  @spec first_end(map()) :: Date.t() | nil
+  def first_end(state) do
+    case FormStore.store(state) do
+      nil -> nil
+      site_id -> state |> starts() |> later(TimeZones.today(site_id)) |> or_kept(state)
+    end
+  end
+
+  defp starts(state), do: if(day_asked?(state), do: value(state, :starts_on))
+
+  defp later(%Date{} = day, today), do: Enum.max([day, today], Date)
+  defp later(_none, today), do: today
+
+  defp or_kept(first, %{form: %{source: %{data: %{ends_on: %Date{} = kept}}}}),
+    do: Enum.min([first, kept], Date)
+
+  defp or_kept(first, _state), do: first
 
   @doc "The two ways a buyer gets a discount."
   @spec how() :: [map()]

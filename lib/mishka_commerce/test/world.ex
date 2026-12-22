@@ -124,6 +124,11 @@ defmodule MishkaCommerce.Test.World do
   @spec site_id(t()) :: String.t()
   def site_id(world), do: store(world).site.id
 
+  @doc "A time zone where it is another day than in UTC right now, for what has to keep the day of the store."
+  @spec another_day() :: String.t()
+  def another_day,
+    do: if(DateTime.utc_now().hour < 11, do: "Pacific/Pago_Pago", else: "Pacific/Kiritimati")
+
   @doc "The current store's profile as it is now."
   @spec profile(t()) :: struct()
   def profile(world), do: MishkaCommerce.store_profile!(tenant: site_id(world), authorize?: false)

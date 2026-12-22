@@ -675,6 +675,22 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
       end)
     end
 
+    test "has the day of its store in its name", %{site: site, world: world} do
+      zone = World.another_day()
+      profile = World.profile(world)
+      facts = %{legal_name: "Tea", address: "1 Quay", time_zone: zone}
+      MishkaCommerce.set_up_store!(profile, facts, authorize?: false)
+
+      [name] =
+        site
+        |> admin_conn(@keeper)
+        |> get(@path <> "/export")
+        |> Plug.Conn.get_resp_header("content-disposition")
+
+      day = zone |> DateTime.now!() |> DateTime.to_date() |> Date.to_iso8601()
+      assert name =~ "products-#{day}.csv"
+    end
+
     test "is asked for in a window that knows how many it has", %{site: site, world: world} do
       selling(world, :mug)
       view = opened(site)

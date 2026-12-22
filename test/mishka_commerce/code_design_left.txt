@@ -4,7 +4,6 @@
 1 lib/mishka_commerce/catalogue/content/photos.ex
 3 lib/mishka_commerce/catalogue/content/texts.ex
 5 lib/mishka_commerce/catalogue/content/variants.ex
-1 lib/mishka_commerce/catalogue/samples.ex
 1 lib/mishka_commerce/catalogue/set_price.ex
 2 lib/mishka_commerce/catalogue/sku.ex
 2 lib/mishka_commerce/dev/samples.ex
@@ -26,7 +25,6 @@
 1 lib/mishka_commerce/test/tenant_case.ex
 1 lib/mishka_commerce/test/test.ex
 1 lib/mishka_commerce/test/world.ex
-1 lib/mishka_commerce_web/controllers/product_export_controller.ex
 2 lib/mishka_commerce_web/controllers/webhook_controller.ex
 2 lib/mishka_commerce_web/field_types/countries.ex
 1 lib/mishka_commerce_web/field_types/rate.ex
@@ -51,7 +49,6 @@
 4 test/mishka_commerce/agent_files_test.exs
 2 test/mishka_commerce/buyers/quiet_test.exs
 1 test/mishka_commerce/buyers/samples_test.exs
-1 test/mishka_commerce/catalogue/samples_test.exs
 1 test/mishka_commerce/catalogue/visitor_test.exs
 1 test/mishka_commerce/code_design_test.exs
 1 test/mishka_commerce/offers/at_once_test.exs
