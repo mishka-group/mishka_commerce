@@ -55,7 +55,8 @@ defmodule MishkaCommerce.Offers.Discount do
     FirstCode,
     MakeCodes,
     Runs,
-    TakenBack
+    TakenBack,
+    WhatChanged
   }
 
   alias MishkaCommerce.Offers.{DiscountCode, DiscountUse}
@@ -217,6 +218,7 @@ defmodule MishkaCommerce.Offers.Discount do
       change Runs
       change {SealSecrets, attribute: :data, struct: &__MODULE__.data_struct/1}
       change AnotherCode
+      change WhatChanged
     end
 
     update :pause do

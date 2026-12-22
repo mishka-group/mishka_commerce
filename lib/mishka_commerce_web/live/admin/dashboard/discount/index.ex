@@ -32,6 +32,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
   alias MishkaCmsCore.Runtime.States.SiteState
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, LivePage, RecordPage, Windows}
   alias MishkaCommerce.{Events, Failure, Offers}
+  alias MishkaCommerce.Offers.Changes.WhatChanged
   alias MishkaCommerce.Offers.{CodeFile, CodesForm, Discount, Examples, Figures, History, Kinds}
   alias MishkaCommerceWeb.{Components, SidebarMenu, Slots, UIAdapter}
   alias MishkaCommerceWeb.Parts.Offers.{Cards, List, Moves, Words}
@@ -43,22 +44,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
   @many "commerce-discount-many"
   @moves ["pause", "resume", "start", "duplicate"]
   @tries ["small", "usual", "big"]
-  @rules [
-    :name,
-    :percent,
-    :amount_minor,
-    :buy_count,
-    :get_count,
-    :data,
-    :cart_from_minor,
-    :limit_total,
-    :once_per_customer,
-    :first_order_only,
-    :together,
-    :segment_id,
-    :starts_on,
-    :ends_on
-  ]
 
   @impl true
   def mount(%{"id" => id}, _session, socket) do
@@ -68,6 +53,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
         page_title: gettext("Discount"),
         id: id,
         discount: nil,
+        examples: nil,
         try: "usual",
         edit: @edit,
         many: @many
@@ -94,13 +80,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
 
     socket
     |> assign(
+      id: discount.id,
       discount: discount,
       user: opts[:actor],
       store: socket.assigns.all_sites && StoreName.of(site_id),
       days: Figures.by_day(discount, actor: opts[:actor]),
       history: History.of(discount),
       codes: codes(discount, opts),
-      examples: Examples.carts(site_id, discount.currency),
+      examples: socket.assigns.examples || Examples.carts(site_id, discount.currency),
       link: shop_link(discount),
       sees_buyers?: sees_buyers?(opts[:actor])
     )
@@ -124,6 +111,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
   end
 
   # As the checkout counts: the plugins are asked too, and nothing is written.
+  defp tried(%{assigns: %{discount: nil}} = socket), do: socket
+
   defp tried(%{assigns: %{discount: discount, examples: examples, try: try}} = socket) do
     example = Enum.find(examples, &(to_string(&1.key) == try))
 
@@ -142,7 +131,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
 
   def handle_event(event, _params, %{assigns: %{discount: %{id: id}}} = socket)
       when event in @moves,
-      do: moved(socket, event, id)
+      do: {:noreply, moved(socket, event, id)}
 
   def handle_event("copied", %{"what" => "link"}, socket),
     do: {:noreply, Toast.push(socket, :ok, gettext("The link is copied."))}
@@ -160,7 +149,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
     {:noreply, Toast.push(socket, :warn, words)}
   end
 
-  def handle_event("ask_remove", _params, %{assigns: %{discount: %{} = discount}} = socket) do
+  def handle_event("ask_remove", _params, %{assigns: %{discount: %{id: id} = discount}} = socket) do
     confirm = [
       title: gettext("Delete {$name}?", name: discount.name),
       body:
@@ -171,11 +160,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
       confirm_label: gettext("Delete it")
     ]
 
-    {:noreply, Ask.ask(socket, confirm, nil, "remove")}
+    {:noreply, Ask.ask(socket, confirm, nil, &moved(&1, "remove", id))}
   end
-
-  def handle_event("remove", _params, %{assigns: %{discount: %{id: id}}} = socket),
-    do: moved(socket, "remove", id)
 
   def handle_event("ask_drop", _params, %{assigns: %{discount: %{} = discount}} = socket) do
     confirm = [
@@ -188,18 +174,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
       confirm_label: gettext("Delete the codes")
     ]
 
-    {:noreply, Ask.ask(socket, confirm, nil, "drop_codes")}
-  end
-
-  def handle_event("drop_codes", _params, %{assigns: %{discount: %{} = discount}} = socket) do
-    case MishkaCommerce.drop_discount_codes(discount, Moves.as(socket.assigns.user, discount)) do
-      {:ok, _discount} ->
-        told(socket, :ok, gettext("The single codes are deleted."))
-
-      {:error, error} ->
-        Failure.log("the single codes of a discount were not deleted", :error, error, [])
-        told(socket, :error, Refusal.sentence(error))
-    end
+    {:noreply, Ask.ask(socket, confirm, nil, &dropped(&1, discount))}
   end
 
   def handle_event(
@@ -219,11 +194,20 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
     end
   end
 
-  # The page as it is by now, and what happened.
-  defp told(socket, tone, words, opts \\ []) do
-    new_socket = socket |> found() |> Toast.push(tone, words, opts)
-    {:noreply, new_socket}
+  defp dropped(socket, discount) do
+    case MishkaCommerce.drop_discount_codes(discount, Moves.as(socket.assigns.user, discount)) do
+      {:ok, _discount} ->
+        told(socket, :ok, gettext("The single codes are deleted."))
+
+      {:error, error} ->
+        Failure.log("the single codes of a discount were not deleted", :error, error, [])
+        told(socket, :error, Refusal.sentence(error))
+    end
   end
+
+  # The page as it is by now, and what happened.
+  defp told(socket, tone, words, opts \\ []),
+    do: socket |> found() |> Toast.push(tone, words, opts)
 
   defp drop_title(count) do
     gettext(
@@ -239,34 +223,40 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
 
   ## What the forms tell the page
 
-  # Another automatic discount changes what the carts come to, and a segment who this one is for.
+  # Another automatic discount changes what the carts come to and nothing else here, so a busy shop's uses of the others
+  # cost this page no count.
   @impl true
-  def handle_info({:commerce, area, _moment, _about} = message, socket)
-      when area in ["discounts", "segments"],
-      do: {:noreply, LivePage.heard_row(socket, message, %{}, &found/1)}
+  def handle_info({:commerce, area, _moment, %{id: id}} = message, socket)
+      when area in ["discounts", "segments"] do
+    read = if about_this?(area, id, socket.assigns), do: &found/1, else: &tried/1
+    {:noreply, LivePage.heard_row(socket, message, %{}, read)}
+  end
 
-  def handle_info({:form_saved, :update, %Discount{id: id}}, %{assigns: %{id: id}} = socket) do
+  def handle_info(
+        {:form_saved, :update, %Discount{id: id} = saved},
+        %{assigns: %{id: id}} = socket
+      ) do
     before = socket.assigns.discount
     socket = found(socket)
-    now = socket.assigns.discount
-    rules = before |> Map.take(@rules) |> Map.merge(old_code(before, now))
-    {:noreply, Toast.push(socket, :ok, saved(before, now), undo: {:rules, id, rules})}
+    words = saved(before, socket.assigns.discount)
+    {:noreply, Toast.push(socket, :ok, words, undo: {:rules, id, WhatChanged.of(saved)})}
   end
 
   def handle_info({:form_saved, :create, %CodesForm{count: count}}, socket),
-    do: told(socket, :ok, made(count))
+    do: {:noreply, told(socket, :ok, made(count))}
 
   def handle_info({:toast_undo, {_what, _id, _how} = undo}, socket) do
     case Moves.take_back(undo, socket.assigns.current_user) do
-      :ok -> told(socket, :info, gettext("It is as it was before."))
-      {:error, words} -> told(socket, :error, words)
+      :ok -> {:noreply, told(socket, :info, gettext("It is as it was before."))}
+      {:error, words} -> {:noreply, told(socket, :error, words)}
     end
   end
 
   def handle_info(_message, socket), do: {:noreply, socket}
 
-  defp old_code(%{code: same}, %{code: same}), do: %{}
-  defp old_code(%{code: code}, _now), do: %{new_code: code}
+  defp about_this?("discounts", id, %{id: id}), do: true
+  defp about_this?("segments", id, %{discount: %{segment_id: id}}), do: true
+  defp about_this?(_area, _another, _assigns), do: false
 
   defp saved(%{state: same}, %{state: same}),
     do: gettext("Saved. The next cart gets the new rules.")

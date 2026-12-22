@@ -82,6 +82,41 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
   defp state(store, %{id: id}),
     do: MishkaCommerce.get_discount!(id, [load: [:state]] ++ by(store)).state
 
+  defp now(store, %{id: id}), do: MishkaCommerce.get_discount!(id, by(store))
+
+  defp hears(view, %{id: id, site_id: site_id}) do
+    send(view.pid, {:commerce, "discounts", :changed, %{id: id, site_id: site_id}})
+    at_rest(view)
+  end
+
+  # How many queries of the page read `table` while `fun` runs.
+  defp reads(%{pid: page}, table, fun) do
+    test = self()
+    ref = make_ref()
+    event = MishkaCommerce.Repo.config()[:telemetry_prefix] ++ [:query]
+
+    :telemetry.attach(
+      ref,
+      event,
+      fn _event, _took, %{query: query}, _config ->
+        if self() == page and query =~ table, do: send(test, ref)
+      end,
+      nil
+    )
+
+    fun.()
+    :telemetry.detach(ref)
+    heard(ref, 0)
+  end
+
+  defp heard(ref, times) do
+    receive do
+      ^ref -> heard(ref, times + 1)
+    after
+      0 -> times
+    end
+  end
+
   setup %{site: site} = context do
     Map.merge(context, %{seller: admin_conn(site, @seller)})
   end
@@ -339,6 +374,86 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
       assert words(view, "commerce-discount-facts") =~ "25%"
       undo(view)
       assert words(view, "commerce-discount-facts") =~ "10%"
+    end
+
+    test "is deleted, and so are its codes, only by the answer to the question", %{
+      seller: seller,
+      store: store
+    } do
+      spring = discount(store, "Spring")
+      MishkaCommerce.make_discount_codes!(spring, 2, %{prefix: "MAKERS"}, by(store))
+      MishkaCommerce.pause_discount!(spring, by(store))
+      view = open(seller, "#{@path}/#{spring.id}")
+
+      render_hook(view, "remove", %{})
+      render_hook(view, "drop_codes", %{})
+
+      assert [%{removed_at: nil}] = MishkaCommerce.list_discounts!(by(store))
+      assert [_one, _other] = MishkaCommerce.discount_codes!(spring.id, by(store))
+    end
+
+    test "reads its uses again for news of itself, and not for another's", %{
+      seller: seller,
+      store: store
+    } do
+      spring = discount(store, "Spring")
+      autumn = discount(store, "Autumn")
+      view = open(seller, "#{@path}/#{spring.id}")
+
+      assert reads(view, "mishka_commerce_discount_uses", fn -> hears(view, autumn) end) == 0
+      assert reads(view, "mishka_commerce_products", fn -> hears(view, spring) end) == 0
+      assert reads(view, "mishka_commerce_discount_uses", fn -> hears(view, spring) end) > 0
+    end
+
+    test "tries its carts again when another automatic discount changes", %{
+      seller: seller,
+      store: store
+    } do
+      spring = discount(store, "Spring", %{together: :any})
+      view = open(seller, "#{@path}/#{spring.id}")
+      alone = words(view, "commerce-discount-total")
+
+      discount(store, "Auto", %{automatic: true, code: nil, percent: 50, together: :any})
+      at_rest(view)
+      refute words(view, "commerce-discount-total") == alone
+    end
+
+    test "is not put back over what somebody changed since", %{seller: seller, store: store} do
+      spring = discount(store, "Spring")
+
+      saves = fn facts ->
+        MishkaCommerce.update_discount!(now(store, spring), facts, by(store))
+      end
+
+      edited = fn percent ->
+        view = open(seller, "#{@path}/#{spring.id}")
+        press(view, "commerce-discount-edit-open")
+        fill(view, "commerce-discount-edit", %{"percent" => percent})
+        view
+      end
+
+      view = edited.("25")
+      saves.(%{cart_from_minor: 5_000})
+      undo(view)
+      assert %{percent: 10, cart_from_minor: 5_000} = now(store, spring)
+
+      view = edited.("30")
+      saves.(%{percent: 35})
+      assert undo(view) =~ "Somebody changed it since"
+      assert %{percent: 35, cart_from_minor: 5_000} = now(store, spring)
+    end
+
+    test "that somebody paused since its start is not put back to wait", %{
+      seller: seller,
+      store: store
+    } do
+      later = Date.add(Offers.Days.today(store.site.id), 9)
+      autumn = discount(store, "Autumn", %{start: :later, starts_on: later})
+      view = open(seller, "#{@path}/#{autumn.id}")
+      press(view, "commerce-discount-start")
+      MishkaCommerce.pause_discount!(now(store, autumn), by(store))
+      assert undo(view) =~ "Somebody changed it since"
+      assert %{status: :paused} = now(store, autumn)
     end
 
     test "is duplicated as a draft", %{seller: seller, store: store} do

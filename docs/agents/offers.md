@@ -43,6 +43,8 @@ Locks, in this order: the order's own rows, **customer, discounts by id, code**,
 6. No count that strangers fill refuses a buyer. The count of the whole store only tells the sellers.
 7. A state is the calculation `state`, for a row, a filter and a number. No job turns it.
 8. A segment is its conditions. `SegmentMember` is for the table and the events, and decides nothing.
+9. An Undo puts back what its own save changed (`Changes.WhatChanged`), and is refused once somebody changed the same since.
+10. What a question asks runs as a function handed to `Ask.ask/4`. An event name of the page is open to whoever can send one.
 
 ## Traps
 
