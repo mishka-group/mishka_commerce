@@ -19,12 +19,13 @@ defmodule MishkaCommerceWeb.Parts.Stock.List do
   alias MishkaCommerce.{Settings, Stock}
   alias MishkaCommerce.Stock.Preparations.ShelfList
   alias MishkaCommerceWeb.Components
+  alias MishkaCommerceWeb.FieldTypes.Whole
   alias MishkaCommerceWeb.Parts.Stock.Words
   alias MishkaCommerceWeb.Shared.Refusal
   alias Phoenix.LiveView.JS
 
   @stock ["admin:dashboard:commerce:stock"]
-  @most 99_999
+  @counted %{min: 0, max: 99_999}
 
   @doc "Whether `user` changes the stock, or only looks at it."
   @spec keeper?(map() | nil) :: boolean()
@@ -229,8 +230,14 @@ defmodule MishkaCommerceWeb.Parts.Stock.List do
   @spec count_cell(map(), map()) :: map() | nil
   def count_cell(%{is_set: true}, _state), do: nil
 
-  def count_cell(%{to_sell: units, held: held}, _state),
-    do: %{type: :number, value: to_string(units), min: 0, step: 1, note: count_note(held)}
+  def count_cell(%{to_sell: units} = shelf, _state),
+    do: %{
+      type: :number,
+      value: to_string(units),
+      min: 0,
+      step: 1,
+      note: shelf |> Words.set_aside() |> count_note()
+    }
 
   defp count_note(0), do: nil
 
@@ -248,11 +255,12 @@ defmodule MishkaCommerceWeb.Parts.Stock.List do
   @doc "Whether a counted number is a whole one from 0 to 99,999, with the words of why not."
   @spec check_count(map(), map()) :: %{String.t() => String.t()}
   def check_count(%{changes: %{"to_sell" => typed}}, _state),
-    do: if(whole(typed), do: %{}, else: %{"to_sell" => whole()})
+    do: if(whole(typed), do: %{}, else: %{"to_sell" => Whole.sentence(@counted)})
 
   @doc """
   Saves a count, all of a store or none of it. A number that is not a whole one from 0 to 99,999 stops the
-  whole count, and a variant that sold since its number was read stops its store's.
+  whole count, and a variant that sold since its number was read stops its store's: it is the first step of the
+  error's path.
   """
   @spec save_count([map()], map()) :: %{String.t() => %{String.t() => String.t()}}
   def save_count(edits, %{current_user: user}) do
@@ -260,7 +268,7 @@ defmodule MishkaCommerceWeb.Parts.Stock.List do
 
     case Enum.filter(counted, &is_nil(&1.units)) do
       [] -> counted |> Enum.group_by(& &1.site_id) |> Enum.map(&store(&1, user)) |> told()
-      wrong -> refused(counted, Enum.map(wrong, & &1.id), whole())
+      wrong -> refused(counted, Enum.map(wrong, & &1.id), Whole.sentence(@counted))
     end
   end
 
@@ -268,14 +276,11 @@ defmodule MishkaCommerceWeb.Parts.Stock.List do
     do: %{id: id, site_id: site_id, units: whole(typed), seen: whole(edit.seen["to_sell"])}
 
   defp whole(typed) do
-    case Integer.parse(String.trim(to_string(typed))) do
-      {units, ""} when units in 0..@most -> units
-      _another -> nil
+    case Whole.read(typed, @counted) do
+      {:ok, units} -> units
+      {:error, _sentence} -> nil
     end
   end
-
-  defp whole,
-    do: gettext("A whole number from 0 to {$most}", most: Localized.number(@most))
 
   defp store({site_id, rows}, user) do
     case Stock.count(rows, Reader.acting(user, site_id)) do
@@ -284,7 +289,6 @@ defmodule MishkaCommerceWeb.Parts.Stock.List do
     end
   end
 
-  # The variant an error is about is the first step of its path.
   defp about(%{errors: errors}) when is_list(errors),
     do: for(%{path: [id | _more]} <- errors, is_binary(id), do: id)
 

@@ -195,6 +195,39 @@ defmodule MishkaCommerce.Stock.RaceTest do
     world |> assert_stock(:mug, on_shelf: 16, held: 8) |> assert_adds_up()
   end
 
+  test "of two who count the same shelf at once one is saved, and the other counts again", %{
+    world: world
+  } do
+    world = stocked(world, :mug, 20)
+    %{id: id} = shelf(world, :mug)
+
+    answers =
+      [18, 17]
+      |> at_once(&Stock.count([%{id: id, units: &1, seen: 20}], system(world)))
+      |> answers()
+
+    assert won(answers) == 1
+    assert [error] = for({:error, error} <- answers, do: Exception.message(error))
+    assert error =~ "Count it again"
+    assert %{to_sell: left} = shelf(world, :mug)
+    assert left in [17, 18]
+    assert_adds_up(world)
+  end
+
+  test "of two who receive one batch at once its units come in once", %{world: world} do
+    lines = [%{variant_id: shelf(world, :mug).id, quantity: 8}]
+    facts = %{name: "Firing", arrives_in: 0, lines: lines}
+    {:ok, batch} = MishkaCommerce.expect_batch(facts, system(world))
+
+    answers =
+      1..2
+      |> at_once(fn _one -> MishkaCommerce.receive_batch(batch, system(world)) end)
+      |> answers()
+
+    assert won(answers) == 1
+    world |> assert_stock(:mug, on_shelf: 8, coming: 0) |> assert_adds_up()
+  end
+
   defp move(world, from, to),
     do: MishkaCommerce.move_stock(shelf(world, :mug), from, to, 1, system(world))
 

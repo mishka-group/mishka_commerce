@@ -56,4 +56,16 @@ defmodule MishkaCommerce.Helpers.TypedNumberTest do
         ],
         do: assert({typed, read(typed)} == {typed, {:error, reason}})
   end
+
+  test "the text of a box is what was typed, also beside its problem, and nothing for what no box sends" do
+    for {value, text} <- [
+          {"1,5", "1,5"},
+          {%{"typed" => "1,5", "problem" => "No"}, "1,5"},
+          {12, "12"},
+          {nil, ""},
+          {%{"typed" => %{}}, ""},
+          {["1"], ""}
+        ],
+        do: assert({value, TypedNumber.typed(value)} == {value, text})
+  end
 end
