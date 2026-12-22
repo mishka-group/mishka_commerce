@@ -236,8 +236,22 @@ so and it has no Undo.
 ## Buyers and offers
 
 **Customer**:
-A buyer of one store, tied to a CMS user (#49).
+A buyer of one store: a guest known by an email, or one with an account, tied to a CMS user (#49). The same
+person in two stores is two customers, and neither store learns of the other.
 _Avoid_: site user, client
+
+**Guest**:
+A customer with no account. An account takes their row once its email is proven, and never by typing it.
+_Avoid_: anonymous, visitor (a visitor has not ordered)
+
+**Consent**:
+The answer a customer gave to one kind of news (emails, text messages): yes or no, when, where, and the
+words they saw. Nothing is sent without a yes.
+_Avoid_: subscription, opt-in
+
+**Block**:
+The checkout takes no order from this customer's email or address. It is lifted by one press.
+_Avoid_: ban, disable
 
 **Segment**:
 A group of customers saved as conditions, not as names: who fits is in, who stops fitting is out (#50).
@@ -246,7 +260,8 @@ A group of customers saved as conditions, not as names: who fits is in, who stop
 An offer of a store: a **code** a buyer types, or an **automatic** one every cart that fits gets (#51).
 
 **Merge**:
-Two customer records made into one. It is final.
+Two customer records of one store made into one, with everything of both. It is final. The other record stays
+as a pointer to the one who stays.
 
 **Erase**:
 A buyer's name, email and addresses are removed and the orders stay for the books. It is final.

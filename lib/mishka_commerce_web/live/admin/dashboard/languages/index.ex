@@ -89,6 +89,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
       shown: ShopLanguages.shown(site_id),
       language: language(socket.assigns.language, languages),
       counted?: ShopTexts.any?(site_id),
+      written: first_counted(site_id, languages),
       rates: rates,
       taken: taken(rates, site_id),
       round?: Settings.get(@round, site_id),
@@ -269,7 +270,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
         testid: "commerce-languages-stat-languages"
       }
     ] ++
-      written(assigns.site_id, languages) ++
+      written(assigns.written, languages) ++
       [
         %{
           label: gettext("Charged in"),
@@ -291,28 +292,26 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
   end
 
   # The first thing that is counted, in the second language of the site.
-  defp written(_site_id, [_only]), do: []
+  defp first_counted(_site_id, [_only]), do: nil
 
-  defp written(site_id, [_main, second | _others]) do
+  defp first_counted(site_id, [_main, second | _others]) do
     counted = ShopTexts.counts(site_id, [second])
+    Enum.find(counted[second] || [], &(&1.all > 0))
+  end
 
-    case Enum.find(counted[second] || [], &(&1.all > 0)) do
-      %{label: label, done: done, all: all} ->
-        [
-          %{
-            label:
-              gettext("{$what} in {$language}", what: label, language: Languages.name(second)),
-            value: Localized.number(div(done * 100, all) / 100, format: :percent),
-            note: gettext("{$done} of {$all}", done: done, all: all),
-            icon: "check",
-            tone: if(done == all, do: :ok, else: :warn),
-            testid: "commerce-languages-stat-written"
-          }
-        ]
+  defp written(nil, _languages), do: []
 
-      nil ->
-        []
-    end
+  defp written(%{label: label, done: done, all: all}, [_main, second | _others]) do
+    [
+      %{
+        label: gettext("{$what} in {$language}", what: label, language: Languages.name(second)),
+        value: Localized.number(div(done * 100, all) / 100, format: :percent),
+        note: gettext("{$done} of {$all}", done: done, all: all),
+        icon: "check",
+        tone: if(done == all, do: :ok, else: :warn),
+        testid: "commerce-languages-stat-written"
+      }
+    ]
   end
 
   defp fixed_rows(languages, fixed) do

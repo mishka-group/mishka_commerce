@@ -355,12 +355,12 @@ defmodule MishkaCommerceWeb.Templates.Parts do
   attr(:table, :map, required: true)
 
   defp picked_bar(assigns) do
-    %{state: state} = assigns.table
+    count = Shared.bulk_selection_count(assigns.table.state)
 
     assigns =
       assign(assigns,
-        picked?: state.select_all? or MapSet.size(state.selected_ids) > 0,
-        count: Shared.bulk_selection_count(state),
+        picked?: is_nil(count) or count > 0,
+        count: count,
         bulk: Enum.map(assigns.table.bulk, &dark/1)
       )
 
