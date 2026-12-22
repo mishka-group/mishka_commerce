@@ -38,7 +38,7 @@ defmodule MishkaCommerce.Stock.Notifiers.Tell do
         action: %{name: action},
         data: request
       })
-      when action in [:system_tell, :system_write_to] do
+      when action in [:system_tell, :system_ask] do
     PluginRun.tell(
       to_write(action),
       %{request_id: request.id, variant_id: request.variant_id},
@@ -49,7 +49,7 @@ defmodule MishkaCommerce.Stock.Notifiers.Tell do
   def notify(_other), do: :ok
 
   defp to_write(:system_tell), do: Events.stock_back_for_buyer()
-  defp to_write(:system_write_to), do: Events.stock_confirm_buyer()
+  defp to_write(:system_ask), do: Events.stock_confirm_buyer()
 
   defp event(:ran_low), do: Events.stock_ran_low()
   defp event(:came_back), do: Events.stock_came_back()

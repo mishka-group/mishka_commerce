@@ -8,7 +8,9 @@ defmodule MishkaCommerce.Stock.ShelfTest do
   import MishkaCommerce.Test.Catalogue
   import MishkaCommerce.Test.Stock
 
-  alias MishkaCommerce.{Events, Stock}
+  @numbers [:on_shelf, :held, :to_sell, :state, :coming, :waiting, :lasts, :is_set]
+
+  alias MishkaCommerce.{Events, Stock, Test}
   alias MishkaCommerce.Stock.{Batch, Location, Shelf, StockMove}
 
   defp shop,
@@ -445,6 +447,22 @@ defmodule MishkaCommerce.Stock.ShelfTest do
                  []
       end
     end
+  end
+
+  test "the list costs as many queries for eight variants as for one" do
+    read =
+      &act(&1, "reads", fn w -> {:ok, MishkaCommerce.list_stock!(as(w) ++ [load: @numbers])} end)
+
+    cost = fn world ->
+      world |> person(:keeper, :packer) |> then(&Test.queries(fn -> read.(&1) end))
+    end
+
+    one = world() |> store(:kiln) |> live(:mug)
+    many = Enum.reduce([:a, :b, :c, :d, :e, :f, :g], one, &live(&2, &1))
+
+    assert {%{last: {:ok, [_only]}}, queries} = cost.(one)
+    assert {%{last: {:ok, eight}}, ^queries} = cost.(many)
+    assert length(eight) == 8
   end
 
   describe "what a variant costs" do

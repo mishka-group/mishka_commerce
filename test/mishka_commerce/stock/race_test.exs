@@ -19,7 +19,8 @@ defmodule MishkaCommerce.Stock.RaceTest do
 
   alias Ecto.Adapters.SQL.Sandbox
   alias MishkaCommerce.{Repo, Stock}
-  alias MishkaCommerce.Stock.{Hold, Short}
+  alias MishkaCommerce.Stock.{BackInStockRequest, Hold, Short}
+  alias MishkaCommerce.Store.{Mailbox, Mailboxes}
 
   @pool 20
 
@@ -210,5 +211,53 @@ defmodule MishkaCommerce.Stock.RaceTest do
       "\none alone #{div(alone, 1000)} ms; fifty at once: all in #{div(all, 1000)} ms, " <>
         "half within #{waits |> Enum.at(24) |> div(1000)} ms, the last #{waits |> List.last() |> div(1000)} ms"
     )
+  end
+
+  describe "back in stock requests for one address" do
+    setup %{world: world} do
+      names = [:pot, :jug, :cup, :lid, :dish]
+      world = Enum.reduce(names, world, &live(&2, &1, sold_out_way: :tell_me))
+      %{world: world, wanted: Enum.map(names, &variant(world, &1).id)}
+    end
+
+    defp asks(id, visitor, site_id) do
+      MishkaCommerce.tell_me_when_back(id, "ana@example.com", %{consent: true},
+        tenant: site_id,
+        context: %{commerce_visitor: visitor}
+      )
+    end
+
+    defp of_ana(site_id), do: Ash.read!(BackInStockRequest, tenant: site_id, authorize?: false)
+
+    test "asked at once by forty visitors make three emails and no more", ctx do
+      site_id = site_id(ctx.world)
+      asked = for visitor <- 1..8, id <- ctx.wanted, do: {id, visitor}
+
+      answers = asked |> at_once(fn {id, visitor} -> asks(id, visitor, site_id) end) |> answers()
+
+      assert Enum.uniq(answers) == [:ok]
+      assert length(of_ana(site_id)) == 3
+      assert [%{asks: 3}] = Ash.read!(Mailbox, tenant: site_id, authorize?: false)
+    end
+
+    test "never pass a stop that arrives between them", ctx do
+      site_id = site_id(ctx.world)
+      key = Mailboxes.key("ana@example.com", site_id)
+      jobs = [:stop | Enum.with_index(ctx.wanted)]
+
+      run = fn
+        :stop -> MishkaCommerce.stop_emails(key, tenant: site_id)
+        {id, visitor} -> asks(id, visitor, site_id)
+      end
+
+      jobs |> at_once(run) |> answers()
+
+      assert Mailboxes.quiet?("ana@example.com", site_id)
+      for %{id: id} <- of_ana(site_id), do: assert(Stock.letter(id, site_id) == :silent)
+
+      count = length(of_ana(site_id))
+      ctx.wanted |> Enum.with_index() |> at_once(run) |> answers()
+      assert length(of_ana(site_id)) == count
+    end
   end
 end

@@ -4,7 +4,7 @@
 
 defmodule MishkaCommerce.Stock.Helpers.Ask do
   @moduledoc """
-  What a visitor's three actions on `MishkaCommerce.Stock.BackInStockRequest` do.
+  What a visitor's two actions on `MishkaCommerce.Stock.BackInStockRequest` do.
 
   The page gives who asks in the action's context, from its own session and never from what was sent:
 
@@ -21,10 +21,12 @@ defmodule MishkaCommerce.Stock.Helpers.Ask do
   alias Ash.Error.Changes.InvalidArgument
   alias MishkaCmsCore.Runtime.States.RateLimitState
   alias MishkaCommerce.Stock.{BackInStockRequest, Shelf}
+  alias MishkaCommerce.Store.{Mailbox, Mailboxes}
+
+  @tables [Mailbox, BackInStockRequest]
 
   @hour :timer.hours(1)
   @asks 10
-  @emails_a_day 3
 
   @typep context :: Ash.Resource.Actions.Implementation.Context.t()
 
@@ -36,7 +38,13 @@ defmodule MishkaCommerce.Stock.Helpers.Ask do
   def ask(%{arguments: asked, tenant: site_id} = input, %{actor: actor}) do
     with :ok <- not_too_often(input.context[:commerce_visitor], site_id),
          :ok <- offered(asked.variant_id, site_id),
-         do: asked |> kept(site_id) |> next(owner?(actor, asked.email, site_id), site_id)
+         {:ok, :ok} <-
+           Ash.transact(@tables, fn ->
+             asked.email
+             |> Mailboxes.open(site_id)
+             |> next(asked, owner?(actor, asked.email, site_id), site_id)
+           end),
+         do: :ok
   end
 
   defp not_too_often(visitor, site_id) do
@@ -60,14 +68,6 @@ defmodule MishkaCommerce.Stock.Helpers.Ask do
     end
   end
 
-  defp kept(asked, site_id) do
-    given = Map.take(asked, [:variant_id, :email, :language])
-
-    BackInStockRequest
-    |> Ash.Changeset.for_create(:system_write, given, tenant: site_id, authorize?: false)
-    |> Ash.create!()
-  end
-
   # Signed in on this store, or on every store, with this very address confirmed.
   defp owner?(%{email: mine, confirmed_at: %DateTime{}, site_id: home}, email, site_id)
        when home in [nil, site_id],
@@ -75,67 +75,77 @@ defmodule MishkaCommerce.Stock.Helpers.Ask do
 
   defp owner?(_somebody, _email, _site_id), do: false
 
-  defp next(%{id: id}, true, site_id),
-    do: BackInStockRequest |> Ash.Query.filter(id == ^id) |> move(:system_confirm, site_id)
+  # The address is locked by now, so whoever asks beside us, and a stop, comes before all of this or after it.
+  defp next(box, asked, true, site_id) do
+    :ok = Mailboxes.allow(box)
 
-  defp next(%{id: id, email: email}, false, site_id) do
-    case silent?(email, site_id) do
-      true ->
-        :ok
-
-      false ->
-        BackInStockRequest |> Ash.Query.filter(id == ^id) |> move(:system_write_to, site_id)
-    end
-  end
-
-  # The owner's last word was a stop, or the address was written to enough for today.
-  defp silent?(email, site_id) do
-    rows =
-      BackInStockRequest
-      |> Ash.Query.filter(email == ^email)
-      |> Ash.Query.select([:state, :asked_at, :decided_at])
-      |> Ash.read!(tenant: site_id, authorize?: false)
-
-    day_ago = DateTime.add(DateTime.utc_now(), -1, :day)
-    recent = Enum.count(rows, &(&1.asked_at && DateTime.after?(&1.asked_at, day_ago)))
-    recent >= @emails_a_day or stopped?(Enum.filter(rows, & &1.decided_at))
-  end
-
-  defp stopped?([]), do: false
-  defp stopped?(decided), do: Enum.max_by(decided, & &1.decided_at, DateTime).state == :stopped
-
-  @doc "The owner of the key's address agrees to be told. A key nobody has answers the same."
-  @spec confirm(Ash.ActionInput.t(), context()) :: :ok
-  def confirm(%{arguments: %{key: key}, tenant: site_id}, _context),
-    do: BackInStockRequest |> Ash.Query.filter(key == ^key) |> move(:system_confirm, site_id)
-
-  @doc "Stops every request of the key's address in the store. A key nobody has answers the same."
-  @spec stop(Ash.ActionInput.t(), context()) :: :ok
-  def stop(%{arguments: %{key: key}, tenant: site_id}, _context) do
-    BackInStockRequest
-    |> Ash.Query.filter(key == ^key)
-    |> Ash.read_one!(tenant: site_id, authorize?: false)
-    |> case do
-      nil ->
-        :ok
-
-      %{email: email} ->
-        BackInStockRequest
-        |> Ash.Query.filter(email == ^email)
-        |> move(:system_stop, site_id)
-    end
-  end
-
-  defp move(query, action, site_id) do
-    Ash.bulk_update!(query, action, %{},
-      tenant: site_id,
-      authorize?: false,
-      strategy: :atomic,
-      return_records?: true,
-      notify?: true
-    )
+    if not match?(%{state: :waiting}, known(box, asked)),
+      do: keep(:system_wait, box, asked, site_id)
 
     :ok
+  end
+
+  defp next(%{stopped_at: %DateTime{}}, _asked, false, _site_id), do: :ok
+
+  defp next(box, asked, false, site_id) do
+    with true <- to_write?(known(box, asked)),
+         :ok <- Mailboxes.count(box) do
+      keep(:system_ask, box, asked, site_id)
+    else
+      _enough -> :ok
+    end
+  end
+
+  defp to_write?(nil), do: true
+  defp to_write?(%{state: :waiting}), do: false
+  defp to_write?(%{asked_at: at}), do: DateTime.diff(DateTime.utc_now(), at, :hour) >= 24
+
+  defp known(%{id: box_id, site_id: site_id}, %{variant_id: variant_id}) do
+    BackInStockRequest
+    |> Ash.Query.filter(mailbox_id == ^box_id and variant_id == ^variant_id)
+    |> Ash.read_one!(tenant: site_id, authorize?: false)
+  end
+
+  defp keep(action, box, asked, site_id) do
+    given = asked |> Map.take([:variant_id, :email, :language]) |> Map.put(:mailbox_id, box.id)
+
+    BackInStockRequest
+    |> Ash.Changeset.for_create(action, given, tenant: site_id, authorize?: false)
+    |> Ash.create!()
+
+    :ok
+  end
+
+  @doc "The owner of the key's address agrees to be told. A key nobody has, or a stopped address, answers the same."
+  @spec confirm(Ash.ActionInput.t(), context()) :: :ok | {:error, term()}
+  def confirm(%{arguments: %{key: key}, tenant: site_id}, _context) do
+    asked = Ash.Query.filter(BackInStockRequest, key == ^key)
+
+    with %{mailbox_id: box_id} <- Ash.read_one!(asked, tenant: site_id, authorize?: false),
+         {:ok, :ok} <- Ash.transact(@tables, fn -> agree(asked, box_id, site_id) end) do
+      :ok
+    else
+      nil -> :ok
+      {:error, error} -> {:error, error}
+    end
+  end
+
+  defp agree(asked, box_id, site_id) do
+    case Mailboxes.lock(box_id, site_id) do
+      %{stopped_at: nil} ->
+        Ash.bulk_update!(asked, :system_confirm, %{},
+          tenant: site_id,
+          authorize?: false,
+          strategy: :atomic,
+          return_records?: true,
+          notify?: true
+        )
+
+        :ok
+
+      _stopped_or_gone ->
+        :ok
+    end
   end
 
   defp refuse(field, message),

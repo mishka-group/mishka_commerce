@@ -2,8 +2,8 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-defmodule MishkaCommerce.Stock.Changes.RequestKey do
-  @moduledoc "Gives a new request the random key that the links of its emails carry."
+defmodule MishkaCommerce.Resources.Changes.LinkKey do
+  @moduledoc "Gives a new row the random `key` that the links of an email carry. A row that is there keeps its own."
 
   use Ash.Resource.Change
 

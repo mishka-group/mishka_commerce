@@ -8,7 +8,6 @@ defmodule MishkaCommerce.Stock.BackInStockRequest do
   whether its owner said yes. It is for live products that say so (`sold_out_way: :tell_me`), while sold out.
 
       asked ──confirm──▶ waiting ──back in stock──▶ told ──confirm──▶ waiting
-        any ──stop──▶ stopped ──confirm──▶ waiting
 
   ## Anyone can type any address
 
@@ -17,15 +16,14 @@ defmodule MishkaCommerce.Stock.BackInStockRequest do
   `:public_confirm` with that key makes the row `waiting` and writes down when they agreed. A signed-in buyer
   who asks for their own confirmed address has proved it already and waits at once.
 
-  Asking again for an address that is known changes nothing of its row but when it was last written to:
-  the key is one for good, a row that waits stays as it is, and one that was told or stopped is moved by its
-  owner alone. After `:public_stop` no address of that owner in the store is written to, whoever types it, until
-  the owner confirms one.
+  Asking again for an address that is known changes nothing of its row but when it was last written to. A
+  stop is not kept here but with the address (`MishkaCommerce.Store.Mailbox`), as a request goes with its
+  variant: for an address that is stopped nothing is stored and nobody is written to.
 
   ## What a visitor learns and how often they may ask
 
   `:public_ask` answers the same for an address it knows, one it does not and one it no longer writes to, and
-  so do the other two for a key nobody has. A visitor asks 10 times an hour, by the `commerce_visitor` of the
+  so does the other for a key nobody has. A visitor asks 10 times an hour, by the `commerce_visitor` of the
   action's context (`MishkaCommerce.Stock.Helpers.Ask`); an address gets one such email a day for a variant and
   three a day in all.
 
@@ -33,9 +31,12 @@ defmodule MishkaCommerce.Stock.BackInStockRequest do
 
   When units can be sold again, the trigger `:tell_back_in_stock` turns the row from `waiting` to `told`,
   where it still waits, and after commit tells `commerce:stock:back_for_buyer` with the request's id and
-  never the address. The area of the emails listens to both notices and writes (lane 5.3), with the id as its
-  idempotency key. What was told is deleted 30 days later and what nobody confirmed after 7 (`:forget`). A
-  stopped address is kept, which is how it stays stopped.
+  never the address. The area of the emails listens to both notices (lane 5.3) and reads whom to write to as
+  the email leaves, with `MishkaCommerce.Stock.letter/2`, the one way to the address: it answers `:silent` when
+  the owner stopped meanwhile. The request's id is its idempotency key.
+
+  What was told is deleted 30 days later, what nobody confirmed after 7, and what a stop left at night
+  (`:forget`).
   """
 
   use Ash.Resource,
@@ -47,7 +48,7 @@ defmodule MishkaCommerce.Stock.BackInStockRequest do
     fragments: [MishkaCommerce.Resources.Fragments.StockPolicies]
 
   alias AshOban.Checks.AshObanInteraction
-  alias MishkaCommerce.Stock.Changes.RequestKey
+  alias MishkaCommerce.Resources.Changes.LinkKey
   alias MishkaCommerce.Stock.Helpers.Ask
 
   postgres do
@@ -58,6 +59,7 @@ defmodule MishkaCommerce.Stock.BackInStockRequest do
       reference :shelf, ignore?: true
       reference :site, on_delete: :delete
       reference :variant, on_delete: :delete, match_with: [site_id: :site_id], match_type: :full
+      reference :mailbox, on_delete: :delete, match_with: [site_id: :site_id], match_type: :full
     end
 
     custom_indexes do
@@ -72,7 +74,12 @@ defmodule MishkaCommerce.Stock.BackInStockRequest do
         action :system_tell
         read_action :system_waiting
         use_tenant_from_record? true
-        where expr(state == :waiting and shelf.live and shelf.to_sell > 0)
+
+        where expr(
+                state == :waiting and is_nil(mailbox.stopped_at) and shelf.live and
+                  shelf.to_sell > 0
+              )
+
         scheduler_cron "* * * * *"
         queue :commerce
         max_attempts 5
@@ -87,7 +94,8 @@ defmodule MishkaCommerce.Stock.BackInStockRequest do
 
         where expr(
                 (state == :told and told_at < ago(30, :day)) or
-                  (state == :asked and asked_at < ago(7, :day))
+                  (state == :asked and asked_at < ago(7, :day)) or
+                  not is_nil(mailbox.stopped_at)
               )
 
         scheduler_cron "40 3 * * *"
@@ -132,26 +140,26 @@ defmodule MishkaCommerce.Stock.BackInStockRequest do
       run &Ask.confirm/2
     end
 
-    action :public_stop do
-      description "Says no to every such email of the store, by the key of the link in one."
-      argument :key, :string, allow_nil?: false, sensitive?: true, constraints: [max_length: 80]
-      run &Ask.stop/2
-    end
-
-    create :system_write do
-      description "Keeps an address somebody typed. One that is there already is left as it is."
+    create :system_ask do
+      description "Keeps an address somebody typed, and asks for the email that confirms it."
       primary? true
-      accept [:variant_id, :email, :language]
+      accept [:variant_id, :mailbox_id, :email, :language]
       upsert? true
       upsert_identity :one_a_buyer
-      upsert_fields [:updated_at]
-      change RequestKey
+      upsert_fields [:asked_at]
+      change LinkKey
+      change set_attribute(:asked_at, &DateTime.utc_now/0)
     end
 
-    update :system_write_to do
-      description "Asks for the email that confirms the address."
-      change filter(expr(state != :waiting and (is_nil(asked_at) or asked_at < ago(1, :day))))
-      change atomic_update(:asked_at, expr(now()))
+    create :system_wait do
+      description "The owner of the address, signed in, waits."
+      accept [:variant_id, :mailbox_id, :email, :language]
+      upsert? true
+      upsert_identity :one_a_buyer
+      upsert_fields [:state, :consented_at]
+      change LinkKey
+      change set_attribute(:state, :waiting)
+      change set_attribute(:consented_at, &DateTime.utc_now/0)
     end
 
     update :system_confirm do
@@ -159,19 +167,12 @@ defmodule MishkaCommerce.Stock.BackInStockRequest do
       change filter(expr(state != :waiting))
       change set_attribute(:state, :waiting)
       change atomic_update(:consented_at, expr(now()))
-      change atomic_update(:decided_at, expr(now()))
-    end
-
-    update :system_stop do
-      description "The owner of the address wants no more of it."
-      change set_attribute(:state, :stopped)
-      change atomic_update(:decided_at, expr(now()))
     end
 
     update :system_tell do
       description "Says the variant is back, once."
       require_atomic? false
-      change filter(expr(state == :waiting))
+      change filter(expr(state == :waiting and is_nil(mailbox.stopped_at)))
       change set_attribute(:state, :told)
       change set_attribute(:told_at, &DateTime.utc_now/0)
     end
@@ -187,16 +188,15 @@ defmodule MishkaCommerce.Stock.BackInStockRequest do
       authorize_if always()
     end
 
-    policy action([:public_ask, :public_confirm, :public_stop]) do
+    policy action([:public_ask, :public_confirm]) do
       authorize_if always()
     end
 
     policy action([
              :system_waiting,
-             :system_write,
-             :system_write_to,
+             :system_ask,
+             :system_wait,
              :system_confirm,
-             :system_stop,
              :system_tell,
              :system_forget
            ]) do
@@ -225,29 +225,26 @@ defmodule MishkaCommerce.Stock.BackInStockRequest do
       allow_nil? false
       default :asked
       public? true
-      constraints one_of: [:asked, :waiting, :told, :stopped]
+      constraints one_of: [:asked, :waiting, :told]
     end
 
     attribute :key, :string do
       allow_nil? false
       sensitive? true
       writable? false
-      description "What the links of its emails carry. One for as long as the row is there."
+      description "What the link that confirms it carries. One for as long as the row is there."
     end
 
     attribute :asked_at, :utc_datetime_usec do
+      allow_nil? false
+      default &DateTime.utc_now/0
       public? true
-      description "When an email to confirm the address was last asked for."
+      description "When somebody last asked and the address was to be written to."
     end
 
     attribute :consented_at, :utc_datetime_usec do
       public? true
       description "When the owner of the address agreed. Nothing while nobody proved to be."
-    end
-
-    attribute :decided_at, :utc_datetime_usec do
-      public? true
-      description "When the owner last confirmed or stopped."
     end
 
     attribute :told_at, :utc_datetime_usec, public?: true
@@ -262,6 +259,8 @@ defmodule MishkaCommerce.Stock.BackInStockRequest do
       attribute_public? true
     end
 
+    belongs_to :mailbox, MishkaCommerce.Store.Mailbox, allow_nil?: false
+
     belongs_to :shelf, MishkaCommerce.Stock.Shelf do
       source_attribute :variant_id
       define_attribute? false
@@ -269,7 +268,7 @@ defmodule MishkaCommerce.Stock.BackInStockRequest do
   end
 
   identities do
-    identity :one_a_buyer, [:variant_id, :email]
+    identity :one_a_buyer, [:variant_id, :mailbox_id]
     identity :one_a_key, [:key]
   end
 end

@@ -61,7 +61,11 @@ grep -rn "# TODO" lib
   it takes two saves.
 - The plan's cap on products is asked for and always answers yes, until the plans lane gives
   `Limits` its numbers. It has no test until then.
-- "Low" and "Sold out", the list's stock filters, wait for the stock levels of lane 3.4. What they
-  compare with is here: `Variant.low_from`, `Product.count_stock` and `sold_out_way`.
-- `Catalogue.Holds` has no holder yet: lane 3.4 adds the units held, lane 5.2 the open orders. Until
-  then nothing but a set keeps a product from being deleted.
+
+## Stock
+
+- The Stock page (#34) comes in the next landing of lane 3.4: its table, forms, log and places.
+- The two emails of a back in stock request are notices nobody listens to until lane 5.3, and the pages of their links
+  (`/commerce/back-in-stock/confirm/:key`, `/commerce/emails/stop/:key`) come with the block of the shop (lane 4.2).
+  Until then an asked address waits for nothing and is deleted after 7 days.
+- `Catalogue.Holds` knows the units held; the open orders come with lane 5.2.

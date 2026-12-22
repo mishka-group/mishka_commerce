@@ -60,8 +60,21 @@ defmodule MishkaCommerce.Stock do
 
   alias MishkaCommerce.Settings
   alias MishkaCommerce.Stock.Changes.AskMove
-  alias MishkaCommerce.Stock.{Hold, HoldLine, Keep, Ledger, Levels, Places, Short, Signals}
+
+  alias MishkaCommerce.Stock.{
+    BackInStockRequest,
+    Hold,
+    HoldLine,
+    Keep,
+    Ledger,
+    Levels,
+    Places,
+    Short,
+    Signals
+  }
+
   alias MishkaCommerce.Stock.{Shelf, StockLevel, StockMove, Units}
+  alias MishkaCommerce.Store.{Mailbox, Mailboxes}
 
   @tables [Hold, HoldLine, StockLevel, StockMove]
   @held [:mishka_cms, :commerce_stock, :held]
@@ -529,6 +542,52 @@ defmodule MishkaCommerce.Stock do
       {0, _units} -> {:refuse, dgettext_noop("errors", "still has units on the shelf")}
       {_units, _shelf} -> {:refuse, dgettext_noop("errors", "is held by a buyer")}
     end
+  end
+
+  ## Buyers who wait
+
+  @doc """
+  Whom to write to about a back in stock request, read as the email leaves: the address, the language, the variant,
+  the `key` of the link that confirms it and the `stop_key` of the link that stops every such email. `:silent` when
+  it is gone or its owner stopped.
+  """
+  @spec letter(String.t(), String.t()) :: {:ok, map()} | :silent
+  def letter(request_id, site_id) do
+    BackInStockRequest
+    |> Ash.Query.filter(id == ^request_id and is_nil(mailbox.stopped_at))
+    |> Ash.Query.load(:mailbox)
+    |> Ash.read_one!(tenant: site_id, authorize?: false)
+    |> case do
+      nil ->
+        :silent
+
+      request ->
+        facts = Map.take(request, [:email, :language, :variant_id, :state, :key])
+        {:ok, Map.put(facts, :stop_key, request.mailbox.key)}
+    end
+  end
+
+  @doc """
+  Forgets what an address waits for, as its owner is erased from the store. That they stopped the emails is kept as
+  a hash, so nobody writes to them again.
+  """
+  @spec forget_buyer(String.Chars.t(), String.t()) :: :ok | {:error, term()}
+  def forget_buyer(email, site_id) do
+    with {:ok, :ok} <-
+           Ash.transact([Mailbox, BackInStockRequest], fn ->
+             %{id: box_id} = box = Mailboxes.open(email, site_id)
+
+             BackInStockRequest
+             |> Ash.Query.filter(mailbox_id == ^box_id)
+             |> Ash.bulk_destroy!(:system_forget, %{},
+               strategy: :atomic,
+               tenant: site_id,
+               authorize?: false
+             )
+
+             Mailboxes.forget(box)
+           end),
+         do: :ok
   end
 
   ## By hand, many at once

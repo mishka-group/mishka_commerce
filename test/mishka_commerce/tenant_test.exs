@@ -36,7 +36,7 @@ defmodule MishkaCommerce.TenantTest do
     StockMove
   }
 
-  alias MishkaCommerce.Store.{SavedView, ShownCurrency, StoreProfile}
+  alias MishkaCommerce.Store.{Mailbox, Mailboxes, SavedView, ShownCurrency, StoreProfile}
   alias MishkaCommerce.Test
   alias MishkaCommerce.Test.Factory
 
@@ -109,6 +109,8 @@ defmodule MishkaCommerce.TenantTest do
 
   def row(BatchLine, store), do: hd(row(Batch, store).lines)
 
+  def row(Mailbox, store), do: Mailboxes.open(Factory.unique("ana@example"), store.site.id)
+
   def row(BackInStockRequest, store) do
     %{id: id} = part(store, :variants)
     email = "#{Factory.unique("ana")}@example.com"
@@ -118,6 +120,7 @@ defmodule MishkaCommerce.TenantTest do
       %{
         variant_id: id,
         email: email,
+        mailbox_id: row(Mailbox, store).id,
         key: Factory.unique("key"),
         site_id: store.site.id
       },

@@ -181,7 +181,7 @@ defmodule MishkaCommerce.Stock.Shelf do
 
     has_many :requests, MishkaCommerce.Stock.BackInStockRequest do
       destination_attribute :variant_id
-      filter expr(state == :waiting)
+      filter expr(state == :waiting and is_nil(mailbox.stopped_at))
     end
 
     has_many :late_sales, MishkaCommerce.Stock.StockMove do

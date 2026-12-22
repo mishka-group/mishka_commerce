@@ -8,8 +8,10 @@ defmodule MishkaCommerce.Stock.BackInStockTest do
   import MishkaCommerce.Test.Catalogue
   import MishkaCommerce.Test.Stock
 
-  alias MishkaCommerce.Events
+  alias MishkaCommerce.{Events, Repo}
+  alias MishkaCommerce.Stock
   alias MishkaCommerce.Stock.BackInStockRequest
+  alias MishkaCommerce.Store.{Mailbox, Mailboxes}
 
   @back Events.stock_back_for_buyer()
   @confirm Events.stock_confirm_buyer()
@@ -43,23 +45,33 @@ defmodule MishkaCommerce.Stock.BackInStockTest do
   defp requests(world),
     do: Ash.read!(BackInStockRequest, tenant: site_id(world), authorize?: false)
 
+  defp boxes(world), do: Ash.read!(Mailbox, tenant: site_id(world), authorize?: false)
+
   defp confirms(world, product, email) do
     %{key: key} = request(world, product, email)
     act(world, "confirms", &MishkaCommerce.confirm_telling_me(key, as(&1)))
   end
 
-  defp stops(world, product, email) do
-    %{key: key} = request(world, product, email)
-    act(world, "stops", &MishkaCommerce.stop_telling_me(key, as(&1)))
+  # With the link of any email the address ever got.
+  defp stops(world, email) do
+    key = Mailboxes.key(email, site_id(world))
+    act(world, "stops", &MishkaCommerce.stop_emails(key, as(&1)))
+  end
+
+  defp allows(world, email) do
+    key = Mailboxes.key(email, site_id(world))
+    act(world, "allows", &MishkaCommerce.allow_emails(key, as(&1)))
   end
 
   defp clock(world), do: act(world, "the clock", &run_jobs/1)
   defp told(world, event), do: for(%{kind: :told, event: ^event} = told <- world.news, do: told)
 
   defp long_ago(world) do
-    for request <- requests(world), request.asked_at do
-      Ash.Seed.update!(request, %{asked_at: DateTime.add(request.asked_at, -2, :day)})
-    end
+    for request <- requests(world),
+        do: Ash.Seed.update!(request, %{asked_at: DateTime.add(request.asked_at, -2, :day)})
+
+    for %{asks_since: %DateTime{} = at} = box <- boxes(world),
+        do: Ash.Seed.update!(box, %{asks_since: DateTime.add(at, -2, :day)})
 
     world
   end
@@ -138,7 +150,7 @@ defmodule MishkaCommerce.Stock.BackInStockTest do
         |> refute_told(@confirm)
 
       after_it = request(world, :pot, "ana@example.com")
-      fields = [:key, :state, :consented_at, :decided_at, :language]
+      fields = [:key, :state, :consented_at, :language]
       assert Map.take(after_it, fields) == Map.take(before, fields)
 
       world = world |> stocked(:pot, 1) |> clock() |> assert_told(@back)
@@ -156,7 +168,7 @@ defmodule MishkaCommerce.Stock.BackInStockTest do
         shop()
         |> asks(:pot, "ana@example.com")
         |> confirms(:pot, "ana@example.com")
-        |> stops(:pot, "ana@example.com")
+        |> stops("ana@example.com")
         |> long_ago()
         |> asks(:pot, "ana@example.com", visitor: "stranger")
         |> assert_ok()
@@ -165,11 +177,11 @@ defmodule MishkaCommerce.Stock.BackInStockTest do
         |> assert_ok()
         |> refute_told(@confirm)
 
-      assert %{state: :stopped} = request(world, :pot, "ana@example.com")
+      assert_stock(world, :pot, waiting: 0)
       world |> stocked(:pot, 1) |> clock() |> refute_told(@back)
 
       world
-      |> confirms(:pot, "ana@example.com")
+      |> allows("ana@example.com")
       |> asks(:cup, "ana@example.com")
       |> assert_told(@confirm)
     end
@@ -180,13 +192,12 @@ defmodule MishkaCommerce.Stock.BackInStockTest do
           world |> asks(product, "ana@example.com", visitor: product) |> assert_ok()
         end)
 
-      sent = for request <- requests(world), request.asked_at, do: request.variant_id
-      assert length(sent) == 3
+      assert length(requests(world)) == 3
       world |> long_ago() |> asks(:bowl, "ana@example.com") |> assert_told(@confirm)
     end
 
     test "is answered the same for an address that is known, stopped and new" do
-      world = shop() |> asks(:pot, "ana@example.com") |> stops(:pot, "ana@example.com")
+      world = shop() |> asks(:pot, "ana@example.com") |> stops("ana@example.com")
 
       answers =
         for email <- ["ana@example.com", "new@example.com"] do
@@ -195,7 +206,7 @@ defmodule MishkaCommerce.Stock.BackInStockTest do
 
       assert answers == [:ok, :ok]
 
-      for call <- [&MishkaCommerce.confirm_telling_me/2, &MishkaCommerce.stop_telling_me/2],
+      for call <- [&MishkaCommerce.confirm_telling_me/2, &MishkaCommerce.stop_emails/2],
           do: assert(call.("nobody's key", as(world)) == :ok)
     end
 
@@ -224,19 +235,93 @@ defmodule MishkaCommerce.Stock.BackInStockTest do
     end
   end
 
-  test "what was told, and what nobody confirmed, is deleted in time; a stop is kept" do
+  describe "a stop" do
+    test "outlives the variant, the request and the person" do
+      world =
+        shop()
+        |> asks(:pot, "ana@example.com")
+        |> confirms(:pot, "ana@example.com")
+        |> stops("ana@example.com")
+
+      Repo.query!("DELETE FROM mishka_commerce_variants WHERE sku = $1", [
+        variant(world, :pot).sku
+      ])
+
+      assert requests(world) == []
+
+      :ok = Stock.forget_buyer("Ana@example.com", site_id(world))
+      world = world |> asks(:jug, " ANA@example.com ") |> asks(:jug, "ana@example.com")
+      refute_told(world, @confirm)
+      assert requests(world) == []
+      assert Mailboxes.quiet?("ana@example.com", site_id(world))
+    end
+
+    test "that comes after the notice keeps the email from leaving" do
+      world = shop() |> asks(:pot, "ana@example.com")
+      %{id: id, key: key} = request(world, :pot, "ana@example.com")
+      stop_key = Mailboxes.key("ana@example.com", site_id(world))
+
+      assert {:ok, %{key: ^key, stop_key: ^stop_key}} = Stock.letter(id, site_id(world))
+      world = stops(world, "ana@example.com")
+      assert Stock.letter(id, site_id(world)) == :silent
+      world |> confirms(:pot, "ana@example.com") |> assert_stock(:pot, waiting: 0)
+    end
+
+    test "is of one store" do
+      world = shop() |> stops("ana@example.com") |> store(:tea)
+      refute Mailboxes.quiet?("ana@example.com", site_id(world))
+    end
+  end
+
+  test "sold out again after it was told: the owner asks and confirms again" do
+    world =
+      shop()
+      |> asks(:pot, "ana@example.com")
+      |> confirms(:pot, "ana@example.com")
+      |> stocked(:pot, 1)
+      |> clock()
+      |> assert_told(@back)
+
+    hold(world, :cem, pot: 1)
+
+    world
+    |> long_ago()
+    |> asks(:pot, "ana@example.com")
+    |> assert_told(@confirm)
+    |> confirms(:pot, "ana@example.com")
+    |> stocked(:pot, 1)
+    |> clock()
+    |> assert_told(@back)
+  end
+
+  test "an erased buyer is forgotten" do
+    world = shop() |> asks(:pot, "ana@example.com") |> asks(:pot, "ben@example.com")
+    :ok = Stock.forget_buyer("ana@example.com", site_id(world))
+    assert [%{email: ben}] = requests(world)
+    assert to_string(ben) == "ben@example.com"
+    assert length(boxes(world)) == 1
+  end
+
+  test "what was told, what nobody confirmed and what was stopped is deleted in time" do
     world =
       shop()
       |> asks(:pot, "ana@example.com")
       |> asks(:pot, "ben@example.com")
       |> asks(:pot, "cem@example.com")
-      |> stops(:pot, "cem@example.com")
+      |> asks(:pot, "dan@example.com")
+      |> stops("cem@example.com")
 
     old = DateTime.add(DateTime.utc_now(), -31, :day)
     Ash.Seed.update!(request(world, :pot, "ana@example.com"), %{state: :told, told_at: old})
     Ash.Seed.update!(request(world, :pot, "ben@example.com"), %{asked_at: old})
 
+    no_age = "UPDATE mishka_commerce_back_in_stock_requests SET asked_at = NULL"
+
+    assert {:error, %{postgres: %{code: :not_null_violation}}} =
+             Repo.query(no_age, [], mode: :savepoint)
+
     AshOban.Test.schedule_and_run_triggers({BackInStockRequest, :forget})
-    assert [%{state: :stopped}] = requests(world)
+    assert [%{email: dan}] = requests(world)
+    assert to_string(dan) == "dan@example.com"
   end
 end

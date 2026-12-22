@@ -70,3 +70,7 @@ extension; their date is the day they were first seen.
 | 2026-12-22 | guarded_struct's `builder` makes atoms of the keys of a map field, so rates by currency code were lost | guarded_struct | decided (`Rates` is built with `struct!/2`; open upstream) |
 | 2026-12-22 | AshEvents refuses a `manual` create on a tracked resource | ash_events | decided (`SettingChange` has the simple data layer and writes its event alone) |
 | 2026-12-22 | A table's column `render/1` is given the value, and the record only with `static true` and `requires` | gervaz column DSL | skill rule (docs of `Store.ShopLanguage`; seen at the first drawing) |
+| 2026-12-22 | Two buyers at the last units of two places waited for each other (deadlock), and the test counted it as a refusal | `stock/keep.ex` | check:`test/mishka_commerce/stock/race_test.exs` (any other error fails it); decided (ADR 0024) |
+| 2026-12-22 | `Ash.bulk_update` in a transaction with a nested action that fails rolled the outer one back and lost the error's path | ash `Ash.transact/3` | decided (`rollback_on_error?: false` in `Stock.count/2`) |
+| 2026-12-22 | A nullable foreign key with `match_with` and `match_type: :full` refuses every row without one | ash_postgres | skill rule (`docs/agents/ash.md`: `:simple`) |
+| 2026-12-22 | `multitenancy :bypass` on a read keeps the tenant in its aggregates and calculations, which then raise | ash 3.42 | skill rule (`docs/agents/ash.md`: `:bypass_all`) |
