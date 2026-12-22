@@ -293,9 +293,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
       settled(view)
       render_submit(form, %{"rows" => rows})
       html = unmarked(settled(view))
-      assert html =~ "it is 9 now. Count it again."
-
+      assert html =~ "Somebody changed this to “9” meanwhile. Save again to keep yours."
       assert_stock(world, :mug, on_shelf: 12, held: 3)
+
+      render_submit(form, %{"rows" => rows})
+      settled(view)
+      assert_stock(world, :mug, to_sell: 11, held: 3)
     end
   end
 

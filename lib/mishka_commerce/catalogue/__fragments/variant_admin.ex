@@ -275,6 +275,7 @@ defmodule MishkaCommerce.Catalogue.Fragments.VariantAdmin do
                          filters_place: {VariantRow, :filters_place},
                          edit_template: :commerce_edit_grid,
                          close: {VariantRow, :close},
+                         check: {VariantCells, :check},
                          save: {VariantCells, :save}
       end
     end

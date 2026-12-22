@@ -37,6 +37,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Products.Index do
   alias MishkaCommerceWeb.Parts.Catalogue.{Moves, ProductTiles, VariantCells}
   alias MishkaCommerceWeb.Shared.{FormWindow, IoForm, LiveSwitch, Pages, SavedViews, StoreName}
   alias MishkaCommerceWeb.Templates.EditGrid
+  alias MishkaCommerceWeb.Templates.EditGrid.Leaving
   alias MishkaGervaz.Table.Templates.Shared
   alias MishkaGervaz.Table.Web.Live, as: Table
   alias MishkaGervaz.Table.Web.UrlSync
@@ -59,6 +60,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Products.Index do
         download: nil
       )
       |> Ask.attach()
+      |> Leaving.attach()
       |> Windows.attach()
       |> FormWindow.attach()
       |> SavedViews.attach(page: "products", all: gettext("Every product"), ready: ready())

@@ -284,13 +284,158 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
       assert %{status: :hidden} = now(world, :mug)
     end
 
-    test "a wrong price stays with why, and nothing is saved", %{site: site, world: world} do
+    @grid "[data-testid=commerce-variants-grid]"
+    @bar "commerce-variants-grid-count"
+
+    defp types(view, world, name, cells) do
+      view
+      |> element(@grid)
+      |> render_change(%{"rows" => %{variant(world, name).id => cells}})
+    end
+
+    defp saves(view) do
+      view |> element(@grid) |> render_submit(%{})
+      ready(view)
+    end
+
+    defp narrow(view, values) do
+      view |> element("form[phx-change=filter]") |> render_change(values)
+      ready(view)
+    end
+
+    defp reprices(world, name, minor) do
+      MishkaCommerce.reprice_variant!(variant(world, name), %{price_minor: minor},
+        tenant: site_id(world),
+        authorize?: false
+      )
+    end
+
+    test "a wrong price says why before Save, stops it, and is named", %{site: site, world: world} do
       world = selling(world, :mug, price: 2800)
       view = grid(site, @keeper)
-      typed(view, world, :mug, %{"price" => "free"})
 
-      assert words(view, "commerce-variants-cell-price-error") =~ "needs a price above 0"
+      for {typed, why} <- [
+            {"abc", "needs a number"},
+            {"0", "needs a price above 0"},
+            {"-4", "needs a price above 0"},
+            {"4.005", "more than 2 decimals"}
+          ] do
+        types(view, world, :mug, %{"price" => typed})
+        assert words(view, "commerce-variants-cell-price-error") =~ why
+      end
+
+      assert words(view, @bar) =~ "1 to fix"
+      refute has_element?(view, "[data-testid=commerce-variants-grid-look]")
+
+      types(view, world, :mug, %{"price" => "abc", "status" => "hidden"})
+      saves(view)
+      said = view |> words("commerce-variants-grid-look") |> unmarked()
+      assert said =~ "1 cell needs a look."
+      assert said =~ "Price: needs a number"
+      assert said =~ "Nothing is saved yet."
       assert %{price_minor: 2800} = variant(world, :mug)
+      assert %{status: :live} = now(world, :mug)
+
+      types(view, world, :mug, %{"price" => "29"})
+      saves(view)
+      assert %{price_minor: 2900} = variant(world, :mug)
+      assert %{status: :hidden} = now(world, :mug)
+    end
+
+    test "a change stays and is saved when a filter takes its row out of sight", %{
+      site: site,
+      world: world
+    } do
+      world = world |> selling(:mug, price: 2800) |> selling(:bowl, price: 1000)
+      view = grid(site, @keeper)
+      types(view, world, :mug, %{"price" => "31"})
+
+      narrow(view, %{"q" => name(world, :bowl)})
+      types(view, world, :bowl, %{"price" => "12"})
+      assert view |> words(@bar) |> unmarked() =~ "2 cells changed · 1 out of sight"
+
+      narrow(view, %{"q" => "nothing is called this"})
+      assert view |> words(@bar) |> unmarked() =~ "2 out of sight"
+      saves(view)
+      assert %{price_minor: 3100} = variant(world, :mug)
+      assert %{price_minor: 1200} = variant(world, :bowl)
+      assert words(view, @bar) =~ "Nothing changed yet"
+    end
+
+    test "a price somebody saved meanwhile is told, and written over only by a second save", %{
+      site: site,
+      world: world
+    } do
+      world = world |> selling(:mug, price: 2000) |> selling(:bowl, price: 1000)
+      view = grid(site, @keeper)
+      types(view, world, :mug, %{"price" => "14"})
+      types(view, world, :bowl, %{"price" => "11"})
+      reprices(world, :mug, 1300)
+
+      saves(view)
+      error = view |> words("commerce-variants-cell-price-error") |> unmarked()
+      assert error =~ "Somebody changed this to “13.00” meanwhile. Save again to keep yours."
+      assert %{price_minor: 1300} = variant(world, :mug)
+      assert %{price_minor: 1000} = variant(world, :bowl)
+
+      saves(view)
+      assert %{price_minor: 1400} = variant(world, :mug)
+      assert %{price_minor: 1100} = variant(world, :bowl)
+    end
+
+    test "an old price left in the box is not taken for a change", %{site: site, world: world} do
+      world = selling(world, :mug, price: 2000)
+      view = grid(site, @keeper)
+      reprices(world, :mug, 1300)
+      send(view.pid, {:commerce, "products", "changed", %{id: nil, site_id: site.id}})
+      ready(view)
+      assert has_element?(view, "[data-testid=commerce-variants-cell-price] input[value='13.00']")
+
+      view
+      |> element(@grid)
+      |> render_submit(%{"rows" => %{variant(world, :mug).id => %{"price" => "20.00"}}})
+
+      ready(view)
+      assert %{price_minor: 1300} = variant(world, :mug)
+    end
+
+    test "leaving with changes is asked first", %{site: site, world: world} do
+      world = selling(world, :mug, price: 2000)
+      view = grid(site, @keeper)
+      refute has_element?(view, "[phx-hook=PbLeaveGuard][data-armed=true]")
+      types(view, world, :mug, %{"price" => "14"})
+      assert has_element?(view, "[phx-hook=PbLeaveGuard][data-armed=true]")
+
+      view |> element("[data-testid=commerce-variants-grid-cancel]") |> render_click()
+      assert has_element?(view, "[role=alertdialog]", "Leave the grid?")
+      view |> element("[role=alertdialog] button", "Keep editing") |> render_click()
+      refute has_element?(view, "[role=alertdialog]")
+      assert words(view, @bar) =~ "1 cell changed"
+
+      render_hook(view, "leaving", %{"to" => "//another.site"})
+      refute has_element?(view, "[role=alertdialog]")
+      render_hook(view, "leaving", %{"to" => "/admin/dashboard/commerce/stock"})
+      assert has_element?(view, "[role=alertdialog]", "Leave the grid?")
+      view |> element("[role=alertdialog] button", "Keep editing") |> render_click()
+
+      view |> element("[data-testid=commerce-variants-grid-cancel]") |> render_click()
+      view |> element("[role=alertdialog]") |> render_submit()
+      ready(view)
+      assert has_element?(view, "[data-testid=commerce-products-stats]")
+      assert %{price_minor: 2000} = variant(world, :mug)
+    end
+
+    test "the shelf is not counted under what buyers hold", %{site: site, world: world} do
+      world = world |> selling(:mug) |> stocked(:mug, 5)
+      {:ok, _hold} = MishkaCommerce.Test.Stock.hold(world, :ana, mug: 3)
+      view = grid(site, @stock)
+      types(view, world, :mug, %{"shelf" => "2"})
+      error = view |> words("commerce-variants-cell-shelf-error") |> unmarked()
+      assert error =~ "cannot go under 3, held for buyers"
+      types(view, world, :mug, %{"shelf" => "2.5"})
+
+      assert view |> words("commerce-variants-cell-shelf-error") |> unmarked() =~
+               "a whole number from 0 to 99,999"
     end
 
     test "who keeps the stock counts the shelf in it", %{site: site, world: world} do

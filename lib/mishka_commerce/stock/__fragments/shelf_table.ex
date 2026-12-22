@@ -274,6 +274,7 @@ defmodule MishkaCommerce.Stock.Fragments.ShelfTable do
                          edit_button: false,
                          grid_title: &List.count_title/0,
                          save_label: &List.count_save/0,
+                         check: {List, :check_count},
                          save: {List, :save_count},
                          more: &List.more/0,
                          empty_text: &List.empty_text/0

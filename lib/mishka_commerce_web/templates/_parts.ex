@@ -152,6 +152,12 @@ defmodule MishkaCommerceWeb.Templates.Parts do
   attr(:table, :map, required: true, doc: "the assigns `prepare/1` made")
   attr(:surface, :boolean, default: true)
   attr(:filters, :boolean, default: true)
+
+  attr(:keep, :boolean,
+    default: false,
+    doc: "the inner block stays when no row is shown, and hides its rows itself (`shown/1`)"
+  )
+
   attr(:class, :any, default: nil)
   slot(:inner_block, required: true)
   slot(:lead, doc: "between the page's own rows and the filters")
@@ -186,6 +192,7 @@ defmodule MishkaCommerceWeb.Templates.Parts do
       {render_slot(@lead)}
       <.filters :if={@filters} table={@table} given={@given} />
       <.picked_bar table={@table} />
+      <div :if={@keep}>{render_slot(@inner_block)}</div>
       <Components.list_state
         :if={@shown == :loading}
         state={:loading}
@@ -223,7 +230,7 @@ defmodule MishkaCommerceWeb.Templates.Parts do
           {words(get_in(empty(@table), [:action, :label]))}
         </Components.action_button>
       </Components.list_state>
-      <div class={[@shown != :rows && "hidden"]}>{render_slot(@inner_block)}</div>
+      <div :if={!@keep} class={[@shown != :rows && "hidden"]}>{render_slot(@inner_block)}</div>
       <.foot :if={@shown == :rows} table={@table} surface={@surface} />
       {Shared.render_overlays(@table)}
     </div>
@@ -235,10 +242,12 @@ defmodule MishkaCommerceWeb.Templates.Parts do
 
   defp above(_table), do: nil
 
-  defp shown(%{loading?: true}), do: :loading
-  defp shown(%{failed_first?: true}), do: :error
-  defp shown(%{empty?: true}), do: :empty
-  defp shown(_table), do: :rows
+  @doc "What stands where the rows are: the rows, or why there are none."
+  @spec shown(map()) :: :loading | :error | :empty | :rows
+  def shown(%{loading?: true}), do: :loading
+  def shown(%{failed_first?: true}), do: :error
+  def shown(%{empty?: true}), do: :empty
+  def shown(_table), do: :rows
 
   defp empty(%{static: %{config: config}}), do: Map.get(config, :empty_state) || %{}
 
@@ -573,12 +582,13 @@ defmodule MishkaCommerceWeb.Templates.Parts do
 
   @doc "The frame that scrolls the columns sideways, and gives them up under 980px."
   attr(:table, :map, required: true)
+  attr(:class, :any, default: nil)
   slot(:inner_block, required: true)
 
   @spec sheet(map()) :: Phoenix.LiveView.Rendered.t()
   def sheet(assigns) do
     ~H"""
-    <div class="overflow-x-auto max-[980px]:overflow-visible">
+    <div class={["overflow-x-auto max-[980px]:overflow-visible", @class]}>
       <div
         role="table"
         aria-label={words(@table.options[:label]) || gettext("The list")}

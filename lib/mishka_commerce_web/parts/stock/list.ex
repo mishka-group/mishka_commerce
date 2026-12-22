@@ -245,6 +245,11 @@ defmodule MishkaCommerceWeb.Parts.Stock.List do
   @spec count_save() :: String.t()
   def count_save, do: gettext("Save the count")
 
+  @doc "Whether a counted number is a whole one from 0 to 99,999, with the words of why not."
+  @spec check_count(map(), map()) :: %{String.t() => String.t()}
+  def check_count(%{changes: %{"to_sell" => typed}}, _state),
+    do: if(whole(typed), do: %{}, else: %{"to_sell" => whole()})
+
   @doc """
   Saves a count, all of a store or none of it. A number that is not a whole one from 0 to 99,999 stops the
   whole count, and a variant that sold since its number was read stops its store's.
