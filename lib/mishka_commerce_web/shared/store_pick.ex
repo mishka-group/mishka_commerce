@@ -23,19 +23,19 @@ defmodule MishkaCommerceWeb.Shared.StorePick do
   alias MishkaCommerceWeb.UIAdapter
   alias MishkaGervaz.Toast
 
-  attr(:id, :string, required: true, doc: "also its `data-testid`; the form in it is `<id>-form`")
-  attr(:current_user, :any, required: true)
-
   @doc "The name of the store a person looks at, and nothing on All stores."
   @spec name(String.t() | nil) :: String.t() | nil
   def name(nil), do: nil
 
-  def name(site_id) when is_binary(site_id) do
+  def name(site_id) do
     case SiteState.get(site_id) do
       {:ok, %{name: name}} -> name
       {:error, :not_found} -> gettext("this store")
     end
   end
+
+  attr(:id, :string, required: true, doc: "also its `data-testid`; the form in it is `<id>-form`")
+  attr(:current_user, :any, required: true)
 
   @doc "The card with the picker. A pick reaches the page as `{:store_picked, site_id}`."
   def card(assigns) do
