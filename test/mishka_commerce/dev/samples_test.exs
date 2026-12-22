@@ -81,14 +81,15 @@ defmodule MishkaCommerce.Dev.SamplesTest do
 
   test "a second run makes nothing twice, and leaves what an admin changed" do
     %{"site-b" => id} = sites()
-    first = seed(id)
+    seed(id)
     details = %{legal_name: "Renamed LLC", address: "Elsewhere"}
     MishkaCommerce.update_store_profile!(profile(id), details, authorize?: false)
     store = profile(id)
     {:ok, _kept} = MishkaCmsCore.Settings.put("site.languages", ["en"], site_id: id)
     people = people(id)
 
-    assert seed(id) == first
+    assert %{store: "dar"} = again = seed(id)
+    for {module, filled} <- again, module != :store, do: assert(%{made: 0} = filled)
     assert profile(id) == store
     assert Languages.site(id) == ["en"]
     assert Enum.sort(Enum.map(people(id), & &1.id)) == Enum.sort(Enum.map(people, & &1.id))

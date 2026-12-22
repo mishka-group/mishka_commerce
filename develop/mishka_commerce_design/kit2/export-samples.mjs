@@ -75,6 +75,7 @@ const topics = (s) => {
       return { key, order: numberOf(id), reason, state, asked_minutes_ago: ago, kind: i.cat, wants: { money: 'money', swap: 'replacement', credit: 'store_credit' }[i.wants], line: i.line, quantity: i.qty, photos: i.photos, note: i.note }; }),
     carts: D.CARTS[s.id].map(([who, value, ago, stage, reminded], i) => ({ buyer: who.includes('@') ? who : null, value_minor: minor(value), left_minutes_ago: ago, stage, reminded,
       device: D.CART_INFO[s.id][i][0].toLowerCase(), came_from: D.CART_INFO[s.id][i][1], code: none(D.CART_INFO[s.id][i][2]), lines: D.CART_LINES[s.id][i].map(([p, v, n]) => ({ sku: sku(p, v), quantity: n })) })),
+    currencies: D.SHOWCUR[s.id].map(([code, , rate]) => ({ code, rate: String(rate) })),
     flow: D.flow(s.id, {}).map((f) => ({ key: f.id, name: f.k, needs_plugin: none(f.plug), who: D.FLOW_WHO[f.id], target_hours: D.FLOW_HRS[f.id], buyer_sees: D.FLOW_SEEN[f.id] })),
     fields: D.CFIELDS[s.id].map(([key, record, name, id, kind, shows, plugin, translated, , choices]) => ({ key, record, name, field: id, kind, shows, needs_plugin: none(plugin), translated, choices })),
     rules: D.RULES[s.id].map(([key, name, when, conditions, actions, on]) => ({ key, name, when, conditions: conditions.map(([field, op, value]) => ({ field, op, value: field === 'Order total' ? minor(value) : none(value) })), actions, on })),
