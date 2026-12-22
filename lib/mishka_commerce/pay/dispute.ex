@@ -28,6 +28,7 @@ defmodule MishkaCommerce.Pay.Dispute do
 
   @kept [:provider, :provider_id, :tenant]
   @synced for {name, _type, _opts} <- Kinds.attributes(:dispute), name not in @kept, do: name
+  @open [:warning_needs_response, :warning_under_review, :needs_response, :under_review]
 
   postgres do
     table "mishka_commerce_disputes"
@@ -54,6 +55,12 @@ defmodule MishkaCommerce.Pay.Dispute do
       description "The store's disputes."
       primary? true
       pagination offset?: true, keyset?: true, required?: false, countable: true
+    end
+
+    read :open do
+      description "The disputes of real money that are not decided yet."
+
+      filter expr(key_set == :live and status in ^@open)
     end
 
     create :sync do

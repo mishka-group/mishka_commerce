@@ -15,6 +15,7 @@ defmodule MishkaCommerce.Buyers.Domain do
   resources do
     resource MishkaCommerce.Buyers.Customer do
       define :list_customers, action: :list
+      define :untaxed_customers, action: :untaxed
       define :get_customer, action: :read, get_by: [:id]
       define :master_get_customer, action: :master_get, get_by: [:id]
       define :customers_merged_with, action: :merged_with, args: [:id]

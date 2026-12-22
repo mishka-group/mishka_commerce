@@ -3,7 +3,8 @@
 ## The settle gate, for lanes 4.4 and 5.1
 
 1. `Pay.checkout(site_id, asked)` writes the attempt and answers `%{url:, checkout:}`. `snapshot:` is what is being
-   bought, frozen: **write the order from `checkout.snapshot`, never from the cart as it is by then.** Every change of the
+   bought, frozen, a `MishkaCommerce.Carts.Snapshot`: **write the order from `Snapshot.of(checkout)`, never from the cart
+   as it is by then.** Its amounts have to add up, and its total and tax be the ones asked for, or it is refused. Every change of the
    cart gets a new `cart_version`, and `Pay.cart_changed(site_id, cart_id, version)` after commit. A total of 0 needs no
    `way`, has `url: nil`, and `Pay.place_order(checkout)` places it at once.
 2. **Orders are written by one module, `MishkaCommerce.Pay.Placing`**, which the area names in `placing/0`. A job of
@@ -32,6 +33,9 @@
 **The order of the locks, for everybody: the cart, its attempts by id, the payments by id.** Lock your own rows of the cart
 and the order before `settle/3`, never after it. `settle/3` is the only function here that belongs in a transaction; what
 asks a provider raises in one.
+
+**The samples**: a payment of a sample order has `order_id: Pay.Samples.order_id(site_id, number)`, so give the order of that
+number this id.
 
 **For the lane that erases a buyer**: `checkout.snapshot` holds what the order will, an address too.
 
@@ -160,3 +164,18 @@ interfaces of the domain. Their names and answers stay as they are for lanes 4.4
 - a policy for each: the system's own (`forbid_if always()`), but for `accept`, `give_back` and `refund`, which have a person.
 
 `accept/2` and `give_back/2` already run the actions of the same names as the person who pressed, so no policy is missed.
+
+## The pages: Payments, One provider, Tax
+
+`/admin/dashboard/commerce/payments`, `/payments/:id` and `/tax`, with the right `payment`. A master on All stores picks a
+store first. What the boards show and the pages do not have yet, each with its lane:
+
+| On the board | Now |
+|---|---|
+| "Send a test event", a test payment | "Check the connection": it asks the provider about the keys and the address, and moves no money |
+| "Ready for the bank", "To the bank", Payouts | lane 7.1 |
+| The order of a payment | its number once 4.4 has orders |
+| "Lines to watch", tax collected, "For the tax office" | they need orders and the tax report |
+| Rates by place | no service gives them; "Try a cart" asks for one sum |
+| Rolling a secret key | done at the provider; "Paste new keys" replaces it here |
+| "Used by" | for a master, the stores that have a connection |

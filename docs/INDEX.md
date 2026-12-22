@@ -17,6 +17,7 @@ whether it is current.
 | [agents/ash.md](agents/ash.md) | the Ash ecosystem: what we use, what we do not yet, and why | current |
 | [agents/guarded-struct.md](agents/guarded-struct.md) | how every struct is declared: the feature for each shape, nested, in Ash | current |
 | [agents/payments.md](agents/payments.md) | the pay area: where things are, the calls the other lanes use, what must stay true, the traps | current |
+| [guides/payments-test-keys.md](guides/payments-test-keys.md) | for a seller: trying the shop with test keys, step by step | current |
 | [agents/insider.md](agents/insider.md) | watching a running dev node with `insider-lab` | current |
 | [../FRICTION.md](../FRICTION.md) | the guesses log and what catches each one now | current |
 | [../TODO.md](../TODO.md) | placeholders and known gaps | current |

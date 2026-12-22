@@ -140,6 +140,12 @@ defmodule MishkaCommerce.Buyers.Customer do
       validate {TenantContext, require_master: true}
     end
 
+    read :untaxed do
+      description "The store's customers whose orders have no tax."
+      filter expr(pays_no_tax and is_nil(merged_into_id))
+      pagination offset?: true, keyset?: true, required?: false, countable: true
+    end
+
     read :merged_with do
       description "The customers that were merged into this one."
       argument :id, :uuid, allow_nil?: false
@@ -517,6 +523,10 @@ defmodule MishkaCommerce.Buyers.Customer do
   end
 
   calculations do
+    calculate :pays_no_tax, :boolean, expr(no_tax) do
+      description "What the Tax page counts by."
+    end
+
     calculate :found_by, :boolean do
       description "Whether `text` is in the name, the email, a tag or the city of an address."
       argument :text, :string, allow_nil?: false, constraints: [max_length: 200]

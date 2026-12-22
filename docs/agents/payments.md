@@ -15,17 +15,25 @@ so: [ADR 0020](../adr/0020-a-payment-settles-only-its-own-stored-attempt.md). Ev
 | The job that brings money to its order | `pay/driving.ex`, trigger `:drive` of `pay/payment.ex` |
 | The job that asks the provider when no message came | `pay/tending.ex`, trigger `:tend` of `pay/checkout.ex` |
 | Paid, given back, owed | `pay/figures.ex` |
-| Money given back, and the cap | `pay/refunding.ex` |
+| Money given back, and the cap | `pay/refunding.ex`, its shape on the payment `pay/going_back.ex` |
+| What was bought, as an attempt keeps it | `carts/snapshot.ex` |
 | A store's keys and mode | `pay/connection.ex`, `pay/keys.ex`, `pay/hooks/credentials.ex` |
 | Which of the store's ways to pay, in which order | `pay/way.ex`, `pay/ways.ex`, the plugin kind `plugin/pay_way.ex` |
 | Tax | `pay/tax.ex`, `pay/tax_registration.ex`, the plugin kind `plugin/tax_service.ex` |
+| Whether a provider is ready, and what is missing, in words | `pay/setup.ex` |
+| The sums of the last 30 days | `pay/report.ex`, the action `:report` of `Payment` |
+| The rows of the pages that have no table of their own | `pay/provider_row.ex`, `pay/way_row.ex`, `pay/heard_row.ex` |
+| The pages | `live/admin/dashboard/{payments,payment_provider,tax}/`, their words in `parts/pay/` |
+| The sample stores | `pay/samples.ex` |
 | The provider's messages | `mishka_commerce_web/controllers/webhook_controller.ex`, `pay/hooks/` |
 | A provider that answers as we tell it, for tests | `lib/mishka_commerce/test/provider.ex`, `test/support/bank.ex` |
 
 ## The calls others use, and what they promise
 
 - `Pay.checkout/2` asks for the money of a cart. The same attempt asked twice opens one page. It keeps its own frozen
-  copy of what is bought (`snapshot`): write the order from that.
+  copy of what is bought: write the order from `MishkaCommerce.Carts.Snapshot.of(checkout)`. Make one with
+  `Snapshot.builder/1`, which refuses amounts that do not add up. Its total and its tax have to be the `total:` and the
+  `tax:` that are asked for, or the checkout is refused.
 - `Pay.checkout_order/3` asks for what an order still owes, never for more, one attempt at a time.
 - `Pay.cart_changed/3` and `Pay.order_changed/2` end what asks for something else by now. Call them after commit.
 - `Pay.settle/3` is the gate: an order counts as paid only by it, and says so once. It belongs in the transaction that
@@ -51,8 +59,19 @@ Every one that asks a provider raises inside a transaction. Every `{:error, sent
 `test/mishka_commerce/pay/life_test.exs` plays random runs against 1, 2, 5 and 6 (`LIFE_RUNS=200` for more), and
 `at_once_test.exs` runs the races on real connections. When you add an event or a state, add it to both and to the tables.
 
+## The pages
+
+- A page asks for its rows and sums by the domain (`pay_provider_rows`, `pay_way_rows`, `payment_report`,
+  `payments_that_need_you`, `tax_places`) as the person who looks. It counts nothing itself.
+- What moves money or changes the mode asks first (`Ask`), and reads the row again as that person when it is confirmed.
+- No text of a provider is shown: `Setup`, `Parts.Pay.Words` and `TaxTry` have the sentences.
+- Where a plugin joins: the lists `commerce:payments:providers`, `commerce:provider:methods` and `commerce:tax:services`,
+  the places `commerce:provider:side` and `commerce:tax:buyers`.
+
 ## Traps
 
+- `enforce: true` on a guarded `sub_field` is passed on to every field in it. Ask for the list in the `main_validator`.
+- A generic action has no rows, so a policy with a filter raises on one. The area's policies ask `Checks.OwnStore` there.
 - The listener of `mishka_pay:payment:changed` is stopped after 5 seconds and its answer is dropped. Do nothing in it but
   start the job.
 - A declined card does not end an attempt: the buyer's page is still open.

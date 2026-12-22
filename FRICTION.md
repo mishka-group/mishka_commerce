@@ -97,3 +97,8 @@ extension; their date is the day they were first seen.
 | 2026-12-22 | Escape in one window hides every other window of the page too, and each takes a step of the kept focus | core `Live.Admin.Windows` | open (core) |
 | 2026-12-22 | The gate of every branch went red by itself: an advisory for `plug` 1.20.6 was published that morning | `mix hex.audit` | check:hex.audit (`mix deps.update <package>` in a commit of its own) |
 | 2026-12-22 | Dialyzer called eight functions of a sibling unknown: the ready PLT copied into a worktree was built with an older mishka_pay | `_build/test/dialyxir_*.plt` | skill rule (docs/agents/payments.md: remove only the `.plt.hash` file, and the next run brings the PLT up to date; it takes long once) |
+| 2026-12-22 | `use MishkaCmsCore.ExtensionLiveView, log: false` still logs the events of the page: `__using__` drops its options | core `ExtensionLiveView` | check:`payments_test.exs` (a planted key is in no log line); open (core) |
+| 2026-12-22 | `enforce: true` on a `sub_field` made every field in it needed | guarded_struct | skill rule (docs/agents/payments.md) |
+| 2026-12-22 | A generic action under the area's policies raised "Cannot use filter checks with generic actions" | `resources/__fragments/policies.ex` | helper:`Checks.OwnStore` stands for the filter there |
+| 2026-12-22 | A guarded shape stored as a list changes the column's type, which no migration casts by itself | ash_postgres | decided (`going_back` stays a map with a list in it) |
+| 2026-12-22 | `sum/1` of a bigint is a Decimal, and `0 + Decimal` raises | ecto | decided (`type(sum(...), :integer)` in `Pay.Report`) |
