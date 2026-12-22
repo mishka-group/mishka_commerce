@@ -132,7 +132,11 @@ defmodule MishkaCommerceWeb.FormTemplates.SamplesTest do
       add = "[data-role=commerce-rule-rows] [data-role=commerce-add-row]"
       view |> element(add) |> render_click()
 
-      settings = %{"url" => "https://a.test", "api_key" => "k-1", "days" => "5"}
+      settings = %{
+        "url" => "https://a.test",
+        "password_fields" => %{"api_key" => "k-1"},
+        "days" => "5"
+      }
 
       condition = fn value ->
         %{
@@ -157,7 +161,7 @@ defmodule MishkaCommerceWeb.FormTemplates.SamplesTest do
 
       refute review =~ "k-1"
 
-      next.(%{})
+      next.(%{"form" => %{"settings" => settings}})
       assert render(view) =~ "%MishkaCommerce.Samples.Rule{"
     end
 

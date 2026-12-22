@@ -270,8 +270,22 @@ defmodule MishkaCommerceWeb.UIAdapter do
 
   defp digits_class, do: [field_class(), "h-[42px] px-[13px]", mono_font()]
 
-  @doc "A password field: the box of a secret (`MishkaCommerceWeb.UIAdapter.Pieces.secret_input/1`)."
-  def password_input(assigns), do: Pieces.secret_input(assigns)
+  @doc """
+  A password field: the box of a secret (`MishkaCommerceWeb.UIAdapter.Pieces.secret_input/1`), which writes no
+  value. Whether one is kept is read from the form's record, never taken from the caller.
+  """
+  def password_input(%{state: %{form: %{data: data}} = state, field: %{field: name}} = assigns) do
+    record = if is_struct(data), do: data, else: %{}
+
+    assigns
+    |> assign(
+      kept: Map.get(record, name) not in [nil, ""],
+      round: Pieces.round(state)
+    )
+    |> Pieces.secret_input()
+  end
+
+  def password_input(assigns), do: assigns |> assign(:kept, false) |> Pieces.secret_input()
 
   @doc "A select in the design's field, its choice in semibold."
   def select(%{search: true} = assigns), do: super(assigns)

@@ -5,7 +5,8 @@
 defmodule MishkaCommerceWeb.FieldTypes.StructFieldsTest do
   use ExUnit.Case, async: true
 
-  alias MishkaCommerce.Samples.Settings
+  alias MishkaCommerce.Helpers.Secret
+  alias MishkaCommerce.Samples.{Rule, Settings}
   alias MishkaCommerceWeb.FieldTypes.StructFields
 
   @good %{
@@ -55,7 +56,7 @@ defmodule MishkaCommerceWeb.FieldTypes.StructFieldsTest do
     assert url == "Fill this in."
     assert days =~ "or less"
     assert refused["days"] == "99"
-    assert refused["api_key"] == "k-123"
+    assert %Secret{} = refused["api_key"]
 
     assert %{"problems" => %{"days" => "Type a number in digits."}} =
              parse(%{@good | "days" => "many"})
@@ -70,12 +71,46 @@ defmodule MishkaCommerceWeb.FieldTypes.StructFieldsTest do
     assert %{"problems" => %{"url" => _, "api_key" => _}} = parse(blank)
   end
 
-  test "a kept secret left empty is not in the value, so the old one stays" do
-    kept = parse(%{@good | "api_key" => ""}, saved: [:api_key])
+  test "a kept secret left empty is not in the value, one typed is wrapped, one taken off is nil" do
+    kept = [kept: %{"api_key" => true, "signing_secret" => "1234"}]
+    empty = %{@good | "api_key" => ""}
 
-    refute is_map_key(kept, "api_key")
-    refute is_map_key(kept, "problems")
-    assert %{"api_key" => "new"} = parse(%{@good | "api_key" => "new"}, saved: [:api_key])
+    assert parse(empty, kept) |> Map.keys() |> Enum.sort() == ~w(days every loud tags url)
+    assert parse(empty)["problems"] == %{"api_key" => "Fill this in."}
+    assert %{"api_key" => %Secret{text: "new"}} = parse(%{@good | "api_key" => "new"}, kept)
+
+    removed = empty |> Map.put("forget", ["", "signing_secret", "url", %{}]) |> parse(kept)
+    assert %{"signing_secret" => nil} = removed
+    assert parse(removed, kept) == removed
+
+    assert %{"signing_secret" => %Secret{text: "new"}} =
+             parse(Map.merge(@good, %{"signing_secret" => "new", "forget" => ["signing_secret"]}))
+
+    assert %{"problems" => %{"api_key" => "Fill this in."}} =
+             parse(Map.put(empty, "forget", ["api_key"]), kept)
+  end
+
+  test "which secrets are kept is read from the record, and a hint is only what was given" do
+    record = %Rule{settings: %{"api_key" => "sealed"}}
+    options = &StructFields.options(&1, :settings, [struct: Settings] ++ &2)
+
+    assert options.(%{form: %{data: record}}, kept: %{"signing_secret" => true})[:kept] ==
+             %{"api_key" => true}
+
+    assert options.(%{form: nil}, [])[:kept] == %{}
+
+    hints = %{signing_secret: "1234", api_key: nil}
+    assert options.(%{form: nil}, hints: hints)[:kept] == %{"signing_secret" => "1234"}
+    assert options.(%{form: nil}, hints: %{api_key: :unreadable})[:kept] == %{}
+  end
+
+  test "what a struct says of a secret never repeats it" do
+    long = String.duplicate("hush", 20)
+    refused = parse(Map.put(@good, "signing_secret", long))
+
+    assert %{"signing_secret" => sentence} = refused["problems"]
+    refute sentence =~ "hush"
+    refute inspect(refused) =~ "hush"
   end
 
   test "whatever is sent, nothing unknown is taken and nothing raises" do
