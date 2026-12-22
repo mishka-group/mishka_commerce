@@ -7,7 +7,7 @@ defmodule MishkaCommerce.Test.AtOnce do
   Several people doing something at the very same moment, each on a database connection of their own, for a rule
   that rests on a lock or a unique index:
 
-      use ExUnit.Case, async: true
+      use ExUnit.Case, async: false
 
       test "the last mug is sold once" do
         AtOnce.committed(fn ->
@@ -20,6 +20,9 @@ defmodule MishkaCommerce.Test.AtOnce do
   The sandbox of the other tests gives a test one connection, on which two things never happen at once. Here
   the rows are committed, so the test takes no sandbox (no `MishkaCommerce.Test.Case`), its stores have names
   of their own as in every test, and they are deleted after it, whatever happened.
+
+  The module is never async: the async tests already use as many connections as the pool has, so people who each
+  take one more leave the others waiting, and two such tests side by side delete each other's stores.
   """
 
   import Ecto.Query, only: [from: 2]

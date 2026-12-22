@@ -4,7 +4,7 @@
 
 defmodule MishkaCommerce.Buyers.AtOnceTest do
   # No sandbox: each person has a connection of their own, and what they do is committed.
-  use ExUnit.Case, async: true
+  use ExUnit.Case, async: false
 
   import MishkaCommerce.Test.Buyers
   import MishkaCommerce.Test.World
