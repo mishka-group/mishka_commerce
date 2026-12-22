@@ -25,6 +25,11 @@ grep -rn "# TODO" lib
   button; the "Needs you" line and its "all clear" pill; the empty state in the middle with its 36 px tick; the
   "Settings" button is 32 px high on a phone and should be 44.
 
+## Emails
+
+- The row that is open beside the list has no lilac ground: a table template is not told what the page has
+  open (#3).
+
 ## Import and export
 
 - An import takes a link to a file. Choosing a file on this computer comes with the Io lane, and so does the

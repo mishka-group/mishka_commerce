@@ -23,6 +23,28 @@ Read first, in the `__extensions/` folder of the CMS checkout:
   (`MishkaGervaz.Table.Behaviours.Template`: `render/1`, `render_item/1`, `render_empty/1`,
   `render_loading/1`, ending with `Templates.Shared.render_overlays/1`). A second view is a second
   template in `switchable_templates` (Products as a table or a gallery, #29).
+- **Commerce has these templates; a list picks one** and gives it `template_options` (each module's doc
+  says which). The pieces page (`dev/`, `/admin/dashboard/commerce-pieces/tables` in the test router)
+  has each with sample rows:
+
+  | Template (`MishkaCommerceWeb.Templates`) | For |
+  |---|---|
+  | `Rows` | Orders, Products, Stock, Returns, Customers, Segments, Discounts, Abandoned carts, Payouts, Custom fields, Rules, Developers, Stores, every report |
+  | `MiniRows` | the small tables in the cards of a "One ..." page |
+  | `Gallery` with a card of `Cards` | Products, Collections, Payments, Extend, Shipping, Stores |
+  | `Lanes` | Fulfilment |
+  | `GroupedList` | Emails, built-in rules, the switches of Settings |
+  | `Stream` | Live view (`look: :feed`), "What happened", the stock log |
+  | `EditGrid` | Products' grid, the numbers of Stock, count mode, variant prices |
+  | `StepCards` | Order flow (`look: :flow`), the order of ways to pay, a hand-made collection, the menu |
+  | `Tracking` | One shipment, One return |
+
+- **Every table names the gate**: `events do hooks MishkaCommerceWeb.Templates.Gate.Hooks end`. A template
+  hides what gervaz's stock one hides, and the hooks refuse the same action when its event is sent by hand.
+  A test fails on a table without it. A table with hooks of its own writes them in its `hooks` section, as
+  always. The resource's policies stay the first lock.
+- **The list's head**: `SavedViews.row/1` in the table's `before_table` slot, `IoButton`, `AskButton`, and
+  `LiveSwitch.tables/3` in `mount`.
 - **The page is thin**: `use MishkaCmsCore.ExtensionLiveView`, the core's site pick on mount
   (`on_mount MishkaCmsCore.Accounts.AdminSite`), URL state through
   `MishkaGervaz.Table.Web.UrlSync.decode/3` into `@url_state`, the table as

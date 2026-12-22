@@ -167,7 +167,7 @@ Before writing a new piece, find the same shape already built and follow it (pat
    mishka_cms_core's runtime do the same kind (the table in "Learn from the existing code") and follow
    that shape: same sections, options, master and site handling, names. What gervaz itself cannot do and
    several extensions need goes into gervaz, on its one branch (#19). A test fails on a hand-written
-   table or form in `lib/` (it comes with the first page, `docs/guardrails.md`).
+   table or form in `lib/` (`docs/guardrails.md`).
 7. **Performance and safety first**: no `rescue`, `try` or `catch` on a path many users hit unless
    nothing else works; count the queries a change adds.
 8. **Local-only stays local**: an extension linked for development, and its config lines, are never
