@@ -7,13 +7,15 @@ defmodule MishkaCommerce.Catalogue.CollectionSamples do
   The collections of a sample store (`MishkaCommerce.Dev.Samples`), by hand and by rule, each made through the catalogue's own
   action as the store's owner. They come after the products, which they are filled with.
 
-  A collection is known again by its name in the store's main language. One that waits for a plugin is left out: "Best rated"
-  asks for the stars of the reviews, and no plugin that is installed knows them.
+  A collection is known again by its name in any language, so that a store that changed its languages gets nothing twice.
+  One that waits for a plugin is left out: "Best rated" asks for the stars of the reviews, and no plugin that is installed
+  knows them.
   """
 
   alias Ash.Changeset
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCommerce.Catalogue.{Collection, Variant}
+  alias MishkaCommerce.Catalogue.Helpers.CollectionWords
   alias MishkaCommerce.Dev.{Sample, Samples}
 
   @ways %{{"price", "lt"} => "under", {"option", "has"} => "is"}
@@ -30,7 +32,7 @@ defmodule MishkaCommerce.Catalogue.CollectionSamples do
       |> Samples.rows("collections")
       |> Enum.filter(&is_nil(&1["needs_plugin"]))
       |> Enum.map(&Map.put(&1, "name", name(&1, languages)))
-      |> Enum.split_with(&(&1["name"] in held))
+      |> Enum.split_with(&known?(&1, held))
 
     Enum.each(missing, &make(&1, languages, products, sample))
     filled = %{made: length(missing), kept: length(kept)}
@@ -47,10 +49,15 @@ defmodule MishkaCommerce.Catalogue.CollectionSamples do
 
   defp held(site_id) do
     Collection
-    |> Ash.Query.select([:name])
+    |> Ash.Query.select([:name, :texts])
     |> Ash.read!(tenant: site_id, authorize?: false)
-    |> MapSet.new(& &1.name)
+    |> Enum.flat_map(
+      &[&1.name | Enum.map(&1.texts, fn text -> CollectionWords.word(text, :name) end)]
+    )
+    |> MapSet.new()
   end
+
+  defp known?(%{"names" => names}, held), do: names |> Map.values() |> Enum.any?(&(&1 in held))
 
   defp products(%{site_id: site_id} = sample) do
     ids =
