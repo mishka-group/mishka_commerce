@@ -6,7 +6,8 @@ add a dependency, a resource, a mix task, a macro or a DSL. Current.
 ## Which task
 
 - a project: `mix igniter.new <name>` (Phoenix: `mix igniter.new <name> --with phx.new`);
-- a dependency: `mix igniter.install <package>` (it runs the package's own installer);
+- a dependency: `mix igniter.install <package>` (it runs the package's own installer), then
+  `MIX_ENV=dev mix usage_rules.sync --yes`, which adds its usage rules to `dependency-rules.md`;
 - Ash: `mix ash.gen.domain` and `mix ash.gen.resource` (Igniter tasks), then
   `mix ash.codegen <name>` for migrations and snapshots;
 - a new mix task of our own: `mix igniter.gen.task`. **Every mix command we ship is an

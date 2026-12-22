@@ -8,7 +8,7 @@ One-time per clone: `git config core.hooksPath .githooks`.
 
 | Step | Tool | Catches |
 |---|---|---|
-| Dangerous git | `.claude/hooks/block-dangerous-git.sh` | push, hard reset, clean, forced branch delete by an agent |
+| Dangerous git | `.claude/hooks/block-dangerous-git.sh` | push, hard reset, clean, forced branch delete by an agent. It matches text, so another spelling or a script gets past it: the rule is what holds. `agent_files_test.exs` runs it |
 | Commit hook | `.githooks/pre-commit`: `mix format --check-formatted` and `mix credo --strict` on staged files | style and smells before they are committed |
 | Design | `node test.mjs smoke` in `develop/mishka_commerce_design/kit2` | a design control that does nothing or throws |
 | Design rules | `node test.mjs static` there, after `python3 build.py` | the canvas template rules |
@@ -39,7 +39,7 @@ Rules no general tool knows become tests here. A `FRICTION.md` row seen twice be
 | A failure is written down with nothing of a buyer | `test/mishka_commerce/safe_failures_test.exs` | an exception's message or an `inspect` in a log, outside `MishkaCommerce.Failure` |
 | A plugin runs only through `PluginRun` | the same file | a `Hook.call` on a `commerce:*` event, or on a computed name |
 | A map with known keys is a guarded_struct | coming with the lane `shape` | an attribute of type `:map` that no shape checks. Until then read `docs/agents/guarded-struct.md`, "Decide where a shape belongs" |
-| The files for agents are true | `test/mishka_commerce/agent_files_test.exs` | a page under `docs/` nobody can reach from `docs/INDEX.md`; an ADR with no line in the list, or a number used twice; a link or a path that points nowhere; an area with code and no guide; an event, a place or a plugin contract that the usage rules leave out, or mark "now" or "not yet" against the code; an example in them that no test runs; a private package's name |
+| The files for agents are true | `test/mishka_commerce/agent_files_test.exs` | a page under `docs/` nobody can reach from `docs/INDEX.md`; an ADR with no line in the list, or a number used twice; a link or a path that points nowhere; an area with code and no guide; an event, a place or a plugin contract that the usage rules leave out, or mark "now" or "not yet" against the code; an example in them that no test runs; a private package's name; a hard rule whose number is gone; `AGENTS.md` over 300 lines; the usage rules of a dependency listed twice; no `REVIEW.md` or `verify` skill; a file such as `CLAUDE.md` that does not lead to `AGENTS.md` |
 | Every table and form is mishka_gervaz's | `test/mishka_commerce_web/no_hand_markup_test.exs` | a `<table>`, `<form>`, `<.form>` or `<input>` written by hand outside this repo's gervaz adapter, templates and field types |
 | Every page mounts gervaz | `test/mishka_commerce_web/routes_test.exs` | an admin route whose page has no gervaz table or form and does not say why |
 | A table shows and runs no more than gervaz allows | `test/mishka_commerce_web/templates/gate_test.exs` | a column, filter, action or field shown to who may not see it; a hidden action run by an event sent by hand; a grid cell saved in another store; a table without the gate |

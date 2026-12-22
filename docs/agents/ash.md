@@ -18,6 +18,10 @@ These facts were read in the docs or found in sibling extensions (Ash 3.38.1 to 
 
 ## Signals (Ash 3.36+)
 
+A resource that reacts to another resource's action listens to a signal: not an `after_action` that calls the other domain.
+A notifier is only for at-most-once effects after commit (PubSub). Another extension extends us through mishka_installer
+events, never our signals.
+
 `deps/ash/documentation/topics/resources/signals.md`, `dsls/DSL-Ash.Signals.md`, and the blog
 post <https://ash-hq.org/blog/introducing-signals/>.
 
@@ -58,6 +62,20 @@ policy is `forbid_if always()`, so no person ever passes it; `authorizers_test.e
      a browser or a plugin sent.
 - **A read with `authorize?: false`** follows the same four, and gives a page only what its reader may see.
 
+## What a visitor is not shown
+
+Hard rule 25: no answer tells it.
+
+A filter or a sort on a hidden field gives its
+value away, and Ash does not hold one that goes through a relationship to the field policies at
+its end. So on a resource with a `public_` or `my_` read, or reached from one: a field that is not
+for everybody has a field policy, `filterable? false` and `sortable? false` (leaving it out of a
+`select` hides nothing); a relationship to a resource with such fields is private, or has the same
+two; a public aggregate counts only rows that person may read. A page of the admin's that filters
+on such a field uses a private calculation with an argument, as `Product.found_by` does.
+`test/mishka_commerce/visitor_leaks_test.exs` walks every resource; an exception is named there
+with its reason.
+
 ## AshOban triggers on site rows
 
 A trigger's scheduler runs with no tenant (`list_tenants` defaults to `[nil]`), so on a
@@ -68,6 +86,9 @@ The policy of that read lets only AshOban's private context pass. Not `list_tena
 returns every site id is a query per site per tick, most of them empty.
 
 ## Temporal resources (Ash, experimental)
+
+The first choice for "the state at a past time" and "a change that takes effect later", before AshPaperTrail, AshEvents or
+event sourcing.
 
 `deps/ash/documentation/topics/advanced/temporal-resources.md`, the AshPostgres guide
 `temporal-resources`, and <https://ash-hq.org/blog/introducing-temporal-resources/>.

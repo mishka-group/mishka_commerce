@@ -33,7 +33,7 @@ Go through the list before you land. Each line is done, or named in the handoff 
 ## Commit
 
 `type(scope): what the code now does`, related files only, staged by path. No step numbers, tool
-names or "findings". Here it is pushed to `master` once `mix ci` passes (owner, 2026-12-21); an agent in a lab clone
+names or "findings". Never amend, force-push or rebase what is pushed. Here it is pushed to `master` once `mix ci` passes (owner, 2026-12-21); an agent in a lab clone
 lands on the lab's `master` and does not push.
 
 ## Pull request

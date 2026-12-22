@@ -2,6 +2,13 @@
 
 The parts of the agent rules that only some tasks need. `AGENTS.md` has the rules; this page has how. Current.
 
+## What the tree does not say
+
+- An area of `lib/mishka_commerce/` with only `area.ex` and `domain.ex` waits for its lane (`docs/plan/build-order.md`).
+- `develop/mishka_commerce_design/` is the clickable design: `site/` is built from `kit2/`, and `plan/` holds the issue bodies as
+  they were filed. Read its `README.md` first.
+- `.claude/skills/` holds Mishka's own skills (code design, CI, release, verify) and Matt Pocock's engineering skills (MIT).
+
 ## The design and its checks
 
 - Open `develop/mishka_commerce_design/site/index.html`.
