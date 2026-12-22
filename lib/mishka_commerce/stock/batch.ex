@@ -15,14 +15,13 @@ defmodule MishkaCommerce.Stock.Batch do
   use Ash.Resource,
     otp_app: :mishka_commerce,
     domain: MishkaCommerce,
-    extensions: [AshStateMachine, GuardedStruct.AshResource, MishkaGervaz.Resource],
+    extensions: [AshStateMachine, GuardedStruct.AshResource],
     notifiers: [Ash.Notifier.PubSub],
     fragments: [
+      MishkaCommerce.Stock.Fragments.BatchTable,
       MishkaCommerce.Stock.Fragments.Kept,
       MishkaCommerce.Resources.Fragments.StockPolicies
     ]
-
-  use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Runtime.Resources.Changes.TenantFromSite
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
@@ -73,11 +72,20 @@ defmodule MishkaCommerce.Stock.Batch do
   end
 
   actions do
-    read :on_the_way do
-      description "The batches that are expected, the soonest first."
-      pagination offset?: true, keyset?: true, required?: false, countable: true
-      filter expr(state == :expected)
-      prepare build(sort: [expected_on: :asc, id: :asc], load: [:units])
+    for {name, master?} <- [on_the_way: false, master_on_the_way: true] do
+      read name do
+        description "The batches that are expected, the soonest first."
+        pagination offset?: true, keyset?: true, required?: false, countable: true
+        filter expr(state == :expected)
+
+        prepare build(
+                  sort: [expected_on: :asc, id: :asc],
+                  load: [:units, first_lines: [shelf: [:name]]]
+                )
+
+        multitenancy if(master?, do: :bypass_all, else: :enforce)
+        validate {TenantContext, require_master: master?}
+      end
     end
 
     create :create do
@@ -194,10 +202,25 @@ defmodule MishkaCommerce.Stock.Batch do
     end
 
     has_many :lines, MishkaCommerce.Stock.BatchLine, public?: true, sort: [position: :asc]
+
+    has_many :first_lines, MishkaCommerce.Stock.BatchLine do
+      sort position: :asc
+      limit 6
+      description "What a card of the page names."
+    end
   end
 
   aggregates do
-    sum :units, :lines, :quantity, default: 0
+    sum :units, :lines, :quantity, default: 0, multitenancy: :bypass
+    count :line_count, :lines, multitenancy: :bypass
+
+    count :brings_back, :lines do
+      multitenancy :bypass
+      filter expr(shelf.live and shelf.state == :sold_out)
+      description "The sold out variants it brings back."
+    end
+
+    count :waiting, [:lines, :shelf, :requests], authorize?: false, multitenancy: :bypass
   end
 
   identities do

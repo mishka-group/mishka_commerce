@@ -13,6 +13,9 @@ defmodule MishkaCommerce.Stock.Area do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerce.Settings
+  alias MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index
+
+  @names ["admin:dashboard:commerce:stock", "admin:dashboard:commerce:catalogue"]
 
   @impl true
   def settings do
@@ -35,6 +38,25 @@ defmodule MishkaCommerce.Stock.Area do
         default: false,
         label: gettext_noop("Take a sold out product off the site")
       )
+    ]
+  end
+
+  @impl true
+  def routes(:admin), do: [{:live, "/commerce/stock", Index, :index}]
+  def routes(_type), do: []
+
+  @impl true
+  def menu do
+    [
+      %{
+        key: "commerce.stock",
+        label: gettext_noop("Stock"),
+        path: "/admin/dashboard/commerce/stock",
+        module: Index,
+        parent: "commerce",
+        order: 60,
+        permissions: @names
+      }
     ]
   end
 

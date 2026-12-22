@@ -32,8 +32,9 @@ defmodule MishkaCommerceWeb.Templates.EditGrid do
       end
 
   `template_options save: {module, function}` keeps the changes. It is given
-  `[%{record: record, changes: %{"price" => "9.00"}}]` and the table's state: each record read again in
-  the person's own store, with changes of cells they may type in alone. It runs the resource's action as
+  `[%{record: record, changes: %{"price" => "9.00"}, seen: %{"price" => "8.40"}}]` and the table's state: each
+  record read again in the person's own store, with changes of cells they may type in alone, and `seen`, what the
+  row's cells said when the first of them was typed over. It runs the resource's action as
   that person (`state.current_user`), and gives back the cells that were not kept with the words of why,
   `%{record id => %{"price" => "…"}}`, an empty map when all were. Those stay marked, the others are read
   again. `grid_title` heads the bar, `save_label` names its button.

@@ -29,7 +29,10 @@ defmodule MishkaCommerceWeb.Templates.Parts do
       from the table's state
     * `surface`: whether the list stands in a white card of its own, or `{module, function}` that says so from
       the table's state, for a list that is on a page of its own and in a card of another
-    * `edit_template`: the name of the switchable template drawn as "Edit in a grid", off the switcher
+    * `edit_template`: the name of the switchable template drawn as "Edit in a grid", off the switcher;
+      `edit_button: false` when the page has a button of its own for it
+    * `quiet`: the filters with no control of their own, set by a view or a button of the page. The form
+      keeps their value, and a view that does not name them takes it off
 
   ## Who sees what
 
@@ -55,7 +58,7 @@ defmodule MishkaCommerceWeb.Templates.Parts do
   alias MishkaCmsCoreWeb.Live.Admin.PageParts
   alias MishkaCommerceWeb.{Components, Slots}
   alias MishkaCommerceWeb.Templates.Gate
-  alias MishkaCommerceWeb.UIAdapter.Icons
+  alias MishkaCommerceWeb.UIAdapter.{Icons, Pieces}
   alias MishkaGervaz.Table.Templates.Shared
   alias MishkaGervaz.Table.Web.State
   alias Phoenix.LiveView.JS
@@ -257,6 +260,7 @@ defmodule MishkaCommerceWeb.Templates.Parts do
     all = Shared.merge_relation_filter_state(static.filters, state.relation_filter_state || %{})
     shown? = :filter in (static.features || [])
     filters = if shown?, do: Gate.filters(all, static, state), else: []
+    {quiet, filters} = Enum.split_with(filters, &(&1.name in (options[:quiet] || [])))
     {tabs, others} = Enum.split_with(filters, &(&1.type == :tabs))
 
     assigns =
@@ -264,6 +268,7 @@ defmodule MishkaCommerceWeb.Templates.Parts do
         all: all,
         tabs: Enum.reject(tabs, &(&1.name == options[:lanes])),
         others: others,
+        quiet: quiet,
         switch: switch(static, options),
         edit: edit_template(assigns.table) || nil
       )
@@ -286,6 +291,11 @@ defmodule MishkaCommerceWeb.Templates.Parts do
         phx-target={@table.myself}
         class="contents"
       >
+        <Pieces.hidden_input
+          :for={filter <- @quiet}
+          name={filter.name}
+          value={@table.state.filter_values[filter.name]}
+        />
         <div
           :for={filter <- @tabs}
           class="mk-tabs -mx-5 mb-1 basis-[calc(100%+40px)] px-5 max-[980px]:mx-0 max-[980px]:basis-full max-[980px]:px-0"
@@ -374,7 +384,8 @@ defmodule MishkaCommerceWeb.Templates.Parts do
   end
 
   defp edit_template(%{options: options, static: static, state: state}) do
-    options[:edit_template] && options[:edit_template] != state.template.name() &&
+    options[:edit_template] && options[:edit_button] != false &&
+      options[:edit_template] != state.template.name() &&
       Gate.opens?(static, state, :edit_cells) &&
       Enum.find(static.switchable_templates || [], &(&1.name() == options[:edit_template]))
   end
@@ -478,7 +489,7 @@ defmodule MishkaCommerceWeb.Templates.Parts do
 
     assigns =
       assign(assigns,
-        paged?: :paginate in (static.features || []),
+        paged?: :paginate in (static.features || []) or assigns.table[:foot?] == true,
         kind: kind,
         more?: kind in [:load_more, :infinite] and state.has_more?,
         counts: Shared.table_counts(state)
@@ -670,9 +681,12 @@ defmodule MishkaCommerceWeb.Templates.Parts do
   defp arrow("descending"), do: "↓"
   defp arrow(_none), do: "↕"
 
-  defp align(%{ui: %{align: :right}}), do: "text-end"
-  defp align(%{ui: %{align: :center}}), do: "text-center"
-  defp align(_column), do: "text-start"
+  @doc "The side a column's cells stand on."
+  @spec align(map()) :: String.t()
+  def align(column)
+  def align(%{ui: %{align: :right}}), do: "text-end"
+  def align(%{ui: %{align: :center}}), do: "text-center"
+  def align(_column), do: "text-start"
 
   @doc "One record in the columns; under 980px, one card."
   attr(:id, :string, required: true)

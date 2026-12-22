@@ -27,6 +27,8 @@ defmodule MishkaCommerce.Stock.Domain do
       define :set_low_from, action: :set_low_from, args: [:low_from]
     end
 
+    resource MishkaCommerce.Stock.LowFromForm
+    resource MishkaCommerce.Stock.MoveForm
     resource MishkaCommerce.Stock.StockLevel
 
     resource MishkaCommerce.Stock.StockMove do
