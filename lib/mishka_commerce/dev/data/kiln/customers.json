@@ -1,0 +1,305 @@
+[
+  {
+    "key": "maya",
+    "name": "Maya Lindqvist",
+    "local_name": null,
+    "email": "maya@lindqvist.example",
+    "since_days": 412,
+    "tags": [
+      "Newsletter"
+    ],
+    "address": {
+      "line1": "418 SE Alder St",
+      "city": "Portland",
+      "region": "OR",
+      "postcode": "97214",
+      "country": "US"
+    },
+    "tax_number": null,
+    "credit": []
+  },
+  {
+    "key": "hannah",
+    "name": "Hannah Cohen",
+    "local_name": null,
+    "email": "hannah.cohen@example.com",
+    "since_days": 75,
+    "tags": [],
+    "address": {
+      "line1": "2201 E Pine St, Apt 4",
+      "city": "Seattle",
+      "region": "WA",
+      "postcode": "98122",
+      "country": "US"
+    },
+    "tax_number": null,
+    "credit": []
+  },
+  {
+    "key": "amelia",
+    "name": "Amelia Brooks",
+    "local_name": null,
+    "email": "amelia@brooks.example",
+    "since_days": 180,
+    "tags": [],
+    "address": {
+      "line1": "77 Wythe Ave",
+      "city": "Brooklyn",
+      "region": "NY",
+      "postcode": "11249",
+      "country": "US"
+    },
+    "tax_number": null,
+    "credit": []
+  },
+  {
+    "key": "mateo",
+    "name": "Mateo Silva",
+    "local_name": null,
+    "email": "mateo.silva@example.com",
+    "since_days": 44,
+    "tags": [],
+    "address": {
+      "line1": "1604 Holly St",
+      "city": "Austin",
+      "region": "TX",
+      "postcode": "78702",
+      "country": "US"
+    },
+    "tax_number": null,
+    "credit": []
+  },
+  {
+    "key": "priya",
+    "name": "Priya Nair",
+    "local_name": null,
+    "email": "priya.nair@example.com",
+    "since_days": 96,
+    "tags": [],
+    "address": {
+      "line1": "3150 N Sheffield Ave",
+      "city": "Chicago",
+      "region": "IL",
+      "postcode": "60657",
+      "country": "US"
+    },
+    "tax_number": null,
+    "credit": []
+  },
+  {
+    "key": "lukas",
+    "name": "Lukas Brandt",
+    "local_name": null,
+    "email": "lukas@brandt-digital.example",
+    "since_days": 510,
+    "tags": [],
+    "address": {
+      "line1": "Oderberger Str. 12",
+      "city": "Berlin",
+      "region": null,
+      "postcode": "10435",
+      "country": "DE"
+    },
+    "tax_number": "DE811234567",
+    "credit": []
+  },
+  {
+    "key": "tomas",
+    "name": "Tomás Rivera",
+    "local_name": null,
+    "email": "tomas@rivera.example",
+    "since_days": 150,
+    "tags": [],
+    "address": {
+      "line1": "940 Felspar St",
+      "city": "San Diego",
+      "region": "CA",
+      "postcode": "92109",
+      "country": "US"
+    },
+    "tax_number": null,
+    "credit": []
+  },
+  {
+    "key": "zoe",
+    "name": "Zoe Carter",
+    "local_name": null,
+    "email": "zoe@carter.example",
+    "since_days": 61,
+    "tags": [
+      "Studio"
+    ],
+    "address": {
+      "line1": "1288 Clarkson St",
+      "city": "Denver",
+      "region": "CO",
+      "postcode": "80218",
+      "country": "US"
+    },
+    "tax_number": null,
+    "credit": [
+      {
+        "amount_minor": 2500,
+        "kind": "gift",
+        "reason": "A thank you for the order of the whole studio.",
+        "days_ago": 21
+      }
+    ]
+  },
+  {
+    "key": "daniel",
+    "name": "Daniel Okafor",
+    "local_name": null,
+    "email": "daniel.okafor@example.com",
+    "since_days": 300,
+    "tags": [],
+    "address": {
+      "line1": "55 Rio Vista Ave",
+      "city": "Oakland",
+      "region": "CA",
+      "postcode": "94611",
+      "country": "US"
+    },
+    "tax_number": null,
+    "credit": []
+  },
+  {
+    "key": "kenji",
+    "name": "Kenji Watanabe",
+    "local_name": null,
+    "email": "kenji.w@example.com",
+    "since_days": 220,
+    "tags": [
+      "Studio",
+      "Wholesale ask"
+    ],
+    "address": {
+      "line1": "1717 Mott-Smith Dr",
+      "city": "Honolulu",
+      "region": "HI",
+      "postcode": "96822",
+      "country": "US"
+    },
+    "tax_number": null,
+    "credit": []
+  },
+  {
+    "key": "ingrid",
+    "name": "Ingrid Solberg",
+    "local_name": null,
+    "email": "ingrid@solberg.example",
+    "since_days": 128,
+    "tags": [],
+    "address": {
+      "line1": "Markveien 28",
+      "city": "Oslo",
+      "region": null,
+      "postcode": "0554",
+      "country": "NO"
+    },
+    "tax_number": null,
+    "credit": []
+  },
+  {
+    "key": "noah",
+    "name": "Noah Tremblay",
+    "local_name": null,
+    "email": "noah@tremblay.example",
+    "since_days": 205,
+    "tags": [],
+    "address": {
+      "line1": "2110 N 13th St",
+      "city": "Boise",
+      "region": "ID",
+      "postcode": "83702",
+      "country": "US"
+    },
+    "tax_number": null,
+    "credit": []
+  },
+  {
+    "key": "olivier",
+    "name": "Olivier Dubois",
+    "local_name": null,
+    "email": "olivier@dubois.example",
+    "since_days": 330,
+    "tags": [],
+    "address": {
+      "line1": "4521 Rue Saint-Denis",
+      "city": "Montréal",
+      "region": "QC",
+      "postcode": "H2J 2L4",
+      "country": "CA"
+    },
+    "tax_number": null,
+    "credit": []
+  },
+  {
+    "key": "sofia",
+    "name": "Sofia Marchetti",
+    "local_name": null,
+    "email": "sofia@studiomarchetti.example",
+    "since_days": 260,
+    "tags": [],
+    "address": {
+      "line1": "88 Ossington Ave",
+      "city": "Toronto",
+      "region": "ON",
+      "postcode": "M6J 2Z4",
+      "country": "CA"
+    },
+    "tax_number": "123456789",
+    "credit": []
+  },
+  {
+    "key": "ada",
+    "name": "Ada Whitfield",
+    "local_name": null,
+    "email": "ada.whitfield@example.com",
+    "since_days": 3,
+    "tags": [],
+    "address": {
+      "line1": "No address given yet",
+      "city": "Seattle",
+      "region": "WA",
+      "postcode": null,
+      "country": "US"
+    },
+    "tax_number": null,
+    "credit": []
+  },
+  {
+    "key": "george",
+    "name": "George Abara",
+    "local_name": null,
+    "email": "george@abara.example",
+    "since_days": 310,
+    "tags": [],
+    "address": {
+      "line1": "88 Cedar Lane",
+      "city": "Austin",
+      "region": "TX",
+      "postcode": "78701",
+      "country": "US"
+    },
+    "tax_number": null,
+    "credit": []
+  },
+  {
+    "key": "clara",
+    "name": "Clara Jensen",
+    "local_name": null,
+    "email": "clara.jensen@dk.example",
+    "since_days": 190,
+    "tags": [],
+    "address": {
+      "line1": "Nansensgade 41",
+      "city": "Copenhagen",
+      "region": null,
+      "postcode": "1366",
+      "country": "DK"
+    },
+    "tax_number": null,
+    "credit": []
+  }
+]

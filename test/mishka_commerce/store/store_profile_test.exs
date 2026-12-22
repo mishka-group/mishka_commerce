@@ -85,6 +85,21 @@ defmodule MishkaCommerce.Store.StoreProfileTest do
              MishkaCommerce.store_profile(tenant: site.id, actor: Test.actor(store, :nobody))
   end
 
+  test "a store is set up once, by nobody but the system", %{store: %{profile: profile} = store} do
+    facts = Map.merge(@details, %{currency: "JPY", order_prefix: "TEA", time_zone: "Asia/Tokyo"})
+
+    for role <- [:owner, :master] do
+      assert {:error, %Ash.Error.Forbidden{}} =
+               MishkaCommerce.set_up_store(profile, facts, actor: Test.actor(store, role))
+    end
+
+    assert {:ok, %{state: :open, currency: "JPY"} = open} =
+             MishkaCommerce.set_up_store(profile, facts, authorize?: false)
+
+    assert {:error, %Ash.Error.Invalid{}} =
+             MishkaCommerce.set_up_store(open, %{facts | currency: "USD"}, authorize?: false)
+  end
+
   test "a site is one store", %{store: %{site: site}} do
     assert {:error, %Ash.Error.Invalid{}} =
              StoreProfile

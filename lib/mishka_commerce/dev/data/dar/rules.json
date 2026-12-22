@@ -1,0 +1,57 @@
+[
+  {
+    "key": "cod",
+    "name": "Call before sending a cash order",
+    "when": "order.placed",
+    "conditions": [
+      {
+        "field": "Way to pay",
+        "op": "is",
+        "value": "Cash on delivery"
+      },
+      {
+        "field": "Order total",
+        "op": "is over",
+        "value": 15000
+      }
+    ],
+    "actions": [
+      "Hold the order",
+      "Add a task for the support team"
+    ],
+    "on": true
+  },
+  {
+    "key": "roast",
+    "name": "Roast to order",
+    "when": "order.paid",
+    "conditions": [
+      {
+        "field": "A product",
+        "op": "is tagged",
+        "value": "roast to order"
+      }
+    ],
+    "actions": [
+      "Tell the roastery",
+      "Move the delivery promise by 1 day"
+    ],
+    "on": true
+  },
+  {
+    "key": "vip",
+    "name": "Thank a returning buyer",
+    "when": "order.delivered",
+    "conditions": [
+      {
+        "field": "Orders of the buyer",
+        "op": "is over",
+        "value": 4
+      }
+    ],
+    "actions": [
+      "Email the buyer a thank you with a code"
+    ],
+    "on": true
+  }
+]

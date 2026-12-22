@@ -1,0 +1,47 @@
+{
+  "places": [],
+  "batches": [
+    {
+      "key": "b3",
+      "name": "Lacquer workshop, lot 7",
+      "expected_in_days": 4,
+      "supplier": "From Wajima, by courier",
+      "lines": [
+        {
+          "sku": "MD-NTM-BLK",
+          "quantity": 6
+        },
+        {
+          "sku": "MD-CWN-TEN",
+          "quantity": 4
+        }
+      ]
+    }
+  ],
+  "moves": [
+    {
+      "sku": "MD-MAT-30",
+      "quantity": 40,
+      "reason": "Received",
+      "minutes_ago": 1500,
+      "by": "master@example.com",
+      "note": "Uji, lot 11"
+    },
+    {
+      "sku": "MD-CWN-TEN",
+      "quantity": -1,
+      "reason": "Damaged",
+      "minutes_ago": 5200,
+      "by": "master@example.com",
+      "note": "Cracked in the kiln box"
+    },
+    {
+      "sku": "MD-CHS",
+      "quantity": 12,
+      "reason": "Received",
+      "minutes_ago": 8800,
+      "by": "master@example.com",
+      "note": null
+    }
+  ]
+}

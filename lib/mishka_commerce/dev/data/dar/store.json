@@ -1,0 +1,21 @@
+{
+  "key": "dar",
+  "site": "site-b",
+  "name": "دار البن Dar Al-Bunn",
+  "sells": "a coffee roaster",
+  "currency": "AED",
+  "languages": [
+    "ar",
+    "en"
+  ],
+  "time_zone": "Asia/Dubai",
+  "home_country": "AE",
+  "weight_unit": "metric",
+  "legal_name": "Dar Al-Bunn Trading LLC",
+  "address": "Al Quoz Industrial Area 3, Dubai, United Arab Emirates",
+  "phone": "+971 4 555 0167",
+  "order_prefix": "DB",
+  "tax_in_prices": true,
+  "plan": "hosted",
+  "goal_minor": 17200000
+}

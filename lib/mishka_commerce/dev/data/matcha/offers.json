@@ -1,0 +1,178 @@
+{
+  "discounts": [
+    {
+      "key": "welcome",
+      "name": "10% off a first order",
+      "code": "WELCOME10",
+      "kind": "percent",
+      "percent": 10,
+      "amount_minor": null,
+      "cart_from_minor": 0,
+      "first_order_only": true,
+      "once_per_customer": true,
+      "limit": null,
+      "state": "active",
+      "starts_days_ago": 240,
+      "ends_days_ago": null
+    },
+    {
+      "key": "studio",
+      "name": "15% off for studios and cafes",
+      "code": "STUDIO15",
+      "kind": "percent",
+      "percent": 15,
+      "amount_minor": null,
+      "cart_from_minor": 15000,
+      "first_order_only": false,
+      "once_per_customer": false,
+      "limit": null,
+      "state": "active",
+      "starts_days_ago": 180,
+      "ends_days_ago": null
+    },
+    {
+      "key": "free",
+      "name": "Free delivery from ¥8,000",
+      "code": null,
+      "kind": "free_delivery",
+      "percent": null,
+      "amount_minor": null,
+      "cart_from_minor": 8000,
+      "first_order_only": false,
+      "once_per_customer": false,
+      "limit": null,
+      "state": "active",
+      "starts_days_ago": 400,
+      "ends_days_ago": null
+    },
+    {
+      "key": "winter",
+      "name": "20% off for the winter sale",
+      "code": "WINTER20",
+      "kind": "percent",
+      "percent": 20,
+      "amount_minor": null,
+      "cart_from_minor": 5000,
+      "first_order_only": false,
+      "once_per_customer": true,
+      "limit": 500,
+      "state": "scheduled",
+      "starts_days_ago": -8,
+      "ends_days_ago": -24
+    },
+    {
+      "key": "friday",
+      "name": "25% off on Black Friday",
+      "code": "FRIDAY25",
+      "kind": "percent",
+      "percent": 25,
+      "amount_minor": null,
+      "cart_from_minor": 0,
+      "first_order_only": false,
+      "once_per_customer": true,
+      "limit": 300,
+      "state": "ended",
+      "starts_days_ago": 6,
+      "ends_days_ago": 2
+    },
+    {
+      "key": "thanks",
+      "name": "¥500 off as a thank you",
+      "code": "THANKS",
+      "kind": "amount",
+      "percent": null,
+      "amount_minor": 500,
+      "cart_from_minor": 5000,
+      "first_order_only": false,
+      "once_per_customer": true,
+      "limit": 100,
+      "state": "draft",
+      "starts_days_ago": 0,
+      "ends_days_ago": null
+    }
+  ],
+  "segments": [
+    {
+      "key": "vip",
+      "name": "Best buyers",
+      "note": "Seven orders or more. Thank them first.",
+      "conditions": [
+        {
+          "field": "group",
+          "op": "is",
+          "value": "best"
+        }
+      ]
+    },
+    {
+      "key": "risk",
+      "name": "Slipping away",
+      "note": "Bought twice or more, then nothing for 45 days.",
+      "conditions": [
+        {
+          "field": "group",
+          "op": "is",
+          "value": "risk"
+        }
+      ]
+    },
+    {
+      "key": "once",
+      "name": "Bought once",
+      "note": "One order so far. The second one is the hardest.",
+      "conditions": [
+        {
+          "field": "n",
+          "op": "is",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "key": "news",
+      "name": "Wants email, has not bought",
+      "note": "Agreed to email and has no order yet.",
+      "conditions": [
+        {
+          "field": "mail",
+          "op": "is",
+          "value": true
+        },
+        {
+          "field": "n",
+          "op": "is",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "key": "quiet",
+      "name": "Buys, wants no email",
+      "note": "Two orders or more, and said no to marketing email.",
+      "conditions": [
+        {
+          "field": "n",
+          "op": "over",
+          "value": 1
+        },
+        {
+          "field": "mail",
+          "op": "is",
+          "value": false
+        }
+      ]
+    },
+    {
+      "key": "club",
+      "name": "Tea club",
+      "note": "Tagged Tea club: a box every month.",
+      "conditions": [
+        {
+          "field": "tag",
+          "op": "has",
+          "value": "Tea club"
+        }
+      ]
+    }
+  ]
+}

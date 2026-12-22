@@ -1,0 +1,81 @@
+{
+  "places": [
+    {
+      "key": "dar:back",
+      "name": "Storeroom",
+      "note": "Sealed bags, next to the roaster"
+    }
+  ],
+  "batches": [
+    {
+      "key": "b4",
+      "name": "Roast of Thursday",
+      "expected_in_days": 1,
+      "supplier": "From the roastery in Al Quoz",
+      "lines": [
+        {
+          "sku": "DB-HRZ-250-FL",
+          "quantity": 24
+        },
+        {
+          "sku": "DB-GUJ-1K-WB",
+          "quantity": 12
+        },
+        {
+          "sku": "DB-HRZ-250-WB",
+          "quantity": 24
+        }
+      ]
+    },
+    {
+      "key": "b5",
+      "name": "Porcelain, container 2",
+      "expected_in_days": 10,
+      "supplier": "From the supplier, by sea",
+      "lines": [
+        {
+          "sku": "DB-FNJ-GLD-6",
+          "quantity": 20
+        },
+        {
+          "sku": "DB-DLH-BRS",
+          "quantity": 6
+        }
+      ]
+    }
+  ],
+  "moves": [
+    {
+      "sku": "DB-ESP-250",
+      "quantity": 60,
+      "reason": "Received",
+      "minutes_ago": 5800,
+      "by": "master@example.com",
+      "note": "Roast of last Thursday"
+    },
+    {
+      "sku": "DB-GUJ-250-WB",
+      "quantity": 40,
+      "reason": "Received",
+      "minutes_ago": 5800,
+      "by": "master@example.com",
+      "note": "Roast of last Thursday"
+    },
+    {
+      "sku": "DB-FNJ-GLD-6",
+      "quantity": -1,
+      "reason": "Damaged",
+      "minutes_ago": 2300,
+      "by": "master@example.com",
+      "note": "One cup broken in the set"
+    },
+    {
+      "sku": "DB-DLH-BRS",
+      "quantity": -1,
+      "reason": "Gift or sample",
+      "minutes_ago": 7300,
+      "by": "master@example.com",
+      "note": "For the cafe window"
+    }
+  ]
+}
