@@ -57,9 +57,32 @@ SPDX-License-Identifier: Apache-2.0
 
   <p class="mt-3 mb-0 text-[11.5px] font-medium text-[#6f6d68]">
     {gettext(
-      "The legal name and the address are printed on invoices, packing slips and the footer of emails. The currency of a store cannot be changed after its first order."
+      "The legal name and the address are printed on invoices, packing slips and the footer of emails."
     )}
   </p>
+  <div
+    :if={@profile}
+    class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11.5px] font-medium text-[#6f6d68]"
+    data-testid="commerce-settings-currency-rule"
+  >
+    <span :if={@fixed_currency?}>
+      {gettext(
+        "The currency is fixed: the store has prices or orders in it, and an amount cannot change its money. To sell in another currency, make another store. Visitors can still read the prices in more currencies."
+      )}
+    </span>
+    <span :if={!@fixed_currency?} class="min-w-0 flex-1">
+      {gettext(
+        "The currency can be changed until the store has its first price. After that it is fixed."
+      )}
+    </span>
+    <UIAdapter.button
+      :if={!@fixed_currency?}
+      look={:plain}
+      label={gettext("Change the currency")}
+      phx-click={FormWindow.open(@currency)}
+      data-testid="commerce-settings-currency-change"
+    />
+  </div>
 
   <.live_component
     :if={@profile}
@@ -76,5 +99,17 @@ SPDX-License-Identifier: Apache-2.0
     }
     icon="store"
     width={600}
+  />
+  <.live_component
+    :if={@profile && !@fixed_currency?}
+    module={FormWindow}
+    id={@currency}
+    resource={CurrencyForm}
+    record_id={@profile.id}
+    current_user={@context.actor}
+    title={gettext("Currency of the store")}
+    sub={gettext("What {$store} charges in.", store: @context.site_name)}
+    icon="coin"
+    width={460}
   />
 </section>
