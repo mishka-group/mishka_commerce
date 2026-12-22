@@ -5,7 +5,7 @@
 defmodule MishkaCommerce.Buyers.SegmentFile do
   @moduledoc """
   The file of who is in a segment now and agreed to email, `/admin/dashboard/commerce/segments/:id/buyers`. Nobody who
-  did not agree is in it, and everybody who did is, however many: they are read a thousand at a time. Its id is the segment's, and who may read the segment may have it.
+  did not agree is in it, and everybody who did is, however many: they are read 250 at a time. Its id is the segment's, and who may read the segment may have it.
   """
 
   use Ash.Resource,
@@ -21,7 +21,7 @@ defmodule MishkaCommerce.Buyers.SegmentFile do
   alias MishkaCommerce.Helpers.Csv
   alias MishkaCommerce.Resources.Preparations.HandedFile
 
-  @at_once 1_000
+  @at_once 250
 
   actions do
     read :read do

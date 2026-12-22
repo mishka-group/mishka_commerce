@@ -236,14 +236,14 @@ defmodule MishkaCommerce.Buyers.SegmentTest do
     world
   end
 
-  test "the file has everybody, read a thousand at a time", %{world: world} do
-    world = world |> many(1_100) |> segment(:readers, [{"mail", "is", "yes"}])
+  test "the file has everybody, read some at a time", %{world: world} do
+    world = world |> many(600) |> segment(:readers, [{"mail", "is", "yes"}])
     row = Ash.get!(SegmentFile, thing(world, :readers).id, as(world))
     {{:ok, file}, most} = Test.most_rows(fn -> SegmentFile.file(row) end)
 
-    assert length(String.split(file.body, "\r\n", trim: true)) == 1 + 1_100 + 2
-    assert file.body =~ "buyer1@example.com" and file.body =~ "buyer1100@example.com"
-    assert most <= 1_000
+    assert length(String.split(file.body, "\r\n", trim: true)) == 1 + 600 + 2
+    assert file.body =~ "buyer1@example.com" and file.body =~ "buyer600@example.com"
+    assert most <= 250
   end
 
   test "the file has who agreed to email, and nobody else", %{world: world} do
