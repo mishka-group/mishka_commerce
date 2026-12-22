@@ -70,13 +70,25 @@ SPDX-License-Identifier: Apache-2.0
       :if={@numbers.best != []}
       rows={@numbers.best}
       currency={@numbers.sales.currency}
+      stores?={is_nil(@current_user.site_id)}
     />
     <p
-      :if={@numbers.best == []}
+      :if={@numbers.best == [] and @numbers.unrated == []}
       class="m-0 text-[12.5px] font-medium text-[#6f6d68]"
       data-testid="commerce-discounts-brought-empty"
     >
       {gettext("No discount was used in the last 30 days.")}
+    </p>
+    <p
+      :if={@numbers.unrated != []}
+      class="mb-0 mt-4 text-[12px] font-medium text-[#6f6d68]"
+      data-testid="commerce-discounts-unrated"
+    >
+      {gettext(
+        "Money in {$currencies} is not counted here: its store has no rate to {$currency} yet.",
+        currencies: Localized.list(@numbers.unrated),
+        currency: @numbers.sales.currency
+      )}
     </p>
   </Components.card>
 

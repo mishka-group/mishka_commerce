@@ -132,6 +132,23 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
       assert has_element?(view, "[data-testid=commerce-discounts-free-delivery-each]")
     end
 
+    test "of a master says what is not in the numbers, and never draws it as zero", %{
+      conn: conn,
+      store: store
+    } do
+      yen = World.world() |> World.store(:tea, currency: "JPY") |> World.store()
+      discount(store, "Spring")
+      discount(yen, "Haru")
+      sold(store, "SPRING")
+      sold(yen, "HARU")
+      view = open(conn)
+
+      brought = words(view, "commerce-discounts-brought-rows")
+      assert brought =~ "SPRING" and brought =~ store.site.name
+      refute brought =~ "HARU"
+      assert words(view, "commerce-discounts-unrated") =~ "JPY"
+    end
+
     test "says when somebody tries many codes, and so does the Overview", %{
       seller: seller,
       site: site,

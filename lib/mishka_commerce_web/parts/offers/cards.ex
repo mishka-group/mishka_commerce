@@ -12,10 +12,12 @@ defmodule MishkaCommerceWeb.Parts.Offers.Cards do
   alias MishkaCommerce.Offers.Kinds
   alias MishkaCommerceWeb.{Components, Design}
   alias MishkaCommerceWeb.Parts.Offers.{List, Moves, Words}
+  alias MishkaCommerceWeb.Shared.StoreName
 
   @doc "The discounts that brought the most, each with its sales and what it gave away on one scale."
   attr(:rows, :list, required: true, doc: "`MishkaCommerce.Offers.numbers/1`'s `best`")
   attr(:currency, :string, required: true)
+  attr(:stores?, :boolean, default: false, doc: "whether each row says its store")
 
   @spec brought(map()) :: Phoenix.LiveView.Rendered.t()
   def brought(assigns) do
@@ -35,7 +37,7 @@ defmodule MishkaCommerceWeb.Parts.Offers.Cards do
             <bdi>{discount.code || discount.name}</bdi>
           </.link>
           <span class="block truncate text-[11px] font-medium text-[#6f6d68]">
-            {Kinds.gives(discount)}
+            {Kinds.gives(discount)}<bdi :if={@stores?}> · {StoreName.of(discount.site_id)}</bdi>
           </span>
         </span>
         <span

@@ -554,6 +554,7 @@ defmodule MishkaCommerce.Offers do
   def numbers(actor) do
     uses = month(actor)
     currency = currency(actor)
+    {rated, others} = Enum.split_with(uses, &rated?(&1, currency))
 
     %{
       states: states(actor),
@@ -562,8 +563,21 @@ defmodule MishkaCommerce.Offers do
       orders: uses |> Enum.uniq_by(& &1.order_id) |> length(),
       sales: uses |> Enum.uniq_by(& &1.order_id) |> summed(& &1.sales_minor, currency),
       given: summed(uses, &given/1, currency),
-      best: best(uses, currency, actor)
+      best: best(rated, currency, actor),
+      unrated: others |> Enum.map(& &1.currency) |> Enum.uniq() |> Enum.sort()
     }
+  end
+
+  # A bit of its money has an amount in the currency of the page.
+  defp rated?(%{currency: same}, same), do: true
+
+  defp rated?(%{currency: from, site_id: site_id}, currency) do
+    with %{} = rates <- Rates.of(site_id),
+         {:ok, _money} <- Rates.convert(rates, money(1, from), currency) do
+      true
+    else
+      _no_rate -> false
+    end
   end
 
   defp given(use), do: use.amount_minor + use.delivery_minor

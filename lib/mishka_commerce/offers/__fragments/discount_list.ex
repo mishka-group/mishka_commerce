@@ -70,7 +70,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
           render &List.name/1
 
           ui do
-            width "minmax(200px,1.5fr)"
+            width "minmax(180px,1.5fr)"
             extra %{phone: :title}
           end
         end
@@ -99,7 +99,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
           render &List.gives/1
 
           ui do
-            width "minmax(170px,1.4fr)"
+            width "minmax(132px,1.4fr)"
             extra %{phone: :line}
           end
         end
@@ -112,7 +112,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
 
           ui do
             type Columns.Store
-            width "110px"
+            width "94px"
             extra %{phone: :line}
           end
         end
@@ -124,7 +124,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
           render &List.used/1
 
           ui do
-            width "minmax(118px,1fr)"
+            width "minmax(108px,1fr)"
             extra %{phone: :line}
           end
         end
@@ -136,7 +136,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
           render &List.sales/1
 
           ui do
-            width "92px"
+            width "84px"
             align :right
             extra %{phone: :aside}
           end
@@ -149,7 +149,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
           render &List.given/1
 
           ui do
-            width "92px"
+            width "84px"
             align :right
             extra %{phone: :hide}
           end
@@ -284,7 +284,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
         template MishkaCommerceWeb.Templates.Rows
 
         template_options dense: true,
-                         min_width: 1040,
+                         min_width: 1090,
                          testid: "commerce-discounts",
                          more: &List.more/0,
                          empty_text: &List.empty_text/0
