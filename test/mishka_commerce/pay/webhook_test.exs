@@ -301,4 +301,25 @@ defmodule MishkaCommerce.Pay.WebhookTest do
                actor: person(master)
              )
   end
+
+  test "a store's admin never reads what a listener said when a message failed" do
+    world = world() |> store(:kiln) |> connected() |> bank() |> person(:owner)
+    world = message(world, @paid, "pi_1")
+    [event] = events(world)
+    planted = "planted-#{System.unique_integer([:positive])}"
+    Ash.update!(event, %{last_error: planted}, action: :note_error, authorize?: false)
+    assert [%{last_error: ^planted}] = events(world)
+
+    for query <- [[], [select: [:id, :last_error]]] do
+      latest =
+        MishkaCommerce.latest_pay_events!(site_id(world), "stripe",
+          actor: person(world),
+          query: query
+        )
+
+      assert [%{id: id}] = latest
+      assert id == event.id
+      refute inspect(latest, limit: :infinity) =~ planted
+    end
+  end
 end

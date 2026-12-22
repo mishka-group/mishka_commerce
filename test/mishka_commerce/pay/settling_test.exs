@@ -24,6 +24,7 @@ defmodule MishkaCommerce.Pay.SettlingTest do
         way: "stripe:card",
         cart_id: Ecto.UUID.generate(),
         cart_version: "v1",
+        snapshot: %{"lines" => []},
         attempt: 1,
         total: money(minor),
         tax: nil,

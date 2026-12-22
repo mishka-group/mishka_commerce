@@ -3,135 +3,131 @@
 # SPDX-License-Identifier: Apache-2.0
 
 defmodule MishkaCommerce.Pay.LifeTest do
-  # The life of an attempt to pay, as the table in docs/handoffs/2026-12-22-getting-paid.md has it: the provider here
-  # is a map of pages and payments, and whatever a random run does to them, the rules at the end of each step hold.
+  # The life of money, as the tables in docs/handoffs/2026-12-22-getting-paid.md have it. Two buyers fill, press, pay
+  # and return in two shops on one account of a provider that remembers. Whatever a random run does, in whatever order,
+  # the rules at the end of each step hold, and they are asked of the provider's books, the shop's orders and the page
+  # "Needs you", not of the code under test.
   use MishkaCommerce.Test.Case, async: true
   use ExUnitProperties
 
-  import MishkaCommerce.Test.Pay, only: [connected: 1, connection: 1, payments: 1]
+  import MishkaCommerce.Test.Pay, only: [connected: 3, connection: 1, payments: 1, worked: 1]
   import MishkaCommerce.Test.Provider, only: [now: 1, put: 4, set: 2]
+  import MishkaCommerce.Test.Shop
 
-  alias MishkaCommerce.{Money, Pay}
-  alias MishkaCommerce.Pay.{Checkout, Moves}
-  alias MishkaCommerce.Test.Provider
+  alias MishkaCommerce.Pay
+  alias MishkaCommerce.Pay.{Checkout, Moves, Payment}
+  alias MishkaCommerce.Test.{Orders, Provider}
 
-  # --- the shop -----------------------------------------------------------------------------------
-
-  @versions %{"v1" => 5000, "v2" => 9000, "v3" => 3000}
-
-  defp usd(minor), do: Money.new(minor, "USD") |> elem(1)
-
-  defp shop do
-    world() |> store(:kiln) |> connected() |> switch("provider_tax", false)
-  end
-
-  defp press(world, cart, version, attempt) do
-    Pay.checkout(site_id(world), %{
-      way: "stripe:card",
-      cart_id: cart,
-      cart_version: version,
-      attempt: attempt,
-      total: usd(@versions[version]),
-      tax: nil,
-      success_url: "https://shop.test/a",
-      cancel_url: "https://shop.test/b"
-    })
-  end
-
-  defp told(run, payment), do: Provider.tell(run.world, run.agent, payment)
-
-  defp attempts(world),
-    do: Checkout |> Ash.read!(tenant: site_id(world), authorize?: false) |> Enum.sort_by(& &1.id)
-
-  defp attempt(world, id),
-    do: Ash.get(Checkout, id, tenant: site_id(world), authorize?: false, not_found_error?: false)
-
-  # What lane 5.1 does when a payment is told: the order of the version that was asked for, once for a cart, in one
-  # transaction with the settling. `:crash` breaks it after the settling, before the commit. `:another` is a shop that
-  # forgets the order the cart has and writes one more.
-  defp place(world, payment, orders, how \\ :once) do
-    with {:ok, %Checkout{cart_id: cart} = checkout} <- attempt(world, payment.reference),
-         had = Agent.get(orders, &Map.get(&1, cart)),
-         id = if(how == :another, do: nil, else: had) || Ecto.UUID.generate(),
-         {:ok, id} <-
-           Ash.transaction(Checkout, fn -> write(checkout, payment, id, how == :crash) end) do
-      assert had in [nil, id], "the cart has two orders"
-      Agent.update(orders, &Map.put(&1, cart, id))
-    end
-  end
-
-  defp write(checkout, payment, id, crash) do
-    order = %{
-      id: id,
-      cart_id: checkout.cart_id,
-      cart_version: checkout.cart_version,
-      total: Checkout.total(checkout)
-    }
-
-    case Pay.settle(checkout, payment, order) do
-      {state, _checkout} when state != :error and not crash -> id
-      _refused_or_crash -> Ash.DataLayer.rollback(Checkout, :no_order)
-    end
-  end
+  @by_hand :mark_paid in Enum.map(Ash.Resource.Info.actions(Payment), & &1.name)
+  @prices %{"v1" => 5000, "v2" => 9000, "v3" => 3000}
+  @carts [:mara, :tom]
+  @ways if @by_hand,
+          do: ["stripe:card", "stripe:card", "offline:bank_transfer"],
+          else: ["stripe:card"]
 
   # --- the rules ----------------------------------------------------------------------------------
 
-  defp rules!(world, orders, before) do
-    attempts = attempts(world)
-    payments = payments(world)
-    orders = Agent.get(orders, & &1)
+  defp rules!(run, before) do
+    attempts = attempts(run.world)
+    payments = payments(run.world)
+    orders = Orders.all(run.orders)
+    ids = for {_cart, %{id: id}} <- orders, do: id
 
-    for {cart, order} <- orders, do: order_has_its_money!(cart, order, attempts, payments)
-    for payment <- payments, do: money_is_known!(payment, Map.values(orders))
+    for {cart, order} <- orders, do: order!(run, cart, order, attempts, payments)
 
-    # Never two orders for one payment, nor two payments for one order.
-    taken = for %{order_id: "" <> id} <- payments, do: id
-    assert taken == Enum.uniq(taken)
+    assert [] =
+             for(%{needs: nil} = payment <- payments, payment.order_id not in ids, do: payment.id),
+           "money that nobody knows of"
 
-    # Never two orders for one cart, whichever attempt each was paid on.
-    ordered = for %{order_id: "" <> _} = attempt <- attempts, do: attempt.cart_id
-    assert ordered == Enum.uniq(ordered)
+    assert [] = for(%{order_id: "" <> id} <- payments, id not in ids, do: id),
+           "the money of an order that is not there"
 
-    # One attempt of a cart can be paid at a time.
-    payable = attempts |> Enum.filter(&Moves.payable?/1) |> Enum.map(& &1.cart_id)
-    assert payable == Enum.uniq(payable)
+    one_each!(run, attempts)
+    for attempt <- attempts, was = before[attempt.id], do: never_back!(attempt, was, payments)
 
-    for %{id: id, state: now} = attempt <- attempts, was = before[id], was != now do
-      never_back!(attempt, was, payments)
-    end
-
-    Map.new(attempts, &{&1.id, &1.state})
+    # Nobody ever asked for more back than was taken.
+    assert now(run.agent).over == 0
+    foreign!(run)
+    Map.new(attempts, &{&1.id, {&1.state, &1.order_id}})
   end
 
-  # No order without its money, but for one whose money was let go, which is closed.
-  defp order_has_its_money!(cart, order, attempts, payments) do
-    assert [%{cart_id: ^cart} = of] = Enum.filter(attempts, &(&1.order_id == order))
-    paid = Enum.find(payments, &(&1.id == of.payment_id))
+  defp one_each!(run, attempts) do
+    # A cart is one order, whichever attempts paid it.
+    of_cart = for %{order_id: "" <> id, cart_id: cart} <- attempts, uniq: true, do: {cart, id}
+    assert length(of_cart) == length(Enum.uniq_by(of_cart, &elem(&1, 0))), "a cart has two orders"
 
-    assert %{order_id: ^order, given_back_at: nil} = paid
-    assert {paid.reference, paid.key_set} == {of.id, of.key_set}
-    assert Pay.amount(paid) == Checkout.total(of)
-    gone? = paid.status in [:canceled, :failed]
+    # The orders were told once each that their money came by one attempt.
+    told = for {id, said} when said in [:ok, :part] <- Orders.said(run.orders), do: id
+    settled = for %{state: :settled, order_id: id} <- attempts, do: id
+    assert Enum.sort(told) == Enum.sort(settled)
 
-    case of.state do
-      :closed -> assert paid.needs == :money_gone
-      waits when waits in [:held, :waiting] -> refute gone?
-      state -> assert state == :settled
-    end
+    # A sale can be paid at one place at a time.
+    payable = for attempt <- attempts, Moves.payable?(attempt), do: attempt.cart_id
+    assert payable == Enum.uniq(payable), "two attempts of a cart can be paid"
   end
 
-  # No money without an order or a notice, and an order the shop does not have is no order.
-  defp money_is_known!(%{order_id: nil, needs: needs}, _orders),
-    do: assert(is_atom(needs) and needs)
+  defp order!(run, cart, order, attempts, payments) do
+    # It is the cart as the buyer saw it as they pressed.
+    assert [first] = Enum.filter(attempts, &(&1.order_id == order.id and &1.for_order_id == nil)),
+           "an order of no attempt, or of two"
 
-  defp money_is_known!(%{order_id: id}, orders), do: assert(id in orders)
+    assert first.cart_id == cart
+    assert first.total_minor == @prices[first.snapshot["cart"]]
 
-  # Never a step back, and one that was over comes back only by a person's word.
-  defp never_back!(attempt, was, payments) do
+    for %{state: :settled} = attempt <- attempts, attempt.order_id == order.id do
+      payment = Enum.find(payments, &(&1.id == attempt.payment_id))
+      assert payment.order_id == order.id
+      {asked, taken} = books(run, payment)
+      assert asked == attempt.total_minor, "settled by another sum"
+      assert taken > 0, "settled, and nothing was taken"
+
+      if {order.id, :part} not in Orders.said(run.orders),
+        do: assert(taken == attempt.total_minor, "settled, and not all of it was taken")
+    end
+
+    if Pay.paid_in_full?(first), do: paid!(run, order.id, first, payments)
+  end
+
+  defp paid!(run, id, first, payments) do
+    has = for payment <- payments, payment.order_id == id, do: net(run, payment)
+    assert Enum.sum(has) >= first.total_minor, "paid in full, says who?"
+    refute Enum.any?(payments, &(&1.order_id == id and &1.disputed))
+  end
+
+  # What the one that took the money says of a payment: what was asked and what it took.
+  defp books(_run, %{provider: "offline"} = payment),
+    do: {Pay.amount(payment).minor, Pay.Figures.taken(payment)}
+
+  defp books(run, payment) do
+    kept = now(run.agent).payments[payment.provider_id]
+    {kept["amount"], Provider.taken(kept)}
+  end
+
+  defp net(run, payment) do
+    {_asked, taken} = books(run, payment)
+    taken - refunded(run, payment)
+  end
+
+  defp refunded(_run, %{provider: "offline"} = payment), do: Pay.refunded(payment).minor
+  defp refunded(run, payment), do: now(run.agent).payments[payment.provider_id][:refunded] || 0
+
+  # The other shop hears of every sale here, and none of them is its own to touch.
+  defp foreign!(run) do
+    theirs = payments(run.other)
+    assert Enum.all?(theirs, &(&1.needs == :not_from_shop and &1.order_id == nil))
+    assert needs_you(run.other) == []
+  end
+
+  # Never a step back. What was over comes back by a person's word, or when its own order's money came after all.
+  defp never_back!(%{state: state}, {state, _order}, _payments), do: :ok
+
+  defp never_back!(attempt, {was, order}, payments) do
     assert attempt.state in reachable(was), "#{was} became #{attempt.state}"
 
-    if was in [:superseded, :closed],
-      do: assert(Enum.find(payments, &(&1.id == attempt.payment_id)).accepted_at)
+    if was in [:superseded, :closed] and order == nil do
+      payment = Enum.find(payments, &(&1.id == attempt.payment_id))
+      assert payment.accepted_at, "#{was} was paid, and no person said so"
+    end
   end
 
   defp reachable(state, seen \\ []) do
@@ -139,92 +135,123 @@ defmodule MishkaCommerce.Pay.LifeTest do
     Enum.uniq(next ++ Enum.flat_map(next, &reachable(&1, [state | next ++ seen])))
   end
 
-  # --- one step of a run ---------------------------------------------------------------------------
+  # --- what can happen ------------------------------------------------------------------------------
 
   # The number of a row counts from the newest, so an event nearly always finds one.
   defp nth, do: frequency([{4, constant(0)}, {2, constant(1)}, {1, integer(0..9)}])
+  defp cart, do: frequency([{3, constant(:mara)}, {1, constant(:tom)}])
+  defp version, do: member_of(Map.keys(@prices))
 
   defp events do
     frequency([
-      {6, tuple({constant(:press), member_of([:same, :next]), nested()})},
-      {2, tuple({constant(:change), member_of(Map.keys(@versions))})},
-      {8, tuple({constant(:pay), nth()})},
-      {7, tuple({constant(:tell), nth(), boolean()})},
-      {2, constant({:two_tabs})},
-      {5, tuple({constant(:place), nth(), member_of([:once, :once, :once, :crash, :another])})},
+      {7,
+       tuple({constant(:press), cart(), member_of([:same, :next]), member_of(@ways), nested()})},
+      {2, tuple({constant(:change), cart(), version()})},
+      {7, tuple({constant(:pay), nth(), pays()})},
+      {5, tuple({constant(:tell), nth(), member_of([:once, :twice, :silent])})},
+      {2, tuple({constant(:two_tabs), cart()})},
+      {6, tuple({constant(:job), member_of([:well, :well, :well, :crash, :another, :sold_out])})},
       {2, tuple({constant(:return), nth()})},
       {1, tuple({constant(:line), member_of([false, false, true, :lost])})},
       {1, tuple({constant(:expire), nth()})},
-      {3, tuple({constant(:accept), nth(), member_of([:once, :another])})},
+      {2, tuple({constant(:accept), nth(), member_of([:well, :another, :sold_out])})},
       {1, tuple({constant(:give_back), nth()})},
-      {1, tuple({constant(:mode), member_of([:test, :live])})},
+      {2, tuple({constant(:refund), nth(), integer(1..6000), member_of(["a", "b", "c"])})},
+      {1, tuple({constant(:dispute), nth()})},
+      {1, tuple({constant(:mode), member_of([:test, :live, :live])})},
       {2, tuple({constant(:hold), boolean()})},
-      {4, tuple({constant(:later), member_of(["succeeded", "canceled"]), nth()})},
-      {1, tuple({constant(:closes), boolean()})},
-      {1, constant({:job})}
+      {4, tuple({constant(:later), later(), nth()})},
+      {2, tuple({constant(:by_hand), member_of([:mark_paid, :mark_paid, :cancel]), nth()})},
+      {3, tuple({constant(:rest), cart(), member_of([0, 0, 2000]), member_of(@ways)})},
+      {1, tuple({constant(:closes), boolean()})}
     ])
   end
+
+  # A buyer pays what is asked, is declined, or somebody makes a payment of another sum with our reference.
+  defp pays, do: frequency([{8, constant(:well)}, {1, constant(:declined)}, {1, constant(:less)}])
+
+  defp later, do: member_of(["succeeded", "canceled", :part])
 
   # What may happen while the provider answers.
   defp nested do
     frequency([
       {5, constant(nil)},
-      {1, tuple({constant(:change), member_of(Map.keys(@versions))})},
+      {1, tuple({constant(:change), version()})},
       {1, constant({:pay_now})},
       {1, constant({:press_again})}
     ])
   end
 
-  defp step({:press, which, nested}, run) do
-    run = if which == :next, do: %{run | attempt: run.attempt + 1}, else: run
-    set(run.agent, during: nested && fn page -> during(nested, page, run) end)
-    _answer = press(run.world, run.cart, run.version, run.attempt)
+  # --- one step of a run ----------------------------------------------------------------------------
+
+  defp step({:press, who, which, way, nested}, run) do
+    run = if which == :next, do: next(run, who), else: run
+    set(run.agent, during: nested && fn page -> during(nested, page, who, run) end)
+    _answer = pressed(run, who, way)
     set(run.agent, during: nil)
-    # A change that came while it was opened is the shop's version now.
-    %{run | version: Agent.get(run.shop, & &1) || run.version}
+    worked(run.world)
+    # A change that came while it was opened is the buyer's cart now.
+    version = Agent.get(run.meanwhile, & &1[who])
+    if version && version != run.carts[who].version, do: changed(run, who, version), else: run
   end
 
-  defp step({:change, version}, run) do
-    Agent.update(run.shop, fn _was -> version end)
-    :ok = Pay.cart_changed(site_id(run.world), run.cart, version)
+  defp step({:change, who, version}, run) do
+    :ok = Pay.cart_changed(site_id(run.world), run.carts[who].id, version)
 
     # Nothing of the old cart can be paid any more, but for what was paid already.
-    for old <- attempts(run.world), Moves.payable?(old), old.cart_version != version do
+    for %{for_order_id: nil} = old <- attempts(run.world),
+        old.cart_id == run.carts[who].id and Moves.payable?(old) and old.cart_version != version do
       assert Enum.any?(payments(run.world), &(&1.reference == old.id))
     end
 
-    attempt = if version == run.version, do: run.attempt, else: run.attempt + 1
-    %{run | version: version, attempt: attempt}
+    changed(run, who, version)
   end
 
-  defp step({:pay, nth}, run), do: with_nth(run, :pages, nth, &Provider.pay(run.agent, &1))
+  defp step({:pay, nth, how}, run) do
+    with_nth(run, :pages, nth, fn page ->
+      case how do
+        :well -> Provider.pay(run.agent, page)
+        :less -> Provider.pay(run.agent, page, %{"amount" => 1})
+        :declined -> declined(run, page)
+      end
+    end)
+  end
 
-  # The buyer pays, and before the shop hears of it pays the next attempt in another tab.
-  defp step({:two_tabs}, run) do
+  # The buyer pays, and before the shop hears of it pays the next attempt in another tab. The shop hears both and works.
+  defp step({:two_tabs, who}, run) do
     Enum.reduce(
-      [{:pay, 0}, {:press, :next, nil}, {:pay, 0}, {:tell, 0, false}, {:tell, 1, false}],
+      [
+        {:closes, false},
+        {:press, who, :next, "stripe:card", nil},
+        {:press, who, :next, "stripe:card", nil},
+        {:pay, 1, :well},
+        {:pay, 0, :well},
+        {:tell, 0, :once},
+        {:job, :well},
+        {:tell, 1, :once},
+        {:accept, 0, :another}
+      ],
       run,
       &step/2
     )
   end
 
-  defp step({:tell, nth, twice?}, run) do
-    times = if twice?, do: 2, else: 1
+  defp step({:tell, nth, how}, run),
+    do: with_nth(run, :payments, nth, &told(run, &1, how, now(run.agent).down))
 
-    with_nth(run, :payments, nth, fn payment ->
-      for _time <- 1..times, now(run.agent).down == false, do: told(run, payment)
-    end)
-  end
-
-  defp step({:place, nth, how}, run) do
-    with_payment(run, nth, &place(run.world, &1, run.orders, how))
+  defp step({:job, how}, run) do
+    Orders.next(run.orders, how(how))
+    works(run)
+    Orders.next(run.orders, nil)
+    run
   end
 
   defp step({:return, nth}, run) do
-    case newest(attempts(run.world), nth) do
-      nil -> run
-      checkout -> run |> tap(fn _run -> Pay.refresh(checkout) end)
-    end
+    with %Checkout{} = checkout <- newest(attempts(run.world), nth),
+         {:ok, now} <- Pay.refresh(checkout),
+         do: Pay.place_order(now)
+
+    run
   end
 
   defp step({:line, down}, run) do
@@ -232,11 +259,10 @@ defmodule MishkaCommerce.Pay.LifeTest do
     %{run | lost?: run.lost? or down == :lost}
   end
 
-  defp step({:closes, can?}, run),
-    do:
-      run
-      |> Map.update!(:closed?, &(&1 and can?))
-      |> tap(fn _run -> set(run.agent, closes: can?) end)
+  defp step({:closes, can?}, run) do
+    set(run.agent, closes: can?)
+    Map.update!(run, :closed?, &(&1 and can?))
+  end
 
   defp step({:expire, nth}, run) do
     with_nth(run, :pages, nth, fn page ->
@@ -246,13 +272,29 @@ defmodule MishkaCommerce.Pay.LifeTest do
   end
 
   defp step({:give_back, nth}, run),
-    do: with_payment(run, nth, &Pay.give_back(&1, authorize?: false))
+    do: with_payment(run, nth, &Pay.give_back(&1, as(run.world)))
 
-  # An accepted payment is told to whoever places orders, who does.
+  defp step({:refund, nth, minor, reference}, run) do
+    with_payment(run, nth, &Pay.refund(&1, usd(minor), reference: reference, by: "mara"))
+  end
+
   defp step({:accept, nth, how}, run) do
-    with_payment(run, nth, fn payment ->
-      with {:ok, accepted} <- Pay.accept(payment, authorize?: false),
-           do: place(run.world, accepted, run.orders, how)
+    Orders.next(run.orders, how(how))
+    with_payment(run, nth, &Pay.accept(&1, as(run.world)))
+    Orders.next(run.orders, nil)
+    run
+  end
+
+  defp step({:dispute, nth}, run) do
+    with_nth(run, :payments, nth, fn id ->
+      payment = now(run.agent).payments[id]
+
+      if payment["status"] == "succeeded" do
+        charge =
+          Map.merge(%{"object" => "charge", "id" => "ch_" <> id}, payment["latest_charge"] || %{})
+
+        put(run.agent, :payments, id, %{"latest_charge" => Map.put(charge, "disputed", true)})
+      end
     end)
   end
 
@@ -268,38 +310,138 @@ defmodule MishkaCommerce.Pay.LifeTest do
   defp step({:hold, on}, run),
     do: %{run | world: setting(run.world, "commerce.pay.capture_when_sent", on)}
 
-  # The held money is taken, or let go.
-  defp step({:later, status, nth}, run) do
-    with_nth(run, :payments, nth, fn payment ->
-      if now(run.agent).payments[payment]["status"] == "requires_capture",
-        do: put(run.agent, :payments, payment, %{"status" => status})
+  # The held money is taken, a part of it, or let go. One that was let go or declined can come after all.
+  defp step({:later, how, nth}, run) do
+    with_nth(run, :payments, nth, fn id ->
+      case {now(run.agent).payments[id]["status"], how} do
+        {"requires_capture", :part} ->
+          put(run.agent, :payments, id, %{"status" => "succeeded", "amount_received" => 1000})
+
+        {"requires_capture", status} ->
+          put(run.agent, :payments, id, %{"status" => status})
+
+        {gone, "succeeded"} when gone in ["canceled", "requires_payment_method"] ->
+          put(run.agent, :payments, id, %{"status" => "succeeded"})
+
+        _it_is_over ->
+          :ok
+      end
     end)
   end
 
-  defp step({:job}, run) do
-    for checkout <- attempts(run.world),
-        do: Ash.update!(checkout, %{}, action: :tend, authorize?: false)
+  # A person says that the money came by hand, or that it never will.
+  defp step({:by_hand, action, nth}, run) do
+    waits = run.world |> payments() |> Enum.filter(&(&1.provider == "offline"))
+    payment = newest(waits, nth)
+    if payment, do: Ash.update(payment, %{}, [action: action] ++ as(run.world))
+    worked(run.world)
+    run
+  end
+
+  # The order costs more now, or its money was let go: the buyer is asked for the rest.
+  defp step({:rest, who, dearer, way}, run) do
+    cart = run.carts[who].id
+
+    with %{total: total} = order <- Orders.all(run.orders)[cart] do
+      now = %{order | total: usd(total.minor + dearer)}
+      Orders.costs(run.orders, cart, now.total)
+      :ok = Pay.order_changed(site_id(run.world), now)
+      owed = Pay.figures(site_id(run.world), order.id, now.total).to_ask
+
+      with {:ok, %{checkout: checkout}} <- rest(run.world, now, way) do
+        assert checkout.total_minor == owed.minor
+        worked(run.world)
+      end
+    end
 
     run
   end
 
-  defp during({:change, version}, _page, run) do
-    Agent.update(run.shop, fn _was -> version end)
-    Pay.cart_changed(site_id(run.world), run.cart, version)
+  defp how(:well), do: nil
+  defp how(:sold_out), do: {:refuse, "The mug is sold out."}
+  defp how(other), do: other
+
+  defp next(run, who), do: update_in(run.carts[who].attempt, &(&1 + 1))
+
+  defp changed(run, who, version) do
+    Agent.update(run.meanwhile, &Map.delete(&1, who))
+
+    if version == run.carts[who].version,
+      do: run,
+      else: put_in(next(run, who).carts[who].version, version)
+  end
+
+  defp pressed(run, who, way, more \\ 0) do
+    %{id: id, version: version, attempt: attempt} = run.carts[who]
+
+    press(run.world, %{
+      way: way,
+      cart_id: id,
+      cart_version: version,
+      attempt: attempt + more,
+      costs: @prices[version],
+      snapshot: %{"cart" => version}
+    })
+  end
+
+  defp declined(run, page) do
+    id =
+      Provider.pay(run.agent, page, %{
+        "status" => "requires_payment_method",
+        "last_payment_error" => %{}
+      })
+
+    # The page is still there for another card.
+    if id, do: put(run.agent, :pages, page, %{status: "open"})
+  end
+
+  defp told(run, id, :once, false), do: tell(run, id)
+  defp told(run, id, :twice, false), do: for(_time <- 1..2, do: tell(run, id))
+  defp told(run, id, :silent, false), do: dies(run, id)
+  defp told(_run, _id, _how, _no_line), do: :ok
+
+  # Both shops have their address at the provider, so both hear.
+  defp tell(run, id) do
+    Provider.tell(run.world, run.agent, id)
+    Provider.tell(run.other, run.agent, id)
+  end
+
+  # The payment's row is written, and what heard of it died before it did anything.
+  defp dies(run, id) do
+    said = now(run.agent).payments[id]
+    known = Enum.find(payments(run.world), &(&1.provider_id == id))
+    word = %{"succeeded" => "paid", "canceled" => "canceled"}[said["status"]]
+    simple? = said["amount_received"] == nil and said["latest_charge"] == nil
+
+    if known && word && simple? && known.status in [:authorized, :failed],
+      do: silently(run.world, id, status: word)
+  end
+
+  defp works(run) do
+    ExUnit.CaptureLog.capture_log(fn ->
+      for checkout <- attempts(run.world),
+          do: Ash.update!(checkout, %{}, action: :tend, authorize?: false)
+
+      drives(run.world)
+    end)
+  end
+
+  defp during({:change, version}, _page, who, run) do
+    Agent.update(run.meanwhile, &Map.put(&1, who, version))
+    Pay.cart_changed(site_id(run.world), run.carts[who].id, version)
   end
 
   # The buyer pays, the shop hears it and the order is there, before we read the provider's first answer.
-  defp during({:pay_now}, page, run) do
-    payment = Provider.pay(run.agent, page)
+  defp during({:pay_now}, page, _who, run) do
+    id = Provider.pay(run.agent, page)
 
     if now(run.agent).down == false do
-      told(run, payment)
-      run.world |> payments() |> Enum.each(&place(run.world, &1, run.orders))
+      Provider.tell(run.world, run.agent, id)
+      drives(run.world)
     end
   end
 
-  defp during({:press_again}, _page, run),
-    do: press(run.world, run.cart, run.version, run.attempt + 1)
+  defp during({:press_again}, _page, who, run), do: pressed(run, who, "stripe:card", 1)
 
   defp with_nth(run, kind, nth, fun) do
     id = run.agent |> now() |> Map.fetch!(kind) |> Map.keys() |> newest(nth)
@@ -321,54 +463,74 @@ defmodule MishkaCommerce.Pay.LifeTest do
     |> Enum.at(rem(nth, length(rows)))
   end
 
+  # --- the run ---------------------------------------------------------------------------------------
+
+  # Many runs, by LIFE_RUNS, take longer than a test may.
+  @tag timeout: 1_200_000
   property "whatever happens, in whatever order: money, orders and notices agree, and nothing goes back" do
     check all events <- list_of(events(), min_length: 10, max_length: 40),
-              max_runs: String.to_integer(System.get_env("LIFE_RUNS") || "25") do
-      run = %{
-        world: shop(),
-        cart: Ecto.UUID.generate(),
-        version: "v1",
-        attempt: 1,
-        closed?: true,
-        lost?: false,
-        agent: Provider.start(),
-        orders: start_link_agent(%{}),
-        shop: start_link_agent(nil)
-      }
-
-      events |> Enum.reduce({run, %{}}, &played/2) |> settled_down!()
+              max_runs: String.to_integer(System.get_env("LIFE_RUNS") || "20") do
+      events |> Enum.reduce({open(), %{}}, &played/2) |> settled_down!()
     end
   end
 
-  defp start_link_agent(value), do: Agent.start_link(fn -> value end) |> elem(1)
+  defp open do
+    world = shop()
+    world = if @by_hand, do: connected(world, "offline", mode: :live), else: world
 
-  # The line is back, every message came and the job ran: nothing is lost, and nothing that ended can be paid.
-  defp settled_down!({run, before}) do
-    set(run.agent, down: false, closes: true, during: nil)
-    for {payment, _said} <- now(run.agent).payments, do: told(run, payment)
-    step({:job}, run)
-    rules!(run.world, run.orders, before)
-
-    known = run.world |> payments() |> Enum.map(& &1.provider_id) |> Enum.sort()
-    assert known == run.agent |> now() |> Map.fetch!(:payments) |> Map.keys() |> Enum.sort()
-
-    # A page that can be paid is of an attempt that can be. One whose address never reached us, or that the provider
-    # could not end, is the exception, and its payment is a notice.
-    if run.closed? and not run.lost? do
-      mine = for attempt <- attempts(run.world), Moves.payable?(attempt), do: attempt.checkout_id
-      open = for {id, %{status: "open"}} <- now(run.agent).pages, do: id
-      assert open -- mine == []
-    end
-
-    for %{state: state} = attempt <- attempts(run.world), state not in [:opening, :open] do
-      assert attempt.to_close == []
-      # A provider that could not end one is watched instead.
-      if run.closed?, do: assert(now(run.agent).pages[attempt.checkout_id][:status] != "open")
-    end
+    %{
+      world: world,
+      other: world |> shop(:matcha),
+      carts: Map.new(@carts, &{&1, %{id: Ecto.UUID.generate(), version: "v1", attempt: 1}}),
+      closed?: true,
+      lost?: false,
+      agent: Provider.start(),
+      orders: Orders.open(world, &usd(@prices[&1["cart"]])),
+      meanwhile: Agent.start_link(fn -> %{} end) |> elem(1)
+    }
   end
 
   defp played(event, {run, before}) do
     run = step(event, run)
-    {run, rules!(run.world, run.orders, before)}
+    {run, rules!(run, before)}
   end
+
+  # The line is back, every message came and the job ran: nothing is lost, and nothing that ended can be paid.
+  defp settled_down!({run, before}) do
+    set(run.agent, down: false, closes: true, during: nil)
+    for {payment, _said} <- now(run.agent).payments, do: tell(run, payment)
+    for _again <- 1..2, do: works(run)
+    rules!(run, before)
+
+    asks = Enum.map(needs_you(run.world), & &1.id)
+    attempts = attempts(run.world)
+
+    for payment <- payments(run.world), do: known!(run, payment, asks, attempts)
+
+    known = for %{provider: "stripe"} = payment <- payments(run.world), do: payment.provider_id
+
+    assert Enum.sort(known) ==
+             run.agent |> now() |> Map.fetch!(:payments) |> Map.keys() |> Enum.sort()
+
+    # A page that can be paid is of an attempt that can be. One whose address never reached us, or that the provider
+    # could not end, is the exception, and its payment is a notice.
+    if run.closed? and not run.lost? do
+      mine = for attempt <- attempts, Moves.payable?(attempt), do: attempt.checkout_id
+      open = for {id, %{status: "open"}} <- now(run.agent).pages, do: id
+      assert open -- mine == []
+    end
+  end
+
+  # Real money the store has is in an order that knows it, or on the page where a person decides.
+  defp known!(run, %{key_set: :live} = payment, asks, attempts) do
+    attempt = Enum.find(attempts, &(&1.payment_id == payment.id))
+
+    cond do
+      net(run, payment) <= 0 -> :ok
+      payment.order_id == nil -> assert payment.id in asks, "money that no person is told of"
+      true -> assert attempt.state == :settled, "money came, and its order was not told"
+    end
+  end
+
+  defp known!(_run, _of_a_trial, _asks, _attempts), do: :ok
 end

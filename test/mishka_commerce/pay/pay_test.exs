@@ -20,6 +20,7 @@ defmodule MishkaCommerce.PayTest do
         way: "stripe:card",
         cart_id: Ecto.UUID.generate(),
         cart_version: "v1",
+        snapshot: %{"lines" => []},
         attempt: 1,
         total: usd(5000),
         tax: nil,
@@ -113,7 +114,7 @@ defmodule MishkaCommerce.PayTest do
       |> act("pays with nothing", &checkout(&1, %{way: "stripe:gold"}))
       |> assert_refused(gone)
 
-      world |> act("pays nothing", &checkout(&1, %{total: usd(0)})) |> assert_refused()
+      world |> act("pays less than nothing", &checkout(&1, %{total: usd(-1)})) |> assert_refused()
 
       MishkaCommerce.withhold_pay_way!(way(world, "stripe:card"), as(world))
       world |> act("pays", &checkout/1) |> assert_refused(gone)
@@ -241,9 +242,11 @@ defmodule MishkaCommerce.PayTest do
         world()
         |> store(:kiln)
         |> connected("stripe", mode: :live)
-        |> bank(%{"pi_1" => 5000})
-        |> message(@paid, "pi_1", set: :live)
-        |> worked()
+        |> bank()
+
+      {:ok, %{checkout: %{id: id}}} = checkout(world)
+      said = %{"amount" => 5000, "metadata" => %{"mishka_pay_reference" => id}}
+      world |> bank(%{"pi_1" => said}) |> message(@paid, "pi_1", set: :live) |> worked()
 
       scope = [tenant: site_id(world), authorize?: false]
       MishkaCommerce.set_provider_mode!(connection(world), :test, scope)

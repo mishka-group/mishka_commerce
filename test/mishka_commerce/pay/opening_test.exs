@@ -27,6 +27,7 @@ defmodule MishkaCommerce.Pay.OpeningTest do
       way: "stripe:card",
       cart_id: cart,
       cart_version: "v1",
+      snapshot: %{"lines" => []},
       attempt: 1,
       total: usd(5000),
       tax: nil,
@@ -243,7 +244,7 @@ defmodule MishkaCommerce.Pay.OpeningTest do
     assert [] = MishkaCommerce.payments_that_need_you!(as(world))
   end
 
-  test "a payment of nobody's here is kept: loud when it names a checkout, quiet when it does not" do
+  test "a payment of nobody's here is kept, and nobody is asked about it" do
     world = shop(:live) |> person(:owner)
     provider = Provider.start()
     {:ok, _open} = press(world, cart())
@@ -260,14 +261,10 @@ defmodule MishkaCommerce.Pay.OpeningTest do
       Provider.tell(world, provider, id)
     end
 
-    assert %{"pi_a" => :unknown_checkout, "pi_b" => :not_from_shop} =
+    assert %{"pi_a" => :not_from_shop, "pi_b" => :not_from_shop} =
              world |> payments() |> Map.new(&{&1.provider_id, &1.needs})
 
-    assert ["pi_a"] =
-             world
-             |> as()
-             |> MishkaCommerce.payments_that_need_you!()
-             |> Enum.map(& &1.provider_id)
+    assert [] = MishkaCommerce.payments_that_need_you!(as(world))
   end
 
   test "an answer the provider was asked for earlier never replaces a later one" do
