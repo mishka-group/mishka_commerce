@@ -1,0 +1,328 @@
+<%!--
+SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+
+SPDX-License-Identifier: Apache-2.0
+--%>
+
+<div class="mk-page flex flex-col gap-4" data-testid="commerce-languages">
+  <Components.design_styles nonce={assigns[:csp_nonce]} user={@current_user} />
+  <Components.page_head
+    title={gettext("Languages and currencies")}
+    crumbs={[
+      %{label: gettext("Commerce"), navigate: path(@socket, "/admin/dashboard/commerce")},
+      %{label: gettext("Languages and currencies")}
+    ]}
+  >
+    <:sub>
+      <span data-testid="commerce-languages-scope">
+        {(@rates &&
+            gettext("{$store} charges in {$currency}, whatever the visitor sees.",
+              store: @site_name,
+              currency: @rates.base
+            )) || gettext("The languages of the shop and the money a visitor reads.")}
+      </span>
+    </:sub>
+    <:actions :if={@site_id && cms_settings?(@current_user)}>
+      <Components.action_button
+        icon="plus"
+        navigate={path(@socket, "/admin/dashboard/settings")}
+        data-testid="commerce-languages-add-language"
+      >
+        {gettext("Add a language in the CMS")}
+      </Components.action_button>
+    </:actions>
+  </Components.page_head>
+
+  <StorePick.card
+    :if={!@site_id}
+    id="commerce-languages-store-pick"
+    current_user={@current_user}
+  />
+
+  <Components.banner
+    :if={@site_id && !@rates}
+    title={gettext("This site is not a store yet.")}
+    testid="commerce-languages-no-store"
+  >
+    <:action>
+      <Components.action_button
+        variant={:primary}
+        navigate={path(@socket, "/admin/dashboard/commerce")}
+      >
+        {gettext("Set it up")}
+      </Components.action_button>
+    </:action>
+  </Components.banner>
+
+  <Components.head_cards :if={@rates} cards={stats(assigns)} testid="commerce-languages-stats" />
+
+  <div
+    :if={@rates}
+    class="grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] items-start gap-4 max-[980px]:grid-cols-1"
+  >
+    <div class="flex min-w-0 flex-col gap-4">
+      <Components.card
+        title={gettext("Languages of {$store}", store: @site_name)}
+        sub={
+          gettext(
+            "The languages are those of the site in the CMS. Turn one off while its texts are not ready."
+          )
+        }
+        testid="commerce-languages-card"
+      >
+        <.live_component
+          module={Table}
+          id={@ids.languages}
+          resource={ShopLanguage}
+          current_user={@current_user}
+        />
+      </Components.card>
+
+      <Components.card
+        :if={@counted?}
+        title={gettext("Texts that are missing")}
+        sub={gettext("What has no words yet in the language you pick.")}
+        testid="commerce-languages-missing"
+        body_class="px-5 pt-3 pb-4"
+      >
+        <:tools>
+          <Components.segmented
+            :if={length(@languages) > 1}
+            options={Enum.map(@languages, &%{value: &1, label: Languages.name(&1)})}
+            value={@language}
+            event="language"
+            label={gettext("Which language")}
+            testid="commerce-languages-missing-language"
+          />
+        </:tools>
+        <.live_component
+          module={Table}
+          id={missing(@language)}
+          resource={MissingText}
+          current_user={@current_user}
+          fixed_filters={%{language: @language}}
+        />
+        <p class="mt-3 mb-0 text-[11.5px] font-medium text-[#6f6d68]">
+          {gettext(
+            "A text that is missing is shown in the main language, so a page is never empty."
+          )}
+        </p>
+      </Components.card>
+
+      <Components.card
+        title={gettext("Two kinds of text")}
+        sub={
+          gettext(
+            "Your texts are translated in this admin. The fixed texts of the shop come with the release."
+          )
+        }
+        testid="commerce-languages-kinds"
+      >
+        <div class="grid grid-cols-2 gap-3 max-[640px]:grid-cols-1">
+          <Components.block class="px-3.5 py-[13px]">
+            <div class="flex items-center gap-2 text-[12.5px] font-bold text-[#17161a]">
+              <Components.glyph name="edit" size={14} />{gettext("Your texts")}
+            </div>
+            <p class="mt-1.5 mb-0 text-xs leading-normal font-medium text-[#6f6d68]">
+              {gettext(
+                "What you write yourself, such as the name of a product. Kept with the store and live at once."
+              )}
+            </p>
+          </Components.block>
+          <Components.block class="px-3.5 py-[13px]">
+            <div class="flex items-center gap-2 text-[12.5px] font-bold text-[#17161a]">
+              <Components.glyph name="lock" size={14} />{gettext("Fixed texts")}
+            </div>
+            <p class="mt-1.5 mb-0 text-xs leading-normal font-medium text-[#6f6d68]">
+              {gettext(
+                "Buttons, the cart and the checkout, from the Gettext catalogue of the site, compiled into the release."
+              )}
+            </p>
+          </Components.block>
+        </div>
+
+        <div
+          class="mt-3"
+          data-testid="commerce-languages-fixed"
+          aria-busy={is_nil(@fixed) && "true"}
+        >
+          <div :if={is_nil(@fixed)} class="mk-skel h-9 w-full rounded"></div>
+          <p
+            :if={@fixed && fixed_rows(@languages, @fixed) == []}
+            class="m-0 text-xs font-medium text-[#6f6d68]"
+          >
+            {gettext(
+              "The catalogue of this site has no text of Commerce yet, so its fixed texts are in English."
+            )}
+          </p>
+          <div
+            :for={row <- (@fixed && fixed_rows(@languages, @fixed)) || []}
+            class="grid grid-cols-[110px_minmax(0,1fr)_auto] items-center gap-3 border-b border-[#f0efea] py-[9px] last:border-b-0"
+            data-testid={"commerce-languages-fixed-#{row.code}"}
+          >
+            <span class="text-[12.5px] font-bold text-[#17161a]">{row.name}</span>
+            <Components.meter
+              value={row.done}
+              max={row.all}
+              label={row.name}
+              shown={fixed_said(row)}
+              tone={if row.done == row.all, do: :ok, else: :warn}
+              class="h-1.5 w-full"
+            />
+            <span class={[
+              "text-xs font-medium",
+              (row.done == row.all && "text-[#177a53]") || "text-[#8a5a00]"
+            ]}>
+              {fixed_said(row)}
+            </span>
+          </div>
+        </div>
+
+        <p class="mt-3 mb-0 text-[11.5px] font-medium text-[#6f6d68]">
+          {gettext(
+            "A fixed text that is not in the catalogue yet is shown in English. A change to one is made in the catalogue of the site and goes live with the next build, not from this page."
+          )}
+        </p>
+        <details class="mt-2.5">
+          <summary class="cursor-pointer text-xs font-bold text-[#4f4bcc] max-[640px]:py-3">
+            {gettext("For developers")}
+          </summary>
+          <ol class="mt-2 mb-0 ps-5 text-xs leading-relaxed font-medium text-[#3a382f]">
+            <li>
+              {gettext("Name the catalogue of the site in its config:")}
+              <code dir="ltr">config :mishka_cms_core, :gettext_backend</code>
+            </li>
+            <li>
+              {gettext("Collect the texts:")}
+              <code dir="ltr">mix mishka_cms_core.gettext.collect</code>
+            </li>
+            <li>
+              {gettext("Write the .po file of each language, then build and deploy.")}
+            </li>
+          </ol>
+        </details>
+      </Components.card>
+    </div>
+
+    <div class="flex min-w-0 flex-col gap-4">
+      <Components.card
+        title={gettext("Money")}
+        testid="commerce-languages-money"
+      >
+        <:tools>
+          <Components.action_button
+            variant={:small}
+            icon="plus"
+            phx-click={FormWindow.open(@ids.add)}
+            data-testid="commerce-languages-add"
+          >
+            {gettext("Show a currency")}
+          </Components.action_button>
+        </:tools>
+
+        <p class="-mt-2 mb-3 text-xs font-medium text-[#6f6d68]">
+          {gettext(
+            "A visitor from another country can read prices in their own money. The order is charged in {$currency}.",
+            currency: @rates.base
+          )}
+        </p>
+        <div class="flex items-center gap-3 rounded-xl border border-[#dcdaf7] bg-[#f7f6ff] px-[13px] py-3">
+          <span
+            aria-hidden="true"
+            class={[
+              "flex size-[38px] flex-none items-center justify-center rounded-[11px] bg-white text-[11.5px] font-bold text-[#4f4bcc]",
+              Components.mono_font()
+            ]}
+          >
+            {@rates.base}
+          </span>
+          <span class="min-w-0 flex-1">
+            <span
+              class="block text-[13px] font-bold text-[#17161a]"
+              data-testid="commerce-languages-base"
+            >
+              {gettext("Charged in {$currency}", currency: @rates.base)}
+            </span>
+            <span class="block text-[11.5px] font-medium text-[#6f6d68]">
+              {gettext("Prices, orders, refunds and payouts. One for each store.")}
+            </span>
+          </span>
+          <span class={["text-[15px] font-semibold text-[#17161a]", Components.space_font()]}>
+            {example(@rates)}
+          </span>
+        </div>
+
+        <div class="mt-2.5">
+          <.live_component
+            module={Table}
+            id={@ids.currencies}
+            resource={ShownCurrency}
+            current_user={@current_user}
+          />
+        </div>
+
+        <div class="mt-3 divide-y divide-[#f0efea]">
+          <Components.toggle_row
+            on={@round?}
+            title={gettext("Round the shown prices")}
+            help={gettext("So a visitor sees a neat price and not one with odd cents.")}
+            phx-click="money"
+            phx-value-key="commerce.languages.round_shown"
+            testid="commerce-languages-round"
+          />
+          <Components.toggle_row
+            :if={@gives_rates?}
+            on={@provider?}
+            title={gettext("Take the rates from the provider each day")}
+            help={gettext("Off means you type the rates yourself.")}
+            phx-click="money"
+            phx-value-key="commerce.languages.provider_rates"
+            testid="commerce-languages-provider"
+          />
+        </div>
+
+        <div :for={market <- @markets} class="mt-3" data-testid={"commerce-market-#{market.key}"}>
+          <.live_component
+            module={market.component}
+            id={"commerce-market-" <> market.key}
+            context={%{site_id: @site_id, site_name: @site_name, actor: @current_user}}
+          />
+        </div>
+      </Components.card>
+    </div>
+  </div>
+
+  <.live_component
+    :if={@rates}
+    module={FormWindow}
+    id={@ids.add}
+    resource={ShownCurrency}
+    current_user={@current_user}
+    title={gettext("Show a currency")}
+    sub={
+      gettext("Visitors read the prices in it. The order is still charged in {$currency}.",
+        currency: @rates.base
+      )
+    }
+    icon="coin"
+    width={480}
+    save={gettext("Show it")}
+    defaults={%{base: @rates.base, neat?: @round?, currencies: Currencies.options(@taken)}}
+  />
+  <.live_component
+    :if={@rates}
+    module={FormWindow}
+    id={@ids.rate}
+    resource={ShownCurrency}
+    current_user={@current_user}
+    title={gettext("Set the rate")}
+    sub={@rated && Money.currency_name(@rated.code)}
+    icon="coin"
+    width={480}
+    save={gettext("Save the rate")}
+    defaults={%{base: @rates.base, neat?: @round?}}
+  />
+
+  <Ask.window question={@question} />
+  <Toast.toasts toasts={@gervaz_toasts} ui={UIAdapter} />
+</div>

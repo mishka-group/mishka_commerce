@@ -4,31 +4,53 @@ SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishk
 SPDX-License-Identifier: Apache-2.0
 --%>
 
-<div class="flex flex-col gap-4" data-testid="commerce-settings">
-  <div>
-    <div class="mb-2 text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[#5b57d6]">
-      <.link
-        navigate={path(@socket, "/admin/dashboard/commerce")}
-        class="text-inherit no-underline"
+<div class="mk-page flex flex-col gap-4" data-testid="commerce-settings">
+  <Components.design_styles nonce={assigns[:csp_nonce]} user={@current_user} />
+  <Components.page_head
+    title={gettext("Settings")}
+    crumbs={[
+      %{label: gettext("Commerce"), navigate: path(@socket, "/admin/dashboard/commerce")},
+      %{label: gettext("Settings")}
+    ]}
+  >
+    <:sub>
+      <span data-testid="commerce-settings-scope">
+        {(@context.site_id &&
+            gettext(
+              "Everything here is of {$store} only. Another store of this install has its own settings.",
+              store: @context.site_name
+            )) || gettext("Settings are of one store. Pick the store to see and change its own.")}
+      </span>
+    </:sub>
+    <:actions :if={@activity?}>
+      <Components.action_button
+        icon="history"
+        navigate={path(@socket, "/admin/dashboard/runtime/activity")}
+        data-testid="commerce-settings-activity"
       >
-        {gettext("Commerce")}
-      </.link>
-      · {gettext("Settings")}
-    </div>
-    <h1 class="m-0 font-['Newsreader'] text-[32px] font-medium leading-[1.05] tracking-[-0.01em] text-[#17161a]">
-      {gettext("Settings")}
-    </h1>
-    <p
-      class="mt-2 mb-0 max-w-[640px] text-[13.5px] font-medium text-[#6f6d68]"
-      data-testid="commerce-settings-scope"
-    >
-      {(@context.site_id &&
-          gettext(
-            "Everything here is of {$store} only. Another store of this install has its own settings.",
-            store: @context.site_name
-          )) || gettext("Settings are of one store. Pick the store to see and change its own.")}
-    </p>
-  </div>
+        {gettext("Activity")}
+      </Components.action_button>
+    </:actions>
+  </Components.page_head>
+
+  <Components.banner
+    :if={@state == :paused}
+    tone={:warn}
+    icon="pause"
+    title={gettext("{$store} is paused: nobody can buy", store: @context.site_name)}
+    testid="commerce-settings-paused"
+  >
+    {gettext("Visitors can look at the products. Orders already placed go on as usual.")}
+    <:action>
+      <Components.action_button
+        variant={:primary}
+        phx-click="open_store"
+        data-testid="commerce-settings-open-again"
+      >
+        {gettext("Open again")}
+      </Components.action_button>
+    </:action>
+  </Components.banner>
 
   <StorePick.card
     :if={!@context.site_id}
@@ -40,7 +62,10 @@ SPDX-License-Identifier: Apache-2.0
     :if={@context.site_id}
     class="grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] items-start gap-4 max-[980px]:grid-cols-1"
   >
-    <div :for={sections <- [@main, @side]} class="flex min-w-0 flex-col gap-4">
+    <div
+      :for={{place, sections} <- [main: @main, side: @side]}
+      class="flex min-w-0 flex-col gap-4"
+    >
       <PageParts.part
         :for={section <- sections}
         part={section}
@@ -48,6 +73,22 @@ SPDX-License-Identifier: Apache-2.0
         record={@context}
         context={@context}
       />
+      <Components.card
+        :if={place == :main and @setup != []}
+        title={gettext("Set up elsewhere")}
+        sub={gettext("Each part of the store has its own page. This is where it stands.")}
+        testid="commerce-settings-setup"
+      >
+        <div class="grid grid-cols-2 gap-2.5 max-[640px]:grid-cols-1">
+          <PageParts.part
+            :for={tile <- @setup}
+            part={tile}
+            id={section_id(tile)}
+            record={@context}
+            context={@context}
+          />
+        </div>
+      </Components.card>
     </div>
   </div>
 

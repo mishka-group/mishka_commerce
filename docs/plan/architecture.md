@@ -187,6 +187,7 @@ needs them; add one only with that read.
 | Resource | Attributes | Identities and indexes | Notes |
 |---|---|---|---|
 | `StoreProfile` | `currency`, `time_zone`, `legal_name`, `address` (plain text of at most 200, as #55 draws it), `phone`, `order_prefix`, `last_order_number`, `last_invoice_number`, `last_credit_note_number`, `state` (`setting_up`, `open`, `paused`, `closed`), `paused_reason`, `goal_minor`, `plan`, `coming_plan`, `home_country`, `weight_unit` | unique `[:site_id]` | Log. One row a store, made by `:install` alone, so it has no create form. `legal_name` and `address` are empty until its keeper fills them, which its form then asks for. Counters move only by atomic update inside the action that uses the number. Every plain switch is a core setting, not a column (ADR 0010) |
+| `ShownCurrency` | `code`, `rate` (one unit of the store's currency in it, 8 decimals), `rate_from` (the currency it was typed for), `rate_at`, `on` | unique `[:site_id, :code]` | Log. A currency a visitor reads prices in; never used for a charge |
 | `SavedView` | `page` (the list key), `name`, `filters` (dynamic_field), `columns`, `sort`, `scope` (`mine`, `store`), `user_id`, `position` | unique `[:site_id, :page, :user_id, :name]` | used by every list and by Reports |
 
 ### catalogue
@@ -464,7 +465,8 @@ in the test kit.
 | `SearchSource` | `commerce:storefront:search` | fields to search, synonyms | `SearchCase` |
 | `Tag` | `commerce:storefront:tags` | a snippet, fired only after the visitor agreed | `TagCase` |
 | `PolicyPage` | `commerce:storefront:policies` | a starter text | `PolicyCase` |
-| `Market` | `commerce:languages:markets` | a currency or rate source | `MarketCase` |
+| `Market` | `commerce:languages:markets` | `rates/2`: what one unit of the store's currency is in others | `MarketCase` |
+| `Texts` | `commerce:languages:texts` | `counts/2` and `missing/3`: what of an area is written in each language | `TextsCase` |
 | `ReportKind`, `ReportSplit` | `commerce:reports:kinds`, `commerce:reports:splits` | a measure or a split over the day totals or its own read | `ReportCase` |
 | `LiveEvent`, `LiveBox` | `commerce:live:events`, `commerce:live:boxes` | a line of the stream, a box of the map | `LiveCase` |
 | `EmailChannel` | `commerce:emails:channels` | another way to send an email of the store | `ChannelCase` |
@@ -925,6 +927,13 @@ Commerce writes no provider code. Everything goes through `MishkaPay` functions 
   (`PageParts.all("commerce.settings", :section, ctx)`), the way Automation's is
   (`automation:lib/mishka_automation_web/settings/index.ex:113`). Each area registers its own
   section, and `commerce:settings:sections` is that same place for a plugin.
+- A setting that is a switch or a number on the card "Rules of the store" says its `group:` (`orders`, `stock`,
+  `buyers`) in `Settings.define/3`; the card draws it, with its `min:`, `max:` and `unit:`, and asks for nothing
+  else. A setting nothing reads is not defined.
+- Every change of a setting is a row of the store's history (`Store.SettingChange`).
+- The store's currency changes only while the store holds no amount: no row of any resource of Commerce with a
+  value in an attribute named `<name>_minor` (`Store.Validations.NoAmounts`). A resource that keeps an amount by
+  that name is counted by itself.
 - A plugin's settings (#59) are a guarded_struct of the plugin; the form is made from it, and the
   values are settings `commerce.plugin.<key>.<name>`.
 - A test that saves a setting clears it in `on_exit` (`FRICTION.md`).

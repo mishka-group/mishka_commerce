@@ -89,6 +89,10 @@ A lane that makes a plugin kind writes its case too: a list of checks, as the mo
 
 A product kind is proved with `use MishkaCommerce.Test.ProductKindCase, plugin: MyShop.Voucher`.
 
+A source of texts is proved with `MishkaCommerce.Test.TextsCase`, a source of rates with
+`MishkaCommerce.Test.MarketCase`. `MishkaCommerce.DataCase.rules!/0` defines a few switches for the card "Rules of the
+store". A name in a sentence stands between marks of direction: compare it with `ConnCase.unmarked/1`.
+
 ## Products in a test
 
 `import MishkaCommerce.Test.Catalogue`: `draft/3` and `live/3` make a product through its real action,

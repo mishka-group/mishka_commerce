@@ -40,8 +40,18 @@ grep -rn "# TODO" lib
 - The card's picture is the shop icon for every store. The design has a mark of the store's own, which no
   store has yet.
 
-- The store's currency is shown and not changed: changing it with orders in the store needs the
-  currency lane (2.4, #39).
+- Drawn when their lane lands, and by nothing until then: the switches of orders, stock and buyers, the tiles of
+  "Set up elsewhere" but Languages, "Invoice number", "Close the store" (with orders), "Also stop new orders" of a
+  pause (the checkout reads `StoreProfile.state`), Import / Export and "All stores" in the header (#55).
+
+## Languages and currencies
+
+- A row of "Texts that are missing" leads nowhere until One product has its page (lane 3.2): `path` in
+  `Catalogue.Hooks.ProductTexts`.
+- "Shown to": the share of visitors who read each currency needs the counts of the storefront lane (#39).
+- A language is added, and the main one chosen, in the CMS's own settings: the button leads there (#39).
+- "Addresses keep their script" and "Also in each language" (emails, papers) come with the shop's pages and the
+  emails (#39).
 
 ## Catalogue
 

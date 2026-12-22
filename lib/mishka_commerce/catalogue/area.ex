@@ -11,5 +11,8 @@ defmodule MishkaCommerce.Catalogue.Area do
   @behaviour MishkaCommerce.Area
 
   @impl true
+  def plugins, do: [MishkaCommerce.Catalogue.Hooks.ProductTexts]
+
+  @impl true
   def samples, do: [MishkaCommerce.Catalogue.Samples]
 end

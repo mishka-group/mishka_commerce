@@ -47,7 +47,7 @@ defmodule MishkaCommerceWeb.Templates.MiniRows do
               id={id}
               table={@table}
               record={record}
-              class="last:border-b-0"
+              class="min-[981px]:last:border-b-0"
             />
           </div>
         </Parts.sheet>
