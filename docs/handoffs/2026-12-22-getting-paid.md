@@ -84,6 +84,9 @@ Rules everything else follows from:
 | partially_refunded, refunded | never settles; a rest of money keeps its notice | stays settled, `paid_in_full?/1` says no |
 | disputed | never settles | stays settled, `paid_in_full?/1` says no |
 
+The job leaves a disputed or part-returned payment with no order alone, and Accept says why it makes no order of it.
+The provider's next word (the dispute is won, say) starts it again.
+
 ### Reasons on a payment (`needs`), and what a person can press
 
 | Reason | When | Accept | Give back |

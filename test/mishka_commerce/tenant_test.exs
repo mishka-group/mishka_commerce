@@ -163,20 +163,6 @@ defmodule MishkaCommerce.TenantTest do
     )
   end
 
-  defp stock_row(resource, %{id: id}, store) do
-    [row | _others] =
-      resource |> Ash.read!(as_system(store)) |> Enum.filter(&(&1.variant_id == id))
-
-    row
-  end
-
-  defp filled(store) do
-    shelf = row(Shelf, store)
-    MishkaCommerce.change_stock!(shelf, %{units: 3, kind: :start}, as_system(store))
-  end
-
-  defp as_system(%{site: %{id: site_id}}), do: [tenant: site_id, authorize?: false]
-
   def row(Pay.Connection, store) do
     Factory.create!(store, Pay.Connection, %{
       provider: "stripe",
@@ -192,6 +178,20 @@ defmodule MishkaCommerce.TenantTest do
     now = DateTime.utc_now()
     Ash.Seed.seed!(resource, Map.put(seeded(resource, now), :site_id, id), tenant: id)
   end
+
+  defp stock_row(resource, %{id: id}, store) do
+    [row | _others] =
+      resource |> Ash.read!(as_system(store)) |> Enum.filter(&(&1.variant_id == id))
+
+    row
+  end
+
+  defp filled(store) do
+    shelf = row(Shelf, store)
+    MishkaCommerce.change_stock!(shelf, %{units: 3, kind: :start}, as_system(store))
+  end
+
+  defp as_system(%{site: %{id: site_id}}), do: [tenant: site_id, authorize?: false]
 
   defp customer(store),
     do: Factory.create!(store, Customer, %{name: "Mara", email: Core.unique_email("mara")})
