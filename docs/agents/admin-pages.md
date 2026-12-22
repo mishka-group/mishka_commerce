@@ -2,7 +2,8 @@
 
 Every Commerce admin page follows one shape, the one the Mishka extensions share. Read this before
 building a page. The page's own issue (#23 to #69) says what is on it, and #3 says what all pages share
-and which gervaz shape each one has. No page is built yet.
+and which gervaz shape each one has. `Products`, `Product`, `Customers`, `Customer`, `Stock`, `Settings` and `Languages` are built: copy
+the nearest. The pieces they are made of: [tables-and-forms.md](tables-and-forms.md).
 
 Read first, in the `__extensions/` folder of the CMS checkout:
 
@@ -18,7 +19,7 @@ Read first, in the `__extensions/` folder of the CMS checkout:
 - **The resource declares the table** in its `mishka_gervaz do table … end` block: `identity`,
   `source` (`read {:master_read, :read}`, `preload master: [:site]`), `columns`, `filters`,
   `bulk_actions`, `realtime`, `pagination`, `url_sync`, `empty_state`, `error_state`, and
-  `presentation do template …; ui_adapter MishkaCmsCoreWeb.UIAdapters.Admin end`.
+  `presentation do template …; ui_adapter MishkaCommerceWeb.UIAdapter end`.
 - **A look the stock template cannot draw is a custom gervaz table template**
   (`MishkaGervaz.Table.Behaviours.Template`: `render/1`, `render_item/1`, `render_empty/1`,
   `render_loading/1`, ending with `Templates.Shared.render_overlays/1`). A second view is a second

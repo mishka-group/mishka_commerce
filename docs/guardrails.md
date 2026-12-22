@@ -16,7 +16,7 @@ One-time per clone: `git config core.hooksPath .githooks`.
 | Audit | `mix hex.audit`, `mix deps.audit`, `mix deps.unlock --check-unused` | retired or vulnerable packages, unused locks |
 | Compile | `mix compile --warnings-as-errors` | every warning |
 | Format | `mix format --check-formatted` | style drift |
-| Spark DSL | `mix spark.formatter --check`, `mix spark.cheat_sheets --check` (not run yet: this repo defines no DSL) | stale `locals_without_parens`, stale DSL cheat sheets |
+| Spark DSL | `mix spark.formatter --check`, `mix spark.cheat_sheets --check` (not run yet: this repo defines no DSL extension) | stale `locals_without_parens`, stale DSL cheat sheets |
 | Lint | `mix credo --strict` (with `ex_slop` and `jump_credo_checks`, `.credo.exs`) | bugs, smells, patterns written by habit |
 | Patterns | `mix mishka_commerce.credence` (`test/support/mix/tasks/`) | code that works but is written the slow or roundabout way |
 | Authorizers | `mix mishka_commerce.authorizers` (`test/support/mix/tasks/`) | a resource, or an action of one, that no policy guards |
@@ -38,6 +38,7 @@ Rules no general tool knows become tests here. A `FRICTION.md` row seen twice be
 | The schema is what the resources say | `test/mishka_commerce_test.exs` | a table or a column that drifted from its resource |
 | A failure is written down with nothing of a buyer | `test/mishka_commerce/safe_failures_test.exs` | an exception's message or an `inspect` in a log, outside `MishkaCommerce.Failure` |
 | A plugin runs only through `PluginRun` | the same file | a `Hook.call` on a `commerce:*` event, or on a computed name |
+| The files for agents are true | `test/mishka_commerce/agent_files_test.exs` | a page under `docs/` nobody can reach from `docs/INDEX.md`; an ADR with no line in the list, or a number used twice; a link or a path that points nowhere; an area with code and no guide; an event, a place or a plugin contract that the usage rules leave out, or mark "now" or "not yet" against the code; an example in them that no test runs; a private package's name |
 | Every table and form is mishka_gervaz's | `test/mishka_commerce_web/no_hand_markup_test.exs` | a `<table>`, `<form>`, `<.form>` or `<input>` written by hand outside this repo's gervaz adapter, templates and field types |
 | Every page mounts gervaz | `test/mishka_commerce_web/routes_test.exs` | an admin route whose page has no gervaz table or form and does not say why |
 | A table shows and runs no more than gervaz allows | `test/mishka_commerce_web/templates/gate_test.exs` | a column, filter, action or field shown to who may not see it; a hidden action run by an event sent by hand; a grid cell saved in another store; a table without the gate |

@@ -2,6 +2,23 @@
 
 Any agent working here reports in these shapes. "The author" writes; "a separate reviewer" checks.
 
+## Landing (when a piece of work is done)
+
+Go through the list before you land. Each line is done, or named in the handoff as not needed, with why.
+
+- [ ] **The skill was followed**: `mishka-code-design` and its reference for what you touched, then the hard rules. Where
+  they disagreed, the row is in `FRICTION.md`.
+- [ ] **The area's guide** in `docs/agents/` says what is true now. A new area has its guide.
+- [ ] **The usage rules**: an event, a place or a kind that now runs says "now", with its payload and its example.
+- [ ] **`GLOSSARY.md`** has each new word, and only one word for each thing.
+- [ ] **An ADR** for a decision that is hard to reverse, surprising and had another option, with its line in
+  `docs/adr/README.md`.
+- [ ] **`FRICTION.md`** has each guess, and what catches it.
+- [ ] **`TODO.md`** has each gap, and lost the lines you closed.
+- [ ] **`docs/INDEX.md`** has each new page and the handoff, under its area.
+- [ ] **The handoff**, below.
+- [ ] **The gate** is green on the last commit.
+
 ## Task report (the message that ends a task)
 
 - A title line with ✅ and 3 or 4 lines: what it is, why, where (commit or PR).
@@ -14,7 +31,8 @@ Any agent working here reports in these shapes. "The author" writes; "a separate
 ## Commit
 
 `type(scope): what the code now does`, related files only, staged by path. No step numbers, tool
-names or "findings". Push only when the owner says so.
+names or "findings". Here it is pushed to `master` once `mix ci` passes (owner, 2026-12-21); an agent in a lab clone
+lands on the lab's `master` and does not push.
 
 ## Pull request
 
@@ -67,6 +85,8 @@ library bug: example code in a fenced block, the workaround used today, one `Don
 
 - Done: commits and PRs.
 - Checks: each one with its result.
+- Files for agents: the lines of "Landing", each "updated" or "not needed" with why: skill, guide, usage rules,
+  glossary, ADR, friction, todo, index.
 - Guessed: links to the `FRICTION.md` rows.
 - Next.
 - Questions for the owner.

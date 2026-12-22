@@ -5,8 +5,7 @@ version in `mix.lock` (and the newest one), its CHANGELOG, and the Ash blog
 (<https://ash-hq.org/blog>). The local copies are in `deps/<pkg>/documentation`.
 
 These facts were read in the docs or found in sibling extensions (Ash 3.38.1 to 3.42.0, AshPostgres
-2.16.0, AshOban 0.10.3; last read 2026-12-20). Commerce has no resource yet: check a fact again when
-you first rely on it.
+2.16.0, AshOban 0.10.3; last read 2026-12-20). Check a fact again when you first rely on it.
 
 ## Always
 
@@ -39,7 +38,25 @@ post <https://ash-hq.org/blog/introducing-signals/>.
 - The `:ash_signals` compiler runs only in the top project: the CMS runs it for every extension, and
   this repo's `mix.exs` adds it only in the test env, where the suite is the top project.
 
-Commerce emits no signal yet.
+Commerce emits one: `:customer_merged` of `MishkaCommerce.Buyers.Signals`, inline, heard by each resource whose rows a
+merge moves (ADR 0022).
+
+## A `system_` action: who may run it, and how
+
+An action whose name starts with `system_` is for a job, a webhook, a signal, or our own code acting for the store. Its
+policy is `forbid_if always()`, so no person ever passes it; `authorizers_test.exs` fails on one without a policy.
+
+- **A job or a signal** is let in by its own check, a `bypass` on `AshObanInteraction` or the signal's.
+- **Code that is no job** (what `MishkaCommerce.Stock` does with a hold) runs it with `tenant:` and `authorize?: false`,
+  and with no actor. That is allowed under all of these, and nowhere else:
+  1. the call stands in a module of the area that owns the resource, never in a page, a controller, a plugin or another
+     area;
+  2. others reach it through a public function of that module whose `@doc` says who may call it and when
+     (`Stock.take/3`);
+  3. who asked was checked before, by the action or the door that led here;
+  4. the `tenant:` is the store the caller names, or the `site_id` of a record Commerce read itself, never a value
+     a browser or a plugin sent.
+- **A read with `authorize?: false`** follows the same four, and gives a page only what its reader may see.
 
 ## AshOban triggers on site rows
 

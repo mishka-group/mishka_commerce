@@ -77,7 +77,7 @@ end
 
 `builder/1` returns `{:ok, %Rate{days: %Rate.Days{}, places: [%Rate.Places{}], …}}` or
 `{:error, [%{field:, action:, message:}]}`. The submodules (`Rate.Days`, `Rate.Places`) are generated;
-their types are linked in `t()`. Check every op above against `usage-rules/derive.md` before copying:
+their types are linked in `t()`. Check every op above against `guarded_struct/usage-rules/derive.md` before copying:
 the example shows the shape, not a tested contract.
 
 - **One way in.** A page, an import, the API and a test all make a value through the same `builder/1`,
