@@ -5,6 +5,7 @@
 defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.DraftTest do
   use ExUnit.Case, async: true
 
+  alias MishkaCmsCore.Localized
   alias MishkaCommerceWeb.Parts.Catalogue.Editor.{Check, Draft}
 
   @about %{currency: "USD", languages: ["en", "fa"], variant_kind: nil}
@@ -25,7 +26,8 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.DraftTest do
     Map.update!(draft, "variants", fn rows -> Enum.map(rows, &%{&1 | "id" => &1["key"]}) end)
   end
 
-  defp labels(draft), do: Enum.map(draft["variants"], &Draft.label(&1, draft))
+  defp labels(draft),
+    do: Enum.map(draft["variants"], &(&1 |> Draft.label(draft) |> Localized.unmark()))
 
   describe "options" do
     test "the values of an option make the variants, and the first keeps what was typed" do

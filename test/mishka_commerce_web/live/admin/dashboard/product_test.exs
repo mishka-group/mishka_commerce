@@ -69,6 +69,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductTest do
     assert words(view, "commerce-product-happened") =~ "Product made"
     assert words(view, "commerce-product-happened") =~ "Set live"
     assert has_element?(view, "[data-testid=commerce-product-edit]")
+
+    assert has_element?(
+             view,
+             "a[href$='edit?at=sold_out'][data-testid=commerce-product-sold-out-change]"
+           )
   end
 
   test "a language with no text is not translated yet, and is no draft", %{

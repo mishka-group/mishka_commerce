@@ -17,7 +17,16 @@ defmodule MishkaCommerce.Catalogue.Fragments.ProductForm do
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerceWeb.FieldTypes.{KindFields, ProductDraft}
-  alias MishkaCommerceWeb.Parts.Catalogue.Editor.{Draft, Events, Held, Submit, Validation, Words}
+
+  alias MishkaCommerceWeb.Parts.Catalogue.Editor.{
+    Draft,
+    Events,
+    Held,
+    Picks,
+    Submit,
+    Validation,
+    Words
+  }
 
   mishka_gervaz do
     form do
@@ -34,6 +43,7 @@ defmodule MishkaCommerce.Catalogue.Fragments.ProductForm do
       end
 
       events Events do
+        relation Picks
         validation Validation
         submit Submit
       end

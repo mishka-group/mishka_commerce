@@ -16,6 +16,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Validation do
 
   use MishkaGervaz.Form.Web.Events.ValidationHandler
 
+  alias MishkaCommerceWeb.FormTemplates.TypedPick
   alias MishkaCommerceWeb.Parts.Catalogue.Editor.{Check, Draft, Held}
   alias MishkaGervaz.Form.Web.State
 
@@ -40,7 +41,8 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Validation do
     moment = if state.failed_saves > 0, do: :save, else: :typing
     wrong = Check.mistakes(draft, Held.about(state), moment)
     errors = state.errors |> Map.drop(Check.boxes()) |> Map.merge(wrong)
-    Phoenix.Component.assign(socket, :form_state, State.update(state, errors: errors))
+    new_state = state |> State.update(errors: errors) |> TypedPick.refuse()
+    Phoenix.Component.assign(socket, :form_state, new_state)
   end
 
   defp told(%{assigns: %{form_state: state}} = socket) do

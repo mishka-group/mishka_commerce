@@ -13,6 +13,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Words do
 
   alias MishkaCmsCore.Localized
   alias MishkaCommerce.Catalogue.Kinds
+  alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerceWeb.Design
   alias MishkaCommerceWeb.Parts.Catalogue.Editor.{Draft, Held}
 
@@ -172,8 +173,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Words do
   @doc "How a variant reads in the search of a part."
   @spec part_label(map()) :: String.t()
   def part_label(%{sku: sku, listed: listed}) do
-    name = [listed.product, listed.label] |> Enum.reject(&is_nil/1) |> Enum.join(", ")
-    [name, sku] |> Enum.reject(&(&1 in [nil, ""])) |> Enum.join(" · ")
+    Bidi.dotted([Bidi.listed([listed.product, listed.label]), sku])
   end
 
   @doc "How a product reads in the search of one to show beside it."

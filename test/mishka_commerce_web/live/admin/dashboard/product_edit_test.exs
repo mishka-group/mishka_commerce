@@ -6,13 +6,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
   # Not async: `localhost` is served from the node's site cache (`MishkaCommerce.ConnCase`).
   use MishkaCommerce.ConnCase, async: false
 
+  import ExUnit.CaptureLog
   import MishkaCommerce.Test.Catalogue, except: [live: 2, live: 3, words: 2]
   import MishkaCommerce.Test.Stock, only: [stocked: 3]
   import MishkaCommerce.Test.World, except: [store: 1, store: 2]
 
   alias MishkaCmsCore.Runtime.States.SettingsState
   alias MishkaCommerce.Catalogue.{KeptEdit, Product, ProductSheet}
-  alias MishkaCommerce.Test
+  alias MishkaCommerce.{Repo, Test}
   alias MishkaCommerce.Test.{Hooks, World}
 
   @moduletag :store
@@ -75,6 +76,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
     |> element("#commerce-product-editor-apply")
     |> render_submit(Map.merge(%{"op" => op}, params))
 
+    settled(view)
+  end
+
+  defp pick(view, field, text) do
+    box = element(view, "#{@form} [phx-hook$=SearchSelect][id*=#{field}]")
+    render_hook(box, "relation_focus", %{"filter" => field})
+    render_hook(box, "relation_search", %{"filter" => field, "_search_#{field}" => text})
+    render_hook(box, "relation_close_dropdown", %{"filter" => field})
     settled(view)
   end
 
@@ -253,6 +262,35 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
       assert %{name: "لیوان", state: :draft} = Enum.find(product.texts, &(&1.language == "fa"))
     end
 
+    test "a text nobody picked as a part refuses the save, and a pick takes its place", %{
+      site: site,
+      world: world
+    } do
+      world = world |> draft(:bowl) |> draft(:kit)
+      view = edit(admin_conn(site, @keeper), world, :kit)
+      bowl = variant(world, :bowl)
+
+      pick(view, "add_part", "nothing like it")
+      assert words(view, "commerce-editor-fold-set") =~ "is not in the list"
+      save(view)
+      assert words(view, "commerce-editor-problems") =~ "is not in the list"
+
+      box = element(view, "#{@form} [phx-hook$=SearchSelect][id*=add_part]")
+      render_hook(box, "relation_select", %{"filter" => "add_part", "id" => bowl.id})
+      save(view)
+      assert [_bowl] = read(world, :kit, :parts)
+    end
+
+    test "opens at the rule that a page names, when sold out", %{site: site, world: world} do
+      world = draft(world, :mug)
+      path = "#{@products}/#{thing(world, :mug).id}/edit?at=sold_out"
+      {:ok, view, _html} = live(admin_conn(site, @keeper), path)
+      assert render(ready(view)) =~ "[id=&#39;commerce-product-editor-form_sold_out_way&#39;]"
+
+      view |> type(%{"sold_out_way" => "tell_me"}) |> save()
+      assert [%{sold_out_way: :tell_me}] = saved(site)
+    end
+
     test "opens on the language it was asked for", %{site: site, world: world} do
       world = draft(world, :mug)
       path = "#{@products}/#{thing(world, :mug).id}/edit?language=fa"
@@ -313,6 +351,62 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
       assert [%{texts: texts}] = saved(site)
       assert Enum.any?(texts, &(&1.tagline == "Half a line"))
       assert Ash.read!(KeptEdit, tenant: site.id, authorize?: false) == []
+    end
+
+    test "a key typed for a plugin's kind is in no kept row, no event and no log, and is asked for again",
+         %{
+           site: site,
+           store: store
+         } do
+      Test.plug_in(store, MishkaCommerce.Test.Kinds.License)
+      conn = admin_conn(site, @keeper)
+      typed = %{"password_fields" => %{"api_key" => "sk_first_9431"}, "seats" => "7"}
+      of_variant = %{"password_fields" => %{"api_key" => "sk_second_9431"}, "seats" => "8"}
+
+      log =
+        capture_log([level: :debug], fn ->
+          view =
+            conn |> new() |> type(%{"kind" => "license", "draft" => texts(%{"name" => "Pro"})})
+
+          view
+          |> type(%{"kind_data" => typed})
+          |> cells("n1", %{"price" => "50", "kind" => of_variant})
+
+          send(view.pid, :editor_keep)
+          settled(view)
+          refute render(view) =~ "_9431"
+
+          # Only the browser holds a secret, so the save posts it again.
+          rows = %{"variants" => %{"n1" => %{"kind" => of_variant}}}
+
+          view
+          |> element(@form)
+          |> render_submit(%{"form" => %{"kind_data" => typed, "draft" => rows}})
+
+          assert words(settled(view), "commerce-editor-problems") =~
+                   "cannot hold a key or a password"
+
+          assert saved(site) == []
+        end)
+
+      refute log =~ "_9431"
+
+      raw = Repo.query!("SELECT params::text FROM mishka_commerce_kept_edits", []).rows
+      assert [[kept]] = raw
+      assert kept =~ "license"
+      refute kept =~ "_9431"
+
+      assert [[0]] =
+               Repo.query!(
+                 "SELECT count(*) FROM mishka_commerce_event_logs e WHERE e::text LIKE '%_9431%'",
+                 []
+               ).rows
+
+      again = new(conn)
+      refute has_element?(again, "[data-testid=commerce-editor-retype]")
+      press(again, "[data-testid=commerce-editor-bring-back]")
+      assert words(again, "commerce-editor-retype") =~ "Type the key or password again"
+      assert has_element?(again, "[name='form[kind_data][seats]'][value='7']")
     end
 
     test "discard asks, and goes back to what is saved", %{site: site, world: world} do

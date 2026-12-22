@@ -18,6 +18,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Held do
 
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCommerce.Catalogue.Kinds
+  alias MishkaCommerceWeb.FieldTypes.StructFields
   alias MishkaCommerceWeb.Parts.Catalogue.Editor.{Check, Draft}
   alias MishkaGervaz.Errors
   alias MishkaGervaz.Form.Web.State.Helpers, as: StateHelpers
@@ -140,14 +141,48 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Held do
     end
   end
 
-  @doc "The fields of the form as they are, to keep for later: what a secret holds is left out."
+  @retype "retype"
+
+  @doc """
+  The fields of the form as they are, to keep for later. No secret is among them, of the product or of a variant, typed or
+  read: `retype?/1` says of what was kept that there was one.
+  """
   @spec fields(map()) :: map()
-  def fields(%{form: %{source: source}, static: %{fields: fields}}) do
-    source
-    |> AshPhoenix.Form.params()
-    |> Map.take(Enum.map(fields, &to_string(&1.name)))
+  def fields(%{form: %{source: source}, static: %{fields: fields}} = state) do
+    names = Enum.map(fields, &to_string(&1.name))
+    params = source |> AshPhoenix.Form.params() |> Map.take(names)
+    {data, of_product?} = StructFields.without_secrets(params["kind_data"], kind_struct(state))
+    {rows, of_variants} = params |> variants() |> Enum.map(&row(&1, about(state))) |> Enum.unzip()
+
+    params
+    |> Map.put("kind_data", data)
+    |> with_variants(rows)
     |> plain()
+    |> then(&if(of_product? or true in of_variants, do: retype(&1), else: &1))
   end
+
+  @doc "Whether a secret was typed when `fields/1` were kept, so it must be typed again."
+  @spec retype?(map() | nil) :: boolean()
+  def retype?(kept), do: match?(%{@retype => true}, kept)
+
+  @doc "What is kept, with the mark that a secret must be typed again."
+  @spec retype(map()) :: map()
+  def retype(kept), do: Map.put(kept, @retype, true)
+
+  defp variants(%{"draft" => %{"variants" => rows}}) when is_list(rows), do: rows
+  defp variants(_no_draft), do: []
+
+  defp row(%{"kind" => kind} = row, about) do
+    {data, secret?} = StructFields.without_secrets(kind, about[:variant_kind])
+    {%{row | "kind" => data}, secret?}
+  end
+
+  defp row(row, _about), do: {row, false}
+
+  defp with_variants(%{"draft" => %{} = draft} = params, rows),
+    do: %{params | "draft" => Map.put(draft, "variants", rows)}
+
+  defp with_variants(params, _rows), do: params
 
   defp plain(%_struct{}), do: nil
   defp plain(%{} = map), do: Map.new(map, fn {key, value} -> {to_string(key), plain(value)} end)

@@ -21,6 +21,7 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
   alias MishkaCommerceWeb.UIAdapter.Pieces
 
   alias MishkaCommerce.Catalogue.Content
+  alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerceWeb.FieldTypes.StructFields
 
   @cells ~w(sku price before cost stock grams)
@@ -310,7 +311,7 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
         value: variant[cell],
         wrong: wrong(field, "#{key}.#{cell}") != [],
         problem: if(many?, do: cell_id(field.id, key), else: id) <> "-problem",
-        label: Enum.join([cell_label(cell, row.about.currency) | List.wrap(row.label)], ", "),
+        label: Bidi.listed([cell_label(cell, row.about.currency), row.label]),
         off: field.disabled or (cell == "price" and row.about.follows_parts?)
       )
 

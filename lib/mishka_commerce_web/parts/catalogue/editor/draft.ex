@@ -28,7 +28,8 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
 
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCommerce.Catalogue.Content
-  alias MishkaCommerceWeb.FieldTypes.Money
+  alias MishkaCommerce.Helpers.Bidi
+  alias MishkaCommerceWeb.FieldTypes.{Money, StructFields}
 
   @words ~w(name tagline description slug seo_title seo_description)
   @cells ~w(sku price before cost stock grams)
@@ -151,7 +152,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
   @doc "The row of a variant as a part of a set, one unit of it."
   @spec part_row(map()) :: map()
   def part_row(%{id: id, price_minor: price, listed: listed}) do
-    name = [listed.product, listed.label] |> Enum.reject(&is_nil/1) |> Enum.join(", ")
+    name = Bidi.listed([listed.product, listed.label])
     row = %{"key" => id, "quantity" => "1", "name" => name, "photo" => listed.photo}
     Map.merge(row, %{"minor" => price, "to_sell" => listed.to_sell})
   end
@@ -195,7 +196,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
     |> cells(typed, ["active" | @cells])
     |> Enum.map(fn %{"key" => key} = row ->
       case typed[key] do
-        %{"kind" => %{} = kind} -> %{row | "kind" => kind}
+        %{"kind" => %{} = kind} -> %{row | "kind" => StructFields.wrapped(kind)}
         _no_kind -> row
       end
     end)
@@ -400,7 +401,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
   @doc "What a variant is called: its values in the order of the options, or nothing for the only one."
   @spec label(map(), t()) :: String.t() | nil
   def label(%{"values" => values}, %{"options" => options}) do
-    case for(%{"key" => key} <- options, value = values[key], do: value) do
+    case Bidi.isolated(for %{"key" => key} <- options, do: values[key]) do
       [] -> nil
       values -> Enum.join(values, " / ")
     end

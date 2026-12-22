@@ -26,6 +26,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
   A master on All stores edits a product in the store it is of, and picks a store before they make one. A product of another
   store is not here for a store's own admin, the same words as for one that never was.
 
+  A key or a password that a plugin's kind asks for is never kept: the page says that it must be typed again.
+
+  `?language=` opens it on a language, and `?at=sold_out` at the rule for a variant that is sold out.
+
   Four places take a plugin's sections: `commerce:product_edit:sections`, `commerce:product_edit:set`,
   `commerce:product_edit:related` and `commerce:product_edit:sold_out`. The kinds of a product come from
   `MishkaCommerce.Plugin.ProductKind`.
@@ -48,11 +52,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCmsCore.Runtime.States.SiteState
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, LivePage, RecordPage}
+  alias MishkaCommerce.Catalogue
   alias MishkaCommerce.Catalogue.Helpers.Stores
   alias MishkaCommerce.Catalogue.{Kinds, Product, ProductSheet}
   alias MishkaCommerce.Limits
   alias MishkaCommerceWeb.{Components, UIAdapter}
-  alias MishkaCommerceWeb.Parts.Catalogue.Editor.{Cards, Draft}
+  alias MishkaCommerceWeb.Parts.Catalogue.Editor.{Cards, Draft, Held}
   alias MishkaCommerceWeb.Parts.Catalogue.ProductRow
   alias MishkaCommerceWeb.Shared.{LiveSwitch, Refusal, StoreName, StorePick}
   alias MishkaGervaz.Form.Web.Live, as: Form
@@ -94,7 +99,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
   def handle_params(%{"id" => id} = params, _uri, socket) do
     case ProductSheet.read(id, socket.assigns.current_user) do
       {:ok, product} ->
-        {:noreply, socket |> store(product.site_id) |> open(product, params["language"])}
+        new_socket =
+          socket
+          |> store(product.site_id)
+          |> open(product, params["language"])
+          |> at(params["at"])
+
+        {:noreply, new_socket}
 
       :none ->
         {:noreply, assign(socket, product: nil, editor: nil, page_title: gettext("Product"))}
@@ -106,6 +117,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
 
   def handle_params(params, _uri, %{assigns: %{current_user: %{site_id: site_id}}} = socket),
     do: {:noreply, socket |> store(site_id) |> open(nil, params["language"])}
+
+  # A page that says a rule links to where it is set.
+  defp at(socket, "sold_out"), do: look(socket, "#{@form}-form_sold_out_way")
+  defp at(socket, _nowhere), do: socket
 
   # Who edits, and what the form is told of the store.
   defp store(%{assigns: %{current_user: user}} = socket, site_id) do
@@ -121,10 +136,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
       languages: languages,
       language: main,
       kinds: Kinds.choices(site_id),
-      types: types(site_id, editor),
+      types: Catalogue.types(editor),
       first_stock?: first_stock?(site_id, editor),
       kept: nil,
-      kept_version: nil
+      kept_version: nil,
+      retype?: false
     }
 
     assign(socket, editor: editor, about: about, room?: Limits.allowed?(site_id, :product))
@@ -135,12 +151,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
       {:ok, %{host: host}} -> host
       {:error, :not_found} -> ""
     end
-  end
-
-  defp types(site_id, editor) do
-    [tenant: site_id, actor: editor]
-    |> MishkaCommerce.list_product_types!()
-    |> Enum.map(& &1.type)
   end
 
   # The first units of a variant are counted here by who may count them, in a store that keeps them in one place.
@@ -156,7 +166,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
       about
       | language: if(language in about.languages, do: language, else: about.language),
         kept: kept && kept.params,
-        kept_version: kept && kept.version
+        kept_version: kept && kept.version,
+        retype?: false
     }
 
     socket
@@ -316,8 +327,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
   def handle_info(:editor_keep, socket),
     do: {:noreply, socket |> assign(:timer, nil) |> keep()}
 
-  def handle_info(:editor_brought_back, socket),
-    do: {:noreply, about(socket, %{kept: nil})}
+  def handle_info(:editor_brought_back, %{assigns: %{about: %{kept: kept}}} = socket),
+    do: {:noreply, about(socket, %{kept: nil, retype?: Held.retype?(kept)})}
 
   def handle_info({:editor_look, to}, socket), do: {:noreply, look(socket, to)}
 
@@ -410,7 +421,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
       MishkaCommerce.keep_edit(
         %{
           product_id: product && product.id,
-          params: fields,
+          params: if(about.retype?, do: Held.retype(fields), else: fields),
           version: product && product.version
         },
         tenant: about.site_id,

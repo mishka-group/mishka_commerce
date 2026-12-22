@@ -16,6 +16,9 @@ defmodule MishkaCommerceWeb.FormTemplates.TypedPick do
         submit TypedPick.Submit
       end
 
+  A form with handlers of its own calls `close/3`, `settle/2`, `untaken/1` and `refuse/1` in them, as the product editor does;
+  its `relation` handler is then asked to `select` what was typed whole.
+
   The text that was not taken is kept with the options of the field (`:untaken`), stays in the box, and goes as
   the picker is opened again, a choice is made or the pick is cleared.
   """
@@ -25,6 +28,7 @@ defmodule MishkaCommerceWeb.FormTemplates.TypedPick do
   import Phoenix.Component, only: [assign: 3]
 
   alias MishkaCmsCore.Localized
+  alias MishkaGervaz.Form.Web.Events
   alias MishkaGervaz.Form.Web.Events.RelationHandler
   alias MishkaGervaz.Form.Web.State
 
@@ -78,7 +82,11 @@ defmodule MishkaCommerceWeb.FormTemplates.TypedPick do
 
   defp pick(%{name: name}, label, value, state, socket) do
     params = %{"filter" => to_string(name), "id" => to_string(value), "label" => label}
-    stock("select", params, state, socket)
+
+    {:noreply, new_socket} =
+      Events.relation_handler(state).handle("select", params, state, socket)
+
+    new_socket
   end
 
   defp keep(name, typed, params, state, socket) do

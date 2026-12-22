@@ -120,8 +120,9 @@ defmodule MishkaCommerce.Catalogue.KeptEdit do
 
     attribute :params, :map do
       allow_nil? false
+      sensitive? true
       default %{}
-      description "The fields of the form, by their names."
+      description "The fields of the form, by their names. No key and no password is among them."
     end
 
     attribute :version, :integer do

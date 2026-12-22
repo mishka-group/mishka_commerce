@@ -7,7 +7,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Submit do
   The one save of the product editor (ADR 0019): the product's own fields, its texts, options, variants, photos, parts and
   the products beside it in one action, or nothing of it.
 
-    * A draft with a mistake never reaches the action: the mistakes are drawn at their cells.
+    * A draft with a mistake, or a search with a text nobody picked, never reaches the action: each is said at its box.
     * Off the site, back to a draft or away is part of the save (`goes_to`). Going live, and the first stock of new
       variants, follow it (`MishkaCommerce.Catalogue.finish/3`), so what was typed is saved whatever they answer. The page
       is told as `{:editor_finished, outcome}` before gervaz's `{:form_saved, mode, product}`.
@@ -20,7 +20,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Submit do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerce.Catalogue
-  alias MishkaCommerceWeb.FormTemplates.Meanwhile
+  alias MishkaCommerceWeb.FormTemplates.{Meanwhile, TypedPick}
   alias MishkaCommerceWeb.Parts.Catalogue.Editor.{Check, Draft, Held, Validation}
   alias MishkaGervaz.Form.Web.Events.SubmitHandler
   alias Phoenix.Component
@@ -28,12 +28,15 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Submit do
   def submit(%{form: nil}, _params, socket), do: socket
 
   def submit(state, params, socket) do
-    %{assigns: %{form_state: typed}} =
-      socket = Validation.validate(state, params, socket, nil, nil)
+    %{assigns: %{form_state: checked}} =
+      validated = Validation.validate(state, params, socket, nil, nil)
 
+    %{assigns: %{form_state: typed}} = socket = TypedPick.settle(checked, validated)
     draft = Draft.held(typed)
+    untaken = typed |> TypedPick.untaken() |> Map.keys()
+    left = Map.take(typed.errors, untaken)
 
-    case Check.mistakes(draft, Held.about(typed), :save) do
+    case Map.merge(left, Check.mistakes(draft, Held.about(typed), :save)) do
       wrong when wrong == %{} ->
         posted = params |> Map.get("form", params) |> Map.put("draft", draft)
         super(typed, %{"form" => posted}, socket)

@@ -14,6 +14,7 @@ defmodule MishkaCommerce.Catalogue.Kinds do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerce.{Failure, Plugins}
+  alias MishkaCommerce.Helpers.Secret
   alias MishkaCommerce.Plugin.ProductKind
   alias MishkaCommerce.Plugin.ProductKind.Sold
 
@@ -84,10 +85,17 @@ defmodule MishkaCommerce.Catalogue.Kinds do
   defp checked(nil, _data), do: {:ok, %{}}
 
   defp checked(section, data) do
-    case section.builder(data) do
+    case secret?(section, data) || section.builder(data) do
+      true -> {:error, dgettext_noop("errors", "cannot hold a key or a password")}
       {:ok, struct} -> {:ok, plain(struct)}
       {:error, _errors} -> {:error, dgettext_noop("errors", "is not what this kind asks for")}
     end
+  end
+
+  # `kind_data` is not sealed, so a secret never gets into it.
+  defp secret?(section, data) do
+    names = Secret.names(section)
+    Enum.any?(data, fn {name, value} -> to_string(name) in names and value not in [nil, ""] end)
   end
 
   defp plain(%struct{} = value) when struct in [Date, DateTime, NaiveDateTime, Time, Decimal],

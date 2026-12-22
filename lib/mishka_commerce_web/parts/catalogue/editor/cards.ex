@@ -15,6 +15,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Cards do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Runtime.Languages
+  alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerceWeb.{Components, Slots}
   alias MishkaCommerceWeb.FieldTypes.ProductDraft.{Grid, Words}
   alias MishkaCommerceWeb.Parts.Catalogue.Editor.{Draft, Held, SetWords}
@@ -47,6 +48,17 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Cards do
     ~H"""
     <div class="flex flex-col gap-4">
       <.problems :if={@problems != []} problems={@problems} />
+      <Components.banner
+        :if={@about.retype?}
+        tone={:warn}
+        icon="key"
+        title={gettext("Type the key or password again")}
+        testid="commerce-editor-retype"
+      >
+        {gettext(
+          "A key or a password is never kept with changes that are not saved. The rest is back as you typed it."
+        )}
+      </Components.banner>
       <.kept :if={@ready? and @about.kept} about={@about} product={@product} myself={@form.myself} />
 
       <div class="grid grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] items-start gap-4 max-[980px]:grid-cols-1">
@@ -490,7 +502,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Cards do
       <span class="min-w-0 flex-[1_1_240px]">
         <span class="block text-[13px] font-bold">{gettext("You have changes that are not saved")}</span>
         <span :if={@changed != []} class="block text-[11.5px] font-medium text-[#c9c7c1]">
-          {gettext("Changed: {$what}.", what: Enum.join(@changed, ", "))}
+          {gettext("Changed: {$what}.", what: Bidi.listed(@changed))}
         </span>
       </span>
       <button

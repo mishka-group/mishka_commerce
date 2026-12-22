@@ -324,11 +324,11 @@ defmodule MishkaCommerceWeb.FieldTypes.StructFields do
 
   defp held(problems, typed, read, values) do
     secrets = for {%{kind: :secret} = key, value} <- values, into: %{}, do: {key.name, value}
-    typed |> without_secrets(read) |> Map.merge(secrets) |> Map.put(@problems, problems)
+    typed |> only_open(read) |> Map.merge(secrets) |> Map.put(@problems, problems)
   end
 
   # What was typed, for its box, but no secret.
-  defp without_secrets(typed, read),
+  defp only_open(typed, read),
     do: Map.take(typed, for({key, _value} <- read, key.kind != :secret, do: key.name))
 
   # While the form is filled in, a box nobody has come to yet is not a mistake.
@@ -468,6 +468,36 @@ defmodule MishkaCommerceWeb.FieldTypes.StructFields do
 
   defp sentence(_action, _key, _message),
     do: gettext("This does not look right. Check it and try again.")
+
+  @doc "What was posted, each secret in it wrapped: for a form that holds it before `parse_params/2` reads it."
+  @spec wrapped(map()) :: map()
+  def wrapped(%{@sealed => %{} = secrets} = posted),
+    do: %{posted | @sealed => Map.new(secrets, fn {name, text} -> {name, wrap(text)} end)}
+
+  def wrapped(posted), do: posted
+
+  defp wrap(text) when is_binary(text) and text != "", do: Secret.new(text)
+  defp wrap(blank_or_wrapped), do: blank_or_wrapped
+
+  @doc """
+  A value of this field with no secret in it, posted or parsed, for a copy that is kept; and whether there was one. The
+  names go too, since one with no text would take the saved secret away.
+  """
+  @spec without_secrets(term(), module() | nil) :: {map(), boolean()}
+  def without_secrets(value, struct) do
+    held = texts(value)
+    names = if struct, do: Secret.names(struct), else: []
+
+    {secret, open} =
+      Enum.split_with(held, fn {name, value} ->
+        name in names or name == @sealed or match?(%Secret{}, value)
+      end)
+
+    {Map.drop(Map.new(open), [@forget, @problems]), Enum.any?(secret, &typed_secret?/1)}
+  end
+
+  defp typed_secret?({@sealed, %{} = secrets}), do: Enum.any?(secrets, &typed_secret?/1)
+  defp typed_secret?({_name, value}), do: value not in [nil, ""]
 
   @impl true
   def validate(%{@problems => _problems}, _config),

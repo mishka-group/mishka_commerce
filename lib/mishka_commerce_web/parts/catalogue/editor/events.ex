@@ -29,14 +29,12 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Events do
   require Ash.Query
 
   alias MishkaCmsCore.Runtime.Media
-  alias MishkaCommerce.Catalogue.{Product, Variant}
+  alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerceWeb.Parts.Catalogue.Editor.{Draft, Held, Validation}
-  alias MishkaGervaz.Form.Web.Events, as: FormEvents
   alias MishkaGervaz.Question
 
   @lost "editor_lost"
   @boxes %{"photos" => "photos_box", "parts" => "parts_box", "related" => "related_box"}
-  @picks %{"add_part" => "parts", "add_related" => "related"}
 
   @impl true
   def handle(_event, _params, %{assigns: %{form_state: %{form: nil}}} = socket) do
@@ -49,8 +47,15 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Events do
     case Held.about(state) do
       %{kept: %{"draft" => %{} = kept} = fields} ->
         send(self(), :editor_brought_back)
-        given = Map.put(fields, "draft", {:whole, state |> Draft.held() |> Draft.again(kept)})
-        {:noreply, Validation.validate(state, %{"form" => given}, socket, nil, nil)}
+        draft = {:whole, state |> Draft.held() |> Draft.again(kept)}
+        given = fields |> Map.delete("retype") |> Map.put("draft", draft)
+
+        # The fields of a kind are read by the kind that is picked, so it comes first.
+        %{assigns: %{form_state: of_kind}} =
+          picked =
+          Validation.validate(state, %{"form" => Map.take(given, ["kind"])}, socket, nil, nil)
+
+        {:noreply, Validation.validate(of_kind, %{"form" => given}, picked, nil, nil)}
 
       _nothing_kept ->
         {:noreply, socket}
@@ -62,14 +67,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Events do
     stay_on(op, params, state)
     {:noreply, answered}
   end
-
-  def handle("relation_select", %{"filter" => box, "id" => id}, socket)
-      when is_map_key(@picks, box),
-      do: picked(box, id, socket)
-
-  def handle("relation_select", %{"filter" => box, "value" => id}, socket)
-      when is_map_key(@picks, box),
-      do: picked(box, id, socket)
 
   def handle(
         "question_confirm",
@@ -87,14 +84,16 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Events do
 
   defp stay_on(_op, _params, _state), do: :ok
 
-  defp answer({:ok, draft}, socket), do: put(socket, draft)
+  @doc "Puts what a step made of the draft on the form: the draft, why it was refused, or the question before it."
+  @spec answer(Draft.step(), Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
+  def answer({:ok, draft}, socket), do: put(socket, draft)
 
-  defp answer({:refuse, sentence}, socket) do
+  def answer({:refuse, sentence}, socket) do
     send(self(), {:editor_says, sentence})
     socket
   end
 
-  defp answer({:ask, lost, draft}, %{assigns: %{form_state: state}} = socket) do
+  def answer({:ask, lost, draft}, %{assigns: %{form_state: state}} = socket) do
     question = lost |> question(Draft.held(state)) |> Question.build(nil)
     assign(socket, :question, Question.pending(question, @lost, %{"draft" => draft}))
   end
@@ -103,7 +102,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Events do
     do: Validation.validate(state, %{"form" => %{"draft" => {:whole, draft}}}, socket, nil, nil)
 
   defp question(lost, draft) do
-    names = lost |> Enum.take(4) |> Enum.map_join(", ", &Draft.label(&1, draft))
+    names = lost |> Enum.take(4) |> Enum.map(&Draft.label(&1, draft)) |> Bidi.listed()
     more = length(lost) - 4
 
     [
@@ -181,38 +180,5 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Events do
     |> Ash.Query.filter(relative_path in ^paths and type == :images)
     |> Ash.Query.limit(1)
     |> Ash.read_one!(page: false)
-  end
-
-  defp picked(box, id, %{assigns: %{form_state: state}} = socket) do
-    list = @picks[box]
-
-    {:noreply, cleared} =
-      FormEvents.do_handle("relation_clear", %{"filter" => box}, state, socket)
-
-    case row(list, id, state) do
-      nil -> {:noreply, cleared}
-      row -> {:noreply, state |> Draft.held() |> Draft.add(list, row) |> answer(cleared)}
-    end
-  end
-
-  defp row("parts", id, state) do
-    with %{} = variant <- one(Variant, id, state), do: Draft.part_row(variant)
-  end
-
-  defp row("related", id, state) do
-    with %{} = product <- one(Product, id, state), do: Draft.beside(product)
-  end
-
-  defp one(resource, id, %{current_user: user} = state) do
-    case Ecto.UUID.cast(id) do
-      {:ok, id} ->
-        resource
-        |> Ash.Query.filter(id == ^id)
-        |> Ash.Query.load(:listed)
-        |> Ash.read_one!(actor: user, tenant: Held.about(state).site_id)
-
-      :error ->
-        nil
-    end
   end
 end
