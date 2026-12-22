@@ -47,6 +47,7 @@ defmodule MishkaCommerce.CodeDesignTest do
     {MishkaCommerce.Catalogue.Variant, :kind_data} =>
       "the kind's own module, through `Kinds.cast/4`",
     {MishkaCommerce.Catalogue.Variant, :option_values} => "its names are the product's options",
+    {MishkaCommerce.Delivery.ShippingRate, :data} => "the kind's own module, through `Priced`",
     {MishkaCommerce.Offers.Discount, :data} => "the kind's own module, through `Gives`",
     {MishkaCommerce.Pay.Connection, :live_keys} => "the provider's own module, sealed",
     {MishkaCommerce.Pay.Connection, :test_keys} => "the provider's own module, sealed",

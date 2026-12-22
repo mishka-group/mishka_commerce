@@ -19,6 +19,7 @@ defmodule MishkaCommerce.Test.TaxServiceCase do
 
   alias MishkaCommerce.Money
   alias MishkaCommerce.Pay.{TaxAnswer, TaxRequest}
+  alias MishkaCommerce.Test.PluginCase
 
   @behaviour MishkaCommerce.Test.PluginCase
 
@@ -29,16 +30,9 @@ defmodule MishkaCommerce.Test.TaxServiceCase do
   @impl MishkaCommerce.Test.PluginCase
   def checks do
     [
-      {"it says whether it can count, and why not", &stated/1},
+      {"it says whether it can count, and why not", &PluginCase.stated!/1},
       {"it counts a cart, and adds up", &counted/1}
     ]
-  end
-
-  defp stated(%{plugin: plugin, other: other}) do
-    case plugin.state(other.site.id) do
-      :on -> :ok
-      {:off, sentence} -> assert is_binary(sentence) and String.trim(sentence) != ""
-    end
   end
 
   defp counted(%{plugin: plugin, store: store, ready: {module, function}}) do

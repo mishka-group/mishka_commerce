@@ -62,10 +62,11 @@ defmodule MishkaCommerce.Store.StoreProfile do
   alias MishkaCommerce.Helpers.{Currencies, TimeZones}
   alias MishkaCommerce.Resources.Changes.{Ask, Tell}
   alias MishkaCommerce.Store.Validations.NoAmounts
+  alias MishkaCommerceWeb.FieldTypes.Countries
   alias MishkaCommerceWeb.FormTemplates.TypedPick
 
-  @details [:legal_name, :address, :phone, :weight_unit, :time_zone]
-  @facts @details ++ [:currency, :home_country, :order_prefix, :plan, :goal_minor]
+  @details [:legal_name, :address, :home_country, :phone, :weight_unit, :time_zone]
+  @facts @details ++ [:currency, :order_prefix, :plan, :goal_minor]
   @needed dgettext_noop("errors", "is required")
   @names ["admin:dashboard:commerce:settings", "admin:api:commerce:settings"]
   @hidden [
@@ -133,6 +134,7 @@ defmodule MishkaCommerce.Store.StoreProfile do
       derives: "sanitize(trim, upcase) validate(optional=[string, regex=^[A-Z0-9]{2,4}$])"
 
     field :currency, :string, validator: {Currencies, :valid}
+    field :home_country, :string, validator: {Countries, :valid}
     field :time_zone, :string, validator: {TimeZones, :valid}
   end
 
@@ -154,7 +156,7 @@ defmodule MishkaCommerce.Store.StoreProfile do
 
       groups do
         group :details do
-          fields [:legal_name, :address, :phone, :weight_unit, :time_zone]
+          fields [:legal_name, :address, :home_country, :phone, :weight_unit, :time_zone]
 
           ui do
             columns 2
@@ -181,6 +183,24 @@ defmodule MishkaCommerce.Store.StoreProfile do
             span 2
             rows 3
             label fn -> dgettext("mishka_gervaz", "Address") end
+          end
+        end
+
+        field :home_country, :select do
+          mode :search
+          page_size 20
+          options &Countries.choices/0
+
+          ui do
+            span 2
+            label fn -> dgettext("mishka_gervaz", "Country") end
+
+            description fn ->
+              dgettext(
+                "mishka_gervaz",
+                "Where the shop is. Pickup and your own delivery are offered to buyers in this country."
+              )
+            end
           end
         end
 

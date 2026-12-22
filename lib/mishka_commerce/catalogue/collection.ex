@@ -6,7 +6,7 @@ defmodule MishkaCommerce.Catalogue.Collection do
   @moduledoc """
   A group of a store's products with a page of its own on the site. One of kind `:hand` holds what a person picked
   (`MishkaCommerce.Catalogue.CollectionItem`), in their order, and a draft waits in it. One of kind `:rule` holds no list: its `rules`
-  are worked out over the live products each time somebody looks (`MishkaCommerce.Catalogue.Collections`, ADR 0030).
+  are worked out over the live products each time somebody looks (`MishkaCommerce.Catalogue.Collections`, ADR 0032).
 
   ## Its words and its address
 

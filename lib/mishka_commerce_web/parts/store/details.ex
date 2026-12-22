@@ -24,6 +24,7 @@ defmodule MishkaCommerceWeb.Parts.Store.Details do
   alias MishkaCommerce.Money
   alias MishkaCommerce.Store.{CurrencyForm, StoreProfile}
   alias MishkaCommerce.Store.Validations.NoAmounts
+  alias MishkaCommerceWeb.FieldTypes.Countries
   alias MishkaCommerceWeb.Shared.FormWindow
   alias MishkaCommerceWeb.UIAdapter
   alias MishkaGervaz.Toast
@@ -97,6 +98,8 @@ defmodule MishkaCommerceWeb.Parts.Store.Details do
       [
         {"legal-name", gettext("Legal name"), profile.legal_name},
         {"address", gettext("Address"), profile.address},
+        {"country", gettext("Country"),
+         profile.home_country && Countries.name(profile.home_country)},
         {"phone", gettext("Phone"), profile.phone}
       ],
       [

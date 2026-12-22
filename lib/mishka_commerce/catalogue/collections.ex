@@ -5,7 +5,7 @@
 defmodule MishkaCommerce.Catalogue.Collections do
   @moduledoc """
   What is in a collection (`MishkaCommerce.Catalogue.Collection`), asked of the database at the moment it matters: a list, a
-  count, the site and a discount ask the same question, so none has a copy that is old (ADR 0030).
+  count, the site and a discount ask the same question, so none has a copy that is old (ADR 0032).
 
   A collection by hand holds what a person put in it, drafts too. One by a rule holds the live products that fit.
   `holding/1` is that as an Ash expression over a product, `query/2` the products in the collection's own order.

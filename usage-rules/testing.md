@@ -47,6 +47,8 @@ plugin is for.
 | a rule of a collection | `MishkaCommerce.Test.CollectionRuleCase` |
 | a way to pay | `MishkaCommerce.Test.PayWayCase` |
 | a tax service | `MishkaCommerce.Test.TaxServiceCase` |
+| a price for the delivery | `MishkaCommerce.Test.RateCase` |
+| a courier | `MishkaCommerce.Test.CarrierCase` |
 
 ## A test is one pipe
 

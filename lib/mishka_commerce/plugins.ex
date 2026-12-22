@@ -11,7 +11,7 @@ defmodule MishkaCommerce.Plugins do
   the plugin's `on_by_default`. `all/2` lists a kind for one store, both applied:
 
       MishkaCommerce.Plugins.all(MishkaCommerce.Plugin.Rate, site_id)
-      #=> [MishkaCommerce.Delivery.FlatRate, MyShop.ZoneRate]
+      #=> [MyShop.ByItem]
 
   It reads the event's compiled module and the settings cache, so it costs no query and no plugin is
   called. A module on the event that does not use the kind's contract is left out, and when two have

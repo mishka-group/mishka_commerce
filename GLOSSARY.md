@@ -231,10 +231,10 @@ The work between a paid order and its hand-over: pick, pack, wait for the courie
 One parcel of an order, followed to the door (#45).
 
 **Shipping zone**:
-A group of countries with its own rates (#43).
+A group of countries with its own rates (#43). A country is in one zone of a store at a time. "Every other country" is a member too.
 
 **Rate**:
-What delivery costs in a zone: flat, by weight, or free from an amount.
+What delivery costs in a zone: flat, by weight, by what the cart comes to, or free from an amount. A plugin can bring a kind.
 
 **Carrier**:
 Who takes the parcel. A carrier with live rates comes as a plugin. The design also says courier.
@@ -244,6 +244,12 @@ A buyer collects the order at a pickup place of the store; it never needs a labe
 
 **Local delivery**:
 The store brings the order itself, by postcode or distance.
+
+**Offer (of the delivery)**:
+One line a buyer may pick at the delivery step, with its price and its `key`. Worked out for a cart, kept nowhere. Not a discount's offer.
+
+**Usual box**:
+The box whose weight is added to every cart, so a price by weight is right.
 
 ## Returns and money
 

@@ -7,7 +7,7 @@ pages that were there before.
 
 - **By hand**: products with a place each; move up, down and to a place, add, take out, each with Undo.
 - **By rule**: price, option, name or tagline, type, stock, and a plugin's own field. All rules or any. What fits is asked in the
-  database each time ([ADR 0030](../adr/0030-what-is-in-a-collection-is-asked-each-time.md)).
+  database each time ([ADR 0032](../adr/0032-what-is-in-a-collection-is-asked-each-time.md)).
 - **Order of both**: by hand, best sold, newest, price up and down, name.
 - **The site**: in the menu with its place, on the home page, hidden; a name and a line in each language; an address that stays.
 - **Products**: a column, a filter, a tile, a ready view "In no collection", and "Add to a collection" for the ticked rows.
@@ -54,7 +54,7 @@ row by row, but the page would ask more the more it shows. That is the first thi
 
 ## Files for agents
 
-- Updated: the guides (catalogue, offers, test-kit), usage rules (kinds, events, places, testing), glossary, todo, index, ADR 0030.
+- Updated: the guides (catalogue, offers, test-kit), usage rules (kinds, events, places, testing), glossary, todo, index, ADR 0032.
 - Not needed: the skill and the guardrails (no new rule).
 
 ## Questions for the owner

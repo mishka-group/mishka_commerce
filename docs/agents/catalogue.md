@@ -3,7 +3,7 @@
 Products with their words, options, variants, photos and sets, and the pages Products, One product, the editor,
 Collections and One collection.
 Code: `lib/mishka_commerce/catalogue/`. Pages: `lib/mishka_commerce_web/live/admin/dashboard/products/`, `product/`, `product_edit/`, `collections/` and `collection/`,
-their parts in `lib/mishka_commerce_web/parts/catalogue/`. Decisions: ADR 0004, 0013, 0019, 0025, 0030. Current.
+their parts in `lib/mishka_commerce_web/parts/catalogue/`. Decisions: ADR 0004, 0013, 0019, 0025, 0032. Current.
 
 ## Where things are
 
@@ -42,7 +42,7 @@ their parts in `lib/mishka_commerce_web/parts/catalogue/`. Decisions: ADR 0004, 
 
 ## What must stay true
 
-- **What is in a collection by rule is asked, never kept** (ADR 0030). A new screen takes `Collections.holding/1` or `in_one/2` into its
+- **What is in a collection by rule is asked, never kept** (ADR 0032). A new screen takes `Collections.holding/1` or `in_one/2` into its
   own query; it never reads the ids first.
 - **Only `Collection`'s own actions write `CollectionItem`**, under a lock of the collection, so two people who add at once give no
   place twice. The menu's order locks the store's rows by id and then reads them again: under READ COMMITTED a sorted locking read

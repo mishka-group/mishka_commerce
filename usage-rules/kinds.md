@@ -9,8 +9,8 @@ store's switch, the event and the checks come with it.
 | `commerce:order:documents` | not yet | - |
 | `commerce:product_edit:kinds` | now | `MishkaCommerce.Plugin.ProductKind` |
 | `commerce:collections:rules` | now | `MishkaCommerce.Plugin.CollectionRule` |
-| `commerce:shipping:rates` | not yet | - |
-| `commerce:shipping:carriers` | not yet | - |
+| `commerce:shipping:rates` | now | `MishkaCommerce.Plugin.Rate` |
+| `commerce:shipping:carriers` | now | `MishkaCommerce.Plugin.Carrier` |
 | `commerce:returns:reasons` | not yet | - |
 | `commerce:returns:ways` | not yet | - |
 | `commerce:segments:fields` | now | `MishkaCommerce.Plugin.SegmentField` |
@@ -363,6 +363,120 @@ end
 ```
 
 `ready:` makes a new store ready for the service, a connected account for one. Without it only `state/1` is proved.
+
+## A price for the delivery
+
+```elixir
+defmodule MyShop.ByItem do
+  @moduledoc "A delivery that costs an amount for each item, up to a number of them."
+
+  use MishkaCommerce.Plugin.Rate,
+    key: "my_shop.by_item",
+    label: "By the number of items",
+    summary: "One amount for each item."
+
+  alias __MODULE__.Fields
+
+  defmodule Fields do
+    @moduledoc "What a seller fills in."
+    use GuardedStruct
+
+    guardedstruct do
+      field :each_minor, integer(),
+        enforce: true,
+        derives: "validate(integer, min_len=0)",
+        hint: "For each item, in the smallest unit"
+
+      field :most, integer(),
+        default: 20,
+        derives: "validate(integer, min_len=1, max_len=100)",
+        hint: "The most items it takes"
+    end
+
+    @doc "The names a seller reads; without them a field shows its own name."
+    def words, do: %{each_minor: %{label: "For each item"}, most: %{label: "Up to"}}
+  end
+
+  @impl true
+  def fields, do: Fields
+
+  @impl true
+  def words(%{"each_minor" => each}, currency) do
+    {:ok, money} = MishkaCommerce.Money.new(each, currency)
+    "#{MishkaCommerce.Money.format(money)} for each item"
+  end
+
+  @impl true
+  def price(%{"most" => most}, %{items: items}) when items > most, do: :none
+  def price(%{"each_minor" => each}, %{items: items}), do: {:ok, each * items}
+end
+```
+
+- The seller picks it for a rate of a zone and fills in `fields/0`, a guarded_struct whose form Commerce draws. The values are
+  kept as a plain map with string keys. They hold no secret: a key belongs in your plugin's settings.
+- `price/2` gets the cart as a `MishkaCommerce.Delivery.Request`: country, postcode, items, what they come to and their weight
+  with the box. It answers a whole number of the currency's smallest unit, or `:none` for a cart it does not take.
+- It is asked while a buyer waits, in a process of its own with a limit. One that is slow, raises or answers anything else is
+  left out for this buyer, and the other rates stay.
+
+```elixir
+defmodule MyShop.ByItemTest do
+  use MishkaCommerce.Test.RateCase,
+    plugin: MyShop.ByItem,
+    data: %{"each_minor" => 200, "most" => 20},
+    async: true
+end
+```
+
+## A courier with prices of its own
+
+```elixir
+defmodule MyShop.FastPost do
+  @moduledoc "A courier with a price list of its own, which a real one asks its account for."
+
+  use MishkaCommerce.Plugin.Carrier,
+    key: "my_shop.fast_post",
+    label: "Fast Post",
+    summary: "Parcels in the whole country."
+
+  @impl true
+  def state(_site_id), do: :on
+
+  @impl true
+  def rates(%{country: "US", weight_grams: grams, currency: currency}) do
+    kilos = ceil(grams / 1_000)
+
+    {:ok,
+     [
+       offer("ground", "Fast Post Ground", "2 to 4 days", 500 + 100 * kilos, currency),
+       offer("air", "Fast Post Air", "1 day", 1_500 + 300 * kilos, currency)
+     ]}
+  end
+
+  def rates(_elsewhere), do: {:ok, []}
+
+  defp offer(service, name, takes, minor, currency),
+    do: %{service: service, name: name, takes: takes, price_minor: minor, currency: currency}
+end
+```
+
+- It is asked only in a store that turned "Ask the courier for the price of each cart" on, and only for a country that is in a zone that delivers.
+- Ask your account in `rates/1`, with a time limit below the 2.5 seconds a buyer waits. An answer in another currency, or one wrong
+  offer, makes the whole answer wrong: nobody can say which of the others is right.
+- `state/1` says in one sentence why it cannot answer, for the seller. It is asked while the page of Shipping is drawn, so it
+  reads what you kept and calls nobody.
+- Buying a label and following a parcel join this contract with the fulfilment.
+
+```elixir
+defmodule MyShop.FastPostTest do
+  use MishkaCommerce.Test.CarrierCase,
+    plugin: MyShop.FastPost,
+    ready: {__MODULE__, :ready},
+    async: true
+
+  def ready(_store), do: :ok
+end
+```
 
 ## Exchange rates
 
