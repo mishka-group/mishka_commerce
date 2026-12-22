@@ -103,8 +103,8 @@ SPDX-License-Identifier: Apache-2.0
     <Slots.place name={Events.customer_tiles()} user={@user} record={@customer} />
   </div>
 
-  <div class="grid grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] items-start gap-4 max-[1100px]:grid-cols-1">
-    <div class="flex min-w-0 flex-col gap-4">
+  <div class="grid grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] items-start gap-4 max-[1180px]:grid-cols-1">
+    <div class="flex min-w-0 flex-col gap-4 max-[1180px]:contents">
       <Slots.place name={Events.customer_main()} user={@user} record={@customer} />
 
       <Components.card
@@ -198,8 +198,8 @@ SPDX-License-Identifier: Apache-2.0
       </Components.card>
     </div>
 
-    <div class="flex min-w-0 flex-col gap-4">
-      <Components.card testid="commerce-customer-contact">
+    <div class="flex min-w-0 flex-col gap-4 max-[1180px]:contents">
+      <Components.card class="max-[1180px]:order-first" testid="commerce-customer-contact">
         <div class="flex items-center gap-3">
           <Components.avatar name={called(@customer)} size={48} />
           <div class="min-w-0 flex-1">
@@ -229,10 +229,12 @@ SPDX-License-Identifier: Apache-2.0
             <:fact :if={@customer.phone} label={gettext("Phone")}>
               <bdi>{@customer.phone}</bdi>
             </:fact>
-            <:fact :if={lives(@customer)} label={gettext("Lives in")}>
-              <bdi>{lives(@customer)}</bdi>
+            <:fact :if={home(@customer)} label={gettext("Address")}>{home(@customer)}</:fact>
+            <:fact :if={@customer.country} label={gettext("Country")}>
+              {Countries.name(@customer.country)}
             </:fact>
             <:fact label={gettext("Written to in")}>{language(@customer)}</:fact>
+            <:fact label={gettext("Pays in")}>{Money.currency_name(@currency)}</:fact>
           </Components.facts>
           <div class="border-t border-[#f0efea] pt-1">
             <Components.toggle_row
@@ -249,7 +251,7 @@ SPDX-License-Identifier: Apache-2.0
 
       <Components.card
         :if={not @customer.is_erased}
-        title={gettext("Tags")}
+        title={gettext("Tags and notes")}
         testid="commerce-customer-tags-card"
       >
         <:tools>
@@ -281,15 +283,8 @@ SPDX-License-Identifier: Apache-2.0
             {gettext("No tag. A tag can open a discount for this buyer.")}
           </span>
         </div>
-      </Components.card>
-
-      <Components.card
-        :if={not @customer.is_erased}
-        title={gettext("Notes")}
-        sub={gettext("Only your team sees them.")}
-        testid="commerce-customer-notes-card"
-      >
-        <:tools>
+        <div class="mt-4 mb-2.5 flex items-center justify-between gap-3 border-t border-[#f0efea] pt-3.5 text-[11.5px] font-medium text-[#6f6d68]">
+          <span class="min-w-0">{gettext("Only your team sees the notes.")}</span>
           <Components.action_button
             variant={:small}
             icon="plus"
@@ -299,7 +294,7 @@ SPDX-License-Identifier: Apache-2.0
           >
             {gettext("Note")}
           </Components.action_button>
-        </:tools>
+        </div>
         <.live_component
           module={Live}
           id={@tables[CustomerNote]}
@@ -402,8 +397,11 @@ SPDX-License-Identifier: Apache-2.0
           <:fact :if={proof(@consent)} label={gettext("Where they said yes")}>
             {proof(@consent)}
           </:fact>
-          <:fact :if={@consent && @consent.agreed && @consent.actor} label={gettext("Written by")}>
-            {@consent.actor.name}
+          <:fact
+            :if={@consent && @consent.agreed && @consent.done_by}
+            label={gettext("Written by")}
+          >
+            <bdi>{DoneBy.who(@consent.done_by)}</bdi>
           </:fact>
           <:fact
             :if={@consent && @consent.agreed && @consent.text_shown}

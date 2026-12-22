@@ -8,25 +8,26 @@ defmodule MishkaCommerceWeb.Parts.Stock.Words do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Localized
+  alias MishkaCommerce.Helpers.Bidi
 
   @doc "The name of the product, or the SKU while it has none."
   @spec product(map()) :: String.t()
   def product(%{name: name}) when is_binary(name) and name != "", do: name
   def product(%{sku: sku}), do: sku
 
-  @doc "The values of its options, such as \"Moss, Large\", or nothing."
+  @doc "The values of its options, such as \"Moss, Large\", each kept in its own direction, or nothing."
   @spec options(map()) :: String.t() | nil
-  def options(%{option_values: %{} = values}) when map_size(values) > 0,
-    do: values |> Enum.sort() |> Enum.map_join(", ", &elem(&1, 1))
+  def options(shelf), do: shelf |> values() |> Bidi.listed()
 
-  def options(_plain), do: nil
+  defp values(%{option_values: %{} = values}), do: values |> Enum.sort() |> Enum.map(&elem(&1, 1))
+  defp values(_plain), do: []
 
-  @doc "The product and its options on one line."
+  @doc "The product and its options on one line, each kept in its own direction: an Arabic name, then \"250 g\"."
   @spec variant(map() | nil) :: String.t()
   def variant(nil), do: gettext("A variant that is gone")
 
   def variant(shelf),
-    do: [product(shelf), options(shelf)] |> Enum.filter(& &1) |> Enum.join(", ")
+    do: Bidi.listed([product(shelf) | values(shelf)])
 
   @doc "A number of units."
   @spec units(integer()) :: String.t()

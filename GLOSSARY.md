@@ -15,6 +15,11 @@ A user with no `site_id` (`MishkaCmsCore.Accounts.Helper.master_user?/1`); it re
 limited by its permissions, and signs in at `/auth?master_user=true`.
 _Avoid_: admin, superuser, root, global user
 
+**A colleague**, **the platform's team**:
+What a page calls whoever did something, when they have no name and the reader may not see their email: somebody of the
+reader's own store, and a master or somebody of another store (`MishkaCommerce.Resources.Calculations.DoneBy`).
+_Avoid_: unknown user, admin, master (to a store's staff)
+
 **Site user**:
 A user with a `site_id`; it reads and writes only its own site, whatever it holds.
 _Avoid_: tenant user, local user, customer (a customer is a buyer)
@@ -276,6 +281,18 @@ A group of customers saved as conditions, not as names: who fits is in, who stop
 
 **Discount**:
 An offer of a store: a **code** a buyer types, or an **automatic** one every cart that fits gets (#51).
+_Avoid_: coupon, voucher, promotion
+
+**Single codes**:
+Many codes of one discount, made at once, each for one order. They share a prefix, and count as that one discount.
+_Avoid_: batch, bulk codes
+
+**Use**:
+One discount on one order. It is taken when the order is placed and given back when the order is cancelled.
+_Avoid_: redemption
+
+**Given away**:
+What buyers did not pay because of a discount, the free delivery with it.
 
 **Merge**:
 Two customer records of one store made into one, with everything of both. It is final. The other record stays
@@ -355,6 +372,16 @@ switches are core settings (ADR 0010).
 One of a store's two sets of provider keys, `test` or `live`.
 _Avoid_: slot (a slot is a place on a page), environment
 
+**Attempt**:
+One try of a buyer to pay a cart as it was, a row of `Pay.Checkout`. A changed cart or a newer attempt replaces it.
+_Avoid_: session, payment intent.
+
+**What was paid for**:
+The frozen copy of a cart on its attempt (`snapshot`). The order is written from it, never from the cart as it is later.
+
+**To settle**:
+To decide that a payment is the money of an order (`Pay.settle/3`). Only a stored attempt can say so.
+
 **Hold**:
 Units a checkout has taken for a short time; it becomes "taken" when the order is placed, or is given
 back when it expires (ADR 0006). "Held" on the Stock page counts both.
@@ -393,7 +420,8 @@ What a test goes through as one pipe: its stores, the people in them and the thi
 (`MishkaCommerce.Test.World`).
 
 **Price grid**:
-The variants as a sheet to type prices, the shelf and the status in, saved together.
+The variants as a sheet to type prices, the shelf and the status in, saved together or not at all when a cell is wrong or
+was changed by somebody else meanwhile.
 _Avoid_: bulk editor, spreadsheet
 
 **Move** (of a product):

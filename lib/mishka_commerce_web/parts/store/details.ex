@@ -20,7 +20,7 @@ defmodule MishkaCommerceWeb.Parts.Store.Details do
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCmsCore.Runtime.States.SiteState
   alias MishkaCmsCore.Settings
-  alias MishkaCommerce.Helpers.TimeZones
+  alias MishkaCommerce.Helpers.{Bidi, TimeZones}
   alias MishkaCommerce.Money
   alias MishkaCommerce.Store.{CurrencyForm, StoreProfile}
   alias MishkaCommerce.Store.Validations.NoAmounts
@@ -82,9 +82,7 @@ defmodule MishkaCommerceWeb.Parts.Store.Details do
 
   # The shop's address, and the site's tagline after it when it has one.
   defp about(site_id) do
-    [address(SiteState.get(site_id)), Settings.get("site.tagline", nil, site_id)]
-    |> Enum.reject(&(&1 in [nil, ""]))
-    |> Enum.join(" · ")
+    Bidi.dotted([address(SiteState.get(site_id)), Settings.get("site.tagline", nil, site_id)])
   end
 
   defp address({:ok, %{host: host}}),

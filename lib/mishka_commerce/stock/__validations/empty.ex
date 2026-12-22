@@ -25,8 +25,7 @@ defmodule MishkaCommerce.Stock.Validations.Empty do
 
     cond do
       units > 0 ->
-        refuse(dgettext_noop("errors", "Move the {$units} units out of {$name} first."),
-          units: units,
+        refuse(dgettext_noop("errors", "Move the units out of {$name} first."),
           name: name
         )
 

@@ -21,7 +21,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductCards do
   alias MishkaCmsCore.Runtime.States.SiteState
   alias MishkaCommerce.Catalogue.Helpers.Stores
   alias MishkaCommerce.Catalogue.Kinds
-  alias MishkaCommerceWeb.{Components, Design}
+  alias MishkaCommerceWeb.{Components, Design, UIAdapter}
   alias MishkaCommerceWeb.Parts.Catalogue.{Margin, ProductRow, ProductWords, VariantRow}
   alias MishkaCommerceWeb.Shared.{Money, Pages}
   alias MishkaCommerceWeb.Templates.Gate
@@ -156,6 +156,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductCards do
     assigns =
       assign(assigns,
         languages: ProductWords.languages(assigns.product),
+        slug: slug(assigns.product),
         editor: Pages.path("/commerce/products/:id/edit", id: assigns.product.id)
       )
 
@@ -168,8 +169,18 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductCards do
       <.lines rows={[
         {gettext("Status"), status(@product), nil},
         {gettext("Type"), @product.type || gettext("not set"), nil},
-        {gettext("Address"), slug(@product), :mono}
-      ]} />
+        {gettext("Address"), @slug || gettext("none yet"), :mono}
+      ]}>
+        <:beside :let={row} :if={@slug}>
+          <UIAdapter.copy_button
+            :if={row == gettext("Address")}
+            id="commerce-product-copy-address"
+            value={@slug}
+            label={gettext("Copy the address")}
+            class={copy_class()}
+          />
+        </:beside>
+      </.lines>
       <h3 class="mt-3 mb-0 text-xs font-medium text-[#6f6d68]">{gettext("Languages")}</h3>
       <ul class="m-0 mt-1.5 flex list-none flex-col gap-1.5 p-0">
         <li
@@ -197,7 +208,15 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductCards do
           >
             {gettext("Translate")}
           </Components.action_button>
-          <Components.state_pill kind={:product} state={language.state} />
+          <Components.state_pill
+            :if={language.state != :untranslated}
+            kind={:product}
+            state={language.state}
+          />
+          <Components.pill
+            :if={language.state == :untranslated}
+            entry={Design.pill(:mute, gettext("Not translated yet"))}
+          />
         </li>
       </ul>
       <p class="mt-2.5 mb-0 text-[11.5px] font-medium text-[#6f6d68]">
@@ -222,9 +241,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductCards do
   defp slug(%{texts: texts, site_id: site_id}) do
     [main | _others] = Languages.site(site_id)
 
-    Enum.find_value(texts, gettext("none yet"), fn text ->
-      text.language == main && text.slug
-    end)
+    Enum.find_value(texts, fn text -> text.language == main && text.slug end)
   end
 
   @doc "The products shown beside it."
@@ -386,7 +403,12 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductCards do
 
   defp country(_not_set), do: nil
 
+  defp copy_class,
+    do:
+      "group ms-1.5 inline-grid size-6 place-items-center rounded-md align-middle text-[#6f6d68] hover:bg-[#f2f1ed] hover:text-[#17161a] focus-visible:outline-2 focus-visible:outline-[#5b57d6] data-[copied]:text-[#177a53] max-sm:size-11"
+
   attr(:rows, :list, required: true, doc: "`{label, value, :mono | nil}`")
+  slot(:beside, doc: "after a value, given its label")
 
   defp lines(assigns) do
     ~H"""
@@ -400,7 +422,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductCards do
           "m-0 min-w-0 text-end font-bold [overflow-wrap:anywhere] text-[#17161a]",
           look == :mono && [Components.mono_font(), "font-medium!"]
         ]}>
-          {value}
+          {value}{render_slot(@beside, label)}
         </dd>
       </div>
     </dl>

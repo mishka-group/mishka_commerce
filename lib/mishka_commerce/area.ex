@@ -48,11 +48,15 @@ defmodule MishkaCommerce.Area do
   @doc "Modules of Commerce that hear every notice of `MishkaCommerce.PluginRun.tell/3`."
   @callback listeners() :: [module()]
 
+  @doc "The module that writes the order of a payment (`MishkaCommerce.Pay.Placing`)."
+  @callback placing() :: [module()]
+
   @optional_callbacks plugins: 0,
                       routes: 1,
                       menu: 0,
                       settings: 0,
                       topics: 0,
                       samples: 0,
-                      listeners: 0
+                      listeners: 0,
+                      placing: 0
 end

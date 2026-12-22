@@ -224,6 +224,33 @@ defmodule MishkaCommerce.Test.Hooks.Buyers do
   end
 end
 
+defmodule MishkaCommerce.Test.Hooks.Offers do
+  @moduledoc "A part in each place of the page of one discount."
+
+  @places [
+    DiscountActions: MishkaCommerce.Events.discount_actions(),
+    DiscountSide: MishkaCommerce.Events.discount_side()
+  ]
+
+  for {name, place} <- @places do
+    defmodule Module.concat(__MODULE__, name) do
+      @moduledoc false
+
+      use MishkaCommerce.Slot,
+        place: place,
+        key: "test.#{String.replace(place, ":", "_")}",
+        label: "Test part",
+        summary: "Says where it is.",
+        render: {MishkaCommerce.Test.Hooks.Buyers, :part},
+        permissions: ["admin:dashboard:commerce:discount"]
+    end
+  end
+
+  @doc "Every part."
+  @spec all() :: [module()]
+  def all, do: for({name, _place} <- @places, do: Module.concat(__MODULE__, name))
+end
+
 defmodule MishkaCommerce.Test.Hooks.StockFilter do
   @moduledoc "A filter of the Stock page's list."
 

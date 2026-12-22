@@ -13,7 +13,9 @@ defmodule MishkaCommerceWeb.Parts.Stock.Change do
   require Ash.Query
 
   alias MishkaCmsCore.Localized
+  alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerce.Stock.Helpers.Acting
+  alias MishkaCommerce.Stock.Shelf
   alias MishkaCommerceWeb.Parts.Stock.Words
 
   ## One variant
@@ -139,6 +141,32 @@ defmodule MishkaCommerceWeb.Parts.Stock.Change do
     end
   end
 
+  @doc "The variants a batch's form has picked, as `{label, id}` in the order of the pick."
+  @spec picked_variants(map()) :: [{String.t(), String.t()}]
+  def picked_variants(state) do
+    labels = state |> site_id() |> labels(picked_ids(state), state)
+    for id <- picked_ids(state), is_map_key(labels, id), do: {labels[id], id}
+  end
+
+  defp labels(site_id, ids, _state) when is_nil(site_id) or ids == [], do: %{}
+
+  defp labels(site_id, ids, %{current_user: user} = state) do
+    Shelf
+    |> Ash.Query.filter(id in ^ids)
+    |> variants(state)
+    |> Ash.read!(Acting.opts(user, site_id))
+    |> Map.new(&{&1.id, variant_label(&1)})
+  end
+
+  @doc "Whether the batch's form has a variant picked."
+  @spec picked_any?(map()) :: boolean()
+  def picked_any?(state), do: picked_ids(state) != []
+
+  defp picked_ids(%{field_values: %{variant_ids: ids}}) when is_list(ids),
+    do: for(id <- ids, id = picked(id), do: id)
+
+  defp picked_ids(_state), do: []
+
   @doc "Those of them that are in the place the units leave."
   @spec variants_there(Ash.Query.t(), map()) :: Ash.Query.t()
   def variants_there(query, state) do
@@ -165,5 +193,5 @@ defmodule MishkaCommerceWeb.Parts.Stock.Change do
     )
   end
 
-  def variant_label(%{sku: sku} = shelf), do: Words.variant(shelf) <> " · " <> sku
+  def variant_label(%{sku: sku} = shelf), do: Bidi.dotted([Words.variant(shelf), sku])
 end

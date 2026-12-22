@@ -44,6 +44,7 @@ defmodule MishkaCommerce.Catalogue.Area do
         module: MishkaCommerceWeb.Live.Admin.Dashboard.Products.Index,
         parent: "commerce",
         order: 30,
+        count_label: gettext_noop("Live products"),
         permissions: @catalogue
       },
       %{

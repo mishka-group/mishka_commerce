@@ -4,6 +4,25 @@ Every struct and every map-shaped value in this repo is a guarded_struct, inside
 outside it. Never write `defstruct`, a hand-made `new/1`, or several small modules for one shape.
 Read this page before you declare data; read the package's own rules before you use a feature.
 
+The pattern to follow is Mishka Automation's (owner, 2026-12-22): one nested shape, made through `builder/1`, in place of
+several small struct modules. When you touch a shape that is still several files, make it one and delete the rest.
+
+## Decide where a shape belongs
+
+Take the first line that fits.
+
+| The shape or the rule | Goes in | In Commerce |
+|---|---|---|
+| A fixed map of a resource: we know its keys | the resource's own `guardedstruct`, `auto_wire true`, a `sub_field` for the map | `facts` of `CustomerEvent` is still a plain `:map` with three known keys |
+| A shape a plugin brings | the plugin's own settings module, which the plugin names | `kind_data` of a product and a variant: `editor_section/1` of the kind gives the module, `Catalogue.Kinds.cast/4` runs its `builder/1` |
+| A shape an admin makes | a schema as data, below | `custom` of a product and a customer, with the custom fields (#56) |
+| A rule that only checks or cleans one field | `derives:` on the field | the names and notes of `Stock.Batch` and `Stock.Location` |
+| A rule over a map, or over fields always sent together | `main_validator` of the shape | `Store.Validations.ViewFilters` is still an Ash validation and reads nothing but its two maps |
+| A rule that reads the database, or a value the change did not send | an Ash validation | `Catalogue.Validations.Free` asks who holds a variant; `CompareAt` needs the price of the row when only the price before is saved |
+
+A plain map or a check that sits on the wrong line of this table is changed by the lane that owns it, or by the lane
+`shape`. Do not add a new one.
+
 ## Where the truth is
 
 - The package's usage rules: `deps/guarded_struct/usage-rules.md` and `usage-rules/*.md` (local
@@ -77,7 +96,7 @@ end
 
 `builder/1` returns `{:ok, %Rate{days: %Rate.Days{}, places: [%Rate.Places{}], …}}` or
 `{:error, [%{field:, action:, message:}]}`. The submodules (`Rate.Days`, `Rate.Places`) are generated;
-their types are linked in `t()`. Check every op above against `usage-rules/derive.md` before copying:
+their types are linked in `t()`. Check every op above against `guarded_struct/usage-rules/derive.md` before copying:
 the example shows the shape, not a tested contract.
 
 - **One way in.** A page, an import, the API and a test all make a value through the same `builder/1`,
@@ -85,9 +104,30 @@ the example shows the shape, not a tested contract.
 - **A plugin brings its own settings module.** A kind that a plugin adds at runtime cannot be a
   `conditional_field` (its list is fixed at compile time): build its settings with the module the
   kind names. The same module makes the settings form on One provider (#36) and One plugin (#59).
-- **A shape an admin makes** (custom fields and record types, #56) is data checked at runtime with
-  `GuardedStruct.Validate.run/2`, never a compiled module: no `Code.eval_*`, no `Module.create`, no atom
-  from admin input, and the ops come from a list the form offers.
+- **One shape to the bottom.** What a page edits whole is one shape, its lists and parts nested in it, and the rules
+  between the parts (ids that are unique, a line that points at something there) are its `main_validator`: not checks in a
+  page or a job.
+- **A page shows its errors.** `{:error, [%{field:, message:}]}` goes to the field, as
+  `MishkaCommerceWeb.FieldTypes.StructFields` does; the page has no rules of its own.
+- **What is stored was built.** Read a stored map back through the same `builder/1`, and prove it with a round trip: build,
+  store, load, build again, equal.
+
+## A shape an admin makes: a schema as data
+
+Custom fields and record types (#56) are made in the admin, so no compiled module can hold them. Nothing of this is built
+in Commerce yet; it is how it is to be built.
+
+- **The schema is a guarded_struct itself**: a list of field descriptions (name, type, required, default, label, help,
+  options, and nested fields for a group or a list). What an admin saves goes through its `builder/1`: names are unique,
+  types come from a fixed list.
+- **The rules an admin picks are numbers and choices** (`min`, `max`, `format`, `options`). Our code turns them into the
+  `derives` string. A derive string is code: its operands are evaluated, so no text of an admin ever becomes part of one.
+- **Values are checked at runtime** by walking the schema: each field with `GuardedStruct.Validate.run/2`, groups and lists
+  recursively, errors in guarded_struct's shape.
+- **The slot in a compiled shape** is a `dynamic_field`, whose keys stay as given, beside the version of the schema it follows.
+- **Never** `Code.eval_*`, `Module.create` or an atom from what an admin typed. Names stay strings.
+- **One component draws any schema** as a form, so a new shape needs no new code.
+- The `url` op asks DNS: check an address in your own code where a save must not wait for the network.
 
 ## A main_validator sees the input, not the struct
 
@@ -124,8 +164,19 @@ end
 
 `auto_wire true` adds `GuardedStruct.AshResource.Change`; plain values keep update actions atomic.
 Write `derives:` on the field (the `@derives` decorator is for `use GuardedStruct` only). A map
-attribute that holds a nested shape points at a standalone guarded module (`struct:`), so one
-declaration serves the resource, its form and the API's input.
+attribute that holds a nested shape points at a standalone guarded module (`struct:`) when a form or the API reads the
+same shape; a map only the resource knows is a `sub_field` in place. `lib/mishka_commerce/stock/batch.ex` is a small one
+to copy.
+
+Traps, each in `guarded_struct/usage-rules/ash.md`:
+
+- **Declare the attribute too.** The extension cleans and checks; the resource still owns `attributes`.
+- **Ash casts first.** `validate(string)` on a `:string` attribute and `each=[string]` on a typed list never see a wrong type:
+  write what Ash cannot say (`max_len`, `each=[slug]`).
+- **An `expr(...)` on a field of the shape makes the action not atomic.** Keep a counter out of the `guardedstruct`.
+- **A nested map is stored with its defaults**, so a change that sends part of a `sub_field` writes the rest as `default:` or
+  `nil`: send the map whole.
+- **The error of a nested field** has the names it sits in as its `path`; one of a list names the list, not the item.
 
 ## Rules
 
@@ -135,5 +186,7 @@ declaration serves the resource, its form and the API's input.
 3. Every input from outside (webhook, import, API) passes `authorized_fields: true` and
    `dynamic_field` for its free-form part.
 4. Errors stay in guarded_struct's shape (`{:error, [error_map]}`); show them with their `field`.
-5. A rule needed twice becomes a derive extension, not a copied `validator:`.
+5. A rule needed twice becomes a derive extension, not a copied `validator:` or a second Ash validation.
 6. `Module.builder/1` is the only way to make the struct; never `%Module{}` with raw input.
+7. The one `defstruct` of this repo is `MishkaCommerce.Helpers.Secret`: a wrapper that must not print or travel, with no
+   rules. It is no model for data.

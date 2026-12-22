@@ -60,16 +60,19 @@ defmodule MishkaCommerce.Catalogue.PublishTest do
   end
 
   test "a plugin that raises keeps it a draft" do
+    planted = "planted-#{System.unique_integer([:positive])}"
+
     log =
       capture_log(fn ->
         shop()
         |> draft(:mug)
-        |> answer(Events.product_before_publish(), fn _payload -> raise "secret" end)
+        |> answer(Events.product_before_publish(), fn _payload -> raise planted end)
         |> assert_unchanged(&publishes/1)
         |> assert_refused("stopped with an error")
       end)
 
-    refute log =~ "secret"
+    assert log =~ "ProductBeforePublish on commerce:product:before_publish failed: RuntimeError"
+    refute log =~ planted
   end
 
   test "a plugin may keep a product from being deleted" do

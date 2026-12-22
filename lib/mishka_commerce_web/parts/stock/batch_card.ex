@@ -13,6 +13,7 @@ defmodule MishkaCommerceWeb.Parts.Stock.BatchCard do
 
   alias MishkaCmsCore.Localized
   alias MishkaCmsCoreWeb.Templates.SiteCell
+  alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerceWeb.{Components, Design}
   alias MishkaCommerceWeb.Parts.Stock.{List, Words}
   alias MishkaCommerceWeb.Templates.Parts
@@ -25,7 +26,7 @@ defmodule MishkaCommerceWeb.Parts.Stock.BatchCard do
 
     %{
       name: batch.name,
-      from: join([batch.supplier, batch.note, store], " · "),
+      from: Bidi.dotted([batch.supplier, batch.note, store]),
       when: comes(batch.expected_on, days),
       tone: if(days <= 2, do: :ok, else: :mute),
       lines: batch.first_lines,

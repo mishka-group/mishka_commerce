@@ -44,6 +44,21 @@ defmodule MishkaCommerce.ConnCase do
   @spec unmarked(String.t()) :: String.t()
   defdelegate unmarked(text), to: Text
 
+  @doc """
+  Waits until the page has nothing left to do: no message in its box and no async that runs. A press that goes from a
+  form to the page and on to a table is one wait, however many messages it takes. Answers the page's HTML.
+  """
+  @spec at_rest(struct()) :: String.t()
+  def at_rest(view) do
+    Phoenix.LiveViewTest.render(view)
+    html = Phoenix.LiveViewTest.render_async(view, 2_000)
+
+    case Process.info(view.pid, :message_queue_len) do
+      {:message_queue_len, waiting} when waiting > 0 -> at_rest(view)
+      _none_or_gone -> html
+    end
+  end
+
   @doc "The words of the element `data-testid`, without the marks a formatted message carries. `nil` when it is not drawn."
   @spec words(struct(), String.t()) :: String.t() | nil
   def words(view, testid) do
@@ -54,5 +69,23 @@ defmodule MishkaCommerce.ConnCase do
     |> Enum.map(&(&1 |> LazyHTML.text() |> String.replace(~r/\s+/u, " ") |> String.trim()))
     |> List.first()
     |> Text.unmarked()
+  end
+
+  @doc """
+  Sends the gervaz component that holds `selector`, a table or a form, an event a browser sends from JavaScript or
+  from a press beside a list, which no element of the page can be clicked for.
+  """
+  @spec tell(struct(), String.t(), String.t(), map()) :: String.t()
+  def tell(view, selector, event, values \\ %{}) do
+    [target | _others] =
+      view
+      |> Phoenix.LiveViewTest.render()
+      |> LazyHTML.from_document()
+      |> LazyHTML.query("#{selector} [phx-target]")
+      |> LazyHTML.attribute("phx-target")
+
+    view
+    |> Phoenix.LiveViewTest.with_target("[data-phx-component='#{target}']")
+    |> Phoenix.LiveViewTest.render_click(event, values)
   end
 end

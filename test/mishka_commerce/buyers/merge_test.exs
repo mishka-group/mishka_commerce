@@ -51,7 +51,8 @@ defmodule MishkaCommerce.Buyers.MergeTest do
              %{key: :addresses, count: 1},
              %{key: :notes, count: 1},
              %{key: :tags, count: 2},
-             %{key: :credit, count: 1, amount: %{minor: 700}}
+             %{key: :credit, count: 1, amount: %{minor: 700}},
+             %{key: :discounts, count: 0}
            ] = Merge.moves(thing(world, :old_mara), as(world))
 
     world = world |> act("merges", &merge/1, keep: :mara) |> assert_ok()

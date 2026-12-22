@@ -12,8 +12,10 @@ defmodule MishkaCommerceWeb.Parts.Stock.Log do
 
   alias MishkaCmsCore.Localized
   alias MishkaCmsCoreWeb.Templates.SiteCell
+  alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerceWeb.Components
   alias MishkaCommerceWeb.Parts.Stock.Words
+  alias MishkaCommerceWeb.Shared.DoneBy
 
   @orders [:sold, :returned]
 
@@ -54,11 +56,9 @@ defmodule MishkaCommerceWeb.Parts.Stock.Log do
   end
 
   @doc "Its note, where it went, who did it, and the store when one is given."
-  @spec note(map(), String.t() | nil) :: String.t()
+  @spec note(map(), String.t() | nil) :: String.t() | nil
   def note(move, store \\ nil) do
-    [move.note, went(move), who(move), store]
-    |> Enum.filter(&(is_binary(&1) and &1 != ""))
-    |> Enum.join(" · ")
+    Bidi.dotted([move.note, went(move), who(move), store])
   end
 
   defp went(%{kind: :moved_out, location: %{name: from}, to_place: to}) when is_binary(to),
@@ -66,9 +66,9 @@ defmodule MishkaCommerceWeb.Parts.Stock.Log do
 
   defp went(_stays), do: nil
 
-  defp who(%{by: name}) when is_binary(name) and name != "", do: name
-  defp who(%{kind: :sold}), do: gettext("Sent to a buyer")
-  defp who(_nobody), do: nil
+  defp who(%{by: nil, kind: :sold}), do: gettext("Sent to a buyer")
+  defp who(%{by: nil, actor_id: nil}), do: DoneBy.who(:system)
+  defp who(%{by: person}), do: DoneBy.who(person)
 
   @doc "Why it changed."
   @spec why(map()) :: Phoenix.LiveView.Rendered.t()

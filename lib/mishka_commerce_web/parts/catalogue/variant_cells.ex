@@ -11,7 +11,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.VariantCells do
   for a counted product that is no set, in a store with one place. The status is of the product, so it stands on its first
   variant.
 
-  `save/2` saves the prices of a row together (`MishkaCommerce.Catalogue.reprice/2`), the shelf numbers of a store all or none
+  `check/2` says what is wrong with a row as soon as a cell is left, and stops a save. `save/2` saves the prices of a row together (`MishkaCommerce.Catalogue.reprice/2`), the shelf numbers of a store all or none
   (`MishkaCommerce.Stock.count/2`) and the statuses one by one, each in the store of its row. What was refused stays in its
   cell with the words of why, and the rest is kept.
   """
@@ -19,6 +19,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.VariantCells do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
+  alias MishkaCmsCore.Localized
   alias MishkaCommerce.{Catalogue, Money, Stock}
   alias MishkaCommerceWeb.Parts.Catalogue.{Moves, ProductRow}
   alias MishkaCommerceWeb.Shared.Refusal
@@ -74,6 +75,40 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.VariantCells do
 
   def status(_another, _state), do: nil
 
+  ## What is wrong with it
+
+  @doc "The cells of one row that cannot be saved as they are typed, with the words of why."
+  @spec check(map(), map()) :: %{String.t() => String.t()}
+  def check(edit, _state) do
+    {_price, wrong} = typed_price(edit)
+    Map.merge(wrong, checked_shelf(edit))
+  end
+
+  defp checked_shelf(%{changes: %{"shelf" => typed}, record: %{listed: listed}}) do
+    held = listed[:held] || 0
+
+    case units(typed) do
+      nil -> %{"shelf" => whole_number()}
+      units when units < held -> %{"shelf" => under_held(held)}
+      _right -> %{}
+    end
+  end
+
+  defp checked_shelf(_not_counted), do: %{}
+
+  defp units(typed) do
+    case Integer.parse(String.trim(typed)) do
+      {units, ""} when units in 0..@most_units//1 -> units
+      _no_number -> nil
+    end
+  end
+
+  defp whole_number,
+    do: gettext("needs a whole number from 0 to {$most}", most: Localized.number(@most_units))
+
+  defp under_held(held),
+    do: gettext("cannot go under {$count}, held for buyers", count: Localized.number(held))
+
   ## Saving
 
   @doc "Saves what was typed, and gives back the cells that were not kept with the words of why."
@@ -91,14 +126,15 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.VariantCells do
   end
 
   defp prices(edits, scope) do
-    {wrong, right} =
+    {right, wrong} =
       edits
       |> Enum.filter(&(is_map_key(&1.changes, "price") or is_map_key(&1.changes, "before")))
       |> Enum.map(&typed_price/1)
-      |> Enum.split_with(&is_tuple/1)
+      |> Enum.split_with(fn {_price, wrong} -> wrong == %{} end)
 
     refused =
       right
+      |> Enum.map(fn {price, _none} -> price end)
       |> Enum.chunk_every(100)
       |> Enum.flat_map(&Catalogue.reprice(&1, scope).refused)
       |> Map.new(&{&1.id, &1.error})
@@ -110,18 +146,24 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.VariantCells do
           is_map_key(changes, column),
           do: {id, column, why(error)}
 
-    wrong ++ not_kept
+    unread = for {%{id: id}, wrong} <- wrong, {column, words} <- wrong, do: {id, column, words}
+    unread ++ not_kept
   end
 
+  # The prices of a row as they would be saved, and the cells of them that cannot be.
   defp typed_price(%{record: %{id: id, version: version, listed: listed}, changes: changes}) do
-    with {:ok, price} <- minor(changes, "price", listed.price, listed.currency),
-         {:ok, before} <- minor(changes, "before", listed.before, listed.currency),
-         :ok <- higher(before, price, changes) do
-      %{id: id, version: version, price_minor: price, compare_at_minor: before}
-    else
-      {:error, column, words} -> {id, column, words}
-    end
+    price = minor(changes, "price", listed.price, listed.currency)
+    before = minor(changes, "before", listed.before, listed.currency)
+
+    wrong =
+      for({:error, column, words} <- [price, before], into: %{}, do: {column, words})
+      |> Map.merge(higher(before, price, changes))
+
+    {%{id: id, version: version, price_minor: kept(price), compare_at_minor: kept(before)}, wrong}
   end
+
+  defp kept({:ok, minor}), do: minor
+  defp kept(_wrong), do: nil
 
   defp minor(changes, column, was, currency) do
     case changes do
@@ -146,36 +188,42 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.VariantCells do
     {:error, column, words}
   end
 
-  defp read(_zero_or_no_number, "price", _currency),
+  defp read({:error, :not_a_number}, "price", _currency),
+    do: {:error, "price", gettext("needs a number, such as 12.50")}
+
+  defp read({:error, :not_a_number}, column, _currency),
+    do: {:error, column, gettext("needs a number, such as 12.50, or an empty cell")}
+
+  defp read({:error, :too_large}, column, _currency),
+    do: {:error, column, gettext("is larger than a price can be")}
+
+  defp read(_zero_or_less, "price", _currency),
     do: {:error, "price", gettext("needs a price above 0")}
 
-  defp read(_zero_or_no_number, column, _currency),
+  defp read(_zero_or_less, column, _currency),
     do: {:error, column, gettext("needs a price above 0, or an empty cell")}
 
-  defp higher(before, price, changes)
+  defp higher({:ok, before}, {:ok, price}, changes)
        when is_integer(before) and (is_nil(price) or before <= price) do
     column = if is_map_key(changes, "before"), do: "before", else: "price"
 
-    {:error, column,
-     gettext("needs a price before that is higher than its price, or an empty cell")}
+    %{
+      column => gettext("needs a price before that is higher than its price, or an empty cell")
+    }
   end
 
-  defp higher(_before, _price, _changes), do: :ok
+  defp higher(_before, _price, _changes), do: %{}
 
   defp shelves(edits, scope) do
-    {wrong, right} =
-      for(%{changes: %{"shelf" => typed}, record: record} <- edits, do: counted(record, typed))
-      |> Enum.split_with(&is_tuple/1)
+    {right, wrong} =
+      for(%{changes: %{"shelf" => typed}} = edit <- edits, do: counted(edit, typed))
+      |> Enum.split_with(&is_integer(&1.units))
 
-    wrong ++ count(right, scope)
+    Enum.map(wrong, &{&1.id, "shelf", whole_number()}) ++ count(right, scope)
   end
 
-  defp counted(%{id: id, listed: %{on_shelf: seen}}, typed) do
-    case Integer.parse(typed) do
-      {units, ""} when units in 0..@most_units//1 -> %{id: id, units: units, seen: seen}
-      _no_number -> {id, "shelf", gettext("is a whole number, 0 or more")}
-    end
-  end
+  defp counted(%{record: %{id: id}, seen: seen}, typed),
+    do: %{id: id, units: units(typed), seen: units(seen["shelf"])}
 
   defp count([], _scope), do: []
 

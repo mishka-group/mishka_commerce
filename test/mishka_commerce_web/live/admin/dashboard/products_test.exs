@@ -15,6 +15,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
   alias MishkaCommerce.Catalogue.Product
   alias MishkaCommerce.Test
   alias MishkaCommerce.Test.{Hooks, World}
+  alias MishkaCommerceWeb.Design
+  alias MishkaGervaz.UIAdapters.Tailwind
 
   @moduletag :store
   @path "/admin/dashboard/commerce/products"
@@ -51,6 +53,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
     view
   end
 
+  defp choices(view, filter) do
+    view
+    |> render()
+    |> LazyHTML.from_document()
+    |> LazyHTML.query("select[name=#{filter}] option")
+    |> Enum.map(&(&1 |> LazyHTML.text() |> String.trim()))
+  end
+
   defp now(world, name),
     do: Ash.get!(Product, thing(world, name).id, tenant: site_id(world), authorize?: false)
 
@@ -76,6 +86,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
     |> render_click()
 
     settled(view)
+  end
+
+  defp rows(view) do
+    view
+    |> render()
+    |> LazyHTML.from_document()
+    |> LazyHTML.query("[data-testid=commerce-products] [phx-update=stream] > *")
+    |> LazyHTML.attribute("id")
   end
 
   defp undo(view) do
@@ -127,6 +145,83 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
       assert_patch(view)
     end
 
+    test "the types are those of the store, in the list and in the grid", %{
+      site: site,
+      world: world
+    } do
+      world |> selling(:mug, type: "Drinkware") |> draft(:vase, type: "Home")
+      World.world() |> World.store(:other) |> draft(:bowl, type: "Foreign")
+
+      for path <- [@path, @path <> "?grid=on"] do
+        said = site |> opened(path) |> choices("type")
+        assert said == ["Every type", "Drinkware", "Home"]
+      end
+    end
+
+    test "a mark in the address is kept, said, and taken off", %{site: site, world: world} do
+      world =
+        world
+        |> selling(:mug)
+        |> selling(:bowl)
+        |> selling(:box, parts: [mug: 1])
+        |> stocked(:mug, 5)
+
+      for path <- [@path, @path <> "?grid=on"] do
+        glue = if path =~ "?", do: "&", else: "?"
+        view = opened(site, path <> glue <> "products_filter_mark=sets")
+        assert words(view, "commerce-products-mark") =~ "a set of other products"
+        assert render(view) =~ name(world, :box)
+        refute render(view) =~ variant(world, :bowl).sku
+
+        view |> element("[data-testid=commerce-products-mark-clear]") |> render_click()
+        ready(view)
+        assert render(view) =~ name(world, :bowl)
+        refute has_element?(view, "[data-testid=commerce-products-mark]")
+      end
+
+      view = opened(site, @path <> "?products_filter_mark=waiting")
+      assert words(view, "commerce-products-mark") =~ "buyers left their email for"
+      refute has_element?(view, row(world, :mug))
+    end
+
+    test "the low tile is red once something is sold out", %{site: site, world: world} do
+      world = world |> selling(:mug) |> stocked(:mug, 2)
+      calm = site |> opened() |> element("[data-testid=commerce-products-stat-low]") |> render()
+      refute calm =~ Design.tone(:bad).fg
+
+      selling(world, :bowl)
+      loud = site |> opened() |> element("[data-testid=commerce-products-stat-low]") |> render()
+      assert loud =~ Design.tone(:bad).fg
+    end
+
+    test "the sets are a ready view once there is one", %{site: site, world: world} do
+      world = selling(world, :mug)
+      refute site |> opened() |> has_element?("[data-testid=commerce-products-view]", "Sets")
+      selling(world, :box, parts: [mug: 1])
+      assert site |> opened() |> has_element?("[data-testid=commerce-products-view]", "Sets")
+    end
+
+    test "a row's menu has the keys of the stock menu, where gervaz has them", %{
+      site: site,
+      world: world
+    } do
+      world = selling(world, :mug)
+      menu = site |> opened() |> element("#{row(world, :mug)} [popover]") |> render()
+
+      case Code.ensure_loaded?(Tailwind) and function_exported?(Tailwind, :menu_hook, 0) do
+        true -> assert menu =~ ~s(phx-hook="#{Function.capture(Tailwind, :menu_hook, 0).()}")
+        false -> refute menu =~ "phx-hook"
+      end
+    end
+
+    test "each move of the menu says what it does, in a line", %{site: site, world: world} do
+      world = selling(world, :mug)
+      menu = site |> opened() |> element("#{row(world, :mug)} [popover]") |> render()
+      assert menu =~ "Back to work on it"
+      assert menu =~ "Ready, but not shown"
+      assert menu =~ "Put away"
+    end
+
     test "a store with no product is told what to do", %{site: site} do
       view = opened(site)
       assert words(view, "commerce-products") =~ "No product yet"
@@ -172,12 +267,42 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
       world = selling(world, :mug)
       view = site |> opened() |> picked(world, [:mug]) |> press(:archive)
       assert %{status: :live} = now(world, :mug)
-      assert render(view) =~ "Archive the picked products?"
+      assert view |> render() |> unmarked() =~ "Archive 1 product?"
 
       view |> element("[data-role=gervaz-question] form") |> render_submit()
       settled(view)
       assert %{status: :archived} = now(world, :mug)
       refute has_element?(view, row(world, :mug))
+    end
+
+    test "an Undo puts the rows back in their place, with nothing ticked", %{
+      site: site,
+      world: world
+    } do
+      names = [:mug, :bowl, :vase]
+      world = Enum.reduce(names, world, &selling(&2, &1))
+      view = opened(site)
+      before = rows(view)
+      assert [_first, _second, _third] = before
+
+      view |> picked(world, [:bowl]) |> press(:archive)
+      view |> element("[data-role=gervaz-question] form") |> render_submit()
+      settled(view)
+      assert [_first, _second] = rows(view)
+      refute has_element?(view, "[data-testid=commerce-products-picked]")
+
+      view |> undo() |> ready()
+      assert rows(view) == before
+      refute has_element?(view, "#{row(world, :bowl)} input[type=checkbox][checked]")
+      refute has_element?(view, "[data-testid=commerce-products-picked]")
+    end
+
+    test "a move leaves nothing ticked, what was refused either", %{site: site, world: world} do
+      world = draft(world, :bare, photos: [])
+      view = site |> opened() |> picked(world, [:bare])
+      assert has_element?(view, "#{row(world, :bare)} input[type=checkbox][checked]")
+      view |> press(:publish) |> ready()
+      refute has_element?(view, "#{row(world, :bare)} input[type=checkbox][checked]")
     end
 
     test "more than a hundred are refused in words", %{site: site} do
@@ -284,13 +409,158 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
       assert %{status: :hidden} = now(world, :mug)
     end
 
-    test "a wrong price stays with why, and nothing is saved", %{site: site, world: world} do
+    @grid "[data-testid=commerce-variants-grid]"
+    @bar "commerce-variants-grid-count"
+
+    defp types(view, world, name, cells) do
+      view
+      |> element(@grid)
+      |> render_change(%{"rows" => %{variant(world, name).id => cells}})
+    end
+
+    defp saves(view) do
+      view |> element(@grid) |> render_submit(%{})
+      ready(view)
+    end
+
+    defp narrow(view, values) do
+      view |> element("form[phx-change=filter]") |> render_change(values)
+      ready(view)
+    end
+
+    defp reprices(world, name, minor) do
+      MishkaCommerce.reprice_variant!(variant(world, name), %{price_minor: minor},
+        tenant: site_id(world),
+        authorize?: false
+      )
+    end
+
+    test "a wrong price says why before Save, stops it, and is named", %{site: site, world: world} do
       world = selling(world, :mug, price: 2800)
       view = grid(site, @keeper)
-      typed(view, world, :mug, %{"price" => "free"})
 
-      assert words(view, "commerce-variants-cell-price-error") =~ "needs a price above 0"
+      for {typed, why} <- [
+            {"abc", "needs a number"},
+            {"0", "needs a price above 0"},
+            {"-4", "needs a price above 0"},
+            {"4.005", "more than 2 decimals"}
+          ] do
+        types(view, world, :mug, %{"price" => typed})
+        assert words(view, "commerce-variants-cell-price-error") =~ why
+      end
+
+      assert words(view, @bar) =~ "1 to fix"
+      refute has_element?(view, "[data-testid=commerce-variants-grid-look]")
+
+      types(view, world, :mug, %{"price" => "abc", "status" => "hidden"})
+      saves(view)
+      said = view |> words("commerce-variants-grid-look") |> unmarked()
+      assert said =~ "1 cell needs a look."
+      assert said =~ "Price: needs a number"
+      assert said =~ "Nothing is saved yet."
       assert %{price_minor: 2800} = variant(world, :mug)
+      assert %{status: :live} = now(world, :mug)
+
+      types(view, world, :mug, %{"price" => "29"})
+      saves(view)
+      assert %{price_minor: 2900} = variant(world, :mug)
+      assert %{status: :hidden} = now(world, :mug)
+    end
+
+    test "a change stays and is saved when a filter takes its row out of sight", %{
+      site: site,
+      world: world
+    } do
+      world = world |> selling(:mug, price: 2800) |> selling(:bowl, price: 1000)
+      view = grid(site, @keeper)
+      types(view, world, :mug, %{"price" => "31"})
+
+      narrow(view, %{"q" => name(world, :bowl)})
+      types(view, world, :bowl, %{"price" => "12"})
+      assert view |> words(@bar) |> unmarked() =~ "2 cells changed · 1 out of sight"
+
+      narrow(view, %{"q" => "nothing is called this"})
+      assert view |> words(@bar) |> unmarked() =~ "2 out of sight"
+      saves(view)
+      assert %{price_minor: 3100} = variant(world, :mug)
+      assert %{price_minor: 1200} = variant(world, :bowl)
+      assert words(view, @bar) =~ "Nothing changed yet"
+    end
+
+    test "a price somebody saved meanwhile is told, and written over only by a second save", %{
+      site: site,
+      world: world
+    } do
+      world = world |> selling(:mug, price: 2000) |> selling(:bowl, price: 1000)
+      view = grid(site, @keeper)
+      types(view, world, :mug, %{"price" => "14"})
+      types(view, world, :bowl, %{"price" => "11"})
+      reprices(world, :mug, 1300)
+
+      saves(view)
+      error = view |> words("commerce-variants-cell-price-error") |> unmarked()
+      assert error =~ "Somebody changed this to “13.00” meanwhile. Save again to keep yours."
+      assert %{price_minor: 1300} = variant(world, :mug)
+      assert %{price_minor: 1000} = variant(world, :bowl)
+
+      saves(view)
+      assert %{price_minor: 1400} = variant(world, :mug)
+      assert %{price_minor: 1100} = variant(world, :bowl)
+    end
+
+    test "an old price left in the box is not taken for a change", %{site: site, world: world} do
+      world = selling(world, :mug, price: 2000)
+      view = grid(site, @keeper)
+      reprices(world, :mug, 1300)
+      send(view.pid, {:commerce, "products", "changed", %{id: nil, site_id: site.id}})
+      ready(view)
+      assert has_element?(view, "[data-testid=commerce-variants-cell-price] input[value='13.00']")
+
+      view
+      |> element(@grid)
+      |> render_submit(%{"rows" => %{variant(world, :mug).id => %{"price" => "20.00"}}})
+
+      ready(view)
+      assert %{price_minor: 1300} = variant(world, :mug)
+    end
+
+    test "leaving with changes is asked first", %{site: site, world: world} do
+      world = selling(world, :mug, price: 2000)
+      view = grid(site, @keeper)
+      refute has_element?(view, "[phx-hook=PbLeaveGuard][data-armed=true]")
+      types(view, world, :mug, %{"price" => "14"})
+      assert has_element?(view, "[phx-hook=PbLeaveGuard][data-armed=true]")
+
+      view |> element("[data-testid=commerce-variants-grid-cancel]") |> render_click()
+      assert has_element?(view, "[role=alertdialog]", "Leave the grid?")
+      view |> element("[role=alertdialog] button", "Keep editing") |> render_click()
+      refute has_element?(view, "[role=alertdialog]")
+      assert words(view, @bar) =~ "1 cell changed"
+
+      render_hook(view, "leaving", %{"to" => "//another.site"})
+      refute has_element?(view, "[role=alertdialog]")
+      render_hook(view, "leaving", %{"to" => "/admin/dashboard/commerce/stock"})
+      assert has_element?(view, "[role=alertdialog]", "Leave the grid?")
+      view |> element("[role=alertdialog] button", "Keep editing") |> render_click()
+
+      view |> element("[data-testid=commerce-variants-grid-cancel]") |> render_click()
+      view |> element("[role=alertdialog]") |> render_submit()
+      ready(view)
+      assert has_element?(view, "[data-testid=commerce-products-stats]")
+      assert %{price_minor: 2000} = variant(world, :mug)
+    end
+
+    test "the shelf is not counted under what buyers hold", %{site: site, world: world} do
+      world = world |> selling(:mug) |> stocked(:mug, 5)
+      {:ok, _hold} = MishkaCommerce.Test.Stock.hold(world, :ana, mug: 3)
+      view = grid(site, @stock)
+      types(view, world, :mug, %{"shelf" => "2"})
+      error = view |> words("commerce-variants-cell-shelf-error") |> unmarked()
+      assert error =~ "cannot go under 3, held for buyers"
+      types(view, world, :mug, %{"shelf" => "2.5"})
+
+      assert view |> words("commerce-variants-cell-shelf-error") |> unmarked() =~
+               "a whole number from 0 to 99,999"
     end
 
     test "who keeps the stock counts the shelf in it", %{site: site, world: world} do

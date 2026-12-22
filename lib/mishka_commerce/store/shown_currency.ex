@@ -35,6 +35,7 @@ defmodule MishkaCommerce.Store.ShownCurrency do
   alias MishkaCommerce.Store.Changes.StampRate
   alias MishkaCommerce.Store.Validations.SensibleRate
   alias MishkaCommerceWeb.FieldTypes.Rate
+  alias MishkaCommerceWeb.FormTemplates.TypedPick
   alias MishkaCommerceWeb.Parts.Store.CurrencyCard
   alias MishkaCommerceWeb.Templates.{Actions, Gallery}
 
@@ -184,6 +185,12 @@ defmodule MishkaCommerce.Store.ShownCurrency do
             end
           end
         end
+      end
+
+      events do
+        relation TypedPick.Relation
+        validation TypedPick.Validation
+        submit TypedPick.Submit
       end
 
       hooks do

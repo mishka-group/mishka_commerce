@@ -12,7 +12,7 @@ defmodule MishkaCommerce.Resources.Changes.SealSecrets do
       change {SealSecrets, attribute: :settings, struct: &MyShop.settings_of/1}
 
   The last one is for a resource whose rows have settings of different kinds: the function is given the
-  changeset and answers the struct.
+  changeset and answers the struct, or nil for a kind that keeps nothing.
 
   With `struct` the attribute is a map, and its secrets are the ones the struct says. One that is not in the
   map, or is `""`, stays as it is; one that is `nil` is removed. Without `struct` the attribute is the secret
@@ -104,6 +104,7 @@ defmodule MishkaCommerce.Resources.Changes.SealSecrets do
   defp seal(value, choose, changeset, attribute) when is_function(choose, 1),
     do: seal(value, choose.(changeset) || :none, changeset, attribute)
 
+  defp seal(empty, :none, _changeset, _attribute) when empty == %{}, do: {:ok, empty}
   defp seal(_value, :none, _changeset, _attribute), do: :unsealed
 
   defp seal(%{} = value, struct, changeset, attribute) do

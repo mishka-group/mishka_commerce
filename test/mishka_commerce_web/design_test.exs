@@ -5,7 +5,10 @@
 defmodule MishkaCommerceWeb.DesignTest do
   use ExUnit.Case, async: true
 
+  import Phoenix.LiveViewTest, only: [render_component: 2]
+
   alias MishkaCommerceWeb.{Design, ThumbBar}
+  alias MishkaCommerceWeb.Live.Admin.Dashboard.Stock
 
   test "every state a record can be in has a tone and words" do
     for kind <- Design.kinds(), state <- Design.states(kind) do
@@ -27,5 +30,20 @@ defmodule MishkaCommerceWeb.DesignTest do
 
     assert ThumbBar.tab(MishkaCommerceWeb.Live.Admin.Dashboard.Settings.Index) == :more
     assert ThumbBar.tab(nil) == :more
+  end
+
+  test "a page under a tab marks the tab, and More for a reader who has no such tab" do
+    assert marked(["admin:dashboard:commerce:catalogue"]) == ["commerce-thumb-products"]
+    assert marked(["admin:dashboard:commerce:stock"]) == ["commerce-thumb-more"]
+  end
+
+  defp marked(permissions) do
+    user = %{site_id: Ash.UUID.generate(), permissions: Enum.map(permissions, &%{name: &1})}
+
+    (&ThumbBar.thumb_bar/1)
+    |> render_component(page: Stock.Index, user: user, counts: %{})
+    |> LazyHTML.from_fragment()
+    |> LazyHTML.query("[class*='bg-[#f2f1fc]']")
+    |> LazyHTML.attribute("data-testid")
   end
 end

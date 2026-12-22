@@ -163,7 +163,7 @@ defmodule MishkaCommerce.Catalogue.Fragments.ProductAdmin do
           handler &Moves.picked_archive/2
           visible fn state -> not Moves.archived?(state) end
 
-          confirm title: dgettext_noop("mishka_gervaz", "Archive the picked products?"),
+          confirm title: &Moves.archive_title/1,
                   body:
                     dgettext_noop(
                       "mishka_gervaz",
@@ -227,9 +227,12 @@ defmodule MishkaCommerce.Catalogue.Fragments.ProductAdmin do
             event "product_publish"
             visible fn product, _state -> product.status in [:draft, :hidden] end
 
+            render &ProductRow.menu_item/3
+
             ui do
               label fn -> dgettext("mishka_gervaz", "Set live") end
               icon "eye"
+              extra %{note: fn -> dgettext("mishka_gervaz", "Buyers see it and can order it") end}
             end
           end
 
@@ -238,9 +241,15 @@ defmodule MishkaCommerce.Catalogue.Fragments.ProductAdmin do
             event "product_unpublish"
             visible fn product, _state -> product.status in [:live, :hidden] end
 
+            render &ProductRow.menu_item/3
+
             ui do
               label fn -> dgettext("mishka_gervaz", "Set as draft") end
               icon "edit"
+
+              extra %{
+                note: fn -> dgettext("mishka_gervaz", "Back to work on it, off the site") end
+              }
             end
           end
 
@@ -249,9 +258,12 @@ defmodule MishkaCommerce.Catalogue.Fragments.ProductAdmin do
             event "product_hide"
             visible fn product, _state -> product.status in [:live, :draft] end
 
+            render &ProductRow.menu_item/3
+
             ui do
               label fn -> dgettext("mishka_gervaz", "Hide from the site") end
               icon "lock"
+              extra %{note: fn -> dgettext("mishka_gervaz", "Ready, but not shown") end}
             end
           end
 
@@ -270,9 +282,15 @@ defmodule MishkaCommerce.Catalogue.Fragments.ProductAdmin do
             event "product_archive"
             visible fn product, _state -> product.status != :archived end
 
+            render &ProductRow.menu_item/3
+
             ui do
               label fn -> dgettext("mishka_gervaz", "Archive") end
               icon "inbox"
+
+              extra %{
+                note: fn -> dgettext("mishka_gervaz", "Put away, off the site and this list") end
+              }
             end
           end
 
@@ -328,6 +346,7 @@ defmodule MishkaCommerce.Catalogue.Fragments.ProductAdmin do
         template_options dense: true,
                          surface: true,
                          testid: "commerce-products",
+                         quiet: [:mark],
                          label: fn -> dgettext("mishka_gervaz", "Products") end,
                          empty_text: fn ->
                            dgettext(

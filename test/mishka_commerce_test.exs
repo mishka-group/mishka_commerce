@@ -25,7 +25,8 @@ defmodule MishkaCommerceTest do
              commerce_hooks: 5,
              commerce_io: 2,
              commerce_mail: 5,
-             commerce_numbers: 2
+             commerce_numbers: 2,
+             commerce_pay: 5
            ]
   end
 

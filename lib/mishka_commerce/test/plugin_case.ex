@@ -77,9 +77,11 @@ defmodule MishkaCommerce.Test.PluginCase do
 
   @doc false
   def stores(opts) do
-    store = Test.store()
-    :ok = Test.plug_in(store, Keyword.fetch!(opts, :plugin))
-    %{store: store, other: Test.store()}
+    plugin = Keyword.fetch!(opts, :plugin)
+    {store, other} = {Test.store(), Test.store()}
+    :ok = Test.plug_in(store, plugin)
+    :ok = Test.switch!(other, Plugins.plugin_key(plugin), false)
+    %{store: store, other: other}
   end
 
   @doc false
@@ -101,10 +103,10 @@ defmodule MishkaCommerce.Test.PluginCase do
   defp kind(opts), do: declared(Keyword.fetch!(opts, :plugin)).__struct__
 
   defp declared(plugin) do
-    case Plugins.contract?(plugin) do
-      true -> plugin.__contract_values__()
-      false -> raise ArgumentError, "#{inspect(plugin)} is not made with a contract of Commerce"
-    end
+    if not Plugins.contract?(plugin),
+      do: raise(ArgumentError, "#{inspect(plugin)} is not made with a contract of Commerce")
+
+    plugin.__contract_values__()
   end
 
   defp own do

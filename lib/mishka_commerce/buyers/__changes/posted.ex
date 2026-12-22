@@ -107,7 +107,12 @@ defmodule MishkaCommerce.Buyers.Changes.Posted do
   defp written(_changeset, %{kind: :moved}, _context), do: {:ok, nil}
 
   defp written(changeset, line, context) do
-    facts = %{"amount_minor" => abs(line.amount_minor), "currency" => line.currency}
+    facts = %{
+      "amount_minor" => abs(line.amount_minor),
+      "currency" => line.currency,
+      "source" => line.source
+    }
+
     Happened.write(line, kind(line), facts, Happened.staff(changeset, context))
   end
 

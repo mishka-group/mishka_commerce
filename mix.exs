@@ -57,7 +57,8 @@ defmodule MishkaCommerce.MixProject do
     [
       licenses: ["Apache-2.0"],
       maintainers: ["Shahryar Tavakkoli"],
-      files: ~w(lib .formatter.exs mix.exs LICENSE README* CHANGELOG.md),
+      files:
+        ~w(lib .formatter.exs mix.exs LICENSE README* CHANGELOG.md usage-rules.md usage-rules),
       links: %{
         "Mishka Commerce" => "https://mishka.tools/cms/extensions/commerce",
         "GitHub" => @source_url,
@@ -94,20 +95,18 @@ defmodule MishkaCommerce.MixProject do
       commerce_mail: 5,
       commerce_numbers: 2,
       commerce_io: 2,
-      commerce_hooks: 5
+      commerce_hooks: 5,
+      commerce_pay: 5
     ]
   end
 
   # `mix usage_rules.sync` writes the dependencies' rules between its own markers at the end of
-  # AGENTS.md, as links, and leaves what is written by hand above them.
+  # dependency-rules.md, as links that start at the root, and leaves what is written by hand above them.
+  # The pattern takes the rules for Elixir and OTP too, which are usage_rules' own.
   defp usage_rules do
     [
-      file: "AGENTS.md",
-      usage_rules: [
-        {:elixir, link: :markdown},
-        {:otp, link: :markdown},
-        {~r/.*/, link: :markdown}
-      ]
+      file: "dependency-rules.md",
+      usage_rules: [{~r/.*/, link: :markdown}]
     ]
   end
 

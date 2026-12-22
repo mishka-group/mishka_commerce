@@ -26,7 +26,7 @@ defmodule MishkaCommerce.Buyers.Changes.Answered do
     |> answered(opts[:yes], opts[:no])
     |> Changeset.after_action(fn changeset, consent ->
       kind = if consent.agreed, do: :agreed, else: :withdrew
-      about = %{"consent" => to_string(consent.kind)}
+      about = %{"consent" => to_string(consent.kind), "source" => source(consent)}
 
       with {:ok, _line} <-
              Happened.write(consent, kind, about, Happened.staff(changeset, context)) do
@@ -35,6 +35,9 @@ defmodule MishkaCommerce.Buyers.Changes.Answered do
       end
     end)
   end
+
+  defp source(%{agreed: true, source: source}), do: to_string(source)
+  defp source(%{withdrawn_source: source}), do: to_string(source)
 
   defp answered(changeset, nil, source) do
     changeset

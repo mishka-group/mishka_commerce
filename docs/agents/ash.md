@@ -5,8 +5,7 @@ version in `mix.lock` (and the newest one), its CHANGELOG, and the Ash blog
 (<https://ash-hq.org/blog>). The local copies are in `deps/<pkg>/documentation`.
 
 These facts were read in the docs or found in sibling extensions (Ash 3.38.1 to 3.42.0, AshPostgres
-2.16.0, AshOban 0.10.3; last read 2026-12-20). Commerce has no resource yet: check a fact again when
-you first rely on it.
+2.16.0, AshOban 0.10.3; last read 2026-12-20). Check a fact again when you first rely on it.
 
 ## Always
 
@@ -18,6 +17,10 @@ you first rely on it.
   Activity with no wiring in the core (#4). `mishka_document` has one to read.
 
 ## Signals (Ash 3.36+)
+
+A resource that reacts to another resource's action listens to a signal: not an `after_action` that calls the other domain.
+A notifier is only for at-most-once effects after commit (PubSub). Another extension extends us through mishka_installer
+events, never our signals.
 
 `deps/ash/documentation/topics/resources/signals.md`, `dsls/DSL-Ash.Signals.md`, and the blog
 post <https://ash-hq.org/blog/introducing-signals/>.
@@ -39,7 +42,39 @@ post <https://ash-hq.org/blog/introducing-signals/>.
 - The `:ash_signals` compiler runs only in the top project: the CMS runs it for every extension, and
   this repo's `mix.exs` adds it only in the test env, where the suite is the top project.
 
-Commerce emits no signal yet.
+Commerce emits one: `:customer_merged` of `MishkaCommerce.Buyers.Signals`, inline, heard by each resource whose rows a
+merge moves (ADR 0022).
+
+## A `system_` action: who may run it, and how
+
+An action whose name starts with `system_` is for a job, a webhook, a signal, or our own code acting for the store. Its
+policy is `forbid_if always()`, so no person ever passes it; `authorizers_test.exs` fails on one without a policy.
+
+- **A job or a signal** is let in by its own check, a `bypass` on `AshObanInteraction` or the signal's.
+- **Code that is no job** (what `MishkaCommerce.Stock` does with a hold) runs it with `tenant:` and `authorize?: false`,
+  and with no actor. That is allowed under all of these, and nowhere else:
+  1. the call stands in a module of the area that owns the resource, never in a page, a controller, a plugin or another
+     area;
+  2. others reach it through a public function of that module whose `@doc` says who may call it and when
+     (`Stock.take/3`);
+  3. who asked was checked before, by the action or the door that led here;
+  4. the `tenant:` is the store the caller names, or the `site_id` of a record Commerce read itself, never a value
+     a browser or a plugin sent.
+- **A read with `authorize?: false`** follows the same four, and gives a page only what its reader may see.
+
+## What a visitor is not shown
+
+Hard rule 25: no answer tells it.
+
+A filter or a sort on a hidden field gives its
+value away, and Ash does not hold one that goes through a relationship to the field policies at
+its end. So on a resource with a `public_` or `my_` read, or reached from one: a field that is not
+for everybody has a field policy, `filterable? false` and `sortable? false` (leaving it out of a
+`select` hides nothing); a relationship to a resource with such fields is private, or has the same
+two; a public aggregate counts only rows that person may read. A page of the admin's that filters
+on such a field uses a private calculation with an argument, as `Product.found_by` does.
+`test/mishka_commerce/visitor_leaks_test.exs` walks every resource; an exception is named there
+with its reason.
 
 ## AshOban triggers on site rows
 
@@ -51,6 +86,9 @@ The policy of that read lets only AshOban's private context pass. Not `list_tena
 returns every site id is a query per site per tick, most of them empty.
 
 ## Temporal resources (Ash, experimental)
+
+The first choice for "the state at a past time" and "a change that takes effect later", before AshPaperTrail, AshEvents or
+event sourcing.
 
 `deps/ash/documentation/topics/advanced/temporal-resources.md`, the AshPostgres guide
 `temporal-resources`, and <https://ash-hq.org/blog/introducing-temporal-resources/>.

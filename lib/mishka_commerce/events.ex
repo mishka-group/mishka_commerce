@@ -226,6 +226,7 @@ defmodule MishkaCommerce.Events do
     # Carts and checkout
     "commerce:cart:left",
     "commerce:checkout:paid",
+    "commerce:payment:accepted",
     # Orders
     "commerce:order:placed",
     "commerce:order:paid",

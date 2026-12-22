@@ -4,9 +4,125 @@
 
 defmodule MishkaCommerce.Pay.Area do
   @moduledoc """
-  The pay area: payments, refunds, disputes, payouts and tax, over mishka_pay. What it adds to the extension is written here
-  (`MishkaCommerce.Area`); nothing yet.
+  The pay area: payments, disputes, payouts and tax, over mishka_pay, which knows the providers.
   """
 
   @behaviour MishkaCommerce.Area
+
+  use Gettext, backend: MishkaCmsCore.Gettext
+
+  alias MishkaCommerce.Pay.{Hooks, TaxServices, Ways}
+  alias MishkaCommerce.Settings
+
+  @writers ["admin:dashboard:commerce:payment", "admin:api:commerce:payment"]
+
+  @impl true
+  def plugins do
+    [
+      Hooks.Credentials,
+      Hooks.WebhookReceived,
+      Hooks.WebhookAnswered,
+      Hooks.EventProcess,
+      Hooks.PaymentChanged,
+      Ways.Card,
+      Ways.PayPal,
+      Ways.CashOnDelivery,
+      Ways.BankTransfer,
+      Ways.PayAtPickup,
+      TaxServices.OfProvider
+    ]
+  end
+
+  @impl true
+  def routes(:api) do
+    [
+      {:post, "/webhooks/commerce/:provider/:tenant", MishkaCommerceWeb.WebhookController,
+       :receive, private: %{accepts: :any}}
+    ]
+  end
+
+  def routes(_type), do: []
+
+  @impl true
+  def settings do
+    [
+      switch(
+        "pay.capture_when_sent",
+        false,
+        gettext_noop("Take the money when the order ships"),
+        gettext_noop("Until then the amount is only held on the card.")
+      ),
+      switch(
+        "pay.keep_card",
+        true,
+        gettext_noop("Let a signed-in buyer keep the card"),
+        gettext_noop("Kept by the provider, never by the store.")
+      ),
+      switch(
+        "pay.keep_stock_unpaid",
+        true,
+        gettext_noop("Keep the stock for an unpaid order for 3 days"),
+        gettext_noop(
+          "For a bank transfer and an order paid at pickup. After that the order is cancelled and the stock goes back."
+        )
+      ),
+      switch(
+        "pay.test_banner",
+        true,
+        gettext_noop("Show a banner on the shop in test mode"),
+        gettext_noop("So nobody takes a test order for a real one.")
+      ),
+      switch(
+        "pay.link_after_failure",
+        true,
+        gettext_noop("Send a payment link when a payment fails"),
+        gettext_noop("An email with a link that works 24 hours.")
+      ),
+      switch(
+        "pay.offer_others_after_failure",
+        true,
+        gettext_noop("Offer the other ways to pay on the same page"),
+        gettext_noop("After a declined card the buyer sees the other ways first.")
+      ),
+      switch(
+        "tax.in_prices",
+        true,
+        gettext_noop("Tax is inside the prices"),
+        gettext_noop("The total does not grow at the checkout. Off: tax is added as a line.")
+      ),
+      switch(
+        "tax.on_delivery",
+        true,
+        gettext_noop("Tax the delivery too"),
+        gettext_noop("Delivery is taxed as the items are.")
+      ),
+      switch(
+        "tax.beside_price",
+        true,
+        gettext_noop("Say it next to the price"),
+        gettext_noop(~s("Tax included" or "Plus tax" under the price on the product page.))
+      ),
+      switch(
+        "tax.ask_business",
+        false,
+        gettext_noop("Ask business buyers for their tax number"),
+        gettext_noop("A field at the checkout for a company. It is printed on the invoice.")
+      ),
+      switch(
+        "tax.free_for_marked",
+        true,
+        gettext_noop("Charge no tax to buyers marked \"no tax\""),
+        gettext_noop("Off: every buyer pays the tax of their place.")
+      )
+    ]
+  end
+
+  defp switch(name, default, label, description) do
+    Settings.define("commerce." <> name, :boolean,
+      default: default,
+      label: label,
+      description: description,
+      permission: @writers
+    )
+  end
 end

@@ -1,0 +1,167 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerceWeb.Parts.Offers.Fields do
+  @moduledoc """
+  What the form of a discount asks and when (`MishkaCommerce.Offers.Fragments.DiscountList`): the choices of its
+  fields, and which field belongs to the kind that is picked.
+  """
+
+  use Gettext, backend: MishkaCmsCore.Gettext
+
+  alias Ash.Changeset
+  alias MishkaCommerce.Buyers.Segments
+  alias MishkaCommerce.Helpers.FormStore
+  alias MishkaCommerce.Offers.Kinds
+  alias MishkaCommerceWeb.FieldTypes.{Money, StructFields}
+
+  @doc "The value a field of the form has now, as its action read it."
+  @spec value(map(), atom()) :: term()
+  def value(%{form: %{source: %AshPhoenix.Form{source: %Changeset{} = changeset}}}, field) do
+    case Changeset.fetch_argument(changeset, field) do
+      {:ok, value} -> value
+      :error -> Changeset.get_attribute(changeset, field)
+    end
+  end
+
+  def value(_state, _field), do: nil
+
+  @doc "The two ways a buyer gets a discount."
+  @spec how() :: [map()]
+  def how do
+    [
+      %{
+        label: gettext("With a code"),
+        value: false,
+        icon: "tag",
+        description: gettext("The buyer types it at the checkout.")
+      },
+      %{
+        label: gettext("By itself"),
+        value: true,
+        icon: "bolt",
+        description: gettext("Every cart that fits gets it.")
+      }
+    ]
+  end
+
+  @doc "Whether the discount has a code."
+  @spec by_code?(map()) :: boolean()
+  def by_code?(state), do: value(state, :automatic) != true
+
+  @doc "Whether the discount being changed is a draft with a code, which can still get another one."
+  @spec draft_with_code?(map()) :: boolean()
+  def draft_with_code?(state), do: by_code?(state) and value(state, :status) == :draft
+
+  @doc "What a discount of the picked store can give, the plugins' kinds last."
+  @spec kinds(map()) :: [{String.t(), String.t()}]
+  def kinds(state) do
+    built_in() ++
+      case FormStore.store(state) do
+        nil -> []
+        site_id -> Enum.map(Kinds.infos(site_id), &{&1.label, &1.key})
+      end
+  end
+
+  @doc "The kinds every store has, by their names."
+  @spec built_in() :: [{String.t(), String.t()}]
+  def built_in do
+    [
+      {gettext("Percent off"), "percent"},
+      {gettext("Money off"), "amount"},
+      {gettext("Buy some, get some cheaper"), "buy_x_get_y"},
+      {gettext("Free delivery"), "free_delivery"}
+    ]
+  end
+
+  defp kind(state), do: value(state, :kind) || "percent"
+
+  @spec percent?(map()) :: boolean()
+  def percent?(state), do: kind(state) in ["percent", "buy_x_get_y"]
+
+  @spec amount?(map()) :: boolean()
+  def amount?(state), do: kind(state) == "amount"
+
+  @spec buy_get?(map()) :: boolean()
+  def buy_get?(state), do: kind(state) == "buy_x_get_y"
+
+  @doc "Whether the kind is a plugin's that asks for something of its own."
+  @spec plugin?(map()) :: boolean()
+  def plugin?(state), do: not is_nil(plugin_fields(state))
+
+  defp plugin_fields(state) do
+    with kind when is_binary(kind) <- kind(state),
+         false <- kind in Kinds.built_in(),
+         site_id when is_binary(site_id) <- FormStore.store(state) do
+      Kinds.fields(kind, site_id)
+    else
+      _built_in_or_no_store -> nil
+    end
+  end
+
+  @doc "The fields of a plugin's kind, from its own struct."
+  @spec plugin(map()) :: keyword()
+  def plugin(state) do
+    case plugin_fields(state) do
+      nil -> []
+      fields -> StructFields.options(state, :data, struct: fields)
+    end
+  end
+
+  @spec percent_label() :: String.t()
+  def percent_label, do: gettext("Percent off")
+
+  @doc "The box of the amount, with the most the currency allows."
+  @spec amount(map()) :: keyword()
+  def amount(state) do
+    case FormStore.currency(state) do
+      nil -> Money.options(state)
+      currency -> Money.options(state, min: 1, max: Kinds.most(currency))
+    end
+  end
+
+  @spec cart_from(map()) :: keyword()
+  def cart_from(state), do: Money.options(state, min: 0, max: 999_999_900)
+
+  @doc "The segments of the store. Their names alone: who is in one is for who may see the buyers."
+  @spec segments(map()) :: [{String.t(), String.t()}]
+  def segments(state), do: state |> FormStore.store() |> Segments.names()
+
+  @doc "What a discount may count beside."
+  @spec together() :: [map()]
+  def together do
+    [
+      %{
+        label: gettext("Nothing else"),
+        value: :none,
+        description: gettext("No other discount counts with it in the same cart.")
+      },
+      %{
+        label: gettext("Delivery discounts"),
+        value: :delivery,
+        description: gettext("Free delivery counts too, nothing more.")
+      },
+      %{
+        label: gettext("Any other discount"),
+        value: :any,
+        description: gettext("Every discount that allows it as well counts too.")
+      }
+    ]
+  end
+
+  @doc "When a new discount starts."
+  @spec starts() :: [{String.t(), atom()}]
+  def starts do
+    [
+      {gettext("Now"), :now},
+      {gettext("On a day you pick"), :later},
+      {gettext("Keep it as a draft"), :draft}
+    ]
+  end
+
+  @doc "Whether the first day is asked: for a new one only when a day is to be picked."
+  @spec day_asked?(map()) :: boolean()
+  def day_asked?(%{mode: :create} = state), do: value(state, :start) == :later
+  def day_asked?(_state), do: true
+end

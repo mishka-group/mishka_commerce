@@ -5,7 +5,11 @@
 defmodule MishkaCommerce.TenantTest do
   use MishkaCommerce.Test.TenantCase,
     domain: MishkaCommerce,
-    except: [MishkaCommerce.EventLog],
+    except: [
+      MishkaCommerce.EventLog,
+      MishkaCommerce.Pay.InboxEvent,
+      MishkaCommerce.Pay.WebhookRejection
+    ],
     async: true
 
   alias MishkaCmsCore.Test.Factory, as: Core
@@ -29,6 +33,9 @@ defmodule MishkaCommerce.TenantTest do
     Variant
   }
 
+  alias MishkaCommerce.Buyers.{Segment, SegmentMember}
+  alias MishkaCommerce.Offers.{Discount, DiscountCode, DiscountUse}
+  alias MishkaCommerce.Pay
   alias MishkaCommerce.Stock
 
   alias MishkaCommerce.Stock.{
@@ -47,7 +54,7 @@ defmodule MishkaCommerce.TenantTest do
 
   alias MishkaCommerce.Store.{Mailbox, Mailboxes, SavedView, ShownCurrency, StoreProfile}
   alias MishkaCommerce.Test
-  alias MishkaCommerce.Test.Factory
+  alias MishkaCommerce.Test.{Factory, Offers}
 
   @impl true
   def row(StoreProfile, %{profile: profile}), do: profile
@@ -104,6 +111,35 @@ defmodule MishkaCommerce.TenantTest do
     part(store, :related, %{related: [%{related_product_id: id}]})
   end
 
+  def row(Discount, store), do: discount(store)
+
+  def row(DiscountCode, store),
+    do:
+      Factory.create!(store, DiscountCode, Map.put(discount_of(store), :code, "TENANT"), system())
+
+  def row(DiscountUse, store) do
+    use =
+      store
+      |> discount_of()
+      |> Map.merge(of(store))
+      |> Map.merge(%{
+        order_id: Ash.UUID.generate(),
+        currency: "USD",
+        amount_minor: 100,
+        sales_minor: 900,
+        day: ~D[2026-12-22]
+      })
+
+    Factory.create!(store, DiscountUse, use, action: :system_write)
+  end
+
+  def row(Segment, store), do: segment(store)
+
+  def row(SegmentMember, store) do
+    member = Map.put(of(store), :segment_id, segment(store).id)
+    Factory.create!(store, SegmentMember, member, action: :system_join)
+  end
+
   def row(Shelf, store), do: Ash.get!(Shelf, part(store, :variants).id, as_system(store))
   def row(Location, %{site: site}), do: Places.main(site.id)
 
@@ -158,6 +194,35 @@ defmodule MishkaCommerce.TenantTest do
     )
   end
 
+  def row(Pay.Connection, store) do
+    Factory.create!(store, Pay.Connection, %{
+      provider: "stripe",
+      test_keys: MishkaCommerce.Test.Pay.made_up("stripe", :test)
+    })
+  end
+
+  def row(Pay.Way, store) do
+    Factory.create!(store, Pay.Way, %{provider: "paypal", position: 0}, action: :system_keep)
+  end
+
+  def row(resource, %{site: %{id: id}}) do
+    now = DateTime.utc_now()
+    Ash.Seed.seed!(resource, Map.put(seeded(resource, now), :site_id, id), tenant: id)
+  end
+
+  defp system, do: [action: :system_make]
+
+  defp discount(store) do
+    Factory.create!(store, Discount, %{name: "Ten", percent: 10, code: Offers.code()})
+  end
+
+  defp discount_of(store), do: %{discount_id: discount(store).id}
+
+  defp segment(store) do
+    conditions = [%{"field" => "mail", "op" => "is", "value" => "yes"}]
+    Factory.create!(store, Segment, %{name: Factory.unique("News"), conditions: conditions})
+  end
+
   defp stock_row(resource, %{id: id}, store) do
     [row | _others] =
       resource |> Ash.read!(as_system(store)) |> Enum.filter(&(&1.variant_id == id))
@@ -198,4 +263,57 @@ defmodule MishkaCommerce.TenantTest do
 
     Factory.create!(store, Product, %{content: content})
   end
+
+  # Written only from a provider's word, which `test/mishka_commerce/pay` proves.
+  defp seeded(Pay.Payment, now) do
+    %{
+      provider: "stripe",
+      provider_id: "pi_1",
+      key_set: :test,
+      status: :paid,
+      amount: Decimal.new(1),
+      currency: "USD",
+      synced_at: now
+    }
+  end
+
+  defp seeded(Pay.Checkout, _now) do
+    %{
+      cart_id: Ecto.UUID.generate(),
+      cart_version: "v1",
+      attempt: 1,
+      way: "stripe:card",
+      provider: "stripe",
+      key_set: :test,
+      total_minor: 1,
+      currency: "USD"
+    }
+  end
+
+  defp seeded(Pay.Dispute, now) do
+    %{
+      provider: "stripe",
+      provider_id: "du_1",
+      key_set: :test,
+      payment_id: "pi_1",
+      status: :needs_response,
+      amount: Decimal.new(1),
+      currency: "USD",
+      synced_at: now
+    }
+  end
+
+  defp seeded(Pay.OfflinePayment, now) do
+    %{
+      payment_id: "off_1",
+      request_key: "one",
+      status: :pending,
+      amount: Decimal.new(1),
+      currency: "USD",
+      opened_at: now
+    }
+  end
+
+  defp seeded(Pay.TaxRegistration, _now),
+    do: %{country: "DE", provider: "stripe", key_set: :test}
 end
