@@ -15,7 +15,7 @@ every option are in the moduledoc of `MishkaCommerce.Offers`; why it is so is in
 | wrong tries and who is told | `offers/guesses.ex` |
 | what a kind gives, and plugins' kinds | `offers/kinds.ex`, `plugin/discount_kind.ex` |
 | the numbers of the pages | `offers/figures.ex` |
-| segments: who fits, how many, joined and left | `buyers/segments.ex`; the fields a condition may look at in `buyers/segment_fields.ex`; the shape of one condition in `buyers/condition.ex` |
+| segments: who fits, how many, joined and left | `buyers/segments.ex`; the fields a condition may look at in `buyers/segment_fields.ex`; the shape of one condition in `conditions/condition.ex`, and what a collection's rules share with it in `conditions/conditions.ex` |
 | the pages | `live/admin/dashboard/discounts/`, `discount/`, `segments/`; their words and cells in `parts/offers/`, `parts/buyers/segment_*.ex` |
 | test verbs | `MishkaCommerce.Test.Offers`: `discount`, `segment`, `price`, `buys`, `cancels` |
 

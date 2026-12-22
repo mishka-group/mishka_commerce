@@ -33,15 +33,9 @@ defmodule MishkaCommerce.Plugin.SegmentField do
   never open to everybody by mistake.
   """
 
-  use GuardedStruct, fragments: [MishkaCommerce.Plugin.Base]
+  use GuardedStruct, fragments: [MishkaCommerce.Plugin.Base, MishkaCommerce.Plugin.Condition]
 
   guardedstruct using: {__MODULE__, :joins} do
-    callback :asks, [site_id :: String.t()], map(),
-      doc:
-        "What a seller fills in: `kind` (`:number`, `:money`, `:text`, `:choice`, `:none`) with its `ops`, `choices`, `unit`, `min` and `max`, as `MishkaCommerceWeb.FieldTypes.RuleRows` takes them."
-
-    callback :holds, [op :: String.t() | nil, value :: term(), site_id :: String.t()], term(),
-      doc: "The Ash expression over a customer that is true for who fits."
   end
 
   @doc "The event the fields join."

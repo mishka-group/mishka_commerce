@@ -20,7 +20,7 @@ defmodule MishkaCommerce.Buyers.Segments do
 
   alias Ash.Changeset
   alias MishkaCommerce.Buyers.{Customer, Segment, SegmentFields, SegmentMember}
-  alias MishkaCommerce.{Events, PluginRun}
+  alias MishkaCommerce.{Conditions, Events, PluginRun}
   alias MishkaCommerce.Helpers.Reader
 
   @typedoc "Who fits now, who of them takes emails, and every customer of the store."
@@ -38,13 +38,7 @@ defmodule MishkaCommerce.Buyers.Segments do
   def query(conditions, site_id),
     do: site_id |> everybody() |> Ash.Query.filter(^holding(conditions, site_id))
 
-  defp holding([], _site_id), do: expr(false)
-
-  defp holding(conditions, site_id) do
-    conditions
-    |> Enum.map(&SegmentFields.holds(&1, site_id))
-    |> Enum.reduce(fn condition, all -> expr(^all and ^condition) end)
-  end
+  defp holding(conditions, site_id), do: Conditions.joined(conditions, SegmentFields, site_id)
 
   defp everybody(site_id) do
     Customer

@@ -32,11 +32,17 @@ defmodule MishkaCommerce.Buyers.Segment do
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
   alias MishkaCommerce.Buyers.Calculations.Standing
   alias MishkaCommerce.Buyers.Changes.{FillSoon, Refreshed}
-  alias MishkaCommerce.Buyers.{Helpers, SegmentMember}
-  alias MishkaCommerce.Buyers.Validations.{Conditions, Unused}
+  alias MishkaCommerce.Buyers.{Helpers, SegmentFields, SegmentMember}
+  alias MishkaCommerce.Buyers.Validations.Unused
   alias MishkaCommerce.Offers.Discount
+  alias MishkaCommerce.Resources.Validations.Conditions
 
   @needed dgettext_noop("errors", "is required")
+  @conditions {Conditions,
+               on: :conditions,
+               most: 3,
+               fields: SegmentFields,
+               else: dgettext_noop("errors", "needs one to three conditions")}
 
   postgres do
     table "mishka_commerce_segments"
@@ -87,7 +93,7 @@ defmodule MishkaCommerce.Buyers.Segment do
       accept [:name, :note, :conditions]
       validate {TenantContext, require_master: false}
       validate present(:name), message: @needed
-      validate Conditions
+      validate @conditions
       change FillSoon
     end
 
@@ -97,7 +103,7 @@ defmodule MishkaCommerce.Buyers.Segment do
       validate {TenantContext, require_master: true}
       validate present(:name), message: @needed
       change TenantFromSite
-      validate Conditions
+      validate @conditions
       change FillSoon
     end
 
