@@ -24,7 +24,7 @@ defmodule MishkaCommerce.Buyers.CustomerNote do
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
   alias MishkaCommerce.Buyers.Changes.{Happened, StillHere}
   alias MishkaCommerce.Buyers.Helpers
-  alias MishkaCommerce.Helpers.DoneBy
+  alias MishkaCommerce.Resources.Calculations.DoneBy
 
   postgres do
     table "mishka_commerce_customer_notes"

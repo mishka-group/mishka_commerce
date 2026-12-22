@@ -15,7 +15,7 @@ defmodule MishkaCommerce.Catalogue.Helpers.History do
 
   alias MishkaCommerce.Catalogue.Product
   alias MishkaCommerce.EventLog
-  alias MishkaCommerce.Helpers.Person
+  alias MishkaCommerce.Resources.Calculations.DoneBy
 
   @told [
     :create,
@@ -40,7 +40,7 @@ defmodule MishkaCommerce.Catalogue.Helpers.History do
           id: String.t(),
           what: atom(),
           data: map(),
-          by: Person.t() | nil,
+          by: DoneBy.t() | nil,
           at: DateTime.t()
         }
 
@@ -53,24 +53,20 @@ defmodule MishkaCommerce.Catalogue.Helpers.History do
   end
 
   defp changes(%{id: id, site_id: site_id}, user, count) do
-    events =
-      EventLog
-      |> Ash.Query.filter(site_id == ^site_id and record_id == ^id and resource == ^Product)
-      |> Ash.Query.filter(action in ^@told)
-      |> Ash.Query.sort(occurred_at: :desc, id: :desc)
-      |> Ash.Query.limit(count)
-      |> Ash.read!(authorize?: false)
-
-    told = events |> Enum.map(&{&1.actor_id, site_id}) |> Person.told(user)
-
-    Enum.map(
-      events,
+    EventLog
+    |> Ash.Query.filter(site_id == ^site_id and record_id == ^id and resource == ^Product)
+    |> Ash.Query.filter(action in ^@told)
+    |> Ash.Query.sort(occurred_at: :desc, id: :desc)
+    |> Ash.Query.limit(count)
+    |> Ash.Query.load(:done_by)
+    |> Ash.read!(actor: user, authorize?: false)
+    |> Enum.map(
       &%{
         of: :product,
         id: &1.id,
         what: &1.action,
         data: &1.data,
-        by: told[{&1.actor_id, site_id}],
+        by: &1.done_by,
         at: &1.occurred_at
       }
     )

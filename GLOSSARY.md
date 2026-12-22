@@ -17,7 +17,7 @@ _Avoid_: admin, superuser, root, global user
 
 **A colleague**, **the platform's team**:
 What a page calls whoever did something, when they have no name and the reader may not see their email: somebody of the
-reader's own store, and a master or somebody of another store (`MishkaCommerce.Helpers.Person`).
+reader's own store, and a master or somebody of another store (`MishkaCommerce.Resources.Calculations.DoneBy`).
 _Avoid_: unknown user, admin, master (to a store's staff)
 
 **Site user**:

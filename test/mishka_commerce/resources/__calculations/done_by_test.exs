@@ -2,13 +2,13 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-defmodule MishkaCommerce.PersonTest do
+defmodule MishkaCommerce.Resources.Calculations.DoneByTest do
   use MishkaCommerce.DataCase, async: true
 
   alias MishkaCmsCore.Accounts.AdminSite
   alias MishkaCommerce.Buyers.Changes.Happened
   alias MishkaCommerce.Buyers.CustomerEvent
-  alias MishkaCommerce.Helpers.Person
+  alias MishkaCommerce.Resources.Calculations.DoneBy
   alias MishkaCommerce.Test
 
   @moduletag :store
@@ -35,7 +35,7 @@ defmodule MishkaCommerce.PersonTest do
   end
 
   defp told(%{done: done, site_id: site_id}, reader) do
-    told = done |> Map.values() |> Enum.map(&{&1.id, site_id}) |> Person.told(reader)
+    told = done |> Map.values() |> Enum.map(&{&1.id, site_id}) |> DoneBy.told(reader)
     Map.new(done, fn {key, %{id: id}} -> {key, told[{id, site_id}]} end)
   end
 
@@ -85,13 +85,13 @@ defmodule MishkaCommerce.PersonTest do
   end
 
   test "nobody and an account that is gone are left out", %{site_id: site_id} do
-    assert Person.told([{nil, site_id}, {Ash.UUIDv7.generate(), site_id}], nil) == %{}
+    assert DoneBy.told([{nil, site_id}, {Ash.UUIDv7.generate(), site_id}], nil) == %{}
   end
 
   test "a whole list is one query", %{store: store, site_id: site_id, done: done} do
     reader = Test.actor(store, :owner)
     rows = for _row <- 1..10, {_who, %{id: id}} <- done, do: {id, site_id}
-    {_told, count} = Test.queries(fn -> Person.told(rows, reader) end)
+    {_told, count} = Test.queries(fn -> DoneBy.told(rows, reader) end)
     assert count == 1
   end
 

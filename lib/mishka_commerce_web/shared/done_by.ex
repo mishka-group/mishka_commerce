@@ -3,14 +3,14 @@
 # SPDX-License-Identifier: Apache-2.0
 
 defmodule MishkaCommerceWeb.Shared.DoneBy do
-  @moduledoc "The words for who did a thing (`MishkaCommerce.Helpers.Person`), in the reader's language."
+  @moduledoc "The words for who did a thing (`MishkaCommerce.Resources.Calculations.DoneBy`), in the reader's language."
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  alias MishkaCommerce.Helpers.Person
+  alias MishkaCommerce.Resources.Calculations
 
   @doc "Who it was, on its own: a name, or \"A colleague\"."
-  @spec who(Person.t() | :system | nil) :: String.t() | nil
+  @spec who(Calculations.DoneBy.t() | :system | nil) :: String.t() | nil
   def who(name) when is_binary(name), do: name
   def who(:colleague), do: gettext("A colleague")
   def who(:platform), do: gettext("The platform's team")
@@ -18,7 +18,7 @@ defmodule MishkaCommerceWeb.Shared.DoneBy do
   def who(nil), do: nil
 
   @doc "Who it was by: \"By Mara Voss\"."
-  @spec by(Person.t() | :system | nil) :: String.t() | nil
+  @spec by(Calculations.DoneBy.t() | :system | nil) :: String.t() | nil
   def by(name) when is_binary(name), do: gettext("By {$name}", name: name)
   def by(:colleague), do: gettext("By a colleague")
   def by(:platform), do: gettext("By the platform's team")

@@ -35,7 +35,7 @@ defmodule MishkaCommerce.Stock.StockMove do
     ]
 
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
-  alias MishkaCommerce.Helpers.DoneBy
+  alias MishkaCommerce.Resources.Calculations.DoneBy
   alias MishkaCommerce.Stock.Manual.ByHand
 
   @by_hand [:start, :received, :counted, :damaged, :gift, :correction]

@@ -31,7 +31,7 @@ defmodule MishkaCommerce.Buyers.Consent do
   alias MishkaCommerce.Buyers.Changes.{Answered, OwnCustomer, StillHere}
   alias MishkaCommerce.Buyers.{Helpers, MoveConsents}
   alias MishkaCommerce.Buyers.Signals.CustomerMerged
-  alias MishkaCommerce.Helpers.DoneBy
+  alias MishkaCommerce.Resources.Calculations.DoneBy
 
   @sources [:checkout, :account, :link, :import, :staff]
   @yes [:agreed, :source, :at, :text_shown, :actor_id, :withdrawn_at, :withdrawn_source]

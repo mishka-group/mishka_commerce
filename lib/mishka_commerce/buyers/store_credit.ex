@@ -48,7 +48,7 @@ defmodule MishkaCommerce.Buyers.StoreCredit do
   alias MishkaCommerce.Buyers.Changes.Posted
   alias MishkaCommerce.Buyers.{Helpers, MoveCredit}
   alias MishkaCommerce.Buyers.Signals.CustomerMerged
-  alias MishkaCommerce.Helpers.DoneBy
+  alias MishkaCommerce.Resources.Calculations.DoneBy
 
   @needed dgettext_noop("errors", "is required")
   @staff_only [:reason, :source, :actor_id, :done_by, :refund_id]

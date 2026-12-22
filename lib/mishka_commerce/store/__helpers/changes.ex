@@ -16,7 +16,7 @@ defmodule MishkaCommerce.Store.Helpers.Changes do
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCommerce.Catalogue.Product
   alias MishkaCommerce.EventLog
-  alias MishkaCommerce.Helpers.Person
+  alias MishkaCommerce.Resources.Calculations.DoneBy
   alias MishkaCommerce.Stock.Location
   alias MishkaCommerce.Store.Helpers.ChangeWords
   alias MishkaCommerce.Store.ShownCurrency
@@ -28,7 +28,7 @@ defmodule MishkaCommerce.Store.Helpers.Changes do
           id: String.t(),
           text: String.t(),
           area: String.t(),
-          by: Person.t() | nil,
+          by: DoneBy.t() | nil,
           at: DateTime.t()
         }
 
@@ -40,20 +40,20 @@ defmodule MishkaCommerce.Store.Helpers.Changes do
     |> seen_by(Helpers.resources_for(viewer))
     |> Ash.Query.sort(occurred_at: :desc, id: :desc)
     |> Ash.Query.limit(count)
-    |> Ash.read!(authorize?: false)
-    |> in_words(site_id, viewer)
+    |> Ash.Query.load(:done_by)
+    |> Ash.read!(actor: viewer, authorize?: false)
+    |> in_words(site_id)
   end
 
-  defp in_words(events, site_id, viewer) do
+  defp in_words(events, site_id) do
     names = names(events, site_id)
-    told = events |> Enum.map(&{&1.actor_id, site_id}) |> Person.told(viewer)
 
     for %{id: id, record_id: record_id} = event <- events do
       %{
         id: id,
         text: ChangeWords.text(event, names[record_id]),
         area: ChangeWords.area(event),
-        by: told[{event.actor_id, site_id}],
+        by: event.done_by,
         at: event.occurred_at
       }
     end
