@@ -83,6 +83,17 @@ shared CI, so temporal resources may be used. Commerce uses none yet.
   `__metadata__.keyset` on its rows only when the page was asked by keyset (`after`, `before`), or when
   the action is keyset-only. A page that needs "load older" asks by keyset from its first read.
 
+## Learned while building the stock
+
+- A read over every store that loads aggregates or calculations needs `multitenancy :bypass_all`; plain `:bypass`
+  leaves the nested ones without a tenant.
+- A nullable reference with `match_with: [site_id: :site_id]` takes `match_type: :simple`; `:full` refuses the null.
+- The other side of such a reference needs `identity :one_per_store, [:id]`, for the key `(site_id, id)`.
+- Two resources over one table: the second has `migrate? false`, and its relationships `reference ..., ignore?: true`.
+- An atomic update whose filter says "there is enough" is the check and the write in one. Read `records: []` as "no".
+- A race is tested on connections of its own (`race_test.exs`), and an answer that is neither yes nor the expected no
+  fails the test: a deadlock looks like a refusal otherwise.
+
 ## Rate limits at the door
 
 A counter that runs before any Ash action (an address, a key, a webhook) is

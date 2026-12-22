@@ -6,6 +6,7 @@ defmodule MishkaCommerce.Catalogue.ListsTest do
   use MishkaCommerce.Test.Case, async: true
 
   import MishkaCommerce.Test.Catalogue
+  import MishkaCommerce.Test.Stock, only: [stocked: 3]
 
   require Ash.Query
 
@@ -29,7 +30,21 @@ defmodule MishkaCommerce.Catalogue.ListsTest do
 
   test "the tabs and the tiles are counted in two queries, for one store and for all" do
     world = shop() |> store(:tea) |> live(:bowl) |> store(:kiln) |> person(:owner)
-    counted = %{all: 3, live: 2, draft: 1, hidden: 0, archived: 0, variants: 3}
+    world = world |> stocked({:mug, %{"Glaze" => "Oat"}}, 30)
+
+    counted = %{
+      all: 3,
+      live: 2,
+      draft: 1,
+      hidden: 0,
+      waiting: 0,
+      archived: 0,
+      variants: 3,
+      low: 2,
+      sold_out: 1,
+      low_variants: 2,
+      sold_out_variants: 2
+    }
 
     {counts, queries} = Test.queries(fn -> Catalogue.counts(as(world)) end)
     assert counts == counted
@@ -38,7 +53,8 @@ defmodule MishkaCommerce.Catalogue.ListsTest do
     master = Catalogue.counts(actor: world |> person(:master) |> person())
     assert master.live >= 3
 
-    assert %{all: 0, variants: 0} = Catalogue.counts(as(person(world, :packer)))
+    # A packer keeps the shelf, so the variants are theirs to count and the products are not.
+    assert %{all: 0, low: 0, variants: 3} = Catalogue.counts(as(person(world, :packer)))
   end
 
   test "a search looks at every language's name and tagline, the type, the SKU and the values" do

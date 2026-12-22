@@ -136,17 +136,35 @@ Every unit that is there: to sell plus held.
 **Held**:
 Units open orders have taken and that are not shipped yet.
 
+**Pre-ordered**:
+Units sold before they came. The next ones that come in are theirs.
+_Avoid_: backorder
+
 **To sell**:
-What a buyer can order now: on the shelf minus held, never below 0.
+What a buyer can order now: on the shelf minus held minus pre-ordered, never below 0. A set: what its parts allow.
+
+**Low from**:
+The number from which down a variant counts as low (`low_from`). 0 turns it off.
+_Avoid_: threshold, reorder point
 
 **Place**:
-Where stock is kept (a shop, a store room); its resource is `Location` in the plan.
+Where stock is kept (a shop, a store room): `Location`. Each store has the **Shop**, its main place, which parcels
+leave from first.
+_Avoid_: warehouse (a plugin's), location in words a seller reads
 
 **Stock move**:
 One line of the stock log. Every change of a number is a stock move, never an edited number.
 
 **Batch**:
 Units on their way to a place, expected first and received later.
+
+**Back in stock request**:
+A buyer who wants one email when a sold out variant is back. **Asked** until the owner of the address confirms, then
+**waiting**, then **told**.
+
+**Mailbox**:
+What a store knows of an address it writes to, by its hash: whether its owner stopped the emails (`Store.Mailbox`).
+_Avoid_: suppression list, unsubscribed
 
 **Pre-order**:
 Selling a sold-out variant with a ship-by date and a cap; the other answers are to stop, or "tell me
@@ -383,6 +401,14 @@ in development so a page can be compared with its board.
 **World**:
 What a test goes through as one pipe: its stores, the people in them and the things it made
 (`MishkaCommerce.Test.World`).
+
+**Price grid**:
+The variants as a sheet to type prices, the shelf and the status in, saved together.
+_Avoid_: bulk editor, spreadsheet
+
+**Move** (of a product):
+A change of its status that a press does, with an Undo that takes back only that change.
+_Avoid_: transition
 
 **Stand-in**:
 A test's own function in the place of something outside: a plugin's answer, a payment provider.

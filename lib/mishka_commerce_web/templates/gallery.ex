@@ -14,8 +14,9 @@ defmodule MishkaCommerceWeb.Templates.Gallery do
   `card_width` is the least width of a card in pixels, 300 when not said; `columns: 1` puts every card on
   a line of its own, `gap: 8` is the pixels between two, 14 when not said, and `plain: true` leaves out the frame,
   for lines inside a card of the page. The card carries the record's own buttons (the resource's row actions), and opens
-  what its `row` block names. A card component is any module with `card/1`, given `entry`, `record`,
-  `table`, and a slot of buttons.
+  what its `row` block names. A card component is any module with `card/1`, given `id`, `entry`,
+  `record` and `table`. It puts `id` on its one root element: a row read again in place
+  (`MishkaGervaz.Table.Web.Live.touch/3`) then keeps the card, and the keyboard stays on the button or switch in it.
 
   For the products gallery, Collections, Payments, Extend, shipping zones and couriers, and Stores.
   """
@@ -44,7 +45,7 @@ defmodule MishkaCommerceWeb.Templates.Gallery do
   @impl true
   def render(assigns) do
     table = Parts.prepare(assigns)
-    surface? = table.options[:surface] == true
+    surface? = Parts.surface?(table, false)
     assigns = assign(assigns, table: table, surface?: surface?)
 
     ~H"""
@@ -103,6 +104,7 @@ defmodule MishkaCommerceWeb.Templates.Gallery do
       </span>
       {@card.card(%{
         __changed__: nil,
+        id: @id <> "-card",
         entry: @entry,
         record: @record,
         table: @table

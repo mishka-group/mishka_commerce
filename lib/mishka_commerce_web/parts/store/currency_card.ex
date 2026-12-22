@@ -6,7 +6,8 @@ defmodule MishkaCommerceWeb.Parts.Store.CurrencyCard do
   @moduledoc """
   One currency on the Money card (`MishkaCommerce.Store.ShownCurrency` in
   `MishkaCommerceWeb.Templates.Gallery`): its code, a price of the store as a visitor reads it, the rate with where it
-  is from, and its switch. One without a rate says so, since visitors do not see it.
+  is from, what the example comes to before it is rounded, and its switch. One without a rate says so, since visitors
+  do not see it.
   """
 
   use Phoenix.Component
@@ -23,20 +24,32 @@ defmodule MishkaCommerceWeb.Parts.Store.CurrencyCard do
   @doc "What the card draws of a currency."
   @spec entry(map(), map()) :: map()
   def entry(%{code: code, on: on} = currency, _state) do
-    %{base: base, used: used, price: price} = currency.__metadata__.shown
+    %{base: base, used: used, example: example} = currency.__metadata__.shown
 
     %{
       code: code,
       on: on,
       name: Money.currency_name(code),
-      price: price && Money.format(price),
+      price: example && Money.format(example.shown),
+      rounded: example && rounded(example),
       rate: used && "1 #{base} = #{Rate.written(used.rate)} #{code}",
       from: from(used, currency.site_id)
     }
   end
 
+  defp rounded(%{comes_to: same, shown: same}), do: nil
+
+  defp rounded(%{price: price, comes_to: %{minor: exact} = comes_to, shown: %{minor: shown}}) do
+    said = [price: Money.format(price), exact: Money.format(comes_to)]
+
+    case shown > exact do
+      true -> gettext("{$price} comes to {$exact}, rounded up for visitors.", said)
+      false -> gettext("{$price} comes to {$exact}, rounded for visitors.", said)
+    end
+  end
+
   defp from(nil, _site_id), do: gettext("No rate yet, so visitors do not see it.")
-  defp from(%{by: :typed, at: at}, _site_id), do: gettext("typed {$ago}", ago: ago(at))
+  defp from(%{by: :typed, at: at}, _site_id), do: gettext("set by hand {$ago}", ago: ago(at))
 
   defp from(%{by: key, at: at}, site_id) do
     name =
@@ -46,8 +59,8 @@ defmodule MishkaCommerceWeb.Parts.Store.CurrencyCard do
       end
 
     case at do
-      nil -> name
-      at -> gettext("{$provider}, {$ago}", provider: name, ago: ago(at))
+      nil -> gettext("from {$provider}", provider: name)
+      at -> gettext("from {$provider}, {$ago}", provider: name, ago: ago(at))
     end
   end
 
@@ -66,8 +79,9 @@ defmodule MishkaCommerceWeb.Parts.Store.CurrencyCard do
   def card(assigns) do
     ~H"""
     <div
+      id={@id}
       class={[
-        "flex items-center gap-3 rounded-xl border border-[#ecebe6] px-3.5 py-2.5",
+        "flex flex-wrap items-center gap-3 rounded-xl border border-[#ecebe6] px-3.5 py-2.5",
         (@entry.on && "bg-[#faf9f6]") || "bg-white"
       ]}
       data-testid={"commerce-currency-#{@entry.code}"}
@@ -81,18 +95,21 @@ defmodule MishkaCommerceWeb.Parts.Store.CurrencyCard do
       >
         {@entry.code}
       </span>
-      <div class="min-w-0 flex-1">
+      <div class="min-w-0 flex-[1_1_170px]">
         <div class="text-[12.5px] font-bold text-[#17161a]">{@entry.price || @entry.name}</div>
         <div class="text-[11px] font-medium text-[#6f6d68]">
           <span :if={@entry.rate}><bdi dir="ltr">{@entry.rate}</bdi>, </span>
           <span class={!@entry.rate && "font-semibold text-[#8a5a00]"}>{@entry.from}</span>
+        </div>
+        <div :if={@entry.rounded} class="text-[11px] font-medium text-[#6f6d68]">
+          {@entry.rounded}
         </div>
       </div>
       <Parts.row_buttons
         :if={@table.actions?}
         table={@table}
         record={@record}
-        class="flex-none justify-end [&_.lbl]:sr-only [&_button:not([role=switch])]:size-8 [&_button:not([role=switch])]:justify-center [&_button:not([role=switch])]:p-0 max-[640px]:[&_button:not([role=switch])]:size-11"
+        class="ms-auto flex-none justify-end [&_.lbl]:sr-only [&_button:not([role=switch])]:size-8 [&_button:not([role=switch])]:justify-center [&_button:not([role=switch])]:p-0 max-[640px]:[&_button:not([role=switch])]:size-11"
       />
     </div>
     """

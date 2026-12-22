@@ -30,10 +30,12 @@ defmodule MishkaCommerce.Catalogue.Variant do
     extensions: [AshEvents.Events, AshJsonApi.Resource, GuardedStruct.AshResource],
     fragments: [
       MishkaCommerce.Resources.Fragments.CataloguePolicies,
-      MishkaCommerce.Catalogue.Fragments.Part
+      MishkaCommerce.Catalogue.Fragments.Part,
+      MishkaCommerce.Catalogue.Fragments.ProductFilters,
+      MishkaCommerce.Catalogue.Fragments.VariantAdmin
     ]
 
-  use Gettext, backend: MishkaCmsCore.Gettext
+  use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
@@ -286,13 +288,32 @@ defmodule MishkaCommerce.Catalogue.Variant do
       sortable? false
     end
 
+    has_one :shelf, MishkaCommerce.Stock.Shelf do
+      source_attribute :id
+      destination_attribute :id
+    end
+
     has_many :in_sets, MishkaCommerce.Catalogue.Bundle do
       destination_attribute :part_variant_id
     end
   end
 
   calculations do
+    calculate :name_in, :string, expr(product.name_in(language: ^arg(:language))) do
+      description "The name of its product in `language`, for a sort."
+      argument :language, :string, allow_nil?: false
+    end
+
+    calculate :units_left, :integer, expr(shelf.to_sell)
     calculate :sku_key, :string, expr(fragment("lower(?)", sku))
+
+    calculate :stock_note, :atom, MishkaCommerce.Stock.Calculations.Note do
+      public? true
+      filterable? false
+      sortable? false
+      constraints one_of: [:in_stock, :few_left, :sold_out, :pre_order, :tell_me]
+      description "What a visitor is told of its stock, never the number."
+    end
   end
 
   identities do

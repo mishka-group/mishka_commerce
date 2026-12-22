@@ -192,6 +192,20 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SettingsTest do
     refute has_element?(view, "[data-testid=commerce-settings-changes-activity]")
   end
 
+  test "a set of permissions opens beside the page, with what it may do", %{site: site} do
+    {:ok, view, _html} = live(admin_conn(site, ["admin:dashboard:commerce:*"]), @path)
+    refute has_element?(view, "[data-testid=commerce-settings-role-can]")
+
+    view |> element("[data-testid=commerce-settings-role-packer]") |> render_click()
+    assert words(view, "commerce-settings-role-can") =~ "Packing, labels"
+    refute words(view, "commerce-settings-role-can") =~ "Give money back"
+
+    view |> element("[data-testid=commerce-settings-role-owner]") |> render_click()
+    assert words(view, "commerce-settings-role-can") =~ "All of Commerce"
+    view |> element("#commerce-settings-store-roles-drawer-close") |> render_click()
+    refute has_element?(view, "[data-testid=commerce-settings-role-can]")
+  end
+
   test "a tile leads only who may open its page", %{site: site} do
     {:ok, view, _html} = live(admin_conn(site, @keeper), @path)
     refute has_element?(view, "[data-testid=commerce-settings-setup]")
@@ -287,7 +301,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SettingsTest do
       settled(view)
       refute Settings.get("commerce.test.guests", store.site.id)
 
-      send(view.pid, {:row_action, "rule_change", %{"id" => "commerce.test.unpaid_days"}})
+      view |> element("[data-opens=commerce-settings-rule]") |> render_click()
       settled(view)
       render_async(view, 2_000)
       form = element(view, "#commerce-settings-rule form")

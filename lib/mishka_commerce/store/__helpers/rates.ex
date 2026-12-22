@@ -196,4 +196,18 @@ defmodule MishkaCommerce.Store.Helpers.Rates do
     {:ok, money} = Money.new(whole * Integer.pow(10, Money.digits(currency)), currency)
     money
   end
+
+  @doc """
+  The example (`example/1`) in the currency `code`: the store's `price`, what it `comes_to` at the rate, and what a
+  visitor is `shown`, which is the same while no price is made neat.
+  """
+  @spec worked(t(), String.t()) ::
+          {:ok, %{price: Money.t(), comes_to: Money.t(), shown: Money.t()}} | :error
+  def worked(%__MODULE__{base: base} = rates, code) do
+    price = example(base)
+
+    with {:ok, comes_to} <- convert(rates, price, code),
+         {:ok, shown} <- show(rates, price, code),
+         do: {:ok, %{price: price, comes_to: comes_to, shown: shown}}
+  end
 end

@@ -24,8 +24,8 @@ defmodule MishkaCommerce.Catalogue.Holds do
   @typedoc "What says whether a variant is held."
   @type holder :: {module(), atom()} | ([String.t()], String.t() -> :ok | {:refuse, String.t()})
 
-  # The stock area (lane 3.4) and the orders area (lane 5.2) add theirs.
-  @holders []
+  # The orders area (lane 5.2) adds its own.
+  @holders [{MishkaCommerce.Stock, :keeps}]
 
   @doc "The areas that hold variants."
   @spec holders() :: [holder()]

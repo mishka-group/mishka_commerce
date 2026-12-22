@@ -53,7 +53,8 @@ for {fragment, area, dashboard, api} <- [
         A visitor's, a buyer's and the system's actions are named for it and bring their own policy
         (`MishkaCommerce.Resources.Checks.AdminAction`);
       * the fence: a site's admin only its own store, a master any;
-      * `:master_read` and `:master_get`, a master's reads across the stores.
+      * `:master_read` and `:master_get`, a master's reads across the stores. `:master_get` says so to what it loads
+        beside the row too: an aggregate is given its tenant before the action's own `multitenancy` is read.
 
     A write twin for a master stays in the resource, which knows what it accepts, and names its two
     checks itself, since the permission check reads them off the action:
@@ -82,7 +83,7 @@ for {fragment, area, dashboard, api} <- [
     actions do
       read :master_read do
         description "Every store's rows, for a master."
-        multitenancy :bypass
+        multitenancy :bypass_all
         pagination offset?: true, keyset?: true, required?: false, countable: true
         validate {TenantContext, require_master: true}
       end
@@ -90,7 +91,8 @@ for {fragment, area, dashboard, api} <- [
       read :master_get do
         description "One row of any store, for a master."
         get? true
-        multitenancy :bypass
+        multitenancy :bypass_all
+        prepare set_context(%{shared: %{private: %{multitenancy: :bypass_all}}})
         validate {TenantContext, require_master: true}
       end
     end

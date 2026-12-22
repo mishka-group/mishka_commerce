@@ -5,7 +5,7 @@
 defmodule MishkaCommerce.Store.Preparations.WithRates do
   @moduledoc """
   Puts on each currency of a store's list, as the metadata `:shown`, what its line says: `base`, the rate that
-  is used (`MishkaCommerce.Store.Helpers.Rates.used/4`) and an example price in both, or `nil` while it has none.
+  is used (`MishkaCommerce.Store.Helpers.Rates.used/4`) and an example of it (`Rates.worked/2`), or `nil` while it has none.
   The profile and the plugins are asked once for the whole list.
   """
 
@@ -34,18 +34,16 @@ defmodule MishkaCommerce.Store.Preparations.WithRates do
       Resource.put_metadata(currency, :shown, %{
         base: base,
         used: used,
-        price: price(used, currency, base, neat?)
+        example: example(used, currency, base, neat?)
       })
     end)
   end
 
-  defp price(nil, _currency, _base, _neat?), do: nil
+  defp example(nil, _currency, _base, _neat?), do: nil
 
-  defp price(%{rate: rate}, %{code: code}, base, neat?) do
-    rates = %Rates{base: base, neat?: neat?, rates: %{code => rate}}
-
-    case Rates.show(rates, Rates.example(base), code) do
-      {:ok, price} -> price
+  defp example(%{rate: rate}, %{code: code}, base, neat?) do
+    case Rates.worked(%Rates{base: base, neat?: neat?, rates: %{code => rate}}, code) do
+      {:ok, example} -> example
       :error -> nil
     end
   end

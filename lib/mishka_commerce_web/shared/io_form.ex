@@ -46,6 +46,12 @@ defmodule MishkaCommerceWeb.Shared.IoForm do
     doc: "`:export` where no row is brought in"
   )
 
+  attr(:rows, :atom,
+    default: :all,
+    values: [:all, :shown, :ticked],
+    doc: "which rows are picked as it opens"
+  )
+
   attr(:find_by, :list, default: [], doc: "`{label, name}` of what tells a row beside its id")
 
   attr(:formats, :list,
@@ -74,6 +80,7 @@ defmodule MishkaCommerceWeb.Shared.IoForm do
       defaults={
         %{
           only: @only,
+          rows: @rows,
           row_choices: rows(@counts),
           format_choices: @formats,
           column_choices: @columns,

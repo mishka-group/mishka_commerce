@@ -35,8 +35,22 @@ grep -rn "# TODO" lib
 - An import takes a link to a file. Choosing a file on this computer comes with the Io lane, and so does the
   run itself: the form hands over an `IoRequest` and nothing reads it yet.
 
+## Products and One product
+
+- With the orders lane: "Units sold, 30 days", the sales in money, "Best selling first" (#29); "Sales" and "Latest orders
+  with it" (#30). Until then the list counts the units sent.
+- With Collections (lane 3.3): their filter, tile, bulk action and chips, and "same collection" of the related ones.
+- With the Io lane (8.1): Import, and an export as Excel or JSON that runs in the background.
+- With the product editor (lane 3.2): "Add product", "Edit" and "Translate" draw once its routes are there
+  (`MishkaCommerceWeb.Shared.Pages`), and so does "Open in Stock" with lane 3.4.
+- With the storefront: "View on the site" and the whole address. Now the card shows the last part of it.
+- With their lanes: the custom fields' card, the payment fee of "Money on one unit", "Ask Automation".
+- The phone board (#64) has a live switch and one sheet for price and stock. Here the phone has the page in one column.
+
 ## Settings
 
+- Escape in a window with something typed leaves the keyboard behind the question, and a switch in a table's row loses
+  it once pressed: both need the core and gervaz (`docs/handoffs/2026-12-22-settings.md`, "Put right").
 - The card's picture is the shop icon for every store. The design has a mark of the store's own, which no
   store has yet.
 
@@ -46,8 +60,13 @@ grep -rn "# TODO" lib
 
 ## Languages and currencies
 
-- A row of "Texts that are missing" leads nowhere until One product has its page (lane 3.2): `path` in
+- A row of "Texts that are missing" opens One product; with lane 3.2 it opens the editor with that language on: `path` in
   `Catalogue.Hooks.ProductTexts`.
+- "Who sees what" (which language and currency a visitor gets, and where they change it) says what the shop does, so
+  it comes with the shop's pages (lane 4.3), and so does the page "Storefront" its trail names (#39).
+- "Say which currency is charged" is kept, and nothing reads it yet: the cart and the checkout do
+  (`commerce.languages.say_charged`, lane 5.1, #39).
+- Import / Export of the texts, for a translator, comes with lane 8.1 (#39).
 - "Shown to": the share of visitors who read each currency needs the counts of the storefront lane (#39).
 - A language is added, and the main one chosen, in the CMS's own settings: the button leads there (#39).
 - "Addresses keep their script" and "Also in each language" (emails, papers) come with the shop's pages and the
@@ -61,10 +80,14 @@ grep -rn "# TODO" lib
   it takes two saves.
 - The plan's cap on products is asked for and always answers yes, until the plans lane gives
   `Limits` its numbers. It has no test until then.
-- "Low" and "Sold out", the list's stock filters, wait for the stock levels of lane 3.4. What they
-  compare with is here: `Variant.low_from`, `Product.count_stock` and `sold_out_way`.
-- `Catalogue.Holds` has no holder yet: lane 3.4 adds the units held, lane 5.2 the open orders. Until
-  then nothing but a set keeps a product from being deleted.
+
+## Stock
+
+- The Stock page (#34) comes in the next landing of lane 3.4: its table, forms, log and places.
+- The two emails of a back in stock request are notices nobody listens to until lane 5.3, and the pages of their links
+  (`/commerce/back-in-stock/confirm/:key`, `/commerce/emails/stop/:key`) come with the block of the shop (lane 4.2).
+  Until then an asked address waits for nothing and is deleted after 7 days.
+- `Catalogue.Holds` knows the units held; the open orders come with lane 5.2.
 
 ## Customers and One customer
 

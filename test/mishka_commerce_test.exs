@@ -42,7 +42,11 @@ defmodule MishkaCommerceTest do
 
       said = resource |> Ash.Resource.Info.attributes() |> Enum.map(&to_string(&1.source))
 
-      assert Enum.sort(List.flatten(rows)) == Enum.sort(said),
+      # A second view of a table (`migrate? false`) says a part of it.
+      columns = List.flatten(rows)
+      whole? = AshPostgres.DataLayer.Info.migrate?(resource)
+
+      assert said -- columns == [] and (columns -- said == [] or not whole?),
              "#{table} is not what #{inspect(resource)} says: run MIX_ENV=test mix ash.codegen"
     end
   end

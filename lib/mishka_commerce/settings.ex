@@ -80,6 +80,8 @@ defmodule MishkaCommerce.Settings do
   @doc "Sets `key` for the store, as `actor`, cast and checked against its definition."
   @spec put(map(), String.t(), term(), String.t()) :: {:ok, term()} | {:error, term()}
   def put(actor, @prefix <> _key = key, value, site_id) when is_binary(site_id) do
+    before = get(key, site_id)
+
     with {:ok, checked} <- checked(key, value),
          {:ok, saved} <-
            Settings.put_as(actor, key, checked,
@@ -87,29 +89,33 @@ defmodule MishkaCommerce.Settings do
              source: :extension,
              category: "commerce"
            ) do
-      remember(actor, key, saved, site_id)
+      remember(actor, key, {before, saved}, site_id)
       Topics.tell("store", :changed, key, site_id)
       {:ok, saved}
     end
   end
 
-  defp remember(_actor, "commerce.plugin." <> _own, _value, _site_id), do: :ok
+  defp remember(_actor, "commerce.plugin." <> _own, _values, _site_id), do: :ok
 
-  defp remember(actor, key, value, site_id) do
-    shown =
-      case definition(key) do
-        %{type: type} when type in [:boolean, :integer, :select] -> to_string(value)
-        _typed -> nil
-      end
+  defp remember(actor, key, values, site_id) do
+    scope = [actor: actor, tenant: site_id, authorize?: false]
 
-    MishkaCommerce.record_setting_change!(%{key: key, value: shown},
-      actor: actor,
-      tenant: site_id,
-      authorize?: false
-    )
-
-    :ok
+    key
+    |> definition()
+    |> changes(values)
+    |> Enum.each(&MishkaCommerce.record_setting_change!(Map.put(&1, :key, key), scope))
   end
+
+  defp changes(%{type: :list}, {before, saved})
+       when is_list(before) and is_list(saved) do
+    Enum.map(saved -- before, &%{item: &1, change: :added}) ++
+      Enum.map(before -- saved, &%{item: &1, change: :removed})
+  end
+
+  defp changes(%{type: type}, {_before, saved}) when type in [:boolean, :integer, :select],
+    do: [%{value: to_string(saved)}]
+
+  defp changes(_typed, _values), do: [%{}]
 
   # What a plugin keeps under its own name was cast by the plugin's own struct.
   defp checked("commerce.plugin." <> _key, value), do: {:ok, value}
