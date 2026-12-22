@@ -15,7 +15,7 @@ defmodule MishkaCommerce.Offers.DiscountTest do
   alias MishkaCmsCore.Notify.Notification
   alias MishkaCommerce.EventLog
   alias MishkaCommerce.Helpers.TimeZones
-  alias MishkaCommerce.Offers.{CodeFile, Codes, Discount, DiscountCode}
+  alias MishkaCommerce.Offers.{CodeFile, Codes, Discount, DiscountCode, MoreCodes}
   alias MishkaCommerce.Test
 
   @base %{name: "Spring", kind: "percent", percent: 10}
@@ -413,6 +413,31 @@ defmodule MishkaCommerce.Offers.DiscountTest do
       |> does("undoes", &MishkaCommerce.restore_discount/2)
       |> made_by_the_job()
       |> tap(&assert(codes_of(&1) == {600, 0}))
+    end
+
+    test "deleted between two batches, the discount gets no more of them", %{world: world} do
+      world =
+        world
+        |> discount(:spring)
+        |> many(1_600, "MAKERS")
+        |> does("pauses", &MishkaCommerce.pause_discount/2)
+
+      own = site_id(world)
+
+      deletes = fn
+        _event, _count, %{site_id: ^own}, _none ->
+          world |> does("deletes", &MishkaCommerce.remove_discount/2) |> assert_ok()
+
+        _event, _count, _other_store, _none ->
+          :ok
+      end
+
+      handler = make_ref()
+      :telemetry.attach(handler, [:mishka_cms, :commerce_offers, :codes], deletes, nil)
+      on_exit(fn -> :telemetry.detach(handler) end)
+
+      assert MoreCodes.make(thing(world, :spring), person(world).id) == :ok
+      assert codes_of(world) == {0, 600}
     end
 
     test "deleted, they stop working, and the main code stays", %{world: world} do
