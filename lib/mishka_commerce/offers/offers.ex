@@ -27,15 +27,17 @@ defmodule MishkaCommerce.Offers do
   ## Who guesses
 
   A try is counted before the code is looked up, in one step, and given back when the code was right. So many tries at
-  once are counted as many.
+  once are counted as many. Ten wrong codes in ten minutes are the most of one visitor, and beside it:
 
-    * **A visitor** has ten wrong codes in ten minutes. After that their codes are not looked up. `visitor` is a text
-      that stays the same for one visitor, such as the session's key. It has to come with a code.
-    * **A store** has 200 wrong codes in ten minutes, whoever typed them, since a new cookie is a new visitor. Then it is
-      guarded: the code of a stranger is not looked up while they shop, right or wrong, and the answer says that it
-      is checked as the order is placed (`:at_order`). `placing: true` is that check. So a guesser pays for each try with
-      a whole checkout, and no right code is ever lost to a buyer. Somebody with an account of the store, whose email is
-      proven, is no stranger.
+    * **Somebody who is signed in** has ten of their own account, whatever cookie they come with. They are known only when
+      `user`, the person of this session, is the account of `customer`: a customer who was found by an email somebody
+      typed proves nothing.
+    * **Everybody else** shares 200 of the store, since a new cookie is a new visitor. Then the store is guarded: a
+      stranger's code is not looked up, right or wrong, until the ten minutes are over.
+
+  A guesser cannot take a right code from a buyer. A code that was right once is no guess any more: the cart keeps the
+  `code_id` of the answer and prices with it, and an id is looked up without a limit, since nobody guesses one. And
+  whoever comes with a new code while the store is guarded signs in, which the sentence says, and has their own ten.
 
   Only the seller's own pages say `visitor: :staff`, who is not counted.
 
@@ -45,9 +47,10 @@ defmodule MishkaCommerce.Offers do
   cancels it.
 
     * It holds the row of the customer, then the row of each discount in the order of their ids, and judges **every rule
-      again** for the customer of the order: that it runs, its days, its limits, the least the cart has to be, the
-      products, the segment, a first order, once for each buyer, and what goes together. A price made for a guest gives
-      a returning customer nothing they may not have.
+      again** for the customer of the order: that it runs, its days, its limits, the segment, a first order, once for
+      each buyer. A price made for a guest gives a returning customer nothing they may not have.
+    * Then it **works the whole price out again**, from those rows and the order's own cart, and compares the answer with
+      the one the buyer saw. Whatever is different, a line, a rule or a switch of the store, the order is not placed.
     * `orders_before` is asked while the customer is held, with every id the person has in the store. Whoever places another
       order of theirs waits, so of two first orders at once one is the first.
     * A limit is never passed and a single code never works twice, however many buy at once.
@@ -59,8 +62,8 @@ defmodule MishkaCommerce.Offers do
   hold and levels: customer, discounts by id, code. A customer is held in a way that does not wait for a row that
   only points at them, so the order may be written first.
 
-  The amount is the `applied` the buyer agreed to, so an edit of a discount's percent counts from the next price. A plugin
-  of `before_apply` is asked for the price alone: nobody's code runs while rows are held.
+  A plugin of `before_apply` is asked for the price alone, so nobody's question waits while rows are held. Its answer
+  stands for the cart it was given and for what the discount took off then: with either changed it counts for nothing.
 
   ## Telemetry
 
@@ -70,7 +73,7 @@ defmodule MishkaCommerce.Offers do
     * `[:mishka_cms, :commerce_offers, :given_back]`: a use given back, `%{site_id:}`;
     * `[:mishka_cms, :commerce_offers, :refused]`: a use refused as the order was placed, `%{site_id:, reason:}`;
     * `[:mishka_cms, :commerce_offers, :wrong_code]`: a code that says nothing, `%{site_id:}`;
-    * `[:mishka_cms, :commerce_offers, :slowed_down]`: a code that was not looked up, `%{site_id:, by: :visitor | :store}`;
+    * `[:mishka_cms, :commerce_offers, :slowed_down]`: a code that was not looked up, `%{site_id:, by: :visitor | :account | :store}`;
     * `[:mishka_cms, :commerce_offers, :codes]`: how many codes were made at once, `%{site_id:}`.
   """
 
@@ -101,6 +104,7 @@ defmodule MishkaCommerce.Offers do
   @with_free_delivery "commerce.offers.with_free_delivery"
   @tries 10
   @store_tries 200
+  @shown_only [:why_not, :code_id, :cart, :plain]
   @window :timer.minutes(10)
   @month 30
   @best 6
@@ -115,8 +119,10 @@ defmodule MishkaCommerce.Offers do
     * `:code` - what the buyer typed
     * `:customer` - who they are (`MishkaCommerce.Buyers.enter/3`), nil while the shop does not know
     * `:orders_before` - how many orders they have placed; it has to come with a customer
-    * `:visitor` - who types the code; it has to come with one, see the moduledoc
-    * `:placing` - whether the buyer pressed the button that places the order (false)
+    * `:visitor` - who types the code: a text that stays the same for one visitor, such as the session's key. It has to
+      come with one
+    * `:user` - the person who is signed in **in this session**, never one that was looked up by what was typed
+    * `:code_id` - in place of a code: the `code_id` of an answer before, as the cart's own row keeps it
   """
   @spec price(Cart.t(), String.t(), keyword()) :: Applied.t()
   def price(%Cart{} = cart, site_id, opts \\ []) do
@@ -128,9 +134,12 @@ defmodule MishkaCommerce.Offers do
 
     offered = %{offered | automatic: Facts.automatic(site_id, customer, before)}
 
-    case typed(opts[:code]) do
-      nil -> asked(cart, offered, site_id, [])
-      code -> tried(cart, offered, code, {site_id, customer, before}, opts)
+    buyer = {site_id, customer, before}
+
+    case {typed(opts[:code]), opts[:code_id]} do
+      {nil, nil} -> asked(cart, offered, site_id)
+      {nil, code_id} -> with_code(cart, offered, Facts.of_kept(code_id, buyer), site_id)
+      {code, _kept} -> tried(cart, offered, code, buyer, opts)
     end
   end
 
@@ -152,7 +161,7 @@ defmodule MishkaCommerce.Offers do
         false -> %{offered | automatic: others, code: mine || :unknown}
       end
 
-    applied = asked(cart, offered, site_id, [])
+    applied = asked(cart, offered, site_id)
 
     case mine do
       %Offer{automatic: true} -> %{applied | why_not: Apply.why_not(mine, cart)}
@@ -171,62 +180,77 @@ defmodule MishkaCommerce.Offers do
     end
   end
 
-  defp tried(cart, offered, code, {site_id, customer, before}, opts) do
-    visitor = Keyword.fetch!(opts, :visitor)
-    known? = opts[:placing] == true or match?(%{user_id: id} when is_binary(id), customer)
+  defp tried(cart, offered, code, {site_id, customer, _before} = buyer, opts) do
+    limits = limits(site_id, Keyword.fetch!(opts, :visitor), customer, opts[:user])
 
-    case counted(site_id, visitor, known?) do
+    case counted(limits, []) do
       :ok ->
-        offer = Facts.of_code(code, site_id, customer, before)
-        applied = asked(cart, %{offered | code: offer}, site_id, [])
-        judged(WhyNot.wrong?(applied.why_not), site_id, visitor)
+        applied = with_code(cart, offered, Facts.of_code(code, buyer), site_id)
+
+        case WhyNot.wrong?(applied.why_not) do
+          true -> Helpers.count(:wrong_code, site_id)
+          false -> given_back(limits)
+        end
+
         applied
 
       {:not_looked_up, reason, by} ->
         Helpers.count(:slowed_down, site_id, %{by: by})
-        asked(cart, %{offered | code: reason}, site_id, [])
+        asked(cart, %{offered | code: reason}, site_id)
+    end
+  end
+
+  # The code is kept by its id once it is said to be one, and not while the answer is that of a wrong one.
+  defp with_code(cart, offered, offer, site_id) do
+    applied = asked(cart, %{offered | code: offer}, site_id)
+
+    case {offer, WhyNot.wrong?(applied.why_not)} do
+      {%Offer{code_id: id}, false} -> %{applied | code_id: id}
+      _wrong -> applied
+    end
+  end
+
+  # Each limit a try counts for: its key, how many, and what the answer says when they are used up.
+  defp limits(_site_id, :staff, _customer, _user), do: []
+
+  # The visitor's session is not kept as it is, only what it hashes to.
+  defp limits(site_id, visitor, customer, user) when is_binary(visitor) do
+    hash = Base.encode16(:crypto.hash(:sha256, visitor))
+    mine = {"commerce_code:#{site_id}:#{hash}", @tries, :slow_down, :visitor}
+
+    case {customer, user} do
+      {%{user_id: id}, %{id: id}} when is_binary(id) ->
+        [mine, {"commerce_code_account:#{site_id}:#{id}", @tries, :slow_down, :account}]
+
+      _stranger ->
+        [mine, {"commerce_codes:#{site_id}", @store_tries, :guarded, :store}]
     end
   end
 
   # Counted first, so tries that come at once are each a number of their own.
-  defp counted(_site_id, :staff, _known?), do: :ok
+  defp counted([], _done), do: :ok
 
-  defp counted(site_id, visitor, known?) do
-    case RateLimitState.hit(guess(site_id, visitor), @window, @tries) do
-      {:deny, _wait} -> {:not_looked_up, :slow_down, :visitor}
-      {:allow, _count} -> counted_of_store(site_id, visitor, known?)
+  defp counted([{key, most, reason, by} = limit | others], done) do
+    case RateLimitState.hit(key, @window, most) do
+      {:allow, _count} ->
+        counted(others, [limit | done])
+
+      {:deny, _wait} ->
+        given_back(done)
+        {:not_looked_up, reason, by}
     end
   end
 
-  defp counted_of_store(site_id, visitor, known?) do
-    case RateLimitState.hit(guess(site_id), @window, @store_tries) do
-      {:deny, _wait} when not known? ->
-        given_back(site_id, visitor)
-        {:not_looked_up, :at_order, :store}
-
-      _allowed_or_known ->
-        :ok
-    end
-  end
-
-  defp judged(true, site_id, _visitor), do: Helpers.count(:wrong_code, site_id)
-  defp judged(false, site_id, visitor), do: given_back(site_id, visitor)
-
-  defp given_back(_site_id, :staff), do: :ok
-
-  defp given_back(site_id, visitor) do
-    RateLimitState.inc(guess(site_id, visitor), @window, -1)
-    RateLimitState.inc(guess(site_id), @window, -1)
-    :ok
-  end
-
-  defp guess(site_id), do: "commerce_codes:#{site_id}"
-
-  # The visitor's session is not kept as it is, only what it hashes to.
-  defp guess(site_id, visitor) when is_binary(visitor),
-    do: "commerce_code:#{site_id}:" <> Base.encode16(:crypto.hash(:sha256, visitor))
+  defp given_back(limits),
+    do: Enum.each(limits, fn {key, _, _, _} -> RateLimitState.inc(key, @window, -1) end)
 
   ## The plugins' question: each discount that counts is asked about once
+
+  # The answer remembers the cart and what its discounts come to without the plugins, for `take/3`.
+  defp asked(cart, offered, site_id) do
+    applied = asked(cart, offered, site_id, [])
+    %{applied | cart: cart, plain: Apply.apply(cart, counting(offered, applied))}
+  end
 
   defp asked(cart, offered, site_id, done) do
     applied = Apply.apply(cart, offered)
@@ -239,6 +263,18 @@ defmodule MishkaCommerce.Offers do
         answer = ask(part, cart, site_id)
         asked(cart, changed(offered, id, part, answer), site_id, [id | done])
     end
+  end
+
+  # Only the offers that count, with no word of a plugin.
+  defp counting(%Offered{automatic: automatic, code: code} = offered, %{parts: parts}) do
+    ids = Enum.map(parts, & &1.discount_id)
+    counts = for %Offer{id: id} = offer <- [code | automatic], id in ids, do: offer
+    offered(offered, Enum.map(counts, &%{&1 | fixed_minor: nil}))
+  end
+
+  defp offered(%Offered{} = offered, offers) do
+    {automatic, typed} = Enum.split_with(offers, & &1.automatic)
+    %{offered | automatic: automatic, code: List.first(typed)}
   end
 
   defp ask(part, cart, site_id) do
@@ -276,7 +312,7 @@ defmodule MishkaCommerce.Offers do
   What `take/3` needs of the order that is being placed:
 
     * `customer` - whose order it is (`MishkaCommerce.Buyers.enter/3` with the email of the order)
-    * `cart` - its lines and its delivery as they are now, the ones that were priced
+    * `cart` - its lines and its delivery as the order writes them, read from the shop's own rows in this transaction
     * `sales_minor` - what the buyer pays for it in all
     * `orders_before` - given every id the buyer has in the store, how many orders of theirs count as placed, without
       this one. It is asked inside the transaction, while no other order of theirs can be placed.
@@ -294,8 +330,12 @@ defmodule MishkaCommerce.Offers do
   for its customer (see the moduledoc).
   """
   @spec take(Applied.t(), order(), String.t()) :: {:ok, [struct()]} | {:refuse, String.t()}
-  def take(%Applied{parts: []}, %{id: _id, customer: %Customer{}, cart: %Cart{}}, _site_id),
-    do: {:ok, []}
+  def take(%Applied{parts: []} = applied, %{customer: %Customer{}, cart: %Cart{} = cart}, site_id) do
+    case same_price(applied, [], cart, site_id) do
+      :ok -> {:ok, []}
+      {:refused, offer, why_not} -> refused(offer, why_not, site_id)
+    end
+  end
 
   def take(%Applied{} = applied, %{customer: %Customer{}, orders_before: count} = order, site_id)
       when is_function(count, 1) do
@@ -312,9 +352,10 @@ defmodule MishkaCommerce.Offers do
     before = order.orders_before.(Buyers.ids(customer))
     parts = Enum.sort_by(applied.parts, & &1.discount_id)
 
-    with :ok <- same_cart(applied, cart),
-         {:ok, held} <- held(parts, customer, before, site_id),
-         :ok <- still_holds(held, cart, site_id),
+    with {:ok, held} <- held(parts, customer, before, site_id),
+         offers = Enum.map(held, fn {_part, _discount, offer} -> offer end),
+         :ok <- each_counts(offers, cart),
+         :ok <- same_price(applied, offers, cart, site_id),
          :ok <- codes_left(parts, site_id) do
       {:ok,
        Enum.map(held, fn {part, discount, _offer} -> write(part, applied, order, discount) end)}
@@ -342,14 +383,36 @@ defmodule MishkaCommerce.Offers do
     |> Ash.read!(tenant: site_id, authorize?: false)
   end
 
-  defp same_cart(applied, cart) do
-    lines = Enum.sort(Enum.map(cart.lines, & &1.id))
-    now = {cart.currency, Cart.items(cart), lines}
+  defp each_counts(offers, cart) do
+    Enum.find_value(offers, :ok, fn offer ->
+      why_not = Apply.why_not(offer, cart)
+      why_not && {:refused, offer, why_not}
+    end)
+  end
 
-    case {applied.currency, applied.items_minor, Enum.sort(Map.keys(applied.lines))} do
-      ^now -> :ok
-      _another -> {:refused, nil, WhyNot.new(:cart_changed)}
+  # What the order costs by the rows that are held and its own cart, beside what the buyer saw. The plugins' amounts are
+  # used again only when they were asked about this very cart and this very discount.
+  defp same_price(applied, offers, cart, site_id) do
+    {:ok, offered} =
+      Offered.builder(%{with_free_delivery: Settings.get(@with_free_delivery, site_id)})
+
+    fixed = Map.new(applied.parts, &{&1.discount_id, &1.fixed_minor})
+    plain = Apply.apply(cart, offered(offered, offers))
+
+    now =
+      Apply.apply(cart, offered(offered, Enum.map(offers, &%{&1 | fixed_minor: fixed[&1.id]})))
+
+    case {Cart.sorted(cart), price_of(plain), price_of(now)} ==
+           {Cart.sorted(applied.cart), price_of(applied.plain), price_of(applied)} do
+      true -> :ok
+      false -> {:refused, nil, WhyNot.new(:price_changed)}
     end
+  end
+
+  # All of an answer but its words, so a discount with another name costs the same.
+  defp price_of(%Applied{parts: parts} = applied) do
+    parts = parts |> Enum.map(&Map.delete(&1, :name)) |> Enum.sort_by(& &1.discount_id)
+    applied |> Map.drop(@shown_only) |> Map.put(:parts, parts)
   end
 
   # Each discount as it is now, judged for this buyer, and held until the transaction ends.
@@ -363,12 +426,6 @@ defmodule MishkaCommerce.Offers do
         _gone -> {:halt, {:refused, part, WhyNot.new(:unknown)}}
       end
     end)
-  end
-
-  defp still_holds(held, cart, site_id) do
-    held
-    |> Enum.map(fn {_part, _discount, offer} -> offer end)
-    |> Apply.holds(cart, Settings.get(@with_free_delivery, site_id))
   end
 
   defp codes_left(parts, site_id) do

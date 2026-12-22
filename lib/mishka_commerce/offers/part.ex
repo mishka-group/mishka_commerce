@@ -16,5 +16,6 @@ defmodule MishkaCommerce.Offers.Part do
     field :amount_minor, integer(), default: 0, doc: "Off the items: the sum of `lines`."
     field :delivery_minor, integer(), default: 0, doc: "Off the delivery."
     field :lines, map(), default: %{}, doc: "Off each line, by its id."
+    field :fixed_minor, integer(), doc: "What a plugin of `before_apply` made of the amount."
   end
 end

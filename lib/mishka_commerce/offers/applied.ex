@@ -24,5 +24,11 @@ defmodule MishkaCommerce.Offers.Applied do
     field :total_minor, integer(), enforce: true
     field :parts, list(struct()), default: []
     field :why_not, struct()
+
+    field :code_id, String.t(),
+      doc: "The typed code by its id, for the cart to keep, once it is said to be one."
+
+    field :cart, struct(), doc: "The cart this is the price of."
+    field :plain, struct(), doc: "The same discounts before a plugin changed an amount."
   end
 end

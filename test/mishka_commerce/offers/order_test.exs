@@ -117,23 +117,71 @@ defmodule MishkaCommerce.Offers.OrderTest do
         |> account(:ana)
         |> signs_in(:account)
 
+      kept = price(world, "SPRING10").code_id
+      ana = [by: :account, user: person(world)]
+
       for n <- 1..200, do: assert(reason(price(world, "GUESS#{n}")) == :unknown)
 
       wrong = price(world, "GUESS201")
       right = price(world, "SPRING10")
-      assert {reason(wrong), right.why_not} == {:at_order, wrong.why_not}
-      assert right.off_minor == 0
+      assert {reason(wrong), right.why_not} == {:guarded, wrong.why_not}
+      assert {right.off_minor, right.code_id} == {0, nil}
 
-      assert price(world, "SPRING10", placing: true).off_minor == 480
-      assert price(world, "SPRING10", by: :account).off_minor == 480
+      assert price(world, nil, code_id: kept).off_minor == 480
+      assert price(world, "SPRING10", ana).off_minor == 480
       assert price(store(world, :matcha), "GUESS1").why_not.reason == :unknown
     end
 
-    test "is stopped as the order is placed too", %{world: world} do
-      world = discount(world, :spring, code: "SPRING10")
-      me = "visitor-#{System.unique_integer()}"
-      for n <- 1..10, do: price(world, "GUESS#{n}", visitor: me, placing: true)
-      assert reason(price(world, "SPRING10", visitor: me, placing: true)) == :slow_down
+    test "with somebody's email typed, or with another account, is a stranger's", %{world: world} do
+      world =
+        world
+        |> discount(:spring, code: "SPRING10")
+        |> account(:ana)
+        |> signs_in(:account)
+        |> account(:eve)
+
+      for n <- 1..200, do: price(world, "GUESS#{n}", by: :account)
+
+      assert reason(price(world, "SPRING10", by: :account)) == :guarded
+      eve = person(world)
+      assert reason(price(world, "SPRING10", by: :account, user: eve)) == :guarded
+      assert reason(price(world, "SPRING10", by: :mara, user: eve)) == :guarded
+      assert reason(price(world, "SPRING10", user: eve)) == :guarded
+      assert reason(price(world, "SPRING10", by: :account, placing: true)) == :guarded
+    end
+
+    test "with an account has ten of the account, whatever the cookie", %{world: world} do
+      world =
+        world
+        |> discount(:spring, code: "SPRING10")
+        |> account(:ana)
+        |> signs_in(:account)
+
+      ana = [by: :account, user: person(world)]
+      for _n <- 1..12, do: assert(price(world, "SPRING10", ana).off_minor == 480)
+      for n <- 1..10, do: assert(reason(price(world, "GUESS#{n}", ana)) == :unknown)
+      assert reason(price(world, "SPRING10", ana)) == :slow_down
+      assert price(world, "SPRING10").off_minor == 480
+    end
+
+    test "a kept code is judged as a typed one, and a wrong one is not kept", %{world: world} do
+      world =
+        world
+        |> discount(:first, code: "FIRST", first_order_only: true)
+        |> discount(:draft, code: "NOTYET", start: :draft)
+
+      kept = price(world, "FIRST").code_id
+      assert reason(price(world, nil, code_id: kept, by: :mara, orders_before: 1)) == :not_first
+      assert price(world, "FIRST", by: :mara, orders_before: 1).code_id == kept
+      assert price(world, "NOTYET").code_id == nil
+      assert reason(price(world, nil, code_id: Ash.UUID.generate())) == :unknown
+      assert reason(price(store(world, :matcha), nil, code_id: kept)) == :unknown
+
+      MishkaCommerce.pause_discount!(thing(world, :first), as(world))
+      paused = price(world, nil, code_id: kept)
+
+      assert {paused.why_not.sentence, paused.code_id} ==
+               {Offers.WhyNot.new(:unknown).sentence, nil}
     end
 
     test "nobody forgets who types, or how many orders a customer has", %{world: world} do
@@ -258,11 +306,8 @@ defmodule MishkaCommerce.Offers.OrderTest do
       change.(%{cart_from_minor: 0, product_ids: [product]})
       assert {:refuse, fits} = order(priced, mara, cart(world))
       assert fits == Offers.WhyNot.new(:nothing_fits).sentence
+      priced = price(world, "SPRING10", by: :mara, cart: with_product)
       assert {:ok, _order} = order(priced, mara, cart(world, with_product))
-
-      changed = {:refuse, Offers.WhyNot.new(:cart_changed).sentence}
-      assert order(priced, mara, cart(world, minor: 9_600)) == changed
-      assert order(priced, mara, cart(world, currency: "EUR")) == changed
     end
 
     test "an automatic one that ended is named, and what goes together is asked again", %{

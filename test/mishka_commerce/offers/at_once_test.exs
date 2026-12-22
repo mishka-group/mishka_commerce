@@ -98,6 +98,33 @@ defmodule MishkaCommerce.Offers.AtOnceTest do
     end)
   end
 
+  test "an account that guesses from a new cookie each time, at once, has ten in all" do
+    AtOnce.committed(fn ->
+      world = [code: "HIDDEN"] |> ready() |> account(:ana) |> signs_in(:account)
+      ana = [by: :account, user: person(world)]
+      for n <- 1..7, do: price(world, "BEFORE#{n}", ana)
+
+      answers = AtOnce.run(@buyers, fn n -> price(world, "GUESS#{n}", ana).why_not.reason end)
+      assert Enum.frequencies(answers) == %{unknown: 3, slow_down: 5}
+    end)
+  end
+
+  test "a cart that is changed while eight tabs order it: no order has the old price" do
+    AtOnce.committed(fn ->
+      world = ready(code: "TWOTABS")
+      applied = price(world, "TWOTABS")
+      more = cart(world, lines: [%{id: "line", unit_minor: 2_400, quantity: 2}])
+
+      answers =
+        AtOnce.run(@buyers, fn n ->
+          order(applied, buyer(world, n), if(rem(n, 2) == 0, do: more, else: cart(world)))
+        end)
+
+      assert done(answers) == 4
+      assert {counted(world), kept(world)} == {4, 4}
+    end)
+  end
+
   test "orders with the same two discounts never wait for each other in a ring" do
     AtOnce.committed(fn ->
       world =

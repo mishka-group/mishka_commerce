@@ -33,6 +33,13 @@ defmodule MishkaCommerce.Offers.Cart do
       doc: "Whether the store's own rate is free for this cart already."
   end
 
+  @doc "The cart with its lines, and the collections of each, in one order, so two readings of the same cart are equal."
+  @spec sorted(t()) :: t()
+  def sorted(%__MODULE__{lines: lines} = cart) do
+    lines = Enum.map(lines, &%{&1 | collection_ids: Enum.sort(&1.collection_ids)})
+    %{cart | lines: Enum.sort_by(lines, & &1.id)}
+  end
+
   @doc "What the items cost together."
   @spec items(t()) :: non_neg_integer()
   def items(%__MODULE__{lines: lines}), do: Enum.sum_by(lines, &(&1.unit_minor * &1.quantity))

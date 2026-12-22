@@ -81,14 +81,14 @@ defmodule MishkaCommerce.Offers.WhyNot do
   defp words(:slow_down, _offer, _short),
     do: gettext("Too many tries. Wait a few minutes, then try again.")
 
-  defp words(:at_order, _offer, _short),
+  defp words(:guarded, _offer, _short),
     do:
       gettext(
-        "We check this code when you place the order. You see the new total then, before you pay."
+        "Too many wrong codes were typed in this store just now. Sign in to use yours, or try again in a few minutes."
       )
 
-  defp words(:cart_changed, _offer, _short),
-    do: gettext("The cart changed meanwhile. Look at the new total.")
+  defp words(:price_changed, _offer, _short),
+    do: gettext("The price changed meanwhile. Look at the new total.")
 
   defp words(:no_longer, %{name: name}, _short),
     do:

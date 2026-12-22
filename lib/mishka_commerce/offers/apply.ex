@@ -59,34 +59,6 @@ defmodule MishkaCommerce.Offers.Apply do
   @spec why_not(Offer.t(), Cart.t()) :: WhyNot.t() | nil
   def why_not(%Offer{} = offer, %Cart{} = cart), do: why_not(offer, cart, Cart.items(cart))
 
-  @doc """
-  Whether what a buyer agreed to still holds: every offer counts for the cart, they still go together, and the store's
-  switch allows it. Else which offer does not, and why.
-  """
-  @spec holds([Offer.t()], Cart.t(), boolean()) :: :ok | {:refused, Offer.t(), WhyNot.t()}
-  def holds(offers, %Cart{} = cart, with_free_delivery) do
-    refused = Enum.find_value(offers, &refused(&1, why_not(&1, cart)))
-    typed = Enum.find(offers, &(not &1.automatic))
-    free? = cart.delivery_free or Enum.any?(offers, &(&1.automatic and &1.kind == @delivery))
-
-    cond do
-      refused ->
-        refused
-
-      typed && free? && not with_free_delivery ->
-        refused(typed, WhyNot.new(:free_delivery, typed))
-
-      together?(offers) ->
-        :ok
-
-      true ->
-        refused(List.last(offers), WhyNot.new(:saves_less, List.last(offers)))
-    end
-  end
-
-  defp refused(_offer, nil), do: nil
-  defp refused(offer, why_not), do: {:refused, offer, why_not}
-
   defp why_not(%Offer{state: state} = offer, _cart, _items) when state != :on,
     do: WhyNot.new(state, offer)
 
@@ -202,6 +174,7 @@ defmodule MishkaCommerce.Offers.Apply do
         name: offer.name,
         kind: offer.kind,
         automatic: offer.automatic,
+        fixed_minor: offer.fixed_minor,
         amount_minor: lines |> Map.values() |> Enum.sum(),
         delivery_minor: if(offer.kind == @delivery, do: delivery || 0, else: 0)
       })

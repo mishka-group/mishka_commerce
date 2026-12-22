@@ -35,19 +35,36 @@ defmodule MishkaCommerce.Offers.Facts do
     found |> Enum.map(&offer(&1, nil, customer, orders_before, used)) |> Enum.reject(&is_nil/1)
   end
 
+  @typedoc "Whose price it is: the store, the customer when they are known, and how many orders they have placed."
+  @type buyer :: {String.t(), Customer.t() | nil, non_neg_integer()}
+
   @doc "The offer of a typed code, or `:unknown`."
-  @spec of_code(String.t(), String.t(), Customer.t() | nil, non_neg_integer()) ::
-          Offer.t() | :unknown
-  def of_code(text, site_id, customer, orders_before) do
+  @spec of_code(String.t(), buyer()) :: Offer.t() | :unknown
+  def of_code(text, {site_id, _customer, _before} = buyer) do
     with code when is_binary(code) <- Codes.read(text),
-         true <- String.length(code) <= 40,
-         %{discount: %{removed_at: nil} = discount} = row <- Codes.find(code, site_id) do
-      used = used(if(discount.once_per_customer, do: [discount], else: []), customer)
-      offer(discount, row, customer, orders_before, used) || :unknown
+         true <- String.length(code) <= 40 do
+      code |> Codes.find(site_id) |> of_row(buyer)
     else
       _none -> :unknown
     end
   end
+
+  @doc "The offer of a code by its id, as a cart keeps it, or `:unknown`."
+  @spec of_kept(String.t(), buyer()) :: Offer.t() | :unknown
+  def of_kept(code_id, {site_id, _customer, _before} = buyer) do
+    DiscountCode
+    |> Ash.Query.filter(id == ^code_id and is_nil(retired_at))
+    |> Ash.Query.load(discount: [:state, :segment])
+    |> Ash.read_one!(tenant: site_id, authorize?: false)
+    |> of_row(buyer)
+  end
+
+  defp of_row(%{discount: %{removed_at: nil} = discount} = row, {_site, customer, before}) do
+    used = used(if(discount.once_per_customer, do: [discount], else: []), customer)
+    offer(discount, row, customer, before, used) || :unknown
+  end
+
+  defp of_row(_none, _buyer), do: :unknown
 
   @doc """
   The offer of a discount as it is now, judged for the buyer of an order that is being placed, with the code it used.
