@@ -11,6 +11,8 @@ defmodule MishkaCommerce.Helpers.FormStore do
     * a master on All stores names one, or saves for the install (`nil`) where a form allows it.
   """
 
+  alias Ash.Changeset
+
   @doc """
   The store `actor` saves for under `tenant`, or `:error` when they may not act there.
 
@@ -45,6 +47,17 @@ defmodule MishkaCommerce.Helpers.FormStore do
   def store(%{defaults: %{site_id: site_id}}) when is_binary(site_id), do: site_id
   def store(%{current_user: %{site_id: site_id}}), do: site_id
   def store(_state), do: nil
+
+  @doc "The value a field of the form has now, as its action read it."
+  @spec value(map(), atom()) :: term()
+  def value(%{form: %{source: %AshPhoenix.Form{source: %Changeset{} = changeset}}}, field) do
+    case Changeset.fetch_argument(changeset, field) do
+      {:ok, value} -> value
+      :error -> Changeset.get_attribute(changeset, field)
+    end
+  end
+
+  def value(_state, _field), do: nil
 
   defp store_currency(nil), do: nil
 
