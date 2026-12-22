@@ -33,7 +33,9 @@
           "apps/*/lib/",
           "apps/*/src/",
           "apps/*/test/",
-          "apps/*/web/"
+          "apps/*/web/",
+          "mix.exs",
+          ".formatter.exs"
         ],
         excluded: [~r"/_build/", ~r"/deps/", ~r"/node_modules/"]
       },
@@ -45,7 +47,7 @@
       # If you create your own checks, you must specify the source files for
       # them here, so they can be loaded by Credo before running the analysis.
       #
-      requires: [],
+      requires: ["test/credo/*.ex"],
       #
       # If you want to enforce a style guide and need a more traditional linting
       # experience, you can change `strict` to `true` below:
@@ -173,7 +175,17 @@
             {Credo.Check.Warning.UnusedRegexOperation, []},
             {Credo.Check.Warning.UnusedStringOperation, []},
             {Credo.Check.Warning.UnusedTupleOperation, []},
-            {Credo.Check.Warning.WrongTestFilename, []}
+            {Credo.Check.Warning.WrongTestFilename, []},
+
+            #
+            ## The code design skill
+            #
+            {MishkaCommerce.Credo.BooleanCase, []},
+            {MishkaCommerce.Credo.CommentInList,
+             [files: %{excluded: [~r"/\.(credo|dialyzer_ignore)\.exs$"]}]},
+            {MishkaCommerce.Credo.PipeInTuple, []},
+            {MishkaCommerce.Credo.RenderAsync,
+             [files: %{included: ["test/"], excluded: ["test/support/conn_case.ex"]}]}
           ] ++
             Enum.map(ExSlop.recommended_checks(), fn
               # Lists in tests hold a few items, so comparing `length/1` costs nothing there.

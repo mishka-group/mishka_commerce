@@ -7,7 +7,7 @@ defmodule MishkaCommerce.Test.Orders do
   Whoever writes orders, for the tests about money: an order is an id and what it costs, kept by an agent once its
   transaction is over, as the lane of the orders keeps a row.
 
-      orders = Orders.open(world, fn snapshot -> usd(snapshot["costs"]) end)
+      orders = Orders.open(world, &Snapshot.total/1)
 
   The price is worked out from what the buyer had in the cart, never from the attempt that is settled.
   `next/2` says how the next order goes: `:crash` (after the settling, before the commit), `:another` (it forgets the
@@ -18,6 +18,7 @@ defmodule MishkaCommerce.Test.Orders do
 
   import MishkaCommerce.Test.World, only: [site_id: 1]
 
+  alias MishkaCommerce.Carts.Snapshot
   alias MishkaCommerce.Pay
   alias MishkaCommerce.Pay.{Checkout, Placing}
   alias MishkaCommerce.Test.Desk
@@ -64,7 +65,7 @@ defmodule MishkaCommerce.Test.Orders do
   defp order(_how, nil, checkout, price), do: new(checkout, price)
   defp order(_how, had, _checkout, _price), do: had
 
-  defp new(checkout, price), do: %{id: Ecto.UUID.generate(), total: price.(checkout.snapshot)}
+  defp new(checkout, price), do: %{id: Ecto.UUID.generate(), total: price.(Snapshot.of(checkout))}
 
   defp settled(agent, %{cart_id: cart} = checkout, payment, order, how) do
     asked = Map.merge(order, %{cart_id: cart, cart_version: checkout.cart_version})

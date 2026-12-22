@@ -12,136 +12,30 @@ defmodule MishkaCommerceWeb.Parts.Stock.Drawer do
   use Phoenix.Component
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  require Ash.Query
-
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Localized
   alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerce.Money
-  alias MishkaCommerce.Stock.Helpers.Acting
-  alias MishkaCommerce.Stock.{Location, Shelf, StockLevel, StockMove}
+  alias MishkaCommerce.Stock.Sheet
   alias MishkaCommerceWeb.{Components, Design}
   alias MishkaCommerceWeb.Parts.Stock.{Log, Words}
   alias MishkaCommerceWeb.Shared.{Pages, StoreName}
   alias MishkaCommerceWeb.Templates.Gate
 
   @catalogue ["admin:dashboard:commerce:catalogue"]
-  @latest 6
-  @most_of 8
-  @numbers [
-    :name,
-    :to_sell,
-    :state,
-    :held,
-    :on_shelf,
-    :pre_ordered,
-    :coming,
-    :waiting,
-    :lasts,
-    :is_set,
-    :live,
-    :sold_lately,
-    :sold_out_way
-  ]
 
-  @doc "The variant `id` as `user` reads it, or nothing when there is none for them."
+  @doc "The variant `id` as `user` reads it (`MishkaCommerce.Stock.Sheet`), or nothing when there is none for them."
   @spec variant(String.t(), map()) :: map() | nil
   def variant(id, user) do
-    with {:ok, _id} <- Ecto.UUID.cast(id),
-         %Shelf{} = shelf <- shelf(id, user) do
-      opts = Acting.opts(user, shelf.site_id)
-
-      %{
-        shelf: Gate.open(shelf),
-        store: StoreName.of(shelf.site_id),
-        currency: MishkaCommerce.public_store_profile!(tenant: shelf.site_id).currency,
-        places: if(shelf.is_set, do: [], else: places(id, opts)),
-        parts: if(shelf.is_set, do: parts(id, opts), else: []),
-        moves: moves(id, opts)
-      }
-    else
-      _none -> nil
-    end
-  end
-
-  defp shelf(id, %{site_id: site_id} = user) do
-    Shelf
-    |> Ash.Query.for_read(if(site_id, do: :list, else: :master_list), %{},
-      actor: user,
-      tenant: site_id
-    )
-    |> Ash.Query.filter(id == ^id)
-    |> Ash.Query.load(@numbers)
-    |> Ash.read_one!()
-  end
-
-  defp places(id, opts) do
-    held = StockLevel |> Ash.Query.filter(variant_id == ^id) |> Ash.read!(opts)
-    units = Map.new(held, &{&1.location_id, &1.on_shelf})
-    for place <- MishkaCommerce.list_places!(opts), do: {place.name, units[place.id] || 0}
-  end
-
-  defp parts(id, opts) do
-    %{parts: parts} = Shelf |> Ash.get!(id, opts) |> Ash.load!([:parts], authorize?: false)
-    ids = Enum.map(parts, & &1.part_variant_id)
-
-    shelves =
-      Shelf
-      |> Ash.Query.filter(id in ^ids)
-      |> Ash.Query.load([:name, :to_sell])
-      |> Ash.read!(opts)
-      |> Map.new(&{&1.id, &1})
-
-    for %{part_variant_id: part, quantity: quantity} <- parts, shelf = shelves[part] do
-      {quantity, shelf, (shelf.to_sell || 0) >= quantity}
-    end
-  end
-
-  defp moves(id, opts) do
-    StockMove
-    |> Ash.Query.for_read(:log, %{variant_id: id}, opts)
-    |> Ash.Query.load([:to_place, :by])
-    |> Ash.Query.limit(@latest)
-    |> Ash.read!()
+    with %{shelf: %{site_id: site_id} = shelf} = variant <- Sheet.variant(id, user),
+         do: Map.merge(variant, %{shelf: Gate.open(shelf), store: StoreName.of(site_id)})
   end
 
   @doc "The place `id` as `user` reads it, or nothing when there is none for them."
   @spec place(String.t(), map()) :: map() | nil
-  def place(id, %{site_id: site_id} = user) do
-    with {:ok, _id} <- Ecto.UUID.cast(id),
-         %Location{} = place <- one_place(id, actor: user, tenant: site_id) do
-      opts = Acting.opts(user, place.site_id)
-      places = MishkaCommerce.list_places!(opts)
-
-      %{
-        place: place,
-        store: StoreName.of(place.site_id),
-        alone?: match?([_one], places),
-        share: share(place.units, Enum.sum_by(places, & &1.units)),
-        most: most(id, opts)
-      }
-    else
-      _none -> nil
-    end
-  end
-
-  defp one_place(id, opts) do
-    Location
-    |> Ash.Query.for_read(if(opts[:tenant], do: :places, else: :master_places), %{}, opts)
-    |> Ash.Query.filter(id == ^id)
-    |> Ash.read_one!()
-  end
-
-  defp share(_units, 0), do: 0.0
-  defp share(units, all), do: units / all
-
-  defp most(id, opts) do
-    StockLevel
-    |> Ash.Query.filter(location_id == ^id and on_shelf > 0)
-    |> Ash.Query.sort(on_shelf: :desc)
-    |> Ash.Query.limit(@most_of)
-    |> Ash.Query.load(shelf: [:name])
-    |> Ash.read!(opts)
+  def place(id, user) do
+    with %{place: %{site_id: site_id}} = place <- Sheet.place(id, user),
+         do: Map.put(place, :store, StoreName.of(site_id))
   end
 
   ## The head
@@ -226,7 +120,17 @@ defmodule MishkaCommerceWeb.Parts.Stock.Drawer do
           {Localized.number(max(-@shelf.sold_lately, 0))}
         </:fact>
         <:fact label={gettext("Lasts about")}>{@lasts}</:fact>
-        <:fact label={gettext("When sold out")}>{sold_out(@shelf.sold_out_way)}</:fact>
+        <:fact label={gettext("When sold out")}>
+          {sold_out(@shelf.sold_out_way)}
+          <.link
+            :if={path = product_path(@variant, @user)}
+            navigate={"#{path}/edit?at=sold_out"}
+            class="font-bold text-[#4f4bcc] no-underline hover:underline"
+            data-testid="commerce-stock-sold-out-change"
+          >
+            {gettext("Change")}
+          </.link>
+        </:fact>
         <:fact :if={@shelf.waiting > 0} label={gettext("Buyers who wait")}>
           {Localized.number(@shelf.waiting)}
         </:fact>

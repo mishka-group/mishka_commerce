@@ -46,10 +46,9 @@ defmodule MishkaCommerce.Test.Kinds.Voucher do
 
   @impl true
   def can_sell(%{product_data: data}, quantity) do
-    case quantity <= Map.get(data, "most_at_once", 10) do
-      true -> :ok
-      false -> {:refuse, gettext("That is more vouchers than one order can have.")}
-    end
+    if quantity <= Map.get(data, "most_at_once", 10),
+      do: :ok,
+      else: {:refuse, gettext("That is more vouchers than one order can have.")}
   end
 
   @impl true

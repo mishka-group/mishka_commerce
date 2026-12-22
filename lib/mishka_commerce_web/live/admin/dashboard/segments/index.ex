@@ -12,6 +12,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Segments.Index do
 
   The fields of `commerce:segments:fields` are in the form and in "What a segment can look at". What orders say of a
   buyer (money, groups, the last order) joins with the orders.
+
+  Any buyer or discount may move any count, so the page reads its numbers again, at most once for a burst. While no segment
+  is saved it offers two groups most stores have, each with how many are in it now.
   """
 
   use MishkaCmsCore.ExtensionLiveView
@@ -98,7 +101,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Segments.Index do
   defp counted(%{assigns: %{current_user: user}} = socket),
     do: assign(socket, numbers: Segments.numbers(user), ideas: ideas(user))
 
-  # Any buyer or discount may move any count, so the page reads its numbers again, at most once for a burst.
   defp all_again(%{assigns: %{picked: picked}} = socket) do
     send_update(Live, id: @list, gervaz_refresh: true)
     if picked, do: send_update(Live, id: members_id(picked), gervaz_refresh: true)
@@ -341,7 +343,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Segments.Index do
   defp said_no(0), do: gettext("everyone said yes")
   defp said_no(count), do: gettext("{$count} did not", count: Localized.number(count))
 
-  # Two groups most stores have, while no segment of theirs is saved. Each says how many are in it now.
   defp ideas(%{site_id: nil}), do: []
 
   defp ideas(%{site_id: site_id} = user) do

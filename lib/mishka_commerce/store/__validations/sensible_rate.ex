@@ -57,19 +57,17 @@ defmodule MishkaCommerce.Store.Validations.SensibleRate do
   defp near(_rate, nil), do: :ok
 
   defp near(rate, %{rate: given}) do
-    case Rates.far?(rate, given) do
-      false ->
-        :ok
-
-      true ->
-        refused(
-          :rate,
-          dgettext_noop(
-            "errors",
-            "This is more than three times off the last rate of the provider, {$rate}. Check the number."
-          ),
-          rate: Decimal.to_string(Decimal.normalize(given), :normal)
-        )
+    if Rates.far?(rate, given) do
+      refused(
+        :rate,
+        dgettext_noop(
+          "errors",
+          "This is more than three times off the last rate of the provider, {$rate}. Check the number."
+        ),
+        rate: Decimal.to_string(Decimal.normalize(given), :normal)
+      )
+    else
+      :ok
     end
   end
 

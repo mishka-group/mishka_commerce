@@ -238,7 +238,7 @@ defmodule MishkaCommerce.Pay.OwedTest do
       world = shop()
       %{payment: payment, order: order} = ordered(world)
       at = DateTime.utc_now() |> DateTime.add(-1, :second) |> DateTime.to_iso8601()
-      sent = %{"a" => %{"minor" => 100, "state" => "sent", "id" => "re_1", "at" => at}}
+      sent = %{refunds: [%{reference: "a", minor: 100, state: "sent", id: "re_1", at: at}]}
 
       Pay.Settling.write(payment, :system_going_back, %{
         going_back: sent,

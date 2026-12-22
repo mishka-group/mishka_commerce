@@ -9,9 +9,10 @@ defmodule MishkaCommerce.Test.Shop do
   """
 
   import Ecto.Query, only: [from: 2]
-  import MishkaCommerce.Test.Pay, only: [payments: 1]
+  import MishkaCommerce.Test.Pay, only: [bought: 1, payments: 1]
   import MishkaCommerce.Test.World
 
+  alias MishkaCommerce.Carts.Snapshot
   alias MishkaCommerce.{Money, Pay}
   alias MishkaCommerce.Pay.{Checkout, Payment}
   alias MishkaCommerce.Test.{Orders, Provider}
@@ -27,7 +28,7 @@ defmodule MishkaCommerce.Test.Shop do
   end
 
   @doc "The orders of the store: each costs what its cart did."
-  def orders(world), do: Orders.open(world, &usd(&1["costs"]))
+  def orders(world), do: Orders.open(world, &Snapshot.total/1)
 
   def press(world, more \\ %{}) do
     costs = Map.get(more, :costs, 5000)
@@ -36,7 +37,7 @@ defmodule MishkaCommerce.Test.Shop do
       way: "stripe:card",
       cart_id: Ecto.UUID.generate(),
       cart_version: "v1",
-      snapshot: %{"costs" => costs},
+      snapshot: bought(costs),
       attempt: 1,
       total: usd(costs),
       tax: nil,

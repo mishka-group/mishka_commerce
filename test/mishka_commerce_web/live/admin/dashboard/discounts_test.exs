@@ -31,7 +31,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
     MishkaCommerce.create_discount!(Map.merge(known, facts), by(store))
   end
 
-  # An order of one thing of 48.00 with the code, by a buyer of its own.
   defp sold(store, code) do
     site_id = store.site.id
 
@@ -51,7 +50,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
 
   defp open(conn, path \\ @path) do
     {:ok, view, _html} = live(conn, path)
-    render_async(view, 2_000)
+    at_rest(view)
     view
   end
 
@@ -66,7 +65,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
   end
 
   defp fill(view, window, values, how \\ :submit) do
-    render_async(view, 2_000)
+    at_rest(view)
     form = element(view, "##{window} form")
 
     case how do
@@ -174,7 +173,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
       assert ["¥5,020", "no rate to USD", "¥480", "×10.5 back"] = amounts_of(all, "FUYU")
     end
 
-    # What stands under "Sales with it" and "Given away" of the discount with this code.
     defp amounts_of(view, code) do
       view
       |> render()
@@ -324,7 +322,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
     test "offers every buyer first, before the segments", %{seller: seller} do
       view = open(seller)
       press(view, "commerce-discounts-new")
-      render_async(view, 2_000)
+      at_rest(view)
 
       assert view
              |> element("#commerce-discount-new [name='form[segment_id]'] option:first-child")
@@ -572,6 +570,15 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
 
       for place <- [Events.discount_actions(), Events.discount_side()],
           do: assert(html =~ "Part of test.#{String.replace(place, ":", "_")} for #{spring.id}")
+    end
+
+    test "runs what a plugin's button in the head handles", %{seller: seller, store: store} do
+      spring = discount(store, "Spring")
+      Test.plug_in(store, MishkaCommerce.Test.Hooks.DiscountAction)
+      view = open(seller, "#{@path}/#{spring.id}")
+
+      view |> element("[data-testid='commerce-part-test.discount_action']") |> render_click()
+      assert render(view) =~ "Printed #{spring.id}"
     end
   end
 end

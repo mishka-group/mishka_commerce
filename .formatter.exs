@@ -2,7 +2,8 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-# Used by "mix format"
+# Used by "mix format". `migrate` rewrites deprecated syntax (`unless`, charlists, bitstring
+# modifiers, pipe call parens), so `mix format --check-formatted` fails on it.
 [
   import_deps: [
     :ash_oban,
@@ -18,8 +19,6 @@
   ],
   subdirectories: ["priv/*/migrations"],
   plugins: [Spark.Formatter, Phoenix.LiveView.HTMLFormatter],
-  # Rewrites deprecated syntax (`unless`, charlists, bitstring modifiers, pipe call parens), so
-  # `mix format --check-formatted` fails on it.
   migrate: true,
   inputs: ["{mix,.formatter}.exs", "{config,dev,lib,test}/**/*.{heex,ex,exs}"]
 ]

@@ -9,6 +9,8 @@ defmodule MishkaCommerce.Offers.Examples do
 
   They are made of the prices of the live products until the store has orders to take three real carts from. The price of
   the delivery is an example, the same in every store.
+
+  A store with one product has it once, on one line, however many a cart would pick.
   """
 
   require Ash.Query
@@ -64,7 +66,6 @@ defmodule MishkaCommerce.Offers.Examples do
     end
   end
 
-  # The same thing on two lines of a store with one product is one line.
   defp cart(key, picked, currency) do
     lines =
       picked

@@ -74,6 +74,8 @@ defmodule MishkaCommerce.Buyers.Customer do
 
   alias MishkaCommerce.Buyers.Changes.{FirstFacts, Happened, StillHere, Tagged}
   alias MishkaCommerce.Buyers.Validations.EmailIsTheirs
+  alias MishkaCommerce.Events
+  alias MishkaCommerce.Resources.Changes.Ask
 
   @names ["admin:dashboard:commerce:customer", "admin:api:commerce:customer"]
   @contact [:name, :local_name, :email, :phone, :language]
@@ -139,6 +141,12 @@ defmodule MishkaCommerce.Buyers.Customer do
       multitenancy :bypass
       pagination offset?: true, keyset?: true, required?: false, countable: true
       validate {TenantContext, require_master: true}
+    end
+
+    read :untaxed do
+      description "The store's customers whose orders have no tax."
+      filter expr(pays_no_tax and is_nil(merged_into_id))
+      pagination offset?: true, keyset?: true, required?: false, countable: true
     end
 
     read :merged_with do
@@ -306,6 +314,7 @@ defmodule MishkaCommerce.Buyers.Customer do
       argument :name_of, :atom, default: :kept, constraints: [one_of: [:kept, :other]]
       validate {TenantContext, require_master: false}
       change optimistic_lock(:version)
+      change {Ask, question: Events.customer_before_merge(), payload: &Merge.asked/2, on: :id}
       change Merge
 
       emit Signals, :customer_merged,
@@ -526,6 +535,10 @@ defmodule MishkaCommerce.Buyers.Customer do
   end
 
   calculations do
+    calculate :pays_no_tax, :boolean, expr(no_tax) do
+      description "What the Tax page counts by."
+    end
+
     calculate :found_by, :boolean do
       description "Whether `text` is in the name, the email, a tag or the city of an address."
       argument :text, :string, allow_nil?: false, constraints: [max_length: 200]

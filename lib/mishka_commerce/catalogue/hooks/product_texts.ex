@@ -63,7 +63,7 @@ defmodule MishkaCommerce.Catalogue.Hooks.ProductTexts do
   defp gap(%{id: id, texts: texts}, language, main) do
     words = Map.new(texts, &{&1.language, &1})
     {what, state} = lacks(words[language], words[main])
-    path = "/admin/dashboard/commerce/products/" <> id
+    path = "/admin/dashboard/commerce/products/#{id}/edit?language=#{language}"
     %{id: id, name: words[main].name, what: what, state: state, path: path}
   end
 

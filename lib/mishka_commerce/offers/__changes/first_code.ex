@@ -15,10 +15,9 @@ defmodule MishkaCommerce.Offers.Changes.FirstCode do
 
   @impl true
   def change(changeset, _opts, _context) do
-    case Changeset.get_attribute(changeset, :automatic) do
-      true -> changeset
-      _by_code -> coded(changeset, changeset |> Changeset.get_argument(:code) |> Codes.read())
-    end
+    if Changeset.get_attribute(changeset, :automatic),
+      do: changeset,
+      else: coded(changeset, changeset |> Changeset.get_argument(:code) |> Codes.read())
   end
 
   defp coded(changeset, nil), do: coded(changeset, Codes.word())

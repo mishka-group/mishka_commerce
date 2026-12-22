@@ -14,18 +14,21 @@ defmodule MishkaCommerce.Topics do
   with ids only, so no personal data and no secret is ever broadcast: a page reads the row again with
   its own actor.
 
-  | Area | Moments, for example |
+  The moment is `:created`, `:changed` or `:deleted`, and `:switched` for a plugin a store turned on or off. A page needs no
+  more, as it reads the row again; what happened in the shop's own words is a notice (`MishkaCommerce.Events.notices/0`).
+
+  | Area | Rows |
   |---|---|
-  | `orders` | placed, paid, moved a step, changed, refunded |
-  | `products` | published, hidden, changed; a collection changed |
-  | `stock` | moved, received, ran low, sold out |
-  | `carts` | started, left, reminded, won back |
-  | `returns` | asked for, decided, received, refunded |
-  | `payments` | succeeded, failed; a payout moved |
-  | `plugins` | switched, updated, failed |
-  | `customers` | made, changed, merged, erased |
-  | `store` | made ready, paused, opened, closed; a limit is near |
-  | `deliveries` | a webhook delivery sent, failed, sent again |
+  | `orders` | the orders |
+  | `products` | the products, their variants and collections |
+  | `stock` | the levels, the batches and the places |
+  | `carts` | the carts |
+  | `returns` | the returns |
+  | `payments` | the payments, the providers, the tax and the payouts |
+  | `plugins` | the switches of the plugins, by their key |
+  | `customers` | the customers and what they have |
+  | `store` | the store's profile, its settings and currencies |
+  | `deliveries` | what a webhook sent |
 
   ## From a resource
 

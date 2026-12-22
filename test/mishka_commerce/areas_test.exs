@@ -43,7 +43,7 @@ defmodule MishkaCommerce.AreasTest do
     linked = Enum.uniq_by(links, & &1.path)
     modules = Enum.map(linked ++ opened_from_one, & &1.module)
 
-    assert Enum.sort(modules) == pages |> Enum.map(&elem(&1, 1)) |> Enum.sort()
+    assert Enum.sort(modules) == pages |> Enum.map(&elem(&1, 1)) |> Enum.uniq() |> Enum.sort()
     for %{path: path, module: module} <- linked, do: assert({path, module} in pages)
 
     for %{mark: mark} <- opened_from_one,
@@ -90,10 +90,9 @@ defmodule MishkaCommerce.AreasTest do
   end
 
   defp built({key, children}, links) do
-    case key in links do
-      true -> [{key, Enum.filter(children, &(&1 in links))}]
-      false -> for child <- children, child in links, child in @before_its_parent, do: {child, []}
-    end
+    if key in links,
+      do: [{key, Enum.filter(children, &(&1 in links))}],
+      else: for(child <- children, child in links, child in @before_its_parent, do: {child, []})
   end
 
   defp reader(permissions),

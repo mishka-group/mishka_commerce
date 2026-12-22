@@ -69,10 +69,9 @@ defmodule MishkaCommerceWeb.Parts.Store.Rules do
 
   @impl true
   def handle_event("group", %{"option" => group}, socket) do
-    case group in socket.assigns.groups do
-      true -> {:noreply, assign(socket, :group, group)}
-      false -> {:noreply, socket}
-    end
+    if group in socket.assigns.groups,
+      do: {:noreply, assign(socket, :group, group)},
+      else: {:noreply, socket}
   end
 
   # Only a rule this card draws is written, whatever key is sent.

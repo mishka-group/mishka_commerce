@@ -302,10 +302,9 @@ defmodule MishkaCommerce.Catalogue.Content do
   end
 
   defp put({row, attrs}, _resource, _product_id, opts) do
-    case Enum.any?(attrs, fn {key, value} -> Map.fetch!(row, key) != value end) do
-      true -> row |> Ash.Changeset.for_update(:update, attrs, opts) |> Ash.update()
-      false -> :ok
-    end
+    if Enum.any?(attrs, fn {key, value} -> Map.fetch!(row, key) != value end),
+      do: row |> Ash.Changeset.for_update(:update, attrs, opts) |> Ash.update(),
+      else: :ok
   end
 
   defp made(changeset, nil), do: changeset

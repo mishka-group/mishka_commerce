@@ -20,6 +20,7 @@ defmodule MishkaCommerce.MixProject do
       consolidate_protocols: Mix.env() != :dev,
       aliases: aliases(),
       elixirc_paths: elixirc_paths(Mix.env()),
+      test_ignore_filters: [&String.starts_with?(&1, ["test/support/", "test/credo/"])],
       description: description(),
       usage_rules: usage_rules(),
       package: package(),
@@ -31,12 +32,7 @@ defmodule MishkaCommerce.MixProject do
         extras: ["README.md", "CHANGELOG.md", LICENSE: [title: "License"]],
         source_url: @source_url
       ],
-      # `test/support` is compiled in the test env, where `mix ci` runs dialyzer. It calls `Mix`
-      # and, from `mix mishka_commerce.credence`, Credence; neither is in the default PLT.
-      dialyzer: [
-        plt_add_apps: [:mix, :ex_unit, :credence],
-        ignore_warnings: ".dialyzer_ignore.exs"
-      ]
+      dialyzer: dialyzer()
     ]
   end
 
@@ -151,19 +147,25 @@ defmodule MishkaCommerce.MixProject do
       Enum.all?([:mishka_cms_core, name], &File.dir?(Path.expand("../#{&1}/.git", __DIR__))) and
         not Enum.any?(System.argv(), &String.starts_with?(&1, "hex."))
 
-    case sibling? do
-      true -> {name, path: "../#{name}", override: true}
-      false -> {name, requirement}
-    end
+    if sibling?, do: {name, path: "../#{name}", override: true}, else: {name, requirement}
   end
 
+  # `test/support` is compiled in the test env, where `mix ci` runs dialyzer. It calls `Mix` and, from
+  # `mix mishka_commerce.credence`, Credence; neither is in the default PLT.
+  defp dialyzer do
+    [
+      plt_add_apps: [:mix, :ex_unit, :credence],
+      ignore_warnings: ".dialyzer_ignore.exs"
+    ]
+  end
+
+  # `test`: the suite's database is made from the resources it reaches, the core's included (`mix ash.codegen`
+  # writes the gitignored migrations; `ash.setup` runs them). `ci`: the audit comes first, since after `compile`
+  # Mix has pruned the code path and the Hex archive's task is gone.
   defp aliases do
     [
-      # The suite's database is made from the resources it reaches, the core's included
-      # (`mix ash.codegen` writes the gitignored migrations; `ash.setup` runs them).
       test: ["ash.setup --quiet", "test"],
       ci: [
-        # First: after `compile` Mix has pruned the code path and the Hex archive's task is gone.
         "hex.audit",
         "compile --warnings-as-errors",
         "format --check-formatted",

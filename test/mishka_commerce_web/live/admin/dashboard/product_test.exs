@@ -34,24 +34,20 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductTest do
   end
 
   defp ready(view) do
-    settled(view)
-    render_async(view, 5_000)
-    settled(view)
-  end
-
-  defp settled(view) do
-    Enum.each(1..4, fn _hop -> render(view) end)
+    at_rest(view)
     view
   end
 
   defp press(view, testid) do
     view |> element("[data-testid=#{testid}]") |> render_click()
-    settled(view)
+    at_rest(view)
+    view
   end
 
   defp answer(view) do
     view |> element("[data-role=gervaz-question] form") |> render_submit()
-    settled(view)
+    at_rest(view)
+    view
   end
 
   defp now(world, name),
@@ -70,7 +66,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductTest do
     assert words(view, "commerce-product-sums") =~ "1 variant, 7 to sell"
     assert words(view, "commerce-product-happened") =~ "Product made"
     assert words(view, "commerce-product-happened") =~ "Set live"
-    refute has_element?(view, "[data-testid=commerce-product-edit]")
+    assert has_element?(view, "[data-testid=commerce-product-edit]")
+
+    assert has_element?(
+             view,
+             "a[href$='edit?at=sold_out'][data-testid=commerce-product-sold-out-change]"
+           )
   end
 
   test "the day it was added is the store's own", %{conn: conn} do
@@ -155,7 +156,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductTest do
     view = opened(site, world, :mug)
     MishkaCommerce.hide_product!(now(world, :mug), %{}, tenant: site.id, authorize?: false)
 
-    assert words(settled(view), "commerce-product-status") =~ "Hidden"
+    at_rest(view)
+    assert words(view, "commerce-product-status") =~ "Hidden"
   end
 
   test "a cost the reader may not see is nowhere", %{site: site, world: world} do
@@ -194,7 +196,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductTest do
         do: assert(words(view, "test.product_#{key}") =~ "said of #{id}")
 
     view |> element("[data-testid='commerce-part-test.product_action']") |> render_click()
-    assert render(settled(view)) =~ "Printed #{id}"
+    assert at_rest(view) =~ "Printed #{id}"
   end
 
   test "a master on All stores opens and changes a product of any store", %{conn: conn} do

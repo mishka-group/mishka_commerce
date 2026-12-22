@@ -15,8 +15,8 @@ defmodule MishkaCommerceWeb.Parts.Stock.List do
 
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Localized
+  alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerce.{Settings, Stock}
-  alias MishkaCommerce.Stock.Helpers.Acting
   alias MishkaCommerce.Stock.Preparations.ShelfList
   alias MishkaCommerceWeb.Components
   alias MishkaCommerceWeb.Parts.Stock.Words
@@ -278,7 +278,7 @@ defmodule MishkaCommerceWeb.Parts.Stock.List do
     do: gettext("A whole number from 0 to {$most}", most: Localized.number(@most))
 
   defp store({site_id, rows}, user) do
-    case Stock.count(rows, Acting.opts(user, site_id)) do
+    case Stock.count(rows, Reader.acting(user, site_id)) do
       {:ok, group_id} -> {:ok, {site_id, group_id}, length(rows)}
       {:error, error} -> {:error, refused(rows, about(error), Refusal.sentence(error))}
     end

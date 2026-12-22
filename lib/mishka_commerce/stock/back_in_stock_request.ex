@@ -24,7 +24,7 @@ defmodule MishkaCommerce.Stock.BackInStockRequest do
 
   `:public_ask` answers the same for an address it knows, one it does not and one it no longer writes to, and
   so does the other for a key nobody has. A visitor asks 10 times an hour, by the `commerce_visitor` of the
-  action's context (`MishkaCommerce.Stock.Helpers.Ask`); an address gets one such email a day for a variant and
+  action's context (`MishkaCommerce.Stock.Actions.BackInStock`); an address gets one such email a day for a variant and
   three a day in all.
 
   ## Told once
@@ -44,12 +44,13 @@ defmodule MishkaCommerce.Stock.BackInStockRequest do
     domain: MishkaCommerce,
     data_layer: AshPostgres.DataLayer,
     extensions: [AshOban],
-    notifiers: [Ash.Notifier.PubSub, MishkaCommerce.Stock.Notifiers.Tell],
+    notifiers: [Ash.Notifier.PubSub],
     fragments: [MishkaCommerce.Resources.Fragments.StockPolicies]
 
   alias AshOban.Checks.AshObanInteraction
-  alias MishkaCommerce.Resources.Changes.LinkKey
-  alias MishkaCommerce.Stock.Helpers.Ask
+  alias MishkaCommerce.Events
+  alias MishkaCommerce.Resources.Changes.{LinkKey, Tell}
+  alias MishkaCommerce.Stock.Actions.BackInStock
 
   postgres do
     table "mishka_commerce_back_in_stock_requests"
@@ -131,13 +132,13 @@ defmodule MishkaCommerce.Stock.BackInStockRequest do
 
       argument :language, :string, constraints: [max_length: 20]
       argument :consent, :boolean, allow_nil?: false, default: false
-      run &Ask.ask/2
+      run &BackInStock.ask/2
     end
 
     action :public_confirm do
       description "Says yes to the email, by the key of the link in it. A press, never a mere visit."
       argument :key, :string, allow_nil?: false, sensitive?: true, constraints: [max_length: 80]
-      run &Ask.confirm/2
+      run &BackInStock.confirm/2
     end
 
     create :system_ask do
@@ -149,6 +150,7 @@ defmodule MishkaCommerce.Stock.BackInStockRequest do
       upsert_fields [:asked_at]
       change LinkKey
       change set_attribute(:asked_at, &DateTime.utc_now/0)
+      change {Tell, notice: Events.stock_confirm_buyer(), payload: &__MODULE__.to_write/1}
     end
 
     create :system_wait do
@@ -175,6 +177,7 @@ defmodule MishkaCommerce.Stock.BackInStockRequest do
       change filter(expr(state == :waiting and is_nil(mailbox.stopped_at)))
       change set_attribute(:state, :told)
       change set_attribute(:told_at, &DateTime.utc_now/0)
+      change {Tell, notice: Events.stock_back_for_buyer(), payload: &__MODULE__.to_write/1}
     end
 
     destroy :system_forget do
@@ -271,4 +274,8 @@ defmodule MishkaCommerce.Stock.BackInStockRequest do
     identity :one_a_buyer, [:variant_id, :mailbox_id]
     identity :one_a_key, [:key]
   end
+
+  @doc "What the plugins are told of a buyer who is to be written to: never the address."
+  @spec to_write(struct()) :: %{request_id: String.t(), variant_id: String.t()}
+  def to_write(%{id: id, variant_id: variant_id}), do: %{request_id: id, variant_id: variant_id}
 end

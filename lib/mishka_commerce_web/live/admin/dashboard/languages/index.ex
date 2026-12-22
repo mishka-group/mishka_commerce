@@ -109,10 +109,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
 
   # The second language is where words are missing first.
   defp language(chosen, languages) do
-    case chosen in languages do
-      true -> chosen
-      false -> List.first(tl(languages), hd(languages))
-    end
+    if chosen in languages, do: chosen, else: List.first(tl(languages), hd(languages))
   end
 
   defp taken(nil, _currencies), do: []
@@ -132,10 +129,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
 
   @impl true
   def handle_event("language", %{"option" => language}, socket) do
-    case language in socket.assigns.languages do
-      true -> {:noreply, assign(socket, :language, language)}
-      false -> {:noreply, socket}
-    end
+    if language in socket.assigns.languages,
+      do: {:noreply, assign(socket, :language, language)},
+      else: {:noreply, socket}
   end
 
   def handle_event("money", %{"key" => key}, socket) when key in [@round, @provider, @say] do
@@ -222,14 +218,20 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
     {:noreply, new_socket}
   end
 
-  def handle_info({:form_saved, mode, %ShownCurrency{code: code}}, socket),
-    do: {:noreply, socket |> read() |> refresh() |> Toast.push(:ok, saved_said(mode, code))}
+  def handle_info({:form_saved, mode, %ShownCurrency{code: code}}, socket) do
+    new_socket = socket |> read() |> refresh() |> Toast.push(:ok, saved_said(mode, code))
+    {:noreply, new_socket}
+  end
 
-  def handle_info({:commerce, _area, _moment, _about}, socket),
-    do: {:noreply, socket |> read() |> refresh()}
+  def handle_info({:commerce, _area, _moment, _about}, socket) do
+    new_socket = socket |> read() |> refresh()
+    {:noreply, new_socket}
+  end
 
-  def handle_info({:site_languages_changed, _site_id}, socket),
-    do: {:noreply, socket |> read() |> refresh() |> count_fixed()}
+  def handle_info({:site_languages_changed, _site_id}, socket) do
+    new_socket = socket |> read() |> refresh() |> count_fixed()
+    {:noreply, new_socket}
+  end
 
   def handle_info(_not_ours, socket), do: {:noreply, socket}
 
@@ -272,10 +274,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
 
   # A list of the same rows, or of fewer, is read again in place. A new row or another order draws all of it.
   defp redraw(id, before, now) do
-    case now != [] and now == Enum.filter(before, &(&1 in now)) do
-      true -> Table.touch(id, before)
-      false -> send_update(Table, id: id, gervaz_refresh: true)
-    end
+    if now != [] and now == Enum.filter(before, &(&1 in now)),
+      do: Table.touch(id, before),
+      else: send_update(Table, id: id, gervaz_refresh: true)
   end
 
   defp missing(language), do: "commerce-languages-missing-" <> language

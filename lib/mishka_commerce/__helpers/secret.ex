@@ -84,10 +84,9 @@ defmodule MishkaCommerce.Helpers.Secret do
   end
 
   defp said(struct, function) do
-    case Helpers.exports?(struct, function, 0) do
-      true -> struct |> apply(function, []) |> Enum.map(&to_string/1)
-      false -> []
-    end
+    if Helpers.exports?(struct, function, 0),
+      do: struct |> apply(function, []) |> Enum.map(&to_string/1),
+      else: []
   end
 
   @doc "Whether the name of a field sounds like one of a secret."

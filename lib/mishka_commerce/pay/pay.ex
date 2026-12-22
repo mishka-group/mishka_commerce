@@ -26,6 +26,10 @@ defmodule MishkaCommerce.Pay do
       another total or way is refused. Give it the next `attempt`, which ends the older ones.
     * The tax in the total was counted for this store and currency, with this set of keys, and not too long ago
       (`MishkaCommerce.Pay.Tax.holds?/3`).
+    * What the buyer is asked for, what the order will say and the tax that was counted are one sum.
+    * No tax is an answer only while the store has no tax service. One that is broken sells nothing.
+    * The money is held on the card until the order ships where the store asked for it and the provider can.
+    * While every provider of the store is still tried out, an order that costs nothing is a trial too.
 
   ## When the money arrives
 
@@ -44,10 +48,17 @@ defmodule MishkaCommerce.Pay do
   `order_changed/2`, `refresh/1`, `place_order/1`, `capture/1`, `refund/3`, `accept/2` and `give_back/2`. Only `settle/3`
   belongs in one.
 
+  What is true now is the answer: the money may have been sent by an earlier press nobody heard the end of. Held
+  money was never taken, so it is let go. The payment's own id names its refund, so it is sent once. Only a payment
+  settled by hand says who gave the money back.
+
   ## What goes wrong
 
   Every function answers `{:error, sentence}`, a text for the person who sees it, with nothing of the provider's
   in it. What the provider said is in telemetry, by the name of its error.
+
+  A question the shop asked wrongly is ours to repair, so the buyer reads a plain sentence and not what was wrong
+  with it.
 
   ## Telemetry
 
@@ -61,6 +72,7 @@ defmodule MishkaCommerce.Pay do
 
   require Ash.Query
 
+  alias MishkaCommerce.Carts.Snapshot
   alias MishkaCommerce.{Events, Money, PluginRun, Settings}
 
   alias MishkaCommerce.Pay.{
@@ -111,9 +123,9 @@ defmodule MishkaCommerce.Pay do
     * `:way` - the key of one of `ways/1`
     * `:cart_id`, `:cart_version`, `:attempt` - which cart, a name for what is in it now (another one for each
       change of what it holds or costs), and how many times it was tried
-    * `:snapshot` - what is being bought, as a map: the order of this attempt is written from it, whatever the cart
-      becomes meanwhile. It is kept as JSON, so it comes back with names that are text
-    * `:total` - a `MishkaCommerce.Money`, what the buyer pays
+    * `:snapshot` - what is being bought, a `MishkaCommerce.Carts.Snapshot`: the order of this attempt is written from
+      it (`MishkaCommerce.Carts.Snapshot.of/1` of the checkout), whatever the cart becomes meanwhile
+    * `:total` - a `MishkaCommerce.Money`, what the buyer pays: the total of the snapshot, or it is refused
     * `:tax` - the `MishkaCommerce.Pay.TaxAnswer` that is in the total, or `nil` when
       `MishkaCommerce.Pay.Tax.calculate/3` said the store collects none. It has to be said
     * `:lines` - `%{name:, quantity:, unit: Money}` each, shown on the provider's page (optional)
@@ -130,13 +142,15 @@ defmodule MishkaCommerce.Pay do
   @spec checkout(String.t(), map()) :: {:ok, map()} | {:error, String.t()}
   def checkout(
         site_id,
-        %{way: key, cart_version: _, snapshot: %{}, total: %Money{minor: minor}, tax: tax} = asked
+        %{way: key, cart_version: _, snapshot: %Snapshot{}, total: %Money{minor: minor}, tax: tax} =
+          asked
       )
       when minor > 0 do
     :ok = Moves.outside!("checkout/2")
 
     with %WayInfo{} = way <- Enum.find(ways(site_id, sale(asked)), gone(), &(&1.key == key)),
          :ok <- taxed(tax, site_id, asked, way.key_set),
+         :ok <- summed(asked),
          {:ok, checkout} <- terms(way, site_id, asked) do
       open(checkout, way, asked)
     end
@@ -144,21 +158,26 @@ defmodule MishkaCommerce.Pay do
 
   def checkout(
         site_id,
-        %{cart_version: _, snapshot: %{}, total: %Money{minor: 0}, tax: tax} = asked
+        %{cart_version: _, snapshot: %Snapshot{}, total: %Money{minor: 0}, tax: tax} = asked
       ) do
     :ok = Moves.outside!("checkout/2")
     way = %{key: @free, provider: @free, by_hand: false, key_set: free_key_set(site_id)}
 
     with :ok <- taxed(tax, site_id, asked, way.key_set),
+         :ok <- summed(asked),
          {:ok, checkout} <- Opening.terms(site_id, cart_terms(way, false, asked)) do
       Opening.open(checkout, %{})
     end
   end
 
-  def checkout(_site_id, %{cart_version: _version, snapshot: %{}, total: _total, tax: _tax}),
-    do: {:error, gettext("There is nothing to pay.")}
+  def checkout(_site_id, %{
+        cart_version: _version,
+        snapshot: %Snapshot{},
+        total: _total,
+        tax: _tax
+      }),
+      do: {:error, gettext("There is nothing to pay.")}
 
-  # While every provider of the store is still tried out, an order that costs nothing is a trial too.
   defp free_key_set(site_id) do
     modes = for %{state: :on, mode: mode} <- connections(site_id), do: mode
     if modes != [] and Enum.all?(modes, &(&1 == :test)), do: :test, else: :live
@@ -172,7 +191,11 @@ defmodule MishkaCommerce.Pay do
   `asked` has the `:way`, `:success_url`, `:cancel_url` and what else `checkout/2` shows the provider. Asked twice it is
   one checkout, and another way ends the one before. What is still held or waited for is not asked for again.
   """
-  @spec checkout_order(String.t(), %{id: String.t(), total: Money.t()}, map()) ::
+  @spec checkout_order(
+          String.t(),
+          %{:id => String.t(), :total => Money.t(), optional(atom()) => any()},
+          map()
+        ) ::
           {:ok, map()} | {:error, String.t()}
   def checkout_order(site_id, %{id: _id, total: %Money{} = total} = order, %{way: key} = asked) do
     :ok = Moves.outside!("checkout_order/3")
@@ -193,7 +216,11 @@ defmodule MishkaCommerce.Pay do
   The order `order` costs something else now, or was cancelled (a total of nothing): what was opened to pay it is ended
   when it asks for another sum than is owed. Call it after commit.
   """
-  @spec order_changed(String.t(), %{id: String.t(), total: Money.t()}) :: :ok
+  @spec order_changed(String.t(), %{
+          :id => String.t(),
+          :total => Money.t(),
+          optional(atom()) => any()
+        }) :: :ok
   def order_changed(site_id, order) do
     :ok = Moves.outside!("order_changed/2")
     Opening.order_changed(site_id, order)
@@ -206,11 +233,24 @@ defmodule MishkaCommerce.Pay do
   @spec figures(String.t(), String.t(), Money.t()) :: Figures.t()
   defdelegate figures(site_id, order_id, total), to: Figures, as: :of
 
+  defp summed(%{snapshot: bought, total: total, tax: tax}) do
+    if Snapshot.total(bought) == total and tax_in(bought) == counted(tax),
+      do: :ok,
+      else: {:error, gettext("The total of this cart has to be worked out again.")}
+  end
+
+  defp tax_in(%{tax_minor: 0}), do: {0, nil}
+  defp tax_in(%{tax_minor: minor, tax_included: included}), do: {minor, included}
+
+  defp counted(%TaxAnswer{tax_minor: minor, in_prices: in_prices}) when minor > 0,
+    do: {minor, in_prices}
+
+  defp counted(_no_tax), do: {0, nil}
+
   defp gone, do: {:error, gettext("This way to pay is not offered now. Pick another one.")}
 
   defp sale(asked), do: %{total: asked.total, delivery: asked[:delivery]}
 
-  # No tax is an answer only while the store has no tax service. One that is broken sells nothing.
   defp taxed(nil, site_id, _asked, _key_set) do
     case Tax.service(site_id) do
       {:off, _sentence} -> :ok
@@ -231,9 +271,17 @@ defmodule MishkaCommerce.Pay do
 
   defp cart_terms(way, hold, asked) do
     asked
-    |> Map.take([:cart_id, :cart_version, :attempt, :snapshot])
+    |> Map.take([:cart_id, :cart_version, :attempt])
+    |> Map.put(:snapshot, kept(asked))
     |> Map.put(:total_minor, asked.total.minor)
     |> Map.merge(way_terms(way, hold, asked.total.currency))
+  end
+
+  defp kept(%{snapshot: bought, tax: nil}), do: Snapshot.dump(bought)
+
+  defp kept(%{snapshot: bought, tax: %TaxAnswer{} = tax}) do
+    who = Map.take(tax, [:service, :provider, :ref, :free])
+    Snapshot.dump(%{bought | tax: who})
   end
 
   defp way_terms(way, hold, currency) do
@@ -285,7 +333,6 @@ defmodule MishkaCommerce.Pay do
     }
   end
 
-  # Held on the card until the order ships, where the store asked for it and the provider can.
   defp hold?(way, site_id) do
     Settings.get("commerce.pay.capture_when_sent", site_id) == true and
       match?({:ok, _provider}, Provider.capable(way.provider, :capture))
@@ -514,7 +561,6 @@ defmodule MishkaCommerce.Pay do
     end
   end
 
-  # What is not placed yet for any other reason is tried again by the job.
   defp ordered(payment) do
     case {Driving.drive(payment), Settling.payment(payment.id, payment.site_id)} do
       {{:refused, sentence}, now} ->
@@ -558,7 +604,6 @@ defmodule MishkaCommerce.Pay do
     end
   end
 
-  # What is true now is the answer: it may have been sent by an earlier press nobody heard the end of.
   defp went({:ok, %{status: status} = now}, _sent, _kept) when status in [:refunded, :canceled],
     do: {:ok, now}
 
@@ -581,7 +626,6 @@ defmodule MishkaCommerce.Pay do
     end
   end
 
-  # Held money was never taken: it is let go. The payment's own id names the refund, so it is sent once.
   defp send_back(%{status: :authorized} = payment) do
     span(:refund, payment, fn ->
       MishkaPay.cancel_payment(payment.provider, payment.provider_id, payment.tenant)
@@ -591,8 +635,6 @@ defmodule MishkaCommerce.Pay do
   defp send_back(payment),
     do: refund(payment, :all, reference: payment.id, by: payment.given_back_by_id)
 
-  # Only a payment settled by hand says who gave the money back, and only a mishka_pay that has such
-  # payments takes it.
   defp by_hand(%{provider: provider}, opts) do
     if Keys.by_hand?(provider),
       do: opts |> Keyword.take([:by, :note]) |> Map.new(),
@@ -639,7 +681,6 @@ defmodule MishkaCommerce.Pay do
   defp sentence(%MishkaPay.Errors.Rejected{}),
     do: gettext("The provider refused it. Look at its own page for the reason.")
 
-  # The shop asked wrongly, which is ours to repair and not the buyer's to understand.
   defp sentence(%MishkaPay.Errors.Invalid{}),
     do: gettext("The provider was asked for something it does not take. Tell the store about it.")
 

@@ -6,8 +6,19 @@ defmodule MishkaCommerceWeb.FormTemplates.TypedPickTest do
   use ExUnit.Case, async: true
 
   alias Ash.Domain.Info, as: DomainInfo
+  alias MishkaCommerce.Catalogue.Product
   alias MishkaCommerceWeb.FormTemplates.TypedPick
+  alias MishkaCommerceWeb.Parts.Catalogue.Editor
   alias MishkaGervaz.Resource.Info.Form
+
+  # Handlers of a form's own that settle its pickers too, each with a page test.
+  @own %{
+    Product => %{
+      relation: Editor.Picks,
+      validation: Editor.Validation,
+      submit: Editor.Submit
+    }
+  }
 
   test "every form with a search picker settles what was typed and not picked" do
     searching =
@@ -18,12 +29,16 @@ defmodule MishkaCommerceWeb.FormTemplates.TypedPickTest do
 
     assert MishkaCommerce.Store.CurrencyForm in searching
 
+    stock = %{
+      relation: TypedPick.Relation,
+      validation: TypedPick.Validation,
+      submit: TypedPick.Submit
+    }
+
     for resource <- searching do
-      assert %{
-               relation: TypedPick.Relation,
-               validation: TypedPick.Validation,
-               submit: TypedPick.Submit
-             } = Form.events(resource),
+      handlers = Map.take(Form.events(resource), [:relation, :validation, :submit])
+
+      assert handlers == Map.get(@own, resource, stock),
              "#{inspect(resource)} drops what is typed in its picker"
     end
   end

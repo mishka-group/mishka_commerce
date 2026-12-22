@@ -20,11 +20,14 @@ defmodule MishkaCommerce.Test.Pay do
   The keys are made for each store, so a test sees when one is used for another. They go through the store's
   own connection and Commerce's keys plugin, as in a shop, and `bank/2` answers every call mishka_pay makes for
   the test: nothing leaves the machine.
+
+  Its tax service takes a tenth of everything, so a test can count the tax itself.
   """
 
   import ExUnit.Assertions
   import MishkaCommerce.Test.World
 
+  alias MishkaCommerce.Carts.Snapshot
   alias MishkaCommerce.Pay.{InboxEvent, Payment, Tenant}
   alias MishkaCommerce.Test.World
   alias MishkaPay.Test, as: PayTest
@@ -79,6 +82,26 @@ defmodule MishkaCommerce.Test.Pay do
     do: thing(world, {:connection, site_id(world), provider})
 
   @doc """
+  What a buyer buys for `minor` in all: one thing, with what `more` says. With `:tax`, an answer of the tax service, the
+  tax is on it.
+  """
+  @spec bought(non_neg_integer(), String.t(), map()) :: Snapshot.t()
+  def bought(minor, currency \\ "USD", more \\ %{}) do
+    {tax, more} = Map.pop(more, :tax)
+    {counted, included} = if tax, do: {tax.tax_minor, tax.in_prices}, else: {0, false}
+    costs = if included, do: minor, else: minor - counted
+    line = %{reference: "one", name: "Mug", quantity: 1, unit_minor: costs, total_minor: costs}
+
+    {:ok, snapshot} =
+      %{currency: currency, items_minor: costs, total_minor: minor}
+      |> Map.merge(%{lines: [line], tax_minor: counted, tax_included: included})
+      |> Map.merge(more)
+      |> Snapshot.builder()
+
+    snapshot
+  end
+
+  @doc """
   What the provider holds: payments by their id, each an amount in the smallest unit or a map of what is not
   usual about it. Each request it gets is sent to the test as `{:asked, method, path, key, params}`.
   """
@@ -124,7 +147,6 @@ defmodule MishkaCommerce.Test.Pay do
     }
   end
 
-  # A tenth of everything, so a test can count it itself.
   defp reply("POST", ["v1", "tax", "calculations"], params, _payments) do
     lines =
       for index <- 0..99,

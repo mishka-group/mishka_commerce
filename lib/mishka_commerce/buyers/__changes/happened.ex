@@ -16,6 +16,8 @@ defmodule MishkaCommerce.Buyers.Changes.Happened do
   On a row of a customer's, such as a note, it is the history of that customer. The person who did it is the
   actor, when they are of the store's staff: a buyer's own act (`my_…`) names nobody, and what the system or a
   plugin did with no actor says so in `facts["by"]`.
+
+  That way a row that names nobody still tells the system from a colleague whose account is gone.
   """
 
   use Ash.Resource.Change
@@ -27,10 +29,9 @@ defmodule MishkaCommerce.Buyers.Changes.Happened do
 
   @impl true
   def init(opts) do
-    case opts[:kind] in CustomerEvent.kinds() do
-      true -> {:ok, opts}
-      false -> {:error, "Happened needs a :kind of CustomerEvent"}
-    end
+    if opts[:kind] in CustomerEvent.kinds(),
+      do: {:ok, opts},
+      else: {:error, "Happened needs a :kind of CustomerEvent"}
   end
 
   @impl true
@@ -47,7 +48,6 @@ defmodule MishkaCommerce.Buyers.Changes.Happened do
   defp told(row, opts, about, actor_id),
     do: write(row, opts[:kind], Map.merge(about, opts[:facts] || %{}), actor_id)
 
-  # So that a row that names nobody can say whether it was the system, or a colleague whose account is gone.
   defp by_itself(:nothing, _changeset, _context), do: :nothing
 
   defp by_itself(about, %{action: %{name: name}} = changeset, context) do

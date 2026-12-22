@@ -1,0 +1,222 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerce.CodeDesignTest do
+  use ExUnit.Case, async: true
+
+  @moduledoc """
+  Reads the code of `lib/` for faults against the mishka-code-design skill that Credo does not see. Each message says
+  what to do. An exception is named here with its reason, and one that is no longer needed fails too.
+  """
+
+  alias Ash.Domain.Info, as: Domain
+  alias Ash.Resource.Info, as: Resource
+  alias MishkaGervaz.Helpers
+
+  @asks_itself %{
+    "lib/mishka_commerce/buyers/segments.ex" => "a job tells of many customers who moved at once",
+    "lib/mishka_commerce/offers/offers.ex" =>
+      "the plugin may change the amount, which is read back",
+    "lib/mishka_commerce/pay/pay.ex" => "money that is not ours yet has no action to tell it",
+    "lib/mishka_commerce/pay/tax.ex" => "the plugin may change the lines, which are read back",
+    "lib/mishka_commerce/resources/__changes/ask.ex" => "the shared change",
+    "lib/mishka_commerce/resources/__changes/tell.ex" => "the shared change"
+  }
+
+  @structs %{
+    "lib/mishka_commerce/__helpers/secret.ex" => "it must not print or travel, and has no rules"
+  }
+
+  @maps %{
+    {MishkaCommerce.Buyers.Customer, :custom} => "the admin's own fields: a schema as data (#56)",
+    {MishkaCommerce.Buyers.Segment, :conditions} =>
+      "`Condition.builder/1` with the fields of the store",
+    {MishkaCommerce.Pay.Checkout, :snapshot} => "`Carts.Snapshot.builder/1`",
+    {MishkaCommerce.Catalogue.KeptEdit, :params} =>
+      "the raw fields of a form, which reads them again",
+    {MishkaCommerce.Catalogue.Product, :custom} =>
+      "the admin's own fields: a schema as data (#56)",
+    {MishkaCommerce.Catalogue.Product, :kind_data} =>
+      "the kind's own module, through `Kinds.cast/4`",
+    {MishkaCommerce.Catalogue.Variant, :kind_data} =>
+      "the kind's own module, through `Kinds.cast/4`",
+    {MishkaCommerce.Catalogue.Variant, :option_values} => "its names are the product's options",
+    {MishkaCommerce.Offers.Discount, :data} => "the kind's own module, through `Gives`",
+    {MishkaCommerce.Pay.Connection, :live_keys} => "the provider's own module, sealed",
+    {MishkaCommerce.Pay.Connection, :test_keys} => "the provider's own module, sealed",
+    {MishkaCommerce.Stock.Shelf, :option_values} => "read only: the variant's"
+  }
+
+  # Their maps are declared by AshEvents and by mishka_pay.
+  @brought [MishkaCommerce.EventLog, MishkaCommerce.Pay.OfflinePayment]
+
+  # How many comments still stand above a `defp`, by file, from before the check.
+  @left "test/mishka_commerce/code_design_left.txt"
+
+  setup_all do
+    %{code: for(file <- Path.wildcard("lib/**/*.ex"), do: {file, parsed(File.read!(file))})}
+  end
+
+  test "a telemetry event is [:mishka_cms, :commerce_<area>, ...]", %{code: code} do
+    wrong = found(code, &event/1)
+    assert wrong == [], "Begin the event with [:mishka_cms, :commerce_<area>]: #{said(wrong)}"
+  end
+
+  test "an action asks and tells with the shared changes", %{code: code} do
+    agrees(found(code, &asks/1), @asks_itself, "use `Resources.Changes.Ask` or `.Tell`")
+  end
+
+  test "a shape is a guarded_struct", %{code: code} do
+    agrees(found(code, &handmade/1), @structs, "make it a `guardedstruct`")
+  end
+
+  test "a page reads and writes through a domain, as the person who looks", %{code: code} do
+    lines = Enum.filter(found(code, &behind/1), &(&1 =~ "lib/mishka_commerce_web/"))
+
+    assert lines == [],
+           "Read through an action with `Helpers.Reader.opts/1`, without Ecto.Query or " <>
+             "`authorize?: false`: #{said(lines)}"
+  end
+
+  test "a map of a resource has a shape" do
+    loose =
+      for resource <- Domain.resources(MishkaCommerce) -- @brought,
+          %{name: name, type: type} <- Resource.attributes(resource),
+          type in [Ash.Type.Map, {:array, Ash.Type.Map}],
+          name not in shaped(resource),
+          do: {resource, name}
+
+    assert loose -- Map.keys(@maps) == [],
+           "Give it a `sub_field` or a `dynamic_field` with a `validator:` in the resource's `guardedstruct`, or " <>
+             "name it in @maps with its reason: #{inspect(loose -- Map.keys(@maps))}"
+
+    assert Map.keys(@maps) -- loose == [], "Take off @maps what has a shape now"
+  end
+
+  test "nothing is said above a `defp`: the moduledoc or a better name says it" do
+    left =
+      for line <- File.stream!(@left),
+          [count, file] <- [String.split(line)],
+          into: %{},
+          do: {file, String.to_integer(count)}
+
+    now =
+      for file <- Path.wildcard("{lib,test}/**/*.{ex,exs}"),
+          count = file |> File.read!() |> above(),
+          count > 0,
+          into: %{},
+          do: {file, count}
+
+    more = for {file, count} <- now, count > Map.get(left, file, 0), do: file
+
+    assert more == [],
+           "Say it in the @moduledoc or with a better name, and take the comment away: #{said(more)}"
+
+    fewer = for {file, count} <- left, count != now[file], do: "#{now[file] || 0} #{file}"
+    assert fewer == [], "The list only gets shorter. Write in #{@left}: #{said(fewer)}"
+  end
+
+  test "the checks see what they are for" do
+    comments = """
+      # Why it is so,
+      # and more.
+      defp one, do: 1
+
+      # TODO: the real one
+      defp two, do: 2
+
+      # About a public one
+      def three, do: 3
+    """
+
+    assert above(comments) == 1
+
+    code = ~S"""
+    :telemetry.execute([:mishka_commerce, :stock, :held], %{}, %{})
+    @event [:mishka_cms, :stock, :held]
+    PluginRun.tell(event, payload, site_id)
+    MishkaCommerce.PluginRun.ask(event, payload, site_id)
+    defstruct [:text]
+    import Ecto.Query
+    Ash.read!(Product, authorize?: false)
+    @right [:mishka_cms, :commerce_stock, :held]
+    """
+
+    for {rule, lines} <- [
+          {&event/1, [1, 2]},
+          {&asks/1, [3, 4]},
+          {&handmade/1, [5]},
+          {&behind/1, [6, 7]}
+        ],
+        do: assert(lines(parsed(code), rule) == lines)
+  end
+
+  defp above(code) do
+    code
+    |> String.split("\n")
+    |> Enum.chunk_by(&(&1 =~ ~r/^\s*#/))
+    |> Enum.chunk_every(2, 1, :discard)
+    |> Enum.count(fn [[first | _lines], [next | _more]] ->
+      first =~ ~r/^\s*#(?! TODO| credo:)/ and next =~ ~r/^\s*defp /
+    end)
+  end
+
+  defp agrees(found, named, do_this) do
+    files = Enum.uniq_by(found, &file/1)
+    new = Enum.reject(files, &is_map_key(named, file(&1)))
+    assert new == [], "Here #{do_this}, or name the file here with its reason: #{said(new)}"
+
+    unused = Map.keys(named) -- Enum.map(files, &file/1)
+    assert unused == [], "These exceptions are not needed any more: #{said(unused)}"
+  end
+
+  defp file(line), do: line |> String.split(":") |> hd()
+
+  defp said(lines), do: Enum.join(lines, ", ")
+
+  defp shaped(resource) do
+    if Helpers.exports?(resource, :__guarded_field_name_set__, 0),
+      do: MapSet.to_list(resource.__guarded_field_name_set__()),
+      else: []
+  end
+
+  defp parsed(code), do: Code.string_to_quoted!(code)
+
+  defp found(code, rule),
+    do: for({file, ast} <- code, line <- lines(ast, rule), do: "#{file}:#{line}")
+
+  defp lines(ast, rule) do
+    {_ast, {lines, _last}} =
+      ast
+      |> Macro.prewalk({[], 1}, fn ast, {lines, last} ->
+        line = line(ast) || last
+        {ast, {if(rule.(ast), do: [line | lines], else: lines), line}}
+      end)
+
+    lines |> Enum.reverse() |> Enum.uniq()
+  end
+
+  defp line({_name, meta, _args}) when is_list(meta), do: meta[:line]
+  defp line(_literal), do: nil
+
+  defp event([:mishka_commerce, second | _rest]) when is_atom(second), do: true
+
+  defp event([:mishka_cms, second | _rest]) when is_atom(second),
+    do: not String.starts_with?(to_string(second), "commerce_")
+
+  defp event(_other), do: false
+
+  defp asks({{:., _, [{:__aliases__, _, path}, name]}, _, [_event | _more]})
+       when name in [:ask, :tell],
+       do: List.last(path) == :PluginRun
+
+  defp asks(_other), do: false
+
+  defp handmade({:defstruct, _, [_fields]}), do: true
+  defp handmade(_other), do: false
+
+  defp behind({:__aliases__, _, [:Ecto, :Query | _rest]}), do: true
+  defp behind({:authorize?, false}), do: true
+  defp behind(_other), do: false
+end

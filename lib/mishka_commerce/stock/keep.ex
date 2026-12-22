@@ -72,10 +72,7 @@ defmodule MishkaCommerce.Stock.Keep do
   defp one(%{need: need} = asked, site_id) when need < 0, do: give(asked, -need, site_id)
 
   defp one(%{need: need, levels: levels} = asked, site_id) do
-    case Levels.free(levels) >= need do
-      true -> from_shelves(asked, site_id)
-      false -> ahead(asked, site_id)
-    end
+    if Levels.free(levels) >= need, do: from_shelves(asked, site_id), else: ahead(asked, site_id)
   end
 
   defp from_shelves(%{id: id, need: need, levels: levels}, site_id) do

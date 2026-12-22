@@ -21,18 +21,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.LanguagesTest do
 
   defp opened(site, names \\ @keeper) do
     {:ok, view, _html} = live(admin_conn(site, names), @path)
-    render_async(view, 5_000)
-    settled(view)
+    at_rest(view)
     view
   end
 
   # What the page hears it reads again beside itself, so each read is waited for.
-  defp settled(view) do
-    Enum.each(1..2, fn _read ->
-      Enum.each(1..4, fn _hop -> render(view) end)
-      render_async(view, 5_000)
-    end)
-  end
 
   defp euro!(store, rate \\ "0.92") do
     MishkaCommerce.show_currency!(%{code: "EUR", rate: rate},
@@ -43,13 +36,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.LanguagesTest do
 
   defp row(view, event, params) do
     send(view.pid, {:row_action, event, params})
-    settled(view)
+    at_rest(view)
   end
 
   defp set_rate(view, id) do
     view |> element("#commerce-languages-rate-of-#{id}") |> render_click()
-    settled(view)
-    render_async(view, 2_000)
+    at_rest(view)
   end
 
   defp input(html, name) do
@@ -90,14 +82,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.LanguagesTest do
     view = opened(site)
     assert words(view, "commerce-languages-stat-base") =~ "USD"
     view |> element("[data-testid=commerce-languages-add]") |> render_click()
-    render_async(view, 2_000)
+    at_rest(view)
     form = element(view, "#commerce-languages-add-currency form")
 
     typed = render_change(form, %{"form" => %{"code" => "EUR", "rate" => "0,92"}})
     assert unmarked(typed) =~ "22.99"
 
     render_submit(form, %{"form" => %{"code" => "EUR", "rate" => "0,92"}})
-    settled(view)
+    at_rest(view)
 
     assert words(view, "commerce-currency-EUR") =~ "1 USD = 0.92 EUR"
     assert words(view, "commerce-languages-stat-shown") =~ "EUR"
@@ -122,7 +114,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.LanguagesTest do
              "Somebody else saved this while you had it open."
 
     render_submit(form)
-    settled(view)
+    at_rest(view)
     assert [%{rate: rate}] = MishkaCommerce.shown_currencies!(tenant: site.id)
     assert Decimal.equal?(rate, "0.97")
   end
@@ -152,7 +144,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.LanguagesTest do
           {"#commerce-currency_switch-#{id}", nil}
         ] do
       view |> element(switch) |> render_click()
-      settled(view)
+      at_rest(view)
 
       assert has_element?(
                view,
@@ -163,7 +155,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.LanguagesTest do
     end
 
     view |> element("#commerce-currency_switch-#{id}") |> render_click()
-    settled(view)
+    at_rest(view)
     assert has_element?(view, "#commerce-currency_switch-#{id}[aria-checked=true]")
   end
 
@@ -197,7 +189,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.LanguagesTest do
     assert unmarked(render(view)) =~ "Remove EUR?"
     assert [_still_there] = MishkaCommerce.shown_currencies!(tenant: site.id)
     view |> element("[data-role=gervaz-question] form") |> render_submit()
-    settled(view)
+    at_rest(view)
     assert MishkaCommerce.shown_currencies!(tenant: site.id) == []
   end
 
@@ -219,7 +211,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.LanguagesTest do
     assert words(view, "commerce-currency-EUR") =~ "set by hand"
 
     view |> element("[phx-value-key='commerce.languages.round_shown']") |> render_click()
-    settled(view)
+    at_rest(view)
     assert words(view, "commerce-currency-EUR") =~ "22.08"
     refute words(view, "commerce-currency-EUR") =~ "rounded"
     refute has_element?(view, "[phx-value-key='commerce.languages.provider_rates']")
@@ -233,7 +225,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.LanguagesTest do
     Test.plug_in(store, Hooks.Bank)
     Test.plug_in(store, Hooks.CardTexts)
     Test.switch!(store, "test.bank", true)
-    settled(view)
+    at_rest(view)
 
     assert words(view, "commerce-currency-EUR") =~ "Test bank"
     assert has_element?(view, "[phx-value-key='commerce.languages.provider_rates']")
@@ -244,11 +236,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.LanguagesTest do
     refute has_element?(view, "[data-testid=commerce-language-en-left]")
 
     view |> element("[data-testid=commerce-languages-missing-language-en]") |> render_click()
-    settled(view)
+    at_rest(view)
     refute words(view, "commerce-languages-missing") =~ "Mug card"
 
     view |> element("[data-testid=commerce-language-ar-left]") |> render_click()
-    settled(view)
+    at_rest(view)
     assert words(view, "commerce-languages-missing") =~ "Mug card"
   end
 
@@ -259,7 +251,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.LanguagesTest do
     view = opened(site)
     refute has_element?(view, "[data-testid=commerce-languages-stat-written]")
     Test.plug_in(store, Hooks.CardTexts)
-    settled(view)
+    at_rest(view)
     assert words(view, "commerce-languages-stat-written") =~ "1 of 3"
   end
 

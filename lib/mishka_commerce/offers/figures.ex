@@ -6,11 +6,14 @@ defmodule MishkaCommerce.Offers.Figures do
   @moduledoc """
   The numbers the pages show about discounts: the tiles and the chart above the list, and the uses of one discount day by
   day. Each is read as the person who looks, so nobody counts what they may not see.
+
+  An amount is in the currency of the page, at the store's rate of today. One in a currency with no rate counts for
+  nothing, and the currency is named.
   """
 
   require Ash.Query
 
-  alias MishkaCommerce.Helpers.TimeZones
+  alias MishkaCommerce.Helpers.{Reader, TimeZones}
   alias MishkaCommerce.Money
   alias MishkaCommerce.Offers.{Discount, DiscountUse}
   alias MishkaCommerce.Store.Helpers.Rates
@@ -46,13 +49,12 @@ defmodule MishkaCommerce.Offers.Figures do
 
   defp stores(%{site_id: nil} = master) do
     StoreProfile
-    |> Ash.Query.for_read(:master_read, %{}, actor: master)
+    |> Ash.Query.for_read(:master_read, %{}, Reader.opts(master))
     |> Ash.count!()
   end
 
   defp stores(_one_store), do: nil
 
-  # A bit of its money has an amount in the currency of the page.
   defp rated?(%{currency: same}, same), do: true
 
   defp rated?(%{currency: from, site_id: site_id}, currency) do
@@ -66,7 +68,6 @@ defmodule MishkaCommerce.Offers.Figures do
 
   defp given(use), do: use.amount_minor + use.delivery_minor
 
-  # The six that brought the most, in the currency of the page.
   defp best(uses, currency, actor) do
     rows =
       uses
@@ -84,8 +85,8 @@ defmodule MishkaCommerce.Offers.Figures do
     ids = Enum.map(rows, & &1.id)
 
     discounts =
-      Discount
-      |> Ash.Query.for_read(read_action(actor, :master_list, :list), %{}, as(actor))
+      actor
+      |> discounts()
       |> Ash.Query.filter(id in ^ids)
       |> Ash.Query.load(:code)
       |> Ash.read!()
@@ -94,12 +95,9 @@ defmodule MishkaCommerce.Offers.Figures do
     for %{id: id} = row <- rows, discount = discounts[id], do: Map.put(row, :discount, discount)
   end
 
-  defp read_action(%{site_id: nil}, all, _own), do: all
-  defp read_action(_actor, _all, own), do: own
-
   defp states(actor) do
     query =
-      Ash.Query.for_read(Discount, read_action(actor, :master_list, :list), %{}, as(actor))
+      discounts(actor)
 
     counts =
       for state <- [:draft, :on, :off, :scheduled, :used_up, :ended],
@@ -110,7 +108,7 @@ defmodule MishkaCommerce.Offers.Figures do
 
   defp together(actor) do
     query =
-      Ash.Query.for_read(Discount, read_action(actor, :master_list, :list), %{}, as(actor))
+      discounts(actor)
 
     counts =
       for way <- [:none, :delivery, :any],
@@ -119,9 +117,18 @@ defmodule MishkaCommerce.Offers.Figures do
     Ash.aggregate!(query, counts)
   end
 
+  defp discounts(actor) do
+    action = Reader.action(actor.site_id, :list, :master_list)
+    Ash.Query.for_read(Discount, action, %{}, Reader.opts(actor))
+  end
+
   defp month(actor) do
     DiscountUse
-    |> Ash.Query.for_read(read_action(actor, :master_read, :read), %{}, as(actor))
+    |> Ash.Query.for_read(
+      Reader.action(actor.site_id, :read, :master_read),
+      %{},
+      Reader.opts(actor)
+    )
     |> Ash.Query.filter(is_nil(returned_at) and inserted_at >= ago(^@month, :day))
     |> Ash.Query.select([
       :order_id,
@@ -134,8 +141,6 @@ defmodule MishkaCommerce.Offers.Figures do
     ])
     |> Ash.read!()
   end
-
-  defp as(%{site_id: site_id} = actor), do: [actor: actor, tenant: site_id]
 
   defp currency(%{site_id: nil}), do: "USD"
 
@@ -151,7 +156,6 @@ defmodule MishkaCommerce.Offers.Figures do
     |> money(currency)
   end
 
-  # In the smallest unit, at the store's rate of today. Nothing when nobody has given a rate.
   defp shown(minor, same, same, _site_id), do: minor
 
   defp shown(minor, from, currency, site_id) do

@@ -21,6 +21,8 @@ defmodule MishkaCommerce.Offers.Guesses do
 
   The limits slow a guesser down; what keeps a code is the code. One the system made has ten characters of 31, which is
   49 bits (`MishkaCommerce.Offers.Codes`). One a seller typed, such as SUMMER10, is public.
+
+  Nothing of a person is kept as it is, only what it hashes to.
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
@@ -70,7 +72,6 @@ defmodule MishkaCommerce.Offers.Guesses do
     end
   end
 
-  # Nothing of a person is kept as it is, only what it hashes to.
   defp key(whose, site_id, of),
     do: "commerce_code_#{whose}:#{site_id}:" <> Base.encode16(:crypto.hash(:sha256, of))
 

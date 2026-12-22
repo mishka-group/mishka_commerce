@@ -2,7 +2,7 @@
 
 Every Commerce admin page follows one shape, the one the Mishka extensions share. Read this before
 building a page. The page's own issue (#23 to #69) says what is on it, and #3 says what all pages share
-and which gervaz shape each one has. `Products`, `Product`, `Customers`, `Customer`, `Stock`, `Settings` and `Languages` are built: copy
+and which gervaz shape each one has. `Products`, `Product`, `ProductEdit`, `Customers`, `Customer`, `Stock`, `Settings` and `Languages` are built: copy
 the nearest. The pieces they are made of: [tables-and-forms.md](tables-and-forms.md).
 
 Read first, in the `__extensions/` folder of the CMS checkout:
@@ -53,6 +53,9 @@ Read first, in the `__extensions/` folder of the CMS checkout:
   hides what gervaz's stock one hides, and the hooks refuse the same action when its event is sent by hand.
   A test fails on a table without it. A table with hooks of its own writes them in its `hooks` section, as
   always. The resource's policies stay the first lock.
+- **Row buttons need their room**: the column of the buttons is 130px, enough for one with a word. A table with
+  more says so in `row_actions do actions_layout do width "216px" end`, or keeps the one people press most and puts the
+  rest in a `dropdown` (`pay/__fragments/tax_places.ex`). Look at it in the right-to-left store too.
 - **The list's head**: `SavedViews.row/1` in the table's `before_table` slot, `IoButton`, `AskButton`, and
   `LiveSwitch.tables/3` in `mount`.
 - **The page is thin**: `use MishkaCmsCore.ExtensionLiveView`, the core's site pick on mount

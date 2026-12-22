@@ -7,6 +7,10 @@ defmodule MishkaCommerce.Pay.Opening do
   Opens an attempt to pay for `MishkaCommerce.Pay.checkout/2`: its terms are written, then the provider is asked
   outside a transaction, then the state moves. Whatever happened meanwhile (the cart changed, the payment came
   before the answer, another press) is found by the move, and what was opened too late is closed at the provider.
+
+  All that was ever asked for one sale is locked together: by the cart it came from, or by the order itself. A switch
+  of the store that turned meanwhile does not change what was asked. Two presses of one attempt at once are answered
+  with the same page, and the page the second one opened is closed, unless it is the one that was paid.
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
@@ -38,7 +42,6 @@ defmodule MishkaCommerce.Pay.Opening do
     |> begun()
   end
 
-  # All that was ever asked for one sale is locked together: by the cart it came from, or by the order itself.
   defp group(site_id, order_id) do
     Checkout
     |> Ash.Query.filter(order_id == ^order_id or for_order_id == ^order_id)
@@ -95,7 +98,6 @@ defmodule MishkaCommerce.Pay.Opening do
     Ash.create!(Checkout, terms, action: :system_write, tenant: site_id, authorize?: false)
   end
 
-  # A switch of the store that turned meanwhile does not change what was asked.
   defp again(same, terms) do
     asked = Map.drop(terms, [:hold, :snapshot])
 
@@ -111,7 +113,11 @@ defmodule MishkaCommerce.Pay.Opening do
   end
 
   @doc "The order costs something else now: ends what was opened to pay it, when it asks for more or less than is owed."
-  @spec order_changed(String.t(), %{id: String.t(), total: MishkaCommerce.Money.t()}) :: :ok
+  @spec order_changed(String.t(), %{
+          :id => String.t(),
+          :total => MishkaCommerce.Money.t(),
+          optional(atom()) => any()
+        }) :: :ok
   def order_changed(site_id, %{id: order_id, total: total}) do
     ends(site_id, group(site_id, order_id), fn attempt ->
       attempt.for_order_id == order_id and
@@ -159,11 +165,9 @@ defmodule MishkaCommerce.Pay.Opening do
     end
   end
 
-  # Two presses of one attempt at once, answered with the same page.
   defp late(%{state: :open, checkout_id: page} = now, page, url),
     do: {:ok, %{url: url, checkout: now}}
 
-  # The page this one opened is one too many, unless it is the page that was paid.
   defp late(%{checkout_id: kept} = now, page, _url) do
     if page != kept, do: :ok = Moves.close_later(now, page)
     :ok = Tending.close(now)

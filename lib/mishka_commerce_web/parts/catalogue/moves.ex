@@ -28,7 +28,8 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Moves do
   alias MishkaCmsCoreWeb.Live.Admin.Ask
   alias MishkaCommerce.Catalogue
   alias MishkaCommerce.Catalogue.Helpers.Names
-  alias MishkaCommerce.Catalogue.{Product, ProductList}
+  alias MishkaCommerce.Catalogue.Product
+  alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerceWeb.Shared.{Pages, Refusal}
   alias MishkaGervaz.Table.Web.{DataLoader, Events}
   alias MishkaGervaz.Toast
@@ -106,7 +107,11 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Moves do
     |> Ash.Query.filter(id not in ^but)
     |> Ash.Query.select([:id, :site_id])
     |> Ash.Query.limit(@most + 1)
-    |> Ash.Query.for_read(read(user), %{}, ProductList.scope(user))
+    |> Ash.Query.for_read(
+      Reader.action(user.site_id, :read, :master_read),
+      %{},
+      Reader.opts(user)
+    )
     |> Ash.read!()
     |> Enum.map(& &1.id)
   end
@@ -396,13 +401,14 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Moves do
     Product
     |> Ash.Query.filter(id in ^ids)
     |> Ash.Query.load(texts: [:language, :name, :tagline])
-    |> Ash.Query.for_read(read(user), %{}, ProductList.scope(user))
+    |> Ash.Query.for_read(
+      Reader.action(user.site_id, :read, :master_read),
+      %{},
+      Reader.opts(user)
+    )
     |> Ash.read!()
     |> Map.new(&{&1.id, &1})
   end
-
-  defp read(%{site_id: nil}), do: :master_read
-  defp read(_of_a_store), do: :read
 
   @doc "What a product with its texts is called."
   @spec name(map()) :: String.t()

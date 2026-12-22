@@ -10,6 +10,9 @@ defmodule MishkaCommerce.Offers.Changes.Runs do
     * with no option it is a save of the form: `start` says now, a later day or a draft, and a changed day moves the moment;
     * `now: true` starts it at this moment and keeps its last day;
     * `back: true` puts the status and the first day of an undone start back.
+
+  Only a draft may have no first day. A percent typed before another kind was picked is not kept, so the row says one
+  thing.
   """
 
   use Ash.Resource.Change
@@ -91,7 +94,6 @@ defmodule MishkaCommerce.Offers.Changes.Runs do
   defp after_today,
     do: dgettext_noop("errors", "has to be a day after today, or start it now")
 
-  # Only a draft may have no first day.
   defp picked_first_day(%{data: data} = changeset) do
     case {Changeset.get_attribute(changeset, :starts_on), data.status} do
       {nil, :draft} -> begins(changeset)
@@ -146,7 +148,6 @@ defmodule MishkaCommerce.Offers.Changes.Runs do
     end
   end
 
-  # A percent typed before another kind was picked is not kept, so the row says one thing.
   defp only_its_own(changeset) do
     kind = Changeset.get_attribute(changeset, :kind)
     others = @every -- Map.get(@values, kind, [])

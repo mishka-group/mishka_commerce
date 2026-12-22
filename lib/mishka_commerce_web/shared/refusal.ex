@@ -11,32 +11,35 @@ defmodule MishkaCommerceWeb.Shared.Refusal do
         {:error, error} -> Toast.push(socket, :error, Refusal.sentence(error))
       end
 
-  It is the sentence of the first validation or plugin that refused. Anything else (a lost connection, a broken row) is
-  "This could not be saved. Try again.": what it says is for the log.
+  `MishkaGervaz.Errors` words it, as it does on a form. This picks what a person may read: the first error of a
+  validation or a plugin. Anything else (a lost connection, a row that is gone) is "This could not be saved. Try
+  again.": what it says is for the log.
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  alias Ash.Error.Changes.{InvalidArgument, InvalidAttribute, InvalidChanges}
+  alias Ash.Error.Changes.{InvalidArgument, InvalidAttribute, InvalidChanges, Required}
+  alias MishkaGervaz.Errors
 
-  @doc "The sentence of `error`."
-  @spec sentence(term()) :: String.t()
-  def sentence(%Ash.Error.Forbidden{}), do: gettext("You may not do this.")
+  @told [InvalidArgument, InvalidAttribute, InvalidChanges, Required]
 
-  def sentence(%{errors: errors}) when is_list(errors),
-    do: Enum.find_value(errors, unknown(), &said/1)
+  @doc "The sentence of `error`, its field named as `resource` labels it."
+  @spec sentence(term(), module() | nil) :: String.t()
+  def sentence(error, resource \\ nil)
 
-  def sentence(_unknown), do: unknown()
+  def sentence(%Ash.Error.Forbidden{} = error, _resource), do: Errors.extract_error_message(error)
 
-  defp said(%module{message: message, vars: vars})
-       when module in [InvalidArgument, InvalidAttribute, InvalidChanges] and is_binary(message) do
-    case String.contains?(message, "{") and vars == [] do
-      true -> message
-      false -> Gettext.dgettext(MishkaCmsCore.Gettext, "errors", message, Map.new(vars))
+  def sentence(%{errors: errors}, resource) when is_list(errors) do
+    case Enum.find(errors, &told?/1) do
+      nil -> unknown()
+      error -> Errors.extract_error_message(error, resource)
     end
   end
 
-  defp said(_another), do: nil
+  def sentence(_unknown, _resource), do: unknown()
+
+  defp told?(%module{}), do: module in @told
+  defp told?(_another), do: false
 
   defp unknown, do: gettext("This could not be saved. Try again.")
 end

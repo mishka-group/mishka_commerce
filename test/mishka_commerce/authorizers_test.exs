@@ -13,6 +13,7 @@ defmodule MishkaCommerce.AuthorizersTest do
 
     assert Enum.sort(Authorizers.findings(OpenResource)) == [
              "#{name} has a bypass for people",
+             "#{name}.count_all is not kept to the actor's store",
              "#{name}.destroy is not kept to the actor's store",
              "#{name}.public_list is decided by no policy",
              "#{name}.read is not kept to the actor's store"

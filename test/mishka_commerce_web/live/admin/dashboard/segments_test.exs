@@ -29,7 +29,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SegmentsTest do
 
   defp open(conn, path \\ @path) do
     {:ok, view, _html} = live(conn, path)
-    render_async(view, 2_000)
+    at_rest(view)
     view
   end
 
@@ -110,7 +110,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SegmentsTest do
     view = open(keeper)
     assert words(view, "commerce-segments-idea-guest") =~ "3"
     press(view, "commerce-segments-idea-guest")
-    render_async(view, 2_000)
+    at_rest(view)
     form = element(view, "#commerce-segment-new form")
     assert render(form) =~ "Bought as a guest"
     render_submit(form, %{"form" => %{"name" => "Guests"}})
@@ -126,7 +126,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SegmentsTest do
   test "a new one opens with one condition to fill in", %{keeper: keeper} do
     view = open(keeper)
     press(view, "commerce-segments-new")
-    render_async(view, 2_000)
+    at_rest(view)
     assert has_element?(view, "#commerce-segment-new [data-row='0']")
     refute has_element?(view, "#commerce-segment-new [data-row='1']")
   end
@@ -136,7 +136,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SegmentsTest do
   } do
     view = open(keeper)
     press(view, "commerce-segments-new")
-    render_async(view, 2_000)
+    at_rest(view)
 
     fitting = fn tag ->
       conditions = %{"0" => %{"field" => "tag", "op" => "has", "value" => tag}}
@@ -164,7 +164,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SegmentsTest do
 
     press(view, "commerce-segment-rename-open")
 
-    render_async(view, 2_000)
+    at_rest(view)
 
     view
     |> element("#commerce-segment-rename form")

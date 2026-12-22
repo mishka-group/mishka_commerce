@@ -9,7 +9,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
 
   Everything on it is read and written in the customer's own store, for a master on All stores too
   (`MishkaCmsCore.Accounts.AdminSite.acting/2`). A customer of another store, and one that never was, is the
-  same "not here". One who was merged into another opens the one who stayed. The address holds the id alone.
+  same "not here", as is an id that is none. One who was merged into another opens the one who stayed. The address holds the id alone.
 
   ## Places
 
@@ -21,6 +21,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
     * `commerce:customer:side` - a card of the narrow column
 
   Each part is given the customer as its record.
+
+  The page reads its own again when another person or a job changes something of a customer. A read that fails for another
+  reason than "not here" is logged, and the page says no more than that.
   """
 
   use MishkaCmsCore.ExtensionLiveView
@@ -117,14 +120,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
     end
   end
 
-  # What is not there is no failure; anything else is, and the page still says no more than that.
   defp unread({:error, %{errors: [%NotFound{} | _none]}}), do: :ok
   defp unread(:error), do: :ok
 
   defp unread({:error, error}),
     do: Failure.log("a customer was not read for their page", :error, error, [])
 
-  # A text that is no id is not here either.
   defp customer(user, id) do
     with {:ok, id} <- Ecto.UUID.cast(id), do: read(user, id)
   end
@@ -158,7 +159,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
   defp consent(%{id: id}, opts),
     do: MishkaCommerce.customer_consent!(id, :email, opts ++ [not_found_error?: false])
 
-  # Another person or a job changed something of a customer: this page reads its own again.
   defp heard(%{assigns: %{customer: nil}} = socket), do: socket
 
   defp heard(%{assigns: %{customer: %{id: id}}} = socket) do
@@ -254,6 +254,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
     {:noreply, said(socket, done, reasoned(event, name(socket)))}
   end
 
+  def handle_event("commerce_part", %{"key" => key} = params, socket),
+    do: {:noreply, Slots.handle(Events.customer_actions(), key, socket, params)}
+
   defp reasoned("block", name), do: gettext("{$name} is blocked.", name: name)
 
   defp reasoned("stop_tax", name),
@@ -313,17 +316,15 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
 
   defp saved(%StoreCredit{amount_minor: minor}, socket) do
     words =
-      case minor > 0 do
-        true ->
-          gettext("{$name} has {$balance} of store credit now.",
-            name: name(socket),
-            balance: Money.format(socket.assigns.balance)
-          )
-
-        false ->
-          gettext("It is taken away. {$balance} is left.",
-            balance: Money.format(socket.assigns.balance)
-          )
+      if minor > 0 do
+        gettext("{$name} has {$balance} of store credit now.",
+          name: name(socket),
+          balance: Money.format(socket.assigns.balance)
+        )
+      else
+        gettext("It is taken away. {$balance} is left.",
+          balance: Money.format(socket.assigns.balance)
+        )
       end
 
     ok(socket, words)
@@ -376,7 +377,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
   defp under(%{is_erased: true}), do: gettext("Erased. What is left is what the books need.")
   defp under(_customer), do: gettext("Who they are, what they have and what you know of them.")
 
-  # The address their parcels go to, or the first one there is.
   defp home(%{main_address: %{} = address}), do: Lines.one_line(address)
   defp home(_none), do: nil
 
@@ -398,10 +398,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
   defp fit(%{country: nil}), do: nil
 
   defp fit(%{tax_number: number, country: country}) do
-    case TaxNumber.fits?(number, country) do
-      true -> {:ok, gettext("Looks right for {$country}", country: Countries.name(country))}
-      false -> {:warn, gettext("Does not fit {$country}", country: Countries.name(country))}
-    end
+    if TaxNumber.fits?(number, country),
+      do: {:ok, gettext("Looks right for {$country}", country: Countries.name(country))},
+      else: {:warn, gettext("Does not fit {$country}", country: Countries.name(country))}
   end
 
   defp tax_help(%{country: nil}),

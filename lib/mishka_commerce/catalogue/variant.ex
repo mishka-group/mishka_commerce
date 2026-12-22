@@ -39,7 +39,7 @@ defmodule MishkaCommerce.Catalogue.Variant do
 
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
-  alias MishkaCommerce.Catalogue.Changes.{PriceMoved, Tell, Version}
+  alias MishkaCommerce.Catalogue.Changes.{PriceMoved, Version}
   alias MishkaCommerce.Catalogue.Validations.{CompareAt, OwnPrice}
 
   @names ["admin:dashboard:commerce:catalogue", "admin:api:commerce:catalogue"]
@@ -138,7 +138,6 @@ defmodule MishkaCommerce.Catalogue.Variant do
       validate {TenantContext, require_master: false}
       change Version
       change PriceMoved
-      change {Tell, event: :updated}
     end
 
     update :set_low_mark do
@@ -302,6 +301,12 @@ defmodule MishkaCommerce.Catalogue.Variant do
     calculate :name_in, :string, expr(product.name_in(language: ^arg(:language))) do
       description "The name of its product in `language`, for a sort."
       argument :language, :string, allow_nil?: false
+    end
+
+    calculate :known_as,
+              :string,
+              expr(string_downcase(string_join([product.known_as, sku], " "))) do
+      description "What a picker of a variant searches in: what its product is known as, and its SKU."
     end
 
     calculate :charged_in, :string, expr(product.charged_in) do

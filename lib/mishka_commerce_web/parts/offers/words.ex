@@ -6,6 +6,8 @@ defmodule MishkaCommerceWeb.Parts.Offers.Words do
   @moduledoc """
   A discount in plain words: its rules on one line, when it runs, and, before it is saved, what it will do with
   a cart as an example. The example is counted by `MishkaCommerce.Offers.Apply`, as the checkout counts.
+
+  A box of the kind's own that was left empty says nothing yet.
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
@@ -107,7 +109,6 @@ defmodule MishkaCommerceWeb.Parts.Offers.Words do
     end
   end
 
-  # The kind's own numbers have to be there: a percent box left empty says nothing yet.
   defp offer(state) do
     kind = Fields.value(state, :kind)
 
@@ -163,13 +164,12 @@ defmodule MishkaCommerceWeb.Parts.Offers.Words do
 
     cond do
       not Fields.by_code?(state) -> :by_itself
-      is_binary(code) and code != "" -> {:typed, code |> String.trim() |> String.upcase()}
+      is_binary(code) and code != "" -> {:typed, String.upcase(String.trim(code))}
       state.mode == :update -> :its_code
       true -> :made
     end
   end
 
-  # Who it is for: everybody, the buyers of a segment by its name, or nobody when the segment is deleted.
   defp segment(state) do
     case Fields.value(state, :segment_id) do
       id when is_binary(id) ->

@@ -6,7 +6,7 @@ defmodule MishkaCommerce.Pay.OpeningTest do
   # Rows of the table in docs/handoffs/2026-12-22-getting-paid.md that a random run seldom meets, or whose words count.
   use MishkaCommerce.Test.Case, async: true
 
-  import MishkaCommerce.Test.Pay, only: [connected: 3, payments: 1]
+  import MishkaCommerce.Test.Pay, only: [bought: 1, connected: 3, payments: 1]
 
   alias MishkaCommerce.{Events, Money, Pay}
   alias MishkaCommerce.Pay.{Checkout, Moves}
@@ -27,7 +27,6 @@ defmodule MishkaCommerce.Pay.OpeningTest do
       way: "stripe:card",
       cart_id: cart,
       cart_version: "v1",
-      snapshot: %{"lines" => []},
       attempt: 1,
       total: usd(5000),
       tax: nil,
@@ -35,7 +34,8 @@ defmodule MishkaCommerce.Pay.OpeningTest do
       cancel_url: "https://shop.test/b"
     }
 
-    Pay.checkout(site_id(world), Map.merge(asked, more))
+    asked = Map.merge(asked, more)
+    Pay.checkout(site_id(world), Map.put(asked, :snapshot, bought(asked.total.minor)))
   end
 
   defp opened(world, cart, more \\ %{}) do

@@ -29,7 +29,7 @@ all or nothing, never more than there is, no deadlock, safe to run again. To cal
   `assert_adds_up/1` (`MishkaCommerce.Test.Stock`).
 - **One row ends a hold** (ADR 0024): the sale, the buyer who leaves and the clock update it where it still is `held`.
 - **An atomic update whose filter says "there is enough"** is the check and the write in one. Never read, then write.
-- **Plugins are asked about what a person does, once** (`Changes.AskMove`), and never about what an order does.
+- **Plugins are asked about what a person does, once** (the shared `Ask`), and never about what an order does.
 - **`commerce:stock:ran_low` and `came_back` are told once a crossing**, by the mark (`StockMark`), and not from a number a
   page read.
 - **A buyer's address leaves through `Stock.letter/2` alone.** A notice carries the request's id. An address that said
@@ -43,5 +43,4 @@ all or nothing, never more than there is, no deadlock, safe to run again. To cal
 - `Ash.bulk_update` with a nested action that fails rolls back the outer transaction and loses the error's path:
   `rollback_on_error?: false`, as in `Stock.count/2`.
 - Loads over every store need `multitenancy :bypass_all`; plain `:bypass` leaves the nested ones without a tenant.
-- `stock/__manual/` holds the manual actions of the page's forms. The skill's folder for them is `__actions`: a new one
-  goes there.
+- `stock/__actions/` holds the manual and generic actions. `stock/sheet.ex` reads one variant, place or batch for the page.

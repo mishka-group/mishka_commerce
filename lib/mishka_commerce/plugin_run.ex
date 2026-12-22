@@ -112,14 +112,12 @@ defmodule MishkaCommerce.PluginRun do
   defp payload!(event, events, payload, site_id) do
     given? = is_map(payload) and not is_struct(payload) and is_binary(site_id)
 
-    case event in events and given? and not refuses?(payload) do
-      true ->
-        Map.put(payload, :site_id, site_id)
-
-      false ->
-        raise ArgumentError,
-              "MishkaCommerce.PluginRun takes an event of MishkaCommerce.Events, a map with no refusal " <>
-                "in it and a store's id"
+    if event in events and given? and not refuses?(payload) do
+      Map.put(payload, :site_id, site_id)
+    else
+      raise ArgumentError,
+            "MishkaCommerce.PluginRun takes an event of MishkaCommerce.Events, a map with no refusal " <>
+              "in it and a store's id"
     end
   end
 
@@ -130,8 +128,10 @@ defmodule MishkaCommerce.PluginRun do
     end
   end
 
-  defp plugins(:ok, event, site_id),
-    do: {:ok, event |> Plugins.running() |> Enum.filter(&Plugins.on?(&1, site_id))}
+  defp plugins(:ok, event, site_id) do
+    running = event |> Plugins.running() |> Enum.filter(&Plugins.on?(&1, site_id))
+    {:ok, running}
+  end
 
   # A started plugin is not loaded. Which one is not known, so no switch of the store's is asked.
   defp plugins(_error, _event, _site_id), do: :cannot_run
@@ -179,10 +179,7 @@ defmodule MishkaCommerce.PluginRun do
   defp judge(_other), do: {:wrong_reply, nil}
 
   defp judged(answered, otherwise) do
-    case refuses?(answered) do
-      true -> refusal(answered)
-      false -> otherwise
-    end
+    if refuses?(answered), do: refusal(answered), else: otherwise
   end
 
   defp refuses?(payload), do: Enum.any?(@refusals, &is_map_key(payload, &1))
@@ -212,17 +209,13 @@ defmodule MishkaCommerce.PluginRun do
   end
 
   defp key(plugin) do
-    case Plugins.contract?(plugin) do
-      true -> Plugins.plugin_key(plugin)
-      false -> nil
-    end
+    if Plugins.contract?(plugin), do: Plugins.plugin_key(plugin), else: nil
   end
 
   defp call(plugin, payload, meta) do
-    case Code.ensure_loaded?(plugin) and function_exported?(plugin, :call, 2) do
-      true -> plugin.call(payload, meta)
-      false -> plugin.call(payload)
-    end
+    if Code.ensure_loaded?(plugin) and function_exported?(plugin, :call, 2),
+      do: plugin.call(payload, meta),
+      else: plugin.call(payload)
   end
 
   defp caught(what, event, fun) do
@@ -263,10 +256,7 @@ defmodule MishkaCommerce.PluginRun do
   end
 
   defp name(plugin) do
-    case Plugins.contract?(plugin) do
-      true -> plugin.info().label
-      false -> gettext("A plugin of this store")
-    end
+    if Plugins.contract?(plugin), do: plugin.info().label, else: gettext("A plugin of this store")
   end
 
   defp sentence(:timeout, plugin),

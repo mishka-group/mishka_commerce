@@ -220,7 +220,7 @@ Its own events are `commerce:*`, listed on #3 (AGENTS.md, rule 26).
 4. Install is idempotent and runs only on an admin's request.
 5. The host's config lines for Commerce stay local; only the extension's own files are committed.
 6. What changes a line of the sidebar's status card calls `MishkaCmsCore.Layouts.SidebarStatus.changed/1` with the site once
-   the change is committed (`Ash.Changeset.after_transaction/2`, as `lib/mishka_commerce/store/__changes/tell_store.ex`). Before
+   the change is committed (`Ash.Changeset.after_transaction/2`, as `sidebar/3` of `lib/mishka_commerce/store/store_profile.ex`). Before
    the commit the card reads the old row and keeps it.
 7. The test host in `test/support/` mirrors the CMS router and pipelines, so tests exercise real
    tenancy and permissions.

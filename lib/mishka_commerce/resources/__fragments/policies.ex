@@ -70,7 +70,7 @@ for {fragment, area, dashboard, api} <- [
 
     alias MishkaCmsCore.Accounts.Checks.AccessPermissions
     alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
-    alias MishkaCommerce.Resources.Checks.{AdminAction, Master}
+    alias MishkaCommerce.Resources.Checks.{AdminAction, Master, OwnStore}
 
     @names [dashboard, api]
 
@@ -102,9 +102,14 @@ for {fragment, area, dashboard, api} <- [
         authorize_if {AccessPermissions, permissions: @names}
       end
 
-      policy AdminAction do
+      policy [AdminAction, action_type([:read, :create, :update, :destroy])] do
         authorize_if Master
         authorize_if expr(site_id == ^actor(:site_id))
+      end
+
+      policy [AdminAction, action_type(:action)] do
+        authorize_if Master
+        authorize_if OwnStore
       end
     end
 

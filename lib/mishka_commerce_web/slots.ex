@@ -47,8 +47,10 @@ defmodule MishkaCommerceWeb.Slots do
   """
   @spec handle(String.t(), String.t(), Phoenix.LiveView.Socket.t(), map()) ::
           Phoenix.LiveView.Socket.t()
-  def handle(name, key, %{assigns: %{current_user: user}} = socket, params \\ %{}),
-    do: name |> parts(user) |> PageParts.handle(key, socket, params)
+  def handle(name, key, %{assigns: assigns} = socket, params \\ %{}) do
+    user = assigns[:user] || assigns.current_user
+    name |> parts(user) |> PageParts.handle(key, socket, params)
+  end
 
   @doc "Draws the parts of the place `name`, in their order."
   attr(:name, :string, required: true)

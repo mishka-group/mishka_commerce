@@ -23,7 +23,8 @@ defmodule MishkaCommerce.Pay.Way do
     extensions: [AshEvents.Events],
     fragments: [
       MishkaCommerce.Resources.Fragments.PaymentPolicies,
-      MishkaCommerce.Resources.Fragments.HowItGoes
+      MishkaCommerce.Resources.Fragments.HowItGoes,
+      MishkaCommerce.Pay.Fragments.WayForm
     ]
 
   alias MishkaCommerce.Pay.Changes.MoveWay

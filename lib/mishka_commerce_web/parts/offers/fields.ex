@@ -122,10 +122,9 @@ defmodule MishkaCommerceWeb.Parts.Offers.Fields do
   @doc "What the percent is taken off, for a kind where that is not every item."
   @spec percent_help(map()) :: String.t()
   def percent_help(state) do
-    case buy_get?(state) do
-      true -> gettext("Off the cheaper items only, from 1 to 100. With 100 they are free.")
-      false -> gettext("A whole number from 1 to 100.")
-    end
+    if buy_get?(state),
+      do: gettext("Off the cheaper items only, from 1 to 100. With 100 they are free."),
+      else: gettext("A whole number from 1 to 100.")
   end
 
   @doc "The box of the amount, with the most the currency allows."

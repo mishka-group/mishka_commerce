@@ -72,7 +72,8 @@ defmodule MishkaCommerce.Pay.WayInfo do
   end
 
   @doc "The name of a row at the checkout."
-  @spec key(%{provider: String.t(), method: String.t() | nil}) :: String.t()
+  @spec key(%{:provider => String.t(), :method => String.t() | nil, optional(atom()) => any()}) ::
+          String.t()
   def key(%{provider: provider, method: nil}), do: provider
   def key(%{provider: provider, method: method}), do: "#{provider}:#{method}"
 end

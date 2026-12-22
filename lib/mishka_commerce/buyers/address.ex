@@ -32,7 +32,8 @@ defmodule MishkaCommerce.Buyers.Address do
   alias MishkaCommerce.Buyers.Changes.{Happened, OneDefault, OwnCustomer, StillHere}
   alias MishkaCommerce.Buyers.{Helpers, MoveAddresses}
   alias MishkaCommerce.Buyers.Signals.CustomerMerged
-  alias MishkaCommerce.Buyers.Validations.{Country, RoomForOne}
+  alias MishkaCommerce.Buyers.Validations.RoomForOne
+  alias MishkaCommerceWeb.FieldTypes.Countries
 
   @fields [
     :name,
@@ -64,7 +65,7 @@ defmodule MishkaCommerce.Buyers.Address do
     field :city, :string, derives: "sanitize(trim, squish)"
     field :region, :string, derives: "sanitize(trim, squish)"
     field :postcode, :string, derives: "sanitize(trim, squish, upcase)"
-    field :country, :string, derives: "sanitize(trim, upcase)"
+    field :country, :string, validator: {Countries, :valid}
     field :phone, :string, derives: "sanitize(trim, squish)"
   end
 
@@ -194,7 +195,6 @@ defmodule MishkaCommerce.Buyers.Address do
 
   validations do
     validate present(:country), message: @needed, on: [:create, :update]
-    validate {Country, attribute: :country}, on: [:create, :update], where: [changing(:country)]
 
     validate present([:line1, :city], at_least: 1),
       message: dgettext_noop("errors", "needs a street or a city"),

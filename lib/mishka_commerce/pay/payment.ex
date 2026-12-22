@@ -49,11 +49,14 @@ defmodule MishkaCommerce.Pay.Payment do
     domain: MishkaCommerce,
     data_layer: AshPostgres.DataLayer,
     notifiers: [Ash.Notifier.PubSub],
-    extensions: [MishkaPay.Ash.Resource, AshOban],
-    fragments: [MishkaCommerce.Resources.Fragments.PaymentPolicies]
+    extensions: [MishkaPay.Ash.Resource, AshOban, GuardedStruct.AshResource],
+    fragments: [
+      MishkaCommerce.Resources.Fragments.PaymentPolicies,
+      MishkaCommerce.Pay.Fragments.PaymentNeeds
+    ]
 
   alias MishkaCommerce.Pay.Changes.{OwnTenant, ProviderFacts}
-  alias MishkaCommerce.Pay.Tenant
+  alias MishkaCommerce.Pay.{Report, Tenant}
   alias MishkaCommerce.Pay.Validations.ThroughPay
   alias MishkaPay.Ash.Payment.Sync
   alias MishkaPay.Ash.Resource.Kinds
@@ -118,6 +121,11 @@ defmodule MishkaCommerce.Pay.Payment do
     end
   end
 
+  guardedstruct do
+    auto_wire true
+    field :going_back, :map, struct: MishkaCommerce.Pay.GoingBack
+  end
+
   actions do
     read :to_drive do
       description "The payments of every store the job comes back to."
@@ -163,6 +171,11 @@ defmodule MishkaCommerce.Pay.Payment do
       description "The store's payments."
       primary? true
       pagination offset?: true, keyset?: true, required?: false, countable: true
+    end
+
+    action :report, :map do
+      description "What the payments of the last 30 days came to, grouped (`MishkaCommerce.Pay.Report`)."
+      run fn %{tenant: site_id}, _context -> {:ok, Report.of(site_id)} end
     end
 
     create :sync do
@@ -312,8 +325,7 @@ defmodule MishkaCommerce.Pay.Payment do
     attribute :going_back, :map do
       allow_nil? false
       default %{}
-
-      description "What was asked to be given back, by its reference: how much, and how far it is."
+      description "What was asked to be given back (`MishkaCommerce.Pay.GoingBack`)."
     end
 
     attribute :drive_at, :utc_datetime_usec do

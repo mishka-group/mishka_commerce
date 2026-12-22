@@ -14,6 +14,8 @@ defmodule MishkaCommerce.Offers.Facts do
     * once for each buyer counts the uses of every row the person has in the store (`MishkaCommerce.Buyers.ids/1`),
       so by their email;
     * a first order is one with no order before it, which the caller counts.
+
+  A kind whose plugin is off gives nothing, as a code the store does not have.
   """
 
   require Ash.Query
@@ -100,7 +102,6 @@ defmodule MishkaCommerce.Offers.Facts do
     end
   end
 
-  # A kind whose plugin is off gives nothing, as a code the store has not.
   defp offer(%{kind: kind, site_id: site_id} = discount, code, customer, orders_before, used) do
     case Kinds.plugin(kind, site_id) do
       {:ok, plugin} ->

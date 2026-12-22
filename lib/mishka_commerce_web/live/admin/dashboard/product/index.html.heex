@@ -183,7 +183,16 @@ SPDX-License-Identifier: Apache-2.0
           data-testid="commerce-product-sums"
         >
           <span>{ProductWords.sums(@product)}</span>
-          <span>{ProductWords.sold_out_way(@product)}</span>
+          <span :if={way = ProductWords.sold_out_way(@product)}>
+            {way}
+            <.link
+              navigate={path(@socket, "#{@products}/#{@product.id}/edit?at=sold_out")}
+              class="font-bold text-[#4f4bcc] no-underline hover:underline"
+              data-testid="commerce-product-sold-out-change"
+            >
+              {gettext("Change")}
+            </.link>
+          </span>
         </div>
       </Components.card>
 

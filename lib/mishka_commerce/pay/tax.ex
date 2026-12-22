@@ -23,6 +23,9 @@ defmodule MishkaCommerce.Pay.Tax do
   Before the service is asked, the plugins of `commerce:tax:before_calculate` may change the lines or refuse.
   What they answer is checked again like a form's.
 
+  Neither is what the service answers taken on trust: it must be of this store, in this currency, and never below
+  zero.
+
   A buyer marked "no tax" (`no_tax: true`) pays none while the store's switch says so. A delivery that is not
   taxed is not sent.
 
@@ -36,6 +39,9 @@ defmodule MishkaCommerce.Pay.Tax do
 
   `holds?/3` asks the same of the answer a checkout is opened with, all but the lines and the buyer: ask
   `calculate/3` once more, with the last answer, as the buyer presses the button.
+
+  A store that changed its keys or a place while the service counted has an answer to something else, which is not
+  kept.
 
   ## Telemetry
 
@@ -109,7 +115,6 @@ defmodule MishkaCommerce.Pay.Tax do
     end
   end
 
-  # What decides the tax beside the cart itself.
   defp basis(site_id, service) do
     own = if function_exported?(service, :basis, 1), do: service.basis(site_id)
     switches = Enum.map(@switches, &Settings.get(&1, site_id))
@@ -206,11 +211,12 @@ defmodule MishkaCommerce.Pay.Tax do
       lines: lines
     }
 
-    with {:ok, request} <- attrs |> with_delivery(asked[:delivery], site_id) |> built(),
-         true <- one_currency?(request) do
-      {:ok, request}
-    else
-      _wrong -> {:error, gettext("The tax of this cart cannot be worked out.")}
+    attrs
+    |> with_delivery(asked[:delivery], site_id)
+    |> TaxRequest.builder()
+    |> case do
+      {:ok, request} -> {:ok, request}
+      {:error, _wrong} -> {:error, gettext("The tax of this cart cannot be worked out.")}
     end
   end
 
@@ -221,15 +227,6 @@ defmodule MishkaCommerce.Pay.Tax do
   end
 
   defp with_delivery(attrs, _nothing, _site_id), do: attrs
-
-  defp built(attrs), do: TaxRequest.builder(attrs)
-
-  defp one_currency?(%{currency: currency, lines: lines, delivery: delivery}) do
-    lines
-    |> Enum.map(& &1.amount.currency)
-    |> Kernel.++(if(delivery, do: [delivery.currency], else: []))
-    |> Enum.all?(&(&1 == currency))
-  end
 
   defp same?(%TaxAnswer{free: false, hash: hash} = last, request, hash) do
     fresh?(last) and last.site_id == request.site_id and last.currency == request.currency
@@ -277,7 +274,6 @@ defmodule MishkaCommerce.Pay.Tax do
       :failed
   end
 
-  # Another package's answer: of this store, in this currency, and no tax below zero.
   defp checked({:ok, %TaxAnswer{} = answer}, request) do
     ours? = answer.site_id == request.site_id and answer.currency == request.currency
     amounts = [answer.tax_minor, answer.delivery_minor | Enum.map(answer.lines, & &1.tax_minor)]
@@ -292,7 +288,6 @@ defmodule MishkaCommerce.Pay.Tax do
 
   defp checked(_wrong, _request), do: {:error, failed()}
 
-  # A store that changed its keys or a place while the service counted has an answer to something else.
   defp kept({:ok, %{site_id: site_id} = answer}, service, basis, hash) do
     case basis(site_id, service) do
       ^basis ->

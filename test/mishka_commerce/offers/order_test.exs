@@ -24,7 +24,6 @@ defmodule MishkaCommerce.Offers.OrderTest do
   defp uses(world, name), do: thing(again(world, name), name).uses_count
   defp reason(applied), do: applied.why_not && applied.why_not.reason
 
-  # What so many wrong codes leave behind, counted as `price/3` counts them and with none looked up.
   defp guessed(world, times, who \\ []) do
     for n <- 1..times do
       mine = Map.merge(%{visitor: "guesser-#{n}", account: nil, address: nil}, Map.new(who))

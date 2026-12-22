@@ -6,6 +6,7 @@ defmodule MishkaCommerce.TenantTest do
   use MishkaCommerce.Test.TenantCase,
     domain: MishkaCommerce,
     except: [
+      MishkaCommerce.Catalogue.KeptEdit,
       MishkaCommerce.EventLog,
       MishkaCommerce.Pay.InboxEvent,
       MishkaCommerce.Pay.WebhookRejection

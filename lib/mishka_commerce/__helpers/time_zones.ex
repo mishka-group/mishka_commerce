@@ -16,6 +16,8 @@ defmodule MishkaCommerce.Helpers.TimeZones do
   needs neither.
   """
 
+  use Gettext, backend: MishkaCmsCore.Gettext
+
   @doc "The time zone of the store `site_id`."
   @spec of(String.t()) :: String.t()
   def of(site_id),
@@ -63,6 +65,18 @@ defmodule MishkaCommerce.Helpers.TimeZones do
     case :persistent_term.get(key, nil) do
       nil -> tap(made(), &:persistent_term.put(key, &1))
       options -> options
+    end
+  end
+
+  @doc "The `validator:` of a field that holds one. An empty one is left to the attribute, which says it is required."
+  @spec valid(atom(), String.t() | nil) ::
+          {:ok, atom(), String.t() | nil} | {:error, atom(), String.t()}
+  def valid(field, nil), do: {:ok, field, nil}
+
+  def valid(field, zone) do
+    case DateTime.now(zone) do
+      {:ok, _now} -> {:ok, field, zone}
+      {:error, _unknown} -> {:error, field, dgettext_noop("errors", "is not a time zone")}
     end
   end
 

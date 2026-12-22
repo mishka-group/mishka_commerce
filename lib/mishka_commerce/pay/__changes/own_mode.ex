@@ -6,6 +6,9 @@ defmodule MishkaCommerce.Pay.Changes.OwnMode do
   @moduledoc """
   A provider that needs no keys (`MishkaCommerce.Pay.Keys.needed?/1`), such as cash on delivery, has no test
   mode: its connection is live, unless the caller asked for a mode, which `ReadyKeys` then answers.
+
+  What the caller asked for is read off the params: the resource's own default is a change of the attribute too, and
+  nobody asked for it.
   """
 
   use Ash.Resource.Change
@@ -22,6 +25,5 @@ defmodule MishkaCommerce.Pay.Changes.OwnMode do
       else: changeset
   end
 
-  # Not `changing_attribute?/2`: the resource's own default is a change too, and nobody asked for it.
   defp asked?(%{params: params}), do: Map.has_key?(params, :mode) or Map.has_key?(params, "mode")
 end
