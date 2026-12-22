@@ -19,10 +19,9 @@ defmodule MishkaCommerce.Pay.Hooks.WebhookAnswered do
     do: Ours.run(state, MishkaPay.Events.webhook_answered(), [InboxEvent.MishkaPayAnswerListener])
 
   def call(%{event: nil, tenant: tenant} = state) do
-    case tenant == nil or Tenant.parse(tenant) != :error do
-      true -> WebhookRejection.MishkaPayListener.call(state)
-      false -> {:reply, state}
-    end
+    if tenant == nil or Tenant.parse(tenant) != :error,
+      do: WebhookRejection.MishkaPayListener.call(state),
+      else: {:reply, state}
   end
 
   def call(state), do: {:reply, state}

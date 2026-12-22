@@ -68,19 +68,13 @@ defmodule MishkaCommerce.Pay.Opening do
   defp next(attempts),
     do: attempts |> Enum.map(& &1.attempt) |> Enum.max(fn -> 0 end) |> Kernel.+(1)
 
-  defp begun(answer) do
-    case answer do
-      {:ok, {:new, checkout, ended}} ->
-        Enum.each(ended, &Tending.close/1)
-        {:ok, checkout}
-
-      {:ok, kept_or_refused} ->
-        kept_or_refused
-
-      :not_written ->
-        {:error, changed()}
-    end
+  defp begun({:ok, {:new, checkout, ended}}) do
+    Enum.each(ended, &Tending.close/1)
+    {:ok, checkout}
   end
+
+  defp begun({:ok, kept_or_refused}), do: kept_or_refused
+  defp begun(:not_written), do: {:error, changed()}
 
   defp attempted(site_id, terms, attempts) do
     same = Enum.find(attempts, &(&1.attempt == terms.attempt))
@@ -101,14 +95,13 @@ defmodule MishkaCommerce.Pay.Opening do
     Ash.create!(Checkout, terms, action: :system_write, tenant: site_id, authorize?: false)
   end
 
+  # A switch of the store that turned meanwhile does not change what was asked.
   defp again(same, terms) do
-    # A switch of the store that turned meanwhile does not change what was asked.
     asked = Map.drop(terms, [:hold, :snapshot])
 
-    case Moves.payable?(same) and Map.take(same, Map.keys(asked)) == asked do
-      true -> {:ok, same}
-      false -> {:error, changed()}
-    end
+    if Moves.payable?(same) and Map.take(same, Map.keys(asked)) == asked,
+      do: {:ok, same},
+      else: {:error, changed()}
   end
 
   @doc "The cart is not what it was: ends the attempts of another version, but for one that has its money."

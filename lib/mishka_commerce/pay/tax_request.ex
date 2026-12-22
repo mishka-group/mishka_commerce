@@ -27,10 +27,9 @@ defmodule MishkaCommerce.Pay.TaxRequest do
     references = for %{reference: reference} when is_binary(reference) <- lines, do: reference
     named? = length(references) == length(lines) and Enum.uniq(references) == references
 
-    case named? and Enum.all?(lines, &line?/1) do
-      true -> {:ok, field, lines}
-      false -> {:error, field, "each line needs a reference of its own, an amount and a quantity"}
-    end
+    if named? and Enum.all?(lines, &line?/1),
+      do: {:ok, field, lines},
+      else: {:error, field, "each line needs a reference of its own, an amount and a quantity"}
   end
 
   def lines_field(field, _other), do: {:error, field, "a list of lines"}

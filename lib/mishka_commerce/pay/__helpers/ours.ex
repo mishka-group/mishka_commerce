@@ -35,13 +35,11 @@ defmodule MishkaCommerce.Pay.Helpers.Ours do
 
   # A listener that is newer than the mishka_pay in use is not there.
   defp heard(listener, state) do
-    case Code.ensure_loaded?(listener) do
-      true ->
-        {:reply, state} = listener.call(state)
-        state
-
-      false ->
-        state
+    if Code.ensure_loaded?(listener) do
+      {:reply, state} = listener.call(state)
+      state
+    else
+      state
     end
   end
 end

@@ -56,6 +56,16 @@ defmodule MishkaCommerce.Pay.Checkout do
     custom_indexes do
       index [:site_id, :order_id]
     end
+
+    check_constraints do
+      check_constraint :total_minor, "pay_checkout_total",
+        check: "total_minor >= 0",
+        message: "is less than nothing"
+
+      check_constraint :order_id, "pay_checkout_has_its_order",
+        check: "state NOT IN ('waiting', 'held', 'settled') OR order_id IS NOT NULL",
+        message: "is needed once the money has an order"
+    end
   end
 
   oban do

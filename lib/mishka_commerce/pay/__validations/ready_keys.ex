@@ -34,10 +34,9 @@ defmodule MishkaCommerce.Pay.Validations.ReadyKeys do
     typed = changeset |> Changeset.get_attribute(attribute) |> secret()
     kept = changeset.data |> Map.get(attribute) |> secret()
 
-    case ready?(typed) or (typed == :untouched and ready?(kept)) do
-      true -> :ok
-      false -> {:error, field: attribute, message: missing(mode)}
-    end
+    if ready?(typed) or (typed == :untouched and ready?(kept)),
+      do: :ok,
+      else: {:error, field: attribute, message: missing(mode)}
   end
 
   defp attribute(:live), do: :live_keys

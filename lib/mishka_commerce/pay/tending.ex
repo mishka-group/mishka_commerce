@@ -38,7 +38,8 @@ defmodule MishkaCommerce.Pay.Tending do
 
   @doc """
   Reads the attempt at its provider as if it had sent a message: a payment on it is written, and one that ended
-  there is closed. Answers the attempt as it is after that.
+  there is closed. A declined card is no end: the buyer's page is still there, for another one. Answers the attempt as
+  it is after that.
   """
   @spec refresh(Checkout.t()) :: {:ok, Checkout.t()} | {:error, String.t()}
   def refresh(%Checkout{checkout_id: nil} = checkout), do: {:ok, Moves.now(checkout)}
@@ -49,7 +50,6 @@ defmodule MishkaCommerce.Pay.Tending do
 
     with {:ok, %{reference: ^id} = page} <- Pay.worded(read),
          {:ok, status} <- paid(checkout, page.payment_id) do
-      # A declined card is no end: the buyer's page is still there, for another one.
       ended? = page.status == :expired or status in [:paid, :canceled, :refunded]
       if page.status == :expired and status in [nil, :failed, :canceled], do: ended(checkout)
 

@@ -215,10 +215,9 @@ defmodule MishkaCommerce.Pay.Tax do
   end
 
   defp with_delivery(attrs, %{minor: minor} = delivery, site_id) when minor > 0 do
-    case Settings.get("commerce.tax.on_delivery", site_id) do
-      true -> Map.put(attrs, :delivery, delivery)
-      _not_taxed -> attrs
-    end
+    if Settings.get("commerce.tax.on_delivery", site_id),
+      do: Map.put(attrs, :delivery, delivery),
+      else: attrs
   end
 
   defp with_delivery(attrs, _nothing, _site_id), do: attrs
@@ -283,10 +282,9 @@ defmodule MishkaCommerce.Pay.Tax do
     ours? = answer.site_id == request.site_id and answer.currency == request.currency
     amounts = [answer.tax_minor, answer.delivery_minor | Enum.map(answer.lines, & &1.tax_minor)]
 
-    case ours? and Enum.all?(amounts, &(is_integer(&1) and &1 >= 0)) do
-      true -> {:ok, answer}
-      false -> {:error, failed()}
-    end
+    if ours? and Enum.all?(amounts, &(is_integer(&1) and &1 >= 0)),
+      do: {:ok, answer},
+      else: {:error, failed()}
   end
 
   defp checked({:error, sentence}, _request) when is_binary(sentence),

@@ -135,10 +135,9 @@ defmodule MishkaCommerce.Pay.Refunding do
   def seen(%Payment{going_back: asked, synced_at: read_at} = payment) do
     now = Map.new(asked, fn {reference, entry} -> {reference, seen(entry, read_at)} end)
 
-    case now == asked do
-      true -> {:ok, payment}
-      false -> {:ok, Settling.write(payment, :system_going_back, %{going_back: now})}
-    end
+    if now == asked,
+      do: {:ok, payment},
+      else: {:ok, Settling.write(payment, :system_going_back, %{going_back: now})}
   end
 
   defp seen(%{"state" => "sent", "at" => at} = entry, read_at) do
@@ -169,7 +168,8 @@ defmodule MishkaCommerce.Pay.Refunding do
   defp locked(%{id: id, site_id: site_id}, fun) do
     {:ok, {:said, answer}} =
       Ash.transaction(Payment, fn ->
-        {:said, id |> Settling.payment(site_id, :for_update) |> fun.()}
+        answer = id |> Settling.payment(site_id, :for_update) |> fun.()
+        {:said, answer}
       end)
 
     answer

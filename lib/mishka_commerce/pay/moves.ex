@@ -20,6 +20,7 @@ defmodule MishkaCommerce.Pay.Moves do
 
   require Ash.Query
 
+  alias AshPostgres.DataLayer.Info
   alias MishkaCommerce.Pay.Checkout
 
   @paths %{
@@ -33,7 +34,6 @@ defmodule MishkaCommerce.Pay.Moves do
   }
 
   @payable [:opening, :open]
-  @repo Application.compile_env!(:mishka_cms_core, :repo)
 
   @doc "The states each state may become."
   @spec paths() :: %{atom() => [atom()]}
@@ -96,8 +96,10 @@ defmodule MishkaCommerce.Pay.Moves do
   def cart(site_id, cart_id, fun) do
     decided =
       Ash.transaction(Checkout, fn ->
-        @repo.query!("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", ["pay:" <> cart_id])
-        {:said, site_id |> locked(cart_id) |> fun.()}
+        repo().query!("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", ["pay:" <> cart_id])
+
+        answer = site_id |> locked(cart_id) |> fun.()
+        {:said, answer}
       end)
 
     case decided do
@@ -112,7 +114,7 @@ defmodule MishkaCommerce.Pay.Moves do
   """
   @spec outside!(String.t()) :: :ok
   def outside!(what) do
-    if @repo.in_transaction?(),
+    if repo().in_transaction?(),
       do:
         raise(
           ArgumentError,
@@ -145,4 +147,6 @@ defmodule MishkaCommerce.Pay.Moves do
 
     records
   end
+
+  defp repo, do: Info.repo(Checkout, :mutate)
 end

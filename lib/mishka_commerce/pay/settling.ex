@@ -362,10 +362,9 @@ defmodule MishkaCommerce.Pay.Settling do
     do: with(:ok <- whole(payment), do: {:ok, {:settled, :ok}})
 
   defp part(payment) do
-    case Figures.taken(payment) > 0 and not disputed?(payment) do
-      true -> {:ok, {:settled, :part}}
-      false -> {:error, :partly_taken}
-    end
+    if Figures.taken(payment) > 0 and not disputed?(payment),
+      do: {:ok, {:settled, :part}},
+      else: {:error, :partly_taken}
   end
 
   # Paid, all of it taken, nothing given back and nobody disputing it.

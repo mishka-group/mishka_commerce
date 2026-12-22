@@ -117,11 +117,11 @@ defmodule MishkaCommerce.Pay.Area do
     ]
   end
 
-  defp switch(name, default, label, help) do
+  defp switch(name, default, label, description) do
     Settings.define("commerce." <> name, :boolean,
       default: default,
       label: label,
-      help: help,
+      description: description,
       permission: @writers
     )
   end

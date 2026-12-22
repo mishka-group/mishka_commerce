@@ -305,10 +305,9 @@ defmodule MishkaCommerce.Pay do
     sum = Enum.reduce(lines, 0, &(&2 + &1.unit.minor * &1.quantity))
     whole? = Enum.all?(lines, &(&1.unit.minor > 0 and &1.unit.currency == total.currency))
 
-    case whole? and sum == total.minor do
-      true -> Enum.map(lines, &item(&1.name, &1.quantity, &1.unit))
-      false -> [item(gettext("Your order"), 1, total)]
-    end
+    if whole? and sum == total.minor,
+      do: Enum.map(lines, &item(&1.name, &1.quantity, &1.unit)),
+      else: [item(gettext("Your order"), 1, total)]
   end
 
   defp item(name, quantity, unit),
@@ -555,23 +554,17 @@ defmodule MishkaCommerce.Pay do
 
     with {:ok, kept} <- decided(payment, :give_back, opts) do
       sent = send_back(kept)
-
-      # What is true now is the answer: it may have been sent by an earlier press nobody heard the end of.
-      case {Tending.read(kept), sent} do
-        {{:ok, %{status: status} = now}, _sent} when status in [:refunded, :canceled] ->
-          {:ok, now}
-
-        {{:ok, now}, {:ok, _done}} ->
-          {:ok, now}
-
-        {{:error, _not_read}, {:ok, _done}} ->
-          {:ok, kept}
-
-        {_read, {:error, sentence}} ->
-          {:error, sentence}
-      end
+      went(Tending.read(kept), sent, kept)
     end
   end
+
+  # What is true now is the answer: it may have been sent by an earlier press nobody heard the end of.
+  defp went({:ok, %{status: status} = now}, _sent, _kept) when status in [:refunded, :canceled],
+    do: {:ok, now}
+
+  defp went({:ok, now}, {:ok, _done}, _kept), do: {:ok, now}
+  defp went({:error, _not_read}, {:ok, _done}, kept), do: {:ok, kept}
+  defp went(_read, {:error, sentence}, _kept), do: {:error, sentence}
 
   defp decided(payment, action, opts) do
     how = [action: action, tenant: payment.site_id, context: ThroughPay.context()]
@@ -601,10 +594,9 @@ defmodule MishkaCommerce.Pay do
   # Only a payment settled by hand says who gave the money back, and only a mishka_pay that has such
   # payments takes it.
   defp by_hand(%{provider: provider}, opts) do
-    case Keys.by_hand?(provider) do
-      true -> opts |> Keyword.take([:by, :note]) |> Map.new()
-      false -> %{}
-    end
+    if Keys.by_hand?(provider),
+      do: opts |> Keyword.take([:by, :note]) |> Map.new(),
+      else: %{}
   end
 
   @doc false

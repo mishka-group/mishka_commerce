@@ -103,10 +103,10 @@ defmodule MishkaCommerce.Test.PluginCase do
   defp kind(opts), do: declared(Keyword.fetch!(opts, :plugin)).__struct__
 
   defp declared(plugin) do
-    case Plugins.contract?(plugin) do
-      true -> plugin.__contract_values__()
-      false -> raise ArgumentError, "#{inspect(plugin)} is not made with a contract of Commerce"
-    end
+    if not Plugins.contract?(plugin),
+      do: raise(ArgumentError, "#{inspect(plugin)} is not made with a contract of Commerce")
+
+    plugin.__contract_values__()
   end
 
   defp own do

@@ -17,11 +17,9 @@ defmodule MishkaCommerce.Pay.Changes.OwnMode do
   def change(changeset, _opts, _context) do
     provider = Changeset.get_attribute(changeset, :provider)
 
-    case is_binary(provider) and asked?(changeset) == false and
-           not Keys.needed?(provider) do
-      true -> Changeset.force_change_attribute(changeset, :mode, :live)
-      false -> changeset
-    end
+    if is_binary(provider) and not asked?(changeset) and not Keys.needed?(provider),
+      do: Changeset.force_change_attribute(changeset, :mode, :live),
+      else: changeset
   end
 
   # Not `changing_attribute?/2`: the resource's own default is a change too, and nobody asked for it.

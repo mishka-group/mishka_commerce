@@ -75,16 +75,14 @@ defmodule MishkaCommerce.Pay.Hooks.Credentials do
 
     values =
       for {name, value} <- kept, is_binary(value) and value != "" do
-        case name in secrets do
-          true -> {name, Secret.open(value)}
-          false -> {name, {:ok, value}}
-        end
+        if name in secrets,
+          do: {name, Secret.open(value)},
+          else: {name, {:ok, value}}
       end
 
-    case Enum.all?(values, &usable?(&1, provider, key_set)) do
-      true -> values |> Map.new(fn {name, {:ok, text}} -> {name, String.trim(text)} end) |> pay()
-      false -> nil
-    end
+    if Enum.all?(values, &usable?(&1, provider, key_set)),
+      do: values |> Map.new(fn {name, {:ok, text}} -> {name, String.trim(text)} end) |> pay(),
+      else: nil
   end
 
   defp usable?({name, {:ok, text}}, provider, key_set),
