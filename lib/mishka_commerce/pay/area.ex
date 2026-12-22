@@ -4,9 +4,13 @@
 
 defmodule MishkaCommerce.Pay.Area do
   @moduledoc """
-  The pay area: payments, refunds, disputes, payouts and tax, over mishka_pay. What it adds to the extension is written here
-  (`MishkaCommerce.Area`); nothing yet.
+  The pay area: payments, disputes, payouts and tax, over mishka_pay, which knows the providers.
   """
 
   @behaviour MishkaCommerce.Area
+
+  alias MishkaCommerce.Pay.Hooks
+
+  @impl true
+  def plugins, do: [Hooks.WebhookReceived, Hooks.WebhookAnswered, Hooks.EventProcess]
 end
