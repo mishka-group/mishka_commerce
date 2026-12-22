@@ -624,8 +624,15 @@ defmodule MishkaCommerceWeb.Templates.Parts do
     """
   end
 
+  @doc "What keeps the first cell of a row in sight while its sheet is scrolled sideways, on a wide page."
+  @spec stays() :: String.t()
+  def stays,
+    do:
+      "min-[981px]:sticky min-[981px]:start-0 min-[981px]:z-[1] min-[981px]:-ms-5 min-[981px]:ps-5"
+
   @doc "The names of the columns, the sortable ones as buttons, with the tick that picks every row."
   attr(:table, :map, required: true)
+  attr(:first_stays, :boolean, default: false, doc: "the first column stays in sight (`stays/0`)")
 
   @spec head(map()) :: Phoenix.LiveView.Rendered.t()
   def head(assigns) do
@@ -647,10 +654,15 @@ defmodule MishkaCommerceWeb.Templates.Parts do
         />
       </span>
       <span
-        :for={column <- @table.columns}
+        :for={{column, at} <- Enum.with_index(@table.columns)}
         role="columnheader"
         aria-sort={sorted(@table, column)}
-        class={["min-w-0", align(column), ui(column, :header_class)]}
+        class={[
+          "min-w-0",
+          align(column),
+          ui(column, :header_class),
+          @first_stays && at == 0 && [stays(), "min-[981px]:bg-[#faf9f6]"]
+        ]}
       >
         <button
           :if={sortable?(@table, column)}
