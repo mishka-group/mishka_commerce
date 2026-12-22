@@ -1,0 +1,153 @@
+[
+  {
+    "key": "table",
+    "names": {
+      "en": "Tableware",
+      "es": "Vajilla"
+    },
+    "kind": "hand",
+    "products": [
+      "plates",
+      "bowl",
+      "platter",
+      "mug"
+    ],
+    "rules": [],
+    "in_menu": true,
+    "on_home": true,
+    "hidden": false,
+    "note": "Everything for the table.",
+    "needs_plugin": null,
+    "made_days_ago": 680
+  },
+  {
+    "key": "coffee",
+    "names": {
+      "en": "Coffee and tea",
+      "es": "Café y té"
+    },
+    "kind": "hand",
+    "products": [
+      "mug",
+      "dripper",
+      "cups",
+      "teapot"
+    ],
+    "rules": [],
+    "in_menu": true,
+    "on_home": false,
+    "hidden": false,
+    "note": "For the first cup of the day.",
+    "needs_plugin": null,
+    "made_days_ago": 400
+  },
+  {
+    "key": "under40",
+    "names": {
+      "en": "Under $40",
+      "es": "Menos de $40"
+    },
+    "kind": "rule",
+    "products": [],
+    "rules": [
+      {
+        "field": "price",
+        "op": "lt",
+        "value": 4000
+      },
+      {
+        "field": "stock",
+        "op": "gt",
+        "value": 0
+      }
+    ],
+    "in_menu": true,
+    "on_home": false,
+    "hidden": false,
+    "note": "Small things that make a good gift.",
+    "needs_plugin": null,
+    "made_days_ago": 220
+  },
+  {
+    "key": "moss",
+    "names": {
+      "en": "Moss glaze",
+      "es": "Esmalte musgo"
+    },
+    "kind": "rule",
+    "products": [],
+    "rules": [
+      {
+        "field": "option",
+        "op": "has",
+        "value": "Moss"
+      }
+    ],
+    "in_menu": false,
+    "on_home": false,
+    "hidden": false,
+    "note": "Every piece in our green glaze.",
+    "needs_plugin": null,
+    "made_days_ago": 180
+  },
+  {
+    "key": "rated",
+    "names": {
+      "en": "Best rated",
+      "es": "Mejor valorados"
+    },
+    "kind": "rule",
+    "products": [],
+    "rules": [
+      {
+        "field": "rating",
+        "op": "gte",
+        "value": 4.8
+      }
+    ],
+    "in_menu": false,
+    "on_home": true,
+    "hidden": false,
+    "note": "What buyers gave the most stars.",
+    "needs_plugin": "Product reviews",
+    "made_days_ago": 60
+  },
+  {
+    "key": "gifts",
+    "names": {
+      "en": "Gifts",
+      "es": null
+    },
+    "kind": "hand",
+    "products": [
+      "vase",
+      "cups",
+      "seconds"
+    ],
+    "rules": [],
+    "in_menu": false,
+    "on_home": false,
+    "hidden": false,
+    "note": "Picked by hand for the season.",
+    "needs_plugin": null,
+    "made_days_ago": 30
+  },
+  {
+    "key": "studio",
+    "names": {
+      "en": "Studio samples",
+      "es": null
+    },
+    "kind": "hand",
+    "products": [
+      "incense"
+    ],
+    "rules": [],
+    "in_menu": false,
+    "on_home": false,
+    "hidden": true,
+    "note": "Not on the site yet.",
+    "needs_plugin": null,
+    "made_days_ago": 6
+  }
+]

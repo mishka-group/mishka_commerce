@@ -1,0 +1,67 @@
+{
+  "zones": [
+    {
+      "key": "ae",
+      "name": "United Arab Emirates",
+      "countries": [
+        "AE"
+      ],
+      "rates": [
+        {
+          "key": "std",
+          "name": "Next day in the Emirates",
+          "price_minor": 1500,
+          "free_from_minor": 15000,
+          "takes": "1 day",
+          "per_extra_kg_minor": 0
+        }
+      ]
+    },
+    {
+      "key": "gcc",
+      "name": "Gulf countries",
+      "countries": [
+        "SA",
+        "QA",
+        "KW",
+        "BH",
+        "OM"
+      ],
+      "rates": [
+        {
+          "key": "gcc",
+          "name": "Gulf courier",
+          "price_minor": 4500,
+          "free_from_minor": null,
+          "takes": "2 to 4 days",
+          "per_extra_kg_minor": 0
+        }
+      ]
+    }
+  ],
+  "pickup": [
+    {
+      "key": "p1",
+      "name": "The roastery",
+      "address": "Al Quoz Industrial Area 3, Dubai",
+      "hours": "Saturday to Thursday, 9:00 to 21:00",
+      "ready_in": "1h"
+    },
+    {
+      "key": "p2",
+      "name": "Kiosk at the arts district",
+      "address": "Warehouse 46, Al Quoz 1, Dubai",
+      "hours": "Every day, 10:00 to 22:00",
+      "ready_in": "day"
+    }
+  ],
+  "local": {
+    "on": true,
+    "by": "distance",
+    "postcodes": [],
+    "km": 25,
+    "price_minor": 1500,
+    "from_minor": 8000,
+    "takes": "next"
+  }
+}

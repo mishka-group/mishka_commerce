@@ -1,0 +1,34 @@
+[
+  {
+    "buyer": "yui.nakamura@example.jp",
+    "value_minor": 14500,
+    "left_minutes_ago": 120,
+    "stage": "payment",
+    "reminded": false,
+    "device": "phone",
+    "came_from": "direct",
+    "code": null,
+    "lines": [
+      {
+        "sku": "MD-SET-1",
+        "quantity": 1
+      }
+    ]
+  },
+  {
+    "buyer": null,
+    "value_minor": 3200,
+    "left_minutes_ago": 300,
+    "stage": "cart",
+    "reminded": false,
+    "device": "computer",
+    "came_from": "search",
+    "code": null,
+    "lines": [
+      {
+        "sku": "MD-MAT-30",
+        "quantity": 1
+      }
+    ]
+  }
+]

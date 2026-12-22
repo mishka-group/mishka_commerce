@@ -1,0 +1,15 @@
+[
+  {
+    "key": "rt3",
+    "order": "DB-5558",
+    "reason": "Ordered the steel one by mistake",
+    "state": "requested",
+    "asked_minutes_ago": 95,
+    "kind": "mistake",
+    "wants": "replacement",
+    "line": 0,
+    "quantity": 1,
+    "photos": 0,
+    "note": "I wanted the steel one. Can I swap it?"
+  }
+]

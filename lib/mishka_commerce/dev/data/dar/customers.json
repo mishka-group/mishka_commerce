@@ -1,0 +1,132 @@
+[
+  {
+    "key": "layla",
+    "name": "Layla Al-Mansoori",
+    "local_name": "ليلى المنصوري",
+    "email": "layla@almansoori.example",
+    "since_days": 365,
+    "tags": [
+      "Cafe"
+    ],
+    "address": {
+      "line1": "Villa 12, Street 8B, Jumeirah 1",
+      "city": "Dubai",
+      "region": null,
+      "postcode": null,
+      "country": "AE"
+    },
+    "tax_number": "100234567800003",
+    "credit": [
+      {
+        "amount_minor": 6000,
+        "kind": "refund",
+        "reason": "A bag of beans arrived open. Kept as credit, not sent back to the card.",
+        "days_ago": 34
+      }
+    ]
+  },
+  {
+    "key": "omar",
+    "name": "Omar Haddad",
+    "local_name": "عمر حداد",
+    "email": "omar.haddad@example.ae",
+    "since_days": 120,
+    "tags": [],
+    "address": {
+      "line1": "Al Reem Island, Tower C, 1904",
+      "city": "Abu Dhabi",
+      "region": null,
+      "postcode": null,
+      "country": "AE"
+    },
+    "tax_number": null,
+    "credit": []
+  },
+  {
+    "key": "fatima",
+    "name": "Fatima Al-Zahrani",
+    "local_name": "فاطمة الزهراني",
+    "email": "fatima.z@example.sa",
+    "since_days": 64,
+    "tags": [],
+    "address": {
+      "line1": "Al Olaya, King Fahd Rd 3320",
+      "city": "Riyadh",
+      "region": null,
+      "postcode": "12214",
+      "country": "SA"
+    },
+    "tax_number": null,
+    "credit": []
+  },
+  {
+    "key": "khalid",
+    "name": "Khalid Rahman",
+    "local_name": "خالد رحمن",
+    "email": "khalid@rahman.example",
+    "since_days": 240,
+    "tags": [],
+    "address": {
+      "line1": "Al Majaz 2, Building 41, 603",
+      "city": "Sharjah",
+      "region": null,
+      "postcode": null,
+      "country": "AE"
+    },
+    "tax_number": null,
+    "credit": []
+  },
+  {
+    "key": "noura",
+    "name": "Noura Saleh",
+    "local_name": "نورة صالح",
+    "email": "noura.saleh@example.ae",
+    "since_days": 19,
+    "tags": [],
+    "address": {
+      "line1": "Dubai Marina, Bay Central, 2207",
+      "city": "Dubai",
+      "region": null,
+      "postcode": null,
+      "country": "AE"
+    },
+    "tax_number": null,
+    "credit": []
+  },
+  {
+    "key": "yusuf",
+    "name": "Yusuf Darwish",
+    "local_name": "يوسف درويش",
+    "email": "yusuf@darwish.example",
+    "since_days": 410,
+    "tags": [
+      "Cafe"
+    ],
+    "address": {
+      "line1": "West Bay, Zone 61, Street 831",
+      "city": "Doha",
+      "region": null,
+      "postcode": null,
+      "country": "QA"
+    },
+    "tax_number": null,
+    "credit": []
+  },
+  {
+    "key": "salma",
+    "name": "Salma Idris",
+    "local_name": "سلمى إدريس",
+    "email": "salma.idris@example.ae",
+    "since_days": 260,
+    "tags": [],
+    "address": {
+      "line1": "Al Nahda 1, Building 7",
+      "city": "Dubai",
+      "region": null,
+      "postcode": null,
+      "country": "AE"
+    },
+    "tax_number": null,
+    "credit": []
+  }
+]

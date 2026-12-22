@@ -1,0 +1,34 @@
+[
+  {
+    "key": "fresh",
+    "name": "Ship tea the same day",
+    "when": "order.paid",
+    "conditions": [
+      {
+        "field": "A product",
+        "op": "is in the collection",
+        "value": "Fresh matcha"
+      }
+    ],
+    "actions": [
+      "Put the order first in the list to pack"
+    ],
+    "on": true
+  },
+  {
+    "key": "gift",
+    "name": "Wrap a gift",
+    "when": "order.paid",
+    "conditions": [
+      {
+        "field": "Order",
+        "op": "has a note",
+        "value": null
+      }
+    ],
+    "actions": [
+      "Add the note \"wrap as a gift\" to the packing slip"
+    ],
+    "on": true
+  }
+]

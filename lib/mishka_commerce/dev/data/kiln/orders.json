@@ -1,0 +1,901 @@
+[
+  {
+    "number": "KC-10482",
+    "test": false,
+    "buyer": "maya@lindqvist.example",
+    "placed_minutes_ago": 6,
+    "payment": "paid",
+    "fulfilment": "new",
+    "method": "card",
+    "coupon": null,
+    "rate": "std",
+    "lines": [
+      {
+        "sku": "KC-MUG-MOS-350",
+        "quantity": 2,
+        "unit_price_minor": 3200,
+        "total_minor": 6400,
+        "sent": false
+      },
+      {
+        "sku": "KC-ESP-MOS-2",
+        "quantity": 1,
+        "unit_price_minor": 3000,
+        "total_minor": 3000,
+        "sent": false
+      }
+    ],
+    "items_minor": 9400,
+    "discount_minor": 0,
+    "delivery_minor": 0,
+    "tax_minor": 0,
+    "total_minor": 9400,
+    "refunded_minor": 0,
+    "refund_reason": null,
+    "gift_note": null,
+    "hold_reason": null,
+    "risk": null
+  },
+  {
+    "number": "KC-10481",
+    "test": false,
+    "buyer": "hannah.cohen@example.com",
+    "placed_minutes_ago": 14,
+    "payment": "paid",
+    "fulfilment": "new",
+    "method": "apple",
+    "coupon": null,
+    "rate": "std",
+    "lines": [
+      {
+        "sku": "KC-PLT-OAT-4",
+        "quantity": 1,
+        "unit_price_minor": 9600,
+        "total_minor": 9600,
+        "sent": false
+      }
+    ],
+    "items_minor": 9600,
+    "discount_minor": 0,
+    "delivery_minor": 0,
+    "tax_minor": 994,
+    "total_minor": 10594,
+    "refunded_minor": 0,
+    "refund_reason": null,
+    "gift_note": null,
+    "hold_reason": null,
+    "risk": null
+  },
+  {
+    "number": "KC-10480",
+    "test": false,
+    "buyer": "amelia@brooks.example",
+    "placed_minutes_ago": 31,
+    "payment": "paid",
+    "fulfilment": "new",
+    "method": "card",
+    "coupon": "WELCOME10",
+    "rate": "std",
+    "lines": [
+      {
+        "sku": "KC-DRP-OAT",
+        "quantity": 1,
+        "unit_price_minor": 4200,
+        "total_minor": 4200,
+        "sent": false
+      },
+      {
+        "sku": "KC-MUG-OAT-250",
+        "quantity": 2,
+        "unit_price_minor": 2800,
+        "total_minor": 5600,
+        "sent": false
+      }
+    ],
+    "items_minor": 9800,
+    "discount_minor": 980,
+    "delivery_minor": 0,
+    "tax_minor": 783,
+    "total_minor": 9603,
+    "refunded_minor": 0,
+    "refund_reason": null,
+    "gift_note": null,
+    "hold_reason": null,
+    "risk": null
+  },
+  {
+    "number": "KC-10479",
+    "test": false,
+    "buyer": "mateo.silva@example.com",
+    "placed_minutes_ago": 52,
+    "payment": "paid",
+    "fulfilment": "new",
+    "method": "card",
+    "coupon": null,
+    "rate": "exp",
+    "lines": [
+      {
+        "sku": "KC-TPT-INK",
+        "quantity": 1,
+        "unit_price_minor": 8400,
+        "total_minor": 8400,
+        "sent": false
+      }
+    ],
+    "items_minor": 8400,
+    "discount_minor": 0,
+    "delivery_minor": 1800,
+    "tax_minor": 0,
+    "total_minor": 10200,
+    "refunded_minor": 0,
+    "refund_reason": null,
+    "gift_note": null,
+    "hold_reason": null,
+    "risk": null
+  },
+  {
+    "number": "KC-10478",
+    "test": false,
+    "buyer": "priya.nair@example.com",
+    "placed_minutes_ago": 75,
+    "payment": "paid",
+    "fulfilment": "packed",
+    "method": "card",
+    "coupon": null,
+    "rate": "std",
+    "lines": [
+      {
+        "sku": "KC-BWL-OAT",
+        "quantity": 2,
+        "unit_price_minor": 3600,
+        "total_minor": 7200,
+        "sent": false
+      },
+      {
+        "sku": "KC-BWL-INK",
+        "quantity": 2,
+        "unit_price_minor": 3600,
+        "total_minor": 7200,
+        "sent": false
+      }
+    ],
+    "items_minor": 14400,
+    "discount_minor": 0,
+    "delivery_minor": 0,
+    "tax_minor": 0,
+    "total_minor": 14400,
+    "refunded_minor": 0,
+    "refund_reason": null,
+    "gift_note": null,
+    "hold_reason": null,
+    "risk": null
+  },
+  {
+    "number": "KC-10477",
+    "test": false,
+    "buyer": "lukas@brandt-digital.example",
+    "placed_minutes_ago": 96,
+    "payment": "paid",
+    "fulfilment": "new",
+    "method": "card",
+    "coupon": null,
+    "rate": "intl",
+    "lines": [
+      {
+        "sku": "KC-VAS-M",
+        "quantity": 1,
+        "unit_price_minor": 3400,
+        "total_minor": 3400,
+        "sent": false
+      },
+      {
+        "sku": "KC-VAS-L",
+        "quantity": 1,
+        "unit_price_minor": 4800,
+        "total_minor": 4800,
+        "sent": false
+      }
+    ],
+    "items_minor": 8200,
+    "discount_minor": 0,
+    "delivery_minor": 3000,
+    "tax_minor": 0,
+    "total_minor": 11200,
+    "refunded_minor": 0,
+    "refund_reason": null,
+    "gift_note": null,
+    "hold_reason": null,
+    "risk": {
+      "level": "look",
+      "reasons": [
+        "The buyer disputes the payment of another order, KC-10462",
+        "The card country and the delivery country differ"
+      ]
+    }
+  },
+  {
+    "number": "KC-10476",
+    "test": false,
+    "buyer": "tomas@rivera.example",
+    "placed_minutes_ago": 118,
+    "payment": "pending",
+    "fulfilment": "none",
+    "method": "bank",
+    "coupon": null,
+    "rate": "std",
+    "lines": [
+      {
+        "sku": "KC-MUG-INK-250",
+        "quantity": 4,
+        "unit_price_minor": 2800,
+        "total_minor": 11200,
+        "sent": false
+      }
+    ],
+    "items_minor": 11200,
+    "discount_minor": 0,
+    "delivery_minor": 0,
+    "tax_minor": 868,
+    "total_minor": 12068,
+    "refunded_minor": 0,
+    "refund_reason": null,
+    "gift_note": null,
+    "hold_reason": null,
+    "risk": null
+  },
+  {
+    "number": "KC-10475",
+    "test": false,
+    "buyer": "zoe@carter.example",
+    "placed_minutes_ago": 140,
+    "payment": "paid",
+    "fulfilment": "packed",
+    "method": "card",
+    "coupon": null,
+    "rate": "std",
+    "lines": [
+      {
+        "sku": "KC-ESP-INK-2",
+        "quantity": 2,
+        "unit_price_minor": 3000,
+        "total_minor": 6000,
+        "sent": false
+      }
+    ],
+    "items_minor": 6000,
+    "discount_minor": 0,
+    "delivery_minor": 600,
+    "tax_minor": 0,
+    "total_minor": 6600,
+    "refunded_minor": 0,
+    "refund_reason": null,
+    "gift_note": null,
+    "hold_reason": null,
+    "risk": null
+  },
+  {
+    "number": "KC-10474",
+    "test": false,
+    "buyer": "daniel.okafor@example.com",
+    "placed_minutes_ago": 171,
+    "payment": "failed",
+    "fulfilment": "none",
+    "method": "card",
+    "coupon": null,
+    "rate": "std",
+    "lines": [
+      {
+        "sku": "KC-PLA-OAT",
+        "quantity": 1,
+        "unit_price_minor": 6800,
+        "total_minor": 6800,
+        "sent": false
+      }
+    ],
+    "items_minor": 6800,
+    "discount_minor": 0,
+    "delivery_minor": 600,
+    "tax_minor": 697,
+    "total_minor": 8097,
+    "refunded_minor": 0,
+    "refund_reason": null,
+    "gift_note": null,
+    "hold_reason": null,
+    "risk": null
+  },
+  {
+    "number": "KC-10473",
+    "test": false,
+    "buyer": "kenji.w@example.com",
+    "placed_minutes_ago": 260,
+    "payment": "paid",
+    "fulfilment": "shipped",
+    "method": "card",
+    "coupon": null,
+    "rate": "exp",
+    "lines": [
+      {
+        "sku": "KC-MUG-INK-350",
+        "quantity": 2,
+        "unit_price_minor": 3200,
+        "total_minor": 6400,
+        "sent": false
+      }
+    ],
+    "items_minor": 6400,
+    "discount_minor": 0,
+    "delivery_minor": 1800,
+    "tax_minor": 0,
+    "total_minor": 8200,
+    "refunded_minor": 0,
+    "refund_reason": null,
+    "gift_note": null,
+    "hold_reason": null,
+    "risk": null
+  },
+  {
+    "number": "KC-10472",
+    "test": false,
+    "buyer": "ingrid@solberg.example",
+    "placed_minutes_ago": 420,
+    "payment": "paid",
+    "fulfilment": "shipped",
+    "method": "card",
+    "coupon": null,
+    "rate": "intl",
+    "lines": [
+      {
+        "sku": "KC-PLT-MOS-4",
+        "quantity": 1,
+        "unit_price_minor": 9600,
+        "total_minor": 9600,
+        "sent": false
+      }
+    ],
+    "items_minor": 9600,
+    "discount_minor": 0,
+    "delivery_minor": 4200,
+    "tax_minor": 0,
+    "total_minor": 13800,
+    "refunded_minor": 0,
+    "refund_reason": null,
+    "gift_note": null,
+    "hold_reason": null,
+    "risk": null
+  },
+  {
+    "number": "KC-10471",
+    "test": false,
+    "buyer": "noah@tremblay.example",
+    "placed_minutes_ago": 610,
+    "payment": "paid",
+    "fulfilment": "shipped",
+    "method": "apple",
+    "coupon": null,
+    "rate": "std",
+    "lines": [
+      {
+        "sku": "KC-BWL-OAT",
+        "quantity": 1,
+        "unit_price_minor": 3600,
+        "total_minor": 3600,
+        "sent": false
+      },
+      {
+        "sku": "KC-ESP-OAT-2",
+        "quantity": 1,
+        "unit_price_minor": 3000,
+        "total_minor": 3000,
+        "sent": false
+      }
+    ],
+    "items_minor": 6600,
+    "discount_minor": 0,
+    "delivery_minor": 600,
+    "tax_minor": 0,
+    "total_minor": 7200,
+    "refunded_minor": 0,
+    "refund_reason": null,
+    "gift_note": "Happy birthday, Dad. See you in June.",
+    "hold_reason": null,
+    "risk": null
+  },
+  {
+    "number": "KC-10470",
+    "test": false,
+    "buyer": "olivier@dubois.example",
+    "placed_minutes_ago": 980,
+    "payment": "paid",
+    "fulfilment": "shipped",
+    "method": "card",
+    "coupon": null,
+    "rate": "ca",
+    "lines": [
+      {
+        "sku": "KC-VAS-S",
+        "quantity": 2,
+        "unit_price_minor": 2400,
+        "total_minor": 4800,
+        "sent": false
+      }
+    ],
+    "items_minor": 4800,
+    "discount_minor": 0,
+    "delivery_minor": 1400,
+    "tax_minor": 0,
+    "total_minor": 6200,
+    "refunded_minor": 0,
+    "refund_reason": null,
+    "gift_note": null,
+    "hold_reason": null,
+    "risk": null
+  },
+  {
+    "number": "KC-10469",
+    "test": false,
+    "buyer": "maya@lindqvist.example",
+    "placed_minutes_ago": 1500,
+    "payment": "paid",
+    "fulfilment": "delivered",
+    "method": "card",
+    "coupon": null,
+    "rate": "std",
+    "lines": [
+      {
+        "sku": "KC-DRP-OAT",
+        "quantity": 1,
+        "unit_price_minor": 4200,
+        "total_minor": 4200,
+        "sent": false
+      }
+    ],
+    "items_minor": 4200,
+    "discount_minor": 0,
+    "delivery_minor": 600,
+    "tax_minor": 0,
+    "total_minor": 4800,
+    "refunded_minor": 0,
+    "refund_reason": null,
+    "gift_note": null,
+    "hold_reason": null,
+    "risk": null
+  },
+  {
+    "number": "KC-10468",
+    "test": false,
+    "buyer": "amelia@brooks.example",
+    "placed_minutes_ago": 1900,
+    "payment": "partial",
+    "fulfilment": "delivered",
+    "method": "card",
+    "coupon": null,
+    "rate": "std",
+    "lines": [
+      {
+        "sku": "KC-MUG-MOS-250",
+        "quantity": 2,
+        "unit_price_minor": 2800,
+        "total_minor": 5600,
+        "sent": false
+      },
+      {
+        "sku": "KC-MUG-MOS-350",
+        "quantity": 2,
+        "unit_price_minor": 3200,
+        "total_minor": 6400,
+        "sent": false
+      }
+    ],
+    "items_minor": 12000,
+    "discount_minor": 0,
+    "delivery_minor": 0,
+    "tax_minor": 1066,
+    "total_minor": 13066,
+    "refunded_minor": 2800,
+    "refund_reason": "One mug arrived chipped. Refunded that mug, the buyer keeps the rest.",
+    "gift_note": null,
+    "hold_reason": null,
+    "risk": null
+  },
+  {
+    "number": "KC-10467",
+    "test": false,
+    "buyer": "sofia@studiomarchetti.example",
+    "placed_minutes_ago": 2990,
+    "payment": "paid",
+    "fulfilment": "hold",
+    "method": "card",
+    "coupon": null,
+    "rate": "ca",
+    "lines": [
+      {
+        "sku": "KC-DRP-MOS",
+        "quantity": 1,
+        "unit_price_minor": 4200,
+        "total_minor": 4200,
+        "sent": false
+      },
+      {
+        "sku": "KC-MUG-OAT-350",
+        "quantity": 2,
+        "unit_price_minor": 3200,
+        "total_minor": 6400,
+        "sent": false
+      }
+    ],
+    "items_minor": 10600,
+    "discount_minor": 0,
+    "delivery_minor": 1400,
+    "tax_minor": 0,
+    "total_minor": 12000,
+    "refunded_minor": 0,
+    "refund_reason": null,
+    "gift_note": null,
+    "hold_reason": "Waits for the Moss dripper. The next batch leaves the kiln on Dec 4.",
+    "risk": {
+      "level": "high",
+      "reasons": [
+        "The card country and the delivery country differ",
+        "Many tries: paid on the fourth try, with a second card"
+      ]
+    }
+  },
+  {
+    "number": "KC-10466",
+    "test": false,
+    "buyer": "hannah.cohen@example.com",
+    "placed_minutes_ago": 3400,
+    "payment": "paid",
+    "fulfilment": "delivered",
+    "method": "card",
+    "coupon": null,
+    "rate": "std",
+    "lines": [
+      {
+        "sku": "KC-TPT-OAT",
+        "quantity": 1,
+        "unit_price_minor": 8400,
+        "total_minor": 8400,
+        "sent": false
+      }
+    ],
+    "items_minor": 8400,
+    "discount_minor": 0,
+    "delivery_minor": 0,
+    "tax_minor": 869,
+    "total_minor": 9269,
+    "refunded_minor": 0,
+    "refund_reason": null,
+    "gift_note": null,
+    "hold_reason": null,
+    "risk": null
+  },
+  {
+    "number": "KC-10465",
+    "test": false,
+    "buyer": "daniel.okafor@example.com",
+    "placed_minutes_ago": 4300,
+    "payment": "paid",
+    "fulfilment": "part",
+    "method": "card",
+    "coupon": null,
+    "rate": "std",
+    "lines": [
+      {
+        "sku": "KC-PLT-OAT-4",
+        "quantity": 1,
+        "unit_price_minor": 9600,
+        "total_minor": 9600,
+        "sent": true
+      },
+      {
+        "sku": "KC-PLA-OAT",
+        "quantity": 1,
+        "unit_price_minor": 6800,
+        "total_minor": 6800,
+        "sent": false
+      }
+    ],
+    "items_minor": 16400,
+    "discount_minor": 0,
+    "delivery_minor": 0,
+    "tax_minor": 1681,
+    "total_minor": 18081,
+    "refunded_minor": 0,
+    "refund_reason": null,
+    "gift_note": null,
+    "hold_reason": null,
+    "risk": null
+  },
+  {
+    "number": "KC-10464",
+    "test": false,
+    "buyer": "priya.nair@example.com",
+    "placed_minutes_ago": 5800,
+    "payment": "refunded",
+    "fulfilment": "returned",
+    "method": "card",
+    "coupon": null,
+    "rate": "std",
+    "lines": [
+      {
+        "sku": "KC-SEC-3",
+        "quantity": 1,
+        "unit_price_minor": 4000,
+        "total_minor": 4000,
+        "sent": false
+      }
+    ],
+    "items_minor": 4000,
+    "discount_minor": 0,
+    "delivery_minor": 600,
+    "tax_minor": 0,
+    "total_minor": 4600,
+    "refunded_minor": 4600,
+    "refund_reason": "Sent back unopened. Refunded in full when the parcel arrived.",
+    "gift_note": null,
+    "hold_reason": null,
+    "risk": null
+  },
+  {
+    "number": "KC-10463",
+    "test": false,
+    "buyer": "zoe@carter.example",
+    "placed_minutes_ago": 7400,
+    "payment": "paid",
+    "fulfilment": "delivered",
+    "method": "card",
+    "coupon": "STUDIO15",
+    "rate": "std",
+    "lines": [
+      {
+        "sku": "KC-MUG-OAT-250",
+        "quantity": 6,
+        "unit_price_minor": 2800,
+        "total_minor": 16800,
+        "sent": false
+      }
+    ],
+    "items_minor": 16800,
+    "discount_minor": 2520,
+    "delivery_minor": 0,
+    "tax_minor": 0,
+    "total_minor": 14280,
+    "refunded_minor": 0,
+    "refund_reason": null,
+    "gift_note": null,
+    "hold_reason": null,
+    "risk": null
+  },
+  {
+    "number": "KC-10462",
+    "test": false,
+    "buyer": "lukas@brandt-digital.example",
+    "placed_minutes_ago": 9100,
+    "payment": "disputed",
+    "fulfilment": "delivered",
+    "method": "card",
+    "coupon": null,
+    "rate": "intl",
+    "lines": [
+      {
+        "sku": "KC-BWL-INK",
+        "quantity": 4,
+        "unit_price_minor": 3600,
+        "total_minor": 14400,
+        "sent": false
+      }
+    ],
+    "items_minor": 14400,
+    "discount_minor": 0,
+    "delivery_minor": 3600,
+    "tax_minor": 0,
+    "total_minor": 18000,
+    "refunded_minor": 0,
+    "refund_reason": null,
+    "gift_note": null,
+    "hold_reason": null,
+    "risk": null
+  },
+  {
+    "number": "KC-10461",
+    "test": false,
+    "buyer": "kenji.w@example.com",
+    "placed_minutes_ago": 11800,
+    "payment": "paid",
+    "fulfilment": "delivered",
+    "method": "card",
+    "coupon": null,
+    "rate": "std",
+    "lines": [
+      {
+        "sku": "KC-VAS-L",
+        "quantity": 1,
+        "unit_price_minor": 4800,
+        "total_minor": 4800,
+        "sent": false
+      }
+    ],
+    "items_minor": 4800,
+    "discount_minor": 0,
+    "delivery_minor": 600,
+    "tax_minor": 0,
+    "total_minor": 5400,
+    "refunded_minor": 0,
+    "refund_reason": null,
+    "gift_note": null,
+    "hold_reason": null,
+    "risk": null
+  },
+  {
+    "number": "KC-10460",
+    "test": false,
+    "buyer": "tomas@rivera.example",
+    "placed_minutes_ago": 14600,
+    "payment": "paid",
+    "fulfilment": "delivered",
+    "method": "card",
+    "coupon": null,
+    "rate": "std",
+    "lines": [
+      {
+        "sku": "KC-ESP-OAT-2",
+        "quantity": 2,
+        "unit_price_minor": 3000,
+        "total_minor": 6000,
+        "sent": false
+      },
+      {
+        "sku": "KC-ESP-INK-2",
+        "quantity": 2,
+        "unit_price_minor": 3000,
+        "total_minor": 6000,
+        "sent": false
+      }
+    ],
+    "items_minor": 12000,
+    "discount_minor": 0,
+    "delivery_minor": 0,
+    "tax_minor": 930,
+    "total_minor": 12930,
+    "refunded_minor": 0,
+    "refund_reason": null,
+    "gift_note": null,
+    "hold_reason": null,
+    "risk": null
+  },
+  {
+    "number": "KC-10459",
+    "test": false,
+    "buyer": "mateo.silva@example.com",
+    "placed_minutes_ago": 20300,
+    "payment": "paid",
+    "fulfilment": "delivered",
+    "method": "card",
+    "coupon": null,
+    "rate": "std",
+    "lines": [
+      {
+        "sku": "KC-PLT-MOS-4",
+        "quantity": 2,
+        "unit_price_minor": 9600,
+        "total_minor": 19200,
+        "sent": false
+      }
+    ],
+    "items_minor": 19200,
+    "discount_minor": 0,
+    "delivery_minor": 0,
+    "tax_minor": 0,
+    "total_minor": 19200,
+    "refunded_minor": 0,
+    "refund_reason": null,
+    "gift_note": null,
+    "hold_reason": null,
+    "risk": null
+  },
+  {
+    "number": "KC-10458",
+    "test": false,
+    "buyer": "noah@tremblay.example",
+    "placed_minutes_ago": 30100,
+    "payment": "paid",
+    "fulfilment": "delivered",
+    "method": "card",
+    "coupon": null,
+    "rate": "std",
+    "lines": [
+      {
+        "sku": "KC-MUG-INK-250",
+        "quantity": 2,
+        "unit_price_minor": 2800,
+        "total_minor": 5600,
+        "sent": false
+      }
+    ],
+    "items_minor": 5600,
+    "discount_minor": 0,
+    "delivery_minor": 600,
+    "tax_minor": 0,
+    "total_minor": 6200,
+    "refunded_minor": 0,
+    "refund_reason": null,
+    "gift_note": null,
+    "hold_reason": null,
+    "risk": null
+  },
+  {
+    "number": "KC-10457",
+    "test": false,
+    "buyer": "ingrid@solberg.example",
+    "placed_minutes_ago": 41000,
+    "payment": "paid",
+    "fulfilment": "delivered",
+    "method": "card",
+    "coupon": null,
+    "rate": "intl",
+    "lines": [
+      {
+        "sku": "KC-TPT-OAT",
+        "quantity": 1,
+        "unit_price_minor": 8400,
+        "total_minor": 8400,
+        "sent": false
+      },
+      {
+        "sku": "KC-ESP-MOS-2",
+        "quantity": 1,
+        "unit_price_minor": 3000,
+        "total_minor": 3000,
+        "sent": false
+      }
+    ],
+    "items_minor": 11400,
+    "discount_minor": 0,
+    "delivery_minor": 3000,
+    "tax_minor": 0,
+    "total_minor": 14400,
+    "refunded_minor": 0,
+    "refund_reason": null,
+    "gift_note": null,
+    "hold_reason": null,
+    "risk": null
+  },
+  {
+    "number": "KC-T0003",
+    "test": true,
+    "buyer": null,
+    "placed_minutes_ago": 38,
+    "payment": "paid",
+    "fulfilment": "new",
+    "method": "card",
+    "coupon": null,
+    "rate": "std",
+    "lines": [
+      {
+        "sku": "KC-MUG-OAT-250",
+        "quantity": 1,
+        "unit_price_minor": 2800,
+        "total_minor": 2800,
+        "sent": false
+      },
+      {
+        "sku": "KC-ESP-MOS-2",
+        "quantity": 1,
+        "unit_price_minor": 3000,
+        "total_minor": 3000,
+        "sent": false
+      }
+    ],
+    "items_minor": 5800,
+    "discount_minor": 0,
+    "delivery_minor": 600,
+    "tax_minor": 0,
+    "total_minor": 6400,
+    "refunded_minor": 0,
+    "refund_reason": null,
+    "gift_note": null,
+    "hold_reason": null,
+    "risk": null
+  }
+]

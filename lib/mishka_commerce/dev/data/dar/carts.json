@@ -1,0 +1,50 @@
+[
+  {
+    "buyer": "noura.saleh@example.ae",
+    "value_minor": 24000,
+    "left_minutes_ago": 55,
+    "stage": "shipping",
+    "reminded": false,
+    "device": "phone",
+    "came_from": "social",
+    "code": null,
+    "lines": [
+      {
+        "sku": "DB-DLH-BRS",
+        "quantity": 1
+      }
+    ]
+  },
+  {
+    "buyer": null,
+    "value_minor": 6200,
+    "left_minutes_ago": 140,
+    "stage": "cart",
+    "reminded": false,
+    "device": "phone",
+    "came_from": "social",
+    "code": null,
+    "lines": [
+      {
+        "sku": "DB-GUJ-250-WB",
+        "quantity": 1
+      }
+    ]
+  },
+  {
+    "buyer": "yusuf@darwish.example",
+    "value_minor": 18900,
+    "left_minutes_ago": 700,
+    "stage": "payment",
+    "reminded": true,
+    "device": "computer",
+    "came_from": "direct",
+    "code": "RAMADAN",
+    "lines": [
+      {
+        "sku": "DB-ESP-1K",
+        "quantity": 1
+      }
+    ]
+  }
+]

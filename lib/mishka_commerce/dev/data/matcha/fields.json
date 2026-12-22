@@ -1,0 +1,141 @@
+[
+  {
+    "key": "harvest",
+    "record": "product",
+    "name": "Harvest year",
+    "field": "custom.harvest_year",
+    "kind": "number",
+    "shows": [
+      "editor",
+      "shop",
+      "filter",
+      "api"
+    ],
+    "needs_plugin": null,
+    "translated": false,
+    "choices": []
+  },
+  {
+    "key": "origin",
+    "record": "product",
+    "name": "Origin",
+    "field": "custom.origin",
+    "kind": "choice",
+    "shows": [
+      "editor",
+      "shop",
+      "filter",
+      "api"
+    ],
+    "needs_plugin": null,
+    "translated": true,
+    "choices": [
+      "Uji",
+      "Yame",
+      "Nishio",
+      "Kagoshima"
+    ]
+  },
+  {
+    "key": "grade",
+    "record": "product",
+    "name": "Grade",
+    "field": "custom.grade",
+    "kind": "choice",
+    "shows": [
+      "editor",
+      "shop",
+      "filter",
+      "api"
+    ],
+    "needs_plugin": null,
+    "translated": true,
+    "choices": [
+      "Ceremonial",
+      "Premium",
+      "Culinary"
+    ]
+  },
+  {
+    "key": "temp",
+    "record": "product",
+    "name": "Water temperature",
+    "field": "custom.water_temp",
+    "kind": "number",
+    "shows": [
+      "editor",
+      "shop",
+      "api"
+    ],
+    "needs_plugin": null,
+    "translated": false,
+    "choices": []
+  },
+  {
+    "key": "best",
+    "record": "variant",
+    "name": "Best before",
+    "field": "custom.best_before",
+    "kind": "date",
+    "shows": [
+      "editor",
+      "shop",
+      "mail",
+      "api"
+    ],
+    "needs_plugin": null,
+    "translated": false,
+    "choices": []
+  },
+  {
+    "key": "noshi",
+    "record": "order",
+    "name": "Noshi wrapping",
+    "field": "custom.noshi",
+    "kind": "bool",
+    "shows": [
+      "editor",
+      "shop",
+      "mail",
+      "api"
+    ],
+    "needs_plugin": null,
+    "translated": false,
+    "choices": []
+  },
+  {
+    "key": "club",
+    "record": "buyer",
+    "name": "Tea club since",
+    "field": "custom.tea_club_since",
+    "kind": "date",
+    "shows": [
+      "editor",
+      "filter",
+      "api"
+    ],
+    "needs_plugin": null,
+    "translated": false,
+    "choices": []
+  },
+  {
+    "key": "season",
+    "record": "collection",
+    "name": "Season",
+    "field": "custom.season",
+    "kind": "choice",
+    "shows": [
+      "editor",
+      "shop",
+      "api"
+    ],
+    "needs_plugin": null,
+    "translated": true,
+    "choices": [
+      "Shincha",
+      "Summer",
+      "Autumn",
+      "Winter"
+    ]
+  }
+]

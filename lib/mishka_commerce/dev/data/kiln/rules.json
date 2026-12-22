@@ -1,0 +1,68 @@
+[
+  {
+    "key": "big",
+    "name": "Check a large order by hand",
+    "when": "order.paid",
+    "conditions": [
+      {
+        "field": "Order total",
+        "op": "is over",
+        "value": 15000
+      }
+    ],
+    "actions": [
+      "Hold the order",
+      "Tell the team in the notification centre"
+    ],
+    "on": true
+  },
+  {
+    "key": "wholesale",
+    "name": "No cash on delivery for a first order",
+    "when": "order.placed",
+    "conditions": [
+      {
+        "field": "Buyer",
+        "op": "has no order yet",
+        "value": null
+      }
+    ],
+    "actions": [
+      "Hide the way to pay Cash on delivery"
+    ],
+    "on": true
+  },
+  {
+    "key": "fragile",
+    "name": "Double box for anything fragile",
+    "when": "order.paid",
+    "conditions": [
+      {
+        "field": "A product",
+        "op": "is tagged",
+        "value": "fragile"
+      }
+    ],
+    "actions": [
+      "Add the note \"double box\" to the packing slip"
+    ],
+    "on": true
+  },
+  {
+    "key": "late",
+    "name": "Say sorry for a late parcel",
+    "when": "order.shipped",
+    "conditions": [
+      {
+        "field": "Days on the road",
+        "op": "is over",
+        "value": 6
+      }
+    ],
+    "actions": [
+      "Email the buyer",
+      "Add the code SORRY10 to the email"
+    ],
+    "on": false
+  }
+]
