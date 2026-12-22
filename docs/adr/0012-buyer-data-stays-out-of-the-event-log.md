@@ -6,6 +6,10 @@ personal data (`Customer`, `Address`, `Cart`, `Consent`, `CustomerNote`, `BackIn
 `PrivacyRequest`) are not tracked by the event log. A customer's story in Activity comes from
 `CustomerEvent` rows through an `activity:sources` source: who did what and when, never a value.
 
+A `CustomerEvent` says which fields changed, by name, and which tag came or went. The tag is the one word in it that
+somebody typed: the store's own, to group people by. An erase clears it from these rows with the rest, and the
+Activity log does not show it.
+
 ## Consequences
 
 Orders are in the log; their buyer fields are marked so the log does not keep them (the builder

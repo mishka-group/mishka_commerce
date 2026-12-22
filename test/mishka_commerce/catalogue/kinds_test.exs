@@ -18,14 +18,18 @@ defmodule MishkaCommerce.Catalogue.KindsTest do
       label: "Broken",
       summary: "Raises whatever it is asked."
 
+    @planted "planted-#{System.unique_integer([:positive])}"
+
+    def planted, do: @planted
+
     @impl true
-    def editor_section(_of), do: raise("secret")
+    def editor_section(_of), do: raise(@planted)
     @impl true
-    def needs_delivery?(_sold), do: raise("secret")
+    def needs_delivery?(_sold), do: raise(@planted)
     @impl true
     def tracks_stock?(_sold), do: :perhaps
     @impl true
-    def can_sell(_sold, _quantity), do: raise("secret")
+    def can_sell(_sold, _quantity), do: raise(@planted)
     @impl true
     def fulfil(_line, _buyer), do: {:error, "no"}
     @impl true
@@ -117,7 +121,11 @@ defmodule MishkaCommerce.Catalogue.KindsTest do
         refute Kinds.needs_delivery?(sold) or Kinds.tracks_stock?(sold)
       end)
 
-    assert log =~ "can_sell"
-    refute log =~ "secret"
+    # Its own lines are there, and what it raised with is not. No other test raises with this value.
+    for asked <- ["editor_section", "can_sell", "needs_delivery?"] do
+      assert log =~ "KindsTest.Broken.#{asked} failed: RuntimeError"
+    end
+
+    refute log =~ Broken.planted()
   end
 end

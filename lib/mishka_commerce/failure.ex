@@ -55,6 +55,22 @@ defmodule MishkaCommerce.Failure do
     )
   end
 
+  @doc """
+  Runs `function` of a plugin. What it raises is logged without what it was given, and is an `:error` to the caller, who
+  says what then holds.
+
+      iex> MishkaCommerce.Failure.guarded(String, :upcase, ["a"])
+      {:ok, "A"}
+  """
+  @spec guarded(module(), atom(), [term()]) :: {:ok, term()} | :error
+  def guarded(plugin, function, arguments) do
+    {:ok, apply(plugin, function, arguments)}
+  catch
+    kind, reason ->
+      log("#{inspect(plugin)}.#{function}", kind, reason, __STACKTRACE__)
+      :error
+  end
+
   # The error's details in a frame's location can hold values as well: only the file and line stay.
   defp places(stacktrace) do
     Enum.map(stacktrace, fn

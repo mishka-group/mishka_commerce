@@ -30,7 +30,7 @@ defmodule MishkaCommerce.Catalogue do
   require Ash.Query
 
   alias MishkaCmsCore.Runtime.Languages
-  alias MishkaCommerce.Catalogue.{Product, Variant}
+  alias MishkaCommerce.Catalogue.{Product, ProductType, Variant}
   alias MishkaCommerce.Stock
   alias MishkaCommerce.Stock.Shelf
 
@@ -48,7 +48,7 @@ defmodule MishkaCommerce.Catalogue do
   @doc """
   How many products there are in each state, and how many variants are on sale, in two queries whatever
   the number. `all` leaves out the archived. `low` are the live products with a variant that is low or sold
-  out, `sold_out` those with nothing left, `waiting` those buyers asked to be told of, and `low_variants` and `sold_out_variants` their variants. With no
+  out, `sold_out` those with nothing left, `waiting` those buyers asked to be told of, `sets` those made of other products, and `low_variants` and `sold_out_variants` their variants. With no
   tenant it counts every store, for a master.
   """
   @spec counts(keyword()) :: %{atom() => non_neg_integer()}
@@ -59,7 +59,8 @@ defmodule MishkaCommerce.Catalogue do
     left = [
       {:low, :count, query: [filter: [status: :live, runs_low: true]]},
       {:sold_out, :count, query: [filter: [status: :live, sold_out: true]]},
-      {:waiting, :count, query: [filter: [status: :live, asked_for: true]]}
+      {:waiting, :count, query: [filter: [status: :live, asked_for: true]]},
+      {:sets, :count, query: [filter: [is_set: true, status: [not_eq: :archived]]]}
     ]
 
     products = Product |> read(opts) |> Ash.aggregate!(counted ++ left, opts)
@@ -89,6 +90,16 @@ defmodule MishkaCommerce.Catalogue do
       nil -> Ash.Query.for_read(resource, :master_read, %{}, opts)
       _site_id -> Ash.Query.for_read(resource, :read, %{}, opts)
     end
+  end
+
+  @doc "The types the products of a person's store have, or of every store for a master on All stores."
+  @spec types(map() | nil) :: [String.t()]
+  def types(nil), do: []
+
+  def types(%{site_id: site_id} = user) do
+    ProductType
+    |> Ash.read!(tenant: site_id, actor: user)
+    |> Enum.map(& &1.id)
   end
 
   @doc "Runs a move of the status, or `:destroy`, on each of the products `ids` of one store."

@@ -60,6 +60,7 @@ defmodule MishkaCommerce.Store.StoreProfile do
   alias MishkaCommerce.Helpers.TimeZones
   alias MishkaCommerce.Store.Changes.{AskStore, TellStore}
   alias MishkaCommerce.Store.Validations.{KnownCurrency, NoAmounts}
+  alias MishkaCommerceWeb.FormTemplates.TypedPick
 
   @details [:legal_name, :address, :phone, :weight_unit, :time_zone]
   @facts @details ++ [:currency, :home_country, :order_prefix, :plan, :goal_minor]
@@ -220,6 +221,12 @@ defmodule MishkaCommerce.Store.StoreProfile do
           label fn -> dgettext("mishka_gervaz", "Save") end
           loading_label fn -> dgettext("mishka_gervaz", "Saving…") end
         end
+      end
+
+      events do
+        relation TypedPick.Relation
+        validation TypedPick.Validation
+        submit TypedPick.Submit
       end
 
       hooks do

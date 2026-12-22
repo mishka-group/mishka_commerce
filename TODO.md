@@ -16,6 +16,18 @@ Find the placeholders in code with:
 grep -rn "# TODO" lib
 ```
 
+## The menu
+
+- "Languages and currencies" stands under Commerce until Storefront exists: the storefront lane (4.3) gives it
+  `parent: "commerce.storefront"` with its page, and takes it out of `@before_its_parent` in `areas_test.exs` (#38, #39).
+- Each lane puts its own pages under the parent of #3's table: Live view and Reports under Overview; Fulfilment,
+  Returns and Abandoned carts under Orders; Collections under Products; Segments under Customers; Tax and Payouts under
+  Payments; Emails under Storefront; Order flow, Rules, Custom fields and Developers under Extend; Stores and Plan and
+  usage under Settings.
+- Who may open Stock and not Products (the ready set `packer`) has no Stock in the menu with the core of Hex (0.0.10);
+  the page opens by its address. The core's next release moves it up (mishka_cms_core #235): then raise the
+  requirement in `mix.exs` and take the other branch out of `areas_test.exs`.
+
 ## Overview
 
 - "Check and repair" opens the core's modal, which draws with a kit's modal: the button comes with the
@@ -42,8 +54,12 @@ grep -rn "# TODO" lib
 - With Collections (lane 3.3): their filter, tile, bulk action and chips, and "same collection" of the related ones.
 - With the Io lane (8.1): Import, and an export as Excel or JSON that runs in the background.
 - With the product editor (lane 3.2): "Add product", "Edit" and "Translate" draw once its routes are there
-  (`MishkaCommerceWeb.Shared.Pages`), and so does "Open in Stock" with lane 3.4.
+  (`MishkaCommerceWeb.Shared.Pages`).
 - With the storefront: "View on the site" and the whole address. Now the card shows the last part of it.
+- The queue `mishka_pay_inbox` of mishka_pay's own retry job has to be named in the host's Oban config, beside
+  `commerce_pay`. Without it a message that failed once is not tried again by mishka_pay; our own jobs still find the money.
+- With the storefront: "View on the site" and the whole address. Now the card shows, and copies, the last part of it.
+- With the product editor (lane 3.2): the colour of an option value, so a card and a variant show their swatches (#29, #30).
 - With their lanes: the custom fields' card, the payment fee of "Money on one unit", "Ask Automation".
 - The phone board (#64) has a live switch and one sheet for price and stock. Here the phone has the page in one column.
 
@@ -83,7 +99,7 @@ grep -rn "# TODO" lib
 
 ## Stock
 
-- The Stock page (#34) comes in the next landing of lane 3.4: its table, forms, log and places.
+- The Stock page has no Import and Export, no "Ask Automation" and no order number in its log until those lanes land.
 - The two emails of a back in stock request are notices nobody listens to until lane 5.3, and the pages of their links
   (`/commerce/back-in-stock/confirm/:key`, `/commerce/emails/stop/:key`) come with the block of the shop (lane 4.2).
   Until then an asked address waits for nothing and is deleted after 7 days.
@@ -93,8 +109,7 @@ grep -rn "# TODO" lib
 
 - Drawn when their lane lands, and by nothing until then. Orders (4.1): the tiles "Come back", "Worth over time"
   and "Average order", the columns Orders, Spent and Last order, "Spent most first", the groups, and on One
-  customer the orders, its four tiles, "What they like" and "New order". Segments (5.1): the button and "How a
-  group fills itself". Import / Export (6.1). Privacy (6.3): "Send them their data" and "Erase this person".
+  customer the orders, its four tiles, "What they like" and "New order". "How a group fills itself" comes with the groups. Import / Export (6.1). Privacy (6.3): "Send them their data" and "Erase this person".
   Email (the mail lane): "Email" and "Email them".
 - Store credit has a column of its own until Spent is there to stand under (#48).
 - The design says a buyer gets an email when their credit changes. None goes yet, and the window does not say it (#49).
@@ -102,4 +117,18 @@ grep -rn "# TODO" lib
 - "On this site" shows the account alone. How they sign in, when they last did, their comments and their files
   are the CMS's and other plugins' to tell (#49).
 - The samples have no answer about emails, since the design's data has none: "Take emails" starts at nothing.
+- The privacy lane (6.3) also clears `facts["tag"]` of a customer's history when it erases them (ADR 0012).
+- The Live button belongs in the top bar, as on every board: the core's bar has no place for a page's button yet.
+- "Also bought as", "Pays in" of the currency a buyer reads prices in, and an order's line in the history: orders (4.1).
 - The customers' lines in the CMS's Activity log show when the log is opened, and do not come live.
+
+## Discounts, One discount and Segments
+
+- Drawn when their lane lands, and by nothing until then. Orders (4.4): "Orders that used it", the share of all orders and
+  sales, the store's average order, the conditions on orders, money spent, days and group, their ideas, and "How all buyers split".
+  Email (the mail lane): "Put it in an email" and "Email them". Automation: "Ask Automation" and "Use it in a workflow".
+  Import / Export (6.1).
+- "Try it on a cart" counts with an example delivery of 7.00 until the delivery lane has prices.
+- `?code=` in the shop's address is read by nobody until the cart's pages (5.1).
+- A discount for some products or collections works (`product_ids`, `collection_ids`) and has no field in the form.
+- The page tests of products, stock, customers, languages and settings wait by a number of renders: `ConnCase.at_rest/1` is there for them.

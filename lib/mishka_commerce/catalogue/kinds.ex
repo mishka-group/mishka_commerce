@@ -57,7 +57,7 @@ defmodule MishkaCommerce.Catalogue.Kinds do
 
   def section(kind, of, site_id) do
     with {:ok, plugin} <- Plugins.fetch(ProductKind, kind, site_id),
-         {:ok, section} <- run(plugin, :editor_section, [of]) do
+         {:ok, section} <- Failure.guarded(plugin, :editor_section, [of]) do
       section
     else
       _off_or_failed -> nil
@@ -74,7 +74,7 @@ defmodule MishkaCommerce.Catalogue.Kinds do
 
   def cast(kind, of, data, site_id) do
     with {:ok, plugin} <- Plugins.fetch(ProductKind, kind, site_id),
-         {:ok, section} <- run(plugin, :editor_section, [of]) do
+         {:ok, section} <- Failure.guarded(plugin, :editor_section, [of]) do
       checked(section, data)
     else
       _off_or_failed -> {:error, dgettext_noop("errors", "needs a kind this store has on")}
@@ -113,7 +113,7 @@ defmodule MishkaCommerce.Catalogue.Kinds do
 
   defp decided?(%Sold{kind: kind, site_id: site_id} = sold, question) do
     with {:ok, plugin} <- Plugins.fetch(ProductKind, kind, site_id),
-         {:ok, answer} when is_boolean(answer) <- run(plugin, question, [sold]) do
+         {:ok, answer} when is_boolean(answer) <- Failure.guarded(plugin, question, [sold]) do
       answer
     else
       _off_or_failed -> false
@@ -126,7 +126,7 @@ defmodule MishkaCommerce.Catalogue.Kinds do
 
   def can_sell(%Sold{kind: kind, site_id: site_id} = sold, quantity) do
     with {:ok, plugin} <- Plugins.fetch(ProductKind, kind, site_id),
-         {:ok, answer} <- run(plugin, :can_sell, [sold, quantity]) do
+         {:ok, answer} <- Failure.guarded(plugin, :can_sell, [sold, quantity]) do
       sellable(answer)
     else
       _off_or_failed -> sellable(nil)
@@ -138,13 +138,4 @@ defmodule MishkaCommerce.Catalogue.Kinds do
 
   defp sellable(_wrong),
     do: {:refuse, gettext("This can't be bought right now.")}
-
-  # The plugin's own code: what it raises is logged without what it was given.
-  defp run(plugin, function, arguments) do
-    {:ok, apply(plugin, function, arguments)}
-  catch
-    kind, reason ->
-      Failure.log("#{inspect(plugin)}.#{function}", kind, reason, __STACKTRACE__)
-      :error
-  end
 end

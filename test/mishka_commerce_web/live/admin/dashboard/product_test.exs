@@ -71,6 +71,35 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductTest do
     assert has_element?(view, "[data-testid=commerce-product-edit]")
   end
 
+  test "a language with no text is not translated yet, and is no draft", %{
+    site: site,
+    world: world
+  } do
+    world = selling(world, :mug)
+    view = opened(site, world, :mug)
+
+    for code <- tl(MishkaCmsCore.Runtime.Languages.site(site.id)) do
+      said = words(view, "commerce-product-language-#{code}")
+      assert said =~ "Not translated yet"
+      refute said =~ "Draft"
+    end
+  end
+
+  test "its address is copied with a press", %{site: site, world: world} do
+    world = selling(world, :mug)
+    [%{slug: slug} | _others] = read(world, :mug, :texts)
+    view = opened(site, world, :mug)
+    assert has_element?(view, "[phx-hook=CopyToClipboard][data-copy='#{slug}']")
+  end
+
+  test "one unit and many are said apart in what happened", %{site: site, world: world} do
+    world = world |> selling(:mug) |> stocked(:mug, 1) |> stocked(:mug, 3)
+    happened = site |> opened(world, :mug) |> words("commerce-product-happened") |> unmarked()
+    assert happened =~ "1 unit "
+    refute happened =~ "1 units"
+    assert happened =~ "3 units "
+  end
+
   test "a draft says so, goes live, and is taken off again after asking", %{
     site: site,
     world: world

@@ -1,0 +1,197 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerceWeb.Parts.Stock.Change do
+  @moduledoc """
+  What the forms of the Stock page offer and say: the change of one variant
+  (`MishkaCommerce.Stock.Fragments.ShelfTable`), a move between places, a batch and a place.
+  """
+
+  use Gettext, backend: MishkaCmsCore.Gettext
+
+  require Ash.Query
+
+  alias MishkaCmsCore.Localized
+  alias MishkaCommerce.Helpers.Bidi
+  alias MishkaCommerce.Stock.Helpers.Acting
+  alias MishkaCommerce.Stock.Shelf
+  alias MishkaCommerceWeb.Parts.Stock.Words
+
+  ## One variant
+
+  @doc "What can happen to the units of a variant."
+  @spec ways() :: [map()]
+  def ways do
+    [
+      %{label: gettext("Add"), value: :add, description: gettext("Units came in")},
+      %{label: gettext("Take away"), value: :take, description: gettext("Units are gone")},
+      %{label: gettext("Set to"), value: :set, description: gettext("You counted the shelf")}
+    ]
+  end
+
+  @doc "The reasons for the log."
+  @spec reasons() :: [{String.t(), atom()}]
+  def reasons, do: Words.reasons()
+
+  @doc "Whether the number that comes out can be said by now."
+  @spec after?(map()) :: boolean()
+  def after?(state), do: is_integer(after_units(state))
+
+  @doc "What can be sold after the change."
+  @spec after_words(map()) :: String.t()
+  def after_words(state),
+    do: gettext("After this: {$count} to sell.", count: Localized.number(after_units(state) || 0))
+
+  defp after_units(%{form: %{source: %AshPhoenix.Form{data: %{to_sell: free}} = form}})
+       when is_integer(free) do
+    case {to_string(AshPhoenix.Form.value(form, :way)), typed(form, :units)} do
+      {_way, nil} -> nil
+      {"take", units} -> max(free - units, 0)
+      {"set", units} -> units
+      {_add, units} -> free + units
+    end
+  end
+
+  defp after_units(_state), do: nil
+
+  defp typed(form, field) do
+    case Integer.parse(to_string(AshPhoenix.Form.value(form, field))) do
+      {units, ""} when units >= 0 -> units
+      _nothing -> nil
+    end
+  end
+
+  @doc "The form's `before_save`: a counted number is compared with the one the person saw as they counted."
+  @spec seen(map(), map()) :: map()
+  def seen(%{"form" => %{"way" => "set"} = values} = params, state) do
+    case state do
+      %{form: %{source: %{data: %{to_sell: free}}}} when is_integer(free) ->
+        %{params | "form" => Map.put(values, "seen", free)}
+
+      _unread ->
+        params
+    end
+  end
+
+  def seen(%{"form" => values} = params, _state),
+    do: %{params | "form" => Map.delete(values, "seen")}
+
+  def seen(params, _state), do: params
+
+  ## Places
+
+  @doc "The places of the form's store, the Shop first."
+  @spec places(map()) :: [{String.t(), String.t()}]
+  def places(state) do
+    for %{id: id, name: name, units: units} <- of_store(state),
+        do: {name <> " · " <> Words.units(units), id}
+  end
+
+  @doc "Whether the form's store has more than one place to choose from."
+  @spec places?(map()) :: boolean()
+  def places?(state), do: match?([_shop, _another | _more], of_store(state))
+
+  defp of_store(%{current_user: user} = state) when is_map(user) do
+    case site_id(state) do
+      nil ->
+        []
+
+      site_id ->
+        MishkaCommerce.list_places!(Acting.opts(user, site_id))
+    end
+  end
+
+  defp of_store(_nobody), do: []
+
+  @doc "The store the form is about: its record's, the reader's, or the one picked in it."
+  @spec site_id(map()) :: String.t() | nil
+  def site_id(%{current_user: %{site_id: site_id}}) when is_binary(site_id), do: site_id
+
+  def site_id(%{form: %{source: %AshPhoenix.Form{} = form}}) do
+    case form.data do
+      %{site_id: site_id} when is_binary(site_id) -> site_id
+      _new -> picked(AshPhoenix.Form.value(form, :site_id))
+    end
+  end
+
+  def site_id(_state), do: nil
+
+  defp picked(id) do
+    case Ecto.UUID.cast(id) do
+      {:ok, id} -> id
+      :error -> nil
+    end
+  end
+
+  ## A variant to pick
+
+  @doc "The variants of the store that have units of their own."
+  @spec variants(Ash.Query.t(), map()) :: Ash.Query.t()
+  def variants(query, state) do
+    case site_id(state) do
+      nil ->
+        Ash.Query.filter(query, false)
+
+      site_id ->
+        query
+        |> Ash.Query.filter(site_id == ^site_id and not is_set)
+        |> Ash.Query.load([:name, :to_sell])
+        |> Ash.Query.sort(name: :asc, position: :asc)
+    end
+  end
+
+  @doc "The variants a batch's form has picked, as `{label, id}` in the order of the pick."
+  @spec picked_variants(map()) :: [{String.t(), String.t()}]
+  def picked_variants(state) do
+    labels = state |> site_id() |> labels(picked_ids(state), state)
+    for id <- picked_ids(state), is_map_key(labels, id), do: {labels[id], id}
+  end
+
+  defp labels(site_id, ids, _state) when is_nil(site_id) or ids == [], do: %{}
+
+  defp labels(site_id, ids, %{current_user: user} = state) do
+    Shelf
+    |> Ash.Query.filter(id in ^ids)
+    |> variants(state)
+    |> Ash.read!(Acting.opts(user, site_id))
+    |> Map.new(&{&1.id, variant_label(&1)})
+  end
+
+  @doc "Whether the batch's form has a variant picked."
+  @spec picked_any?(map()) :: boolean()
+  def picked_any?(state), do: picked_ids(state) != []
+
+  defp picked_ids(%{field_values: %{variant_ids: ids}}) when is_list(ids),
+    do: for(id <- ids, id = picked(id), do: id)
+
+  defp picked_ids(_state), do: []
+
+  @doc "Those of them that are in the place the units leave."
+  @spec variants_there(Ash.Query.t(), map()) :: Ash.Query.t()
+  def variants_there(query, state) do
+    query = variants(query, state)
+
+    case from(state) do
+      nil -> query
+      from_id -> Ash.Query.filter(query, exists(levels, location_id == ^from_id and on_shelf > 0))
+    end
+  end
+
+  defp from(%{form: %{source: %AshPhoenix.Form{} = form}}),
+    do: picked(AshPhoenix.Form.value(form, :from_id))
+
+  defp from(_state), do: nil
+
+  @doc "How a variant reads in a picker."
+  @spec variant_label(map()) :: String.t()
+  def variant_label(%{sku: sku, to_sell: units} = shelf) when is_integer(units) do
+    gettext("{$variant} · {$sku} · {$count} to sell",
+      variant: Words.variant(shelf),
+      sku: sku,
+      count: Localized.number(units)
+    )
+  end
+
+  def variant_label(%{sku: sku} = shelf), do: Bidi.dotted([Words.variant(shelf), sku])
+end

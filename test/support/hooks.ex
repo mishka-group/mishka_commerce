@@ -224,6 +224,67 @@ defmodule MishkaCommerce.Test.Hooks.Buyers do
   end
 end
 
+defmodule MishkaCommerce.Test.Hooks.Offers do
+  @moduledoc "A part in each place of the page of one discount."
+
+  @places [
+    DiscountActions: MishkaCommerce.Events.discount_actions(),
+    DiscountSide: MishkaCommerce.Events.discount_side()
+  ]
+
+  for {name, place} <- @places do
+    defmodule Module.concat(__MODULE__, name) do
+      @moduledoc false
+
+      use MishkaCommerce.Slot,
+        place: place,
+        key: "test.#{String.replace(place, ":", "_")}",
+        label: "Test part",
+        summary: "Says where it is.",
+        render: {MishkaCommerce.Test.Hooks.Buyers, :part},
+        permissions: ["admin:dashboard:commerce:discount"]
+    end
+  end
+
+  @doc "Every part."
+  @spec all() :: [module()]
+  def all, do: for({name, _place} <- @places, do: Module.concat(__MODULE__, name))
+end
+
+defmodule MishkaCommerce.Test.Hooks.StockFilter do
+  @moduledoc "A filter of the Stock page's list."
+
+  use Phoenix.Component
+
+  use MishkaCommerce.Slot,
+    place: MishkaCommerce.Events.stock_filters(),
+    key: "test.stock_filter",
+    label: "Supplier",
+    summary: "Says where it is.",
+    render: {__MODULE__, :part},
+    permissions: ["admin:dashboard:commerce:stock"]
+
+  @doc false
+  def part(assigns), do: ~H|<span data-testid="test-stock-filter">Any supplier</span>|
+end
+
+defmodule MishkaCommerce.Test.Hooks.StockPlaces do
+  @moduledoc "A line under the places of the Stock page."
+
+  use Phoenix.Component
+
+  use MishkaCommerce.Slot,
+    place: MishkaCommerce.Events.stock_locations(),
+    key: "test.stock_places",
+    label: "Warehouse",
+    summary: "Says where it is.",
+    render: {__MODULE__, :part},
+    permissions: ["admin:dashboard:commerce:stock"]
+
+  @doc false
+  def part(assigns), do: ~H|<div data-testid="test-stock-places">Bins of the warehouse</div>|
+end
+
 defmodule MishkaCommerce.Test.Hooks.Bank do
   @moduledoc "Knows two rates of the dollar, and one that is no rate."
 

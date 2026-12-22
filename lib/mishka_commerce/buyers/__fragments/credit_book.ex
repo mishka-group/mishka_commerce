@@ -31,7 +31,7 @@ defmodule MishkaCommerce.Buyers.Fragments.CreditBook do
         end
 
         preload do
-          always [:actor]
+          always [:done_by]
         end
       end
 
@@ -39,7 +39,7 @@ defmodule MishkaCommerce.Buyers.Fragments.CreditBook do
         default_sort inserted_at: :desc
 
         column :kind do
-          requires [:source, :reason, :amount_minor, :actor]
+          requires [:source, :reason, :amount_minor, :done_by]
           label fn -> dgettext("mishka_gervaz", "What it was") end
 
           ui do

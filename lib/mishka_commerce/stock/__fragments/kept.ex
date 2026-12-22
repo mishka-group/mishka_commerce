@@ -19,7 +19,19 @@ defmodule MishkaCommerce.Stock.Fragments.Kept do
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCommerce.Resources.Checks.Master
 
-  @looks [:read, :master_read, :master_get, :list, :master_list, :log, :places, :on_the_way]
+  @looks [
+    :read,
+    :master_read,
+    :master_get,
+    :list,
+    :master_list,
+    :log,
+    :master_log,
+    :places,
+    :master_places,
+    :on_the_way,
+    :master_on_the_way
+  ]
   @lookers ["admin:dashboard:commerce:catalogue", "admin:api:commerce:catalogue"]
 
   postgres do

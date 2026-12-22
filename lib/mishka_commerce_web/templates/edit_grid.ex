@@ -32,11 +32,22 @@ defmodule MishkaCommerceWeb.Templates.EditGrid do
       end
 
   `template_options save: {module, function}` keeps the changes. It is given
-  `[%{record: record, changes: %{"price" => "9.00"}}]` and the table's state: each record read again in
-  the person's own store, with changes of cells they may type in alone. It runs the resource's action as
+  `[%{record: record, changes: %{"price" => "9.00"}, seen: %{"price" => "8.40"}}]` and the table's state: each
+  record read again in the person's own store, with changes of cells they may type in alone, and `seen`, what the
+  row's cells said when the typing began, which is what they say now: a cell somebody changed meanwhile is told to the person
+  first, and is given only when they save again. It runs the resource's action as
   that person (`state.current_user`), and gives back the cells that were not kept with the words of why,
   `%{record id => %{"price" => "…"}}`, an empty map when all were. Those stay marked, the others are read
-  again. `grid_title` heads the bar, `save_label` names its button.
+  again.
+
+  `check: {module, function}` says what is wrong with a row before anything is saved: given one of those maps and the state,
+  the cells that cannot be saved with why, or an empty map. It is asked as each cell is left, and before a save, which saves
+  nothing while one is wrong. It reads nothing and is quick.
+
+  What was typed stays while a filter takes its row out of sight, and is saved with the rest. Leaving with changes is asked
+  first; a page with a grid attaches `MishkaCommerceWeb.Templates.EditGrid.Leaving.attach/1` for the links around it.
+
+  `grid_title` heads the bar, `save_label` names its button.
 
   Its resource says `keep_loaded_records true`. As one of the page's `switchable_templates` it is reached
   by "Edit in a grid" (`edit_template: :commerce_edit_grid`), and Cancel goes back to the first other one. A
@@ -72,7 +83,7 @@ defmodule MishkaCommerceWeb.Templates.EditGrid do
 
     ~H"""
     <div id={@static.id}>
-      <Parts.list table={@table} surface={Parts.surface?(@table, true)}>
+      <Parts.list table={@table} surface={Parts.surface?(@table, true)} keep>
         <.live_component
           module={Sheet}
           id={"#{@static.id}-sheet"}

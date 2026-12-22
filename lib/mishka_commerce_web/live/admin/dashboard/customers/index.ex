@@ -29,14 +29,16 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customers.Index do
 
   alias MishkaCmsCore.Accounts.AdminSite
   alias MishkaCmsCore.Localized
-  alias MishkaCmsCoreWeb.Live.Admin.{Ask, LivePage, Windows}
+  alias MishkaCmsCoreWeb.Live.Admin.{Ask, Windows}
   alias MishkaCommerce.{Buyers, Events, Failure}
   alias MishkaCommerce.Buyers.{Customer, MergeForm, TagForm}
   alias MishkaCommerceWeb.{Components, Slots, UIAdapter}
   alias MishkaCommerceWeb.Parts.Buyers.{List, MergeWindow}
   alias MishkaCommerceWeb.Shared.{FormWindow, LiveSwitch, SavedViews, StoreName}
+  alias MishkaGervaz.Table.Templates.Shared
   alias MishkaGervaz.Table.Web.Live
   alias MishkaGervaz.Toast
+  alias Phoenix.LiveView.JS
 
   @list "commerce-customers"
   @add "commerce-customer-add"
@@ -52,7 +54,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customers.Index do
         list: @list,
         add: @add,
         tag: @tag,
-        picked: []
+        picked: [],
+        merges: 0
       )
       |> Ask.attach()
       |> Windows.attach()
@@ -71,8 +74,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customers.Index do
           },
           %{
             name: gettext("With store credit"),
-            filters: %{"order" => "credit"},
-            note: gettext("Who has the most to spend at the checkout, on top.")
+            filters: %{"credit" => "yes", "order" => "credit"},
+            note: gettext("Only who has some to spend at the checkout, the most on top.")
           }
         ]
       )
@@ -106,28 +109,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customers.Index do
     ]
   end
 
-  # Credit, an address or an answer changes the row of a customer too, and says so on the same topic.
-  defp heard({:commerce, "customers", moment, %{id: id}} = message, socket) do
-    case LivePage.held(socket) do
-      nil ->
-        Live.touch(@list, [id], slide_in: moment == :created)
-        LivePage.soon(socket, &numbers/1)
-
-      _waiting ->
-        LivePage.heard_row(socket, message, %{}, &all_again/1)
-    end
-  end
-
-  defp all_again(socket) do
-    send_update(Live, id: @list, gervaz_refresh: true)
-    numbers(socket)
-  end
-
   ## What the list and the forms tell the page
 
+  # Credit, an address or an answer changes the row of a customer too, and says so on the same topic.
   @impl true
   def handle_info({:commerce, "customers", _moment, _about} = message, socket),
-    do: {:noreply, heard(message, socket)}
+    do: {:noreply, LiveSwitch.heard_line(socket, message, @list, &numbers/1)}
 
   def handle_info({:buyers_picked, _what, []}, socket),
     do: {:noreply, Toast.push(socket, :info, gettext("They are not on the list any more."))}
@@ -137,6 +124,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customers.Index do
 
   def handle_info({:buyers_picked, :merge, [one, other]}, socket),
     do: {:noreply, merge(socket, one, other)}
+
+  # The rows were read again as the reader: one of the two may be gone since it was picked.
+  def handle_info({:buyers_picked, :merge, _not_two}, socket),
+    do: {:noreply, Toast.push(socket, :info, gettext("Pick the two that are one person."))}
 
   def handle_info({:form_saved, :create, %Customer{} = customer}, socket) do
     words = gettext("{$name} is a customer now.", name: customer.name)
@@ -153,7 +144,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customers.Index do
 
   def handle_info({:form_saved, :create, %MergeForm{kept_id: id}}, socket) do
     link = [navigate: List.path(id), link_label: gettext("Open")]
-    {:noreply, Toast.push(socket, :ok, gettext("The two are one customer now."), link)}
+    said = Toast.push(socket, :ok, gettext("The two are one customer now."), link)
+    {:noreply, update(said, :merges, &(&1 + 1))}
   end
 
   def handle_info({:toast_undo, {:untag, %{tag: tag, customers: customers}}}, socket) do
@@ -169,6 +161,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customers.Index do
   end
 
   def handle_info(_message, socket), do: {:noreply, socket}
+
+  # Only the browser can clear the picks of a gervaz table, so each merge draws an element that does it once.
+  defp pick_none(table),
+    do: JS.push("clear_selection", target: table) |> Shared.uncheck_all(@list)
 
   defp as(%{site_id: site_id}, user), do: [actor: user, tenant: site_id]
 

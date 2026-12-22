@@ -112,6 +112,17 @@ defmodule MishkaCommerce.Buyers.Address do
       change {Happened, kind: :address}
     end
 
+    update :send_here do
+      description "Makes it the address the customer's parcels go to, instead of the one that was."
+      require_atomic? false
+      accept []
+      validate {TenantContext, require_master: false}
+      change StillHere
+      change set_attribute(:default_ship, true)
+      change OneDefault
+      change {Happened, kind: :address, facts: %{"did" => "main"}}
+    end
+
     update :my_update_address do
       description "Changes one of the signed-in buyer's own addresses."
       require_atomic? false

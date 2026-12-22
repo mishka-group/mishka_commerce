@@ -4,8 +4,8 @@
 
 defmodule MishkaCommerce.Stock.Changes.BatchLines do
   @moduledoc """
-  Writes the lines of a new batch: `lines`, each `%{variant_id:, quantity:}`, or the one `variant_id` and
-  `units` of the form. A variant is on one line, and a set on none: its parts come in.
+  Writes the lines of a new batch: `lines`, each `%{variant_id:, quantity:}`, `units_of`, the units by variant id
+  as the form sends them, or the one `variant_id` and `units`. A variant is on one line, and a set on none: its parts come in.
   """
 
   use Ash.Resource.Change
@@ -32,9 +32,15 @@ defmodule MishkaCommerce.Stock.Changes.BatchLines do
   defp given(changeset) do
     case Changeset.get_argument(changeset, :lines) do
       [_line | _more] = lines -> Enum.map(lines, &line/1)
-      _none -> [changeset |> Changeset.get_argument(:units) |> the_one(changeset)]
+      _none -> changeset |> Changeset.get_argument(:units_of) |> by_variant(changeset)
     end
   end
+
+  defp by_variant(%{} = units_of, _changeset) when units_of != %{},
+    do: Enum.map(units_of, fn {id, units} -> %{variant_id: id, quantity: units} end)
+
+  defp by_variant(_none, changeset),
+    do: [changeset |> Changeset.get_argument(:units) |> the_one(changeset)]
 
   # From a file or an API the keys are texts.
   defp line(%{"variant_id" => id, "quantity" => units}), do: %{variant_id: id, quantity: units}

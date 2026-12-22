@@ -13,10 +13,9 @@ defmodule MishkaCommerce.Catalogue.Helpers.History do
 
   require Ash.Query
 
-  alias MishkaCmsCore.Accounts.User
   alias MishkaCommerce.Catalogue.Product
   alias MishkaCommerce.EventLog
-  alias MishkaCommerce.Store.Helpers.Changes
+  alias MishkaCommerce.Resources.Calculations.DoneBy
 
   @told [
     :create,
@@ -41,33 +40,33 @@ defmodule MishkaCommerce.Catalogue.Helpers.History do
           id: String.t(),
           what: atom(),
           data: map(),
-          by: String.t() | nil,
+          by: DoneBy.t() | nil,
           at: DateTime.t()
         }
 
   @doc "The last `count` things that happened to `product`, as `user` may see them."
   @spec last(Product.t(), map(), pos_integer()) :: [entry()]
   def last(product, user, count) do
-    (changes(product, count) ++ moves(product, user, count))
+    (changes(product, user, count) ++ moves(product, user, count))
     |> Enum.sort_by(& &1.at, {:desc, DateTime})
     |> Enum.take(count)
   end
 
-  defp changes(%{id: id, site_id: site_id}, count) do
+  defp changes(%{id: id, site_id: site_id}, user, count) do
     EventLog
     |> Ash.Query.filter(site_id == ^site_id and record_id == ^id and resource == ^Product)
     |> Ash.Query.filter(action in ^@told)
     |> Ash.Query.sort(occurred_at: :desc, id: :desc)
     |> Ash.Query.limit(count)
-    |> Ash.Query.load(actor: Ash.Query.select(User, [:id, :name, :email]))
-    |> Ash.read!(authorize?: false)
+    |> Ash.Query.load(:done_by)
+    |> Ash.read!(actor: user, authorize?: false)
     |> Enum.map(
       &%{
         of: :product,
         id: &1.id,
         what: &1.action,
         data: &1.data,
-        by: Changes.by(&1.actor),
+        by: &1.done_by,
         at: &1.occurred_at
       }
     )

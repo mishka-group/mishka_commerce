@@ -93,7 +93,7 @@ lib/mishka_commerce/
     samples.ex                              the area's dev sample rows
 lib/mishka_commerce_web/
   routes.ex                                 @behaviour MishkaCmsCore.ExtensionRouter; folds Areas.routes/1
-  sidebar_menu.ex                           "sidebar:menus"; folds Areas.menu/0
+  sidebar_menu.ex                           "sidebar:menus"; folds Areas.menu/0, two levels as in #3
   ui_adapter.ex                             MishkaCommerceWeb.UIAdapter (section 10)
   components.ex, design.ex                  shared pieces and the one set of tones and pill words
   slots.ex                                  MishkaCommerceWeb.Slots: draws a place a plugin fills
@@ -228,6 +228,7 @@ store may write to an address (ADR 0025). Every email that is not about an order
 | `InboxEvent` | as `MishkaPay.Ash.Resource` `kind :inbox` gives | global. Identity `[:provider, :event_id]` today; the pay lane adds the tenant (build order) |
 | `WebhookRejection` | `kind :webhook_rejection` | global; listed on One provider (#36) |
 | `Payment` | `kind :payment` plus `order_id`, `cart_id`, `key_set` (`test`, `live`), `way` (the provider method), `fee_minor`, `risk_level` | tenant by `site_id`; unique `[:provider, :provider_id]`. Written only by its sync actions |
+| `Checkout` | one attempt to pay: `cart_id`, `cart_version`, `attempt`, `snapshot` (frozen, sensitive), `total_minor`, `currency`, `provider`, `method`, `key_set`, `state` (ADR 0020), `payment_id`, `order_id`, `for_order_id` (it pays an order that is there) | unique: one payable attempt of a cart, one order of a cart, one cart of an order | written before the provider is asked; its id is the `reference` |
 | `Dispute` | `kind :dispute` plus `order_id` | Stripe only today |
 | `Refund` | `amount_minor`, `currency`, `reason`, `way` (`provider`, `by_hand`, `store_credit`), `state` SM (`pending`, `sent`, `failed`), `provider_ref`, `restock`, `email_buyer`, `actor_id`, `failure` | belongs_to order, payment, return (optional). The row is made first, and its id is the `reference` of `MishkaPay.refund/1` (section 6) |
 | `TaxRegistration` | `country`, `region`, `tax_number`, `state`, `provider_ref` | mirrors the provider's registration |
@@ -236,7 +237,7 @@ store may write to an address (ADR 0025). Every email that is not about an order
 
 | Resource | Attributes | Identities and indexes | Notes |
 |---|---|---|---|
-| `Cart` | `state` SM (`open`, `checking_out`, `ordered`, `left`, `won_back`, `deleted`), `stage` (`cart`, `address`, `delivery`, `payment`), `visitor_key_hash`, `customer_id`, `email` (sensitive), `language`, `currency`, `device`, `came_from`, `ship_to` (guarded sub_field), `delivery_choice` (guarded), `discount_code`, `credit_minor`, `snapshot` (guarded, section 5), `checkout_ref`, `checkout_attempt`, `left_at`, `reminded_count`, `offer_code`, `key_set` | partial unique `[:site_id, :visitor_key_hash] where state in [:open, :checking_out]`; same for `customer_id`; index `[:site_id, :state, :updated_at]` | not in the log (personal data, short life) |
+| `Cart` | `state` SM (`open`, `checking_out`, `ordered`, `left`, `won_back`, `deleted`), `stage` (`cart`, `address`, `delivery`, `payment`), `visitor_key_hash`, `customer_id`, `email` (sensitive), `language`, `currency`, `device`, `came_from`, `ship_to` (guarded sub_field), `delivery_choice` (guarded), `discount_code`, `credit_minor`, `snapshot` (guarded, section 5; the working one: each `Pay.Checkout` keeps its own frozen copy, and the order is written from that), `checkout_ref`, `checkout_attempt`, `left_at`, `reminded_count`, `offer_code`, `key_set` | partial unique `[:site_id, :visitor_key_hash] where state in [:open, :checking_out]`; same for `customer_id`; index `[:site_id, :state, :updated_at]` | not in the log (personal data, short life) |
 | `CartLine` | `quantity`, `unit_price_minor`, `price_source` (`catalogue` or the plugin key that changed it), `custom` | unique `[:cart_id, :variant_id]` | `commerce:cart:before_add` may change the price or refuse |
 | `CartReminder` | `step` (1, 2), `sent_at`, `by` (`rule`, user id), `opened_at`, `code`, `mail_delivery_id` | unique `[:cart_id, :step]` | the identity is why a reminder is sent once |
 
@@ -278,12 +279,12 @@ store may write to an address (ADR 0025). Every email that is not about an order
 | `CustomerNote` | `text`, `author_id` | | staff only |
 | `CustomerEvent` | `kind`, `facts` (ids, counts and amounts, never a word of the buyer), `actor_id` | index `[:customer_id, :inserted_at]` | insert only; never holds a value of the buyer |
 | `Consent` | `kind` (`email`, `sms`), `agreed`, `source`, `at`, `text_shown`, `withdrawn_at`, `withdrawn_source` | unique `[:customer_id, :kind]` | the only thing a reminder or a campaign asks |
-| `Segment` | `name`, `note`, `conditions` (guarded list: `field`, `op`, `value`), `match` | unique `[:site_id, :name]` | Log. Conditions compile to an Ash filter over `Customer` and its aggregates; fields of a plugin join on `commerce:segments:fields` |
+| `Segment` | `name`, `note`, `conditions` (guarded list of at most three: `field`, `op`, `value`; all of them hold) | unique `[:site_id, :name]` | Log. Conditions compile to an Ash filter over `Customer` and its aggregates; fields of a plugin join on `commerce:segments:fields` |
 | `SegmentMember` | `segment_id`, `customer_id`, `since` | unique pair | kept by a job so `commerce:segment:joined` and `left` can fire; the live count on the page is the filter itself |
 | `StoreCredit` | `amount_minor` (signed), `currency`, `kind` (`refund`, `by_hand`, `spent`, `expired`, `moved`), `source`, `reason`, `order_id`, `refund_id`, `actor_id`, `balance_after_minor` | index `[:customer_id, :inserted_at]`; unique `[:order_id] where kind == :spent`; unique `[:refund_id]` | a ledger: insert only. The balance is the sum, and a spend checks it under a row lock on the customer (ADR 0023) |
 | `PrivacyRequest` | `kind` (`send_data`, `erase`), `state` SM (`asked`, `running`, `done`, `failed`), `asked_by`, `done_at`, `file_key` | index `[:site_id, :inserted_at]` | section 16 |
-| `Discount` | `name`, `kind` (text: `percent`, `amount`, `free_delivery`, `buy_x_get_y`, or a plugin's), `settings` (guarded conditional by kind), `automatic`, `cart_from_minor`, `limit_total`, `once_per_customer`, `first_order_only`, `together` (list of kinds it stacks with), `segment_id`, `product_ids`, `collection_ids`, `starts_at`, `ends_at`, `state` (`on`, `off`, `scheduled`, `ended`), `uses_count` | index `[:site_id, :state]` | Log |
-| `DiscountCode` | `code` (stored upper case), `batch`, `uses_count`, `limit`, `state` | unique `[:site_id, :code]` | 500 codes are one bulk create |
+| `Discount` | `name`, `kind` (text: `percent`, `amount`, `free_delivery`, `buy_x_get_y`, or a plugin's), `percent`, `amount_minor`, `buy_count`, `get_count`, `data` (a plugin's own settings), `currency`, `automatic`, `cart_from_minor`, `limit_total`, `once_per_customer`, `first_order_only`, `together` (`none`, `delivery`, `any`), `segment_id`, `product_ids`, `collection_ids`, `starts_on`, `ends_on`, `starts_at`, `ends_at`, `status` (`draft`, `on`, `paused`), `uses_count`, `removed_at` | | Log. `state` is worked out (ADR 0028) |
+| `DiscountCode` | `code` (stored upper case), `batch`, `uses_count`, `limit`, `retired_at` | unique `[:site_id, :code]` where not retired | 500 codes are one bulk create |
 | `DiscountUse` | `order_id`, `discount_id`, `code_id`, `customer_id`, `amount_minor`, `day` | unique `[:order_id, :discount_id]`; unique `[:code_id, :order_id]` | written in the place transaction; a single-use code is taken by an atomic update of `uses_count` with `uses_count < limit` in the filter |
 
 ### numbers, mail, custom, extend, io
@@ -340,8 +341,8 @@ points at a `FlowStep` row, and `:move_step` checks the move against the store's
   or offline only) has tax off and the Tax page says why in plain words. Commerce computes no rate
   itself.
 - The amount a provider is asked for is always the snapshot's total, computed on the server. When a
-  payment comes back with another amount or currency, the order is placed with
-  `hold_reason: :amount_mismatch` and is on "Needs you".
+  payment comes back with another amount or currency, no order is placed: the payment is on "Needs you",
+  to give back (ADR 0020).
 
 ## 6. Concurrency and exactly-once rules
 
@@ -361,11 +362,13 @@ points at a `FlowStep` row, and `:move_step` checks the move against the store's
    passes. It runs with `--repeat-until-failure` in the hardening wave.
 
 **A paid checkout is one order (ADR 0007).**
-- The provider's session carries `reference = "<cart.id>:<checkout_attempt>"` and metadata
-  `cart_id`, `site_id`, `key_set`.
-- Two things can say "paid": the listener on `mishka_pay:payment:changed` and the buyer's return
-  (`/commerce/checkout/return`, which reads `MishkaPay.fetch_checkout/3`). Both call the one action
-  `Orders.Order.:place_from_cart` with the cart id.
+- The provider's session carries `reference = Pay.Checkout.id`, the row of the attempt written before the
+  provider is asked, and metadata `cart_id`, `site_id`, `key_set`. The order is settled in the same transaction by
+  `Pay.settle/3` alone (ADR 0020).
+- The job of `Pay.Payment` brings money to its order, tried until it is done (`Pay.Driving`). The listener on
+  `mishka_pay:payment:changed` only starts it, and the buyer's return (`/commerce/checkout/return`, by `Pay.refresh/1`
+  and `Pay.place_order/1`) does the same at once. All call the one module that writes orders (`Pay.Placing`), which
+  runs `Orders.Order.:place_from_cart` with the attempt, whose snapshot is what was bought.
 - That action is an upsert on the identity `[:site_id, :cart_id]`. Inside one transaction it locks
   the cart row, and if the cart is already `ordered` it returns the order that exists. Otherwise it
   writes the order, lines, the `DiscountUse` rows, the store credit spend, turns the holds into
@@ -382,8 +385,8 @@ points at a `FlowStep` row, and `:move_step` checks the move against the store's
   order, one stock change, one email, one day-total move.
 
 **Money out.** A refund never runs inside a database transaction with the provider call.
-1. `Pay.Refund` is created `pending` in a transaction that also checks the amount against
-   `total - refunded` under a lock on the order, and asks `commerce:refund:before_send`.
+1. `Pay.Refund` is created `pending` in a transaction that also checks the amount against `Pay.figures/3` under a lock
+   on the order (`Pay.refund/3` counts again under the payment's lock and refuses more than is left), and asks `commerce:refund:before_send`.
 2. An AshOban trigger calls `MishkaPay.refund/1` with `reference: refund.id` (the keys answer
    `refunds: :many`). The same job retried sends the same reference, so the provider refunds once.
 3. On the answer the refund becomes `sent`, the order's `refunded_minor` and `payment_state` move,
@@ -398,7 +401,8 @@ points at a `FlowStep` row, and `:move_step` checks the move against the store's
 - An email of an order is sent through `MishkaCmsCore.Mail.deliver/2` with
   `idempotency_key: "<email key>:<record id>:<moment>"`, so a retried job mails once.
 - Lock order, for every action that locks more than one row: cart, then order, then customer, then
-  stock levels by `variant_id` then `location_id`. A listener that would lock the other way is
+  stock levels by `variant_id` then `location_id`, then what `Pay.settle/3` takes: the attempts of the cart by id, then the
+  payments by id. So `settle/3` comes last in the transaction. A listener that would lock the other way is
   delivered after commit (`AshOban.Signals`).
 
 ## 7. Events and plugins

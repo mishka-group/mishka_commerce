@@ -17,6 +17,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.VariantView do
   alias MishkaCommerce.Catalogue.Helpers.Stores
   alias MishkaCommerceWeb.Components
   alias MishkaCommerceWeb.Parts.Catalogue.{Margin, StockChanges, VariantRow}
+  alias MishkaCommerceWeb.Parts.Stock.Words
   alias MishkaCommerceWeb.Shared.Money
   alias MishkaCommerceWeb.Templates.Gate
 
@@ -43,7 +44,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.VariantView do
           <:fact label={gettext("Held by open orders")}>{VariantRow.held(@variant)}</:fact>
           <:fact label={gettext("On its way")}>{VariantRow.coming(@variant)}</:fact>
           <:fact :if={@variant.low_from} label={gettext("Low from")}>
-            {gettext("{$count} units", count: Localized.number(@variant.low_from))}
+            {Words.units(@variant.low_from)}
           </:fact>
           <:fact label={gettext("Buyers wait")}>{Localized.number(@listed.waiting)}</:fact>
         </Components.facts>

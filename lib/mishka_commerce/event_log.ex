@@ -26,6 +26,7 @@ defmodule MishkaCommerce.EventLog do
     extensions: [AshEvents.EventLog]
 
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
+  alias MishkaCommerce.Resources.Calculations.DoneBy
   alias MishkaCommerce.Resources.Changes.{EventSecrets, EventSite}
   alias MishkaCommerce.Resources.Checks.Master
 
@@ -104,6 +105,12 @@ defmodule MishkaCommerce.EventLog do
       read_action :related
       sortable? false
       attribute_writable? false
+    end
+  end
+
+  calculations do
+    calculate :done_by, :term, {DoneBy, of: :actor_id} do
+      description "Who did it, as far as the reader may know. Nobody for the system."
     end
   end
 end

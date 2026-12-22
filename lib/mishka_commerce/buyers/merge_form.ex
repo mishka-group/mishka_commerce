@@ -24,6 +24,7 @@ defmodule MishkaCommerce.Buyers.MergeForm do
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerce.Buyers.Changes.MergeTwo
+  alias MishkaCommerceWeb.FormTemplates.TypedPick
   alias MishkaCommerceWeb.Parts.Buyers.MergeWords
 
   mishka_gervaz do
@@ -112,6 +113,12 @@ defmodule MishkaCommerce.Buyers.MergeForm do
             label fn -> dgettext("mishka_gervaz", "Name that is kept") end
           end
         end
+      end
+
+      events do
+        relation TypedPick.Relation
+        validation TypedPick.Validation
+        submit TypedPick.Submit
       end
 
       hooks do

@@ -11,14 +11,22 @@ defmodule MishkaCommerceWeb.Parts.Buyers.Lines do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Localized
+  alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerce.Money
   alias MishkaCommerceWeb.FieldTypes.Countries
+  alias MishkaCommerceWeb.Shared.DoneBy
 
   @doc "A line of store credit."
   @spec credit(map()) :: map()
   def credit(%{kind: kind, source: source, amount_minor: minor} = line) do
     {title, icon, tone} = credit_words(kind, source, minor)
-    %{title: title, icon: icon, tone: tone, note: join([line.reason, by(line.actor)])}
+
+    %{
+      title: title,
+      icon: icon,
+      tone: tone,
+      note: Bidi.dotted([line.reason, DoneBy.by(credited(line))])
+    }
   end
 
   defp credit_words(:by_hand, :refund, _minor), do: {gettext("A refund"), "undo", :warn}
@@ -38,6 +46,10 @@ defmodule MishkaCommerceWeb.Parts.Buyers.Lines do
   defp credit_words(:moved, _source, _minor),
     do: {gettext("Moved to a merged account"), "link", :mute}
 
+  # A refund on an order and a balance whose time was over are written by the shop itself.
+  defp credited(%{done_by: nil, kind: kind}) when kind in [:refund, :expired], do: :system
+  defp credited(%{done_by: person}), do: person
+
   @doc "What a line of store credit adds or takes, as money."
   @spec credit_money(map()) :: Money.t()
   def credit_money(%{amount_minor: minor, currency: currency}) do
@@ -47,22 +59,31 @@ defmodule MishkaCommerceWeb.Parts.Buyers.Lines do
 
   @doc "A note of the staff's, with who wrote it and when."
   @spec note(map()) :: map()
-  def note(%{text: text, author: author, inserted_at: at}),
-    do: %{title: text, note: join([by(author), Localized.ago(at)])}
+  def note(%{text: text, done_by: person, inserted_at: at}),
+    do: %{title: text, note: Bidi.dotted([DoneBy.by(person), Localized.ago(at)])}
 
   @doc "An address on one line, with what it is used for."
   @spec address(map()) :: map()
   def address(address), do: %{title: one_line(address), note: address_note(address)}
 
-  @doc "The words of an address: street, town, postcode and country."
-  @spec one_line(map()) :: String.t()
+  @doc "The words of an address: street, town, postcode and country, each kept in its own direction."
+  @spec one_line(map()) :: String.t() | nil
   def one_line(%{country: country} = address) do
-    town = [address.postcode, address.city] |> Enum.filter(&filled?/1) |> Enum.join(" ")
-
-    [address.line1, address.line2, town, address.region, country && Countries.name(country)]
-    |> Enum.filter(&filled?/1)
-    |> Localized.list(list_style: :unit)
+    Bidi.listed([
+      address.line1,
+      address.line2,
+      [address.postcode, address.city],
+      address.region,
+      country && Countries.name(country)
+    ])
   end
+
+  @doc "A city and its country, or nil without a city."
+  @spec place(map()) :: String.t() | nil
+  def place(%{city: city, country: country}) when is_binary(city) and city != "",
+    do: Bidi.listed([city, country && Countries.name(country)])
+
+  def place(_nowhere), do: nil
 
   defp address_note(%{default_ship: true, default_bill: true}),
     do: gettext("For parcels and for invoices")
@@ -73,24 +94,44 @@ defmodule MishkaCommerceWeb.Parts.Buyers.Lines do
 
   @doc "One thing that happened, for the timeline."
   @spec happened(map(), map()) :: map()
-  def happened(%{kind: kind, facts: facts, actor: actor, inserted_at: at}, _state) do
+  def happened(%{kind: kind, facts: facts, done_by: person, inserted_at: at}, _state) do
     {title, icon, tone} = event(kind, facts)
+    person = person || by_itself(kind, facts)
 
     %{
-      title: title,
+      title: if(kind == :added, do: added(person), else: title),
       icon: icon,
       tone: tone,
-      note: by(actor),
+      note: Bidi.dotted([how(kind, facts), DoneBy.by(person)]),
       at: Localized.ago(at),
       at_full: at
     }
   end
 
+  # What a buyer does in the shop is written by the system too, and is not the system's doing.
+  defp by_itself(kind, %{"by" => "system"})
+       when kind not in [:claimed, :credit_spent, :agreed, :withdrew],
+       do: :system
+
+  defp by_itself(kind, _facts) when kind in [:credit_refund, :credit_expired], do: :system
+  defp by_itself(_kind, _facts), do: nil
+
+  defp added(nil), do: gettext("Added by your team")
+  defp added(:system), do: gettext("Added by the system")
+  defp added(_person), do: gettext("Added by hand")
+
   @doc "What happened, as a title with its icon and tone."
   @spec event(atom(), map()) :: {String.t(), String.t(), atom()}
-  def event(:added, _facts), do: {gettext("Added by your team"), "user", :mute}
+  def event(:added, _facts), do: {gettext("Added by hand"), "user", :mute}
   def event(:claimed, _facts), do: {gettext("Made an account"), "user", :ok}
   def event(:changed, _facts), do: {gettext("Their details were changed"), "edit", :mute}
+
+  def event(:tagged, %{"tag" => tag}),
+    do: {gettext("Got the tag \"{$tag}\"", tag: tag), "tag", :mute}
+
+  def event(:untagged, %{"tag" => tag}),
+    do: {gettext("The tag \"{$tag}\" was removed", tag: tag), "tag", :mute}
+
   def event(:tagged, _facts), do: {gettext("Got a tag"), "tag", :mute}
   def event(:untagged, _facts), do: {gettext("A tag was removed"), "tag", :mute}
   def event(:noted, _facts), do: {gettext("A note was written"), "edit", :mute}
@@ -125,6 +166,15 @@ defmodule MishkaCommerceWeb.Parts.Buyers.Lines do
     do: {gettext("Wants no more messages"), "chat", :warn}
 
   def event(:withdrew, _facts), do: {gettext("Wants no more emails"), "mail", :warn}
+
+  def event(:address, %{"did" => "added"}), do: {gettext("An address was added"), "home", :mute}
+
+  def event(:address, %{"did" => "removed"}),
+    do: {gettext("An address was removed"), "home", :mute}
+
+  def event(:address, %{"did" => "main"}),
+    do: {gettext("Parcels go to another address"), "home", :mute}
+
   def event(:address, _facts), do: {gettext("An address was changed"), "home", :mute}
   def event(:merged, _facts), do: {gettext("Merged with another account"), "link", :info}
 
@@ -133,17 +183,39 @@ defmodule MishkaCommerceWeb.Parts.Buyers.Lines do
     Money.format(money)
   end
 
-  defp by(%{name: name}) when is_binary(name) and name != "",
-    do: gettext("By {$name}", name: name)
+  # How it came about, for the line under the title. What a field held is on no line.
+  defp how(:changed, %{"fields" => fields}),
+    do: fields |> Enum.map(&field/1) |> Enum.reject(&is_nil/1) |> Localized.list()
 
-  defp by(_nobody), do: nil
+  defp how(kind, %{"source" => source}) when kind in [:agreed, :withdrew], do: source(source)
+  defp how(:credit_given, %{"source" => "refund"}), do: gettext("A refund, kept as credit")
+  defp how(:credit_given, %{"source" => "gesture"}), do: gettext("As a gesture")
+  defp how(:credit_given, %{"source" => "gift"}), do: gettext("As a gift")
+  defp how(:credit_spent, _facts), do: gettext("At the checkout")
+  defp how(:claimed, _facts), do: gettext("They proved the email is theirs")
+  defp how(:blocked, _facts), do: gettext("The checkout takes no order from them")
+  defp how(:unblocked, _facts), do: gettext("They can order again")
+  defp how(:merged, _facts), do: gettext("What the other one had is here now")
 
-  defp join(parts) do
-    case Enum.filter(parts, &filled?/1) do
-      [] -> nil
-      parts -> Enum.join(parts, " · ")
-    end
-  end
+  defp how(kind, _facts) when kind in [:tax_stopped, :tax_charged],
+    do: gettext("From their next order on")
 
-  defp filled?(text), do: is_binary(text) and text != ""
+  defp how(_kind, _facts), do: nil
+
+  defp field("name"), do: gettext("Name")
+  defp field("local_name"), do: gettext("Name in their own script")
+  defp field("email"), do: gettext("Email")
+  defp field("phone"), do: gettext("Phone")
+  defp field("language"), do: gettext("Language")
+  defp field(_gone), do: nil
+
+  @doc "Where somebody said yes to news, or took it back."
+  @spec source(atom() | String.t()) :: String.t() | nil
+  def source(source) when is_atom(source), do: source(Atom.to_string(source))
+  def source("checkout"), do: gettext("At the checkout")
+  def source("account"), do: gettext("On their account page")
+  def source("staff"), do: gettext("Told to your team")
+  def source("import"), do: gettext("From a file")
+  def source("link"), do: gettext("By a link in an email")
+  def source(_unknown), do: nil
 end

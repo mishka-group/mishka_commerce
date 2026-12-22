@@ -163,8 +163,9 @@ defmodule MishkaCommerceWeb.Design do
       sold_out: {:bad, gettext_noop("Sold out")}
     ],
     discount: [
+      draft: {:mute, gettext_noop("Draft")},
       on: {:ok, gettext_noop("Active")},
-      off: {:warn, gettext_noop("Switched off")},
+      off: {:warn, gettext_noop("Paused")},
       scheduled: {:info, gettext_noop("Scheduled")},
       used_up: {:mute, gettext_noop("Used up")},
       ended: {:mute, gettext_noop("Ended")}

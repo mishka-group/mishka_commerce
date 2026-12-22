@@ -91,13 +91,18 @@ defmodule MishkaCommerce.Dev.Samples do
 
       Samples.rows("kiln", "products")
       #=> [%{"key" => "mug", "status" => "live", ...}, ...]
+
+  A file with several lists names the one after a dot: `"offers.discounts"`.
   """
   @spec rows(Sample.t() | String.t(), String.t()) :: [map()] | map()
   def rows(%Sample{store: %{key: key}}, topic), do: rows(key, topic)
 
   # sobelow_skip ["Traversal.FileModule"]
-  def rows(key, topic) when key in @stores,
-    do: [@data, key, topic <> ".json"] |> Path.join() |> File.read!() |> Jason.decode!()
+  def rows(key, topic) when key in @stores do
+    [file | parts] = String.split(topic, ".")
+    whole = [@data, key, file <> ".json"] |> Path.join() |> File.read!() |> Jason.decode!()
+    Enum.reduce(parts, whole, &Map.fetch!(&2, &1))
+  end
 
   @doc "The moment `amount` of `unit` before the seed's now."
   @spec ago(Sample.t(), integer(), :minute | :hour | :day) :: DateTime.t()
@@ -201,18 +206,20 @@ defmodule MishkaCommerce.Dev.Samples do
   @doc """
   Makes the rows of `topic` the store has not yet. `{key, attribute}` says how one is known again: the
   data's `key` is what the `attribute` of `resource` holds. `make` is given each missing row and makes
-  it, through the resource's own action.
+  it, through the resource's own action. `ready?` leaves out the rows that wait for a part of Commerce to come.
   """
   @spec fill(
           Sample.t(),
           String.t(),
           Ash.Resource.t(),
           {String.t(), atom()},
-          (map() -> term())
+          (map() -> term()),
+          (map() -> boolean())
         ) :: filled()
-  def fill(%Sample{} = sample, topic, resource, {key, attribute}, make) do
+  def fill(%Sample{} = sample, topic, resource, {key, attribute}, make, ready? \\ &is_map/1) do
     held = held(resource, attribute, sample.site_id)
-    {kept, missing} = sample |> rows(topic) |> Enum.split_with(&(to_string(&1[key]) in held))
+    rows = sample |> rows(topic) |> Enum.filter(ready?)
+    {kept, missing} = Enum.split_with(rows, &(to_string(&1[key]) in held))
     Enum.each(missing, make)
 
     filled = %{made: length(missing), kept: length(kept)}

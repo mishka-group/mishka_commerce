@@ -97,7 +97,9 @@ defmodule MishkaCommerce.Buyers.QuietTest do
     quiet!(whole(told), "a broadcast")
 
     quiet!(whole(Ash.read!(EventLog, authorize?: false)), "the event log")
-    quiet!(whole(rows(CustomerEvent, id)), "the history")
+
+    # The history says which tag, the store's own word, and nothing else that somebody typed.
+    quiet!(rows(CustomerEvent, id) |> whole() |> String.replace("hush tag", ""), "the history")
     quiet!(world.steps |> Enum.join(), "an error a person reads")
 
     quiet!(

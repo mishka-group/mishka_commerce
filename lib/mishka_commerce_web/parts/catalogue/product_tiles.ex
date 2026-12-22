@@ -38,11 +38,11 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductTiles do
   def foot(%{shown: shown, total: total}, state) do
     with %{} = all <- counts(state) do
       gettext(
-        "Showing {$shown} of {$total} products. {$all} in all, with {$variants} variants on sale.",
+        ".input {$variants :number}\n.match $variants\none {{Showing {$shown} of {$total} products. {$all} in all, with {$variants} variant on sale.}}\n* {{Showing {$shown} of {$total} products. {$all} in all, with {$variants} variants on sale.}}",
         shown: Localized.number(shown),
         total: Localized.number(total || shown),
         all: Localized.number(all[""] || 0),
-        variants: Localized.number(all["variants"])
+        variants: all["variants"] || 0
       )
     end
   end
@@ -71,11 +71,15 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductTiles do
         value: Localized.number(counts["low"]),
         note: sold_out(counts["sold_out_variants"]),
         icon: "warn",
-        tone: if(counts["low"] > 0, do: :warn, else: :ok),
+        tone: low_tone(counts),
         testid: "commerce-products-stat-low"
       }
     ]
   end
+
+  defp low_tone(%{"sold_out_variants" => sold_out}) when sold_out > 0, do: :bad
+  defp low_tone(%{"low" => low}) when low > 0, do: :warn
+  defp low_tone(_enough), do: :ok
 
   defp drafts(0), do: gettext("no draft waits")
 

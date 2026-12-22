@@ -29,7 +29,7 @@ defmodule MishkaCommerce.Buyers.Fragments.HistoryList do
         end
 
         preload do
-          always [:actor]
+          always [:done_by]
         end
       end
 
@@ -37,7 +37,7 @@ defmodule MishkaCommerce.Buyers.Fragments.HistoryList do
         default_sort inserted_at: :desc
 
         column :kind do
-          requires [:facts, :actor, :inserted_at]
+          requires [:facts, :done_by, :inserted_at]
           label fn -> dgettext("mishka_gervaz", "What happened") end
         end
       end

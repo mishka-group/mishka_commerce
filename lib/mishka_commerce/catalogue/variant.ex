@@ -310,6 +310,10 @@ defmodule MishkaCommerce.Catalogue.Variant do
       description "What a picker of a variant searches in: what its product is known as, and its SKU."
     end
 
+    calculate :charged_in, :string, expr(product.charged_in) do
+      description "The currency its price is in: its store's."
+    end
+
     calculate :units_left, :integer, expr(shelf.to_sell)
     calculate :sku_key, :string, expr(fragment("lower(?)", sku))
 

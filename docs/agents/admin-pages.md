@@ -2,7 +2,8 @@
 
 Every Commerce admin page follows one shape, the one the Mishka extensions share. Read this before
 building a page. The page's own issue (#23 to #69) says what is on it, and #3 says what all pages share
-and which gervaz shape each one has. No page is built yet.
+and which gervaz shape each one has. `Products`, `Product`, `Customers`, `Customer`, `Stock`, `Settings` and `Languages` are built: copy
+the nearest. The pieces they are made of: [tables-and-forms.md](tables-and-forms.md).
 
 Read first, in the `__extensions/` folder of the CMS checkout:
 
@@ -18,7 +19,7 @@ Read first, in the `__extensions/` folder of the CMS checkout:
 - **The resource declares the table** in its `mishka_gervaz do table … end` block: `identity`,
   `source` (`read {:master_read, :read}`, `preload master: [:site]`), `columns`, `filters`,
   `bulk_actions`, `realtime`, `pagination`, `url_sync`, `empty_state`, `error_state`, and
-  `presentation do template …; ui_adapter MishkaCmsCoreWeb.UIAdapters.Admin end`.
+  `presentation do template …; ui_adapter MishkaCommerceWeb.UIAdapter end`.
 - **A look the stock template cannot draw is a custom gervaz table template**
   (`MishkaGervaz.Table.Behaviours.Template`: `render/1`, `render_item/1`, `render_empty/1`,
   `render_loading/1`, ending with `Templates.Shared.render_overlays/1`). A second view is a second
@@ -39,6 +40,12 @@ Read first, in the `__extensions/` folder of the CMS checkout:
   | `StepCards` | Order flow (`look: :flow`), the order of ways to pay, a hand-made collection, the menu |
   | `Tracking` | One shipment, One return |
 
+- **A table that switches looks draws a row and a card with the same tag** (`<div>`): LiveView empties a stream row whose
+  id comes back with another one.
+- **A page with an `EditGrid` attaches `Templates.EditGrid.Leaving`** after `Ask`, and draws its `guard/1` and `window/1`, so
+  leaving asks while something is typed. What a cell must be goes in the grid's `check:` option.
+- **A filter no control shows is `visible` for everybody and named in `quiet:`**, with `Components.mark_bar/1` over the list:
+  gervaz drops a filter that is not visible from the address.
 - **Every table names the gate**: `events do hooks MishkaCommerceWeb.Templates.Gate.Hooks end`. A template
   hides what gervaz's stock one hides, and the hooks refuse the same action when its event is sent by hand.
   A test fails on a table without it. A table with hooks of its own writes them in its `hooks` section, as
@@ -94,6 +101,12 @@ Each hook is one line in the area's `plugins/0`. A card is given `context`
 the page has the whole of it. A setting that is a list tells in "Last changes" what was added and what was
 taken off; a resource that joins `MishkaCommerce.EventLog` gets its sentences and its area in
 `Store.Helpers.ChangeWords`. A refused button says why with `Shared.Refusal.sentence/1`.
+
+## A search picker takes what was typed
+
+A form with a field in `mode :search` names the three handlers of `MishkaCommerceWeb.FormTemplates.TypedPick` in its
+`events`: a text that is exactly one of the choices is taken, and any other is refused on the field, so a save never
+says it kept what it dropped. `typed_pick_test.exs` holds every form to it.
 
 ## The keyboard stays where the person is
 

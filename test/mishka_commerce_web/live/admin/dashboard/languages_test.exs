@@ -156,7 +156,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.LanguagesTest do
 
       assert has_element?(
                view,
-               "article > div[id] [role=cell][id] #{switch}[aria-checked=false]"
+               "[phx-update=stream] > [id] > div[id] [role=cell][id] #{switch}[aria-checked=false]"
              )
 
       if off, do: assert(render(view) =~ off)
