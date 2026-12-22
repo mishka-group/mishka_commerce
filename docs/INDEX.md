@@ -1,31 +1,89 @@
 # Mishka Commerce: handbook index
 
-Short pages for people and agents. Each one stands on its own, names the file it describes, and says
-whether it is current.
+Short pages for people and agents. Each one stands on its own, names the code it describes, and says whether it is
+current. A page that is not reachable from here fails `test/mishka_commerce/agent_files_test.exs`.
+
+## The rules
 
 | Page | Holds | Status |
 |---|---|---|
-| [../AGENTS.md](../AGENTS.md) | the agent rules: hard rules, the loop, testing, PRs | current |
-| [contracts.md](contracts.md) | fixed shapes: task report, commit, PR, issue, handoff | current |
+| [../AGENTS.md](../AGENTS.md) | the agent rules: what to read first, the hard rules, the loop | current |
+| [the `mishka-code-design` skill](../.claude/skills/mishka-code-design/SKILL.md) | how Mishka code is written; comes before everything else | current |
+| [the `verify` skill](../.claude/skills/verify/SKILL.md) | see a change working as a person would | current; its start from nothing was not run yet |
+| [../REVIEW.md](../REVIEW.md) | what matters in a review here | current |
+| [../dependency-rules.md](../dependency-rules.md) | links to the usage rules of every dependency; made by a tool | current |
+| [contracts.md](contracts.md) | fixed shapes: when a landing is done, report, commit, PR, issue, handoff | current |
 | [guardrails.md](guardrails.md) | every check, the tool that runs it and what it catches | current |
-| [agents/domain.md](agents/domain.md) | how agents read the glossary and the ADRs | current |
-| [agents/issue-tracker.md](agents/issue-tracker.md) | where the issues are and how to read and make one | current |
-| [agents/triage-labels.md](agents/triage-labels.md) | the triage labels, and which are not on the tracker yet | current |
-| [agents/extension-wiring.md](agents/extension-wiring.md) | how the extension joins the CMS: application plugins, routes, sidebar, install, admin pages | current |
-| [agents/admin-pages.md](agents/admin-pages.md) | the shape of an admin page and the generic pieces of the core | the shape to build |
-| [agents/testing.md](agents/testing.md) | the test structure each feature brings, the models to copy, and keeping tests fast | current |
-| [agents/offers.md](agents/offers.md) | discounts and segments: where things are, the calls and their promises, what must stay true, the traps | current |
-| [agents/ash.md](agents/ash.md) | the Ash ecosystem: what we use, what we do not yet, and why | current |
-| [agents/guarded-struct.md](agents/guarded-struct.md) | how every struct is declared: the feature for each shape, nested, in Ash | current |
-| [agents/payments.md](agents/payments.md) | the pay area: where things are, the calls the other lanes use, what must stay true, the traps | current |
-| [agents/insider.md](agents/insider.md) | watching a running dev node with `insider-lab` | current |
+| [../GLOSSARY.md](../GLOSSARY.md) | the words this project uses | current |
 | [../FRICTION.md](../FRICTION.md) | the guesses log and what catches each one now | current |
 | [../TODO.md](../TODO.md) | placeholders and known gaps | current |
-| [../GLOSSARY.md](../GLOSSARY.md) | the words this project uses | current |
-| [plan/architecture.md](plan/architecture.md) | the design every builder works from: areas, resources, money, concurrency, events and plugin contracts, jobs, the gervaz adapter and templates, the public shop, payments, privacy | the shape to build |
-| [plan/build-order.md](plan/build-order.md) | the waves and lanes: who owns which files, tests, done-when, the browser walk, the work in other repos | the plan to build from |
+
+## An area: read its guide before you change it
+
+| Guide | Area | Status |
+|---|---|---|
+| [agents/catalogue.md](agents/catalogue.md) | products, variants, sets, the pages Products and One product | current |
+| [agents/buyers.md](agents/buyers.md) | customers, consent, credit, merge | current |
+| [agents/stock.md](agents/stock.md) | what is held and on the shelf, and what carts and orders call | current |
+| [agents/payments.md](agents/payments.md) | getting paid: the calls the other lanes use, what must stay true, the traps | current; its pages come next |
+| [agents/offers.md](agents/offers.md) | discounts and segments, and what carts and orders call | current |
+| [agents/store.md](agents/store.md) | the store, settings, languages, currencies | current |
+| [agents/tables-and-forms.md](agents/tables-and-forms.md) | our gervaz adapter, templates, field types, windows | current |
+| [agents/events-and-plugins.md](agents/events-and-plugins.md) | firing an event, adding a place or a kind | current |
+| [agents/test-kit.md](agents/test-kit.md) | what a test has at hand | current |
+
+Every other area holds only its `area.ex` and `domain.ex`: its guide comes with its lane.
+
+## How a kind of work is done
+
+| Page | Holds | Status |
+|---|---|---|
+| [agents/working.md](agents/working.md) | clones, servers, the design's checks, a browser check, gaps, code to learn from | current |
+| [agents/extension-wiring.md](agents/extension-wiring.md) | how the extension joins the CMS: hooks, routes, sidebar, install | current |
+| [agents/admin-pages.md](agents/admin-pages.md) | the shape of an admin page, which template it takes, places, the core's pieces | current |
+| [agents/ash.md](agents/ash.md) | the Ash ecosystem: what we use, what we do not yet, and why | current |
+| [agents/guarded-struct.md](agents/guarded-struct.md) | how every struct is declared | current |
+| [agents/words.md](agents/words.md) | text a person reads: gettext, messages, kept text | current |
+| [agents/generators.md](agents/generators.md) | Igniter tasks, macros and DSLs | current |
+| [agents/testing.md](agents/testing.md) | why tests have this structure, and the rules | current |
+| [agents/insider.md](agents/insider.md) | watching a running dev node with `insider-lab` | current |
+| [agents/issue-tracker.md](agents/issue-tracker.md) | where the issues are and how to read and make one | current |
+| [agents/triage-labels.md](agents/triage-labels.md) | the triage labels, and which are not on the tracker yet | current |
+| [agents/domain.md](agents/domain.md) | how agents read the glossary and the decisions | current |
+
+## For who builds on Commerce
+
+| Page | Holds | Status |
+|---|---|---|
+| [../usage-rules.md](../usage-rules.md) | a plugin, and what one never does; shipped in the package | current |
+| [../usage-rules/events.md](../usage-rules/events.md) | every question and notice, its payload, and whether it runs yet | current |
+| [../usage-rules/places.md](../usage-rules/places.md), [kinds.md](../usage-rules/kinds.md), [settings.md](../usage-rules/settings.md), [testing.md](../usage-rules/testing.md) | parts of pages, kinds, settings and samples, the test kit | current |
+
+## The plan and the design
+
+| Page | Holds | Status |
+|---|---|---|
+| [plan/build-order.md](plan/build-order.md) | the lanes: who owns which files, tests, done-when | lanes 1.1 to 1.3, 2.1, 2.3, 2.4, 3.1, 3.4, 4.2 and the core of payments are on `master`; the rest is to build |
+| [plan/architecture.md](plan/architecture.md) | the design of every area | a plan: for a built area its guide and the code win |
 | [plan/risks.md](plan/risks.md) | the ten most likely ways this ends half done or unsafe, each with its check | current |
-| [adr/](adr/README.md) | one decision per file | 0001 to 0029 |
-| [handoffs/](handoffs/) | one file per finished task; the newest is the handoff | current |
-| [artifacts/](artifacts/README.md) | illustrated guides, one folder per slug; optional reading | none yet |
+| [adr/README.md](adr/README.md) | the decisions, one line each, with their area | current |
+| [artifacts/README.md](artifacts/README.md) | illustrated guides, one folder per slug; optional reading | none yet |
 | [../develop/mishka_commerce_design/README.md](../develop/mishka_commerce_design/README.md) | the design: how to open, build and check it | current |
+
+## Handoffs
+
+What one task did, on its day. History: where a handoff and a guide differ, the guide is right. A new one gets its
+line here, under its area.
+
+| Area | Handoffs |
+|---|---|
+| the project and its skeleton | [project setup](handoffs/2026-12-21-project-setup.md), [skeleton](handoffs/2026-12-21-skeleton.md) |
+| catalogue | [data](handoffs/2026-12-22-catalogue-data.md), [pages](handoffs/2026-12-22-products.md), [the edit grid put right](handoffs/2026-12-22-gridfix.md) |
+| buyers | [data and pages](handoffs/2026-12-22-buyers.md) |
+| getting paid | [the core](handoffs/2026-12-22-getting-paid.md) |
+| discounts and segments | [data and pages](handoffs/2026-12-22-discounts-segments.md) |
+| stock | [data and page](handoffs/2026-12-22-stock.md) |
+| store, settings, languages | [settings](handoffs/2026-12-22-settings.md) |
+| tables and forms | [tables](handoffs/2026-12-22-tables.md), [forms](handoffs/2026-12-22-forms.md) |
+| test kit | [test kit and samples](handoffs/2026-12-22-test-kit.md) |
+| the files for agents | [agent files](handoffs/2026-12-22-agent-files.md) |

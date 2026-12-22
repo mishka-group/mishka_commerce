@@ -70,7 +70,8 @@ Rules:
 
 ## 2. Routes: `MishkaCommerceWeb.Routes`
 
-An area answers its routes from its `routes/1`, and `MishkaCommerceWeb.Routes` folds them:
+An area answers its routes from its `routes/1`, and `MishkaCommerceWeb.Routes` folds them (the orders of these examples come
+with their lane):
 
 ```elixir
 # lib/mishka_commerce/orders/area.ex
@@ -215,7 +216,7 @@ Its own events are `commerce:*`, listed on #3 (AGENTS.md, rule 26).
    removing the package removes it all.
 2. A new page means a route in `Routes`, an item in `SidebarMenu` (`nav: false` if it is not a
    link), and `on_mount` reading its gate from `SidebarMenu.permissions/1`.
-3. A new hook goes into its group in `Application.plugins/0`, with a comment naming the event.
+3. A new hook goes into its area's `plugins/0`; one that belongs to no area into `MishkaCommerce.Application`.
 4. Install is idempotent and runs only on an admin's request.
 5. The host's config lines for Commerce stay local; only the extension's own files are committed.
 6. The test host in `test/support/` mirrors the CMS router and pipelines, so tests exercise real

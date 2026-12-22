@@ -1,0 +1,57 @@
+# Tables and forms: our look on mishka_gervaz
+
+Every table and form is gervaz's (AGENTS.md, rule 6); what is ours is how it is drawn. Code: `lib/mishka_commerce_web/`:
+`ui_adapter.ex` and `ui_adapter/`, `templates/`, `form_templates/`, `field_types/`, `shared/`. Decision: ADR 0018. How a
+page is put together, and which template a page takes: [admin-pages.md](admin-pages.md). Current.
+
+The page of every piece with sample rows is `dev/` (`/admin/dashboard/commerce-pieces/tables` in the test router): find the
+nearest one there and copy its resource.
+
+## Pick a piece
+
+| You need | Use | Its options are in |
+|---|---|---|
+| a list | `Templates.Rows`; the other eight are in the table of `admin-pages.md` | `Templates.Parts` |
+| cells typed in and saved together | `Templates.EditGrid`, with a row action `:edit_cells` | its moduledoc |
+| cards in an order a person changes | `Templates.StepCards`, with a row action `:move` | its moduledoc |
+| a row's one next step, a switch, a button that opens a form | `Templates.Actions.NextStep`, `Switch`, `Opens` | each moduledoc |
+| a form on a page | `FormTemplates.Cards`; `Split` with a preview, `Read` to read, `Confirm` for a reason | each moduledoc |
+| a form in a window or a drawer | `Shared.FormWindow` | its moduledoc |
+| an amount, a rate, countries, conditions, a choice with pictures, a plugin's settings, a last look | `FieldTypes.Money`, `Rate`, `Countries`, `RuleRows`, `ChoiceCards`, `StructFields`, `Review` | each moduledoc |
+| a pill, a glyph, a fact, a switch row | `UIAdapter.<piece>` | `UIAdapter.Pieces` |
+| a state's colour and words | `Design` | its moduledoc |
+| a price in words, a refusal in words | `Shared.Money.words/1`, `Shared.Refusal.sentence/1` | each moduledoc |
+
+## A table names
+
+    presentation: template, ui_adapter MishkaCommerceWeb.UIAdapter, template_options
+    events: hooks MishkaCommerceWeb.Templates.Gate.Hooks
+
+`keep_loaded_records true` for `EditGrid`, `GroupedList` and `StepCards`. A column says its place on a phone:
+`extra %{phone: :title | :aside | :line | :pill | :hide}`.
+
+## A form names
+
+    presentation: template (one of ours), ui_adapter MishkaCommerceWeb.UIAdapter
+
+- One `validate present(:field)` for each field: a list of them names attributes in its sentence.
+- The store of a form comes from `Helpers.StoreField` and `Shared.StorePick`, which offer stores only.
+- `FormWindow.attach/1` in `mount`, `FormWindow.open/1` on the button.
+- A page with a secret form is `use Phoenix.LiveView, log: false`.
+
+## What must stay true
+
+- **A template hides what gervaz's stock one hides** and asks `Templates.Gate` or `FormTemplates.Gates`, never a rule of its
+  own; `gate_test.exs` and `gates_test.exs` compare. The resource's policies are the first lock.
+- **How a piece looks is changed in the adapter**, once, never on a page.
+- **What gervaz cannot do and others need goes to gervaz** (#19), and `FRICTION.md` has its row.
+
+## Traps already met
+
+- A row or a card drawn again without an `id` is another element to the browser and the keyboard is lost.
+- `preload` of a table takes names only; a load of a load goes in the action: `prepare build(load: …)`.
+- A column's `render` is given the value; the record comes with `static true` and `requires`.
+- A key of a form's `defaults` is taken as the field of that name: call a list of choices `row_choices`, not `rows`.
+- A row's menu is drawn only when `actions_layout` names it in `dropdown`; a page's own address keys stay only in
+  `preserve_params`.
+- `EditGrid` with a table that does not keep its records opens empty.

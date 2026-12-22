@@ -11,3 +11,40 @@ first ones were written with the plan in `docs/plan/`.
 - The rules the plan already gives (#1) are not repeated here. An ADR is for a decision made while
   building.
 - A decision that changes gets a new ADR; the old one says which one replaced it.
+- It gets its line in the list below in the same commit. `test/mishka_commerce/agent_files_test.exs` fails on one that
+  is missing and on a number used twice.
+
+| Number | Decision | Area |
+|---|---|---|
+| [0001](0001-places-are-page-parts-lists-are-plugin-kinds.md) | A place on a page is a core page part; a list is a plugin kind | events |
+| [0002](0002-guest-cart-by-the-core-visitor-key.md) | A guest cart is known by the core's visitor key | carts |
+| [0003](0003-one-folder-per-area-and-folded-registration.md) | Each area has a folder of its own, folded into the whole | all |
+| [0004](0004-money-is-integer-minor-units.md) | An amount is an integer in minor units with its currency | money |
+| [0005](0005-the-mishka-pay-tenant-names-commerce.md) | mishka_pay is called with the tenant `commerce:<site>:<key set>` | payments |
+| [0006](0006-stock-is-held-at-checkout-by-an-atomic-update.md) | Stock is held at checkout alone, by an atomic update. The row that holds it: 0024 | stock |
+| [0007](0007-a-paid-checkout-becomes-an-order-by-one-upsert.md) | A paid checkout becomes an order by one upsert | orders |
+| [0008](0008-the-order-flow-is-rows-not-a-state-machine.md) | The order flow is rows a store and a plugin add to | orders |
+| [0009](0009-the-per-store-plugin-switch-lives-in-commerce.md) | Each store switches a plugin on or off for itself | plugins |
+| [0010](0010-store-profile-row-and-core-settings.md) | What a store is lives in its profile row; switches and numbers are core settings | store |
+| [0011](0011-day-totals-move-in-the-orders-transaction.md) | Day totals are written in the order's transaction | numbers |
+| [0012](0012-buyer-data-stays-out-of-the-event-log.md) | A buyer's data stays out of the event log | buyers |
+| [0013](0013-a-product-kind-carries-fulfilment.md) | A product kind carries what happens after the sale | catalogue, plugins |
+| [0014](0014-offline-payment-is-a-mishka-pay-provider.md) | Paying offline is a provider of mishka_pay | payments |
+| [0015](0015-a-document-is-a-number-and-a-frozen-snapshot.md) | A document is a number and a frozen snapshot | orders |
+| [0016](0016-automation-only-behind-guarded-modules.md) | Automation stands behind guarded modules | automation |
+| [0017](0017-owner-questions-decided-by-default.md) | The owner's open questions have a default that is built | all |
+| [0018](0018-public-shop-forms-are-kit-components.md) | Admin forms are gervaz's; a public form is a kit component | tables and forms, storefront |
+| [0019](0019-a-product-is-saved-whole-and-has-an-address-a-language.md) | A product is saved whole, with one address a language | catalogue |
+| [0020](0020-a-payment-settles-only-its-own-stored-attempt.md) | A payment settles only its own stored attempt, and is born with a notice | payments |
+| [0021](0021-an-account-claims-a-customer-only-by-a-proven-email.md) | An account claims a customer by a proven email alone | buyers |
+| [0022](0022-a-merge-moves-everything-by-a-signal.md) | A merge moves everything, by a signal | buyers |
+| [0023](0023-the-balance-of-a-customer-is-the-sum-of-its-lines.md) | The credit balance is the sum of its lines | buyers |
+| [0024](0024-one-row-ends-a-hold.md) | One row ends a hold | stock |
+| [0025](0025-a-stop-belongs-to-the-address.md) | A stop belongs to the address | store, stock |
+| [0026](0026-a-discount-is-worked-out-again-when-the-order-is-placed.md) | A discount is worked out again when the order is placed | discounts, orders |
+| [0027](0027-no-count-of-strangers-refuses-a-buyer.md) | No count that strangers can fill refuses a buyer's code | discounts |
+| [0028](0028-the-state-of-a-discount-is-worked-out.md) | The state of a discount is worked out, never kept | discounts |
+| [0029](0029-a-segment-is-conditions-and-tells-only-who-may-see-buyers.md) | A segment is conditions, and tells nothing to who may not see buyers | buyers, discounts |
+
+Take the highest number you can see on every open
+branch and add one.
