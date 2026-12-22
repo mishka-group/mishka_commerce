@@ -1,0 +1,37 @@
+[
+  {
+    "key": "nora",
+    "name": "Nora Whitfield",
+    "role": "owner"
+  },
+  {
+    "key": "ana",
+    "name": "Ana Morales",
+    "role": "shop_manager"
+  },
+  {
+    "key": "jonas",
+    "name": "Jonas Weber",
+    "role": "shop_manager"
+  },
+  {
+    "key": "theo",
+    "name": "Theo Grant",
+    "role": "packer"
+  },
+  {
+    "key": "lena",
+    "name": "Lena Fischer",
+    "role": "packer"
+  },
+  {
+    "key": "marcus",
+    "name": "Marcus Bell",
+    "role": "packer"
+  },
+  {
+    "key": "ruth",
+    "name": "Ruth Adeyemi",
+    "role": "support"
+  }
+]

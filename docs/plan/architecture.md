@@ -934,8 +934,9 @@ nothing.
 (`envs: [:dev]`, so a production build answers `:dev_in_production`). Samples are the design's sample
 world, so a page can be compared with its board number for number: three stores (Kiln and Co. in USD;
 a tea store in JPY with tax in the prices; a coffee roaster in AED, right to left), from
-`develop/mishka_commerce_design/kit2/data/`. Each area has `MishkaCommerce.<Area>.Samples.run/1`, and
-every row is made through the real actions, in the order `Areas.samples/0` gives. Samples are varied:
+`develop/mishka_commerce_design/kit2/data/`, exported to plain files in `lib/mishka_commerce/dev/data/`
+and opened on the sites `localhost`, `site-a` and `site-b` by `MishkaCommerce.Dev.Samples`. Each area
+has `MishkaCommerce.<Area>.Samples.run/1`, and every row is made through the real actions, in the order `Areas.samples/0` gives. Samples are varied:
 products with one and three options, a set, a pre-order, a sold-out variant, orders in every state, a
 held order, a partial refund, a return in each state, a left cart at each stage.
 
@@ -943,12 +944,13 @@ held order, a partial refund, a return in each state, a left cart at each stage.
 
 | Module | Gives |
 |---|---|
-| `MishkaCommerce.Test` | `setup!/0` for `test_helper.exs`; `store/1` (a site, its profile, actors per role); `plug_in/2,3` and `await_plugin!/1`; `watch_telemetry/1`; `queries/1` (counts the queries of a function); `stub_pay/1` (over `MishkaPay.Test.stub_http/1` and `put_keys/3`) |
-| `MishkaCommerce.Test.World` | a store in the sandbox with a few products and stock, piped: `world() |> add_to_cart(...) |> start_checkout() |> pay() |> move_step(:packed)`, each step returning the world |
-| `MishkaCommerce.Test.Assertions` | on effects: `assert_stock/3`, `assert_moves/2`, `assert_order/2`, `assert_told/2` (a notice fired), `assert_refused/2`, `assert_mail/2`, `assert_total/3`, `assert_unchanged/1`; `story/1` prints an order's events as text when a test fails |
+| `MishkaCommerce.Test` | `setup!/1` for `test_helper.exs`; `store/1` (a site and its profile), `actor/2`; `plug_in/2`, `answer/3`, `hear/2`, `switch!/3`, `put!/3`, each for one store, so the test is async; `watch_telemetry/2`; `queries/1`; `stub_pay/4` (over `MishkaPay.Test`) |
+| `MishkaCommerce.Test.Case` | the sandbox and the imports of a test that is a pipe |
+| `MishkaCommerce.Test.World` | stores, people and things, piped: `world() \|> store(:kiln) \|> person(:packer) \|> act("...", fun)`; `story/1` says what happened. The verbs of an area (`add_to_cart`, `pay`, `move_step`) come with it, as `MishkaCommerce.Test.<Area>` |
+| `MishkaCommerce.Test.Assertions` | on effects: `assert_ok/1`, `assert_refused/2`, `assert_forbidden/1`, `assert_told/3`, `refute_told/2`, `assert_announced/3`, `assert_changes/3`, `assert_unchanged/2`, `assert_job/3`, `assert_queries/3`. `assert_stock`, `assert_order`, `assert_mail` and `assert_total` come with their areas |
 | `MishkaCommerce.Test.Factory` | rows through the real actions |
-| `MishkaCommerce.Test.Kinds.Voucher`, `.Carriers.Fake`, `.Rates.Fake` | stand-ins for plugins |
-| one `...Case` per plugin kind | `use MishkaCommerce.Test.CarrierCase, plugin: Mod` runs the kind's contract |
+| `MishkaCommerce.Test.Kinds.Voucher`, `.Carriers.Fake`, `.Rates.Fake` | stand-ins for plugins, with their kinds (2.1, 4.1) |
+| `MishkaCommerce.Test.PluginCase`, and one `...Case` per plugin kind over it | `use MishkaCommerce.Test.CarrierCase, plugin: Mod` runs the kind's contract |
 | `MishkaCommerce.Test.TenantCase` | the tenant test: reads every resource of the domain and fails until a new one is covered |
 
 Speed rules (the `mishka-code-design` skill, `references/testing.md`): `async: true` by default; no

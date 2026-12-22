@@ -1,0 +1,130 @@
+[
+  {
+    "key": "haruka",
+    "name": "Haruka Sato",
+    "local_name": "佐藤 遥",
+    "email": "haruka.sato@jp.example",
+    "since_days": 290,
+    "tags": [
+      "Tea club"
+    ],
+    "address": {
+      "line1": "中京区 三条通 2-14",
+      "city": "Kyoto",
+      "region": null,
+      "postcode": "604-8004",
+      "country": "JP"
+    },
+    "tax_number": null,
+    "credit": [
+      {
+        "amount_minor": 1500,
+        "kind": "gesture",
+        "reason": "Sorry for a parcel that came a week late.",
+        "days_ago": 9
+      }
+    ]
+  },
+  {
+    "key": "ren",
+    "name": "Ren Takahashi",
+    "local_name": "高橋 蓮",
+    "email": "ren.t@jp.example",
+    "since_days": 140,
+    "tags": [],
+    "address": {
+      "line1": "世田谷区 北沢 3-9-1",
+      "city": "Tokyo",
+      "region": null,
+      "postcode": "155-0031",
+      "country": "JP"
+    },
+    "tax_number": null,
+    "credit": []
+  },
+  {
+    "key": "yui",
+    "name": "Yui Nakamura",
+    "local_name": "中村 結衣",
+    "email": "yui.nakamura@jp.example",
+    "since_days": 88,
+    "tags": [],
+    "address": {
+      "line1": "北区 中津 1-5-22",
+      "city": "Osaka",
+      "region": null,
+      "postcode": "531-0071",
+      "country": "JP"
+    },
+    "tax_number": null,
+    "credit": []
+  },
+  {
+    "key": "sota",
+    "name": "Sota Kobayashi",
+    "local_name": "小林 颯太",
+    "email": "sota.k@jp.example",
+    "since_days": 51,
+    "tags": [],
+    "address": {
+      "line1": "中央区 大名 2-6-8",
+      "city": "Fukuoka",
+      "region": null,
+      "postcode": "810-0041",
+      "country": "JP"
+    },
+    "tax_number": null,
+    "credit": []
+  },
+  {
+    "key": "emma",
+    "name": "Emma Laurent",
+    "local_name": null,
+    "email": "emma@laurent.example",
+    "since_days": 30,
+    "tags": [],
+    "address": {
+      "line1": "14 Rue Oberkampf",
+      "city": "Paris",
+      "region": null,
+      "postcode": "75011",
+      "country": "FR"
+    },
+    "tax_number": null,
+    "credit": []
+  },
+  {
+    "key": "mina",
+    "name": "Mina Park",
+    "local_name": "박민아",
+    "email": "mina.park@kr.example",
+    "since_days": 201,
+    "tags": [],
+    "address": {
+      "line1": "서교동 395-17",
+      "city": "Seoul",
+      "region": null,
+      "postcode": "04044",
+      "country": "KR"
+    },
+    "tax_number": null,
+    "credit": []
+  },
+  {
+    "key": "aoi",
+    "name": "Aoi Fujita",
+    "local_name": "藤田 葵",
+    "email": "aoi.fujita@jp.example",
+    "since_days": 5,
+    "tags": [],
+    "address": {
+      "line1": "中区 栄 3-4-5",
+      "city": "Nagoya",
+      "region": null,
+      "postcode": "460-0008",
+      "country": "JP"
+    },
+    "tax_number": null,
+    "credit": []
+  }
+]

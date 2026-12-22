@@ -1,0 +1,317 @@
+[
+  {
+    "key": "guji",
+    "status": "live",
+    "type": "Coffee",
+    "customs_code": "0901.21",
+    "sold": 1730,
+    "added_days_ago": 520,
+    "sold_out_way": "stop",
+    "texts": {
+      "en": {
+        "name": "Ethiopia Guji",
+        "tagline": "Light roast, washed",
+        "description": "A washed coffee from Guji with notes of jasmine, peach and black tea. Roasted light, on Thursdays."
+      },
+      "ar": {
+        "name": "إثيوبيا غوجي",
+        "tagline": "تحميص فاتح، مغسولة",
+        "description": "قهوة مغسولة من غوجي بنكهات الياسمين والخوخ والشاي الأسود. نحمصها كل خميس."
+      }
+    },
+    "options": [
+      "Size",
+      "Grind"
+    ],
+    "variants": [
+      {
+        "sku": "DB-GUJ-250-WB",
+        "options": [
+          "250 g",
+          "Whole bean"
+        ],
+        "label": "250 g / Whole bean",
+        "price_minor": 6200,
+        "compare_at_minor": null,
+        "cost_minor": 2852,
+        "weight_grams": 270,
+        "stock": 48,
+        "tile": "#6b4a3a"
+      },
+      {
+        "sku": "DB-GUJ-250-FL",
+        "options": [
+          "250 g",
+          "Filter"
+        ],
+        "label": "250 g / Filter",
+        "price_minor": 6200,
+        "compare_at_minor": null,
+        "cost_minor": 2852,
+        "weight_grams": 270,
+        "stock": 20,
+        "tile": "#6b4a3a"
+      },
+      {
+        "sku": "DB-GUJ-1K-WB",
+        "options": [
+          "1 kg",
+          "Whole bean"
+        ],
+        "label": "1 kg / Whole bean",
+        "price_minor": 21500,
+        "compare_at_minor": null,
+        "cost_minor": 9890,
+        "weight_grams": 1040,
+        "stock": 6,
+        "tile": "#6b4a3a"
+      }
+    ]
+  },
+  {
+    "key": "haraz",
+    "status": "live",
+    "type": "Coffee",
+    "customs_code": "0901.21",
+    "sold": 402,
+    "added_days_ago": 300,
+    "sold_out_way": "stop",
+    "texts": {
+      "en": {
+        "name": "Yemen Haraz",
+        "tagline": "Medium roast, natural",
+        "description": "A natural coffee from the terraces of Haraz. Dried fruit, cocoa and spice. Small lots, so it sells out."
+      },
+      "ar": {
+        "name": "يمني حراز",
+        "tagline": "تحميص متوسط، مجففة طبيعيا",
+        "description": "قهوة من مدرجات حراز بنكهات الفواكه المجففة والكاكاو والتوابل. كميات صغيرة تنفد بسرعة."
+      }
+    },
+    "options": [
+      "Size",
+      "Grind"
+    ],
+    "variants": [
+      {
+        "sku": "DB-HRZ-250-WB",
+        "options": [
+          "250 g",
+          "Whole bean"
+        ],
+        "label": "250 g / Whole bean",
+        "price_minor": 11800,
+        "compare_at_minor": null,
+        "cost_minor": 6490,
+        "weight_grams": 270,
+        "stock": 9,
+        "tile": "#7a4f3c"
+      },
+      {
+        "sku": "DB-HRZ-250-FL",
+        "options": [
+          "250 g",
+          "Filter"
+        ],
+        "label": "250 g / Filter",
+        "price_minor": 11800,
+        "compare_at_minor": null,
+        "cost_minor": 6490,
+        "weight_grams": 270,
+        "stock": 3,
+        "tile": "#7a4f3c"
+      }
+    ]
+  },
+  {
+    "key": "blend",
+    "status": "live",
+    "type": "Coffee",
+    "customs_code": "0901.21",
+    "sold": 2480,
+    "added_days_ago": 700,
+    "sold_out_way": "stop",
+    "texts": {
+      "en": {
+        "name": "House espresso blend",
+        "tagline": "Dark roast",
+        "description": "The espresso we pull in our own bar: chocolate, hazelnut, a long finish. Roasted dark."
+      },
+      "ar": {
+        "name": "خلطة الإسبريسو",
+        "tagline": "تحميص داكن",
+        "description": "الخلطة التي نقدمها في مقهانا: شوكولاتة وبندق ونهاية طويلة."
+      }
+    },
+    "options": [
+      "Size"
+    ],
+    "variants": [
+      {
+        "sku": "DB-ESP-250",
+        "options": [
+          "250 g"
+        ],
+        "label": "250 g",
+        "price_minor": 5400,
+        "compare_at_minor": null,
+        "cost_minor": 2160,
+        "weight_grams": 270,
+        "stock": 70,
+        "tile": "#3d2b24"
+      },
+      {
+        "sku": "DB-ESP-1K",
+        "options": [
+          "1 kg"
+        ],
+        "label": "1 kg",
+        "price_minor": 18900,
+        "compare_at_minor": 21600,
+        "cost_minor": 7560,
+        "weight_grams": 1040,
+        "stock": 12,
+        "tile": "#3d2b24"
+      }
+    ]
+  },
+  {
+    "key": "qahwa",
+    "status": "live",
+    "type": "Coffee",
+    "customs_code": "0901.21",
+    "sold": 1190,
+    "added_days_ago": 640,
+    "sold_out_way": "stop",
+    "texts": {
+      "en": {
+        "name": "Arabic coffee with cardamom",
+        "tagline": "Light roast, ground",
+        "description": "A light roast ground with green cardamom, ready for the dallah. One bag makes about 60 cups."
+      },
+      "ar": {
+        "name": "قهوة عربية بالهيل",
+        "tagline": "تحميص فاتح، مطحونة",
+        "description": "قهوة محمصة تحميصا فاتحا ومطحونة مع الهيل الأخضر، جاهزة للدلة."
+      }
+    },
+    "options": [],
+    "variants": [
+      {
+        "sku": "DB-QHW-500",
+        "options": [],
+        "label": "500 g",
+        "price_minor": 4800,
+        "compare_at_minor": null,
+        "cost_minor": 1824,
+        "weight_grams": 520,
+        "stock": 33,
+        "tile": "#c9a96a"
+      }
+    ]
+  },
+  {
+    "key": "dallah",
+    "status": "live",
+    "type": "Serving",
+    "customs_code": "7418.10",
+    "sold": 214,
+    "added_days_ago": 240,
+    "sold_out_way": "stop",
+    "texts": {
+      "en": {
+        "name": "Dallah coffee pot",
+        "tagline": "700 ml",
+        "description": "A coffee pot of 700 ml with a long spout, in brass or brushed steel."
+      },
+      "ar": {
+        "name": "دلة",
+        "tagline": "٧٠٠ مل",
+        "description": "دلة بسعة ٧٠٠ مل وصنبور طويل، من النحاس أو الفولاذ."
+      }
+    },
+    "options": [
+      "Finish"
+    ],
+    "variants": [
+      {
+        "sku": "DB-DLH-BRS",
+        "options": [
+          "Brass"
+        ],
+        "label": "Brass",
+        "price_minor": 24000,
+        "compare_at_minor": null,
+        "cost_minor": 12000,
+        "weight_grams": 850,
+        "stock": 4,
+        "tile": "#c8a14d"
+      },
+      {
+        "sku": "DB-DLH-STL",
+        "options": [
+          "Steel"
+        ],
+        "label": "Steel",
+        "price_minor": 18000,
+        "compare_at_minor": null,
+        "cost_minor": 9000,
+        "weight_grams": 800,
+        "stock": 11,
+        "tile": "#b9bcc2"
+      }
+    ]
+  },
+  {
+    "key": "finjan",
+    "status": "live",
+    "type": "Serving",
+    "customs_code": "6911.10",
+    "sold": 356,
+    "added_days_ago": 280,
+    "sold_out_way": "tell_me",
+    "texts": {
+      "en": {
+        "name": "Finjan cups, set of 6",
+        "tagline": "Porcelain",
+        "description": "Six small porcelain cups without a handle, plain white or with a gold rim."
+      },
+      "ar": {
+        "name": "فناجين، طقم ٦",
+        "tagline": "بورسلان",
+        "description": "ستة فناجين صغيرة من البورسلان، بيضاء أو بحافة ذهبية."
+      }
+    },
+    "options": [
+      "Finish"
+    ],
+    "variants": [
+      {
+        "sku": "DB-FNJ-WHT-6",
+        "options": [
+          "White"
+        ],
+        "label": "White",
+        "price_minor": 9500,
+        "compare_at_minor": null,
+        "cost_minor": 4275,
+        "weight_grams": 420,
+        "stock": 15,
+        "tile": "#f1efe9"
+      },
+      {
+        "sku": "DB-FNJ-GLD-6",
+        "options": [
+          "Gold rim"
+        ],
+        "label": "Gold rim",
+        "price_minor": 12000,
+        "compare_at_minor": null,
+        "cost_minor": 5400,
+        "weight_grams": 420,
+        "stock": 0,
+        "tile": "#e2c98a"
+      }
+    ]
+  }
+]

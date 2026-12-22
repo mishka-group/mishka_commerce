@@ -4,7 +4,7 @@ The source of the design canvas "Mishka Commerce admin". Each board is a `.page`
 
 ## Folders
 
-- `kit2/` the kit: `pages/*.page` (one per board), `data.js` (the one sample world), `runtime.js` and `shell.html` (the admin chrome), `build.py`, `layout.py`, `site.py`, `test.mjs`.
+- `kit2/` the kit: `pages/*.page` (one per board), `data.js` (the one sample world), `runtime.js` and `shell.html` (the admin chrome), `build.py`, `layout.py`, `site.py`, `test.mjs`. `export-samples.mjs` writes the sample world as the JSON files Commerce's seeds and test kit read (`lib/mishka_commerce/dev/data/`): run it after the data changed.
 - `project2/` built canvas files (`<Name>.dc.html`, `canvas.json`). Made by the build, not edited by hand.
 - `preview/` and `site/` local copies to open in a browser. Made by the build.
 

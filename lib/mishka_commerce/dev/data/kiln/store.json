@@ -1,0 +1,21 @@
+{
+  "key": "kiln",
+  "site": "localhost",
+  "name": "Kiln & Co.",
+  "sells": "ceramics, made in small batches",
+  "currency": "USD",
+  "languages": [
+    "en",
+    "es"
+  ],
+  "time_zone": "America/Los_Angeles",
+  "home_country": "US",
+  "weight_unit": "imperial",
+  "legal_name": "Kiln and Company LLC",
+  "address": "1420 SE Alder Street, Portland, OR 97214, United States",
+  "phone": "+1 503 555 0142",
+  "order_prefix": "KC",
+  "tax_in_prices": false,
+  "plan": "hosted",
+  "goal_minor": 5200000
+}

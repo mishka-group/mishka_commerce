@@ -1,0 +1,106 @@
+[
+  {
+    "buyer": "zoe@carter.example",
+    "value_minor": 9600,
+    "left_minutes_ago": 38,
+    "stage": "payment",
+    "reminded": false,
+    "device": "phone",
+    "came_from": "social",
+    "code": null,
+    "lines": [
+      {
+        "sku": "KC-PLT-OAT-4",
+        "quantity": 1
+      }
+    ]
+  },
+  {
+    "buyer": null,
+    "value_minor": 6400,
+    "left_minutes_ago": 75,
+    "stage": "cart",
+    "reminded": false,
+    "device": "computer",
+    "came_from": "search",
+    "code": null,
+    "lines": [
+      {
+        "sku": "KC-MUG-OAT-350",
+        "quantity": 2
+      }
+    ]
+  },
+  {
+    "buyer": "priya.nair@example.com",
+    "value_minor": 12800,
+    "left_minutes_ago": 190,
+    "stage": "shipping",
+    "reminded": true,
+    "device": "phone",
+    "came_from": "mail",
+    "code": "SPRING",
+    "lines": [
+      {
+        "sku": "KC-PLT-MOS-4",
+        "quantity": 1
+      },
+      {
+        "sku": "KC-MUG-MOS-350",
+        "quantity": 1
+      }
+    ]
+  },
+  {
+    "buyer": null,
+    "value_minor": 4200,
+    "left_minutes_ago": 260,
+    "stage": "cart",
+    "reminded": false,
+    "device": "phone",
+    "came_from": "social",
+    "code": null,
+    "lines": [
+      {
+        "sku": "KC-DRP-INK",
+        "quantity": 1
+      }
+    ]
+  },
+  {
+    "buyer": "kenji.w@example.com",
+    "value_minor": 5800,
+    "left_minutes_ago": 410,
+    "stage": "payment",
+    "reminded": true,
+    "device": "computer",
+    "came_from": "direct",
+    "code": null,
+    "lines": [
+      {
+        "sku": "KC-MUG-OAT-250",
+        "quantity": 1
+      },
+      {
+        "sku": "KC-ESP-OAT-2",
+        "quantity": 1
+      }
+    ]
+  },
+  {
+    "buyer": null,
+    "value_minor": 2400,
+    "left_minutes_ago": 900,
+    "stage": "cart",
+    "reminded": false,
+    "device": "phone",
+    "came_from": "search",
+    "code": null,
+    "lines": [
+      {
+        "sku": "KC-VAS-S",
+        "quantity": 1
+      }
+    ]
+  }
+]

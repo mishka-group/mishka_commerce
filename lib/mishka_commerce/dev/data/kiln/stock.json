@@ -1,0 +1,97 @@
+{
+  "places": [
+    {
+      "key": "kiln:back",
+      "name": "Storeroom",
+      "note": "Boxes from the kiln, not on the shelf yet"
+    }
+  ],
+  "batches": [
+    {
+      "key": "b1",
+      "name": "Kiln firing 48",
+      "expected_in_days": 2,
+      "supplier": "From the studio in Portland",
+      "lines": [
+        {
+          "sku": "KC-DRP-MOS",
+          "quantity": 24
+        },
+        {
+          "sku": "KC-MUG-MOS-350",
+          "quantity": 18
+        },
+        {
+          "sku": "KC-TPT-INK",
+          "quantity": 10
+        }
+      ]
+    },
+    {
+      "key": "b2",
+      "name": "Seconds, sorted",
+      "expected_in_days": 7,
+      "supplier": "From the studio in Portland",
+      "lines": [
+        {
+          "sku": "KC-SEC-3",
+          "quantity": 12
+        },
+        {
+          "sku": "KC-VAS-L",
+          "quantity": 8
+        }
+      ]
+    }
+  ],
+  "moves": [
+    {
+      "sku": "KC-MUG-OAT-250",
+      "quantity": 36,
+      "reason": "Received",
+      "minutes_ago": 2700,
+      "by": "ana@kilnandco.example",
+      "note": "Kiln firing 47"
+    },
+    {
+      "sku": "KC-BWL-OAT",
+      "quantity": 20,
+      "reason": "Received",
+      "minutes_ago": 2700,
+      "by": "ana@kilnandco.example",
+      "note": "Kiln firing 47"
+    },
+    {
+      "sku": "KC-MUG-MOS-350",
+      "quantity": -2,
+      "reason": "Damaged",
+      "minutes_ago": 1620,
+      "by": "ana@kilnandco.example",
+      "note": "Chipped on the shelf"
+    },
+    {
+      "sku": "KC-VAS-L",
+      "quantity": -1,
+      "reason": "Gift or sample",
+      "minutes_ago": 3200,
+      "by": "master@example.com",
+      "note": "For the photo shoot"
+    },
+    {
+      "sku": "KC-PLT-MOS-4",
+      "quantity": 1,
+      "reason": "Counted",
+      "minutes_ago": 4400,
+      "by": "ana@kilnandco.example",
+      "note": "One more set on the shelf than on the page"
+    },
+    {
+      "sku": "KC-SEC-3",
+      "quantity": -4,
+      "reason": "Counted",
+      "minutes_ago": 6100,
+      "by": "ana@kilnandco.example",
+      "note": "Sold at the Saturday market"
+    }
+  ]
+}

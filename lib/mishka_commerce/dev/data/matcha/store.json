@@ -1,0 +1,21 @@
+{
+  "key": "matcha",
+  "site": "site-a",
+  "name": "抹茶堂 Matcha-dō",
+  "sells": "tea and teaware",
+  "currency": "JPY",
+  "languages": [
+    "ja",
+    "en"
+  ],
+  "time_zone": "Asia/Tokyo",
+  "home_country": "JP",
+  "weight_unit": "metric",
+  "legal_name": "株式会社抹茶堂",
+  "address": "京都市中京区 寺町通 二条下ル 604-0931",
+  "phone": "+81 75 555 0188",
+  "order_prefix": "MD",
+  "tax_in_prices": true,
+  "plan": "free",
+  "goal_minor": 3400000
+}

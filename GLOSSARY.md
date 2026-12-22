@@ -305,6 +305,17 @@ _Avoid_: role (in code; the page may say role)
 The three stores of the design (US dollar, yen with tax in the prices, dirham right to left), seeded
 in development so a page can be compared with its board.
 
+**World**:
+What a test goes through as one pipe: its stores, the people in them and the things it made
+(`MishkaCommerce.Test.World`).
+
+**Stand-in**:
+A test's own function in the place of something outside: a plugin's answer, a payment provider.
+_Avoid_: mock, fake
+
+**Story**:
+A world, and later an order, as text line by line, printed when a test fails.
+
 **Design bar**:
 The dark "DESIGN VIEW" bar and the "Boards" button of the design. Test tools of the design, never
 built.

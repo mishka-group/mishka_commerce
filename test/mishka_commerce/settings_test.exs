@@ -6,7 +6,7 @@ defmodule MishkaCommerce.SettingsTest do
   # Not async: a setting is read back by a process of the node.
   use MishkaCommerce.DataCase, async: false
 
-  alias MishkaCommerce.{Limits, Settings, Test}
+  alias MishkaCommerce.{Limits, Plugins, Settings, Test}
 
   setup do
     %{store: Test.store()}
@@ -47,6 +47,20 @@ defmodule MishkaCommerce.SettingsTest do
 
     assert {:ok, 7} = Settings.put(extender, "commerce.plugin.test.days", 7, site.id)
     assert Settings.get("commerce.plugin.test.days", site.id) == 7
+  end
+
+  test "only who may extend the store turns a plugin's switch, and its pages hear it", %{
+    store: %{site: site} = store
+  } do
+    refused = Test.actor(store, ["admin:dashboard:commerce:settings"])
+    allowed = Test.actor(store, ["admin:dashboard:commerce:extend"])
+    Test.listen(store, "plugins")
+
+    assert {:error, _forbidden} = Plugins.switch(refused, "test.switch", false, site.id)
+    assert Plugins.on?("test.switch", site.id)
+    assert {:ok, false} = Plugins.switch(allowed, "test.switch", false, site.id)
+    refute Plugins.on?("test.switch", site.id)
+    assert_receive {:commerce, "plugins", :switched, %{id: "test.switch"}}
   end
 
   test "an install of one's own has no cap", %{store: %{site: site}} do

@@ -1,0 +1,54 @@
+[
+  {
+    "key": "rt1",
+    "order": "KC-10466",
+    "reason": "The lid rocks when I pour",
+    "state": "requested",
+    "asked_minutes_ago": 300,
+    "kind": "faulty",
+    "wants": "replacement",
+    "line": 0,
+    "quantity": 1,
+    "photos": 2,
+    "note": "The lid rocks when I pour. Could I get another one?"
+  },
+  {
+    "key": "rt2",
+    "order": "KC-10463",
+    "reason": "One mug arrived cracked",
+    "state": "approved",
+    "asked_minutes_ago": 1700,
+    "kind": "damaged",
+    "wants": "money",
+    "line": 0,
+    "quantity": 1,
+    "photos": 3,
+    "note": "One of the six mugs has a crack along the handle."
+  },
+  {
+    "key": "rt5",
+    "order": "KC-10464",
+    "reason": "Sent back unopened",
+    "state": "refunded",
+    "asked_minutes_ago": 5200,
+    "kind": "mind",
+    "wants": "money",
+    "line": 0,
+    "quantity": 1,
+    "photos": 0,
+    "note": "It was a gift and they already have one."
+  },
+  {
+    "key": "rt6",
+    "order": "KC-10468",
+    "reason": "One mug arrived chipped",
+    "state": "refunded",
+    "asked_minutes_ago": 1850,
+    "kind": "damaged",
+    "wants": "money",
+    "line": 1,
+    "quantity": 1,
+    "photos": 2,
+    "note": "One mug arrived chipped at the rim."
+  }
+]

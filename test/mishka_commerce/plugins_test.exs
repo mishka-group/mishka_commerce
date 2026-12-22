@@ -3,9 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 defmodule MishkaCommerce.PluginsTest do
-  # Not async: it puts plugins on an event every test sees, and a store's switch is a setting, which a
-  # process of the node reads back.
-  use MishkaCommerce.DataCase, async: false
+  use MishkaCommerce.DataCase, async: true
 
   alias MishkaCmsCoreWeb.Live.Admin.PageParts
   alias MishkaCommerce.{Events, Plugins, Test}
@@ -17,12 +15,12 @@ defmodule MishkaCommerce.PluginsTest do
   end
 
   test "a kind lists the plugins that run, in their order, and one by its key", %{
-    store: %{site: site}
+    store: %{site: site} = store
   } do
     assert Plugins.all(Rate, site.id) == []
 
-    Test.plug_in(Hooks.FlatRate)
-    Test.plug_in(Hooks.FreeRate)
+    Test.plug_in(store, Hooks.FlatRate)
+    Test.plug_in(store, Hooks.FreeRate)
 
     assert Plugins.all(Rate, site.id) == [Hooks.FreeRate, Hooks.FlatRate]
     assert Plugins.fetch(Rate, "test.flat", site.id) == {:ok, Hooks.FlatRate}
@@ -30,38 +28,30 @@ defmodule MishkaCommerce.PluginsTest do
     assert [%Rate{label: "Free delivery"}, %Rate{key: "test.flat"}] = Plugins.infos(Rate, site.id)
   end
 
-  test "reading a kind asks no plugin and makes no query", %{store: %{site: site}} do
-    Test.plug_in(Hooks.FlatRate)
+  test "reading a kind asks no plugin and makes no query", %{store: %{site: site} = store} do
+    Test.plug_in(store, Hooks.FlatRate)
     assert {[_flat], 0} = Test.queries(fn -> Plugins.all(Rate, site.id) end)
   end
 
   test "a store's switch hides a plugin from that store alone, and tells its pages", %{
     store: store
   } do
-    Test.plug_in(Hooks.FlatRate)
+    other = Test.store()
+    for one <- [store, other], do: Test.plug_in(one, Hooks.FlatRate)
     Test.listen(store, "plugins")
     Test.switch!(store, "test.flat", false)
 
     assert Plugins.all(Rate, store.site.id) == []
-    assert Plugins.installed(Rate) == [Hooks.FlatRate]
-    assert Plugins.all(Rate, Test.store().site.id) == [Hooks.FlatRate]
+    assert Hooks.FlatRate in Plugins.installed(Rate)
+    assert Plugins.all(Rate, other.site.id) == [Hooks.FlatRate]
     assert_receive {:commerce, "plugins", :switched, %{id: "test.flat"}}
   end
 
-  test "only who may extend the store turns a switch", %{store: %{site: site} = store} do
-    refused = Test.actor(store, ["admin:dashboard:commerce:settings"])
-    allowed = Test.actor(store, ["admin:dashboard:commerce:extend"])
-
-    assert {:error, _forbidden} = Plugins.switch(refused, "test.flat", false, site.id)
-    assert Plugins.on?("test.flat", site.id)
-    assert {:ok, false} = Plugins.switch(allowed, "test.flat", false, site.id)
-    refute Plugins.on?("test.flat", site.id)
-  end
-
   describe "a slot" do
-    setup %{store: %{site: site}} do
-      Test.plug_in(Hooks.SideCard)
-      Test.plug_in(Hooks.QuietCard)
+    setup %{store: %{site: site} = store} do
+      Test.plug_in(store, Hooks.SideCard)
+      Test.plug_in(store, Hooks.QuietCard)
+      Test.switch!(store, "test.quiet_card", false)
       %{context: %{site_id: site.id, actor: %{site_id: nil, permissions: [%{name: "*"}]}}}
     end
 

@@ -1,0 +1,316 @@
+[
+  {
+    "key": "matcha",
+    "status": "live",
+    "type": "Tea",
+    "customs_code": "0902.10",
+    "sold": 2210,
+    "added_days_ago": 600,
+    "sold_out_way": "stop",
+    "texts": {
+      "en": {
+        "name": "Ceremonial matcha",
+        "tagline": "Stone ground, first harvest",
+        "description": "First harvest leaves from Uji, ground on stone in small lots. Bright green, sweet, with almost no bitterness."
+      },
+      "ja": {
+        "name": "儀式用抹茶",
+        "tagline": "石臼挽き、一番茶",
+        "description": "宇治の一番茶を石臼で少量ずつ挽きました。鮮やかな緑色で、甘みがあり、苦味はほとんどありません。"
+      }
+    },
+    "options": [
+      "Size"
+    ],
+    "variants": [
+      {
+        "sku": "MD-MAT-30",
+        "options": [
+          "30 g"
+        ],
+        "label": "30 g",
+        "price_minor": 3200,
+        "compare_at_minor": null,
+        "cost_minor": 1440,
+        "weight_grams": 60,
+        "stock": 46,
+        "tile": "#7d9a4f"
+      },
+      {
+        "sku": "MD-MAT-100",
+        "options": [
+          "100 g"
+        ],
+        "label": "100 g",
+        "price_minor": 8900,
+        "compare_at_minor": null,
+        "cost_minor": 4005,
+        "weight_grams": 140,
+        "stock": 14,
+        "tile": "#7d9a4f"
+      }
+    ]
+  },
+  {
+    "key": "chasen",
+    "status": "live",
+    "type": "Teaware",
+    "customs_code": "4602.11",
+    "sold": 640,
+    "added_days_ago": 580,
+    "sold_out_way": "stop",
+    "texts": {
+      "en": {
+        "name": "Bamboo whisk",
+        "tagline": "100 prongs",
+        "description": "A whisk of 100 prongs, cut from one piece of bamboo. Makes a fine foam in a few seconds."
+      },
+      "ja": {
+        "name": "茶筅",
+        "tagline": "百本立",
+        "description": "一本の竹から作った百本立の茶筅です。数秒できめ細かい泡が立ちます。"
+      }
+    },
+    "options": [],
+    "variants": [
+      {
+        "sku": "MD-CHS",
+        "options": [],
+        "label": "One size",
+        "price_minor": 4800,
+        "compare_at_minor": null,
+        "cost_minor": 1920,
+        "weight_grams": 40,
+        "stock": 9,
+        "tile": "#d8c49a"
+      }
+    ]
+  },
+  {
+    "key": "chawan",
+    "status": "live",
+    "type": "Teaware",
+    "customs_code": "6912.00",
+    "sold": 188,
+    "added_days_ago": 420,
+    "sold_out_way": "stop",
+    "texts": {
+      "en": {
+        "name": "Tea bowl",
+        "tagline": "Made by hand, each one differs",
+        "description": "A tea bowl made by hand. The glaze runs in its own way on each one, so the photo shows the kind, not the piece."
+      },
+      "ja": {
+        "name": "茶碗",
+        "tagline": "手作り、一点もの",
+        "description": "手作りの茶碗です。釉薬の流れは一つひとつ異なります。"
+      }
+    },
+    "options": [
+      "Glaze"
+    ],
+    "variants": [
+      {
+        "sku": "MD-CWN-SHI",
+        "options": [
+          "Shino white"
+        ],
+        "label": "Shino white",
+        "price_minor": 9800,
+        "compare_at_minor": null,
+        "cost_minor": 4900,
+        "weight_grams": 420,
+        "stock": 5,
+        "tile": "#ece6da"
+      },
+      {
+        "sku": "MD-CWN-TEN",
+        "options": [
+          "Tenmoku black"
+        ],
+        "label": "Tenmoku black",
+        "price_minor": 12800,
+        "compare_at_minor": null,
+        "cost_minor": 6400,
+        "weight_grams": 440,
+        "stock": 2,
+        "tile": "#2e2a28"
+      }
+    ]
+  },
+  {
+    "key": "sencha",
+    "status": "live",
+    "type": "Tea",
+    "customs_code": "0902.10",
+    "sold": 1520,
+    "added_days_ago": 500,
+    "sold_out_way": "stop",
+    "texts": {
+      "en": {
+        "name": "Sencha, first flush",
+        "tagline": "100 g pouch",
+        "description": "A first flush sencha, steamed lightly. Fresh, grassy, good for every day."
+      },
+      "ja": {
+        "name": "煎茶",
+        "tagline": "100g袋",
+        "description": "浅蒸しの一番茶です。爽やかで毎日飲みやすい味わいです。"
+      }
+    },
+    "options": [],
+    "variants": [
+      {
+        "sku": "MD-SEN-100",
+        "options": [],
+        "label": "100 g",
+        "price_minor": 1800,
+        "compare_at_minor": null,
+        "cost_minor": 756,
+        "weight_grams": 110,
+        "stock": 60,
+        "tile": "#9db36a"
+      }
+    ]
+  },
+  {
+    "key": "hojicha",
+    "status": "live",
+    "type": "Tea",
+    "customs_code": "0902.10",
+    "sold": 910,
+    "added_days_ago": 470,
+    "sold_out_way": "stop",
+    "texts": {
+      "en": {
+        "name": "Hojicha",
+        "tagline": "Roasted, low in caffeine",
+        "description": "Roasted green tea with a warm, nutty taste and little caffeine. Good in the evening."
+      },
+      "ja": {
+        "name": "ほうじ茶",
+        "tagline": "焙煎、低カフェイン",
+        "description": "香ばしく温かみのある味わいで、カフェインが少なく夜にもおすすめです。"
+      }
+    },
+    "options": [],
+    "variants": [
+      {
+        "sku": "MD-HOJ-100",
+        "options": [],
+        "label": "100 g",
+        "price_minor": 1400,
+        "compare_at_minor": null,
+        "cost_minor": 560,
+        "weight_grams": 110,
+        "stock": 38,
+        "tile": "#a9794f"
+      }
+    ]
+  },
+  {
+    "key": "starter",
+    "status": "live",
+    "type": "Sets",
+    "customs_code": "0902.10",
+    "sold": 305,
+    "added_days_ago": 210,
+    "sold_out_way": "stop",
+    "texts": {
+      "en": {
+        "name": "Matcha starter set",
+        "tagline": "Matcha, whisk, bowl and scoop",
+        "description": "All you need for a first bowl: 30 g of ceremonial matcha, a whisk, a bowl and a scoop, in one box."
+      },
+      "ja": {
+        "name": "抹茶入門セット",
+        "tagline": "抹茶、茶筅、茶碗、茶杓",
+        "description": "初めての一服に必要なものを一箱にまとめました。"
+      }
+    },
+    "options": [],
+    "variants": [
+      {
+        "sku": "MD-SET-1",
+        "options": [],
+        "label": "One set",
+        "price_minor": 14500,
+        "compare_at_minor": 16800,
+        "cost_minor": 6960,
+        "weight_grams": 900,
+        "stock": 7,
+        "tile": "#7d9a4f"
+      }
+    ]
+  },
+  {
+    "key": "chashaku",
+    "status": "live",
+    "type": "Teaware",
+    "customs_code": "4602.11",
+    "sold": 420,
+    "added_days_ago": 400,
+    "sold_out_way": "stop",
+    "texts": {
+      "en": {
+        "name": "Tea scoop",
+        "tagline": "Bamboo",
+        "description": "A bamboo scoop. Two scoops are one bowl of matcha."
+      },
+      "ja": {
+        "name": "茶杓",
+        "tagline": "竹製",
+        "description": "竹の茶杓です。二杯で一服分の抹茶になります。"
+      }
+    },
+    "options": [],
+    "variants": [
+      {
+        "sku": "MD-CSK",
+        "options": [],
+        "label": "One size",
+        "price_minor": 1200,
+        "compare_at_minor": null,
+        "cost_minor": 360,
+        "weight_grams": 15,
+        "stock": 22,
+        "tile": "#d8c49a"
+      }
+    ]
+  },
+  {
+    "key": "natsume",
+    "status": "live",
+    "type": "Teaware",
+    "customs_code": "4420.90",
+    "sold": 96,
+    "added_days_ago": 120,
+    "sold_out_way": "tell_me",
+    "texts": {
+      "en": {
+        "name": "Tea caddy",
+        "tagline": "Black lacquer",
+        "description": "A tea caddy in black lacquer for the matcha you use this week."
+      },
+      "ja": {
+        "name": "棗",
+        "tagline": "黒漆",
+        "description": "今週使う分の抹茶を入れる黒漆の棗です。"
+      }
+    },
+    "options": [],
+    "variants": [
+      {
+        "sku": "MD-NTM-BLK",
+        "options": [],
+        "label": "Black lacquer",
+        "price_minor": 5400,
+        "compare_at_minor": null,
+        "cost_minor": 2700,
+        "weight_grams": 160,
+        "stock": 0,
+        "tile": "#2e2a28"
+      }
+    ]
+  }
+]

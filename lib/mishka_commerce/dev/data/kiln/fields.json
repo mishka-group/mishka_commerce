@@ -1,0 +1,165 @@
+[
+  {
+    "key": "glaze",
+    "record": "product",
+    "name": "Glaze",
+    "field": "custom.glaze",
+    "kind": "choice",
+    "shows": [
+      "editor",
+      "shop",
+      "filter",
+      "api"
+    ],
+    "needs_plugin": null,
+    "translated": true,
+    "choices": [
+      "Oat",
+      "Moss",
+      "Ink",
+      "Clay"
+    ]
+  },
+  {
+    "key": "dish",
+    "record": "product",
+    "name": "Dishwasher safe",
+    "field": "custom.dishwasher_safe",
+    "kind": "bool",
+    "shows": [
+      "editor",
+      "shop",
+      "filter",
+      "api"
+    ],
+    "needs_plugin": null,
+    "translated": false,
+    "choices": []
+  },
+  {
+    "key": "care",
+    "record": "product",
+    "name": "Care note",
+    "field": "custom.care_note",
+    "kind": "text",
+    "shows": [
+      "editor",
+      "shop",
+      "mail",
+      "api"
+    ],
+    "needs_plugin": null,
+    "translated": true,
+    "choices": []
+  },
+  {
+    "key": "sheet",
+    "record": "product",
+    "name": "Care sheet",
+    "field": "custom.care_sheet",
+    "kind": "file",
+    "shows": [
+      "editor",
+      "shop",
+      "api"
+    ],
+    "needs_plugin": null,
+    "translated": false,
+    "choices": []
+  },
+  {
+    "key": "batch",
+    "record": "variant",
+    "name": "Kiln batch",
+    "field": "custom.batch",
+    "kind": "text",
+    "shows": [
+      "editor",
+      "api"
+    ],
+    "needs_plugin": null,
+    "translated": false,
+    "choices": []
+  },
+  {
+    "key": "fired",
+    "record": "variant",
+    "name": "Fired on",
+    "field": "custom.fired_on",
+    "kind": "date",
+    "shows": [
+      "editor",
+      "shop",
+      "api"
+    ],
+    "needs_plugin": null,
+    "translated": false,
+    "choices": []
+  },
+  {
+    "key": "po",
+    "record": "order",
+    "name": "Studio order number",
+    "field": "custom.po_number",
+    "kind": "text",
+    "shows": [
+      "editor",
+      "mail",
+      "filter",
+      "api"
+    ],
+    "needs_plugin": null,
+    "translated": false,
+    "choices": []
+  },
+  {
+    "key": "studio",
+    "record": "buyer",
+    "name": "Studio name",
+    "field": "custom.studio",
+    "kind": "text",
+    "shows": [
+      "editor",
+      "filter",
+      "api"
+    ],
+    "needs_plugin": null,
+    "translated": false,
+    "choices": []
+  },
+  {
+    "key": "trade",
+    "record": "buyer",
+    "name": "Trade buyer",
+    "field": "custom.trade",
+    "kind": "bool",
+    "shows": [
+      "editor",
+      "filter",
+      "api"
+    ],
+    "needs_plugin": null,
+    "translated": false,
+    "choices": []
+  },
+  {
+    "key": "season",
+    "record": "collection",
+    "name": "Season",
+    "field": "custom.season",
+    "kind": "choice",
+    "shows": [
+      "editor",
+      "shop",
+      "api"
+    ],
+    "needs_plugin": null,
+    "translated": true,
+    "choices": [
+      "Spring",
+      "Summer",
+      "Autumn",
+      "Winter"
+    ]
+  }
+]
