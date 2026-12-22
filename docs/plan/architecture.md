@@ -93,7 +93,7 @@ lib/mishka_commerce/
     samples.ex                              the area's dev sample rows
 lib/mishka_commerce_web/
   routes.ex                                 @behaviour MishkaCmsCore.ExtensionRouter; folds Areas.routes/1
-  sidebar_menu.ex                           "sidebar:menus"; folds Areas.menu/0
+  sidebar_menu.ex                           "sidebar:menus"; folds Areas.menu/0, two levels as in #3
   ui_adapter.ex                             MishkaCommerceWeb.UIAdapter (section 10)
   components.ex, design.ex                  shared pieces and the one set of tones and pill words
   slots.ex                                  MishkaCommerceWeb.Slots: draws a place a plugin fills

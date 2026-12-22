@@ -111,3 +111,5 @@ extension; their date is the day they were first seen.
 | 2026-12-22 | A select with `include_nil` still reads "Select…" | gervaz `types/field/select.ex` `prompt/1` | decided (a `placeholder` says it; open upstream) |
 | 2026-12-22 | On a phone a toast covers the buttons of a question | gervaz `toast.ex` | helper:`Components.design_styles/1` (open upstream) |
 | 2026-12-22 | "The name, else the email" of who did it was read as the system, so staff without the users' right were told the email of a master or of another store's account | `Resources.Calculations.DoneBy` | check:`done_by_test.exs` (the store of the row and the reader are required, and no caller gets an account) |
+| 2026-12-22 | Stock stood beside Products and not under it: each lane wrote `parent: "commerce"`, and no test read the table of #3 | `stock/area.ex` | check:`areas_test.exs` "every entry has the parent and the place the menu of the plan gives it" |
+| 2026-12-22 | An entry under a parent the reader may not open was not drawn, so a packer would have lost Stock | core `Sidebar.menu/2` | fixed in the core (mishka_cms_core #235); check:`areas_test.exs` "who may open Stock and not Products" |

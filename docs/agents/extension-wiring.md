@@ -115,6 +115,11 @@ The row "Commerce" itself is declared by `MishkaCommerce.Store.Area`.
 
 - The menu of #3 has one entry, Commerce, and two levels under it, with counts on Orders and
   Products. It appears under **Plugins**.
+- **Where an entry goes**: `parent:` is the entry of #3's table it stands under (`"commerce.products"` for Stock), and
+  `order:` its place among its siblings. `areas_test.exs` holds that table with the key of every entry, built or not:
+  an entry under another parent, in another order or with a key the table does not have fails.
+- A page under a parent the reader may not open moves up, in the parent's place (core after 0.0.10). So a page asks
+  for its own permission alone, never for its parent's too.
 - A page that is not a menu link (one order, one product) is still declared, with `nav: false`, and
   lights the entry it belongs to. This is the one place its gate is written down.
 - Each page reads its own gate from here:

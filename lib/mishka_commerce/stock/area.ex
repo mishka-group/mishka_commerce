@@ -53,7 +53,7 @@ defmodule MishkaCommerce.Stock.Area do
         label: gettext_noop("Stock"),
         path: "/admin/dashboard/commerce/stock",
         module: Index,
-        parent: "commerce",
+        parent: "commerce.products",
         order: 60,
         permissions: @names
       }
