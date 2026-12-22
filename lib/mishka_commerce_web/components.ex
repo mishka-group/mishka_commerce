@@ -372,7 +372,7 @@ defmodule MishkaCommerceWeb.Components do
     ~H"""
     <div class={["flex flex-wrap items-center gap-3", @class]}>
       <.tile :if={@icon} icon={@icon} tone={@tone} />
-      <div class="min-w-0 flex-1">
+      <div class="min-w-0 flex-[1_1_220px]">
         <h2 class={["m-0 text-base font-semibold tracking-[-0.01em] text-[#17161a]", space_font()]}>
           {@title}
         </h2>

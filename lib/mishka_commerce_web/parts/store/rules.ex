@@ -42,7 +42,6 @@ defmodule MishkaCommerceWeb.Parts.Store.Rules do
   def update(%{heard: {:row_action, "rule_change", %{"id" => key}}}, socket) do
     %{site_id: site_id} = socket.assigns.context
     rule = nil |> Rule.rows(site_id) |> Enum.find(&(&1.id == key and &1.kind == :number))
-    if rule, do: open(rule)
     {:ok, assign(socket, :rule, rule)}
   end
 
@@ -76,11 +75,6 @@ defmodule MishkaCommerceWeb.Parts.Store.Rules do
     end
   end
 
-  defp open(%{id: key}) do
-    FormWindow.start(@window, key)
-    send(self(), {:settings_window, :open, @window})
-  end
-
   # Only a rule this card draws is written, whatever key is sent.
   defp known?(key, site_id),
     do: nil |> Rule.rows(site_id) |> Enum.any?(&(&1.id == key and &1.kind == :switch))
@@ -88,8 +82,9 @@ defmodule MishkaCommerceWeb.Parts.Store.Rules do
   defp said(true), do: gettext("Turned on.")
   defp said(false), do: gettext("Turned off.")
 
-  defp refresh(%{assigns: %{group: group}}),
-    do: send_update(Table, id: table(group), gervaz_refresh: true)
+  # Each row is read again where it stands, so the keyboard stays on the switch that was pressed.
+  defp refresh(%{assigns: %{group: group, context: %{site_id: site_id}}}),
+    do: Table.touch(table(group), Rule.rows(group, site_id))
 
   defp table(group), do: "commerce-settings-rules-" <> group
 

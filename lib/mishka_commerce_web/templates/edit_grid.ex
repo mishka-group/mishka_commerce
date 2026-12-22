@@ -40,7 +40,9 @@ defmodule MishkaCommerceWeb.Templates.EditGrid do
   again. `grid_title` heads the bar, `save_label` names its button.
 
   Its resource says `keep_loaded_records true`. As one of the page's `switchable_templates` it is reached
-  by "Edit in a grid" (`edit_template: :commerce_edit_grid`), and Cancel goes back to the first other one.
+  by "Edit in a grid" (`edit_template: :commerce_edit_grid`), and Cancel goes back to the first other one. A
+  page that opened the grid itself gives `close: {module, function}`, which makes from the table's state what the
+  close button runs, a `Phoenix.LiveView.JS`, or nothing for the first other one.
   """
 
   use MishkaCmsCoreWeb.TableTemplate
@@ -71,7 +73,7 @@ defmodule MishkaCommerceWeb.Templates.EditGrid do
 
     ~H"""
     <div id={@static.id}>
-      <Parts.list table={@table}>
+      <Parts.list table={@table} surface={Parts.surface?(@table, true)}>
         <.live_component
           module={Sheet}
           id={"#{@static.id}-sheet"}

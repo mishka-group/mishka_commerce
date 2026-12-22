@@ -14,15 +14,17 @@ defmodule MishkaCommerceWeb.Parts.Stock.Drawer do
 
   require Ash.Query
 
+  alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Localized
-  alias MishkaCommerce.{Areas, Money}
+  alias MishkaCommerce.Money
   alias MishkaCommerce.Stock.Helpers.Acting
   alias MishkaCommerce.Stock.{Location, Shelf, StockLevel, StockMove}
   alias MishkaCommerceWeb.{Components, Design}
   alias MishkaCommerceWeb.Parts.Stock.{Log, Words}
-  alias MishkaCommerceWeb.Shared.StoreName
+  alias MishkaCommerceWeb.Shared.{Pages, StoreName}
   alias MishkaCommerceWeb.Templates.Gate
 
+  @catalogue ["admin:dashboard:commerce:catalogue"]
   @latest 6
   @most_of 8
   @numbers [
@@ -187,13 +189,11 @@ defmodule MishkaCommerceWeb.Parts.Stock.Drawer do
   def tone(%{shelf: %{state: :low}}), do: :warn
   def tone(_variant), do: :info
 
-  @doc "The page of the product, once the catalogue has one."
-  @spec product_path(map()) :: String.t() | nil
-  def product_path(%{shelf: %{product_id: id}}) do
-    case Enum.find(Areas.menu(), &(&1.key == "commerce.product")) do
-      %{path: path} -> String.replace(path, ":id", id)
-      nil -> nil
-    end
+  @doc "The page of the variant's product, for whoever keeps the catalogue."
+  @spec product_path(map(), map()) :: String.t() | nil
+  def product_path(%{shelf: %{product_id: id}}, user) do
+    if AccessPermissions.match?(user, %{}, permissions: @catalogue),
+      do: Pages.path("/commerce/products/:id", id: id)
   end
 
   ## One variant

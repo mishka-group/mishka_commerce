@@ -140,10 +140,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
       html = render_hook(keeper, "stock_open", %{"id" => id})
       refute has_element?(keeper, "[data-testid=commerce-stock-tile-worth]")
       refute html =~ "7.77"
+      refute has_element?(keeper, "[data-testid=commerce-stock-variant-product]")
 
       both = list(admin_conn(site, @keeper ++ @catalogue))
       assert words(both, "commerce-stock-tile-worth") =~ "15.54"
       assert render_hook(both, "stock_open", %{"id" => id}) =~ "7.77"
+      link = "/admin/dashboard/commerce/products/#{shelf(world, :mug).product_id}"
+      assert has_element?(both, "[data-testid=commerce-stock-variant-product][href*='#{link}']")
     end
   end
 

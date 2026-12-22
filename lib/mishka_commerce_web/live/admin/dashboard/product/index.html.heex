@@ -1,0 +1,220 @@
+<%!--
+SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+
+SPDX-License-Identifier: Apache-2.0
+--%>
+
+<div class="mk-page flex flex-col gap-4" data-testid="commerce-product-page">
+  <Components.design_styles
+    nonce={assigns[:csp_nonce]}
+    page={@socket.view}
+    user={@current_user}
+    counts={assigns[:sidebar_counts]}
+  />
+
+  <RecordPage.not_here
+    :if={!@product}
+    title={gettext("This product is not here")}
+    text={
+      gettext(
+        "It may have been deleted, or it belongs to another store. The list has every product of the store you are on."
+      )
+    }
+    back={gettext("Back to products")}
+    navigate={path(@socket, @products)}
+    testid="commerce-product-gone"
+  />
+
+  <Components.page_head
+    :if={@product}
+    title={ProductRow.name(@product)}
+    live_held={@live_held}
+    crumbs={[
+      %{label: gettext("Commerce"), navigate: path(@socket, "/admin/dashboard/commerce")},
+      %{label: gettext("Products"), navigate: path(@socket, @products)},
+      %{label: ProductRow.name(@product)}
+    ]}
+  >
+    <:pill>
+      <Components.state_pill
+        kind={:product}
+        state={@product.status}
+        testid="commerce-product-status"
+      />
+      <Components.pill
+        :if={pill = ProductWords.stock_pill(@product)}
+        entry={Design.pill(pill.tone, pill.label)}
+        testid="commerce-product-stock"
+      />
+      <Components.store_label :if={is_nil(@current_user.site_id)} name={@store} />
+    </:pill>
+    <:sub>
+      <bdi :if={(line = subtitle(@product)) != ""}>{line}.</bdi>
+      {gettext("A product of {$store}, added {$date}.",
+        store: @store,
+        date: Localized.date(@product.inserted_at)
+      )}
+    </:sub>
+    <:actions>
+      <Components.action_button
+        icon="swap"
+        href={export(@product)}
+        data-testid="commerce-product-export"
+      >
+        {gettext("Export")}
+      </Components.action_button>
+      <Slots.actions name="commerce:product:actions" user={@current_user} record={@product} />
+      <Components.action_button
+        icon="copy"
+        phx-click="product_status"
+        phx-value-to="copy"
+        data-testid="commerce-product-duplicate"
+      >
+        {gettext("Duplicate")}
+      </Components.action_button>
+      <Components.action_button
+        :if={@product.status == :live}
+        phx-click="product_status"
+        phx-value-to="draft"
+        data-testid="commerce-product-unpublish"
+      >
+        {gettext("Set as draft")}
+      </Components.action_button>
+      <Components.action_button
+        :if={@product.status in [:draft, :hidden]}
+        phx-click="product_status"
+        phx-value-to="live"
+        data-testid="commerce-product-publish"
+      >
+        {gettext("Set live")}
+      </Components.action_button>
+      <Components.action_button
+        :if={@product.status == :archived}
+        phx-click="product_status"
+        phx-value-to="restore"
+        data-testid="commerce-product-restore"
+      >
+        {gettext("Bring back as draft")}
+      </Components.action_button>
+      <Components.action_button
+        :if={edit = Pages.path("/commerce/products/:id/edit", id: @product.id)}
+        variant={:primary}
+        icon="edit"
+        navigate={path(@socket, edit)}
+        data-testid="commerce-product-edit"
+      >
+        {gettext("Edit product")}
+      </Components.action_button>
+    </:actions>
+  </Components.page_head>
+
+  <Components.banner
+    :if={banner = @product && ProductWords.banner(@product)}
+    tone={banner.tone}
+    icon={banner.icon}
+    title={banner.title}
+    testid="commerce-product-banner"
+  >
+    {banner.text}
+    <:action>
+      <Components.action_button
+        :if={banner.kind == :off}
+        variant={:small}
+        phx-click="product_status"
+        phx-value-to="live"
+      >
+        {gettext("Set live")}
+      </Components.action_button>
+      <Components.action_button
+        :if={banner.kind == :archived}
+        variant={:small}
+        phx-click="product_status"
+        phx-value-to="restore"
+      >
+        {gettext("Bring back as draft")}
+      </Components.action_button>
+      <Components.action_button
+        :if={banner.kind == :sold_out and Pages.path("/commerce/stock")}
+        variant={:small}
+        navigate={path(@socket, Pages.path("/commerce/stock"))}
+      >
+        {gettext("Open the stock")}
+      </Components.action_button>
+    </:action>
+  </Components.banner>
+
+  <div :if={@product} class="hidden flex-col gap-4 empty:hidden max-[640px]:flex">
+    <Slots.place name="commerce:mobile:product" user={@current_user} record={@product} />
+  </div>
+
+  <div
+    :if={@product}
+    class="grid grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] items-start gap-4 max-[980px]:grid-cols-1"
+  >
+    <div class="flex min-w-0 flex-col gap-4">
+      <Components.card
+        title={gettext("Variants")}
+        sub={ProductWords.options(@product)}
+        testid="commerce-product-variants"
+        body_class="pt-3"
+      >
+        <:tools>
+          <Components.action_button
+            :if={stock = Pages.path("/commerce/stock")}
+            variant={:small}
+            icon="box"
+            navigate={path(@socket, stock)}
+          >
+            {gettext("Open in Stock")}
+          </Components.action_button>
+        </:tools>
+        <div class="max-[980px]:px-3.5">
+          <.live_component
+            module={Table}
+            id="commerce-product-variants-table"
+            resource={Variant}
+            current_user={@current_user}
+            fixed_filters={%{product_id: @product.id}}
+            url_sync={false}
+          />
+        </div>
+        <div
+          class="flex flex-wrap justify-between gap-x-5 gap-y-1 px-5 py-3.5 text-[11.5px] font-medium text-[#6f6d68]"
+          data-testid="commerce-product-sums"
+        >
+          <span>{ProductWords.sums(@product)}</span>
+          <span>{ProductWords.sold_out_way(@product)}</span>
+        </div>
+      </Components.card>
+
+      <ProductCards.parts :if={@product.is_set} product={@product} />
+
+      <Slots.place name="commerce:product:main" user={@current_user} record={@product} />
+
+      <Components.card title={gettext("What happened")} testid="commerce-product-happened">
+        <Panel.panel :let={happened} async={@happened} key={:happened}>
+          <Components.timeline
+            :if={happened != []}
+            entries={Enum.map(happened, &ProductWords.happened/1)}
+          />
+          <p :if={happened == []} class="m-0 text-xs font-medium text-[#6f6d68]">
+            {gettext("Nothing is written down yet.")}
+          </p>
+        </Panel.panel>
+        <Slots.place name="commerce:product:timeline" user={@current_user} record={@product} />
+      </Components.card>
+    </div>
+
+    <div class="flex min-w-0 flex-col gap-4">
+      <ProductCards.photos product={@product} />
+      <ProductCards.site product={@product} />
+      <ProductCards.related product={@product} />
+      <ProductCards.unit product={@product} />
+      <ProductCards.shipping product={@product} facts={@facts} />
+      <Slots.place name="commerce:product:side" user={@current_user} record={@product} />
+    </div>
+  </div>
+
+  <Ask.window question={@question} />
+  <Toast.toasts toasts={@gervaz_toasts} ui={UIAdapter} />
+</div>

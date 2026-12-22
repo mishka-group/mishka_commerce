@@ -21,7 +21,7 @@ defmodule MishkaCommerceWeb.Templates.Cards.PluginCard do
   @spec card(map()) :: Phoenix.LiveView.Rendered.t()
   def card(assigns) do
     ~H"""
-    <div class="flex h-full flex-col gap-2.5 p-4">
+    <div id={@id} class="flex h-full flex-col gap-2.5 p-4">
       <div class="flex items-start gap-3">
         <Components.tile icon={@entry[:icon] || "puzzle"} tone={@entry[:tone] || :info} size={36} />
         <div class="min-w-0 flex-1">

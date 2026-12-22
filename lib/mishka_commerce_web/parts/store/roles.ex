@@ -5,8 +5,8 @@
 defmodule MishkaCommerceWeb.Parts.Store.Roles do
   @moduledoc """
   The "Who can do what" card of the Settings page: the ready sets of permissions, how many people of the store have
-  each, and, opened, what each may do. People are given permissions on the CMS's own page of users, which the card links to for
-  who may open it.
+  each, and a drawer with what each may do. People are given permissions on the CMS's own page of users, which the card
+  and the drawer link to for who may open it.
   """
 
   use Phoenix.LiveComponent
@@ -17,7 +17,11 @@ defmodule MishkaCommerceWeb.Parts.Store.Roles do
   alias MishkaCmsCore.Settings
   alias MishkaCommerce.Permissions
   alias MishkaCommerce.Store.Helpers.Team
-  alias MishkaCommerceWeb.Components
+  alias MishkaCommerceWeb.{Components, UIAdapter}
+  alias Phoenix.LiveView.JS
+
+  @impl true
+  def mount(socket), do: {:ok, assign(socket, :open, nil)}
 
   @impl true
   def update(%{heard: _message}, socket), do: {:ok, socket}
@@ -33,6 +37,12 @@ defmodule MishkaCommerceWeb.Parts.Store.Roles do
 
     {:ok, new_socket}
   end
+
+  @impl true
+  def handle_event("role", %{"role" => name}, socket),
+    do: {:noreply, assign(socket, :open, Enum.find(roles(), &(to_string(&1.role) == name)))}
+
+  def handle_event("close", _params, socket), do: {:noreply, assign(socket, :open, nil)}
 
   defp roles do
     [
@@ -119,35 +129,32 @@ defmodule MishkaCommerceWeb.Parts.Store.Roles do
         </Components.action_button>
       </Components.card_head>
       <div class="mt-3 flex flex-col gap-2">
-        <details
+        <button
           :for={role <- roles()}
           id={"#{@id}-#{role.role}"}
-          class="group rounded-xl border border-[#ecebe6] bg-white"
+          type="button"
+          aria-haspopup="dialog"
+          phx-click="role"
+          phx-target={@myself}
+          phx-value-role={role.role}
+          class="flex w-full cursor-pointer items-center gap-[11px] rounded-xl border border-[#ecebe6] bg-white px-3 py-2.5 text-start transition-colors hover:border-[#dcdad3] hover:bg-[#faf9f6] focus-visible:outline-2 focus-visible:outline-[#5b57d6]"
           data-testid={"commerce-settings-role-#{role.role}"}
         >
-          <summary class="flex cursor-pointer list-none items-center gap-[11px] rounded-xl px-3 py-2.5 focus-visible:outline-2 focus-visible:outline-[#5b57d6] [&::-webkit-details-marker]:hidden">
-            <Components.tile icon={role.icon} size={32} />
-            <span class="min-w-0 flex-1">
-              <span class="block text-[12.5px] font-bold text-[#17161a]">{role.title}</span>
-              <span class="block text-[11px] font-medium text-[#6f6d68]">{role.sub}</span>
-            </span>
-            <span class="text-[11.5px] font-semibold text-[#6f6d68]">
-              {people(@counts[role.role])}
-            </span>
-            <Components.glyph
-              name="chevd"
-              size={14}
-              stroke="2"
-              class="text-[#8b887f] transition-transform group-open:rotate-180"
-            />
-          </summary>
-          <ul class="m-0 list-disc px-3 ps-[58px] pt-0.5 pb-3 text-xs font-medium text-[#3a382f]">
-            <li :if={role.can == []} class="py-0.5">
-              {gettext("All of Commerce, with payouts and closing the store")}
-            </li>
-            <li :for={can <- role.can} class="py-0.5">{can}</li>
-          </ul>
-        </details>
+          <Components.tile icon={role.icon} size={32} />
+          <span class="min-w-0 flex-1">
+            <span class="block text-[12.5px] font-bold text-[#17161a]">{role.title}</span>
+            <span class="block text-[11px] font-medium text-[#6f6d68]">{role.sub}</span>
+          </span>
+          <span class="text-[11.5px] font-semibold text-[#6f6d68]">
+            {people(@counts[role.role])}
+          </span>
+          <Components.glyph
+            name="chevr"
+            size={14}
+            stroke="2"
+            class="text-[#8b887f] rtl:rotate-180"
+          />
+        </button>
         <p
           :if={@counts.others > 0}
           class="m-0 text-[11.5px] font-medium text-[#6f6d68]"
@@ -156,9 +163,50 @@ defmodule MishkaCommerceWeb.Parts.Store.Roles do
           {others(@counts.others)}
         </p>
       </div>
+      <UIAdapter.drawer
+        :if={@open}
+        id={@id <> "-drawer"}
+        show
+        return_focus={"##{@id}-#{@open.role}"}
+        on_close={JS.push("close", target: @myself)}
+        title={@open.title}
+        sub={@open.sub}
+        icon={@open.icon}
+        chips={[{:mute, people(@counts[@open.role])}, {:info, gettext("Set of permissions")}]}
+      >
+        <div data-testid="commerce-settings-role-can">
+          <h3 class="m-0 mb-2 text-xs font-bold text-[#17161a]">{gettext("Can")}</h3>
+          <ul class="m-0 list-none rounded-xl border border-[#ecebe6] p-0">
+            <li
+              :for={can <- can_words(@open)}
+              class="flex items-center gap-2.5 border-b border-[#f0efea] px-3.5 py-2.5 text-[12.5px] font-medium text-[#3a382f] last:border-b-0"
+            >
+              <Components.glyph name="check" size={14} stroke="2" class="text-[#177a53]" />
+              <span class="min-w-0 flex-1">{can}</span>
+            </li>
+          </ul>
+          <p class="mt-3.5 mb-0 text-xs leading-normal font-medium text-[#6f6d68]">
+            {gettext(
+              "Who has which permission is changed in the CMS, where those of Commerce are listed beside its own."
+            )}
+          </p>
+        </div>
+        <:footer :if={@users?}>
+          <Components.action_button
+            variant={:primary}
+            navigate={path(@socket, "/admin/dashboard/account/users")}
+            data-testid="commerce-settings-role-users"
+          >
+            {gettext("Users of the CMS")}
+          </Components.action_button>
+        </:footer>
+      </UIAdapter.drawer>
     </section>
     """
   end
+
+  defp can_words(%{can: []}), do: [gettext("All of Commerce, with payouts and closing the store")]
+  defp can_words(%{can: can}), do: can
 
   defp people(0), do: gettext("nobody")
 

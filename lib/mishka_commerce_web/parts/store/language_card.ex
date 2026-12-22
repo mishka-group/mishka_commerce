@@ -5,7 +5,8 @@
 defmodule MishkaCommerceWeb.Parts.Store.LanguageCard do
   @moduledoc """
   One language of the shop (`MishkaCommerce.Store.ShopLanguage` in `MishkaCommerceWeb.Templates.Gallery`): how it is read and
-  where its addresses start, how much of the store is written in it, and its switch. The main one has none and is always
+  where its addresses start, how much of the store is written in it, how many texts are left with the way to them, and
+  its switch. The main one has none and is always
   shown: what is missing in another is read in it.
   """
 
@@ -15,6 +16,7 @@ defmodule MishkaCommerceWeb.Parts.Store.LanguageCard do
   alias MishkaCmsCore.Localized
   alias MishkaCommerceWeb.{Components, Design}
   alias MishkaCommerceWeb.Templates.Parts
+  alias Phoenix.LiveView.JS
 
   @doc "The switch of a language."
   @spec switch(map()) :: map()
@@ -35,12 +37,47 @@ defmodule MishkaCommerceWeb.Parts.Store.LanguageCard do
 
   defp share(%{done: done, all: all}), do: div(done * 100, all)
 
+  # What is left to translate, nothing while the store has no text of its own yet.
+  defp left(%{main: true}), do: nil
+
+  defp left(%{parts: parts}) do
+    case for %{all: all} = part when all > 0 <- parts, do: {part.key, all - part.done} do
+      [] -> nil
+      counted -> left_said(for {key, count} when count > 0 <- counted, do: {key, count})
+    end
+  end
+
+  defp left_said([]), do: :none
+
+  defp left_said([{"products", count}]) do
+    gettext(
+      ".input {$count :number}\n.match $count\none {{{$count} product to translate}}\n* {{{$count} products to translate}}",
+      count: count
+    )
+  end
+
+  defp left_said(counted) do
+    gettext(
+      ".input {$count :number}\n.match $count\none {{{$count} text to translate}}\n* {{{$count} texts to translate}}",
+      count: Enum.sum_by(counted, &elem(&1, 1))
+    )
+  end
+
+  # The list of missing texts turns to the language, and the keyboard goes to it there.
+  defp to_missing(language) do
+    "language"
+    |> JS.push(value: %{option: language})
+    |> JS.focus(to: "[data-testid=commerce-languages-missing-language-#{language}]")
+  end
+
   defp percent(part), do: Localized.number(share(part) / 100, format: :percent)
 
   @spec card(map()) :: Phoenix.LiveView.Rendered.t()
   def card(assigns) do
+    assigns = assign(assigns, :left, left(assigns.entry))
+
     ~H"""
-    <div class="p-3.5" data-testid={"commerce-language-#{@entry.id}"}>
+    <div id={@id} class="p-3.5" data-testid={"commerce-language-#{@entry.id}"}>
       <div class="flex items-center gap-[11px]">
         <span
           aria-hidden="true"
@@ -103,6 +140,22 @@ defmodule MishkaCommerceWeb.Parts.Store.LanguageCard do
           </span>
         </div>
       </div>
+      <p
+        :if={@left == :none}
+        class="mt-3 mb-0 flex items-center gap-1.5 text-[11.5px] font-semibold text-[#177a53]"
+      >
+        <Components.glyph name="check" size={13} stroke="2.2" />{gettext("Everything is translated")}
+      </p>
+      <Components.action_button
+        :if={is_binary(@left)}
+        id={"commerce-language-#{@entry.id}-left"}
+        variant={:small}
+        class="mt-3"
+        phx-click={to_missing(@entry.id)}
+        data-testid={"commerce-language-#{@entry.id}-left"}
+      >
+        {@left}
+      </Components.action_button>
     </div>
     """
   end

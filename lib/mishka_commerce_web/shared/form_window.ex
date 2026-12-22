@@ -65,25 +65,20 @@ defmodule MishkaCommerceWeb.Shared.FormWindow do
   end
 
   @doc """
-  Opens the window `id` from the page's own process, for a row action of a table, which reaches the page as a message:
+  Opens the window `id` from the page's own process, for what reaches the page as a message, such as a bulk action:
 
-      def handle_info({:row_action, "currency_rate", %{"id" => id}}, socket),
-        do: {:noreply, FormWindow.show(socket, @window, id)}
+      def handle_info({:buyers_picked, :tag, customers}, socket),
+        do: {:noreply, socket |> assign(:picked, customers) |> FormWindow.show(@tag)}
+
+  The browser does not know which button that was, so the keyboard is not given back to it. A row's own button is
+  `MishkaCommerceWeb.Templates.Actions.Opens`, which opens the window itself.
   """
   @spec show(Phoenix.LiveView.Socket.t(), String.t(), String.t() | nil) ::
           Phoenix.LiveView.Socket.t()
   def show(socket, id, record_id \\ nil) do
-    start(id, record_id)
+    Phoenix.LiveView.send_update(__MODULE__, id: id, start_with: record_id)
     Windows.open(socket, id)
   end
-
-  @doc """
-  The form's half of `show/3`, for a LiveComponent, which cannot open a window of the page: a new form in the window
-  `id`, for the record `record_id`.
-  """
-  @spec start(String.t(), String.t() | nil) :: :ok
-  def start(id, record_id \\ nil),
-    do: Phoenix.LiveView.send_update(__MODULE__, id: id, start_with: record_id)
 
   @doc """
   Makes the page close an open form window once its form is saved or cancelled. The page still gets the

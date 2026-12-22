@@ -4,7 +4,7 @@
 
 defmodule MishkaCommerceWeb.Parts.Store.Changes do
   @moduledoc """
-  The "Last changes" card of the Settings page: who changed what in this store, newest first
+  The "Last changes" card of the Settings page: who changed what, and in which area, in this store, newest first
   (`MishkaCommerce.Store.Helpers.Changes`), and the way to the CMS's Activity for who may open it.
   """
 
@@ -64,7 +64,7 @@ defmodule MishkaCommerceWeb.Parts.Store.Changes do
               {change.text}
             </span>
             <span class="block text-[11px] font-medium text-[#6f6d68]">
-              {change.by || gettext("The system")} · {Localized.ago(change.at)}
+              {change.by || gettext("The system")} · {change.area} · {Localized.ago(change.at)}
             </span>
           </span>
         </li>

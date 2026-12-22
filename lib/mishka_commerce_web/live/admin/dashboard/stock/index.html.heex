@@ -218,7 +218,7 @@ SPDX-License-Identifier: Apache-2.0
     <:footer>
       <div :if={@variant} class="flex flex-wrap justify-end gap-2">
         <Components.action_button
-          :if={link = Drawer.product_path(@variant)}
+          :if={link = Drawer.product_path(@variant, @current_user)}
           navigate={path(@socket, link)}
           data-testid="commerce-stock-variant-product"
         >
