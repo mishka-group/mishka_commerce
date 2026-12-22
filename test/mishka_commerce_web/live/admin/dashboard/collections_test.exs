@@ -1,0 +1,345 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CollectionsTest do
+  # Not async: `localhost` is served from the node's site cache (`MishkaCommerce.ConnCase`).
+  use MishkaCommerce.ConnCase, async: false
+
+  import MishkaCommerce.Test.Catalogue, except: [live: 2, live: 3, words: 2]
+  import MishkaCommerce.Test.World, except: [store: 1, store: 2]
+
+  alias MishkaCmsCore.ErrorsExceptions.NotFoundError
+  alias MishkaCommerce.Test
+  alias MishkaCommerce.Test.World
+
+  @moduletag :store
+  @path "/admin/dashboard/commerce/collections"
+  @keeper ["admin:dashboard:commerce:catalogue"]
+
+  setup %{store: store, site: site} do
+    %{
+      world: %{World.world() | here: :shop, stores: %{shop: store}},
+      keeper: admin_conn(site, @keeper)
+    }
+  end
+
+  defp selling(world, name, opts \\ []),
+    do: MishkaCommerce.Test.Catalogue.live(world, name, opts)
+
+  defp open(conn, path \\ @path) do
+    {:ok, view, _html} = live(conn, path)
+    at_rest(view)
+    view
+  end
+
+  defp press(view, testid) do
+    view |> element("[data-testid=#{testid}]") |> render_click()
+    at_rest(view)
+  end
+
+  defp undo(view) do
+    view |> element("[data-role=gervaz-toast] button", "Undo") |> render_click()
+    at_rest(view)
+  end
+
+  defp named(world, name), do: thing(world, name).name
+
+  defp all(world),
+    do: [tenant: site_id(world), authorize?: false] |> MishkaCommerce.list_collections!()
+
+  test "the gallery shows each collection with what it holds, and the tiles count them", %{
+    keeper: keeper,
+    world: world
+  } do
+    world =
+      world
+      |> selling(:mug, price: 2000)
+      |> selling(:bowl, price: 9000)
+      |> selling(:vase, price: 9000)
+      |> collection(:table, products: [:mug, :bowl], in_menu: true)
+      |> collection(:cheap, rules: [{"price", "under", 3000}], hidden: true)
+
+    collection(%{world | stores: %{shop: Test.store()}}, :elsewhere)
+
+    view = open(keeper)
+    page = render(view)
+    assert page =~ named(world, :table) and page =~ named(world, :cheap)
+    refute page =~ "Elsewhere"
+    assert page =~ "Picked by hand" and page =~ "2 products"
+    assert page =~ "Price is under" and page =~ "1 product<"
+    assert words(view, "commerce-collections-tile-all") =~ "1 hidden from the site"
+    assert words(view, "commerce-collections-tile-loose") =~ "1"
+    assert words(view, "commerce-collections-loose") =~ "1 product in no collection"
+    assert words(view, "commerce-collections-in-menu") =~ named(world, :table)
+    refute words(view, "commerce-collections-in-menu") =~ named(world, :cheap)
+  end
+
+  test "an empty store reads what a collection is", %{keeper: keeper} do
+    assert keeper |> open() |> render() =~ "No collection yet"
+  end
+
+  test "a new one is made by hand, or by a rule that says how many fit", %{
+    keeper: keeper,
+    world: world
+  } do
+    world = world |> selling(:mug, price: 2000) |> selling(:bowl, price: 9000)
+    view = open(keeper)
+
+    press(view, "commerce-collections-new")
+    form = element(view, "#commerce-collection-new form")
+    render_submit(form, %{"form" => %{"name" => "Table"}})
+    assert at_rest(view) =~ "is created."
+
+    press(view, "commerce-collections-new")
+    form = element(view, "#commerce-collection-new form")
+    render_change(form, %{"form" => %{"name" => "Cheap", "kind" => "rule"}})
+
+    rules = %{"0" => %{"field" => "price", "op" => "under", "value" => "30.00"}}
+    render_change(form, %{"form" => %{"name" => "Cheap", "kind" => "rule", "rules" => rules}})
+    assert at_rest(view) =~ ~r"1.* of the .*2.* live products fits right now"
+    render_submit(form, %{"form" => %{"name" => "Cheap", "kind" => "rule", "rules" => rules}})
+    assert at_rest(view) =~ "It filled itself."
+
+    assert [%{kind: :hand}, %{kind: :rule, rules: [%{"value" => 3000}]}] =
+             world |> all() |> Enum.sort_by(& &1.kind)
+  end
+
+  test "the arrows change the order of the menu", %{keeper: keeper, world: world} do
+    world = world |> collection(:first, in_menu: true) |> collection(:second, in_menu: true)
+    view = open(keeper)
+    %{id: id} = thing(world, :second)
+
+    view
+    |> element(
+      "#commerce-collections-menu [id$=step-#{id}] [data-testid=commerce-collection-menu-up]"
+    )
+    |> render_click()
+
+    assert at_rest(view) =~ "The menu shows the new order."
+
+    assert [_second, _first] =
+             menu = MishkaCommerce.public_menu_collections!(tenant: site_id(world))
+
+    assert hd(menu).id == id
+  end
+
+  test "a tab keeps one kind, and a search one name", %{keeper: keeper, world: world} do
+    world =
+      world |> collection(:table) |> collection(:cheap, rules: [{"price", "under", 3000}])
+
+    page = keeper |> open("#{@path}?collections_filter_state=rule") |> render()
+    assert page =~ named(world, :cheap)
+    refute page =~ named(world, :table)
+  end
+
+  test "somebody without the catalogue's right cannot open it, nor its files", %{
+    site: site,
+    keeper: keeper,
+    world: world
+  } do
+    world = world |> selling(:mug) |> collection(:table, products: [:mug])
+    seller = admin_conn(site, ["admin:dashboard:commerce:discount"])
+    %{id: id} = thing(world, :table)
+
+    assert {:error, {_kind, %{to: to}}} = live(seller, @path)
+    refute to =~ "collections"
+    assert_raise NotFoundError, fn -> get(seller, "#{@path}/#{id}/products") end
+
+    file = keeper |> get("#{@path}/#{id}/products") |> response(200)
+    assert file =~ "Mug"
+
+    %{id: theirs} =
+      %{world | stores: %{shop: Test.store()}} |> collection(:elsewhere) |> thing(:elsewhere)
+
+    assert_raise NotFoundError, fn -> get(keeper, "#{@path}/#{theirs}/products") end
+  end
+
+  test "the export has every collection of the store, and only for who asked", %{
+    keeper: keeper,
+    world: world
+  } do
+    world = collection(world, :table)
+    view = open(keeper)
+    [_all, path] = Regex.run(~r{href="([^"]*/collections/export/[^"]+)"}, render(view))
+    assert keeper |> get(path) |> response(200) =~ named(world, :table)
+
+    assert_raise NotFoundError, fn -> get(keeper, "#{@path}/export/#{Ash.UUID.generate()}") end
+  end
+
+  describe "one collection" do
+    setup %{world: world} do
+      world =
+        world
+        |> selling(:mug, price: 2000)
+        |> selling(:bowl, price: 5000)
+        |> selling(:vase, price: 9000)
+
+      %{world: world}
+    end
+
+    defp page(conn, world, name), do: open(conn, "#{@path}/#{thing(world, name).id}")
+
+    defp row(view, world, name, testid) do
+      id = thing(world, name).id
+      element(view, "#commerce-collection-table-hand [id$=step-#{id}] [data-testid=#{testid}]")
+    end
+
+    test "one kept by hand is put in order, taken from and added to, each with its words", %{
+      keeper: keeper,
+      world: world
+    } do
+      world = collection(world, :table, products: [:mug, :bowl])
+      view = page(keeper, world, :table)
+
+      view |> row(world, :bowl, "commerce-collection-products-up") |> render_click()
+      assert at_rest(view) =~ "The site shows the new order."
+      assert contents(world, :table) == [:bowl, :mug]
+
+      %{id: bowl} = thing(world, :bowl)
+
+      view
+      |> element("#commerce-collection-table-hand [id$=step-#{bowl}] button[title='Take out']")
+      |> render_click()
+
+      assert at_rest(view) =~ "is out of"
+      assert contents(world, :table) == [:mug]
+      undo(view)
+      assert contents(world, :table) == [:bowl, :mug]
+
+      press(view, "commerce-collection-add-open")
+
+      view
+      |> element("#commerce-collection-add form")
+      |> render_submit(%{"form" => %{"product_ids" => [thing(world, :vase).id]}})
+
+      assert at_rest(view) =~ "1 product is added to"
+      assert contents(world, :table) == [:bowl, :mug, :vase]
+      undo(view)
+      assert contents(world, :table) == [:bowl, :mug]
+    end
+
+    test "sorted by the shop it has no arrows, and by hand the order is there again", %{
+      keeper: keeper,
+      world: world
+    } do
+      world = collection(world, :table, products: [:vase, :mug])
+      view = page(keeper, world, :table)
+      press(view, "commerce-collection-sort-price_up")
+      assert contents(world, :table) == [:mug, :vase]
+      refute has_element?(view, "[data-testid=commerce-collection-products-up]")
+      press(view, "commerce-collection-sort-by_hand")
+      assert contents(world, :table) == [:vase, :mug]
+      assert has_element?(view, "[data-testid=commerce-collection-products-up]")
+    end
+
+    test "the rules say what each fits, one is removed and added, and who is just outside", %{
+      keeper: keeper,
+      world: world
+    } do
+      world =
+        collection(world, :cheap, rules: [{"price", "under", 6000}, {"price", "over", 3000}])
+
+      view = page(keeper, world, :cheap)
+      assert words(view, "commerce-collection-rules") =~ "It fits 1 of the 3 live products"
+      assert words(view, "commerce-collection-outside") =~ "misses: Price is over"
+      refute has_element?(view, "[data-testid=commerce-collection-products-up]")
+
+      view
+      |> element("[data-testid=commerce-collection-rule-drop][phx-value-index='1']")
+      |> render_click()
+
+      assert at_rest(view) =~ "The rule is removed."
+      assert length(contents(world, :cheap)) == 2
+
+      view
+      |> element("[data-testid=commerce-collection-rule-drop][phx-value-index='0']")
+      |> render_click()
+
+      assert at_rest(view) =~ "An automatic collection needs one rule."
+
+      press(view, "commerce-collection-rule-add")
+      rules = %{"0" => %{"field" => "price", "op" => "under", "value" => "30.00"}}
+
+      view
+      |> element("#commerce-collection-rule form")
+      |> render_submit(%{"form" => %{"rules" => rules}})
+
+      assert at_rest(view) =~ "The rule is added."
+      assert contents(world, :cheap) == [:mug]
+      press(view, "commerce-collection-match-any")
+      assert length(contents(world, :cheap)) == 2
+    end
+
+    test "its switches and its names are changed, each with an Undo", %{
+      keeper: keeper,
+      world: world
+    } do
+      world = collection(world, :table, in_menu: true)
+      view = page(keeper, world, :table)
+      %{slug: slug, name: name} = thing(world, :table)
+      now = fn -> hd(all(world)) end
+
+      press(view, "commerce-collection-in_menu")
+      refute now.().in_menu
+      undo(view)
+      assert now.().in_menu
+      assert press(view, "commerce-collection-hidden") =~ "is hidden from the site."
+      assert now.().hidden
+
+      press(view, "commerce-collection-words-open")
+
+      view
+      |> element("#commerce-collection-words form")
+      |> render_submit(%{"form" => %{"name" => "The table", "note" => "For every day."}})
+
+      assert at_rest(view) =~ "Its address stays the same."
+      assert %{name: "The table", note: "For every day.", slug: ^slug} = now.()
+      undo(view)
+      assert %{name: ^name, note: nil} = now.()
+    end
+
+    test "it is deleted after a question, and brought back", %{keeper: keeper, world: world} do
+      world = collection(world, :table, products: [:mug])
+      view = page(keeper, world, :table)
+      press(view, "commerce-collection-remove")
+      view |> element("[data-role=gervaz-question] form") |> render_submit()
+      assert at_rest(view) =~ "Its products are still here."
+      assert has_element?(view, "[data-testid=commerce-collection-not-here]")
+      assert all(world) == []
+      undo(view)
+      assert has_element?(view, "[data-testid=commerce-collection-page]")
+      assert contents(world, :table) == [:mug]
+    end
+
+    test "a product that changes moves in and out while the page is open", %{
+      keeper: keeper,
+      world: world
+    } do
+      world = collection(world, :cheap, rules: [{"price", "under", 3000}])
+      view = page(keeper, world, :cheap)
+      assert words(view, "commerce-collection-foot") =~ "1 product,"
+
+      MishkaCommerce.archive_product!(thing(world, :mug),
+        tenant: site_id(world),
+        authorize?: false
+      )
+
+      assert at_rest(view) =~ "No product fits the rules"
+    end
+
+    test "one of another store, and one that never was, are not here", %{
+      keeper: keeper,
+      world: world
+    } do
+      theirs = %{world | stores: %{shop: Test.store()}} |> collection(:elsewhere)
+
+      for id <- [thing(theirs, :elsewhere).id, Ash.UUID.generate(), "nonsense"] do
+        assert has_element?(
+                 open(keeper, "#{@path}/#{id}"),
+                 "[data-testid=commerce-collection-not-here]"
+               )
+      end
+    end
+  end
+end

@@ -16,6 +16,12 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
   A line may also say how well it does, `rate: %{text: "94.2%", tone: :ok, label: "94.2% go through"}`, and be drawn
   quiet with `off?: true`.
 
+  `icons?: true` draws the buttons of a line as their icons, with the words for who listens, and on a phone puts them
+  under the words.
+
+  A line of a thing with a picture has `photo:` (an address, or nil for none yet), `price:`, `stock:` and a `pill:`
+  (`MishkaCommerceWeb.Design.pill/2`).
+
   Only `name` is needed. `look: :flow` draws the cards beside each other with an arrow between; without it,
   one line each.
 
@@ -40,6 +46,7 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
     features [:paginate]
   end
 
+  alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerceWeb.{Components, Design}
   alias MishkaCommerceWeb.Templates.{Gate, Parts}
   alias Phoenix.LiveView.JS
@@ -156,7 +163,10 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
 
   defp line_card(assigns) do
     ~H"""
-    <div class="relative flex items-center gap-3 rounded-[10px] bg-[#faf9f6] py-1.5 ps-3 pe-2">
+    <div class={[
+      "relative flex items-center gap-3 rounded-[10px] bg-[#faf9f6] py-1.5 ps-3 pe-2",
+      @step.entry[:icons?] && "max-[640px]:flex-wrap max-[640px]:justify-end"
+    ]}>
       <Parts.open_link table={@table} record={@step.record} />
       <span class={["w-5 flex-none text-[11px] font-semibold text-[#6f6d68]", Components.mono_font()]}>
         {@step.place + 1}
@@ -167,7 +177,13 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
         tone={@step.entry[:tone] || :info}
         size={28}
       />
-      <span class="min-w-0 flex-1">
+      <Components.swatch
+        :if={is_map_key(@step.entry, :photo)}
+        photo={@step.entry.photo}
+        size={36}
+        class={@step.entry[:off?] && "opacity-50 grayscale"}
+      />
+      <span class={["min-w-0 flex-1", @step.entry[:icons?] && "max-[640px]:min-w-[65%]"]}>
         <span class={[
           "block truncate text-[12.5px] font-bold max-[640px]:whitespace-normal",
           (@step.entry[:off?] && "text-[#6f6d68]") || "text-[#17161a]"
@@ -177,7 +193,33 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
         <span :if={@step.entry[:note]} class="block truncate text-[11px] font-medium text-[#6f6d68]">
           {@step.entry.note}
         </span>
+        <span
+          :if={@step.entry[:stock]}
+          class="hidden truncate text-[11px] font-semibold text-[#5c5a54] max-[760px]:block"
+        >
+          {Bidi.dotted([@step.entry[:price], @step.entry.stock])}
+        </span>
       </span>
+      <span
+        :if={@step.entry[:price]}
+        class={[
+          "w-[110px] flex-none text-end text-[12.5px] font-semibold text-[#17161a] max-[760px]:hidden",
+          Components.space_font()
+        ]}
+      >
+        {@step.entry.price}
+      </span>
+      <span
+        :if={@step.entry[:stock]}
+        class="w-[100px] flex-none text-[11.5px] font-semibold text-[#5c5a54] max-[760px]:hidden"
+      >
+        {@step.entry.stock}
+      </span>
+      <Components.pill
+        :if={@step.entry[:pill]}
+        entry={@step.entry.pill}
+        class="flex-none max-[640px]:hidden"
+      />
       <span
         :if={@step.entry[:share]}
         class="flex w-[110px] flex-none items-center gap-2 max-[640px]:hidden"
@@ -205,7 +247,12 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
         <span class="sr-only">{@step.entry.rate.label}</span>
       </span>
       <.moves step={@step} table={@table} />
-      <Parts.row_buttons :if={@table.actions?} table={@table} record={@step.record} class="" />
+      <Parts.row_buttons
+        :if={@table.actions?}
+        table={@table}
+        record={@step.record}
+        class={(@step.entry[:icons?] && "[&_.lbl]:sr-only") || ""}
+      />
     </div>
     """
   end

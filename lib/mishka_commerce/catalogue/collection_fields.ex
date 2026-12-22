@@ -1,0 +1,159 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerce.Catalogue.CollectionFields do
+  @moduledoc """
+  What the rule of a collection can look at, and the Ash expression over a product each comes to: the built-in ones and the
+  plugins' (`MishkaCommerce.Plugin.CollectionRule`). No caller asks a plugin itself.
+
+  A rule is `%{"field" => "price", "op" => "under", "value" => 4000}` (`MishkaCommerce.Conditions`).
+
+  | Field | Fits a product |
+  |---|---|
+  | `price` | whose lowest price of a variant on sale is `under` or `over` the amount |
+  | `option` | one of whose variants on sale has the value, whatever the case of its letters |
+  | `text` | with the word in its name or tagline, in any language |
+  | `type` | of that type |
+  | `stock` | that is not sold out |
+
+  The price asks for the variants, and not for the least price of each product, so the database can do it for a hundred
+  thousand products at once.
+  """
+
+  @behaviour MishkaCommerce.Conditions
+
+  use Gettext, backend: MishkaCmsCore.Gettext
+
+  import Ash.Expr
+
+  alias MishkaCommerce.Catalogue.Helpers.Stores
+  alias MishkaCommerce.Catalogue.Product
+  alias MishkaCommerce.{Conditions, Plugins}
+  alias MishkaCommerce.Plugin.CollectionRule
+
+  @built_in ["price", "option", "text", "type", "stock"]
+
+  @impl true
+  def all(site_id) do
+    [
+      %{
+        key: "price",
+        label: gettext("Price"),
+        kind: :money,
+        min: 1,
+        currency: currency(site_id),
+        ops: [{gettext("is under"), "under"}, {gettext("is over"), "over"}],
+        icon: "coin",
+        note: gettext("Under or over an amount. The lowest price of the variants counts.")
+      },
+      %{
+        key: "option",
+        label: gettext("Option of a variant"),
+        kind: :text,
+        ops: [{gettext("is"), "is"}],
+        icon: "layers",
+        note: gettext("In when one of its variants has the value, such as a colour or a size.")
+      },
+      %{
+        key: "text",
+        label: gettext("Name or tagline"),
+        kind: :text,
+        ops: [{gettext("contains"), "has"}],
+        icon: "edit",
+        note: gettext("Contains a word, in any language of the store.")
+      },
+      %{
+        key: "type",
+        label: gettext("Type"),
+        kind: :text,
+        ops: [{gettext("is"), "is"}],
+        icon: "tag",
+        note: gettext("The type given to the product in its editor.")
+      },
+      %{
+        key: "stock",
+        label: gettext("Stock"),
+        kind: :none,
+        ops: [{gettext("is not sold out"), "left"}],
+        icon: "box",
+        note: gettext("Only products that are not sold out.")
+      }
+      | plugins(site_id)
+    ]
+  end
+
+  defp currency(nil), do: "USD"
+  defp currency(site_id), do: Stores.currencies([site_id])[site_id]
+
+  defp plugins(site_id) do
+    notes = Map.new(infos(site_id), &{&1.key, &1.summary})
+
+    for field <- Conditions.plugins(CollectionRule, site_id),
+        do: Map.put_new(field, :note, notes[field.key])
+  end
+
+  defp infos(nil), do: []
+  defp infos(site_id), do: Plugins.infos(CollectionRule, site_id)
+
+  @impl true
+  def holds(%{"field" => "price", "op" => "under", "value" => minor}, _site_id)
+      when is_integer(minor),
+      do: expr(exists(variants, active and price_minor < ^minor))
+
+  def holds(%{"field" => "price", "op" => "over", "value" => minor}, _site_id)
+      when is_integer(minor) do
+    expr(
+      exists(variants, active and price_minor > ^minor) and
+        not exists(variants, active and price_minor <= ^minor)
+    )
+  end
+
+  def holds(%{"field" => "option", "value" => value}, _site_id) when is_binary(value) do
+    expr(
+      exists(
+        variants,
+        active and
+          fragment(
+            "EXISTS (SELECT 1 FROM jsonb_each_text(?) AS o(k, v) WHERE lower(o.v) = lower(?))",
+            option_values,
+            ^value
+          )
+      )
+    )
+  end
+
+  def holds(%{"field" => "text", "value" => word}, _site_id) when is_binary(word) do
+    expr(
+      exists(
+        texts,
+        contains(string_downcase(name), string_downcase(^word)) or
+          contains(string_downcase(tagline), string_downcase(^word))
+      )
+    )
+  end
+
+  def holds(%{"field" => "type", "value" => type}, _site_id) when is_binary(type),
+    do: expr(string_downcase(type) == string_downcase(^type))
+
+  def holds(%{"field" => "stock"}, _site_id), do: expr(not sold_out)
+
+  def holds(%{"field" => key} = rule, site_id) when key not in @built_in,
+    do: Conditions.of_plugin(CollectionRule, Product, rule, site_id)
+
+  def holds(_unknown, _site_id), do: expr(false)
+
+  @doc """
+  Whose field `rule` looks at, for the pages to say when nothing fits because a plugin is off: `{:on, label}`, `{:off, label}` while the store has it off, `{:off, nil}` when it is
+  not installed any more, or nil for a field of our own.
+  """
+  @spec plugin(map(), String.t()) :: {:on | :off, String.t() | nil} | nil
+  def plugin(%{"field" => key}, _site_id) when key in @built_in, do: nil
+
+  def plugin(%{"field" => key}, site_id) do
+    case Enum.find(Plugins.installed(CollectionRule), &(&1.__contract_values__().key == key)) do
+      nil -> {:off, nil}
+      plugin -> {if(Plugins.on?(plugin, site_id), do: :on, else: :off), plugin.info().label}
+    end
+  end
+end

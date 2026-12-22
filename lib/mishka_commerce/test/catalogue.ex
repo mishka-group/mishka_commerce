@@ -23,7 +23,7 @@ defmodule MishkaCommerce.Test.Catalogue do
 
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCmsCore.Test.Factory
-  alias MishkaCommerce.Catalogue.Product
+  alias MishkaCommerce.Catalogue.{Collection, Collections, Product}
   alias MishkaCommerce.Test.World
 
   @parts [:texts, :options, :variants, :photos, :related]
@@ -97,6 +97,42 @@ defmodule MishkaCommerce.Test.Catalogue do
     opts = [tenant: site_id(world), authorize?: false]
     thing(world, name, MishkaCommerce.publish_product!(thing(world, name), %{}, opts))
   end
+
+  @doc """
+  A collection kept under `name`: with `products: [:mug, :bowl]` one by hand in that order, with
+  `rules: [{"price", "under", 3000}]` one that fills itself. The other `facts` are its own fields.
+  """
+  @spec collection(World.t(), atom(), keyword()) :: World.t()
+  def collection(world, name, facts \\ []) do
+    {products, facts} = Keyword.pop(facts, :products, [])
+    {rules, facts} = Keyword.pop(facts, :rules, [])
+
+    given =
+      %{
+        name: words(world, name).name,
+        kind: if(rules == [], do: :hand, else: :rule),
+        product_ids: Enum.map(products, &thing(world, &1).id),
+        rules: rules(rules)
+      }
+      |> Map.merge(Map.new(facts))
+
+    thing(world, name, create!(world, Collection, given))
+  end
+
+  @doc ~S|Conditions as a form sends them: `rules([{"price", "under", 3000}])`.|
+  @spec rules([{String.t(), String.t(), term()}]) :: [map()]
+  def rules(rules),
+    do: for({field, op, value} <- rules, do: %{"field" => field, "op" => op, "value" => value})
+
+  @doc "The products in a collection now, in its order, by the names the test keeps them under."
+  @spec contents(World.t(), atom()) :: [atom()]
+  def contents(world, name) do
+    names = for {name, %Product{id: id}} <- world.things, into: %{}, do: {id, name}
+    collection = Ash.get!(Collection, thing(world, name).id, as_system(world))
+    collection |> Collections.query() |> Ash.read!() |> Enum.map(&names[&1.id])
+  end
+
+  defp as_system(world), do: [tenant: site_id(world), authorize?: false]
 
   @doc "The words of a product in the store's main language, its name made for this test alone."
   @spec words(World.t(), atom() | String.t()) :: map()
