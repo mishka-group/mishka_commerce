@@ -7,6 +7,10 @@ defmodule MishkaCommerceWeb.Parts.Pay.Asked do
   What a person presses on more than one of the pages of money: a switch of the settings, a way to pay offered or not, a
   provider connected again, a payment accepted or given back. Each runs as the person who pressed, says in a toast what
   happened, and ends in the page's own `refresh`.
+
+  A switch, an offer and a move have an Undo in their toast. Its press reaches the page as
+  `{:toast_undo, {:pay, change}}`, which hands `change` to `take_back/3`: it takes back that change alone, and leaves what
+  somebody changed again since.
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
@@ -48,7 +52,7 @@ defmodule MishkaCommerceWeb.Parts.Pay.Asked do
             do: gettext("{$what}: on now.", said),
             else: gettext("{$what}: off now.", said)
 
-        socket |> refresh.() |> Toast.push(:ok, sentence)
+        socket |> refresh.() |> Toast.push(:ok, sentence, undo: {:pay, {:setting, key, on?}})
 
       {:error, error} ->
         Toast.push(socket, :error, Refusal.sentence(error))
@@ -62,10 +66,75 @@ defmodule MishkaCommerceWeb.Parts.Pay.Asked do
 
     with {:ok, way} <- MishkaCommerce.pay_way(id, scope),
          {:ok, way} <- offered(way, on?, scope) do
-      socket |> refresh.() |> Toast.push(:ok, offered_said(name(way), on?))
+      socket
+      |> refresh.()
+      |> Toast.push(:ok, offered_said(name(way), on?), undo: {:pay, {:offer, id, on?}})
     else
       {:error, error} -> socket |> refresh.() |> Toast.push(:error, Refusal.sentence(error))
     end
+  end
+
+  @doc "Puts the way `id` at the place `to` of the page's `ways`, counted from 0."
+  @spec move(Socket.t(), String.t(), non_neg_integer(), refresh()) :: Socket.t()
+  def move(%{assigns: %{ways: ways}} = socket, id, to, refresh) do
+    from = place(ways, id)
+
+    case moved(socket, id, to) do
+      {:ok, way} ->
+        undo = [undo: {:pay, {:place, id, from, to}}]
+        socket |> refresh.() |> Toast.push(:ok, moved_said(name(way), from, to), undo)
+
+      {:error, error} ->
+        socket |> refresh.() |> Toast.push(:error, Refusal.sentence(error))
+    end
+  end
+
+  defp moved(socket, id, to) do
+    scope = Reader.opts(socket.assigns.current_user)
+
+    with {:ok, way} <- MishkaCommerce.pay_way(id, scope),
+         do: MishkaCommerce.move_pay_way(way, to, scope)
+  end
+
+  defp place(ways, id), do: Enum.find_index(ways, &(&1.id == id))
+
+  defp moved_said(name, from, to) when is_integer(from) and to > from,
+    do: gettext("{$way} moved down.", way: name)
+
+  defp moved_said(name, _from, _to), do: gettext("{$way} moved up.", way: name)
+
+  @doc "Takes one change back, unless somebody changed the same thing since."
+  @spec take_back(Socket.t(), tuple(), refresh()) :: Socket.t()
+  def take_back(socket, change, refresh) do
+    current = refresh.(socket)
+
+    case back(change, current) do
+      {:ok, _as_it_was} ->
+        current |> refresh.() |> Toast.push(:info, gettext("It is as it was before."))
+
+      :changed ->
+        Toast.push(current, :warn, gettext("Somebody changed this since, so it stays."))
+
+      {:error, error} ->
+        Toast.push(current, :error, Refusal.sentence(error))
+    end
+  end
+
+  defp back({:setting, key, on?}, %{assigns: %{site_id: site_id, current_user: actor}}) do
+    if Settings.get(key, site_id) == on?,
+      do: Settings.put(actor, key, not on?, site_id),
+      else: :changed
+  end
+
+  defp back({:offer, id, on?}, socket) do
+    scope = Reader.opts(socket.assigns.current_user)
+
+    with {:ok, way} <- MishkaCommerce.pay_way(id, scope),
+         do: if(way.offered == on?, do: offered(way, not on?, scope), else: :changed)
+  end
+
+  defp back({:place, id, from, to}, %{assigns: %{ways: ways}} = socket) do
+    if place(ways, id) == to, do: moved(socket, id, from), else: :changed
   end
 
   defp offered(way, true, scope), do: MishkaCommerce.offer_pay_way(way, scope)
