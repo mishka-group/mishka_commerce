@@ -16,6 +16,9 @@ defmodule MishkaCommerce.Catalogue.ProductList do
   | `:mark` | `waiting`: buyers asked to be told when it is back; `sets`: made of other products |
   | `:order` | `name`, `stock`, `price` |
 
+  Prices are kept in the smallest unit of the store's currency, so over every store (no `site_id`) they are put in
+  order currency by currency.
+
   A query of variants is asked the same of the product of each. With no `:state` the archived are left out (`shown/2`).
   """
 
@@ -60,10 +63,10 @@ defmodule MishkaCommerce.Catalogue.ProductList do
 
   defp of_product(query, asked), do: Query.filter(query, ^asked)
 
-  defp order(%{resource: Variant} = query, "price", _site_id),
-    do: Query.sort(query, price_minor: :asc_nils_last)
+  defp order(query, "price", nil),
+    do: query |> Query.sort(charged_in: :asc_nils_last) |> cheapest()
 
-  defp order(query, "price", _site_id), do: Query.sort(query, price_from: :asc_nils_last)
+  defp order(query, "price", _site_id), do: cheapest(query)
   defp order(query, "stock", _site_id), do: Query.sort(query, units_left: :asc_nils_last)
 
   defp order(query, "name", site_id) do
@@ -72,6 +75,11 @@ defmodule MishkaCommerce.Catalogue.ProductList do
   end
 
   defp order(query, _unknown, _site_id), do: query
+
+  defp cheapest(%{resource: Variant} = query),
+    do: Query.sort(query, price_minor: :asc_nils_last)
+
+  defp cheapest(query), do: Query.sort(query, price_from: :asc_nils_last)
 
   @doc "The query without the archived products, unless the values of the filters ask for them, or for one product."
   @spec shown(Query.t() | module(), map()) :: Query.t()

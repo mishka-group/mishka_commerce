@@ -17,6 +17,7 @@ defmodule MishkaCommerce.Buyers.Fragments.CustomerList do
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerce.Helpers.StoreField
+  alias MishkaCommerceWeb.FormTemplates.TypedPick
   alias MishkaCommerceWeb.Parts.Buyers.List
   alias MishkaCommerceWeb.Templates.Columns
 
@@ -165,8 +166,18 @@ defmodule MishkaCommerce.Buyers.Fragments.CustomerList do
           end
         end
 
+        filter :credit, :select do
+          options &List.credit_options/0
+          apply &List.by_credit/3
+
+          ui do
+            label fn -> dgettext("mishka_gervaz", "Store credit") end
+            prompt dgettext_noop("mishka_gervaz", "With or without")
+          end
+        end
+
         filter :order, :select do
-          options &List.order_options/0
+          options &List.order_options/1
           apply &List.ordered/3
 
           ui do
@@ -226,6 +237,8 @@ defmodule MishkaCommerce.Buyers.Fragments.CustomerList do
                          min_width: 820,
                          testid: "commerce-customers",
                          more: &List.more/0,
+                         filter_labels: true,
+                         found: &List.found/1,
                          empty_text: &List.empty_text/0
       end
     end
@@ -305,10 +318,10 @@ defmodule MishkaCommerce.Buyers.Fragments.CustomerList do
 
         field :language, :select do
           show_on :update
-          include_nil fn -> dgettext("mishka_gervaz", "The store's own") end
           options &List.languages/1
 
           ui do
+            placeholder fn -> dgettext("mishka_gervaz", "The store's own") end
             label fn -> dgettext("mishka_gervaz", "Language they are written to in") end
           end
         end
@@ -383,6 +396,12 @@ defmodule MishkaCommerce.Buyers.Fragments.CustomerList do
             end
           end
         end
+      end
+
+      events do
+        relation TypedPick.Relation
+        validation TypedPick.Validation
+        submit TypedPick.Submit
       end
 
       hooks do

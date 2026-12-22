@@ -103,4 +103,7 @@ grep -rn "# TODO" lib
 - "On this site" shows the account alone. How they sign in, when they last did, their comments and their files
   are the CMS's and other plugins' to tell (#49).
 - The samples have no answer about emails, since the design's data has none: "Take emails" starts at nothing.
+- The privacy lane (6.3) also clears `facts["tag"]` of a customer's history when it erases them (ADR 0012).
+- The Live button belongs in the top bar, as on every board: the core's bar has no place for a page's button yet.
+- "Also bought as", "Pays in" of the currency a buyer reads prices in, and an order's line in the history: orders (4.1).
 - The customers' lines in the CMS's Activity log show when the log is opened, and do not come live.

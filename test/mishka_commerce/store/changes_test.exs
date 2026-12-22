@@ -6,6 +6,7 @@ defmodule MishkaCommerce.Store.ChangesTest do
   # Not async: a setting is read back by a process of the node.
   use MishkaCommerce.Test.Case, async: false
 
+  alias MishkaCmsCore.Accounts.AdminSite
   alias MishkaCommerce.Settings
   alias MishkaCommerce.Store.Helpers.{Changes, Team}
   alias MishkaCommerce.Test
@@ -33,6 +34,17 @@ defmodule MishkaCommerce.Store.ChangesTest do
     assert unmarked(round) =~ "off"
     assert unmarked(euro) =~ "EUR"
     assert by in [person(world).name, to_string(person(world).email)]
+  end
+
+  test "a master's change is told to the store's owner without the master's email" do
+    world = world() |> store(:kiln) |> person(:owner)
+    master = Test.actor(store(world), :master)
+    as_master = [tenant: site_id(world), actor: AdminSite.acting(master, site_id(world))]
+    MishkaCommerce.show_currency!(%{code: "EUR", rate: "0.92"}, as_master)
+
+    assert [%{by: :platform} | _older] = last(world, person(world))
+    assert [%{by: email} | _older] = last(world, master)
+    assert email == to_string(master.email)
   end
 
   test "a currency is named in each of its lines, after it is gone too" do

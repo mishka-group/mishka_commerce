@@ -16,6 +16,7 @@ defmodule MishkaCommerce.Store.Helpers.Changes do
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCommerce.Catalogue.Product
   alias MishkaCommerce.EventLog
+  alias MishkaCommerce.Resources.Calculations.DoneBy
   alias MishkaCommerce.Stock.Location
   alias MishkaCommerce.Store.Helpers.ChangeWords
   alias MishkaCommerce.Store.ShownCurrency
@@ -27,7 +28,7 @@ defmodule MishkaCommerce.Store.Helpers.Changes do
           id: String.t(),
           text: String.t(),
           area: String.t(),
-          by: String.t() | nil,
+          by: DoneBy.t() | nil,
           at: DateTime.t()
         }
 
@@ -39,8 +40,8 @@ defmodule MishkaCommerce.Store.Helpers.Changes do
     |> seen_by(Helpers.resources_for(viewer))
     |> Ash.Query.sort(occurred_at: :desc, id: :desc)
     |> Ash.Query.limit(count)
-    |> Ash.Query.load(actor: Ash.Query.select(MishkaCmsCore.Accounts.User, [:id, :name, :email]))
-    |> Ash.read!(authorize?: false)
+    |> Ash.Query.load(:done_by)
+    |> Ash.read!(actor: viewer, authorize?: false)
     |> in_words(site_id)
   end
 
@@ -52,7 +53,7 @@ defmodule MishkaCommerce.Store.Helpers.Changes do
         id: id,
         text: ChangeWords.text(event, names[record_id]),
         area: ChangeWords.area(event),
-        by: by(event.actor),
+        by: event.done_by,
         at: event.occurred_at
       }
     end
@@ -74,12 +75,6 @@ defmodule MishkaCommerce.Store.Helpers.Changes do
 
     Ash.Query.filter(query, resource in ^ours)
   end
-
-  @doc "What the person of an event is called: their name, else their email, and `nil` for the system."
-  @spec by(term()) :: String.t() | nil
-  def by(%{name: name}) when is_binary(name) and name != "", do: name
-  def by(%{email: email}), do: to_string(email)
-  def by(_system), do: nil
 
   # What each row is about, by its id. A currency that was removed is named by the row that added it.
   defp names(events, site_id) do

@@ -100,6 +100,7 @@ defmodule MishkaCommerce.Catalogue.Product do
   alias MishkaCommerce.Catalogue.Notifiers.CountProducts
   alias MishkaCommerce.Catalogue.Validations.{Free, KnownKind, PreOrder, WithinPlan}
   alias MishkaCommerce.Stock.Preparations.OnTheSite
+  alias MishkaCommerce.Store.StoreProfile
 
   @names ["admin:dashboard:commerce:catalogue", "admin:api:commerce:catalogue"]
   @hidden [:kind_data, :draft_step, :tags, :language_states]
@@ -559,6 +560,11 @@ defmodule MishkaCommerce.Catalogue.Product do
   end
 
   relationships do
+    has_one :store, StoreProfile do
+      source_attribute :site_id
+      destination_attribute :site_id
+    end
+
     has_many :texts, ProductText, public?: true
     has_many :options, OptionType, public?: true, sort: [position: :asc]
     has_many :variants, Variant, sort: [position: :asc]
@@ -661,6 +667,12 @@ defmodule MishkaCommerce.Catalogue.Product do
 
   aggregates do
     count :variant_count, :variants
+
+    first :charged_in, :store, :currency do
+      authorize? false
+      multitenancy :bypass
+      description "The currency its prices are in: its store's."
+    end
 
     min :price_from, :variants, :price_minor do
       public? true

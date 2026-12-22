@@ -10,6 +10,7 @@ defmodule MishkaCommerce.Stock.Fragments.BatchTable do
 
   alias MishkaCommerce.Helpers.StoreField
   alias MishkaCommerceWeb.FieldTypes.UnitsEach
+  alias MishkaCommerceWeb.FormTemplates.TypedPick
   alias MishkaCommerceWeb.Parts.Stock.{BatchCard, Change}
 
   mishka_gervaz do
@@ -229,6 +230,12 @@ defmodule MishkaCommerce.Stock.Fragments.BatchTable do
             placeholder fn -> dgettext("mishka_gervaz", "The Shop") end
           end
         end
+      end
+
+      events do
+        relation TypedPick.Relation
+        validation TypedPick.Validation
+        submit TypedPick.Submit
       end
 
       presentation do

@@ -7,7 +7,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomersTest do
   use MishkaCommerce.ConnCase, async: false
 
   alias MishkaCmsCore.Accounts.AdminSite
-  alias MishkaCommerce.Test
+  alias MishkaCmsCore.Test.Text
+  alias MishkaCommerce.{Buyers, Test}
 
   @moduletag :store
   @path "/admin/dashboard/commerce/customers"
@@ -67,7 +68,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomersTest do
 
     assert html =~ "Mara Voss"
     assert html =~ "mara.voss@example.com"
-    assert html =~ "Portland, United States"
+    assert Text.unmarked(html) =~ "Portland, United States"
     assert html =~ "Cafe"
     refute html =~ "Someone Else"
     refute has_element?(view, "[data-role=column-title]", "Store")
@@ -193,7 +194,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomersTest do
       })
 
     assert html =~ "is a customer now."
-    assert html =~ "Leeds, United Kingdom"
+    assert Text.unmarked(html) =~ "Leeds, United Kingdom"
 
     assert [%{name: "Ada Whitfield", tags: ["Market"], takes_emails: true}] =
              MishkaCommerce.list_customers!([load: [:takes_emails]] ++ by(store))
@@ -313,5 +314,142 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomersTest do
     opts = [actor: master, tenant: store.site.id]
     assert %{site_id: id} = MishkaCommerce.create_customer!(%{name: "A", email: "a@b.co"}, opts)
     assert id == store.site.id
+  end
+
+  defp credit(customer, minor) do
+    {:ok, _line} = Buyers.refund_as_credit(customer, minor, Ash.UUID.generate())
+    customer
+  end
+
+  # What stands in the list from the top, by name.
+  defp order(view) do
+    view
+    |> render()
+    |> LazyHTML.from_document()
+    |> LazyHTML.query("[data-testid=commerce-customers-row]")
+    |> Enum.map(&LazyHTML.text/1)
+  end
+
+  test "the view of store credit shows only who has some, and counts them", %{
+    site: site,
+    store: store
+  } do
+    store |> customer("Mara Voss") |> credit(1800)
+    customer(store, "Ada Whitfield")
+    view = list(admin_conn(site, @keeper))
+    assert words(view, "commerce-customers-found") == "2 customers"
+
+    view
+    |> element("[data-testid=commerce-customers-view]", "With store credit")
+    |> render_click()
+
+    settled(view)
+
+    assert [mara] = order(view)
+    assert mara =~ "Mara Voss"
+    assert words(view, "commerce-customers-found") == "1 customer"
+  end
+
+  test "on All stores the most credit first goes currency by currency", %{conn: conn} do
+    kiln = Test.store()
+    dar = Test.store()
+    owner = [tenant: dar.site.id, actor: Test.actor(dar, :owner)]
+    MishkaCommerce.change_store_currency!(dar.profile, %{currency: "AED"}, owner)
+    kiln |> customer("Less Dollars") |> credit(1000)
+    dar |> customer("Few Dirham") |> credit(500)
+    kiln |> customer("Most Dollars") |> credit(2500)
+    dar |> customer("Many Dirham") |> credit(6000)
+    customer(kiln, "Nothing Left")
+
+    view = list(conn)
+    filter(view, %{"order" => "credit"})
+
+    assert [many, few, most, less, nothing] = order(view)
+    assert many =~ "Many Dirham"
+    assert few =~ "Few Dirham"
+    assert most =~ "Most Dollars"
+    assert less =~ "Less Dollars"
+    assert nothing =~ "Nothing Left"
+  end
+
+  test "the merge is offered for two, and the picks are cleared after it", %{
+    site: site,
+    store: store
+  } do
+    one = customer(store, "Mara Voss")
+    two = customer(store, "Mara Guest")
+    view = list(admin_conn(site, @keeper))
+    merge = "[phx-click=bulk_action][phx-value-action=merge]"
+
+    pick(view, [one])
+    refute has_element?(view, merge)
+    pick(view, [two])
+    view |> element(merge) |> render_click()
+
+    submit(view, "commerce-customer-merge", %{
+      "keep" => "one",
+      "email_of" => "stays",
+      "name_of" => "stays"
+    })
+
+    refute has_element?(view, merge)
+
+    cleared =
+      view
+      |> element("[data-testid=commerce-customers-pick-none]")
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.attribute("phx-mounted")
+
+    assert [js] = cleared
+    assert js =~ "clear_selection"
+    tell(view, "#commerce-customers", "clear_selection")
+    refute has_element?(view, "[data-testid=commerce-customers-picked]")
+  end
+
+  test "a merge asked for by one alone says to pick two", %{site: site, store: store} do
+    mara = customer(store, "Mara Voss")
+    view = list(admin_conn(site, @keeper))
+    send(view.pid, {:buyers_picked, :merge, [mara]})
+    assert render(view) =~ "Pick the two that are one person."
+  end
+
+  defp typed(view, field, text) do
+    tell(view, "#commerce-customer-add form", "relation_focus", %{"filter" => field})
+
+    tell(view, "#commerce-customer-add form", "relation_search", %{
+      "filter" => field,
+      "value" => text
+    })
+
+    tell(view, "#commerce-customer-add form", "relation_close_dropdown", %{"filter" => field})
+  end
+
+  test "a country typed and not picked is taken when it is one, and refused when it is none", %{
+    site: site,
+    store: store
+  } do
+    view = list(admin_conn(site, @keeper))
+    view |> element("[data-testid=commerce-customers-add]") |> render_click()
+    render_async(view, 2_000)
+
+    ada = %{"name" => "Ada Whitfield", "email" => "ada@example.com", "city" => "Kyoto"}
+    typed(view, "country", "Atlantis")
+    html = submit(view, "commerce-customer-add", ada)
+    assert html =~ "is not in the list"
+    assert names(store) == []
+
+    typed(view, "country", " japan ")
+    submit(view, "commerce-customer-add", ada)
+    assert [%{country: "JP"}] = MishkaCommerce.list_customers!([load: [:country]] ++ by(store))
+  end
+
+  test "all that a row's tick stands in is known by its id, so picking it keeps the keyboard there",
+       %{site: site, store: store} do
+    %{id: id} = customer(store, "Mara Voss")
+    view = list(admin_conn(site, @keeper))
+    tick = "[phx-click=toggle_select][phx-value-id='#{id}']"
+    assert has_element?(view, "[role=row][id] > a[id] + span[id] > label[id] > input[id]#{tick}")
+    assert has_element?(view, "#commerce-customers-picked + div[id] #{tick}")
   end
 end

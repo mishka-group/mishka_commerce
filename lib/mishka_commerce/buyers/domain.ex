@@ -35,6 +35,7 @@ defmodule MishkaCommerce.Buyers.Domain do
     resource MishkaCommerce.Buyers.Address do
       define :add_address, action: :create, args: [:customer_id]
       define :update_address, action: :update
+      define :send_parcels_here, action: :send_here, get_by: [:id]
       define :remove_address, action: :destroy
       define :my_addresses, action: :my_addresses
       define :add_my_address, action: :my_add_address

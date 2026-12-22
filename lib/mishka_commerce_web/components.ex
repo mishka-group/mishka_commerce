@@ -102,11 +102,12 @@ defmodule MishkaCommerceWeb.Components do
       .mk-check:checked{border-color:#5b57d6;background:#5b57d6}
       .mk-check:checked::after{content:"";width:5px;height:9px;margin-top:-2px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
       .mk-check:focus-visible{outline:2px solid #5b57d6;outline-offset:2px}
-      .mk-filters label[for]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+      .mk-filters:not(.mk-labelled) label[for],.mk-labelled div:has(input[type=text])>label[for]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
       .mk-filters input[type=text],.mk-filters select{height:36px;font-size:12.5px;border-radius:10px;padding-top:0;padding-bottom:0}
       .mk-check+span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
       @media (max-width: 640px){.mk-filters input[type=text],.mk-filters select{height:44px;font-size:16px}}
       @media (max-width: 640px){label:has(>.mk-check){padding:13px;margin:-13px}}
+      @media (max-width: 640px){body:has([data-role=gervaz-question],[data-role=admin-question]) #gervaz-toasts{top:12px;bottom:auto}}
       @media (max-width: 640px){body:has([data-testid=commerce-thumb-bar]) main{padding-bottom:66px}}
       @media (prefers-reduced-motion: reduce){.mk-skel,.mk-in,.mk-tick,.mk-new,.mk-blink,.mk-pulse{animation:none}.mk-late{opacity:1;animation:none}.mk-card:hover{transform:none}}
     </style>

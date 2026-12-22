@@ -15,6 +15,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductRow do
 
   alias MishkaCmsCore.Localized
   alias MishkaCmsCoreWeb.Templates.SiteCell
+  alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerceWeb.Shared.Money, as: MoneyWords
   alias MishkaCommerceWeb.UIAdapter
   alias MishkaGervaz.Table.Templates.Shared
@@ -70,11 +71,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductRow do
 
   @doc "The line under the name: its variants, its type and its tagline."
   @spec sub(map()) :: String.t()
-  def sub(%{listed: listed, type: type}) do
-    [kind(listed), type, listed.line]
-    |> Enum.reject(&(&1 in [nil, ""]))
-    |> Enum.join(" · ")
-  end
+  def sub(%{listed: listed, type: type}), do: Bidi.dotted([kind(listed), type, listed.line])
 
   defp kind(%{set?: true}), do: gettext("a set")
   defp kind(%{variants: count}), do: variants_words(count)

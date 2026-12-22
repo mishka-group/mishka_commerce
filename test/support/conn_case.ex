@@ -55,4 +55,22 @@ defmodule MishkaCommerce.ConnCase do
     |> List.first()
     |> Text.unmarked()
   end
+
+  @doc """
+  Sends the gervaz component that holds `selector`, a table or a form, an event a browser sends from JavaScript or
+  from a press beside a list, which no element of the page can be clicked for.
+  """
+  @spec tell(Phoenix.LiveViewTest.View.t(), String.t(), String.t(), map()) :: String.t()
+  def tell(view, selector, event, values \\ %{}) do
+    [target | _others] =
+      view
+      |> Phoenix.LiveViewTest.render()
+      |> LazyHTML.from_document()
+      |> LazyHTML.query("#{selector} [phx-target]")
+      |> LazyHTML.attribute("phx-target")
+
+    view
+    |> Phoenix.LiveViewTest.with_target("[data-phx-component='#{target}']")
+    |> Phoenix.LiveViewTest.render_click(event, values)
+  end
 end

@@ -7,8 +7,10 @@ defmodule MishkaCommerce.Buyers.CustomerEvent do
   One thing that happened to a customer, for "What happened" on their page: which, when, and who did it.
 
   A buyer's data is not in the event log (ADR 0012), so this is the only history of it. `kind` says what
-  happened, and `facts` holds no more than the amount, the currency and the kind of consent it is about: never
-  a word a buyer or a seller typed. The words are the page's, in its reader's language
+  happened, and `facts` holds no more than what the thing was about: the amount and the currency, the kind of
+  consent, where an answer or a credit came from, the names of the fields that changed, and the tag. A tag is the
+  store's own word to group people by, and the only text here that somebody typed: an erase takes it out of these
+  rows too. What was typed in a field, before or after, is never here. The words are the page's, in its reader's language
   (`MishkaCommerceWeb.Parts.Buyers.Lines`).
 
   Rows are only ever added, by the action that did the thing and in its transaction
@@ -25,6 +27,7 @@ defmodule MishkaCommerce.Buyers.CustomerEvent do
     ]
 
   alias MishkaCmsCore.Accounts.User
+  alias MishkaCommerce.Resources.Calculations.DoneBy
 
   @kinds [
     :added,
@@ -66,7 +69,7 @@ defmodule MishkaCommerce.Buyers.CustomerEvent do
       description "What happened to one customer, the newest first."
       argument :customer_id, :uuid, allow_nil?: false
       filter expr(customer_id == ^arg(:customer_id))
-      prepare build(sort: [inserted_at: :desc, id: :desc], load: [actor: [:name]])
+      prepare build(sort: [inserted_at: :desc, id: :desc], load: [:done_by])
       pagination offset?: true, keyset?: true, required?: false, countable: true
     end
 
@@ -92,7 +95,8 @@ defmodule MishkaCommerce.Buyers.CustomerEvent do
       allow_nil? false
       default %{}
       public? true
-      description "`amount_minor`, `currency` and `consent`, with text keys, and nothing else."
+
+      description "`amount_minor`, `currency`, `consent`, `source`, `fields`, `tag` and `did`, with text keys, and nothing else."
     end
   end
 
@@ -116,6 +120,12 @@ defmodule MishkaCommerce.Buyers.CustomerEvent do
         read_action: :system_of_customer,
         args: [customer_id: :from_id],
         inputs: [customer_id: :to_id]
+    end
+  end
+
+  calculations do
+    calculate :done_by, :term, {DoneBy, of: :actor_id} do
+      description "Who of the staff did it, as far as the reader may know. Nobody for a buyer's own act and the system's."
     end
   end
 

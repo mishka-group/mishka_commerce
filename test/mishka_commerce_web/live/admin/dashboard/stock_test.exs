@@ -11,6 +11,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
   alias MishkaCommerce.{Settings, Test}
   alias MishkaCommerce.Test.{Catalogue, World}
   alias MishkaCommerce.Test.Hooks.{StockFilter, StockPlaces}
+  alias MishkaCommerceWeb.Parts.Stock.{Change, Words}
 
   @moduletag :store
   @path "/admin/dashboard/commerce/stock"
@@ -73,6 +74,16 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
 
   defp mugs(world, units \\ 12) do
     world |> sells(:mug, "Moss Mug") |> stocked(:mug, units)
+  end
+
+  test "a name in Arabic and a size beside it each keep their own direction" do
+    shelf = %{name: "قهوة", sku: "QHW-250", option_values: %{"1" => "Filter", "2" => "250 g"}}
+    apart = for part <- ["قهوة", "Filter", "250 g"], do: "\u2068#{part}\u2069"
+
+    assert for(part <- apart, do: Words.variant(shelf) =~ part) == [true, true, true]
+    assert Words.options(shelf) =~ "\u2068250 g\u2069"
+    assert Change.variant_label(shelf) =~ "\u2068QHW-250\u2069"
+    assert Words.options(%{shelf | option_values: %{}}) == nil
   end
 
   describe "who sees what" do
@@ -479,6 +490,31 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
       assert_stock(world, :mug, coming: 0, to_sell: 6)
       assert_stock(world, :bowl, coming: 0, to_sell: 7)
       assert_adds_up(world)
+    end
+
+    test "what is typed and not picked is refused, and the picks stay", %{
+      site: site,
+      world: world
+    } do
+      world = mugs(world, 1)
+      %{id: id} = shelf(world, :mug)
+      view = list(admin_conn(site, @keeper))
+      click(view, "commerce-stock-expect")
+      pick(view, id)
+
+      picker = element(view, "#commerce-stock-batch [phx-hook$=SearchSelect][id*=variant_ids]")
+      render_hook(picker, "relation_focus", %{"filter" => "variant_ids"})
+
+      render_hook(picker, "relation_search", %{
+        "filter" => "variant_ids",
+        "_search_variant_ids" => "no such thing"
+      })
+
+      values = %{"name" => "Firing", "arrives_in" => "3", "units_of" => %{id => "5"}}
+      submit(view, "commerce-stock-batch", values)
+      assert unmarked(render(view)) =~ "is not in the list. Pick one from it."
+      assert [] = MishkaCommerce.list_batches!(tenant: site.id, authorize?: false)
+      assert has_element?(view, "[data-role=commerce-units-each] input[name$='[#{id}]']")
     end
 
     test "a variant taken off again is not in it", %{site: site, world: world} do

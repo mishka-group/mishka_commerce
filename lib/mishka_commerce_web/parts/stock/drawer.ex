@@ -16,6 +16,7 @@ defmodule MishkaCommerceWeb.Parts.Stock.Drawer do
 
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Localized
+  alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerce.Money
   alias MishkaCommerce.Stock.Helpers.Acting
   alias MishkaCommerce.Stock.{Location, Shelf, StockLevel, StockMove}
@@ -148,12 +149,10 @@ defmodule MishkaCommerceWeb.Parts.Stock.Drawer do
   @doc "The line under the name of a variant."
   @spec variant_sub(map(), map()) :: String.t()
   def variant_sub(%{shelf: shelf, store: store}, user) do
-    [
+    Bidi.dotted([
       gettext("One variant of {$product}", product: Words.product(shelf)),
       if(is_nil(user.site_id), do: store)
-    ]
-    |> Enum.filter(& &1)
-    |> Enum.join(" · ")
+    ])
   end
 
   @doc "The line under the title of the window that changes a variant's units."
@@ -316,7 +315,7 @@ defmodule MishkaCommerceWeb.Parts.Stock.Drawer do
   @spec place_sub(map()) :: String.t()
   def place_sub(%{place: %{note: note}, store: store}) do
     [note, gettext("A place of {$store}", store: store)]
-    |> Enum.filter(&(is_binary(&1) and &1 != ""))
+    |> Bidi.isolated()
     |> Enum.join(". ")
   end
 

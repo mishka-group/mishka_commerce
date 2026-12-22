@@ -500,7 +500,30 @@ defmodule MishkaCommerceWeb.UIAdapter do
   defp choices(assigns),
     do: defaults(assigns, value: nil, options: [], id: nil, label_id: nil, disabled: false)
 
-  @doc "A box of a `:multi_select` (its name ends in `[]`) as the design's chip. A single box is the stock one."
+  @doc """
+  A box of a `:multi_select` (its name ends in `[]`) as the design's chip, and the tick of a row (`look: :tick`),
+  whose label has an `id` too: LiveView keys the root of a component by a number of its own, so without one the
+  label is made anew as the row is drawn again, and the keyboard falls off the tick. A single box is the stock one.
+  """
+  def checkbox(%{look: :tick} = assigns) do
+    ~H"""
+    <label id={@id <> "-label"} class="flex items-center">
+      <input
+        type="checkbox"
+        id={@id}
+        name={@name}
+        value={@value}
+        checked={@checked}
+        class={@class}
+        phx-click={assigns[:"phx-click"]}
+        phx-target={assigns[:"phx-target"]}
+        phx-value-id={assigns[:"phx-value-id"]}
+      />
+      <span>{@label}</span>
+    </label>
+    """
+  end
+
   def checkbox(%{name: name} = assigns) when is_binary(name) do
     if String.ends_with?(name, "[]"), do: tick_chip(assigns), else: super(assigns)
   end

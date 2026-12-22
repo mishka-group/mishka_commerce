@@ -21,6 +21,8 @@ defmodule MishkaCommerceWeb.Parts.Buyers.List do
   alias MishkaCommerce.{Failure, Money}
   alias MishkaCommerceWeb.Components
   alias MishkaCommerceWeb.FieldTypes.Countries
+  alias MishkaCommerceWeb.Parts.Buyers.Lines
+  alias MishkaGervaz.Table.Templates.Shared
 
   @doc "The page of one customer."
   @spec path(map() | String.t()) :: String.t()
@@ -49,8 +51,7 @@ defmodule MishkaCommerceWeb.Parts.Buyers.List do
   end
 
   defp where(%{is_erased: true}), do: gettext("Removed")
-  defp where(%{city: nil}), do: ""
-  defp where(%{city: city, country: country}), do: "#{city}, #{Countries.name(country)}"
+  defp where(record), do: Lines.place(record)
 
   @doc "The store credit they have, or nothing."
   @spec credit(map()) :: Phoenix.LiveView.Rendered.t()
@@ -136,29 +137,65 @@ defmodule MishkaCommerceWeb.Parts.Buyers.List do
   def by_mail(query, "no", _state), do: Ash.Query.filter(query, not takes_emails)
   def by_mail(query, _any, _state), do: query
 
+  @doc "The choices of the Store credit filter."
+  @spec credit_options() :: [{String.t(), String.t()}]
+  def credit_options, do: [{gettext("With store credit"), "yes"}, {gettext("Without"), "no"}]
+
+  @doc "Those who have store credit, or those who have none."
+  @spec by_credit(Ash.Query.t(), term(), map()) :: Ash.Query.t()
+  def by_credit(query, "yes", _state), do: Ash.Query.filter(query, credit_minor > 0)
+  def by_credit(query, "no", _state), do: Ash.Query.filter(query, credit_minor <= 0)
+  def by_credit(query, _any, _state), do: query
+
+  @doc "How many the list holds with the filters as they are, beside the filters."
+  @spec found(non_neg_integer()) :: String.t()
+  def found(count) do
+    gettext(
+      """
+      .input {$count :number}
+      .match $count
+      one {{{$count} customer}}
+      *   {{{$count} customers}}\
+      """,
+      count: count
+    )
+  end
+
   @doc "The orders the list can be put in, beside its own: the newest buyer first."
-  @spec order_options() :: [{String.t(), String.t()}]
-  def order_options do
+  @spec order_options(map()) :: [{String.t(), String.t()}]
+  def order_options(%{current_user: %{site_id: nil}}) do
+    [
+      {gettext("Name, A to Z"), "name"},
+      {gettext("Most store credit first, by currency"), "credit"}
+    ]
+  end
+
+  def order_options(_state) do
     [
       {gettext("Name, A to Z"), "name"},
       {gettext("Most store credit first"), "credit"}
     ]
   end
 
-  @doc "Puts the list in one of `order_options/0`."
+  @doc """
+  Puts the list in one of `order_options/1`. Credit is counted in the smallest unit of its currency, and 6000 fils
+  are less than 2500 cents: so the ones who have some come first, currency by currency, the most of each on top.
+  """
   @spec ordered(Ash.Query.t(), term(), map()) :: Ash.Query.t()
   def ordered(query, "name", _state), do: first(query, by_name: :asc)
-  def ordered(query, "credit", _state), do: first(query, credit_minor: :desc)
+
+  def ordered(query, "credit", _state),
+    do: first(query, has_credit: :desc, credit_currency: :asc_nils_last, credit_minor: :desc)
+
   def ordered(query, _newest, _state), do: query
 
   defp first(query, order), do: Ash.Query.sort(query, order, prepend?: true)
 
   ## Picked rows
 
-  @doc "Whether two customers are picked, and no more."
+  @doc "Whether two customers are picked, and no more, as the bar counts them: a picked one who left the list is not."
   @spec two_picked?(map()) :: boolean()
-  def two_picked?(%{select_all?: false, selected_ids: ids}), do: MapSet.size(ids) == 2
-  def two_picked?(_state), do: false
+  def two_picked?(state), do: Shared.bulk_selection_count(state) == 2
 
   @doc "Hands the page the picked customers, to add a tag to."
   @spec picked_to_tag(term(), map()) :: :ok
