@@ -60,7 +60,15 @@ defmodule MishkaCommerce.Store.Area do
       Settings.define("commerce.languages.hidden", :list,
         default: [],
         permission: @storefront,
+        items: true,
         label: gettext_noop("Languages the shop does not show")
+      ),
+      Settings.define("commerce.languages.say_charged", :boolean,
+        default: true,
+        permission: @storefront,
+        label: gettext_noop("Say which currency is charged"),
+        description:
+          gettext_noop("\"You pay in\" next to the total in the cart and the checkout.")
       ),
       Settings.define("commerce.languages.round_shown", :boolean,
         default: true,
