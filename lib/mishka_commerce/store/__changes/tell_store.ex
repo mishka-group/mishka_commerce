@@ -4,12 +4,14 @@
 
 defmodule MishkaCommerce.Store.Changes.TellStore do
   @moduledoc """
-  Tells the plugins, after commit, that a store was `event: :paused` or `:opened`, with the payload
+  Tells, after commit, that a store was `event: :paused` or `:opened`: the sidebar of every open page, whose
+  note says a paused store (`MishkaCommerce.Hooks.SidebarStatus`), and the plugins, with the payload
   `%{store: profile}`.
   """
 
   use Ash.Resource.Change
 
+  alias MishkaCmsCore.Layouts.SidebarStatus
   alias MishkaCommerce.{Events, PluginRun}
 
   @impl true
@@ -23,8 +25,10 @@ defmodule MishkaCommerce.Store.Changes.TellStore do
   @impl true
   def change(changeset, opts, _context) do
     Ash.Changeset.after_transaction(changeset, fn _changeset, result ->
-      with {:ok, profile} <- result,
-           do: PluginRun.tell(event(opts[:event]), %{store: profile}, profile.site_id)
+      with {:ok, profile} <- result do
+        SidebarStatus.changed(profile.site_id)
+        PluginRun.tell(event(opts[:event]), %{store: profile}, profile.site_id)
+      end
 
       result
     end)
