@@ -31,7 +31,23 @@ defmodule MishkaCommerce.TenantTest do
 
   alias MishkaCommerce.Buyers.{Segment, SegmentMember}
   alias MishkaCommerce.Offers.{Discount, DiscountCode, DiscountUse}
-  alias MishkaCommerce.Store.{SavedView, ShownCurrency, StoreProfile}
+  alias MishkaCommerce.Stock
+
+  alias MishkaCommerce.Stock.{
+    BackInStockRequest,
+    Batch,
+    BatchLine,
+    Hold,
+    HoldLine,
+    Location,
+    Places,
+    Shelf,
+    StockLevel,
+    StockMark,
+    StockMove
+  }
+
+  alias MishkaCommerce.Store.{Mailbox, Mailboxes, SavedView, ShownCurrency, StoreProfile}
   alias MishkaCommerce.Test
   alias MishkaCommerce.Test.{Factory, Offers}
 
@@ -119,6 +135,60 @@ defmodule MishkaCommerce.TenantTest do
     Factory.create!(store, SegmentMember, member, action: :system_join)
   end
 
+  def row(Shelf, store), do: Ash.get!(Shelf, part(store, :variants).id, as_system(store))
+  def row(Location, %{site: site}), do: Places.main(site.id)
+
+  def row(StockLevel, store) do
+    shelf = filled(store)
+    [level] = Ash.load!(shelf, :levels, as_system(store)).levels
+    level
+  end
+
+  def row(StockMove, store), do: stock_row(StockMove, filled(store), store)
+  def row(StockMark, store), do: stock_row(StockMark, filled(store), store)
+
+  def row(Hold, %{site: site} = store) do
+    %{id: id} = filled(store)
+
+    {:ok, hold} =
+      Stock.hold([%{variant_id: id, quantity: 1}], site.id, cart: Ecto.UUID.generate())
+
+    hold
+  end
+
+  def row(HoldLine, store) do
+    [line] =
+      store |> then(&row(Hold, &1)) |> Ash.load!(:lines, as_system(store)) |> Map.get(:lines)
+
+    line
+  end
+
+  def row(Batch, store) do
+    line = %{variant_id: filled(store).id, quantity: 2}
+    MishkaCommerce.expect_batch!(%{name: "Firing", lines: [line]}, as_system(store))
+  end
+
+  def row(BatchLine, store), do: hd(row(Batch, store).lines)
+
+  def row(Mailbox, store), do: Mailboxes.open(Factory.unique("ana@example"), store.site.id)
+
+  def row(BackInStockRequest, store) do
+    %{id: id} = part(store, :variants)
+    email = "#{Factory.unique("ana")}@example.com"
+
+    Ash.Seed.seed!(
+      BackInStockRequest,
+      %{
+        variant_id: id,
+        email: email,
+        mailbox_id: row(Mailbox, store).id,
+        key: Factory.unique("key"),
+        site_id: store.site.id
+      },
+      tenant: store.site.id
+    )
+  end
+
   defp system, do: [action: :system_make]
 
   defp discount(store) do
@@ -131,6 +201,20 @@ defmodule MishkaCommerce.TenantTest do
     conditions = [%{"field" => "mail", "op" => "is", "value" => "yes"}]
     Factory.create!(store, Segment, %{name: Factory.unique("News"), conditions: conditions})
   end
+
+  defp stock_row(resource, %{id: id}, store) do
+    [row | _others] =
+      resource |> Ash.read!(as_system(store)) |> Enum.filter(&(&1.variant_id == id))
+
+    row
+  end
+
+  defp filled(store) do
+    shelf = row(Shelf, store)
+    MishkaCommerce.change_stock!(shelf, %{units: 3, kind: :start}, as_system(store))
+  end
+
+  defp as_system(%{site: %{id: site_id}}), do: [tenant: site_id, authorize?: false]
 
   defp customer(store),
     do: Factory.create!(store, Customer, %{name: "Mara", email: Core.unique_email("mara")})

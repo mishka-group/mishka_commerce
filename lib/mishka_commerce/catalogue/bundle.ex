@@ -24,6 +24,8 @@ defmodule MishkaCommerce.Catalogue.Bundle do
     table "mishka_commerce_bundles"
 
     references do
+      reference :part_shelf, ignore?: true
+
       reference :part_variant,
         on_delete: :nothing,
         match_with: [site_id: :site_id],
@@ -75,6 +77,11 @@ defmodule MishkaCommerce.Catalogue.Bundle do
   end
 
   relationships do
+    belongs_to :part_shelf, MishkaCommerce.Stock.Shelf do
+      source_attribute :part_variant_id
+      define_attribute? false
+    end
+
     belongs_to :part_variant, MishkaCommerce.Catalogue.Variant do
       allow_nil? false
       attribute_public? true
@@ -87,6 +94,19 @@ defmodule MishkaCommerce.Catalogue.Bundle do
       public? true
       filterable? false
       sortable? false
+    end
+  end
+
+  calculations do
+    calculate :makes,
+              :integer,
+              expr(
+                if(part_shelf.product.count_stock,
+                  do: fragment("GREATEST(?, 0) / ?", part_shelf.units, quantity),
+                  else: nil
+                )
+              ) do
+      description "How many sets the part's units allow. Nothing for a part nobody counts."
     end
   end
 

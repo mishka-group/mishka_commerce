@@ -293,6 +293,14 @@ defmodule MishkaCommerce.Catalogue.Variant do
 
   calculations do
     calculate :sku_key, :string, expr(fragment("lower(?)", sku))
+
+    calculate :stock_note, :atom, MishkaCommerce.Stock.Calculations.Note do
+      public? true
+      filterable? false
+      sortable? false
+      constraints one_of: [:in_stock, :few_left, :sold_out, :pre_order, :tell_me]
+      description "What a visitor is told of its stock, never the number."
+    end
   end
 
   identities do

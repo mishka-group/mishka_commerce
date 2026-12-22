@@ -25,6 +25,7 @@ defmodule MishkaCommerce.Provision do
   alias MishkaCmsCore.Install.Bootstrap
   alias MishkaCmsCore.Runtime.Site
   alias MishkaCommerce.Permissions
+  alias MishkaCommerce.Stock.Places
   alias MishkaCommerce.Store.StoreProfile
 
   @required "admin:dashboard:runtime:site"
@@ -38,7 +39,8 @@ defmodule MishkaCommerce.Provision do
           snippets: [String.t()],
           renamed_pages: list(),
           skipped_pages: list(),
-          store: :created | :kept
+          store: :created | :kept,
+          shop: String.t()
         }
 
   @doc "What Commerce ships to a site, in the shape of `t:MishkaCmsCore.Runtime.ExtensionProvision.manifest/0`."
@@ -86,7 +88,8 @@ defmodule MishkaCommerce.Provision do
       snippets: [],
       renamed_pages: [],
       skipped_pages: [],
-      store: ensure_profile!(site_id, actor)
+      store: ensure_profile!(site_id, actor),
+      shop: Places.main(site_id).id
     }
   end
 

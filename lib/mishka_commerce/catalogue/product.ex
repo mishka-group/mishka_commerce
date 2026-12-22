@@ -93,6 +93,7 @@ defmodule MishkaCommerce.Catalogue.Product do
   }
 
   alias MishkaCommerce.Catalogue.Validations.{Free, KnownKind, PreOrder, WithinPlan}
+  alias MishkaCommerce.Stock.Preparations.OnTheSite
 
   @names ["admin:dashboard:commerce:catalogue", "admin:api:commerce:catalogue"]
   @hidden [:kind_data, :draft_step, :tags, :language_states]
@@ -183,12 +184,14 @@ defmodule MishkaCommerce.Catalogue.Product do
       description "What a visitor may read: the live products."
       filter expr(status == :live)
       pagination offset?: true, keyset?: true, required?: false, countable: true
+      prepare OnTheSite
     end
 
     read :public_get do
       description "One live product, or none."
       get_by :id
       filter expr(status == :live)
+      prepare OnTheSite
     end
 
     create :create do
@@ -539,6 +542,10 @@ defmodule MishkaCommerce.Catalogue.Product do
       sort position: :asc
     end
 
+    has_many :shelf, MishkaCommerce.Stock.Shelf do
+      filter expr(active)
+    end
+
     has_many :public_texts, ProductText, read_action: :public_read, public?: true
     has_many :public_options, OptionType, read_action: :public_read, public?: true
 
@@ -596,6 +603,18 @@ defmodule MishkaCommerce.Catalogue.Product do
                           )
                       )
                   )
+    end
+
+    calculate :runs_low,
+              :boolean,
+              expr(count_stock and exists(shelf, state != :in_stock)) do
+      description "Whether a variant it sells is low or sold out."
+    end
+
+    calculate :sold_out,
+              :boolean,
+              expr(count_stock and exists(shelf, true) and not exists(shelf, state != :sold_out)) do
+      description "Whether every variant it sells is sold out."
     end
 
     calculate :language_states, :map, MishkaCommerce.Catalogue.Calculations.LanguageStates do
