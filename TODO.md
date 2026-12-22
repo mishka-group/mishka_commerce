@@ -69,3 +69,18 @@ grep -rn "# TODO" lib
   (`/commerce/back-in-stock/confirm/:key`, `/commerce/emails/stop/:key`) come with the block of the shop (lane 4.2).
   Until then an asked address waits for nothing and is deleted after 7 days.
 - `Catalogue.Holds` knows the units held; the open orders come with lane 5.2.
+
+## Customers and One customer
+
+- Drawn when their lane lands, and by nothing until then. Orders (4.1): the tiles "Come back", "Worth over time"
+  and "Average order", the columns Orders, Spent and Last order, "Spent most first", the groups, and on One
+  customer the orders, its four tiles, "What they like" and "New order". Segments (5.1): the button and "How a
+  group fills itself". Import / Export (6.1). Privacy (6.3): "Send them their data" and "Erase this person".
+  Email (the mail lane): "Email" and "Email them".
+- Store credit has a column of its own until Spent is there to stand under (#48).
+- The design says a buyer gets an email when their credit changes. None goes yet, and the window does not say it (#49).
+- "Ask Automation" is not on One customer: the button of lane 2.1 stands on Overview alone (#49).
+- "On this site" shows the account alone. How they sign in, when they last did, their comments and their files
+  are the CMS's and other plugins' to tell (#49).
+- The samples have no answer about emails, since the design's data has none: "Take emails" starts at nothing.
+- The customers' lines in the CMS's Activity log show when the log is opened, and do not come live.

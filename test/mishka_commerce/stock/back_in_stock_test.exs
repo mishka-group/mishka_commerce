@@ -64,7 +64,6 @@ defmodule MishkaCommerce.Stock.BackInStockTest do
   end
 
   defp clock(world), do: act(world, "the clock", &run_jobs/1)
-  defp told(world, event), do: for(%{kind: :told, event: ^event} = told <- world.news, do: told)
 
   defp long_ago(world) do
     for request <- requests(world),

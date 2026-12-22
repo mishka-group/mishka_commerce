@@ -29,6 +29,9 @@ defmodule MishkaCommerceWeb.Shared.SavedViews do
   is 0 is not shown. `filters` are what the list's filter form sends, all text. `ready/2` gives the
   page's ready views again, when its counts change.
 
+  `never: ["q"]` names the filters whose value is not kept, such as a search that may hold a person's name
+  or email: a view made while one is set keeps the others.
+
   The save window is a gervaz form in `MishkaCommerceWeb.Shared.FormWindow`, which
   `attach/2` attaches when the page did not. A view another admin shares, or takes away, shows at once
   (the `views` topic).
@@ -74,6 +77,7 @@ defmodule MishkaCommerceWeb.Shared.SavedViews do
       page: Keyword.fetch!(opts, :page),
       all: Keyword.get_lazy(opts, :all, fn -> gettext("Everything") end),
       ready: Keyword.get(opts, :ready, []),
+      never: Keyword.get(opts, :never, []),
       kept: [],
       choice: %{filters: %{}, sort: %{}}
     }
@@ -187,7 +191,8 @@ defmodule MishkaCommerceWeb.Shared.SavedViews do
 
   @spec row(map()) :: Phoenix.LiveView.Rendered.t()
   def row(assigns) do
-    now = %{filters: filters(assigns.state), sort: sort(assigns.state)}
+    kept = assigns.state |> filters() |> Map.drop(assigns.views.never)
+    now = %{filters: kept, sort: sort(assigns.state)}
     shown = shown(assigns.views)
     on = Enum.find(shown, &fits?(&1, now))
 

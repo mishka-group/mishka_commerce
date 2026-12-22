@@ -17,6 +17,7 @@ defmodule MishkaCommerce.Stock.HoldLine do
     domain: MishkaCommerce,
     fragments: [
       MishkaCommerce.Stock.Fragments.Kept,
+      MishkaCommerce.Stock.Fragments.AtPlace,
       MishkaCommerce.Resources.Fragments.StockPolicies
     ]
 
@@ -25,8 +26,6 @@ defmodule MishkaCommerce.Stock.HoldLine do
 
     references do
       reference :hold, on_delete: :delete
-      reference :variant, on_delete: :delete, match_with: [site_id: :site_id], match_type: :full
-      reference :location, on_delete: :nothing, match_with: [site_id: :site_id], match_type: :full
     end
 
     check_constraints do
@@ -68,16 +67,6 @@ defmodule MishkaCommerce.Stock.HoldLine do
 
   relationships do
     belongs_to :hold, MishkaCommerce.Stock.Hold, allow_nil?: false, attribute_public?: true
-
-    belongs_to :variant, MishkaCommerce.Catalogue.Variant do
-      allow_nil? false
-      attribute_public? true
-    end
-
-    belongs_to :location, MishkaCommerce.Stock.Location do
-      allow_nil? false
-      attribute_public? true
-    end
   end
 
   identities do

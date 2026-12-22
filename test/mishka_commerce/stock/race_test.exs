@@ -8,6 +8,10 @@ defmodule MishkaCommerce.Stock.RaceTest do
   module and the buyers share a plain pool as in production, so the locks and the checks are the database's
   real ones. Run with `--repeat-until-failure 300`.
 
+  `MishkaCommerce.Test.AtOnce` gives each person a connection of the tests' pool, which has too few for fifty buyers;
+  here they queue for a pool of their own, as in production. It is never async, as that one: what is committed is
+  swept, whoever made it.
+
   `mix test --only measure` prints how long fifty checkouts of one product take.
   """
 

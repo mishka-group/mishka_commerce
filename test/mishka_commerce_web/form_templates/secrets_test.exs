@@ -6,6 +6,9 @@ defmodule MishkaCommerceWeb.FormTemplates.SecretsTest do
   @moduledoc """
   A secret somebody saved or just typed is in nothing the server sends back or writes down: not the page, not
   what the socket is sent later, not the log, not the crash report of the page.
+
+  A person's own data is sensitive too, but its form has to show it to be corrected: `personal/1` names those fields,
+  and any other sensitive field has to be a secret.
   """
 
   use MishkaCommerce.ConnCase, async: false
@@ -161,7 +164,8 @@ defmodule MishkaCommerceWeb.FormTemplates.SecretsTest do
 
       for %{name: name, type: type} <- fields,
           attribute = Ash.Resource.Info.attribute(resource, name),
-          attribute.sensitive? or type == :password or type == StructFields do
+          attribute.sensitive? or type == :password or type == StructFields,
+          name not in personal(resource) do
         assert type in [:password, StructFields],
                "#{inspect(resource)}.#{name} is drawn as #{type}"
 
@@ -171,6 +175,18 @@ defmodule MishkaCommerceWeb.FormTemplates.SecretsTest do
       end
     end
   end
+
+  defp personal(MishkaCommerce.Buyers.Customer),
+    do: [:name, :local_name, :email, :phone, :tax_number]
+
+  defp personal(MishkaCommerce.Buyers.Address),
+    do: [:name, :line1, :line2, :city, :region, :postcode, :phone]
+
+  defp personal(MishkaCommerce.Buyers.CustomerNote), do: [:text]
+  defp personal(MishkaCommerce.Buyers.StoreCredit), do: [:reason]
+  defp personal(MishkaCommerce.Buyers.TagForm), do: [:tag]
+  defp personal(MishkaCommerce.Buyers.TaxForm), do: [:number, :tax_number]
+  defp personal(_resource), do: []
 
   defp seals?(resource, name) do
     everywhere = Ash.Resource.Info.changes(resource)

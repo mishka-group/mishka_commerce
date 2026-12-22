@@ -408,6 +408,7 @@ defmodule MishkaCommerceWeb.Components do
       </.facts>
   """
   attr(:columns, :integer, default: 2, values: [1, 2, 3, 4])
+  attr(:lines, :boolean, default: false, doc: "each on a line of its own, its value at the end")
   attr(:testid, :string, default: nil)
 
   slot :fact, required: true do
@@ -416,6 +417,22 @@ defmodule MishkaCommerceWeb.Components do
   end
 
   @spec facts(map()) :: Phoenix.LiveView.Rendered.t()
+  def facts(%{lines: true} = assigns) do
+    ~H"""
+    <dl class="m-0" data-testid={@testid}>
+      <div
+        :for={fact <- @fact}
+        class="flex items-baseline justify-between gap-4 border-b border-[#f0efea] py-2.5 last:border-b-0"
+      >
+        <dt class="flex-none text-[12px] font-medium text-[#6f6d68]">{fact.label}</dt>
+        <dd class="m-0 min-w-0 text-end text-[12.5px] font-bold [overflow-wrap:anywhere] text-[#17161a]">
+          {render_slot(fact)}
+        </dd>
+      </div>
+    </dl>
+    """
+  end
+
   def facts(assigns) do
     ~H"""
     <dl
@@ -1334,13 +1351,17 @@ defmodule MishkaCommerceWeb.Components do
   attr(:help, :string, default: nil)
   attr(:locked, :boolean, default: false)
   attr(:reason, :string, default: nil)
+  attr(:first, :boolean, default: false, doc: "the switch before its words, as in a narrow card")
   attr(:testid, :string, default: nil)
   attr(:rest, :global)
 
   @spec toggle_row(map()) :: Phoenix.LiveView.Rendered.t()
   def toggle_row(assigns) do
     ~H"""
-    <div class="flex items-start justify-between gap-4 py-3">
+    <div class={[
+      "flex items-start gap-4 py-3",
+      (@first && "flex-row-reverse justify-end gap-3") || "justify-between"
+    ]}>
       <div class="min-w-0">
         <div class="text-[13px] font-bold text-[#17161a]">{@title}</div>
         <div :if={@help} class="mt-0.5 text-xs font-medium text-[#6f6d68]">{@help}</div>

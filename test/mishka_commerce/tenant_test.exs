@@ -10,6 +10,15 @@ defmodule MishkaCommerce.TenantTest do
 
   alias MishkaCmsCore.Test.Factory, as: Core
 
+  alias MishkaCommerce.Buyers.{
+    Address,
+    Consent,
+    Customer,
+    CustomerEvent,
+    CustomerNote,
+    StoreCredit
+  }
+
   alias MishkaCommerce.Catalogue.{
     Bundle,
     OptionType,
@@ -56,6 +65,27 @@ defmodule MishkaCommerce.TenantTest do
       actor: Test.actor(store, :packer),
       tenant: site.id
     )
+  end
+
+  def row(Customer, store), do: customer(store)
+
+  def row(Address, store),
+    do: Factory.create!(store, Address, Map.merge(of(store), %{city: "Portland", country: "US"}))
+
+  def row(CustomerNote, store),
+    do: Factory.create!(store, CustomerNote, Map.put(of(store), :text, "Kind"))
+
+  def row(Consent, store), do: Factory.create!(store, Consent, of(store))
+
+  def row(CustomerEvent, store) do
+    Factory.create!(store, CustomerEvent, Map.put(of(store), :kind, :added),
+      action: :system_write
+    )
+  end
+
+  def row(StoreCredit, store) do
+    given = Map.merge(of(store), %{amount: 500, reason: "A gift", source: :gift})
+    Factory.create!(store, StoreCredit, given, actor: Test.actor(store, :owner))
   end
 
   def row(Product, store), do: product(store)
@@ -141,6 +171,11 @@ defmodule MishkaCommerce.TenantTest do
   end
 
   defp as_system(%{site: %{id: site_id}}), do: [tenant: site_id, authorize?: false]
+
+  defp customer(store),
+    do: Factory.create!(store, Customer, %{name: "Mara", email: Core.unique_email("mara")})
+
+  defp of(store), do: %{customer_id: customer(store).id}
 
   defp part(%{site: %{id: site_id}} = store, part, content \\ %{options: [size()]}) do
     [row | _others] =
