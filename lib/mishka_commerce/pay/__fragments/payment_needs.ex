@@ -59,6 +59,10 @@ defmodule MishkaCommerce.Pay.Fragments.PaymentNeeds do
       end
 
       row_actions do
+        actions_layout do
+          width "216px"
+        end
+
         action :accept do
           type :event
           event "payment_accept"

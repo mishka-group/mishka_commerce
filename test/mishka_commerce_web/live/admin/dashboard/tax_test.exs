@@ -9,6 +9,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.TaxTest do
   import MishkaCommerce.Test.Pay, only: [bank: 1, made_up: 2]
 
   alias MishkaCommerce.{Settings, Test}
+  alias MishkaCommerce.Test.Hooks
 
   @moduletag :store
   @path "/admin/dashboard/commerce/tax"
@@ -100,6 +101,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.TaxTest do
     owner = opened(site, ["admin:dashboard:commerce:*"])
     assert words(owner, "commerce-tax-kind-standard") =~ "0 products"
     assert words(owner, "commerce-tax-untaxed") =~ "No buyer"
+  end
+
+  test "a plugin's part stands with the business buyers", %{site: site, store: store} do
+    refute has_element?(opened(site), "[data-testid='test.tax_buyers']")
+    Test.plug_in(store, Hooks.TaxBuyers)
+    assert words(opened(site), "test.tax_buyers") =~ "about the store"
   end
 
   test "a store with no tax service is told what to do", %{site: site, store: store} do

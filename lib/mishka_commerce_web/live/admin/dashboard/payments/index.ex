@@ -295,10 +295,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Payments.Index do
       %{
         label: gettext("Provider fees"),
         value: Money.format(paid.fees),
-        note:
-          gettext("{$part} of the sales of 30 days",
-            part: Words.percent(Report.share(paid.fees, all.paid))
-          ),
+        note: paid.fees |> Report.share(all.paid) |> of_sales(),
         icon: "percent",
         tone: :mute,
         testid: "commerce-payments-stat-fees"
@@ -313,10 +310,29 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Payments.Index do
     end
   end
 
+  defp of_sales(nil), do: gettext("no sale in 30 days")
+  defp of_sales(part), do: gettext("{$part} of the sales of 30 days", part: Words.percent(part))
+
   defp through_note([]), do: gettext("no way to pay is offered")
   defp through_note(_ways), do: gettext("with the ways offered now")
 
-  defp said_of(%{store?: true, providers: providers, ways: ways}) do
+  defp said_of(%{store?: true, ways: ways} = assigns) do
+    case goes_through(ways) do
+      nil ->
+        counted(assigns)
+
+      rate ->
+        gettext("{$counted} {$part} of the payments go through.",
+          counted: counted(assigns),
+          part: Words.percent(rate)
+        )
+    end
+  end
+
+  defp said_of(_no_store),
+    do: gettext("How each store is paid: its providers and its ways to pay.")
+
+  defp counted(%{providers: providers, ways: ways}) do
     on = Enum.count(providers, &(&1.state in [:connected, :test]))
 
     gettext("{$providers} and {$ways}.",
@@ -332,9 +348,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Payments.Index do
         )
     )
   end
-
-  defp said_of(_no_store),
-    do: gettext("How each store is paid: its providers and its ways to pay.")
 
   # The way that goes through most often, and whether it stands where most buyers begin.
   defp best_said(ways) do

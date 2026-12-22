@@ -11,6 +11,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentsTest do
 
   alias MishkaCommerce.Pay.{Payment, Tenant}
   alias MishkaCommerce.{Repo, Settings, Test}
+  alias MishkaCommerce.Test.Hooks
   alias MishkaPay.Test, as: PayTest
 
   @moduletag :store
@@ -263,6 +264,40 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentsTest do
     view |> element("[data-testid=commerce-provider-connect-open]") |> render_click()
     settled(view)
     assert %{state: :on} = MishkaCommerce.pay_connection!("stripe", scope(store))
+  end
+
+  test "a master who picked a store sees which stores use the provider, its admin does not", %{
+    conn: conn,
+    site: site,
+    store: store
+  } do
+    connected!(store)
+    other = Test.store()
+    connected!(other)
+    {:ok, picker, _html} = live(conn, @path)
+    send(picker.pid, {:store_picked, site.id})
+    assert_redirect(picker, @path)
+
+    {:ok, view, _html} = live(conn, @path <> "/stripe")
+    assert has_element?(view, "[data-testid=commerce-provider-used-by-#{other.site.id}]")
+    refute render(opened(site, @path <> "/stripe")) =~ "commerce-provider-used-by-"
+  end
+
+  test "a plugin's card stands beside a provider, and its way to pay among the others", %{
+    site: site,
+    store: store
+  } do
+    connected!(store)
+    refute has_element?(opened(site, @path <> "/stripe"), "[data-testid='test.provider_side']")
+    Enum.each([Hooks.ProviderSide, Hooks.PayByInvoice], &Test.plug_in(store, &1))
+
+    provider = opened(site, @path <> "/stripe")
+    assert words(provider, "test.provider_side") =~ "about stripe"
+
+    MishkaCommerce.connect_provider!(%{provider: "offline"}, scope(store))
+    view = opened(site)
+    assert words(view, "commerce-payments-ways-card") =~ "Pay by invoice"
+    assert words(view, "commerce-payments-step") =~ "Pay by invoice"
   end
 
   test "a provider nobody installed is not here", %{site: site} do

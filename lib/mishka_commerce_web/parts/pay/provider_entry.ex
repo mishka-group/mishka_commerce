@@ -61,7 +61,7 @@ defmodule MishkaCommerceWeb.Parts.Pay.ProviderEntry do
   defp fees(%{by_hand: true}), do: gettext("None")
   defp fees(%{sums: %{fees: fees}}), do: Money.format(fees)
 
-  defp account(%{state: :not_connected}), do: gettext("not connected for this store")
+  defp account(%{state: :not_connected}), do: gettext("not connected")
   defp account(%{state: :broken}), do: gettext("takes no new payments")
 
   defp account(%{id: id, connected_at: at}) do

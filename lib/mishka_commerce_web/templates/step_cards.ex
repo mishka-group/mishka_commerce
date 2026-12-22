@@ -169,7 +169,7 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
       />
       <span class="min-w-0 flex-1">
         <span class={[
-          "block truncate text-[12.5px] font-bold",
+          "block truncate text-[12.5px] font-bold max-[640px]:whitespace-normal",
           (@step.entry[:off?] && "text-[#6f6d68]") || "text-[#17161a]"
         ]}>
           {@step.entry.name}

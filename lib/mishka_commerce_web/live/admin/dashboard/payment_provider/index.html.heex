@@ -109,9 +109,9 @@ SPDX-License-Identifier: Apache-2.0
     :if={@provider}
     class="grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] items-start gap-4 max-[980px]:grid-cols-1"
   >
-    <div class="flex min-w-0 flex-col gap-4">
+    <div :if={@connection} class="flex min-w-0 flex-col gap-4">
       <Components.card
-        :if={@connection && @needs_keys? && !off?(@provider)}
+        :if={@needs_keys? && !off?(@provider)}
         title={gettext("The connection")}
         sub={
           gettext(
@@ -191,7 +191,7 @@ SPDX-License-Identifier: Apache-2.0
       </Components.card>
 
       <Components.card
-        :if={@connection && @hears? && !off?(@provider)}
+        :if={@hears? && !off?(@provider)}
         title={gettext("What the provider tells the store")}
         sub={
           gettext(
@@ -266,7 +266,6 @@ SPDX-License-Identifier: Apache-2.0
       </Components.card>
 
       <Components.card
-        :if={@connection}
         title={gettext("Ways to pay it brings")}
         sub={
           gettext(
@@ -285,7 +284,11 @@ SPDX-License-Identifier: Apache-2.0
       </Components.card>
     </div>
 
-    <div class="flex min-w-0 flex-col gap-4">
+    <div class={[
+      "min-w-0 gap-4",
+      (@connection && "flex flex-col") ||
+        "col-span-full grid grid-cols-2 items-start max-[980px]:grid-cols-1"
+    ]}>
       <Components.card
         title={gettext("What it costs")}
         sub={gettext("The last 30 days, in {$store}.", store: @site_name)}

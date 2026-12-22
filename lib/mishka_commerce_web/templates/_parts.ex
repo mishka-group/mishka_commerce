@@ -761,7 +761,7 @@ defmodule MishkaCommerceWeb.Templates.Parts do
     """
   end
 
-  @in_row "justify-end max-[980px]:order-5 max-[980px]:empty:hidden max-[640px]:[&_button:not([role=switch])]:min-h-11 max-[640px]:[&_a]:min-h-11"
+  @in_row "justify-end max-[980px]:order-5 max-[980px]:empty:hidden [&_button]:whitespace-nowrap max-[640px]:[&_button:not([role=switch])]:min-h-11 max-[640px]:[&_a]:min-h-11"
   @buttons "max-[980px]:basis-full max-[980px]:justify-stretch"
   @menu "max-[980px]:ms-auto max-[640px]:[&_button]:min-w-11"
 

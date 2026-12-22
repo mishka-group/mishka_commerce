@@ -16,6 +16,7 @@ defmodule MishkaCommerce.Pay.Samples do
   """
 
   alias MishkaCommerce.Dev.{Sample, Samples}
+  alias MishkaCommerce.{Money, Settings}
   alias MishkaCommerce.Pay.{Payment, TaxRegistration, Tenant}
   alias MishkaPay.Provider
 
@@ -54,6 +55,7 @@ defmodule MishkaCommerce.Pay.Samples do
         match?({:ok, _module}, Provider.installed(provider)),
         do: connect(provider, scope)
 
+    if held == [], do: prices(key, sample)
     collect(@collects[key], sample, scope)
     filled = Samples.fill(sample, "orders", Payment, {"number", :reference}, &pay(&1, sample))
     if filled.made > 0 and key == "kiln", do: wait_for_a_person(sample)
@@ -70,6 +72,12 @@ defmodule MishkaCommerce.Pay.Samples do
     keys = Map.merge(%{"secret_key" => @no_key, "webhook_secret" => @no_key}, more)
     MishkaCommerce.connect_provider!(%{provider: provider, mode: :test, test_keys: keys}, scope)
   end
+
+  # In the United States the tax is added at the checkout.
+  defp prices("kiln", %{site_id: site_id, actor: actor}),
+    do: {:ok, _kept} = Settings.put(actor, "commerce.tax.in_prices", false, site_id)
+
+  defp prices(_others, _sample), do: :ok
 
   # The place was never told to a tax service, so it is written and not asked for.
   defp collect(nil, _sample, _scope), do: :ok
@@ -148,8 +156,8 @@ defmodule MishkaCommerce.Pay.Samples do
   end
 
   defp decimal(minor, currency) do
-    {:ok, money} = MishkaCommerce.Money.new(minor, currency)
-    MishkaCommerce.Money.to_pay(money).amount
+    {:ok, money} = Money.new(minor, currency)
+    MishkaCommerce.Pay.to_pay(money).amount
   end
 
   # What a card usually costs a seller, near enough for a sample.

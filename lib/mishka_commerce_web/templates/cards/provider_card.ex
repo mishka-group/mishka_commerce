@@ -62,7 +62,12 @@ defmodule MishkaCommerceWeb.Templates.Cards.ProviderCard do
         <span class={["truncate text-[11px] text-[#6f6d68]", Components.mono_font()]}>
           {@entry[:account]}
         </span>
-        <Parts.row_buttons :if={@table.actions?} table={@table} record={@record} />
+        <Parts.row_buttons
+          :if={@table.actions?}
+          table={@table}
+          record={@record}
+          class="flex-none empty:hidden max-[640px]:[&_button]:min-h-11"
+        />
       </div>
     </div>
     """

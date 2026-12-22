@@ -41,7 +41,7 @@ defmodule MishkaCommerce.Pay.Fragments.TaxPlaces do
           render &TaxPlace.place/1
 
           ui do
-            width "minmax(0,1.4fr)"
+            width "minmax(0,2fr)"
             extra %{phone: :title}
           end
         end
@@ -69,6 +69,12 @@ defmodule MishkaCommerce.Pay.Fragments.TaxPlaces do
       end
 
       row_actions do
+        actions_layout do
+          inline [:try]
+          dropdown [:more]
+          width "160px"
+        end
+
         action :try do
           type :event
           event "tax_try"
@@ -80,26 +86,33 @@ defmodule MishkaCommerce.Pay.Fragments.TaxPlaces do
           end
         end
 
-        action :number do
-          type Actions.Opens
-          event "tax_number"
-          visible fn place, _state -> place.state == :collecting end
-          payload fn place -> %{id: place.id, window: "commerce-tax-number"} end
-
+        dropdown :more do
           ui do
-            label fn -> dgettext("mishka_gervaz", "Tax number") end
-            icon "edit"
+            label fn -> dgettext("mishka_gervaz", "Actions") end
+            icon "dots"
           end
-        end
 
-        action :stop do
-          type :event
-          event "tax_stop"
-          visible fn place, _state -> place.state == :collecting end
+          action :number do
+            type Actions.Opens
+            event "tax_number"
+            visible fn place, _state -> place.state == :collecting end
+            payload fn place -> %{id: place.id, window: "commerce-tax-number"} end
 
-          ui do
-            label fn -> dgettext("mishka_gervaz", "Stop") end
-            icon "x"
+            ui do
+              label fn -> dgettext("mishka_gervaz", "Tax number") end
+              icon "edit"
+            end
+          end
+
+          action :stop do
+            type :event
+            event "tax_stop"
+            visible fn place, _state -> place.state == :collecting end
+
+            ui do
+              label fn -> dgettext("mishka_gervaz", "Stop") end
+              icon "x"
+            end
           end
         end
       end

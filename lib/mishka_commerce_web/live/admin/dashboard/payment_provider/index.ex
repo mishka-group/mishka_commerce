@@ -151,11 +151,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentProvider.Index do
     end
   end
 
-  # Which stores of the install use this provider. Only a master sees another store at all.
+  # Which stores of the install use this provider. Only a master sees another store at all, and one who picked a store
+  # asks for all of them as the master they are.
   defp used_by(actor, id) do
     if AdminSite.master?(actor),
       do:
-        [query: [filter: [provider: id], limit: @most_stores], actor: actor]
+        [query: [filter: [provider: id], limit: @most_stores], actor: %{actor | site_id: nil}]
         |> MishkaCommerce.pay_connections_of_every_store!()
         |> Enum.map(&%{id: &1.site_id, name: StoreName.of(&1.site_id), state: Setup.state(&1)})
         |> Localized.sort_by(& &1.name)
@@ -401,10 +402,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentProvider.Index do
       %{
         label: gettext("Given back, 30 days"),
         value: Money.format(sums.back),
-        note:
-          gettext("{$part} of what came through it",
-            part: Words.percent(Report.share(sums.back, sums.paid))
-          ),
+        note: sums.back |> Report.share(sums.paid) |> back_note(),
         icon: "undo",
         tone: :warn,
         testid: "commerce-provider-stat-back"
@@ -420,9 +418,15 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentProvider.Index do
 
   defp fees_note(%{by_hand: true}, _sums, _all), do: gettext("no provider fee")
 
-  defp fees_note(_provider, sums, _all),
-    do:
-      gettext("{$part} of what it moved", part: Words.percent(Report.share(sums.fees, sums.paid)))
+  defp fees_note(_provider, sums, _all), do: sums.fees |> Report.share(sums.paid) |> of_moved()
+
+  defp of_moved(nil), do: gettext("nothing moved yet")
+  defp of_moved(part), do: gettext("{$part} of what it moved", part: Words.percent(part))
+
+  defp back_note(nil), do: gettext("nothing came through it yet")
+
+  defp back_note(part),
+    do: gettext("{$part} of what came through it", part: Words.percent(part))
 
   defp mode_options do
     [%{value: "live", label: gettext("Live")}, %{value: "test", label: gettext("Test mode")}]

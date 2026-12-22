@@ -341,8 +341,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Tax.Index do
 
   defp price_options do
     [
-      %{value: "in", label: gettext("Tax is inside the prices")},
-      %{value: "out", label: gettext("Tax is added at the checkout")}
+      %{value: "in", label: gettext("Inside the prices")},
+      %{value: "out", label: gettext("Added at the checkout")}
     ]
   end
 
