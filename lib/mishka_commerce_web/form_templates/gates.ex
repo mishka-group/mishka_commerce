@@ -15,7 +15,7 @@ defmodule MishkaCommerceWeb.FormTemplates.Gates do
   | a step: the groups it names, each under its own gate | `groups_for_step/3` of the same module |
   | a field that waits for another (`depends_on`) | shown once the other holds something |
   | a `:hidden` field | never a line to read |
-  | a field an Ash field policy forbids, or one that was not loaded | here: it is not drawn at all |
+  | a field an Ash field policy forbids, or one that was not loaded | here: it is not drawn at all. A `virtual` field is an argument of the action, so it is drawn beside a relation of its name |
 
   A gate that closes keeps the value on the server: what is not drawn is in no part of the page.
   """
@@ -71,9 +71,10 @@ defmodule MishkaCommerceWeb.FormTemplates.Gates do
       not waiting?(field, state)
   end
 
-  defp forbidden?(%{name: name}, %{form: %Phoenix.HTML.Form{data: %{} = record}}) do
+  defp forbidden?(%{name: name} = field, %{form: %Phoenix.HTML.Form{data: %{} = record}}) do
     case Map.get(record, name) do
-      %struct{} when struct in [Ash.ForbiddenField, Ash.NotLoaded] -> true
+      %Ash.ForbiddenField{} -> true
+      %Ash.NotLoaded{} -> field[:virtual] != true
       _value -> false
     end
   end

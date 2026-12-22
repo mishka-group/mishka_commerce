@@ -25,7 +25,7 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
   @input "h-8 w-full rounded-lg border px-2 text-xs font-semibold text-[#17161a] outline-none focus:border-[#5b57d6] max-[640px]:h-11"
 
   @impl true
-  def mount(socket), do: {:ok, assign(socket, drafts: %{}, errors: %{})}
+  def mount(socket), do: {:ok, assign(socket, drafts: %{}, errors: %{}, seen: %{})}
 
   @impl true
   def update(%{table: table, records: records} = assigns, socket) do
@@ -62,17 +62,24 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
 
   @impl true
   def handle_event("change", params, socket) do
-    drafts = drafts(socket.assigns.rows, params["rows"])
-    {:noreply, assign(socket, drafts: drafts, errors: still(socket.assigns.errors, drafts))}
+    %{rows: rows, errors: errors, seen: seen} = socket.assigns
+    drafts = drafts(rows, params["rows"])
+
+    {:noreply,
+     assign(socket,
+       drafts: drafts,
+       errors: still(errors, drafts),
+       seen: seen(seen, drafts, rows)
+     )}
   end
 
   def handle_event("save", params, %{assigns: %{rows: rows, table: table}} = socket) do
     drafts = drafts(rows, params["rows"])
-    {:noreply, save(socket, drafts, table)}
+    {:noreply, socket |> update(:seen, &seen(&1, drafts, rows)) |> save(drafts, table)}
   end
 
   def handle_event("cancel", _params, socket),
-    do: {:noreply, assign(socket, drafts: %{}, errors: %{})}
+    do: {:noreply, assign(socket, drafts: %{}, errors: %{}, seen: %{})}
 
   defp save(socket, drafts, _table) when drafts == %{}, do: assign(socket, :drafts, %{})
 
@@ -84,7 +91,7 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
           %{id: id, cells: cells} = row(table, record),
           changes = changed(cells, drafts[id]),
           changes != %{},
-          do: %{record: record, changes: changes}
+          do: %{record: record, changes: changes, seen: socket.assigns.seen[id]}
 
     answered = apply(module, function, [edits, state])
     errors = Map.merge(refused(drafts, edits), answered)
@@ -100,7 +107,18 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
       send(self(), {:commerce_grid, :saved, saved})
     end
 
-    assign(socket, drafts: left, errors: errors)
+    assign(socket,
+      drafts: left,
+      errors: errors,
+      seen: Map.take(socket.assigns.seen, Map.keys(left))
+    )
+  end
+
+  # What stood in a row's cells as its first letter was typed: the row may change under the person's hands.
+  defp seen(seen, drafts, rows) do
+    for %{id: id, cells: cells} <- rows, is_map_key(drafts, id), into: %{} do
+      {id, seen[id] || for({name, %{value: value}} <- cells, into: %{}, do: {name, value})}
+    end
   end
 
   # A cell the person had when they typed and has no more: the record moved, or was closed to them.
@@ -207,13 +225,21 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
               data-testid={@table.testid <> "-row"}
             >
               <div
-                :for={column <- @table.columns}
+                :for={{column, at} <- Enum.with_index(@table.columns)}
                 role="cell"
                 class={[
-                  "min-w-0",
-                  is_nil(row.cells[to_string(column.name)]) && "max-[980px]:col-span-2"
+                  "min-w-0 max-[980px]:text-start",
+                  Parts.align(column),
+                  at == 0 && "max-[980px]:col-span-2"
                 ]}
               >
+                <span
+                  :if={at > 0 and is_nil(row.cells[to_string(column.name)])}
+                  class="hidden text-[10.5px] font-bold text-[#6f6d68] max-[980px]:block"
+                  aria-hidden="true"
+                >
+                  {Parts.column_label(column)}
+                </span>
                 <Shared.render_cell
                   :if={is_nil(row.cells[to_string(column.name)])}
                   column={column}
