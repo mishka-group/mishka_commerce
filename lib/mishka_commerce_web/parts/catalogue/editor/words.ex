@@ -134,7 +134,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Words do
   def collections?(state), do: collections(state) != []
 
   @doc "Which of them the product is in."
-  @spec in_collections(map()) :: [String.t()]
+  @spec in_collections(map() | nil) :: [String.t()]
   def in_collections(%{collections: collections}) when is_list(collections),
     do: for(%{id: id, kind: :hand} <- collections, do: id)
 
