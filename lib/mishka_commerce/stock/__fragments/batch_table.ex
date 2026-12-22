@@ -9,6 +9,7 @@ defmodule MishkaCommerce.Stock.Fragments.BatchTable do
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerce.Helpers.StoreField
+  alias MishkaCommerceWeb.FieldTypes.UnitsEach
   alias MishkaCommerceWeb.FormTemplates.TypedPick
   alias MishkaCommerceWeb.Parts.Stock.{BatchCard, Change}
 
@@ -132,7 +133,7 @@ defmodule MishkaCommerce.Stock.Fragments.BatchTable do
 
       groups do
         group :batch do
-          fields [:site_id, :name, :arrives_in, :variant_id, :units, :supplier, :location_id]
+          fields [:site_id, :name, :arrives_in, :variant_ids, :units_of, :supplier, :location_id]
 
           ui do
             columns 2
@@ -180,11 +181,11 @@ defmodule MishkaCommerce.Stock.Fragments.BatchTable do
           end
         end
 
-        field :variant_id, :relation do
+        field :variant_ids, :relation do
           virtual true
           required true
           resource MishkaCommerce.Stock.Shelf
-          mode :search
+          mode :search_multi
           page_size 20
           load_action {:master_list, :list}
           load &Change.variants/2
@@ -193,21 +194,20 @@ defmodule MishkaCommerce.Stock.Fragments.BatchTable do
 
           ui do
             span 2
-            label fn -> dgettext("mishka_gervaz", "Variant") end
+            label fn -> dgettext("mishka_gervaz", "Variants in it") end
             placeholder fn -> dgettext("mishka_gervaz", "Part of a name, an option or a SKU") end
             empty_text fn -> dgettext("mishka_gervaz", "No variant fits") end
           end
         end
 
-        field :units, :number do
+        field :units_of, UnitsEach do
           virtual true
-          required true
-          default 12
-          min 1
-          max 9_999
+          options &Change.picked_variants/1
+          visible &Change.picked_any?/1
 
           ui do
-            label fn -> dgettext("mishka_gervaz", "Units") end
+            span 2
+            label fn -> dgettext("mishka_gervaz", "Units of each") end
           end
         end
 

@@ -41,6 +41,7 @@ defmodule MishkaCommerceWeb.UIAdapter do
 
   alias MishkaCommerce.Helpers.Secret
   alias MishkaCommerceWeb.UIAdapter.{Icons, Pieces}
+  alias MishkaGervaz.UIAdapters.Tailwind
   alias Phoenix.LiveView.JS
 
   use MishkaGervaz.Behaviours.UIAdapter,
@@ -60,6 +61,7 @@ defmodule MishkaCommerceWeb.UIAdapter do
       :drawer_foot,
       :add_row,
       :remove_row,
+      :menu_item,
       :facts,
       :info,
       :section_title
@@ -84,6 +86,7 @@ defmodule MishkaCommerceWeb.UIAdapter do
   defdelegate drawer_foot(assigns), to: Pieces
   defdelegate add_row(assigns), to: Pieces
   defdelegate remove_row(assigns), to: Pieces
+  defdelegate menu_item(assigns), to: Pieces
   defdelegate facts(assigns), to: Pieces
   defdelegate info(assigns), to: Pieces
   defdelegate section_title(assigns), to: Pieces
@@ -106,6 +109,7 @@ defmodule MishkaCommerceWeb.UIAdapter do
   @doc """
   The menu of a row: a button with three dots, and its actions one under the other in the browser's top layer, so no card or
   scrolling frame cuts it off. Escape, a press outside and a press on an action close it, as on the stock piece.
+  Its arrow keys are the stock menu's too, from the gervaz that has them.
   """
   def dropdown(assigns) do
     assigns = assign(assigns, :menu, "commerce-menu-#{System.unique_integer([:positive])}")
@@ -130,6 +134,7 @@ defmodule MishkaCommerceWeb.UIAdapter do
       </button>
       <div
         id={@menu}
+        phx-hook={menu_keys()}
         popover="auto"
         style={"position-anchor: --#{@menu}; position-area: block-end span-inline-start; position-try-fallbacks: flip-block"}
         class={[
@@ -161,6 +166,12 @@ defmodule MishkaCommerceWeb.UIAdapter do
   def button(assigns), do: super(assigns)
 
   defp menu_items, do: @menu_items
+
+  # gervaz 0.0.16 has no keys for a menu: Tab goes through the actions there.
+  defp menu_keys do
+    if Code.ensure_loaded?(Tailwind) and function_exported?(Tailwind, :menu_hook, 0),
+      do: Function.capture(Tailwind, :menu_hook, 0).()
+  end
 
   defp look_class(:main), do: @main
   defp look_class(:danger), do: @danger

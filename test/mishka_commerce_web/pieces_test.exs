@@ -153,6 +153,40 @@ defmodule MishkaCommerceWeb.PiecesTest do
     refute has_element?(view, "[data-testid=pieces-products-grid]")
   end
 
+  # A look's row takes the place of another's by its id, and the browser keeps the old one, emptied, when their
+  # tags differ. The grid draws no streamed row.
+  @tag :store
+  test "every look a table can switch between draws its rows with one tag", %{conn: conn} do
+    {:ok, modules} = :application.get_key(:mishka_commerce, :modules)
+
+    looks =
+      for resource <- modules,
+          Spark.Dsl.is?(resource, Ash.Resource),
+          MishkaGervaz.Resource in Spark.extensions(resource),
+          %{presentation: %{switchable_templates: [_one, _two | _more] = looks}} <-
+            [MishkaGervaz.Resource.Info.Table.config(resource)],
+          look <- looks,
+          look != EditGrid,
+          do: look
+
+    assert looks |> Enum.uniq() |> Enum.sort() == [Gallery, Lanes, MiniRows, Rows],
+           "draw the new look here too: #{inspect(looks)}"
+
+    view = open(conn)
+    lists = Enum.flat_map(~w(pieces-products pieces-lanes pieces-mini), &tags(view, &1))
+    view |> element("[data-testid=pieces-products-switch] button", "Grid") |> render_click()
+    assert [_one_tag] = Enum.uniq(lists ++ tags(view, "pieces-products"))
+  end
+
+  defp tags(view, list) do
+    view
+    |> render()
+    |> LazyHTML.from_document()
+    |> LazyHTML.query("[data-testid=#{list}] [phx-update=stream] > *")
+    |> LazyHTML.tag()
+    |> tap(&assert(&1 != [], list))
+  end
+
   @tag :store
   test "the edit grid keeps what fits, and says what does not beside its cell", %{conn: conn} do
     view = open(conn)

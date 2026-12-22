@@ -8,7 +8,7 @@ defmodule MishkaCommerceWeb.FormTemplates.TypedPick do
   would save the old choice, or none, and say it is saved. Here a text that is exactly one of the choices, in
   whatever letters, is taken as that choice, and anything else is refused on the field until something is picked.
 
-  Every form with a field in `mode :search` names the three handlers:
+  Every form with a field in `mode :search` or `:search_multi` names the three handlers:
 
       events do
         relation TypedPick.Relation
@@ -35,7 +35,7 @@ defmodule MishkaCommerceWeb.FormTemplates.TypedPick do
          %{dropdown_open?: true, search_term: typed} when is_binary(typed) and typed != "" <-
            RelationHandler.get_current_opts(state, name) do
       case choice(field, state, typed) do
-        {label, value} -> pick(name, label, value, state, socket)
+        {label, value} -> pick(field, label, value, state, socket)
         nil -> keep(name, String.trim(typed), params, state, socket)
       end
     else
@@ -68,7 +68,15 @@ defmodule MishkaCommerceWeb.FormTemplates.TypedPick do
   defp plain(text),
     do: text |> to_string() |> Localized.unmark() |> String.trim() |> String.downcase()
 
-  defp pick(name, label, value, state, socket) do
+  # One more of a picker that takes many, beside those it has.
+  defp pick(%{mode: :search_multi, name: name}, label, value, state, socket) do
+    params = %{"filter" => to_string(name), "id" => to_string(value), "label" => label}
+    picked? = to_string(value) in RelationHandler.get_current_selected_list(state, name)
+    new_socket = if picked?, do: socket, else: stock("toggle", params, state, socket)
+    stock("close_dropdown", params, new_socket.assigns.form_state, new_socket)
+  end
+
+  defp pick(%{name: name}, label, value, state, socket) do
     params = %{"filter" => to_string(name), "id" => to_string(value), "label" => label}
     stock("select", params, state, socket)
   end

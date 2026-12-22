@@ -13,7 +13,7 @@ defmodule MishkaCommerceWeb.FormTemplates.TypedPickTest do
     searching =
       for resource <- DomainInfo.resources(MishkaCommerce),
           fields = Form.fields(resource),
-          Enum.any?(fields, &(Map.get(&1, :mode) == :search)),
+          Enum.any?(fields, &(Map.get(&1, :mode) in [:search, :search_multi])),
           do: resource
 
     assert MishkaCommerce.Store.CurrencyForm in searching

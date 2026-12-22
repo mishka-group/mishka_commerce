@@ -48,6 +48,15 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
     settled(view)
   end
 
+  # A press on a variant in the open list of the batch's picker.
+  defp pick(view, id) do
+    view
+    |> element("#commerce-stock-batch [phx-hook$=SearchSelect][id*=variant_ids]")
+    |> render_hook("relation_toggle", %{"filter" => "variant_ids", "id" => id, "label" => "It"})
+
+    settled(view)
+  end
+
   defp open(view, id) do
     send(view.pid, {:row_action, "stock_change", %{"id" => id}})
     settled(view)
@@ -233,12 +242,17 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
 
       click(view, "commerce-stock-expect")
 
+      view
+      |> element("#commerce-stock-batch form")
+      |> render_change(%{"form" => %{"site_id" => World.site_id(world)}})
+
+      pick(view, id)
+
       submit(view, "commerce-stock-batch", %{
         "name" => "Firing",
         "site_id" => World.site_id(world),
         "arrives_in" => "3",
-        "variant_id" => id,
-        "units" => "12"
+        "units_of" => %{id => "12"}
       })
 
       assert_stock(world, :bowl, coming: 12)
@@ -304,9 +318,58 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
       settled(view)
       render_submit(form, %{"rows" => rows})
       html = unmarked(settled(view))
-      assert html =~ "it is 9 now. Count it again."
-
+      assert html =~ "Somebody changed this to “9” meanwhile. Save again to keep yours."
       assert_stock(world, :mug, on_shelf: 12, held: 3)
+
+      render_submit(form, %{"rows" => rows})
+      settled(view)
+      assert_stock(world, :mug, to_sell: 11, held: 3)
+    end
+
+    test "a refused number typed again, or another one, is counted against what is there now", %{
+      site: site,
+      world: world
+    } do
+      world = mugs(world)
+      %{id: id} = shelf(world, :mug)
+      view = list(admin_conn(site, @keeper))
+      {form, rows} = counting(view, %{id => "11"})
+      {:ok, _hold} = hold(world, :ana, mug: 3)
+      render_submit(form, %{"rows" => rows})
+      assert unmarked(settled(view)) =~ "Somebody changed this to “9” meanwhile"
+
+      typed = &%{"_target" => ["rows", id, "to_sell"], "rows" => %{id => %{"to_sell" => &1}}}
+      for units <- ["1", "10"], do: render_change(form, typed.(units))
+      refute unmarked(settled(view)) =~ "Somebody changed this"
+      render_submit(form, %{"rows" => %{id => %{"to_sell" => "10"}}})
+      settled(view)
+      assert_stock(world, :mug, to_sell: 10, held: 3)
+    end
+
+    test "a link of the menu asks before what was counted is lost", %{site: site, world: world} do
+      world = mugs(world)
+      %{id: id} = shelf(world, :mug)
+      view = list(admin_conn(site, @keeper))
+      click(view, "commerce-stock-count")
+      assert has_element?(view, "[phx-hook=PbLeaveGuard][data-armed=false]")
+      counting_on(view, id, "11")
+      assert has_element?(view, "[phx-hook=PbLeaveGuard][data-armed=true]")
+
+      render_hook(view, "leaving", %{"to" => "/admin/dashboard/commerce"})
+      assert has_element?(view, "[role=alertdialog]", "Leave the grid?")
+      view |> element("[role=alertdialog] button", "Keep editing") |> render_click()
+      assert has_element?(view, "[phx-hook=PbLeaveGuard][data-armed=true]")
+
+      render_hook(view, "leaving", %{"to" => "/admin/dashboard/commerce"})
+      view |> element("[role=alertdialog]") |> render_submit()
+      assert_redirect(view, "/admin/dashboard/commerce")
+      assert_stock(world, :mug, to_sell: 12)
+    end
+
+    defp counting_on(view, id, units) do
+      view
+      |> element("[data-testid=commerce-stock-grid]")
+      |> render_change(%{"rows" => %{id => %{"to_sell" => units}}})
     end
   end
 
@@ -361,11 +424,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
       view = list(admin_conn(site, @keeper))
       click(view, "commerce-stock-expect")
 
+      pick(view, shelf(world, :mug).id)
+
       submit(view, "commerce-stock-batch", %{
         "name" => "Kiln firing 49",
         "arrives_in" => "3",
-        "variant_id" => shelf(world, :mug).id,
-        "units" => "12",
+        "units_of" => %{shelf(world, :mug).id => "12"},
         "supplier" => "Our studio"
       })
 
@@ -381,6 +445,94 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
       settled(view)
       assert_stock(world, :mug, to_sell: 13)
       assert_adds_up(world)
+    end
+  end
+
+  describe "a batch of several variants" do
+    test "each has its own units, and they are received together", %{site: site, world: world} do
+      world = mugs(world, 1) |> sells(:bowl, "Batch Bowl")
+      ids = Enum.map([:mug, :bowl], &shelf(world, &1).id)
+      view = list(admin_conn(site, @keeper))
+      click(view, "commerce-stock-expect")
+      refute has_element?(view, "[data-role=commerce-units-each]")
+      Enum.each(ids, &pick(view, &1))
+
+      for id <- ids do
+        assert has_element?(
+                 view,
+                 "[data-role=commerce-units-each] input[name$='[#{id}]'][value='12']"
+               )
+      end
+
+      [mug, bowl] = ids
+
+      submit(view, "commerce-stock-batch", %{
+        "name" => "Mixed firing",
+        "arrives_in" => "3",
+        "units_of" => %{mug => "5", bowl => "0"}
+      })
+
+      assert unmarked(render(view)) =~ "a whole number from 1 to 9,999"
+      assert [] = MishkaCommerce.list_batches!(tenant: site.id, authorize?: false)
+
+      submit(view, "commerce-stock-batch", %{
+        "name" => "Mixed firing",
+        "arrives_in" => "3",
+        "units_of" => %{mug => "5", bowl => "7"}
+      })
+
+      assert [%{id: id}] = MishkaCommerce.list_batches!(tenant: site.id, authorize?: false)
+      assert_stock(world, :mug, coming: 5, to_sell: 1)
+      assert_stock(world, :bowl, coming: 7, to_sell: 0)
+
+      send(view.pid, {:row_action, "batch_receive", %{"id" => id}})
+      settled(view)
+      assert_stock(world, :mug, coming: 0, to_sell: 6)
+      assert_stock(world, :bowl, coming: 0, to_sell: 7)
+      assert_adds_up(world)
+    end
+
+    test "what is typed and not picked is refused, and the picks stay", %{
+      site: site,
+      world: world
+    } do
+      world = mugs(world, 1)
+      %{id: id} = shelf(world, :mug)
+      view = list(admin_conn(site, @keeper))
+      click(view, "commerce-stock-expect")
+      pick(view, id)
+
+      picker = element(view, "#commerce-stock-batch [phx-hook$=SearchSelect][id*=variant_ids]")
+      render_hook(picker, "relation_focus", %{"filter" => "variant_ids"})
+
+      render_hook(picker, "relation_search", %{
+        "filter" => "variant_ids",
+        "_search_variant_ids" => "no such thing"
+      })
+
+      values = %{"name" => "Firing", "arrives_in" => "3", "units_of" => %{id => "5"}}
+      submit(view, "commerce-stock-batch", values)
+      assert unmarked(render(view)) =~ "is not in the list. Pick one from it."
+      assert [] = MishkaCommerce.list_batches!(tenant: site.id, authorize?: false)
+      assert has_element?(view, "[data-role=commerce-units-each] input[name$='[#{id}]']")
+    end
+
+    test "a variant taken off again is not in it", %{site: site, world: world} do
+      world = mugs(world, 1) |> sells(:bowl, "Batch Bowl")
+      ids = [mug, bowl] = Enum.map([:mug, :bowl], &shelf(world, &1).id)
+      view = list(admin_conn(site, @keeper))
+      click(view, "commerce-stock-expect")
+      Enum.each(ids ++ [bowl], &pick(view, &1))
+      refute has_element?(view, "[data-role=commerce-units-each] input[name$='[#{bowl}]']")
+
+      submit(view, "commerce-stock-batch", %{
+        "name" => "Only mugs",
+        "arrives_in" => "3",
+        "units_of" => %{mug => "5", bowl => "7"}
+      })
+
+      assert_stock(world, :mug, coming: 5)
+      assert_stock(world, :bowl, coming: 0)
     end
   end
 

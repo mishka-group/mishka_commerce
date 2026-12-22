@@ -48,6 +48,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Product.Index do
   }
 
   alias MishkaCommerceWeb.Shared.{LiveSwitch, Pages, Refusal, StoreName}
+  alias MishkaCommerceWeb.Templates.EditGrid.Leaving
   alias MishkaGervaz.Table.Web.Live, as: Table
   alias MishkaGervaz.Toast
 
@@ -60,6 +61,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Product.Index do
       socket
       |> assign(product: nil, products: @products)
       |> Ask.attach()
+      |> Leaving.attach()
       |> Windows.attach()
       |> LiveSwitch.tables(["products", "stock"], &load/1)
       |> Toast.attach()

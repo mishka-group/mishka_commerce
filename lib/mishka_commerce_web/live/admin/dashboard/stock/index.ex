@@ -33,6 +33,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
   alias MishkaCommerceWeb.{Components, Slots, UIAdapter}
   alias MishkaCommerceWeb.Parts.Stock.{Drawer, List, Rules, Words}
   alias MishkaCommerceWeb.Shared.{FormWindow, LiveSwitch, Refusal, SavedViews, StoreName}
+  alias MishkaCommerceWeb.Templates.EditGrid.Leaving
   alias MishkaGervaz.Table.Web.Live
   alias MishkaGervaz.Toast
   alias Phoenix.LiveView.JS
@@ -73,6 +74,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
         moving: %{site_id: user.site_id}
       )
       |> Ask.attach()
+      |> Leaving.attach()
       |> Windows.attach()
       |> FormWindow.attach()
       |> Toast.attach()

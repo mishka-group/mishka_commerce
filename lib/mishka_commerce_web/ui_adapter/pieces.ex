@@ -606,6 +606,23 @@ defmodule MishkaCommerceWeb.UIAdapter.Pieces do
     """
   end
 
+  @doc "An action of a row's menu, with its icon, and under its `label` a `note` that says what it does."
+  def menu_item(assigns) do
+    assigns = assign(assigns, :passed, passed(assigns))
+
+    ~H"""
+    <button type="button" class="flex h-auto! cursor-pointer items-start! py-2 text-start" {@passed}>
+      <.glyph name={@icon} size={14} class="mt-0.5 flex-none" />
+      <span class="min-w-0">
+        <span class="lbl block">{@label}</span>
+        <span class="block text-[11px] leading-[1.35] font-medium whitespace-normal text-[#6f6d68]">
+          {@note}
+        </span>
+      </span>
+    </button>
+    """
+  end
+
   @doc "The square button that takes a row off a list. `label` is read by a screen reader: which row."
   def remove_row(assigns) do
     assigns = assign(assigns, :passed, passed(assigns))

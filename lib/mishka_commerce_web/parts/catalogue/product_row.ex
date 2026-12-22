@@ -8,18 +8,48 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductRow do
   it, its stock, its price, and the map its card draws.
   """
 
+  use Phoenix.Component
   use Gettext, backend: MishkaCmsCore.Gettext
+
+  import MishkaGervaz.Helpers, only: [resolve_label: 1]
 
   alias MishkaCmsCore.Localized
   alias MishkaCmsCoreWeb.Templates.SiteCell
   alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerceWeb.Shared.Money, as: MoneyWords
+  alias MishkaCommerceWeb.UIAdapter
   alias MishkaGervaz.Table.Templates.Shared
 
   @doc "What the product is called."
   @spec name(map()) :: String.t()
   def name(%{listed: %{name: name}}) when is_binary(name) and name != "", do: name
   def name(_unnamed), do: gettext("No name yet")
+
+  @doc "A move of its row's menu, with the line of the action's `extra` that says what it does."
+  @spec menu_item(map(), map(), term()) :: Phoenix.LiveView.Rendered.t()
+  def menu_item(%{id: id}, %{event: event, ui: ui}, target) do
+    assigns = %{
+      __changed__: nil,
+      event: event,
+      values: JSON.encode!(%{id: id}),
+      icon: ui.icon,
+      label: resolve_label(ui.label),
+      note: resolve_label(ui.extra.note),
+      target: target
+    }
+
+    ~H"""
+    <UIAdapter.menu_item
+      icon={@icon}
+      label={@label}
+      note={@note}
+      phx-click="custom_event"
+      phx-value-event={@event}
+      phx-value-values={@values}
+      phx-target={@target}
+    />
+    """
+  end
 
   @doc "Its photo."
   @spec photo(map()) :: String.t() | nil

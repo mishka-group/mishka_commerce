@@ -89,10 +89,11 @@ defmodule MishkaCommerce.Stock.Batch do
     end
 
     create :create do
-      description "Expects a batch: its lines, or one variant and its units."
+      description "Expects a batch: its lines, the units of each variant by its id, or one variant and its units."
       primary? true
       accept @fields
       argument :lines, {:array, :map}, constraints: [max_length: 2_000]
+      argument :units_of, :map
       argument :variant_id, :uuid
       argument :units, :integer, constraints: [min: 1, max: 9_999]
       argument :arrives_in, :integer, constraints: [min: 0, max: 365]
@@ -106,6 +107,7 @@ defmodule MishkaCommerce.Stock.Batch do
       multitenancy :allow_global
       accept [:site_id | @fields]
       argument :lines, {:array, :map}, constraints: [max_length: 2_000]
+      argument :units_of, :map
       argument :variant_id, :uuid
       argument :units, :integer, constraints: [min: 1, max: 9_999]
       argument :arrives_in, :integer, constraints: [min: 0, max: 365]

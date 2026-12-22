@@ -39,6 +39,12 @@ Read first, in the `__extensions/` folder of the CMS checkout:
   | `StepCards` | Order flow (`look: :flow`), the order of ways to pay, a hand-made collection, the menu |
   | `Tracking` | One shipment, One return |
 
+- **A table that switches looks draws a row and a card with the same tag** (`<div>`): LiveView empties a stream row whose
+  id comes back with another one.
+- **A page with an `EditGrid` attaches `Templates.EditGrid.Leaving`** after `Ask`, and draws its `guard/1` and `window/1`, so
+  leaving asks while something is typed. What a cell must be goes in the grid's `check:` option.
+- **A filter no control shows is `visible` for everybody and named in `quiet:`**, with `Components.mark_bar/1` over the list:
+  gervaz drops a filter that is not visible from the address.
 - **Every table names the gate**: `events do hooks MishkaCommerceWeb.Templates.Gate.Hooks end`. A template
   hides what gervaz's stock one hides, and the hooks refuse the same action when its event is sent by hand.
   A test fails on a table without it. A table with hooks of its own writes them in its `hooks` section, as

@@ -89,7 +89,7 @@ defmodule MishkaCommerceWeb.Templates.Gallery do
       )
 
     ~H"""
-    <article
+    <div
       id={@id}
       role="listitem"
       class={[
@@ -109,7 +109,7 @@ defmodule MishkaCommerceWeb.Templates.Gallery do
         record: @record,
         table: @table
       })}
-    </article>
+    </div>
     """
   end
 
