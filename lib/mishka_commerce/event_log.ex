@@ -11,6 +11,8 @@ defmodule MishkaCommerce.EventLog do
   A resource that holds a buyer's personal data never joins it, so an erase has no history to chase
   (ADR 0012).
 
+  What a resource calls `sensitive? true` is in no row (`MishkaCommerce.Resources.Changes.EventSecrets`).
+
   `site_id` is copied onto the row as it is written (`MishkaCommerce.Resources.Changes.EventSite`),
   so a store's history is read through an index. The rows are a log, never replayed.
   """
@@ -24,7 +26,7 @@ defmodule MishkaCommerce.EventLog do
     extensions: [AshEvents.EventLog]
 
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
-  alias MishkaCommerce.Resources.Changes.EventSite
+  alias MishkaCommerce.Resources.Changes.{EventSecrets, EventSite}
   alias MishkaCommerce.Resources.Checks.Master
 
   postgres do
@@ -87,6 +89,7 @@ defmodule MishkaCommerce.EventLog do
 
   changes do
     change EventSite, on: [:create]
+    change EventSecrets, on: [:create]
   end
 
   attributes do

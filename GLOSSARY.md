@@ -240,6 +240,16 @@ One part of Commerce with its own folder, resources, pages and tests (catalogue,
 on). Shared files only fold what the areas give (ADR 0003).
 _Avoid_: module, context
 
+**Kept secret**:
+A key or a password a record already holds. A page says only that there is one, or that it cannot be read
+any more and must be typed again.
+_Avoid_: saved password (in code), masked value
+
+**Meanwhile**:
+What a person is told when somebody else saved the same record while their form was open: the other
+value, and the choice to keep theirs or take it.
+_Avoid_: conflict, stale record (in UI text)
+
 **Lane**:
 One builder's piece of a wave in `docs/plan/build-order.md`, with the files it owns.
 
