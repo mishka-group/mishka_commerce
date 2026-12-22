@@ -17,6 +17,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
   alias MishkaCommerce.Helpers.StoreField
   alias MishkaCommerceWeb.FieldTypes.{Money, StructFields}
   alias MishkaCommerceWeb.FormTemplates.TypedPick
+  alias MishkaCommerceWeb.Parts.Catalogue.CollectionForms
   alias MishkaCommerceWeb.Parts.Offers.{Fields, List, Words}
   alias MishkaCommerceWeb.Shared.Search
   alias MishkaCommerceWeb.Templates.Columns
@@ -340,6 +341,8 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
           fields [
             :cart_from_minor,
             :segment_id,
+            :collection_ids,
+            :product_ids,
             :limit_total,
             :first_order_only,
             :once_per_customer,
@@ -529,6 +532,40 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
             description fn ->
               dgettext("mishka_gervaz", "What the items cost together, before any discount.")
             end
+          end
+        end
+
+        field :collection_ids, :multi_select do
+          options &Fields.collections/1
+          visible &Fields.collections?/1
+
+          ui do
+            span 2
+            label fn -> dgettext("mishka_gervaz", "Only for these collections") end
+
+            description fn ->
+              dgettext(
+                "mishka_gervaz",
+                "Tick none, and pick no product below, and it is for everything you sell."
+              )
+            end
+          end
+        end
+
+        field :product_ids, :relation do
+          resource MishkaCommerce.Catalogue.Product
+          mode :search_multi
+          page_size 20
+          load_action {:master_read, :read}
+          load &CollectionForms.products/2
+          search_field :known_as
+          display_field &CollectionForms.product/1
+
+          ui do
+            span 2
+            label fn -> dgettext("mishka_gervaz", "Only for these products") end
+            placeholder fn -> dgettext("mishka_gervaz", "Part of a name") end
+            empty_text fn -> dgettext("mishka_gervaz", "No product fits") end
           end
         end
 

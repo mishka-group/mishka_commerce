@@ -15,6 +15,7 @@ defmodule MishkaCommerce.Offers.OrderTest do
   alias MishkaCmsCore.Notify.Notification
   alias MishkaCommerce.Offers
   alias MishkaCommerce.Offers.{DiscountUse, Figures, Guesses}
+  alias MishkaCommerce.Test
 
   setup do
     %{world: world() |> store(:kiln) |> person(:owner) |> customer(:mara) |> customer(:finn)}
@@ -348,7 +349,8 @@ defmodule MishkaCommerce.Offers.OrderTest do
     end
 
     test "judges the days, the least, the products and the cart again", %{world: world} do
-      product = Ash.UUID.generate()
+      world = Test.Catalogue.draft(world, :lamp)
+      product = thing(world, :lamp).id
       line = %{id: "line", unit_minor: 4_800, quantity: 1}
       with_product = [lines: [Map.put(line, :product_id, product)]]
 

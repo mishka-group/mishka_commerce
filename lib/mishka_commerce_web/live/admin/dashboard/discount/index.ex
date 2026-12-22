@@ -31,7 +31,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
   alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.States.SiteState
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, LivePage, RecordPage, Windows}
-  alias MishkaCommerce.{Events, Failure, Offers}
+  alias MishkaCommerce.{Catalogue, Events, Failure, Offers}
+  alias MishkaCommerce.Catalogue.Collections
   alias MishkaCommerce.Offers.{CodeFile, CodesForm, Discount, Examples, Figures, History, Kinds}
   alias MishkaCommerceWeb.{Components, SidebarMenu, Slots, UIAdapter}
   alias MishkaCommerceWeb.Parts.Offers.{Cards, List, Moves, Words}
@@ -76,7 +77,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
       |> Windows.attach()
       |> FormWindow.attach()
       |> Toast.attach()
-      |> LiveSwitch.tables(["discounts", "segments"], &found/1)
+      |> LiveSwitch.tables(["discounts", "segments", "products"], &found/1)
       |> found()
 
     {:ok, new_socket}
@@ -102,6 +103,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
       codes: codes(discount, opts),
       examples: Examples.carts(site_id, discount.currency),
       link: shop_link(discount),
+      only: limited(discount),
       sees_buyers?: sees_buyers?(opts[:actor])
     )
     |> tried()
@@ -381,7 +383,15 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
   defp together(%{together: :any}), do: gettext("Any other discount")
 
   defp limited(%{product_ids: [], collection_ids: []}), do: nil
-  defp limited(_some), do: gettext("Only some products")
+
+  defp limited(%{product_ids: products, collection_ids: collections, site_id: site_id}) do
+    named = for {name, id} <- Collections.names(site_id), id in collections, do: name
+
+    case named ++ Catalogue.names(products, site_id) do
+      [] -> gettext("Nothing: what it was for is deleted")
+      names -> gettext("Only {$names}", names: Localized.list(names))
+    end
+  end
 
   defp entries(history) do
     Enum.map(history, fn %{action: action, at: at, who: who} ->

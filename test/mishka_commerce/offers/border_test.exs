@@ -15,6 +15,7 @@ defmodule MishkaCommerce.Offers.BorderTest do
 
   alias MishkaCommerce.Offers
   alias MishkaCommerce.Offers.DiscountUse
+  alias MishkaCommerce.Test
 
   @lamp "0198d3a0-0000-7000-8000-000000000001"
   @bowl "0198d3a0-0000-7000-8000-000000000002"
@@ -81,9 +82,11 @@ defmodule MishkaCommerce.Offers.BorderTest do
     end
 
     test "changed so the discount has nothing left says so", %{world: world} do
-      world = discount(world, :lamps, code: "LAMPS", product_ids: [@lamp])
-      priced = price(world, "LAMPS", by: :mara, cart: [lines: @lines])
+      world = Test.Catalogue.draft(world, :lamp)
+      lamp = thing(world, :lamp).id
+      world = discount(world, :lamps, code: "LAMPS", product_ids: [lamp])
       [a, b] = @lines
+      priced = price(world, "LAMPS", by: :mara, cart: [lines: [%{a | product_id: lamp}, b]])
       cart = cart(world, lines: [%{a | product_id: @bowl}, b])
 
       assert {:refuse, sentence} = order(priced, thing(world, :mara), cart)
