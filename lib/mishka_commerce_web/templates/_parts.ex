@@ -21,7 +21,10 @@ defmodule MishkaCommerceWeb.Templates.Parts do
       template draws; the record itself when not said. A field the reader may not read is `nil` in it
     * `columns_place`, `filters_place`, `bulk_place`: the places of `MishkaCommerce.Events` whose
       parts join the columns, the filters and the bar of picked rows
-    * `edit_template`: the name of the switchable template drawn as "Edit in a grid", off the switcher
+    * `edit_template`: the name of the switchable template drawn as "Edit in a grid", off the switcher;
+      `edit_button: false` when the page has a button of its own for it
+    * `quiet`: the filters with no control of their own, set by a view or a button of the page. The form
+      keeps their value, and a view that does not name them takes it off
 
   ## Who sees what
 
@@ -230,6 +233,7 @@ defmodule MishkaCommerceWeb.Templates.Parts do
     all = Shared.merge_relation_filter_state(static.filters, state.relation_filter_state || %{})
     shown? = :filter in (static.features || [])
     filters = if shown?, do: Gate.filters(all, static, state), else: []
+    {quiet, filters} = Enum.split_with(filters, &(&1.name in (options[:quiet] || [])))
     {tabs, others} = Enum.split_with(filters, &(&1.type == :tabs))
 
     assigns =
@@ -237,6 +241,7 @@ defmodule MishkaCommerceWeb.Templates.Parts do
         all: all,
         tabs: Enum.reject(tabs, &(&1.name == options[:lanes])),
         others: others,
+        quiet: quiet,
         switch: switch(static, options)
       )
 
@@ -258,6 +263,12 @@ defmodule MishkaCommerceWeb.Templates.Parts do
         phx-target={@table.myself}
         class="contents"
       >
+        <input
+          :for={filter <- @quiet}
+          type="hidden"
+          name={filter.name}
+          value={@table.state.filter_values[filter.name]}
+        />
         <div
           :for={filter <- @tabs}
           class="mk-tabs -mx-5 mb-1 basis-[calc(100%+40px)] px-5 max-[980px]:mx-0 max-[980px]:basis-full max-[980px]:px-0"
@@ -346,7 +357,8 @@ defmodule MishkaCommerceWeb.Templates.Parts do
   end
 
   defp edit_template(%{options: options, static: static, state: state}) do
-    options[:edit_template] && Gate.opens?(static, state, :edit_cells) &&
+    options[:edit_template] && options[:edit_button] != false &&
+      Gate.opens?(static, state, :edit_cells) &&
       Enum.find(static.switchable_templates || [], &(&1.name() == options[:edit_template]))
   end
 
@@ -449,7 +461,7 @@ defmodule MishkaCommerceWeb.Templates.Parts do
 
     assigns =
       assign(assigns,
-        paged?: :paginate in (static.features || []),
+        paged?: :paginate in (static.features || []) or assigns.table[:foot?] == true,
         kind: kind,
         more?: kind in [:load_more, :infinite] and state.has_more?,
         counts: Shared.table_counts(state)
@@ -636,9 +648,12 @@ defmodule MishkaCommerceWeb.Templates.Parts do
   defp arrow("descending"), do: "↓"
   defp arrow(_none), do: "↕"
 
-  defp align(%{ui: %{align: :right}}), do: "text-end"
-  defp align(%{ui: %{align: :center}}), do: "text-center"
-  defp align(_column), do: "text-start"
+  @doc "The side a column's cells stand on."
+  @spec align(map()) :: String.t()
+  def align(column)
+  def align(%{ui: %{align: :right}}), do: "text-end"
+  def align(%{ui: %{align: :center}}), do: "text-center"
+  def align(_column), do: "text-start"
 
   @doc "One record in the columns; under 980px, one card."
   attr(:id, :string, required: true)
