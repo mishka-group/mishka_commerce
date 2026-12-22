@@ -35,8 +35,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customers.Index do
   alias MishkaCommerceWeb.{Components, Slots, UIAdapter}
   alias MishkaCommerceWeb.Parts.Buyers.{List, MergeWindow}
   alias MishkaCommerceWeb.Shared.{FormWindow, LiveSwitch, SavedViews, StoreName}
+  alias MishkaGervaz.Table.Templates.Shared
   alias MishkaGervaz.Table.Web.Live
   alias MishkaGervaz.Toast
+  alias Phoenix.LiveView.JS
 
   @list "commerce-customers"
   @add "commerce-customer-add"
@@ -52,7 +54,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customers.Index do
         list: @list,
         add: @add,
         tag: @tag,
-        picked: []
+        picked: [],
+        merges: 0
       )
       |> Ask.attach()
       |> Windows.attach()
@@ -71,8 +74,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customers.Index do
           },
           %{
             name: gettext("With store credit"),
-            filters: %{"order" => "credit"},
-            note: gettext("Who has the most to spend at the checkout, on top.")
+            filters: %{"credit" => "yes", "order" => "credit"},
+            note: gettext("Only who has some to spend at the checkout, the most on top.")
           }
         ]
       )
@@ -138,6 +141,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customers.Index do
   def handle_info({:buyers_picked, :merge, [one, other]}, socket),
     do: {:noreply, merge(socket, one, other)}
 
+  # The rows were read again as the reader: one of the two may be gone since it was picked.
+  def handle_info({:buyers_picked, :merge, _not_two}, socket),
+    do: {:noreply, Toast.push(socket, :info, gettext("Pick the two that are one person."))}
+
   def handle_info({:form_saved, :create, %Customer{} = customer}, socket) do
     words = gettext("{$name} is a customer now.", name: customer.name)
     link = [navigate: List.path(customer), link_label: gettext("Open")]
@@ -153,7 +160,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customers.Index do
 
   def handle_info({:form_saved, :create, %MergeForm{kept_id: id}}, socket) do
     link = [navigate: List.path(id), link_label: gettext("Open")]
-    {:noreply, Toast.push(socket, :ok, gettext("The two are one customer now."), link)}
+    said = Toast.push(socket, :ok, gettext("The two are one customer now."), link)
+    {:noreply, update(said, :merges, &(&1 + 1))}
   end
 
   def handle_info({:toast_undo, {:untag, %{tag: tag, customers: customers}}}, socket) do
@@ -169,6 +177,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customers.Index do
   end
 
   def handle_info(_message, socket), do: {:noreply, socket}
+
+  # Only the browser can clear the picks of a gervaz table, so each merge draws an element that does it once.
+  defp pick_none(table),
+    do: JS.push("clear_selection", target: table) |> Shared.uncheck_all(@list)
 
   defp as(%{site_id: site_id}, user), do: [actor: user, tenant: site_id]
 
