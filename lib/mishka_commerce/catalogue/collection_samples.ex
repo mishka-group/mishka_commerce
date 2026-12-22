@@ -57,7 +57,8 @@ defmodule MishkaCommerce.Catalogue.CollectionSamples do
     |> MapSet.new()
   end
 
-  defp known?(%{"names" => names}, held), do: names |> Map.values() |> Enum.any?(&(&1 in held))
+  defp known?(%{"names" => names}, held),
+    do: Enum.any?(names, fn {_language, name} -> name in held end)
 
   defp products(%{site_id: site_id} = sample) do
     ids =
