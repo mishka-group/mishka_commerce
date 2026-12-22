@@ -17,6 +17,7 @@ defmodule MishkaCommerce.Store.CurrencyForm do
 
   alias MishkaCommerce.Store.Changes.ToProfile
   alias MishkaCommerce.Store.Preparations.FromProfile
+  alias MishkaCommerceWeb.FormTemplates.TypedPick
 
   mishka_gervaz do
     form do
@@ -51,6 +52,12 @@ defmodule MishkaCommerce.Store.CurrencyForm do
             end
           end
         end
+      end
+
+      events do
+        relation TypedPick.Relation
+        validation TypedPick.Validation
+        submit TypedPick.Submit
       end
 
       hooks do

@@ -95,6 +95,12 @@ the page has the whole of it. A setting that is a list tells in "Last changes" w
 taken off; a resource that joins `MishkaCommerce.EventLog` gets its sentences and its area in
 `Store.Helpers.ChangeWords`. A refused button says why with `Shared.Refusal.sentence/1`.
 
+## A search picker takes what was typed
+
+A form with a field in `mode :search` names the three handlers of `MishkaCommerceWeb.FormTemplates.TypedPick` in its
+`events`: a text that is exactly one of the choices is taken, and any other is refused on the field, so a save never
+says it kept what it dropped. `typed_pick_test.exs` holds every form to it.
+
 ## The keyboard stays where the person is
 
 - A row's button that opens a form of the page is `type Actions.Opens`: the window opens in the browser, from the
