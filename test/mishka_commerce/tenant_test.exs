@@ -8,11 +8,18 @@ defmodule MishkaCommerce.TenantTest do
     except: [MishkaCommerce.EventLog],
     async: true
 
-  alias MishkaCommerce.Store.{SavedView, StoreProfile}
+  alias MishkaCommerce.Store.{SavedView, ShownCurrency, StoreProfile}
   alias MishkaCommerce.Test
 
   @impl true
   def row(StoreProfile, %{profile: profile}), do: profile
+
+  def row(ShownCurrency, %{site: site} = store) do
+    MishkaCommerce.show_currency!(%{code: "EUR", rate: "0.92"},
+      actor: Test.actor(store, :owner),
+      tenant: site.id
+    )
+  end
 
   def row(SavedView, %{site: site} = store) do
     MishkaCommerce.save_view!(
