@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-defmodule MishkaCommerce.Buyers.Calculations.DoneBy do
+defmodule MishkaCommerce.Helpers.DoneBy do
   @moduledoc """
   What the person of the staff in the attribute `of` is called (`MishkaCommerce.Helpers.Person`), or nil:
 

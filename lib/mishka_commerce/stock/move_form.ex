@@ -19,6 +19,7 @@ defmodule MishkaCommerce.Stock.MoveForm do
 
   alias MishkaCommerce.Helpers.StoreField
   alias MishkaCommerce.Stock.Manual.FromForm
+  alias MishkaCommerceWeb.FormTemplates.TypedPick
   alias MishkaCommerceWeb.Parts.Stock.Change
 
   mishka_gervaz do
@@ -112,6 +113,12 @@ defmodule MishkaCommerce.Stock.MoveForm do
             label fn -> dgettext("mishka_gervaz", "Units") end
           end
         end
+      end
+
+      events do
+        relation TypedPick.Relation
+        validation TypedPick.Validation
+        submit TypedPick.Submit
       end
 
       presentation do

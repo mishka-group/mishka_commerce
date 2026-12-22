@@ -45,10 +45,10 @@ defmodule MishkaCommerce.Buyers.StoreCredit do
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Accounts.User
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
-  alias MishkaCommerce.Buyers.Calculations.DoneBy
   alias MishkaCommerce.Buyers.Changes.Posted
   alias MishkaCommerce.Buyers.{Helpers, MoveCredit}
   alias MishkaCommerce.Buyers.Signals.CustomerMerged
+  alias MishkaCommerce.Helpers.DoneBy
 
   @needed dgettext_noop("errors", "is required")
   @staff_only [:reason, :source, :actor_id, :done_by, :refund_id]

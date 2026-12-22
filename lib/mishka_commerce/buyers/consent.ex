@@ -28,10 +28,10 @@ defmodule MishkaCommerce.Buyers.Consent do
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Accounts.User
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
-  alias MishkaCommerce.Buyers.Calculations.DoneBy
   alias MishkaCommerce.Buyers.Changes.{Answered, OwnCustomer, StillHere}
   alias MishkaCommerce.Buyers.{Helpers, MoveConsents}
   alias MishkaCommerce.Buyers.Signals.CustomerMerged
+  alias MishkaCommerce.Helpers.DoneBy
 
   @sources [:checkout, :account, :link, :import, :staff]
   @yes [:agreed, :source, :at, :text_shown, :actor_id, :withdrawn_at, :withdrawn_source]

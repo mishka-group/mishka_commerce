@@ -35,6 +35,7 @@ defmodule MishkaCommerce.Stock.StockMove do
     ]
 
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
+  alias MishkaCommerce.Helpers.DoneBy
   alias MishkaCommerce.Stock.Manual.ByHand
 
   @by_hand [:start, :received, :counted, :damaged, :gift, :correction]
@@ -184,16 +185,13 @@ defmodule MishkaCommerce.Stock.StockMove do
     calculate :undone,
               :boolean,
               expr(not is_nil(undoes_id) or exists(undoing, true))
+
+    calculate :by, :string, {DoneBy, of: :actor_id} do
+      description "Who changed it, for a reader of the log who may not open the people of the site."
+    end
   end
 
   aggregates do
-    first :by, :actor, :name do
-      multitenancy :bypass
-      authorize? false
-
-      description "Who changed it, for a reader of the log who may not open the people of the site."
-    end
-
     first :to_place, [:other_half, :location], :name do
       multitenancy :bypass
       description "Where a move between places went."

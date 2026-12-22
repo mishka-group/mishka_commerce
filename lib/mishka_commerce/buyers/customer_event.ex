@@ -27,7 +27,7 @@ defmodule MishkaCommerce.Buyers.CustomerEvent do
     ]
 
   alias MishkaCmsCore.Accounts.User
-  alias MishkaCommerce.Buyers.Calculations.DoneBy
+  alias MishkaCommerce.Helpers.DoneBy
 
   @kinds [
     :added,
