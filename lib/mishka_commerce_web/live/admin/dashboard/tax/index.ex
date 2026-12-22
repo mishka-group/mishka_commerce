@@ -7,9 +7,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Tax.Index do
   The tax of one store, `/admin/dashboard/commerce/tax`.
 
     * **Where the store collects tax** (`MishkaCommerce.Pay.Fragments.TaxPlaces`): the places of the set of keys its tax
-      service counts with. A new one is told to the service before it counts.
+      service counts with. A new one counts once the service agreed. Nothing here waits for it: a press writes what is
+      wanted, a job asks, and the row says how far it is.
     * **What a cart is charged**: a cart of the usual size sent to one of them, asked of the service on a press and away
-      from the page (`MishkaCommerce.Pay.TaxTry`).
+      from the page (`MishkaCommerce.Pay.TaxTry`). A place that is being asked for is not asked twice, and its answer stands for a
+      minute, since a service may count each question in its bill. It is dropped when the place or how tax is counted
+      changes, and by nothing else.
     * **How it is worked out**: the service, and what is wrong when it does not work (`MishkaCommerce.Pay.Tax.service/1`).
     * **Prices and tax** and **Business buyers**, which are settings of the store.
 
@@ -41,7 +44,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Tax.Index do
   alias MishkaCommerce.Store.Helpers.Rates
   alias MishkaCommerceWeb.{Components, Design, Slots, UIAdapter}
   alias MishkaCommerceWeb.Parts.Pay.{Asked, TaxPlace}
-  alias MishkaCommerceWeb.Shared.{FormWindow, Refusal, StoreName, StorePick}
+  alias MishkaCommerceWeb.Shared.{FormWindow, Paced, Refusal, StoreName, StorePick}
   alias MishkaGervaz.Table.Web.Live, as: Table
   alias MishkaGervaz.Toast
   alias MishkaPay.Provider
@@ -54,6 +57,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Tax.Index do
   @buyers ["commerce.tax.ask_business", "commerce.tax.free_for_marked"]
   @kinds ["standard", "none"]
   @choices 4
+  @answer_stands 60
 
   @impl true
   def mount(_params, _session, %{assigns: %{current_user: user}} = socket) do
@@ -70,13 +74,15 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Tax.Index do
         table: @table,
         windows: @windows,
         tried: nil,
-        answer: nil
+        answer: nil,
+        answered: %{}
       )
       |> read()
       |> Ask.attach()
       |> Windows.attach()
       |> FormWindow.attach()
       |> Toast.attach()
+      |> Paced.attach(&refresh/1)
 
     {:ok, new_socket}
   end
@@ -156,52 +162,71 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Tax.Index do
   def handle_event("try", %{"option" => id}, socket), do: {:noreply, try_cart(socket, id)}
 
   def handle_event("tax_stop_now", %{"id" => id}, socket) do
-    new_socket =
-      with {:ok, place} <-
-             MishkaCommerce.tax_registration(id, Reader.opts(socket.assigns.current_user)),
-           {:ok, place} <-
-             MishkaCommerce.stop_collecting_tax(place, Reader.opts(socket.assigns.current_user)) do
-        said = gettext("Tax is no longer collected in {$place}.", place: TaxPlace.name(place))
-        socket |> refresh() |> Toast.push(:ok, said)
-      else
-        {:error, error} -> socket |> refresh() |> Toast.push(:error, Refusal.sentence(error))
-      end
+    {:noreply,
+     with_place(socket, id, &MishkaCommerce.stop_collecting_tax/2, fn place ->
+       gettext("The tax service is being asked to stop in {$place}.", place: TaxPlace.name(place))
+     end)}
+  end
 
-    {:noreply, new_socket}
+  def handle_event("tax_forget_now", %{"id" => id}, socket) do
+    {:noreply,
+     with_place(socket, id, &MishkaCommerce.forget_tax_place/2, fn place ->
+       gettext("{$place} is off the list.", place: TaxPlace.name(place))
+     end)}
   end
 
   def handle_event("commerce_part", %{"key" => key} = params, socket),
     do: {:noreply, Slots.handle(Events.tax_buyers(), key, socket, params)}
 
   @impl true
-  def handle_async(:try, {:ok, {id, answer}}, %{assigns: %{tried: id}} = socket),
-    do: {:noreply, assign(socket, :answer, answer)}
+  def handle_async(:try, {:ok, {id, basis, answer}}, socket) do
+    %{tried: tried, answered: answered} = socket.assigns
 
-  def handle_async(:try, {:ok, _of_another_place}, socket), do: {:noreply, socket}
+    cond do
+      basis != basis(socket.assigns, id) ->
+        {:noreply, if(tried == id, do: try_cart(assign(socket, tried: nil), id), else: socket)}
+
+      tried == id ->
+        kept = keep(answered, id, basis, answer)
+        {:noreply, assign(socket, answer: answer, answered: kept)}
+
+      true ->
+        {:noreply, assign(socket, :answered, keep(answered, id, basis, answer))}
+    end
+  end
 
   def handle_async(:try, {:exit, _reason}, socket),
     do: {:noreply, assign(socket, :answer, {:error, Tax.not_now()})}
 
   @impl true
+  def handle_info({:toast_undo, {:pay, change}}, socket),
+    do: {:noreply, Asked.take_back(socket, change, &refresh/1)}
+
   def handle_info({:store_picked, site_id}, socket),
     do: {:noreply, StorePick.keep(socket, site_id, @path)}
 
   def handle_info({:row_action, "tax_try", %{"id" => id}}, socket),
     do: {:noreply, try_cart(socket, id)}
 
-  def handle_info({:row_action, "tax_stop", %{"id" => id}}, socket) do
-    new_socket =
-      case MishkaCommerce.tax_registration(id, Reader.opts(socket.assigns.current_user)) do
-        {:ok, place} -> Ask.ask(socket, stopping(place), nil, "tax_stop_now", %{"id" => id})
-        {:error, error} -> socket |> refresh() |> Toast.push(:error, Refusal.sentence(error))
-      end
+  def handle_info({:row_action, "tax_stop", %{"id" => id}}, socket),
+    do: {:noreply, ask(socket, id, "tax_stop_now", &stopping/1)}
 
-    {:noreply, new_socket}
+  def handle_info({:row_action, "tax_forget", %{"id" => id}}, socket),
+    do: {:noreply, ask(socket, id, "tax_forget_now", &forgetting/1)}
+
+  def handle_info({:row_action, "tax_again", %{"id" => id}}, socket) do
+    {:noreply,
+     with_place(socket, id, &MishkaCommerce.try_tax_place_again/2, fn place ->
+       gettext("The tax service is asked about {$place} once more.", place: TaxPlace.name(place))
+     end)}
   end
 
   def handle_info({:form_saved, :create, %TaxRegistration{} = place}, socket) do
     said =
-      gettext("Carts sent to {$place} get its tax from now on.", place: TaxPlace.name(place))
+      gettext(
+        "The tax service is asked to collect in {$place}. Carts get its tax once it agrees.",
+        place: TaxPlace.name(place)
+      )
 
     new_socket = socket |> refresh() |> Toast.push(:ok, said)
     {:noreply, new_socket}
@@ -212,37 +237,96 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Tax.Index do
     {:noreply, new_socket}
   end
 
-  def handle_info({:commerce, _area, _moment, _about}, socket), do: {:noreply, refresh(socket)}
   def handle_info(_not_ours, socket), do: {:noreply, socket}
+
+  defp ask(socket, id, run, question) do
+    case MishkaCommerce.tax_registration(id, Reader.opts(socket.assigns.current_user)) do
+      {:ok, place} -> Ask.ask(socket, question.(place), nil, run, %{"id" => id})
+      {:error, error} -> socket |> refresh() |> Toast.push(:error, Refusal.sentence(error))
+    end
+  end
+
+  defp with_place(socket, id, fun, said) do
+    with {:ok, place} <-
+           MishkaCommerce.tax_registration(id, Reader.opts(socket.assigns.current_user)),
+         {:ok, place} <- fun.(place, Reader.opts(socket.assigns.current_user)) do
+      socket |> refresh() |> Toast.push(:ok, said.(place))
+    else
+      {:error, error} -> socket |> refresh() |> Toast.push(:error, Refusal.sentence(error))
+    end
+  end
+
+  defp forgetting(place) do
+    [
+      title: gettext("Take {$place} off the list?", place: TaxPlace.name(place)),
+      body:
+        gettext(
+          "The tax service did not say that it stopped, so it may still tax carts sent there. Stop it on the provider's own page too."
+        ),
+      tone: :danger,
+      confirm_label: gettext("Take it off the list")
+    ]
+  end
 
   defp stopping(place) do
     [
       title: gettext("Stop collecting tax in {$place}?", place: TaxPlace.name(place)),
       body:
         gettext(
-          "A cart sent there gets no tax from now on. Orders that are placed do not change. The tax office there still has to be told by you."
+          "A cart sent there gets no tax once the tax service has stopped. Orders that are placed do not change. The tax office there still has to be told by you."
         ),
       tone: :danger,
       confirm_label: gettext("Stop collecting")
     ]
   end
 
-  defp try_cart(%{assigns: %{places: places, site_id: site_id, cart: cart}} = socket, id) do
-    case Enum.find(places, &(&1.id == id and TaxTry.possible?(&1))) do
-      nil ->
+  defp try_cart(%{assigns: %{tried: id, answer: :asked}} = socket, id), do: socket
+
+  defp try_cart(%{assigns: %{site_id: site_id, cart: cart} = assigns} = socket, id) do
+    basis = basis(assigns, id)
+
+    case {basis, fresh(assigns.answered[id], basis)} do
+      {nil, _none} ->
         socket
 
-      place ->
+      {_basis, nil} ->
+        place = Enum.find(assigns.places, &(&1.id == id))
+
         socket
         |> assign(tried: id, answer: :asked)
-        |> start_async(:try, fn -> {id, TaxTry.ask(site_id, cart, place)} end)
+        |> start_async(:try, fn -> {id, basis, TaxTry.ask(site_id, cart, place)} end)
+
+      {_basis, answer} ->
+        assign(socket, tried: id, answer: answer)
     end
   end
 
+  defp basis(_assigns, nil), do: nil
+
+  defp basis(%{places: places, settings: settings, account: account}, id) do
+    with %{} = place <- Enum.find(places, &(&1.id == id and TaxTry.possible?(&1))),
+         do: {place.country, place.region, account, Map.take(settings, [@in_prices | @prices])}
+  end
+
+  defp keep(answered, id, basis, {:ok, _counted} = answer),
+    do: Map.put(answered, id, {basis, System.monotonic_time(:second), answer})
+
+  defp keep(answered, id, _basis, _failed), do: Map.delete(answered, id)
+
+  defp fresh({basis, at, answer}, basis) do
+    if System.monotonic_time(:second) - at < @answer_stands, do: answer
+  end
+
+  defp fresh(_old_or_none, _basis), do: nil
+
   defp refresh(socket) do
-    new_socket = socket |> assign(tried: nil, answer: nil) |> read()
+    before = basis(socket.assigns, socket.assigns.tried)
+    new_socket = read(socket)
     if key_set(new_socket.assigns), do: send_update(Table, id: @table, gervaz_refresh: true)
-    new_socket
+
+    if before == basis(new_socket.assigns, socket.assigns.tried),
+      do: new_socket,
+      else: assign(new_socket, tried: nil, answer: nil)
   end
 
   defp key_set(%{store?: true, account: {:ok, %{key_set: key_set}}}), do: key_set
@@ -250,7 +334,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Tax.Index do
 
   defp said_of(%{store?: true, places: places, service: {:ok, service}} = assigns) do
     gettext("{$places}, {$prices}. Worked out by {$service} for each cart.",
-      places: how_many(length(places)),
+      places: how_many(length(collecting(places))),
       prices: prices_said(assigns),
       service: service_name(service, assigns)
     )
@@ -260,6 +344,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Tax.Index do
 
   defp said_of(_no_store),
     do: gettext("Where each store collects tax, and what a cart is charged.")
+
+  defp collecting(places), do: Enum.filter(places, &(&1.state == :collecting))
 
   defp how_many(count) do
     gettext(
@@ -289,8 +375,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Tax.Index do
     [
       %{
         label: gettext("Places that collect"),
-        value: Localized.number(length(places)),
-        note: places_note(places),
+        value: places |> collecting() |> length() |> Localized.number(),
+        note: places |> collecting() |> places_note(),
         icon: "pin",
         tone: :ok,
         testid: "commerce-tax-stat-places"

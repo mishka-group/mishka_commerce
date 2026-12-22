@@ -140,6 +140,13 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Words do
 
   def in_collections(_not_read), do: []
 
+  @doc """
+  What was changed from `before` to `mine`, done to `now`: a collection somebody else put the product in meanwhile, or took it
+  out of, stays as they left it.
+  """
+  @spec together([String.t()], [String.t()], [String.t()]) :: [String.t()]
+  def together(mine, before, now), do: Enum.uniq(now ++ (mine -- before)) -- (before -- mine)
+
   @doc "Whether a person picks the products beside it."
   @spec by_hand?(map()) :: boolean()
   def by_hand?(state), do: Held.text(state, :related_way) == "hand"

@@ -100,7 +100,7 @@ defmodule MishkaCommerce.Pay.OwedTest do
     assert id == payment.id
     Provider.tell(world, now.provider, payment.provider_id)
     assert [%{needs: :paid_twice}] = needs_you(world)
-    assert {:ok, %{status: :refunded}} = Pay.give_back(payment, as(world))
+    assert {:ok, %{status: :refunded}} = sent_back(world, payment, as(world))
     assert %{paid: 5000, owed: 0} = minors(world, now.order)
   end
 
@@ -145,7 +145,7 @@ defmodule MishkaCommerce.Pay.OwedTest do
     says.("succeeded")
     assert %{state: :closed} = Moves.now(checkout)
     assert %{needs: :paid_twice, order_id: nil} = late = row(world, id)
-    assert {:ok, %{status: :refunded}} = Pay.give_back(late, as(world))
+    assert {:ok, %{status: :refunded}} = sent_back(world, late, as(world))
     assert %{paid: 5000, owed: 0} = minors(world, now.order)
   end
 

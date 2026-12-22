@@ -6,7 +6,8 @@ defmodule MishkaCommerce.Pay.Fragments.PaymentNeeds do
   @moduledoc """
   "Needs you" of the Payments page: the money of a store no order has, and what a person can do with each
   (`MishkaCommerce.Pay.Payment`). The buttons only tell the page, which asks first and then runs
-  `MishkaCommerce.Pay.accept/2`, `give_back/2` or `:put_away` as the person.
+  `MishkaCommerce.Pay.accept/2`, `give_back/2` or `:put_away` as the person. Money that is given back stays in the list, with
+  how far it is, until its provider says it is back.
   """
 
   use Spark.Dsl.Fragment, of: Ash.Resource, extensions: [MishkaGervaz.Resource]
@@ -48,12 +49,13 @@ defmodule MishkaCommerce.Pay.Fragments.PaymentNeeds do
 
         column :needs do
           static true
-          requires [:needs, :accepted_at]
+          requires [:needs, :accepted_at, :given_back_at, :give_back_trouble]
           label fn -> dgettext("mishka_gervaz", "Why") end
           render &NeedsRow.why/1
 
           ui do
             width "minmax(0,2fr)"
+            extra %{phone: :line}
           end
         end
       end
@@ -77,11 +79,28 @@ defmodule MishkaCommerce.Pay.Fragments.PaymentNeeds do
         action :give_back do
           type :event
           event "payment_give_back"
-          visible fn payment, _state -> payment.needs != :money_gone end
+
+          visible fn payment, state ->
+            NeedsRow.returnable?(payment) and NeedsRow.may_give_back?(state.current_user)
+          end
 
           ui do
             label fn -> dgettext("mishka_gervaz", "Give back") end
             icon "undo"
+          end
+        end
+
+        action :give_back_again do
+          type :event
+          event "payment_give_back_again"
+
+          visible fn payment, state ->
+            NeedsRow.stuck?(payment) and NeedsRow.may_give_back?(state.current_user)
+          end
+
+          ui do
+            label fn -> dgettext("mishka_gervaz", "Try again") end
+            icon "refresh"
           end
         end
 

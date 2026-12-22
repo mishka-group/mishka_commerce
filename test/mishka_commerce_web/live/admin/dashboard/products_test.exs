@@ -366,6 +366,21 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
   describe "the price grid" do
     @grid "[data-testid=commerce-variants-grid]"
 
+    test "the column that says which variant it is stays while the prices scroll", %{
+      site: site,
+      world: world
+    } do
+      %{sku: sku} = world |> selling(:mug) |> variant(:mug)
+      view = opened(site, @path <> "?grid=on")
+
+      assert view
+             |> element("[data-testid=commerce-variants] [role=cell][class*='sticky']")
+             |> render() =~ sku
+
+      assert has_element?(view, "[role=columnheader][class*='sticky']", "Variant")
+      refute has_element?(view, "[role=columnheader][class*='sticky']", "Product")
+    end
+
     defp grid(site, names), do: opened(site, @path <> "?grid=on", names)
 
     defp typed(view, world, name, cells) do

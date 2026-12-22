@@ -13,6 +13,9 @@ defmodule MishkaCommerce.Permissions do
 
   `roles/0` are ready sets of them: a person is made a packer by giving them the names of that set.
   Nothing new is stored, until the core has roles of its own.
+
+  Money leaves the store by `refund` alone. The area `payment` shows what waits on the Payments page, and giving it back
+  asks for both names: so a bookkeeper, who has no `refund`, sees that money and cannot move it.
   """
 
   @areas [

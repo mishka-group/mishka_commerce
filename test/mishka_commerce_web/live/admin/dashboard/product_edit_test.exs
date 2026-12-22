@@ -94,6 +94,25 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
         load: [:texts, :options, :variants, :photos]
       )
 
+  defp left(view) do
+    press(view, "[data-testid=commerce-editor-leave]")
+    view |> element("[data-role=gervaz-question] form") |> render_submit()
+    assert_redirect(view)
+  end
+
+  defp kept(view) do
+    send(view.pid, :editor_keep)
+    ready(view)
+  end
+
+  defp looks_at(view) do
+    html =
+      view |> element("[id^=commerce-editor-look-]") |> render() |> String.replace("&#39;", "'")
+
+    [_all, id] = Regex.run(~r/\[id='([^']+)'\]/, html)
+    id
+  end
+
   defp options(view) do
     view
     |> op("option_add")
@@ -323,7 +342,156 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
     end
   end
 
+  describe "the Undo of a save" do
+    test "writes the product as it was before", %{site: site, world: world} do
+      world = selling(world, :mug, price: 2800)
+      view = edit(admin_conn(site, @keeper), world, :mug)
+      [%{id: id}] = variants(world, :mug)
+
+      view
+      |> type(%{"type" => "Drinkware", "draft" => texts(%{"tagline" => "Hand thrown"})})
+      |> cells(id, %{"price" => "30"})
+      |> save()
+
+      assert has_element?(view, "[data-role=gervaz-toast] a", "Open the product")
+      press(view, "[phx-click=gervaz_toast_undo]")
+
+      assert has_element?(view, "[data-role=gervaz-toast]", "The save is taken back.")
+      refute render(view) =~ "Hand thrown"
+      assert [%{type: nil, variants: [%{id: ^id, price_minor: 2800}]} = now] = saved(site)
+      refute Enum.any?(now.texts, & &1.tagline)
+    end
+
+    test "stays away from what somebody saved since", %{site: site, world: world} do
+      world = draft(world, :mug)
+      view = edit(admin_conn(site, @keeper), world, :mug)
+      view |> type(%{"type" => "Drinkware"}) |> save()
+
+      other = edit(admin_conn(site, @keeper), world, :mug)
+      other |> type(%{"type" => "Cups"}) |> save()
+
+      view |> ready() |> press("[phx-click=gervaz_toast_undo]")
+      assert has_element?(view, "[data-role=gervaz-toast]", "Somebody changed this product since")
+      assert [%{type: "Cups"}] = saved(site)
+    end
+
+    test "is not offered when a variant went with the save", %{site: site, world: world} do
+      world =
+        draft(world, :mug,
+          options: [%{name: "Glaze", values: ["Oat", "Moss"]}],
+          variants: [
+            %{option_values: %{"Glaze" => "Oat"}, price_minor: 100},
+            %{option_values: %{"Glaze" => "Moss"}, price_minor: 100}
+          ]
+        )
+
+      view = edit(admin_conn(site, @keeper), world, :mug)
+      [%{id: option}] = read(world, :mug, :options)
+      view |> op("value_remove", %{"key" => option, "name" => "Moss"}) |> answer() |> save()
+
+      assert has_element?(view, "[data-role=gervaz-toast] a", "Open the product")
+      refute has_element?(view, "[phx-click=gervaz_toast_undo]")
+    end
+  end
+
+  describe "the keyboard" do
+    test "goes to the name of a new option, and back when it is taken away", %{site: site} do
+      view = site |> admin_conn(@keeper) |> new() |> op("option_add")
+      assert looks_at(view) == "commerce-product-editor-form_variants_grid-o1"
+
+      assert has_element?(view, "input[id='#{looks_at(view)}'][aria-label='Name of the option']")
+      assert has_element?(view, "[aria-label='Take this option away']")
+      assert has_element?(view, "[aria-label='A new value for this option']")
+
+      op(view, "option_add")
+      op(view, "option_remove", %{"key" => "o2"})
+      assert looks_at(view) == "commerce-product-editor-form_variants_grid-o1"
+
+      op(view, "option_remove", %{"key" => "o1"})
+      assert looks_at(view) == "commerce-editor-option-add"
+      assert has_element?(view, "button#commerce-editor-option-add")
+    end
+
+    test "goes to what stopped a save", %{site: site} do
+      view = site |> admin_conn(@keeper) |> new() |> type(%{"type" => "Cups"}) |> save()
+      assert looks_at(view) == "commerce-editor-problems"
+      assert has_element?(view, "#commerce-editor-problems[tabindex='-1']")
+    end
+  end
+
+  test "a price over the most a price can be is said in money, and not saved", %{
+    site: site,
+    world: world
+  } do
+    world = selling(world, :mug, price: 2800)
+    [%{id: id}] = variants(world, :mug)
+
+    view =
+      site
+      |> admin_conn(@keeper)
+      |> edit(world, :mug)
+      |> cells(id, %{"price" => "30000000"})
+      |> save()
+
+    assert words(view, "commerce-editor-variants") =~ "At most $20,000,000.00."
+    refute render(view) =~ "2,000,000,000"
+    assert [%{variants: [%{price_minor: 2800}]}] = saved(site)
+  end
+
   describe "nothing typed is lost" do
+    test "an offer nobody answered stays while something else is typed", %{
+      site: site,
+      world: world
+    } do
+      world = draft(world, :mug)
+      conn = admin_conn(site, @keeper)
+      typed = fn view, words -> type(view, %{"draft" => texts(%{"tagline" => words})}) end
+
+      conn |> edit(world, :mug) |> typed.("The first line") |> left()
+      conn |> edit(world, :mug) |> typed.("The second line") |> left()
+
+      view = edit(conn, world, :mug)
+      press(view, "[data-testid=commerce-editor-bring-back]")
+      assert render(view) =~ "The second line"
+      press(view, "[data-testid=commerce-editor-bring-back]")
+      assert render(view) =~ "The first line"
+    end
+
+    test "a discard throws away this visit's typing, not the older offer", %{
+      site: site,
+      world: world
+    } do
+      world = draft(world, :mug)
+      conn = admin_conn(site, @keeper)
+      typed = fn view, words -> type(view, %{"draft" => texts(%{"tagline" => words})}) end
+
+      conn |> edit(world, :mug) |> typed.("The first line") |> left()
+      view = conn |> edit(world, :mug) |> typed.("The second line") |> kept()
+      press(view, "[data-testid=commerce-editor-discard]")
+      answer(view)
+
+      again = edit(conn, world, :mug)
+      press(again, "[data-testid=commerce-editor-bring-back]")
+      assert render(again) =~ "The first line"
+      refute has_element?(again, "[data-testid=commerce-editor-kept]")
+    end
+
+    test "throwing the offer away leaves what is typed now", %{site: site, world: world} do
+      world = draft(world, :mug)
+      conn = admin_conn(site, @keeper)
+      typed = fn view, words -> type(view, %{"draft" => texts(%{"tagline" => words})}) end
+
+      conn |> edit(world, :mug) |> typed.("The first line") |> left()
+      view = conn |> edit(world, :mug) |> typed.("The second line") |> kept()
+      press(view, "[data-testid=commerce-editor-kept-away]")
+      assert render(view) =~ "The second line"
+
+      again = edit(conn, world, :mug)
+      press(again, "[data-testid=commerce-editor-bring-back]")
+      assert render(again) =~ "The second line"
+      refute has_element?(again, "[data-testid=commerce-editor-kept]")
+    end
+
     test "leaving a changed form asks, and the next visit offers it back", %{
       site: site,
       world: world
@@ -347,34 +515,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
       assert Ash.read!(KeptEdit, tenant: site.id, authorize?: false) == []
     end
 
-    test "typing on, with an offer unanswered, takes the place of what was kept", %{
-      site: site,
-      world: world
-    } do
-      world = draft(world, :mug)
-      conn = admin_conn(site, @keeper)
-      kept = fn -> Ash.read!(KeptEdit, tenant: site.id, authorize?: false) end
-
-      first =
-        conn |> edit(world, :mug) |> type(%{"draft" => texts(%{"tagline" => "Half a line"})})
-
-      send(first.pid, :editor_keep)
-      at_rest(first)
-      assert [%{params: before}] = kept.()
-      assert inspect(before) =~ "Half a line"
-
-      again = edit(conn, world, :mug)
-      assert words(again, "commerce-editor-kept") =~ "takes their place"
-      type(again, %{"draft" => texts(%{"tagline" => "Something new"})})
-      refute has_element?(again, "[data-testid=commerce-editor-kept]")
-      send(again.pid, :editor_keep)
-      at_rest(again)
-      assert [%{params: now}] = kept.()
-      assert inspect(now) =~ "Something new"
-      refute inspect(now) =~ "Half a line"
-    end
-
-    test "typing on past an offer, while somebody else saves, keeps both and leaves nothing kept",
+    test "typing on past an offer, while somebody else saves, keeps both and leaves the offer alone",
          %{
            site: site,
            world: world
@@ -408,7 +549,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
       save(again)
       assert [%{type: "Theirs", texts: texts}] = saved(site)
       assert Enum.any?(texts, &(&1.tagline == "Something new"))
-      assert kept.() == []
+      assert [%{params: offer}] = kept.()
+      assert inspect(offer) =~ "Half a line"
+      refute inspect(offer) =~ "Something new"
     end
 
     test "a page whose product was deleted while somebody typed stays, and says what is not kept",

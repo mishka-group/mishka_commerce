@@ -14,10 +14,15 @@ defmodule MishkaCommerce.Test.Provider do
 
   `set/2` changes how it behaves:
 
-    * `down: true` - it does not answer; `:lost` - it does the work, and the answer never comes;
+    * `down: true` - it does not answer; `:lost` - it does the work, and the answer never comes; `{true, "refunds"}` or
+      `{:lost, "refunds"}` - the same for a `POST` to that path alone, while it can still be read;
+    * `says: {"refunds", 402}` - it refuses a `POST` to that path with this status;
     * `closes: false` - it cannot end a page, as PayPal, so a buyer can still pay it;
     * `during: fun` - runs once, with the page's id, while the store still waits for the answer to its opening. A
       race is one line then, and the same each time.
+
+  The same request twice is done once, at the same moment too, and no answer tells the asker not to try again at once, so
+  a test never waits. Ids grow, as at a provider.
 
   It gives back no more than it took, and counts in `over` how often it was asked to.
 
@@ -36,8 +41,11 @@ defmodule MishkaCommerce.Test.Provider do
         %{
           pages: %{},
           payments: %{},
+          refunds: [],
+          places: %{},
           answered: %{},
           down: false,
+          says: nil,
           closes: true,
           during: nil,
           over: 0
@@ -48,7 +56,7 @@ defmodule MishkaCommerce.Test.Provider do
     provider
   end
 
-  @doc "What it knows: its `pages` and its `payments`, each by its id."
+  @doc "What it knows: its `pages`, its `payments` and its `places`, each by its id, and its `refunds`."
   @spec now(pid()) :: map()
   def now(provider), do: Agent.get(provider, & &1)
 
@@ -56,8 +64,8 @@ defmodule MishkaCommerce.Test.Provider do
   @spec set(pid(), keyword()) :: :ok
   def set(provider, more), do: Agent.update(provider, &Map.merge(&1, Map.new(more)))
 
-  @doc "Changes one of its `:pages` or `:payments`."
-  @spec put(pid(), :pages | :payments, String.t(), map()) :: :ok
+  @doc "Changes one of its `:pages`, `:payments` or `:places` (where it collects tax)."
+  @spec put(pid(), :pages | :payments | :places, String.t(), map()) :: :ok
   def put(provider, kind, id, more) do
     Agent.update(
       provider,
@@ -97,7 +105,6 @@ defmodule MishkaCommerce.Test.Provider do
     world |> message("payment_intent.succeeded", payment, set: set) |> worked()
   end
 
-  # Later ids are greater, as at a provider.
   defp new_id(prefix) do
     number = [:positive, :monotonic] |> System.unique_integer() |> Integer.to_string()
     "#{prefix}_#{String.pad_leading(number, 20, "0")}"
@@ -107,26 +114,48 @@ defmodule MishkaCommerce.Test.Provider do
     {:ok, body, conn} = Plug.Conn.read_body(conn)
     ["Bearer sk_" <> key] = Plug.Conn.get_req_header(conn, "authorization")
     set = if String.starts_with?(key, "live"), do: :live, else: :test
-    params = body |> URI.decode_query() |> Map.put(:set, set)
-    %{down: down} = now(provider)
+
+    params =
+      conn.query_string
+      |> URI.decode_query()
+      |> then(&URI.decode_query(body, &1))
+      |> Map.put(:set, set)
+
+    now = now(provider)
+    down = down(now.down, conn)
     once = conn |> Plug.Conn.get_req_header("idempotency-key") |> List.first()
-    reply = if down != true, do: once(once, conn, params, provider)
+
+    reply =
+      case {down, refuses(now.says, conn)} do
+        {true, _any} -> nil
+        {_answers, nil} -> once(once, conn, params, provider)
+        {_answers, refusal} -> refusal
+      end
 
     case {down, reply} do
       {false, {status, said}} -> conn |> Plug.Conn.put_status(status) |> Req.Test.json(said)
-      _no_answer -> down(conn)
+      _no_answer -> no_answer(conn)
     end
   end
 
-  # It says itself not to try again, so a test never waits.
-  defp down(conn) do
+  defp down({how, path}, %{method: "POST", path_info: asked}), do: path in asked and how
+  defp down({_how, _path}, _reading), do: false
+  defp down(how, _conn), do: how
+
+  defp refuses({path, status}, %{method: "POST", path_info: asked}) do
+    if path in asked,
+      do: {status, %{"error" => %{"type" => "invalid_request_error", "message" => "refused"}}}
+  end
+
+  defp refuses(_nothing, _conn), do: nil
+
+  defp no_answer(conn) do
     conn
     |> Plug.Conn.put_resp_header("stripe-should-retry", "false")
     |> Plug.Conn.put_status(503)
     |> Req.Test.json(%{"error" => %{"type" => "api_error", "message" => "down"}})
   end
 
-  # The same request twice is done once, at the same moment too.
   defp once(nil, conn, params, provider), do: reply(conn.method, conn.path_info, params, provider)
 
   defp once(key, conn, params, provider) do
@@ -189,13 +218,53 @@ defmodule MishkaCommerce.Test.Provider do
       Agent.update(provider, &%{&1 | over: &1.over + 1})
       {400, %{"error" => %{"type" => "invalid_request_error", "message" => "too much"}}}
     else
-      given_back(provider, id, had, minor)
+      given_back(provider, id, had, params)
     end
+  end
+
+  defp reply("GET", ["v1", "refunds"], params, provider) do
+    of =
+      for %{"payment_intent" => id} = refund <- now(provider).refunds,
+          id == params["payment_intent"],
+          do: refund
+
+    {200, %{"object" => "list", "data" => of, "has_more" => false}}
+  end
+
+  defp reply("GET", ["v1", "tax", "registrations"], _params, provider) do
+    {200, %{"object" => "list", "data" => Map.values(now(provider).places), "has_more" => false}}
+  end
+
+  defp reply("POST", ["v1", "tax", "registrations"], %{"country" => country} = params, provider) do
+    low = String.downcase(country)
+
+    options = %{
+      "type" => params["country_options[#{low}][type]"],
+      "state" => params["country_options[#{low}][state]"]
+    }
+
+    id = new_id("taxreg")
+
+    place = %{
+      "id" => id,
+      "country" => country,
+      "status" => "active",
+      "country_options" => %{low => options}
+    }
+
+    during = Agent.get_and_update(provider, &{&1.during, %{&1 | during: nil}})
+    put(provider, :places, id, place)
+    if during, do: during.(id)
+    {200, place}
+  end
+
+  defp reply("POST", ["v1", "tax", "registrations", id], _params, provider) do
+    put(provider, :places, id, %{"status" => "expired"})
+    {200, now(provider).places[id]}
   end
 
   defp reply(_method, _path, _params, _provider), do: {200, %{"object" => "list", "data" => []}}
 
-  # Held money is taken or let go once, whoever is first.
   defp held(provider, id, status) do
     done =
       Agent.get_and_update(provider, fn now ->
@@ -221,7 +290,9 @@ defmodule MishkaCommerce.Test.Provider do
 
   def taken(_not_taken), do: 0
 
-  defp given_back(provider, id, had, minor) do
+  defp given_back(provider, id, had, %{"amount" => amount} = params) do
+    minor = String.to_integer(amount)
+
     charge =
       Map.merge(now(provider).payments[id]["latest_charge"] || %{}, %{
         "object" => "charge",
@@ -229,18 +300,20 @@ defmodule MishkaCommerce.Test.Provider do
         "amount_refunded" => had + minor
       })
 
-    put(provider, :payments, id, %{:refunded => had + minor, "latest_charge" => charge})
+    refund = %{
+      "object" => "refund",
+      "id" => new_id("re"),
+      "status" => "succeeded",
+      "payment_intent" => id,
+      "amount" => minor,
+      "currency" => "usd",
+      "metadata" => %{"mishka_pay_reference" => params["metadata[mishka_pay_reference]"]},
+      "created" => System.system_time(:second)
+    }
 
-    {200,
-     %{
-       "object" => "refund",
-       "id" => new_id("re"),
-       "status" => "succeeded",
-       "payment_intent" => id,
-       "amount" => minor,
-       "currency" => "usd",
-       "created" => System.system_time(:second)
-     }}
+    put(provider, :payments, id, %{:refunded => had + minor, "latest_charge" => charge})
+    Agent.update(provider, &%{&1 | refunds: [refund | &1.refunds]})
+    {200, refund}
   end
 
   defp payment(id, %{payments: payments}),

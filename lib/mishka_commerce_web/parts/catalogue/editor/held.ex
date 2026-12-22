@@ -178,6 +178,27 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Held do
   @spec retype(map()) :: map()
   def retype(kept), do: Map.put(kept, @retype, true)
 
+  @older "older"
+
+  @doc """
+  `fields` to keep over what was `kept` before and nobody answered yet (its `version` of the product with it). Both are
+  kept, and `older/1` reads the one below again.
+  """
+  @spec over(map(), map() | nil, integer() | nil) :: map()
+  def over(fields, nil, _version), do: fields
+
+  def over(fields, %{} = kept, version),
+    do: Map.put(fields, @older, %{"params" => kept, "version" => version})
+
+  @doc "What was kept before `kept` and is not answered yet: `{fields, version}`."
+  @spec older(map() | nil) :: {map() | nil, integer() | nil}
+  def older(%{@older => %{"params" => %{} = params} = older}), do: {params, older["version"]}
+  def older(_nothing_below), do: {nil, nil}
+
+  @doc "The fields of the form in `kept`, without the marks beside them."
+  @spec of_form(map()) :: map()
+  def of_form(kept), do: Map.drop(kept, [@retype, @older])
+
   defp variants(%{"draft" => %{"variants" => rows}}) when is_list(rows), do: rows
   defp variants(_no_draft), do: []
 

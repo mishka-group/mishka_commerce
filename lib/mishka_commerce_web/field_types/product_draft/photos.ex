@@ -91,7 +91,7 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Photos do
           />
           <span
             :if={@variants != []}
-            class="block [&_select]:h-[34px]! [&_select]:text-[12px]! max-[640px]:[&_select]:h-11!"
+            class="relative block [&_select]:h-[34px]! [&_select]:text-[12px]! max-[640px]:[&_select]:h-11!"
           >
             <label for={cell_id(@id, photo["key"]) <> "-shows"} class="sr-only">
               {gettext("The variant photo {$at} shows", at: index + 1)}

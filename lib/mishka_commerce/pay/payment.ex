@@ -25,8 +25,9 @@ defmodule MishkaCommerce.Pay.Payment do
 
   Every row is born with a reason to look at it (`needs`), and loses it when an order takes the payment
   (`MishkaCommerce.Pay.settle/3`). The database holds that. `:needs_you` lists what a person has to decide:
-  `:accept` lets the order of an older attempt be placed, `:give_back` keeps every order away from it, and
-  `MishkaCommerce.Pay.give_back/3` then sends it.
+  `:accept` lets the order of an older attempt be placed. `:give_back` keeps every order away from it and starts the job
+  that sends it back (`MishkaCommerce.Pay.SendingBack`); it moves money, so it asks for the permission "Give money back to
+  a buyer" beside the one of this area.
 
   A payment that names no attempt of this store is `:not_from_shop`: it was made elsewhere with the same keys, by
   another store or another copy of this one. Nobody here can accept it or give it back.
@@ -55,9 +56,13 @@ defmodule MishkaCommerce.Pay.Payment do
       MishkaCommerce.Pay.Fragments.PaymentNeeds
     ]
 
+  import AshOban.Changes.BuiltinChanges, only: [run_oban_trigger: 1]
+
+  alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCommerce.Pay.Changes.{OwnTenant, ProviderFacts}
-  alias MishkaCommerce.Pay.{Report, Tenant}
+  alias MishkaCommerce.Pay.{Report, Tenant, Trouble}
   alias MishkaCommerce.Pay.Validations.ThroughPay
+  alias MishkaCommerce.Permissions
   alias MishkaPay.Ash.Payment.Sync
   alias MishkaPay.Ash.Resource.Kinds
 
@@ -151,6 +156,11 @@ defmodule MishkaCommerce.Pay.Payment do
       accept [:going_back, :drive_at]
     end
 
+    update :system_sent_back do
+      description "Says how giving the money back went, and when the job comes back to it."
+      accept [:give_back_trouble, :drive_at, :drive_tries]
+    end
+
     update :system_unaccept do
       description "Its order could not be placed, so nobody accepted it."
       accept []
@@ -225,7 +235,7 @@ defmodule MishkaCommerce.Pay.Payment do
     end
 
     update :give_back do
-      description "Keeps every order away from the payment, so it can be sent back. Final."
+      description "Decides that the money goes back, now or once more. The job sends it, once. Final."
       accept []
 
       change filter(
@@ -235,9 +245,12 @@ defmodule MishkaCommerce.Pay.Payment do
                )
              )
 
-      validate ThroughPay
       change atomic_update(:given_back_at, expr(given_back_at || now()))
-      change set_attribute(:given_back_by_id, actor(:id))
+      change atomic_update(:given_back_by_id, expr(given_back_by_id || ^actor(:id)))
+      change set_attribute(:give_back_trouble, nil)
+      change set_attribute(:drive_at, &DateTime.utc_now/0)
+      change set_attribute(:drive_tries, 0)
+      change run_oban_trigger(:drive)
     end
 
     update :put_away do
@@ -265,11 +278,21 @@ defmodule MishkaCommerce.Pay.Payment do
       authorize_if always()
     end
 
+    policy action(:give_back) do
+      authorize_if {AccessPermissions, permissions: Permissions.names(:refund)}
+    end
+
     policy action([:to_drive, :drive, :system_driven, :system_going_back, :system_unaccept]) do
       forbid_if always()
     end
 
-    policy action([:sync, :system_link_order, :system_unlink_order, :system_needs]) do
+    policy action([
+             :sync,
+             :system_link_order,
+             :system_unlink_order,
+             :system_needs,
+             :system_sent_back
+           ]) do
       forbid_if always()
     end
   end
@@ -321,6 +344,13 @@ defmodule MishkaCommerce.Pay.Payment do
     attribute :accepted_by_id, :uuid, public?: true
     attribute :given_back_at, :utc_datetime_usec, public?: true
     attribute :given_back_by_id, :uuid, public?: true
+
+    attribute :give_back_trouble, :atom do
+      public? true
+      constraints one_of: Trouble.names()
+
+      description "Why the money that is given back is not back yet (`MishkaCommerce.Pay.Trouble`). Nothing while it is on its way."
+    end
 
     attribute :going_back, :map do
       allow_nil? false

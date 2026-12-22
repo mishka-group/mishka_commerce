@@ -102,7 +102,7 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
         </div>
         <.small
           icon="trash"
-          label={gettext("Take the option {$name} away", name: option["name"])}
+          label={away(option)}
           op="option_remove"
           key={option["key"]}
           myself={@myself}
@@ -414,7 +414,7 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
       id={@form <> "-text"}
       name="value"
       form={@form}
-      label={gettext("A new value for {$option}", option: @option["name"])}
+      label={new_value_label(@option)}
       placeholder={gettext("New value")}
       maxlength={200}
       disabled={@disabled}
@@ -435,6 +435,18 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
       disabled={@disabled}
     />
     """
+  end
+
+  defp new_value_label(%{"name" => name}) do
+    if Draft.blank?(name),
+      do: gettext("A new value for this option"),
+      else: gettext("A new value for {$option}", option: name)
+  end
+
+  defp away(%{"name" => name}) do
+    if Draft.blank?(name),
+      do: gettext("Take this option away"),
+      else: gettext("Take the option {$name} away", name: name)
   end
 
   attr(:form, :string, required: true)

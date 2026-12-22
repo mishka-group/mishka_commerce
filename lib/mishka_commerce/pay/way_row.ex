@@ -124,12 +124,10 @@ defmodule MishkaCommerce.Pay.WayRow do
       pagination offset?: true, required?: false, countable: false, default_limit: 100
 
       prepare fn query, %{actor: actor} ->
-        provider = Ash.Query.get_argument(query, :provider)
-
         rows =
           case actor && FormStore.of(query.tenant, actor) do
             {:ok, site_id} when is_binary(site_id) ->
-              rows(provider, tenant: site_id, actor: actor)
+              rows(query, tenant: site_id, actor: actor)
 
             _no_store ->
               []
@@ -162,9 +160,10 @@ defmodule MishkaCommerce.Pay.WayRow do
     attribute :share, :float, public?: true
   end
 
-  defp rows(provider, scope) do
+  defp rows(query, scope) do
+    provider = Ash.Query.get_argument(query, :provider)
     connections = scope |> MishkaCommerce.pay_connections!() |> Map.new(&{&1.provider, &1})
-    report = MishkaCommerce.payment_report!(scope)
+    report = Report.for_rows(query, scope)
     all = Report.sums(report)
 
     for row <- MishkaCommerce.pay_ways!(scope),

@@ -42,6 +42,8 @@ their parts in `lib/mishka_commerce_web/parts/catalogue/`. Decisions: ADR 0004, 
 
 ## What must stay true
 
+- **Being put in a collection does not change the version of a product.** So the editor sends `collection_ids` only when a tick
+  changed, and `Editor.Words.together/3` does those changes to what is true now. The Undo of a save does the same.
 - **What is in a collection by rule is asked, never kept** (ADR 0032). A new screen takes `Collections.holding/1` or `in_one/2` into its
   own query; it never reads the ids first.
 - **Only `Collection`'s own actions write `CollectionItem`**, under a lock of the collection, so two people who add at once give no

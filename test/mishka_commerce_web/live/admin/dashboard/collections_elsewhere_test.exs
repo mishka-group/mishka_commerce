@@ -163,6 +163,112 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CollectionsElsewhereTest do
       at_rest(view)
       assert held(world, :table) == ids(world, [:mug])
     end
+
+    test "keeps what somebody else did to its collections meanwhile", %{
+      keeper: keeper,
+      world: world
+    } do
+      world = world |> collection(:gifts) |> collection(:sale)
+      view = editor(keeper, world, :mug)
+      tick(view, world, [:table, :gifts])
+      put_in_collection(world, :sale, :mug)
+      save(view)
+      for name <- [:table, :gifts, :sale], do: assert(held(world, name) == ids(world, [:mug]))
+
+      view = editor(keeper, world, :bowl)
+      view |> element(@editor) |> render_change(%{"form" => %{"type" => "Tableware"}})
+      put_in_collection(world, :sale, :bowl)
+      save(view)
+      assert held(world, :sale) == ids(world, [:mug, :bowl])
+    end
+
+    test "takes in what a save meanwhile ticked, beside its own", %{keeper: keeper, world: world} do
+      world = world |> collection(:gifts) |> collection(:sale)
+      view = editor(keeper, world, :mug)
+      tick(view, world, [:table, :gifts])
+
+      other = editor(keeper, world, :mug)
+      tick(other, world, [:table, :sale])
+      save(other)
+
+      assert save(view) =~ "Somebody else saved this"
+      for name <- [:table, :gifts, :sale], do: assert(ticked?(view, world, name))
+      save(view)
+      for name <- [:table, :gifts, :sale], do: assert(held(world, name) == ids(world, [:mug]))
+    end
+
+    test "offers what was ticked and not saved on the next visit", %{keeper: keeper, world: world} do
+      world = collection(world, :gifts)
+      view = editor(keeper, world, :mug)
+      tick(view, world, [:gifts])
+      send(view.pid, :editor_keep)
+      at_rest(view)
+
+      again = editor(keeper, world, :mug)
+      assert ticked?(again, world, :table)
+      again |> element("[data-testid=commerce-editor-bring-back]") |> render_click()
+      at_rest(again)
+      assert ticked?(again, world, :gifts)
+      refute ticked?(again, world, :table)
+      save(again)
+      assert held(world, :gifts) == ids(world, [:mug])
+      assert held(world, :table) == []
+    end
+
+    test "takes a save back out of the collection it was put in, and of no other", %{
+      keeper: keeper,
+      world: world
+    } do
+      world = world |> collection(:gifts) |> collection(:sale)
+      view = editor(keeper, world, :mug)
+      tick(view, world, [:table, :gifts])
+      save(view)
+      assert held(world, :gifts) == ids(world, [:mug])
+      put_in_collection(world, :sale, :mug)
+
+      view |> element("[phx-click=gervaz_toast_undo]") |> render_click()
+      at_rest(view)
+      assert held(world, :gifts) == []
+      for name <- [:table, :sale], do: assert(held(world, name) == ids(world, [:mug]))
+    end
+
+    test "offers no Undo for a place in a collection that is gone", %{
+      keeper: keeper,
+      world: world
+    } do
+      view = editor(keeper, world, :mug)
+      tick(view, world, [])
+      save(view)
+      assert held(world, :table) == []
+      refute has_element?(view, "[phx-click=gervaz_toast_undo]")
+    end
+  end
+
+  defp editor(conn, world, name), do: open(conn, @products <> "/#{thing(world, name).id}/edit")
+
+  defp tick(view, world, names) do
+    view
+    |> element(@editor)
+    |> render_change(%{"form" => %{"collection_ids" => ["" | ids(world, names)]}})
+
+    at_rest(view)
+  end
+
+  defp ticked?(view, world, name) do
+    id = thing(world, name).id
+    has_element?(view, "#{@editor} input[name='form[collection_ids][]'][value='#{id}'][checked]")
+  end
+
+  defp save(view) do
+    view |> form(@editor) |> render_submit()
+    at_rest(view)
+  end
+
+  defp put_in_collection(world, name, product) do
+    MishkaCommerce.add_to_collection!(thing(world, name), ids(world, [product]),
+      tenant: thing(world, name).site_id,
+      authorize?: false
+    )
   end
 
   test "a discount is made for a collection, and its page names it", %{
