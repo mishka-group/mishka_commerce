@@ -113,6 +113,13 @@ grep -rn "# TODO" lib
 - The two emails of a back in stock request are notices nobody listens to until lane 5.3, and the pages of their links
   (`/commerce/back-in-stock/confirm/:key`, `/commerce/emails/stop/:key`) come with the block of the shop (lane 4.2).
   Until then an asked address waits for nothing and is deleted after 7 days.
+- The number fields outside Stock (discounts, delivery, a store's settings) are still gervaz's `:number`, which refuses "1,250"
+  and Arabic digits: move each to `MishkaCommerceWeb.FieldTypes.Whole` with its own lane.
+- With gervaz 0.0.16 of Hex the keyboard falls to the page's start after Escape on a page of several windows, and F8 does not
+  reach an Undo. Both come with its next release (mishka_gervaz #83): then `@undo_ms` of the Stock page goes too.
+- A stock change saved from a row's window leaves the keyboard at the page's start: the news of the change reads the list again
+  (`gervaz_refresh`), which draws every row as a new element, and a sale elsewhere does the same to who stands in the list.
+  `Table.touch/2` keeps the row, once the news of a level names its variant and the sets it is in. F8 still reaches the Undo.
 - `Catalogue.Holds` knows the units held; the open orders come with lane 5.2.
 
 ## Customers and One customer

@@ -198,6 +198,74 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
       assert_adds_up(world)
     end
 
+    test "a number is read as people type it, and a wrong one says what to type", %{
+      site: site,
+      world: world
+    } do
+      world = mugs(world)
+      view = list(admin_conn(site, @keeper))
+      open(view, shelf(world, :mug).id)
+
+      for typed <- ["1.5", "100,000", "a dozen"] do
+        html = submit(view, "commerce-stock-change", %{"way" => "add", "units" => typed})
+        assert unmarked(html) =~ "Type a whole number from 0 to 99,999."
+        assert has_element?(view, "#commerce-stock-change input[type=text][value='#{typed}']")
+      end
+
+      submit(view, "commerce-stock-change", %{"way" => "add", "units" => "١٬٢٥٠"})
+      assert_stock(world, :mug, to_sell: 1_262)
+    end
+
+    test "what comes out is said before it is saved, and never for a change that is refused", %{
+      site: site,
+      world: world
+    } do
+      world = mugs(world)
+      {:ok, _hold} = hold(world, :ana, mug: 2)
+      view = list(admin_conn(site, @keeper))
+      open(view, shelf(world, :mug).id)
+      assert unmarked(render(view)) =~ "10 to sell now, 2 more held by open orders"
+
+      for {way, units, after?} <- [
+            {"add", "1,000", "1,010"},
+            {"take", "4", "6"},
+            {"set", "7", "7"},
+            {"take", "11", nil},
+            {"add", "99,999", nil}
+          ] do
+        view
+        |> element("#commerce-stock-change form")
+        |> render_change(%{"form" => %{"way" => way, "units" => units}})
+
+        said = view |> at_rest() |> unmarked()
+        assert {way, units, said =~ "After this:"} == {way, units, is_binary(after?)}
+        if after?, do: assert(said =~ "After this: #{after?} to sell.")
+      end
+    end
+
+    test "a count of one place leaves what is in the others", %{site: site, world: world} do
+      world = world |> mugs(3) |> place(:room)
+      room = World.thing(world, :room).id
+      {:ok, _moved} = move(world, 2, room)
+      view = list(admin_conn(site, @keeper))
+      open(view, shelf(world, :mug).id)
+      assert unmarked(render(view)) =~ "Storeroom · 2 of it here"
+
+      counted = %{"way" => "set", "units" => "1", "kind" => "counted", "location_id" => room}
+
+      view |> element("#commerce-stock-change form") |> render_change(%{"form" => counted})
+      assert view |> at_rest() |> unmarked() =~ "After this: 2 to sell."
+      submit(view, "commerce-stock-change", counted)
+
+      assert_stock(world, :mug, to_sell: 2)
+      assert_adds_up(world)
+    end
+
+    defp move(world, units, to) do
+      opts = [tenant: World.site_id(world), authorize?: false]
+      MishkaCommerce.move_stock(shelf(world, :mug), shop(world).id, to, units, opts)
+    end
+
     test "a counted number that is no longer the one seen is refused", %{site: site, world: world} do
       world = mugs(world)
       view = list(admin_conn(site, @keeper))
@@ -339,7 +407,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
       {form, rows} = counting(view, %{mug => "11", bowl => "-3"})
       render_submit(form, %{"rows" => rows})
 
-      assert unmarked(at_rest(view)) =~ "A whole number from 0 to 99,999"
+      assert unmarked(at_rest(view)) =~ "Type a whole number from 0 to 99,999"
       world |> assert_stock(:mug, to_sell: 12) |> assert_stock(:bowl, to_sell: 4)
     end
 
@@ -431,7 +499,80 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
     end
   end
 
+  describe "the log" do
+    test "its switch shows the changes by hand, those of orders, or all", %{
+      site: site,
+      world: world
+    } do
+      world = mugs(world)
+      {:ok, _taken} = take(world, :ana, mug: 1)
+      {:ok, _sent} = ship(world, :ana, :parcel, mug: 1)
+      view = list(admin_conn(site, @keeper))
+      rows = fn -> words(view, "commerce-stock-log") end
+      assert rows.() =~ "Sent to a buyer"
+      assert rows.() =~ "+12"
+
+      click(view, "commerce-stock-log-way-hand")
+      assert has_element?(view, "[data-testid=commerce-stock-log-way-hand][aria-pressed=true]")
+      refute rows.() =~ "Sent to a buyer"
+      assert rows.() =~ "+12"
+
+      click(view, "commerce-stock-log-way-orders")
+      assert rows.() =~ "Sent to a buyer"
+      refute rows.() =~ "+12"
+
+      stocked(world, :mug, 5)
+      send(view.pid, {:commerce, "stock", "changed", %{id: nil, site_id: site.id}})
+      at_rest(view)
+      refute rows.() =~ "+5"
+      click(view, "commerce-stock-log-way-all")
+      assert rows.() =~ "+5"
+    end
+  end
+
   describe "the list" do
+    test "its tab, search and order are in the address, and open from it", %{
+      site: site,
+      world: world
+    } do
+      world |> mugs() |> sells(:bowl, "Ash Bowl")
+      conn = admin_conn(site, @keeper)
+      view = list(conn)
+      filter(view, %{"tab" => "sold_out", "q" => "ash", "order" => "name"})
+      path = assert_patch(view)
+
+      {:ok, again, _html} = live(conn, path)
+      at_rest(again)
+      assert has_element?(again, "#commerce-stock", "Ash Bowl")
+      refute has_element?(again, "#commerce-stock", "Moss Mug")
+      assert has_element?(again, "#commerce-stock [name=q][value=ash]")
+    end
+
+    test "a SKU finds its own variant, and a name every variant of the product", %{
+      site: site,
+      world: world
+    } do
+      two =
+        for size <- ["Small", "Large"],
+            do: %{sku: "MUG-#{size}", price_minor: 2000, option_values: %{"Size" => size}}
+
+      sells(world, :mug, "Moss Mug",
+        options: [%{name: "Size", values: ["Small", "Large"]}],
+        variants: two
+      )
+
+      view = list(admin_conn(site, @keeper))
+
+      for text <- ["mug-large", "large"] do
+        filter(view, %{"q" => text})
+        assert has_element?(view, "#commerce-stock", "MUG-Large")
+        refute has_element?(view, "#commerce-stock", "MUG-Small")
+      end
+
+      filter(view, %{"q" => "moss"})
+      assert has_element?(view, "#commerce-stock", "MUG-Small")
+    end
+
     test "tabs, search and views narrow it", %{site: site, world: world} do
       world
       |> mugs()
@@ -496,6 +637,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
       assert_stock(world, :mug, coming: 12, to_sell: 1)
 
       send(view.pid, {:row_action, "batch_receive", %{"id" => id}})
+
+      assert_push_event(view, "gervaz:exec-js", %{
+        target: "commerce-stock-expect",
+        js: "[[\"focus\"" <> _
+      })
+
       assert unmarked(at_rest(view)) =~ "Kiln firing 49 is on the shelf: 12 units."
       assert_stock(world, :mug, coming: 0, to_sell: 13)
 
@@ -598,6 +745,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
     test "one is added, filled, and removed only while it is empty", %{site: site, world: world} do
       world = mugs(world)
       view = list(admin_conn(site, @keeper))
+      click(view, "commerce-stock-place-add")
+      submit(view, "commerce-stock-place-form", %{"name" => "Storeroom", "note" => "Behind"})
+
+      assert words(view, "commerce-stock-places") =~
+               "The places of this store are Shop and Storeroom."
+
+      undo(view)
+      assert words(view, "commerce-stock-places") =~ "Shop is the one place of this store."
       click(view, "commerce-stock-place-add")
       submit(view, "commerce-stock-place-form", %{"name" => "Storeroom", "note" => "Behind"})
 

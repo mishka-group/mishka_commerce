@@ -217,6 +217,12 @@ defmodule MishkaCommerce.Stock.Batch do
     end
   end
 
+  calculations do
+    calculate :due_in, :integer, MishkaCommerce.Stock.Calculations.DueIn do
+      description "The days until it is expected, by the calendar of its store."
+    end
+  end
+
   aggregates do
     sum :units, :lines, :quantity, default: 0, multitenancy: :bypass
     count :line_count, :lines, multitenancy: :bypass

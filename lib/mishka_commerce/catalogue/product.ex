@@ -670,8 +670,8 @@ defmodule MishkaCommerce.Catalogue.Product do
                   )
     end
 
-    calculate :found_by, :boolean do
-      description "Whether `text` is in a name or a tagline of any language, the type, a SKU or an option's value."
+    calculate :called, :boolean do
+      description "Whether `text` is in a name or a tagline of any language, or in the type."
       argument :text, :string, allow_nil?: false, constraints: [max_length: 200]
 
       calculation expr(
@@ -680,7 +680,16 @@ defmodule MishkaCommerce.Catalogue.Product do
                         texts,
                         contains(string_downcase(name), string_downcase(^arg(:text))) or
                           contains(string_downcase(tagline), string_downcase(^arg(:text)))
-                      ) or
+                      )
+                  )
+    end
+
+    calculate :found_by, :boolean do
+      description "Whether `text` is in a name or a tagline of any language, the type, a SKU or an option's value."
+      argument :text, :string, allow_nil?: false, constraints: [max_length: 200]
+
+      calculation expr(
+                    called(text: ^arg(:text)) or
                       exists(
                         variants,
                         contains(string_downcase(sku), string_downcase(^arg(:text))) or

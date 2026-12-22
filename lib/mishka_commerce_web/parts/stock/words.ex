@@ -97,8 +97,22 @@ defmodule MishkaCommerceWeb.Parts.Stock.Words do
     end
   end
 
-  @doc "A change as people write it: +12 or -3."
+  @doc "A change as people write it, +12 or -3, its sign kept before it on a line from right to left."
   @spec signed(integer()) :: String.t()
-  def signed(units) when units > 0, do: "+" <> Localized.number(units)
-  def signed(units), do: Localized.number(units)
+  def signed(units) when units > 0, do: alone("+" <> Localized.number(units))
+  def signed(units), do: units |> Localized.number() |> alone()
+
+  @doc "So many of a variant: \"2 × Moss Mug, Large\"."
+  @spec times(integer(), map() | nil) :: String.t()
+  def times(count, shelf),
+    do: alone("#{Localized.number(count)} × #{shelf |> variant() |> alone()}")
+
+  defp alone(text), do: [text] |> Bidi.isolated() |> hd()
+
+  @doc """
+  The units that are on the shelf and are not to sell, as open orders wait for them: those held, and those of what was sold
+  ahead that came in since. Whoever counts leaves them out.
+  """
+  @spec set_aside(map()) :: non_neg_integer()
+  def set_aside(%{on_shelf: units, to_sell: to_sell}), do: max(units - (to_sell || 0), 0)
 end

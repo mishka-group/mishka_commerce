@@ -13,6 +13,7 @@ defmodule MishkaCommerce.Stock.Fragments.ShelfTable do
   use Spark.Dsl.Fragment, of: Ash.Resource, extensions: [MishkaGervaz.Resource]
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
+  alias MishkaCommerceWeb.FieldTypes.Whole
   alias MishkaCommerceWeb.Parts.Stock.{Change, List}
   alias MishkaCommerceWeb.Templates.Columns
 
@@ -251,7 +252,10 @@ defmodule MishkaCommerce.Stock.Fragments.ShelfTable do
       end
 
       url_sync do
-        enabled false
+        enabled true
+        mode :bidirectional
+        prefix "stock"
+        params [:filters, :search]
       end
 
       presentation do
@@ -294,7 +298,7 @@ defmodule MishkaCommerce.Stock.Fragments.ShelfTable do
         end
 
         preload do
-          always [:name, :to_sell, :held, :on_shelf]
+          always [:name, :to_sell, :held, :on_shelf, :levels]
         end
 
         access :create, false
@@ -336,7 +340,7 @@ defmodule MishkaCommerce.Stock.Fragments.ShelfTable do
           end
         end
 
-        field :units, :number do
+        field :units, Whole do
           virtual true
           required true
           min 0
@@ -360,12 +364,15 @@ defmodule MishkaCommerce.Stock.Fragments.ShelfTable do
         field :location_id, :select do
           virtual true
           visible &Change.places?/1
-          options &Change.places/1
+          options &Change.places_of/1
 
           ui do
             span 2
             label fn -> dgettext("mishka_gervaz", "Which place") end
-            placeholder fn -> dgettext("mishka_gervaz", "The Shop") end
+
+            placeholder fn ->
+              dgettext("mishka_gervaz", "The Shop, or all of them for a count")
+            end
           end
         end
 
