@@ -66,7 +66,7 @@ defmodule MishkaCommerce.Pay.Area do
         path: "/admin/dashboard/commerce/payments",
         module: Payments.Index,
         parent: "commerce",
-        order: 110,
+        order: 113,
         permissions: @names
       },
       %{

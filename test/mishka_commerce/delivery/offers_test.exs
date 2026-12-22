@@ -1,0 +1,386 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerce.Delivery.OffersTest do
+  @moduledoc "What a cart may choose, and what each costs: the one call of the checkout and of \"Try a cart\"."
+
+  use MishkaCommerce.Test.Case, async: true
+
+  import ExUnit.CaptureLog
+  import MishkaCmsCore.Test.Text, only: [unmarked: 1]
+  import MishkaCommerce.Test.Delivery
+
+  alias MishkaCommerce.Carts.Snapshot
+  alias MishkaCommerce.Delivery
+  alias MishkaCommerce.Delivery.{Answer, Request}
+
+  setup do
+    %{world: world() |> store(:kiln) |> person(:owner) |> zone(:here, ["US"])}
+  end
+
+  describe "a rate of the zone" do
+    test "for a light, a heavy and a large order", %{world: world} do
+      world =
+        rate(world, :post, :here, price_minor: 600, per_kg_minor: 200, free_from_minor: 8_000)
+
+      for {facts, price} <- [
+            {[weight_grams: 200], 600},
+            {[weight_grams: 1_000], 600},
+            {[weight_grams: 1_001], 800},
+            {[weight_grams: 5_000], 1_400},
+            {[weight_grams: 5_000, subtotal_minor: 7_999], 1_400},
+            {[weight_grams: 5_000, subtotal_minor: 8_000], 0}
+          ] do
+        assert [{"Post", ^price}] = prices(offers(world, [country: "US"] ++ facts))
+      end
+    end
+
+    test "by what the cart comes to", %{world: world} do
+      steps = [
+        %{"from_minor" => 3_000, "price_minor" => 400},
+        %{"from_minor" => 6_000, "price_minor" => 100}
+      ]
+
+      world = rate(world, :post, :here, kind: "by_total", price_minor: 900, steps: steps)
+
+      for {cart, price} <- [{0, 900}, {2_999, 900}, {3_000, 400}, {5_999, 400}, {6_000, 100}] do
+        assert [{"Post", ^price}] = prices(offers(world, subtotal_minor: cart))
+      end
+    end
+
+    test "the usual box adds its weight, another one does not", %{world: world} do
+      world =
+        world
+        |> rate(:post, :here, price_minor: 600, per_kg_minor: 200)
+        |> box(:small, 100)
+        |> box(:heavy, 15_000)
+
+      assert [{"Post", 600}] = prices(offers(world, weight_grams: 900))
+      assert [{"Post", 800}] = prices(offers(world, weight_grams: 901))
+    end
+
+    test "is in the currency of the store, in its smallest unit" do
+      world =
+        world()
+        |> store(:matcha)
+        |> person(:owner)
+        |> zone(:here, ["JP"])
+        |> rate(:post, :here, price_minor: 600)
+
+      assert %{currency: "JPY", offers: [%{price_minor: 600}]} = offers(world)
+    end
+
+    test "one that is not offered, deleted or in a paused zone is not there", %{world: world} do
+      world = world |> rate(:post, :here) |> rate(:fast, :here, offered: false)
+      assert %{status: :offered, offers: [%{name: "Post"}]} = offers(world)
+
+      MishkaCommerce.remove_shipping_rate!(thing(world, :post), as(world))
+      assert %{status: :no_rate, offers: [], zone: %{name: "Here"}} = offers(world)
+
+      MishkaCommerce.pause_shipping_zone!(thing(world, :here), as(world))
+      assert %{status: :zone_paused, offers: []} = offers(world)
+    end
+
+    test "they stand in the seller's order, and the first is picked", %{world: world} do
+      world = world |> rate(:post, :here) |> rate(:fast, :here) |> rate(:slow, :here)
+      assert ["Post", "Fast", "Slow"] = Enum.map(offers(world).offers, & &1.name)
+      MishkaCommerce.put_shipping_rate_first!(thing(world, :slow), as(world))
+      assert ["Slow", "Post", "Fast"] = Enum.map(offers(world).offers, & &1.name)
+    end
+  end
+
+  describe "where it goes" do
+    test "a country in no zone has nothing, unless a zone takes every other one", %{world: world} do
+      world = rate(world, :post, :here)
+      assert %{status: :no_zone, zone: nil, offers: []} = answer = offers(world, country: "BR")
+      assert unmarked(Delivery.why_none(answer)) == "We do not deliver to Brazil yet."
+
+      world = world |> zone(:rest, ["*"]) |> rate(:sea, :rest)
+      assert [%{name: "Sea"}] = offers(world, country: "BR").offers
+      assert [%{name: "Post"}] = offers(world, country: "US").offers
+    end
+
+    test "with no address it is an estimate for a buyer at home", %{world: world} do
+      world = rate(world, :post, :here)
+      assert %{estimate: true, country: "US", offers: [_post]} = offers(world)
+      assert %{estimate: false} = offers(world, country: "us")
+    end
+
+    test "nothing to send asks for no delivery", %{world: world} do
+      line = %{quantity: 1, unit_minor: 900, delivered: false}
+      world = rate(world, :post, :here)
+      assert %{status: :nothing_to_send, offers: []} = offers(world, lines: [line])
+    end
+
+    test "the lines of a cart make its sums", %{world: world} do
+      {:ok, request} =
+        Request.new(%{
+          site_id: site_id(world),
+          lines: [
+            %{quantity: 2, unit_minor: 2_400, discount_minor: 300, weight_grams: 350},
+            %{quantity: 1, unit_minor: 900, delivered: false, weight_grams: 90}
+          ]
+        })
+
+      assert %{items: 2, subtotal_minor: 5_400, weight_grams: 700} = request
+    end
+
+    test "a site that is no store is told so" do
+      facts = %{site_id: Ash.UUID.generate(), items: 1}
+      assert {:error, :not_a_store} = Delivery.offers(facts)
+      assert {:error, _wrong} = Delivery.offers(%{items: 1})
+    end
+  end
+
+  describe "near the shop" do
+    test "a postcode of the list, however it is typed", %{world: world} do
+      world = near(world, postcodes: ["d02, 97214", "97214"], from_minor: 3_000)
+      assert thing(world, :local).postcodes == ["D02", "97214"]
+
+      for code <- ["97214", " 97214-1234", "D02 AF30", "d02af30"] do
+        assert [{"Local delivery", 500}] = prices(offers(world, country: "US", postcode: code))
+      end
+
+      answer = offers(world, country: "US", postcode: "10001")
+      assert %{offers: [], left_out: [%{why: :outside}]} = answer
+    end
+
+    test "before there is a postcode it says what it depends on", %{world: world} do
+      assert %{offers: [%{key: "local", depends_on: :postcode}]} = world |> near() |> offers()
+    end
+
+    test "below the smallest order it is left out, with the amount", %{world: world} do
+      world = near(world, from_minor: 5_000)
+
+      assert %{offers: [], left_out: [%{why: :below_smallest, minor: 5_000}]} =
+               offers(world, country: "US", postcode: "97214", subtotal_minor: 4_999)
+    end
+
+    test "a distance counts for a caller that knows it", %{world: world} do
+      world = near(world, by: :distance, distance: 5)
+      assert %{offers: [%{depends_on: :distance}]} = offers(world)
+      at = [country: "US", postcode: "97214"]
+      assert %{offers: [%{key: "local", depends_on: nil}]} = offers(world, [distance: 5] ++ at)
+      assert %{offers: []} = offers(world, [distance: 5.1] ++ at)
+      assert %{offers: []} = offers(world, at)
+    end
+
+    test "pickup and the own delivery are for a buyer at home", %{world: world} do
+      world = world |> zone(:north, ["CA"]) |> rate(:post, :north) |> near() |> pickup(:studio)
+
+      assert [{"Local delivery", 500}, {"Pick up at Studio", 0}] = prices(offers(world))
+      assert [{"Post", 600}] = prices(offers(world, country: "CA"))
+
+      world = setting(world, Delivery.key(:pickup), false)
+      MishkaCommerce.withhold_local_delivery!(thing(world, :local), as(world))
+      assert %{status: :no_rate, offers: []} = offers(world)
+    end
+  end
+
+  describe "a courier" do
+    @good %{
+      service: "air",
+      name: "By air",
+      takes: "1 day",
+      price_minor: 1_900,
+      currency: "USD"
+    }
+
+    test "that answers stands beside the store's own rates", %{world: world} do
+      test = self()
+
+      world =
+        world
+        |> rate(:post, :here)
+        |> box(:small, 100)
+        |> courier(fn request ->
+          send(test, {:asked, request})
+          {:ok, [@good]}
+        end)
+
+      assert [{"Post", 600}, {"By air", 1_900}] =
+               prices(offers(world, country: "US", postcode: "97214"))
+
+      assert_received {:asked,
+                       %{weight_grams: 600, currency: "USD", country: "US", postcode: "97214"}}
+
+      world = setting(world, Delivery.key(:live_prices), false)
+      assert [{"Post", 600}] = prices(offers(world))
+      refute_received {:asked, _request}
+    end
+
+    test "that fails in any way is left out, and shows no price", %{world: world} do
+      world = rate(world, :post, :here)
+
+      for {fun, why} <- [
+            {fn _request -> raise "the account 4242 is closed" end, :failed},
+            {fn _request -> exit(:gone) end, :failed},
+            {fn _request -> {:error, "No parcel to this place."} end, :refused},
+            {fn _request -> {:ok, [%{@good | price_minor: 19.0}]} end, :wrong_answer},
+            {fn _request -> {:ok, [%{@good | price_minor: -1}]} end, :wrong_answer},
+            {fn _request -> {:ok, [%{@good | price_minor: nil}]} end, :wrong_answer},
+            {fn _request -> {:ok, [%{@good | currency: "EUR"}]} end, :wrong_answer},
+            {fn _request -> {:ok, [@good, @good]} end, :wrong_answer},
+            {fn _request -> {:ok, [@good, %{name: "Half"}]} end, :wrong_answer},
+            {fn _request -> :surprise end, :wrong_answer}
+          ] do
+        world = courier(world, fun)
+
+        log =
+          capture_log(fn ->
+            assert %{status: :offered, offers: [%{name: "Post"}], left_out: [left]} =
+                     offers(world)
+
+            assert %{name: "Any courier", why: ^why} = left
+          end)
+
+        refute log =~ "4242"
+      end
+    end
+
+    test "that is slow does not hold the others up", %{world: world} do
+      world =
+        world
+        |> own_rate(:bike, :here, fn _request -> {:ok, 300} end)
+        |> courier(fn _request -> Process.sleep(:infinity) end)
+
+      answer = offers(world, [], limit: 200)
+      assert prices(answer) == [{"Bike", 300}]
+      assert [%{name: "Any courier", why: :slow}] = answer.left_out
+    end
+
+    test "reaches only where the store delivers", %{world: world} do
+      world = courier(world, fn _request -> flunk("asked for a country in no zone") end)
+      assert %{status: :no_zone, offers: [], left_out: []} = offers(world, country: "BR")
+    end
+
+    test "of another store is not asked", %{world: world} do
+      world = courier(world, fn _request -> {:ok, [@good]} end)
+
+      other = world |> store(:other) |> person(:owner) |> zone(:here, ["US"])
+      other = other |> rate(:post, :here) |> setting(Delivery.key(:live_prices), true)
+      assert [{"Post", 600}] = prices(offers(other, country: "US"))
+    end
+  end
+
+  describe "a rate of a plugin" do
+    test "costs what it says, and is not there for a cart it does not take", %{world: world} do
+      world =
+        own_rate(world, :bike, :here, fn
+          %{items: 1} -> {:ok, 300}
+          _more -> :none
+        end)
+
+      assert [{"Bike", 300}] = prices(offers(world))
+      assert %{offers: [], left_out: [], status: :no_rate} = offers(world, items: 2)
+    end
+
+    test "that raises or answers no amount is left out, the others stay", %{world: world} do
+      world = rate(world, :post, :here)
+
+      for {fun, why} <- [
+            {fn _request -> raise "no" end, :failed},
+            {fn _request -> {:ok, "300"} end, :wrong_answer},
+            {fn _request -> {:ok, -300} end, :wrong_answer},
+            {fn _request -> nil end, :wrong_answer}
+          ] do
+        world = own_rate(world, :bike, :here, fun)
+
+        capture_log(fn ->
+          answer = offers(world)
+          assert [%{name: "Bike", why: ^why}] = answer.left_out
+          assert prices(answer) == [{"Post", 600}]
+          MishkaCommerce.remove_shipping_rate!(thing(world, :bike), as(world))
+        end)
+      end
+    end
+
+    test "is not offered once its plugin is off", %{world: world} do
+      world = own_rate(world, :bike, :here, fn _request -> {:ok, 300} end)
+      switch(world, "test.any_rate", false)
+      assert %{offers: [], left_out: [%{why: :off}]} = offers(world)
+    end
+  end
+
+  describe "what was picked" do
+    test "is worked out again, and refused once it is gone", %{world: world} do
+      world = world |> rate(:post, :here) |> rate(:fast, :here, price_minor: 1_800)
+      key = "rate:" <> thing(world, :fast).id
+      facts = facts(world, country: "US")
+
+      assert {:ok, %{name: "Fast", price_minor: 1_800}} = Delivery.choose(facts, key)
+
+      MishkaCommerce.withhold_shipping_rate!(thing(world, :fast), as(world))
+      assert {:refuse, "This way of delivery is not offered" <> _} = Delivery.choose(facts, key)
+
+      assert {:refuse, sentence} = Delivery.choose(%{facts | country: "BR"}, key)
+      assert unmarked(sentence) == "We do not deliver to Brazil yet."
+    end
+
+    test "fits the snapshot of a cart, and a snapshot asks for itself", %{world: world} do
+      world = pickup(world, :studio)
+      id = thing(world, :studio).id
+      facts = facts(world, country: "US")
+      assert {:ok, offer} = Delivery.choose(facts, "pickup:" <> id)
+
+      cart =
+        Map.merge(Answer.to_snapshot(offer), %{
+          currency: "USD",
+          ship_to: %{country: "US", postcode: "97214"},
+          lines: [
+            %{
+              reference: "one",
+              name: "Mug",
+              quantity: 2,
+              unit_minor: 2_400,
+              total_minor: 4_800,
+              weight_grams: 350
+            }
+          ],
+          items_minor: 4_800,
+          total_minor: 4_800
+        })
+
+      assert {:ok, %{delivery: %{pickup_point_id: ^id}} = snapshot} = Snapshot.builder(cart)
+
+      assert {:ok, %{items: 2, weight_grams: 700, subtotal_minor: 4_800, postcode: "97214"}} =
+               snapshot |> Request.of_snapshot(site_id(world)) |> Request.new()
+    end
+  end
+
+  test "a visitor is told what the store shows, and nothing it does not", %{world: world} do
+    world = rate(world, :post, :here, free_from_minor: 8_000)
+    id = site_id(world)
+
+    assert %{
+             takes: "3 to 5 days",
+             today?: true,
+             free_from_minor: 8_000,
+             missing_minor: 1_600
+           } = Delivery.promise(id, 6_400)
+
+    for switch <- [:show_takes, :same_day, :free_line],
+        do: setting(world, Delivery.key(switch), false)
+
+    assert %{takes: nil, today?: false, free_from_minor: nil, missing_minor: nil} =
+             Delivery.promise(id, 6_400)
+  end
+
+  test "whether a store can deliver at home, for its checks before it opens", %{world: world} do
+    assert Delivery.ready(site_id(world)) == {:missing, :no_rate}
+    world = rate(world, :post, :here)
+    assert Delivery.ready(site_id(world)) == :ok
+    MishkaCommerce.pause_shipping_zone!(thing(world, :here), as(world))
+    assert Delivery.ready(site_id(world)) == {:missing, :no_zone}
+  end
+
+  test "an answer is counted, without where it goes", %{world: world} do
+    id = site_id(world)
+    event = [:mishka_cms, :commerce_delivery, :offers]
+    MishkaCommerce.Test.watch_telemetry([event], id)
+    world |> rate(:post, :here) |> offers(country: "US", postcode: "97214")
+    assert_received {:telemetry, ^event, %{count: 1, duration: _}, metadata}
+    assert metadata == %{site_id: id, status: :offered}
+  end
+end

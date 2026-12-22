@@ -149,7 +149,19 @@ grep -rn "# TODO" lib
   sales, the store's average order, the conditions on orders, money spent, days and group, their ideas, and "How all buyers split".
   Email (the mail lane): "Put it in an email" and "Email them". Automation: "Ask Automation" and "Use it in a workflow".
   Import / Export (6.1).
-- "Try it on a cart" counts with an example delivery of 7.00 until the delivery lane has prices.
+- "Try it on a cart" counts with an example delivery of 7.00. `MishkaCommerce.Delivery.offers/2` has the store's real prices now:
+  the lane that next opens One discount asks it.
 - `?code=` in the shop's address is read by nobody until the cart's pages (5.1).
 - A discount for some products or collections works (`product_ids`, `collection_ids`) and has no field in the form.
 - The page tests of products, stock, customers, languages and settings wait by a number of renders: `ConnCase.at_rest/1` is there for them.
+
+## Shipping and One shipping zone
+
+- Drawn when their lane lands, and by nothing until then. Fulfilment (6.1): the parcels of 30 days, what buyers paid beside what
+  the postage cost, the days promised and real, "Latest parcels", the card "A parcel to", the cost of a label in "Try a cart", the
+  card about customs, "Buy label" and "Open Fulfilment" of a courier, "Insure parcels". Emails (5.3): the message "Ready for pickup".
+  Import / Export (8.1). How many visitors come from a country with no zone: the numbers lane.
+- A distance for local delivery needs the address on a map. Commerce has no such service, so `offers/2` offers it by distance only
+  to a caller that gives `distance`; without one it says `depends_on: :distance`.
+- Nothing calls `MishkaCommerce.Delivery.choose/3` until the checkout (5.1). `Delivery.promise/2` is for the product page and the cart
+  of the shop, and `Delivery.ready/1` for the checks of the Overview.

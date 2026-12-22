@@ -104,6 +104,10 @@ is proved with `MishkaCommerce.Test.AtOnce`: `committed/1` runs on real connecti
 `import MishkaCommerce.Test.Pay`: `connected/3` for a store with a provider and keys of its own, `bank/2` for what the provider
 answers, `message/4` and `worked/1` for what it sends, `assert_paid/3`. Nothing leaves the machine. A plugin's way to pay is proved with `MishkaCommerce.Test.PayWayCase`, a tax service with `MishkaCommerce.Test.TaxServiceCase`.
 
+`import MishkaCommerce.Test.Delivery`: `zone/3`, `rate/4`, `pickup/3`, `near/2`, `box/3`, a stand-in `courier/2` and `own_rate/4`, and
+`offers/3` with `prices/1` for what a cart may choose. A plugin's price is proved with `MishkaCommerce.Test.RateCase`, a courier with
+`MishkaCommerce.Test.CarrierCase`.
+
 ## What a visitor may not learn
 
 A new resource with a `public_` or `my_` read is walked by `test/mishka_commerce/visitor_leaks_test.exs`
