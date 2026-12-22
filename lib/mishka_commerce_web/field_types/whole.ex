@@ -30,7 +30,10 @@ defmodule MishkaCommerceWeb.FieldTypes.Whole do
   @impl true
   def render(assigns, field) do
     assigns =
-      assign(assigns, text: text(assigns.value), required: Map.get(field, :required) == true)
+      assign(assigns,
+        text: TypedNumber.typed(assigns.value),
+        required: Map.get(field, :required) == true
+      )
 
     ~H"""
     <MishkaGervaz.Helpers.dynamic_component
@@ -53,7 +56,7 @@ defmodule MishkaCommerceWeb.FieldTypes.Whole do
   def parse_params(value, config) do
     case read(value, config) do
       {:ok, number} -> number
-      {:error, sentence} -> %{"typed" => typed(value), "problem" => sentence}
+      {:error, sentence} -> %{"typed" => TypedNumber.typed(value), "problem" => sentence}
     end
   end
 
@@ -104,13 +107,4 @@ defmodule MishkaCommerceWeb.FieldTypes.Whole do
     do: gettext("Type a whole number, {$least} or more.", least: Localized.number(least))
 
   def sentence(_unbound), do: gettext("Type a whole number, such as 12.")
-
-  defp text(%{"typed" => typed}) when is_binary(typed), do: typed
-  defp text(value) when is_binary(value) or is_integer(value), do: to_string(value)
-  defp text(_none), do: nil
-
-  defp typed(value) when is_binary(value), do: value
-  defp typed(%{"typed" => typed}) when is_binary(typed), do: typed
-  defp typed(number) when is_integer(number), do: to_string(number)
-  defp typed(_hostile), do: ""
 end

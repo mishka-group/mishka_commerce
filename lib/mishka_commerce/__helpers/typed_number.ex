@@ -28,6 +28,16 @@ defmodule MishkaCommerce.Helpers.TypedNumber do
   @type unreadable :: :not_a_number | :negative | :too_many_decimals | :too_large
 
   @doc """
+  The text of a number box as it stands: what was typed, also when a field kept it as `%{"typed" => text}` beside
+  its problem, or the digits of a number. `""` for what no box sends.
+  """
+  @spec typed(term()) :: String.t()
+  def typed(text) when is_binary(text), do: text
+  def typed(%{"typed" => text}) when is_binary(text), do: text
+  def typed(number) when is_integer(number), do: to_string(number)
+  def typed(_hostile), do: ""
+
+  @doc """
   The number `text` says. `opts`:
 
     * `:signs` - texts that may stand beside it, such as a currency's sign and code (`[]`)
