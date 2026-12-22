@@ -32,6 +32,13 @@ defmodule MishkaCommerce.Store.ChangesTest do
     assert by in [person(world).name, to_string(person(world).email)]
   end
 
+  test "a product's change is told, and not each of its parts" do
+    world = world() |> store(:kiln) |> person(:owner) |> MishkaCommerce.Test.Catalogue.draft(:mug)
+    changes = last(world, Test.actor(store(world), :master))
+    assert Enum.any?(changes, &(unmarked(&1.text) == "Product created"))
+    refute Enum.any?(changes, &(&1.text =~ "Variant"))
+  end
+
   test "a store's rows are its own, and only what the reader may see" do
     world = world() |> store(:kiln) |> person(:owner)
     MishkaCommerce.show_currency!(%{code: "EUR", rate: "0.92"}, as(world))

@@ -33,7 +33,6 @@ defmodule MishkaCommerceWeb.Parts.Store.LanguageCard do
     |> Enum.join(" · ")
   end
 
-  defp share(%{all: 0}), do: 100
   defp share(%{done: done, all: all}), do: div(done * 100, all)
 
   defp percent(part), do: Localized.number(share(part) / 100, format: :percent)
@@ -78,7 +77,14 @@ defmodule MishkaCommerceWeb.Parts.Store.LanguageCard do
           data-testid={"commerce-language-#{@entry.id}-#{part.key}"}
         >
           <span class="truncate text-[11.5px] font-semibold text-[#3a382f]">{part.label}</span>
+          <span
+            :if={part.all == 0}
+            class="col-span-2 text-end text-[11.5px] font-medium text-[#6f6d68]"
+          >
+            {gettext("none yet")}
+          </span>
           <Components.meter
+            :if={part.all > 0}
             value={share(part)}
             max={100}
             label={part.label}
@@ -86,10 +92,13 @@ defmodule MishkaCommerceWeb.Parts.Store.LanguageCard do
             tone={if share(part) == 100, do: :ok, else: :warn}
             class="h-[7px] w-full"
           />
-          <span class={[
-            "text-end text-[11.5px] font-bold",
-            (share(part) == 100 && "text-[#177a53]") || "text-[#8a5a00]"
-          ]}>
+          <span
+            :if={part.all > 0}
+            class={[
+              "text-end text-[11.5px] font-bold",
+              (share(part) == 100 && "text-[#177a53]") || "text-[#8a5a00]"
+            ]}
+          >
             {percent(part)}
           </span>
         </div>

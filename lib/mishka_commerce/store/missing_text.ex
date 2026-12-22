@@ -98,8 +98,7 @@ defmodule MishkaCommerce.Store.MissingText do
         enabled false
       end
 
-      empty_state message:
-                    dgettext_noop("mishka_gervaz", "Everything is written in this language"),
+      empty_state message: dgettext_noop("mishka_gervaz", "Nothing is missing in this language"),
                   icon: "check"
 
       presentation do
