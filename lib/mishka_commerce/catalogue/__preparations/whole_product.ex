@@ -13,6 +13,7 @@ defmodule MishkaCommerce.Catalogue.Preparations.WholeProduct do
   @load [
     :listed,
     :is_set,
+    :collections,
     :language_states,
     :texts,
     :options,

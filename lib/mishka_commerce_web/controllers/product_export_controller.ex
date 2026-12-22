@@ -16,7 +16,7 @@ defmodule MishkaCommerceWeb.ProductExportController do
   alias MishkaCmsCore.ErrorsExceptions.NotFoundError
   alias MishkaCommerce.Catalogue.ProductExport
 
-  @filters ~w(state type q mark)
+  @filters ~w(state type collection q mark)
 
   @doc "The address of the file of what is asked for."
   @spec path(ProductExport.wanted(), String.t() | nil) :: String.t()

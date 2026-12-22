@@ -133,6 +133,10 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductRow do
   @spec price_words(map()) :: String.t() | nil
   def price_words(product), do: product |> price() |> MoneyWords.words()
 
+  @doc "The names of the collections it is in."
+  @spec collections(map()) :: [String.t()]
+  def collections(%{collections: collections}), do: Enum.map(collections, & &1.name)
+
   @doc "The units of it that left in 30 days."
   @spec sold(map()) :: String.t()
   def sold(%{listed: %{sold: units}}), do: Localized.number(units)

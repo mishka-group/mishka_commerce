@@ -126,6 +126,20 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Words do
   @spec types(map()) :: [{String.t(), String.t()}]
   def types(state), do: Enum.map(Held.about(state).types, &{&1, &1})
 
+  @doc "The collections of the store that a person fills."
+  @spec collections(map()) :: [{String.t(), String.t()}]
+  def collections(state), do: Held.about(state).collections
+
+  @spec collections?(map()) :: boolean()
+  def collections?(state), do: collections(state) != []
+
+  @doc "Which of them the product is in."
+  @spec in_collections(map()) :: [String.t()]
+  def in_collections(%{collections: collections}) when is_list(collections),
+    do: for(%{id: id, kind: :hand} <- collections, do: id)
+
+  def in_collections(_not_read), do: []
+
   @doc "Whether a person picks the products beside it."
   @spec by_hand?(map()) :: boolean()
   def by_hand?(state), do: Held.text(state, :related_way) == "hand"

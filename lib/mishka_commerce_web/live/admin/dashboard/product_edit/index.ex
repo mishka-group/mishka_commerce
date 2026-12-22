@@ -36,8 +36,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
   `commerce:product_edit:related` and `commerce:product_edit:sold_out`. The kinds of a product come from
   `MishkaCommerce.Plugin.ProductKind`.
 
-  TODO: collections under "Where it shows" come with the collections lane, the custom fields with theirs, and "Ask Automation"
-  with the job that writes a product's words.
+  TODO: the custom fields come with their lane, and "Ask Automation" with the job that writes a product's words.
 
   The first units of a variant are counted here by who may count them, in a store that keeps them in one place.
   """
@@ -56,8 +55,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
   alias MishkaCmsCore.Runtime.States.SiteState
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, LivePage, RecordPage}
   alias MishkaCommerce.Catalogue
+  alias MishkaCommerce.Catalogue.{Collections, Kinds, Product, ProductSheet}
   alias MishkaCommerce.Catalogue.Helpers.Stores
-  alias MishkaCommerce.Catalogue.{Kinds, Product, ProductSheet}
   alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerce.Limits
   alias MishkaCommerceWeb.{Components, UIAdapter}
@@ -141,6 +140,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
       language: main,
       kinds: Kinds.choices(site_id),
       types: Catalogue.types(editor),
+      collections: Collections.names(site_id, :hand),
       first_stock?: first_stock?(site_id, editor),
       kept: nil,
       kept_version: nil,

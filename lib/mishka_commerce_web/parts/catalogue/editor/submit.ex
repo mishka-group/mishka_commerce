@@ -23,7 +23,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Submit do
 
   alias MishkaCommerce.Catalogue
   alias MishkaCommerceWeb.FormTemplates.{Meanwhile, TypedPick}
-  alias MishkaCommerceWeb.Parts.Catalogue.Editor.{Check, Draft, Held, Validation}
+  alias MishkaCommerceWeb.Parts.Catalogue.Editor.{Check, Draft, Held, Validation, Words}
   alias MishkaGervaz.Form.Web.Events.SubmitHandler
   alias Phoenix.Component
 
@@ -60,8 +60,18 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Submit do
       "goes_to" => goes_to(params["status_to"], Held.product(state)),
       "tax_kind" => tax_kind(params["taxed"], Held.product(state))
     })
+    |> in_collections(params, state)
     |> without_kind(state)
   end
+
+  defp in_collections(posted, params, state) do
+    if Words.collections?(state),
+      do: Map.put(posted, "collection_ids", ticked(params["collection_ids"])),
+      else: posted
+  end
+
+  defp ticked(ids) when is_list(ids), do: Enum.reject(ids, &(&1 == ""))
+  defp ticked(_none), do: []
 
   defp goes_to("live", %{status: :archived}), do: "draft"
   defp goes_to(to, %{status: status}), do: if(to != to_string(status), do: off_the_site(to))

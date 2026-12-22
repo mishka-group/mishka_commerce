@@ -14,6 +14,7 @@ defmodule MishkaCommerce.Catalogue.ProductList do
   | `:type` | a type of the store |
   | `:q` | words in a name, a tagline, the type, a SKU or an option's value |
   | `:mark` | `waiting`: buyers asked to be told when it is back; `sets`: made of other products |
+  | `:collection` | the id of a collection, or `none`: in no collection |
   | `:order` | `name`, `stock`, `price` |
 
   Prices are kept in the smallest unit of the store's currency, so over every store (no `site_id`) they are put in
@@ -28,7 +29,7 @@ defmodule MishkaCommerce.Catalogue.ProductList do
 
   alias Ash.Query
   alias MishkaCmsCore.Runtime.Languages
-  alias MishkaCommerce.Catalogue.Variant
+  alias MishkaCommerce.Catalogue.{Collections, Variant}
 
   @states ~w(live draft hidden archived)
 
@@ -38,12 +39,19 @@ defmodule MishkaCommerce.Catalogue.ProductList do
 
   def narrow(query, :order, order, site_id), do: order(Query.new(query), order, site_id)
 
-  def narrow(query, filter, value, _site_id) do
-    case asked(filter, value) do
+  def narrow(query, filter, value, site_id) do
+    case asked(filter, value, site_id) do
       nil -> Query.new(query)
       asked -> of_product(Query.new(query), asked)
     end
   end
+
+  defp asked(:collection, "none", site_id), do: Collections.in_none(site_id)
+
+  defp asked(:collection, id, site_id) when is_binary(id) and id != "",
+    do: Collections.in_one(id, site_id)
+
+  defp asked(filter, value, _site_id), do: asked(filter, value)
 
   defp asked(:state, state) when state in @states, do: expr(status == ^state)
   defp asked(:state, "low"), do: expr(status == :live and runs_low)
