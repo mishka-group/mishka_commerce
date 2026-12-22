@@ -767,12 +767,12 @@ defmodule MishkaCommerceWeb.Components do
       class="flex w-fit max-w-full gap-[3px] overflow-x-auto rounded-[10px] border border-[#ecebe6] bg-[#f6f5f2] p-[3px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       data-testid={@testid}
     >
-      <%= for option <- @options, on? <- [to_string(option.value) == to_string(@value)] do %>
+      <%= for option <- @options do %>
         <.link
           :if={option[:patch]}
           patch={option.patch}
-          aria-current={on? && "true"}
-          class={[segment_class(on?), "no-underline"]}
+          aria-current={on?(option, @value) && "true"}
+          class={[segment_class(on?(option, @value)), "no-underline"]}
           data-testid={"#{@testid}-#{option.value}"}
         >
           {option.label}<.segment_count count={option[:count]} />
@@ -783,8 +783,8 @@ defmodule MishkaCommerceWeb.Components do
           phx-click={@event}
           phx-target={@target}
           phx-value-option={option.value}
-          aria-pressed={to_string(on?)}
-          class={segment_class(on?)}
+          aria-pressed={to_string(on?(option, @value))}
+          class={segment_class(on?(option, @value))}
           data-testid={"#{@testid}-#{option.value}"}
         >
           {option.label}<.segment_count count={option[:count]} />
@@ -793,6 +793,8 @@ defmodule MishkaCommerceWeb.Components do
     </div>
     """
   end
+
+  defp on?(%{value: option}, value), do: to_string(option) == to_string(value)
 
   attr(:count, :any, required: true)
 
