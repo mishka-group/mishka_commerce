@@ -30,10 +30,10 @@ defmodule MishkaCommerce.Buyers.Area do
   def routes(_type), do: []
 
   @impl true
-  def samples, do: [MishkaCommerce.Buyers.Samples]
+  def samples, do: [MishkaCommerce.Buyers.Samples, MishkaCommerce.Buyers.SegmentSamples]
 
   @impl true
-  def topics, do: ["customers"]
+  def topics, do: ["customers", "segments"]
 
   @impl true
   def menu do

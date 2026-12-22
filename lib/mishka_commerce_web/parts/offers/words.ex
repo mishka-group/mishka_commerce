@@ -1,0 +1,252 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerceWeb.Parts.Offers.Words do
+  @moduledoc """
+  A discount in plain words: its rules on one line, when it runs, and, before it is saved, what it will do with
+  a cart as an example. The example is counted by `MishkaCommerce.Offers.Apply`, as the checkout counts.
+  """
+
+  use Gettext, backend: MishkaCmsCore.Gettext
+
+  alias MishkaCmsCore.Localized
+  alias MishkaCommerce.Helpers.FormStore
+  alias MishkaCommerce.Money
+  alias MishkaCommerce.Offers.{Apply, Cart, Kinds, Offer, Offered}
+  alias MishkaCommerceWeb.Parts.Offers.Fields
+
+  @thing 2_000
+  @delivery 700
+
+  ## A saved discount
+
+  @doc "The rules beside what it gives: \"from $40.00 · first order only · once for each buyer · 500 uses in all\"."
+  @spec rules(map()) :: String.t()
+  def rules(discount) do
+    [
+      discount.cart_from_minor > 0 &&
+        gettext("from {$amount}", amount: money(discount.cart_from_minor, discount.currency)),
+      discount.first_order_only && gettext("first order only"),
+      discount.once_per_customer && gettext("once for each buyer"),
+      discount.limit_total && uses(discount.limit_total)
+    ]
+    |> Enum.filter(&is_binary/1)
+    |> Enum.join(" · ")
+  end
+
+  defp uses(limit) do
+    gettext(
+      """
+      .input {$count :number}
+      .match $count
+      one {{{$count} use in all}}
+      *   {{{$count} uses in all}}\
+      """,
+      count: limit
+    )
+  end
+
+  @doc "The code, or that it has none."
+  @spec code(map()) :: String.t()
+  def code(%{code: code}) when is_binary(code), do: code
+  def code(_automatic), do: gettext("Automatic, no code")
+
+  @doc "The code, or the name of one that has none, for a sentence about it."
+  @spec called(map()) :: String.t()
+  def called(%{code: code}) when is_binary(code), do: code
+  def called(%{name: name}), do: name
+
+  @doc "When it runs."
+  @spec runs(map()) :: String.t()
+  def runs(%{state: :draft}), do: gettext("not started")
+
+  def runs(%{state: :scheduled, starts_on: day} = discount),
+    do: gettext("starts {$day}", day: Localized.date(day)) <> until(discount)
+
+  def runs(%{state: state, ends_on: %Date{} = day}) when state in [:ended, :used_up],
+    do: gettext("until {$day}", day: Localized.date(day))
+
+  def runs(%{ends_on: %Date{} = day}), do: gettext("ends {$day}", day: Localized.date(day))
+
+  def runs(%{starts_on: %Date{} = day}),
+    do: gettext("since {$day}, no end", day: Localized.date(day))
+
+  def runs(_discount), do: gettext("no end")
+
+  defp until(%{ends_on: %Date{} = day}),
+    do: ", " <> gettext("ends {$day}", day: Localized.date(day))
+
+  defp until(_no_end), do: ""
+
+  ## Before it is saved
+
+  @doc "Whether enough is filled in to say what the discount will do."
+  @spec ready?(map()) :: boolean()
+  def ready?(state), do: is_binary(FormStore.currency(state)) and match?({:ok, _}, offer(state))
+
+  @doc "What the discount will do, with an example."
+  @spec does(map()) :: String.t()
+  def does(state) do
+    currency = FormStore.currency(state)
+
+    case offer(state) do
+      {:ok, offer} ->
+        [how(state), example(offer, currency), beginning(state), limits(state)]
+        |> Enum.reject(&is_nil/1)
+        |> Enum.join(" ")
+
+      :not_yet ->
+        ""
+    end
+  end
+
+  # The kind's own numbers have to be there: a percent box left empty says nothing yet.
+  defp offer(state) do
+    kind = Fields.value(state, :kind)
+
+    facts =
+      Map.new([:percent, :amount_minor, :buy_count, :get_count], &{&1, Fields.value(state, &1)})
+
+    case filled?(kind, facts) do
+      true ->
+        {:ok, offer} =
+          facts
+          |> Map.reject(&match?({_key, nil}, &1))
+          |> Map.merge(%{id: "new", name: "new", kind: kind, automatic: true})
+          |> Offer.builder()
+
+        with_plugin(offer, kind, state)
+
+      false ->
+        :not_yet
+    end
+  end
+
+  defp filled?("percent", %{percent: percent}), do: is_integer(percent) and percent in 1..100
+  defp filled?("amount", %{amount_minor: minor}), do: is_integer(minor) and minor > 0
+
+  defp filled?("buy_x_get_y", %{buy_count: buy, get_count: get}),
+    do: is_integer(buy) and is_integer(get) and buy > 0 and get > 0
+
+  defp filled?(kind, _facts), do: is_binary(kind)
+
+  defp with_plugin(offer, kind, state) do
+    site_id = FormStore.store(state)
+
+    with true <- kind not in Kinds.built_in() and is_binary(site_id),
+         {:ok, plugin} <- Kinds.plugin(kind, site_id),
+         {:ok, data} <- Kinds.cast(kind, Fields.value(state, :data) || %{}, site_id) do
+      {:ok, %{offer | plugin: plugin, data: data}}
+    else
+      false -> {:ok, offer}
+      _off_or_not_filled -> :not_yet
+    end
+    |> from(Fields.value(state, :cart_from_minor))
+  end
+
+  defp from({:ok, offer}, minor) when is_integer(minor),
+    do: {:ok, %{offer | cart_from_minor: minor}}
+
+  defp from(found, _none), do: found
+
+  defp how(state) do
+    code = Fields.value(state, :code)
+
+    cond do
+      not Fields.by_code?(state) ->
+        gettext("Every cart that fits gets it by itself.")
+
+      is_binary(code) and code != "" ->
+        gettext("The buyer types {$code} at the checkout.",
+          code: code |> to_string() |> String.trim() |> String.upcase()
+        )
+
+      true ->
+        gettext("The buyer types the code at the checkout.")
+    end
+  end
+
+  defp example(%{kind: "free_delivery"} = offer, currency) do
+    gettext("Example: a parcel of {$delivery} is sent for free{$from}.",
+      delivery: money(@delivery, currency),
+      from: from_words(offer, currency)
+    )
+  end
+
+  defp example(%{kind: "buy_x_get_y", buy_count: buy, get_count: get} = offer, currency) do
+    applied = counted(offer, @thing, buy + get, currency)
+
+    gettext("Example: {$count} things of {$price} cost {$after} instead of {$before}.",
+      count: Localized.number(buy + get),
+      price: money(@thing, currency),
+      before: money(applied.items_minor, currency),
+      after: money(applied.total_minor, currency)
+    )
+  end
+
+  defp example(offer, currency) do
+    price = Enum.max([2 * @thing, offer.cart_from_minor, 2 * (offer.amount_minor || 0)])
+    applied = counted(offer, price, 1, currency)
+
+    gettext("Example: a cart of {$before} costs {$after}{$from}.",
+      before: money(applied.items_minor, currency),
+      after: money(applied.total_minor, currency),
+      from: from_words(offer, currency)
+    )
+  end
+
+  defp from_words(%{cart_from_minor: from}, currency) when from > 0,
+    do: gettext(", and a cart below {$amount} gets nothing", amount: money(from, currency))
+
+  defp from_words(_offer, _currency), do: ""
+
+  defp counted(offer, price, quantity, currency) do
+    {:ok, cart} =
+      Cart.builder(%{
+        currency: currency,
+        lines: [%{id: "thing", unit_minor: price, quantity: quantity}],
+        delivery_minor: 0
+      })
+
+    {:ok, offered} = Offered.builder(%{})
+    Apply.apply(cart, %{offered | automatic: [%{offer | cart_from_minor: 0}]})
+  end
+
+  defp beginning(%{mode: :create} = state) do
+    case {Fields.value(state, :start), Fields.value(state, :starts_on)} do
+      {:draft, _day} -> gettext("It is kept as a draft: nobody can use it yet.")
+      {:later, %Date{} = day} -> gettext("It starts on {$day}.", day: Localized.date(day))
+      {:later, _no_day} -> nil
+      _now -> gettext("It works from the moment you create it.")
+    end
+  end
+
+  defp beginning(_state), do: gettext("The next cart gets the new rules.")
+
+  defp limits(state) do
+    case {Fields.value(state, :ends_on), Fields.value(state, :limit_total)} do
+      {%Date{} = day, limit} when is_integer(limit) and limit > 0 ->
+        gettext("It ends after {$day}, or once it was used {$count} times.",
+          day: Localized.date(day),
+          count: Localized.number(limit)
+        )
+
+      {%Date{} = day, _none} ->
+        gettext("It ends after {$day}.", day: Localized.date(day))
+
+      {_no_end, limit} when is_integer(limit) and limit > 0 ->
+        gettext("It ends once it was used {$count} times.", count: Localized.number(limit))
+
+      _neither ->
+        nil
+    end
+  end
+
+  @doc "An amount in the smallest unit, as people read it."
+  @spec money(integer(), String.t()) :: String.t()
+  def money(minor, currency) do
+    {:ok, money} = Money.new(minor, currency)
+    Money.format(money)
+  end
+end

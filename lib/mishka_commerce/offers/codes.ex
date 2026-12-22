@@ -1,0 +1,159 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerce.Offers.Codes do
+  @moduledoc """
+  The words of codes: how a typed one is read, and how many are made that nobody can guess.
+
+  One of the many is a prefix, a dash and six characters of 31 drawn by the system's own random source: 887
+  million for each prefix. The letters that look like a digit (I, L, O) and the digits 0 and 1 are left out, since a
+  person reads the code off a card.
+  """
+
+  require Ash.Query
+
+  alias Ash.Changeset
+  alias MishkaCommerce.Offers.DiscountCode
+
+  @letters ~c"ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+  @long 6
+  @most 5_000
+
+  @doc "The most of the many one discount can carry."
+  @spec most() :: pos_integer()
+  def most, do: @most
+
+  @doc "A code as it is kept and compared: in capitals, with no blanks around it."
+  @spec read(term()) :: String.t() | nil
+  def read(text) when is_binary(text) do
+    case text |> String.trim() |> String.upcase() do
+      "" -> nil
+      code -> code
+    end
+  end
+
+  def read(_nothing), do: nil
+
+  @doc "`count` different codes that start with `prefix`."
+  @spec made(String.t(), pos_integer()) :: [String.t()]
+  def made(prefix, count) do
+    fn -> prefix <> "-" <> word() end
+    |> Stream.repeatedly()
+    |> Stream.uniq()
+    |> Enum.take(count)
+  end
+
+  defp word do
+    # 248 is 31 times 8: a byte from there on is drawn again, so every character is as likely as the next.
+    fn -> :crypto.strong_rand_bytes(1) end
+    |> Stream.repeatedly()
+    |> Stream.filter(fn <<byte>> -> byte < 248 end)
+    |> Enum.take(@long)
+    |> Enum.map_join(fn <<byte>> -> <<Enum.at(@letters, rem(byte, 31))>> end)
+  end
+
+  @doc "Writes the codes of a discount. The store has one of them already: an error of the field `code`."
+  @spec write([String.t()], struct(), map()) :: :ok | {:error, term()}
+  def write(codes, %{id: id, site_id: site_id}, about \\ %{}) do
+    result =
+      codes
+      |> Stream.map(&Map.merge(about, %{code: &1, discount_id: id}))
+      |> Ash.bulk_create(DiscountCode, :system_make,
+        tenant: site_id,
+        authorize?: false,
+        return_errors?: true,
+        stop_on_error?: true
+      )
+
+    case result do
+      %{status: :success} -> :ok
+      %{errors: errors} -> {:error, Ash.Error.to_error_class(errors)}
+    end
+  end
+
+  @doc "Whether the store has this code now."
+  @spec taken?(String.t(), String.t()) :: boolean()
+  def taken?(code, site_id) do
+    DiscountCode
+    |> Ash.Query.filter(code_is(text: ^code) and is_nil(retired_at))
+    |> Ash.exists?(tenant: site_id, authorize?: false)
+  end
+
+  @doc "Whether another discount of the store has codes with this prefix."
+  @spec prefix_taken?(String.t(), String.t(), String.t()) :: boolean()
+  def prefix_taken?(prefix, discount_id, site_id) do
+    DiscountCode
+    |> Ash.Query.filter(batch == ^prefix and discount_id != ^discount_id and is_nil(retired_at))
+    |> Ash.exists?(tenant: site_id, authorize?: false)
+  end
+
+  @doc """
+  Gives the codes of a discount back to the store at the moment `to`, or takes the ones given back at `from` again
+  (`to` nil).
+  """
+  @spec retire(struct(), DateTime.t() | nil, DateTime.t() | nil) :: :ok | {:error, term()}
+  def retire(%{id: id, site_id: site_id}, from, to) do
+    result =
+      DiscountCode
+      |> Ash.Query.filter(discount_id == ^id)
+      |> given_back(from)
+      |> Ash.bulk_update(:system_retire, %{retired_at: to},
+        tenant: site_id,
+        authorize?: false,
+        strategy: [:atomic, :stream],
+        return_errors?: true
+      )
+
+    case result do
+      %{status: :success} -> :ok
+      %{errors: errors} -> {:error, Ash.Error.to_error_class(errors)}
+    end
+  end
+
+  defp given_back(query, nil), do: Ash.Query.filter(query, is_nil(retired_at))
+  defp given_back(query, at), do: Ash.Query.filter(query, retired_at == ^at)
+
+  @doc "Takes the many codes of a discount away. One an order used stays, retired, since the order names it."
+  @spec drop_batch(struct()) :: :ok
+  def drop_batch(%{id: id, site_id: site_id}) do
+    opts = [tenant: site_id, authorize?: false, return_errors?: true]
+    many = Ash.Query.filter(DiscountCode, discount_id == ^id and is_batch and is_nil(retired_at))
+
+    %{status: :success} =
+      many
+      |> Ash.Query.filter(uses_count == 0)
+      |> Ash.bulk_destroy(:system_drop, %{}, opts)
+
+    %{status: :success} =
+      Ash.bulk_update(many, :system_retire, %{retired_at: DateTime.utc_now()}, opts)
+
+    :ok
+  end
+
+  @doc "The code with the next number the store has not: `SPRING10` gives `SPRING2`, `SPRING3` and so on."
+  @spec next(String.t(), String.t()) :: String.t()
+  def next(code, site_id) do
+    base = code |> String.replace(~r/\d+\z/, "") |> String.slice(0, 16)
+    base = if String.length(base) < 2, do: "CODE", else: base
+
+    2
+    |> Stream.iterate(&(&1 + 1))
+    |> Stream.map(&(base <> Integer.to_string(&1)))
+    |> Enum.find(&(not taken?(&1, site_id)))
+  end
+
+  @doc "Reads a code by its words, with its discount, or nothing."
+  @spec find(String.t(), String.t()) :: struct() | nil
+  def find(code, site_id) do
+    DiscountCode
+    |> Ash.Query.filter(code_is(text: ^code) and is_nil(retired_at))
+    |> Ash.Query.load(discount: [:state, :segment])
+    |> Ash.read_one!(tenant: site_id, authorize?: false)
+  end
+
+  @doc "A changeset with an error of a field, for the changes that write codes."
+  @spec wrong(Changeset.t(), atom(), String.t()) :: Changeset.t()
+  def wrong(changeset, field, message),
+    do: Changeset.add_error(changeset, field: field, message: message)
+end

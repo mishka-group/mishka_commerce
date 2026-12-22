@@ -1,0 +1,138 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerce.Offers.Facts do
+  @moduledoc """
+  Reads what `MishkaCommerce.Offers.Apply` judges: the store's automatic discounts and the typed code, each as an
+  `MishkaCommerce.Offers.Offer` with what is true of this buyer.
+
+  Who the buyer is decides three things, and somebody the shop does not know yet is judged as a new one:
+
+    * a discount for a segment is theirs while they are in it at this moment (`MishkaCommerce.Buyers.Segments`);
+      a segment that is gone is nobody's;
+    * once for each buyer counts the uses of every row the person has in the store (`MishkaCommerce.Buyers.ids/1`),
+      so by their email;
+    * a first order is one with no order before it, which the caller counts.
+  """
+
+  require Ash.Query
+
+  alias MishkaCommerce.Buyers
+  alias MishkaCommerce.Buyers.{Customer, Segments}
+  alias MishkaCommerce.Offers.{Codes, Discount, DiscountUse, Kinds, Offer}
+
+  @doc "The offers every cart of the store gets by itself, for this buyer."
+  @spec automatic(String.t(), Customer.t() | nil, non_neg_integer()) :: [Offer.t()]
+  def automatic(site_id, customer, orders_before) do
+    found =
+      Discount
+      |> Ash.Query.for_read(:system_automatic, %{}, tenant: site_id, authorize?: false)
+      |> Ash.Query.load([:state, :segment])
+      |> Ash.read!()
+
+    used = used(Enum.filter(found, & &1.once_per_customer), customer)
+    found |> Enum.map(&offer(&1, nil, customer, orders_before, used)) |> Enum.reject(&is_nil/1)
+  end
+
+  @doc "The offer of a typed code, or `:unknown`."
+  @spec of_code(String.t(), String.t(), Customer.t() | nil, non_neg_integer()) ::
+          Offer.t() | :unknown
+  def of_code(text, site_id, customer, orders_before) do
+    with code when is_binary(code) <- Codes.read(text),
+         true <- String.length(code) <= 40,
+         %{discount: %{removed_at: nil} = discount} = row <- Codes.find(code, site_id) do
+      used = used(if(discount.once_per_customer, do: [discount], else: []), customer)
+      offer(discount, row, customer, orders_before, used) || :unknown
+    else
+      _none -> :unknown
+    end
+  end
+
+  @doc "The offer of a discount as it is, whoever the buyer: for the seller's own preview."
+  @spec of_discount(struct(), String.t() | nil) :: Offer.t() | nil
+  def of_discount(%Discount{kind: kind, site_id: site_id} = discount, code \\ nil) do
+    case Kinds.plugin(kind, site_id) do
+      {:ok, plugin} -> made(discount, plugin, code: code)
+      :error -> nil
+    end
+  end
+
+  # A kind whose plugin is off gives nothing, as a code the store has not.
+  defp offer(%{kind: kind, site_id: site_id} = discount, code, customer, orders_before, used) do
+    case Kinds.plugin(kind, site_id) do
+      {:ok, plugin} ->
+        made(discount, plugin,
+          code: code && code.code,
+          code_id: code && code.id,
+          closed: closed(discount, code, customer, orders_before, used)
+        )
+
+      :error ->
+        nil
+    end
+  end
+
+  defp made(discount, plugin, more) do
+    facts =
+      discount
+      |> Map.take([
+        :id,
+        :name,
+        :kind,
+        :state,
+        :starts_on,
+        :automatic,
+        :percent,
+        :amount_minor,
+        :buy_count,
+        :get_count,
+        :cart_from_minor,
+        :together,
+        :product_ids,
+        :collection_ids
+      ])
+      |> Map.merge(Map.new(more))
+      |> Map.put(:plugin, plugin)
+
+    {:ok, offer} = facts |> Map.reject(&match?({_key, nil}, &1)) |> Offer.builder()
+    %{offer | data: discount.data}
+  end
+
+  defp closed(discount, code, customer, orders_before, used) do
+    cond do
+      used_up?(code) -> :code_used
+      not theirs?(discount, customer) -> :not_yours
+      discount.first_order_only and orders_before > 0 -> :not_first
+      discount.once_per_customer and discount.id in used -> :used_before
+      true -> nil
+    end
+  end
+
+  defp used_up?(%{limit: limit, uses_count: uses}) when is_integer(limit), do: uses >= limit
+  defp used_up?(_no_code_or_no_limit), do: false
+
+  defp theirs?(%{segment_id: nil}, _customer), do: true
+  defp theirs?(%{segment: nil}, _customer), do: false
+  defp theirs?(_for_a_segment, nil), do: false
+  defp theirs?(%{segment: segment}, customer), do: Segments.holds?(segment, customer)
+
+  defp used([], _customer), do: []
+  defp used(_discounts, nil), do: []
+
+  defp used(discounts, %{site_id: site_id} = customer) do
+    ids = Enum.map(discounts, & &1.id)
+    buyers = Buyers.ids(customer)
+
+    DiscountUse
+    |> Ash.Query.filter(discount_id in ^ids and customer_id in ^buyers and is_nil(returned_at))
+    |> Ash.Query.select([:discount_id])
+    |> Ash.read!(tenant: site_id, authorize?: false)
+    |> Enum.map(& &1.discount_id)
+    |> Enum.uniq()
+  end
+
+  @doc "Whether this buyer used the discount before."
+  @spec used?(struct(), Customer.t()) :: boolean()
+  def used?(discount, customer), do: used([discount], customer) != []
+end

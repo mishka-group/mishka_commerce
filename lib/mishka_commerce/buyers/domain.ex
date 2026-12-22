@@ -63,6 +63,18 @@ defmodule MishkaCommerce.Buyers.Domain do
       define :my_credit, action: :my_credit
     end
 
+    resource MishkaCommerce.Buyers.Segment do
+      define :list_segments, action: :read
+      define :get_segment, action: :read, get_by: [:id]
+      define :master_get_segment, action: :master_get, get_by: [:id]
+      define :create_segment, action: :create
+      define :update_segment, action: :update
+      define :remove_segment, action: :destroy
+    end
+
+    resource MishkaCommerce.Buyers.SegmentMember
+    resource MishkaCommerce.Buyers.SegmentFile
+
     resource MishkaCommerce.Buyers.TagForm
     resource MishkaCommerce.Buyers.TaxForm
     resource MishkaCommerce.Buyers.MergeForm

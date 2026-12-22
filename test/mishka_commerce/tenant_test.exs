@@ -29,9 +29,11 @@ defmodule MishkaCommerce.TenantTest do
     Variant
   }
 
+  alias MishkaCommerce.Buyers.{Segment, SegmentMember}
+  alias MishkaCommerce.Offers.{Discount, DiscountCode, DiscountUse}
   alias MishkaCommerce.Store.{SavedView, ShownCurrency, StoreProfile}
   alias MishkaCommerce.Test
-  alias MishkaCommerce.Test.Factory
+  alias MishkaCommerce.Test.{Factory, Offers}
 
   @impl true
   def row(StoreProfile, %{profile: profile}), do: profile
@@ -86,6 +88,48 @@ defmodule MishkaCommerce.TenantTest do
   def row(RelatedProduct, store) do
     %{id: id} = product(store)
     part(store, :related, %{related: [%{related_product_id: id}]})
+  end
+
+  def row(Discount, store), do: discount(store)
+
+  def row(DiscountCode, store),
+    do:
+      Factory.create!(store, DiscountCode, Map.put(discount_of(store), :code, "TENANT"), system())
+
+  def row(DiscountUse, store) do
+    use =
+      store
+      |> discount_of()
+      |> Map.merge(of(store))
+      |> Map.merge(%{
+        order_id: Ash.UUID.generate(),
+        currency: "USD",
+        amount_minor: 100,
+        sales_minor: 900,
+        day: ~D[2026-12-22]
+      })
+
+    Factory.create!(store, DiscountUse, use, action: :system_write)
+  end
+
+  def row(Segment, store), do: segment(store)
+
+  def row(SegmentMember, store) do
+    member = Map.put(of(store), :segment_id, segment(store).id)
+    Factory.create!(store, SegmentMember, member, action: :system_join)
+  end
+
+  defp system, do: [action: :system_make]
+
+  defp discount(store) do
+    Factory.create!(store, Discount, %{name: "Ten", percent: 10, code: Offers.code()})
+  end
+
+  defp discount_of(store), do: %{discount_id: discount(store).id}
+
+  defp segment(store) do
+    conditions = [%{"field" => "mail", "op" => "is", "value" => "yes"}]
+    Factory.create!(store, Segment, %{name: Factory.unique("News"), conditions: conditions})
   end
 
   defp customer(store),

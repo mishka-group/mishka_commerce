@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerce.Offers.Cart do
+  @moduledoc """
+  A priced cart as `MishkaCommerce.Offers.Apply` takes it, before tax:
+
+      {:ok, cart} =
+        Cart.builder(%{
+          currency: "USD",
+          delivery_minor: 700,
+          lines: [%{id: line.id, unit_minor: 2400, quantity: 2, product_id: product.id}]
+        })
+
+  Amounts are whole numbers of the currency's smallest unit.
+  """
+
+  use GuardedStruct
+
+  alias MishkaCommerce.Offers.Line
+
+  guardedstruct do
+    field :currency, String.t(), enforce: true
+    field :lines, list(struct()), structs: Line, default: []
+
+    field :delivery_minor, integer(),
+      derives: "validate(integer, min_len=0)",
+      doc: "What the picked way of delivery costs. Nothing while the buyer has not picked one."
+
+    field :delivery_free, boolean(),
+      default: false,
+      doc: "Whether the store's own rate is free for this cart already."
+  end
+
+  @doc "What the items cost together."
+  @spec items(t()) :: non_neg_integer()
+  def items(%__MODULE__{lines: lines}), do: Enum.sum_by(lines, &(&1.unit_minor * &1.quantity))
+end

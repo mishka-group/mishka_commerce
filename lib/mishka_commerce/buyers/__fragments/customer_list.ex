@@ -18,6 +18,7 @@ defmodule MishkaCommerce.Buyers.Fragments.CustomerList do
 
   alias MishkaCommerce.Helpers.StoreField
   alias MishkaCommerceWeb.Parts.Buyers.List
+  alias MishkaCommerceWeb.Shared.Search
   alias MishkaCommerceWeb.Templates.Columns
 
   mishka_gervaz do
@@ -144,7 +145,7 @@ defmodule MishkaCommerce.Buyers.Fragments.CustomerList do
 
       filters do
         filter :q, :text do
-          apply &List.search/3
+          apply &Search.by/3
 
           ui do
             label fn -> dgettext("mishka_gervaz", "Search") end
