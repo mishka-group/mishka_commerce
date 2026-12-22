@@ -33,16 +33,13 @@ defmodule MishkaCommerce.Offers.Validations.Gives do
       currency = currency(changeset, site_id)
       {:ok, most} = Money.new(Kinds.most(currency), currency)
 
-      case Changeset.get_attribute(changeset, :amount_minor) > most.minor do
-        true ->
+      if Changeset.get_attribute(changeset, :amount_minor) > most.minor,
+        do:
           {:error,
            field: :amount_minor,
            message: dgettext_noop("errors", "is at most %{most}"),
-           vars: [most: Money.format(most)]}
-
-        false ->
-          :ok
-      end
+           vars: [most: Money.format(most)]},
+        else: :ok
     end
   end
 

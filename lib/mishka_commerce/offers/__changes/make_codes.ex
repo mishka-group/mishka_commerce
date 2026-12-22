@@ -50,7 +50,7 @@ defmodule MishkaCommerce.Offers.Changes.MakeCodes do
   defp another, do: dgettext_noop("errors", "is the prefix of another discount's codes")
 
   defp locked(id, site_id) do
-    {:ok, _held} = Helpers.lock(id, site_id)
+    {:ok, %{}} = MishkaCommerce.system_lock_discount(id, tenant: site_id, authorize?: false)
     Ash.get!(Discount, id, load: [:batch, :batch_count], tenant: site_id, authorize?: false)
   end
 

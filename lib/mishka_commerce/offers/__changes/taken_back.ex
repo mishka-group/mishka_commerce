@@ -12,7 +12,7 @@ defmodule MishkaCommerce.Offers.Changes.TakenBack do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias Ash.Changeset
-  alias MishkaCommerce.Offers.{Codes, Helpers}
+  alias MishkaCommerce.Offers.Codes
 
   @impl true
   def change(changeset, [way: way], _context) do
@@ -29,7 +29,7 @@ defmodule MishkaCommerce.Offers.Changes.TakenBack do
   defp stopped(changeset, :restore), do: changeset
 
   defp stopped(%{data: %{id: id}, tenant: site_id} = changeset, :remove) do
-    case Helpers.lock(id, site_id) do
+    case MishkaCommerce.system_lock_discount(id, tenant: site_id, authorize?: false) do
       {:ok, %{state: :on}} ->
         Codes.wrong(
           changeset,

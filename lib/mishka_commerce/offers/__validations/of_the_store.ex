@@ -15,14 +15,11 @@ defmodule MishkaCommerce.Offers.Validations.OfTheStore do
   def validate(%{tenant: site_id} = changeset, _opts, _context) do
     segment_id = Changeset.get_attribute(changeset, :segment_id)
 
-    case is_nil(segment_id) or not Changeset.changing_attribute?(changeset, :segment_id) or
-           Segments.known?(segment_id, site_id) do
-      true ->
-        :ok
-
-      false ->
-        {:error,
-         field: :segment_id, message: dgettext_noop("errors", "is not a segment of this store")}
-    end
+    if is_nil(segment_id) or not Changeset.changing_attribute?(changeset, :segment_id) or
+         Segments.known?(segment_id, site_id),
+       do: :ok,
+       else:
+         {:error,
+          field: :segment_id, message: dgettext_noop("errors", "is not a segment of this store")}
   end
 end

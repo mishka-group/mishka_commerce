@@ -73,16 +73,8 @@ defmodule MishkaCommerce.Offers.QuietTest do
   test "no log line, telemetry, broadcast, event or error has a code or a buyer" do
     world = world() |> store(:kiln) |> person(:owner)
     id = site_id(world)
-    test = self()
-
-    :telemetry.attach_many(
-      "quiet-offers",
-      @counted,
-      fn name, counts, about, _config -> send(test, {:counted, name, counts, about}) end,
-      nil
-    )
-
-    on_exit(fn -> :telemetry.detach("quiet-offers") end)
+    counts = :telemetry_test.attach_event_handlers(self(), @counted)
+    on_exit(fn -> :telemetry.detach(counts) end)
 
     for moment <- ["created", "updated"],
         do: MishkaCommerce.TestEndpoint.subscribe("commerce:discount:#{id}:#{moment}")
@@ -96,7 +88,7 @@ defmodule MishkaCommerce.Offers.QuietTest do
     quiet!(log, "the log")
 
     counted = heard_all(:counted)
-    assert counted |> Enum.map(&elem(&1, 1)) |> Enum.uniq() |> Enum.sort() == Enum.sort(@counted)
+    assert counted |> Enum.map(&elem(&1, 0)) |> Enum.uniq() |> Enum.sort() == Enum.sort(@counted)
     quiet!(whole(counted), "telemetry")
 
     told = heard_all(:told)
@@ -109,7 +101,8 @@ defmodule MishkaCommerce.Offers.QuietTest do
 
   defp heard_all(kind) do
     receive do
-      {:counted, _name, _counts, _about} = heard when kind == :counted ->
+      {[:mishka_cms, :commerce_offers, _name], _ref, _counts, _about} = heard
+      when kind == :counted ->
         [heard | heard_all(kind)]
 
       %Phoenix.Socket.Broadcast{} = heard when kind == :told ->

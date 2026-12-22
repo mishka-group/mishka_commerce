@@ -136,6 +136,7 @@ defmodule MishkaCommerce.Offers.Apply do
 
   ## How much
 
+  # A builder reads the keys of a map as names. Those of `lines` are the lines' own ids, so they are put in after it.
   defp counted(offers, cart, items) do
     lines = Map.new(cart.lines, &{&1.id, &1.unit_minor * &1.quantity})
 
@@ -160,7 +161,6 @@ defmodule MishkaCommerce.Offers.Apply do
         total_minor: items - off + (delivery || 0)
       })
 
-    # A builder reads its keys as names; these are the lines' own ids.
     %{applied | parts: parts, lines: saved}
   end
 

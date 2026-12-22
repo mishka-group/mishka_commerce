@@ -112,7 +112,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Segments.Index do
     idea = Enum.find(ideas(user), &(&1.key == params["idea"]))
     filled = if idea, do: %{name: idea.name, conditions: idea.conditions}, else: %{}
     defaults = Map.put(filled, :site_id, user.site_id)
-    {:noreply, socket |> assign(:defaults, defaults) |> FormWindow.show(@new)}
+    new_socket = socket |> assign(:defaults, defaults) |> FormWindow.show(@new)
+    {:noreply, new_socket}
   end
 
   def handle_event(
@@ -151,8 +152,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Segments.Index do
       :ok ->
         facts = Map.take(segment, [:site_id, :name, :note, :conditions])
         words = gettext("{$name} is deleted. The buyers are still here.", name: segment.name)
-
-        {:noreply, socket |> gone() |> Toast.push(:ok, words, undo: {:make_again, facts})}
+        new_socket = socket |> gone() |> Toast.push(:ok, words, undo: {:make_again, facts})
+        {:noreply, new_socket}
 
       {:error, error} ->
         {:noreply, Toast.push(socket, :error, Refusal.sentence(error))}
@@ -186,11 +187,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Segments.Index do
       segment ->
         words = saved(segment.name, segment.standing.now)
 
-        {:noreply,
-         socket
-         |> all_again()
-         |> push_patch(to: path(socket, SegmentCells.path(segment)))
-         |> Toast.push(:ok, words, undo: {:unmake, id})}
+        new_socket =
+          socket
+          |> all_again()
+          |> push_patch(to: path(socket, SegmentCells.path(segment)))
+          |> Toast.push(:ok, words, undo: {:unmake, id})
+
+        {:noreply, new_socket}
     end
   end
 
@@ -198,7 +201,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Segments.Index do
     %{name: name, note: note} = socket.assigns.picked
     words = renamed(name, segment.name)
     undo = {:rename, id, %{name: name, note: note}}
-    {:noreply, socket |> all_again() |> Toast.push(:ok, words, undo: undo)}
+    new_socket = socket |> all_again() |> Toast.push(:ok, words, undo: undo)
+    {:noreply, new_socket}
   end
 
   def handle_info({:toast_undo, undo}, socket) do
@@ -228,7 +232,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Segments.Index do
 
     with {:ok, segment} <- MishkaCommerce.create_segment(facts, as(socket, site)) do
       to = path(socket, SegmentCells.path(segment))
-      {:ok, socket |> all_again() |> push_patch(to: to)}
+      new_socket = socket |> all_again() |> push_patch(to: to)
+      {:ok, new_socket}
     end
   end
 

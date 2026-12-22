@@ -58,10 +58,12 @@ defmodule MishkaCommerce.Offers.Codes do
     |> Enum.take(count)
   end
 
-  @doc "A code nobody can guess: ten characters of 31."
+  @doc """
+  A code nobody can guess: ten characters of 31. A byte from 248 on, which is 31 times 8, is drawn again, so every
+  character is as likely as the next.
+  """
   @spec word() :: String.t()
   def word do
-    # 248 is 31 times 8: a byte from there on is drawn again, so every character is as likely as the next.
     fn -> :crypto.strong_rand_bytes(1) end
     |> Stream.repeatedly()
     |> Stream.filter(fn <<byte>> -> byte < 248 end)

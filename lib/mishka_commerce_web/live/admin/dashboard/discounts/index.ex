@@ -27,7 +27,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discounts.Index do
   alias MishkaCommerce.Buyers.Segments
   alias MishkaCommerce.{Failure, Offers, Settings}
   alias MishkaCommerce.Money, as: Amount
-  alias MishkaCommerce.Offers.{Discount, Guesses, Kinds}
+  alias MishkaCommerce.Offers.{Discount, Figures, Guesses, Kinds}
   alias MishkaCommerceWeb.{Components, Design, UIAdapter}
   alias MishkaCommerceWeb.Parts.Offers.{Cards, List, Moves}
   alias MishkaCommerceWeb.Shared.{FormWindow, LiveSwitch, SavedViews, StoreName}
@@ -104,7 +104,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discounts.Index do
 
   defp numbers(%{assigns: %{current_user: %{site_id: site_id} = user}} = socket) do
     assign(socket,
-      numbers: Offers.numbers(user),
+      numbers: Figures.numbers(user),
       guessed_at: Guesses.waiting(user),
       with_free_delivery: site_id && Settings.get(Offers.with_free_delivery_key(), site_id)
     )
@@ -134,8 +134,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discounts.Index do
 
     case Settings.put(user, Offers.with_free_delivery_key(), not on?, user.site_id) do
       {:ok, now?} ->
-        {:noreply,
-         socket |> assign(:with_free_delivery, now?) |> Toast.push(:ok, delivery_words(now?))}
+        new_socket =
+          socket |> assign(:with_free_delivery, now?) |> Toast.push(:ok, delivery_words(now?))
+
+        {:noreply, new_socket}
 
       {:error, error} ->
         Failure.log("the switch of codes with free delivery was not saved", :error, error, [])
@@ -159,7 +161,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discounts.Index do
     case Moves.find(id, socket.assigns.current_user) do
       %{code: code} when is_binary(code) ->
         words = gettext("{$code} is copied.", code: code)
-        {:noreply, socket |> Moves.copy(@page_id, code) |> Toast.push(:ok, words)}
+        new_socket = socket |> Moves.copy(@page_id, code) |> Toast.push(:ok, words)
+        {:noreply, new_socket}
 
       _gone_or_automatic ->
         {:noreply, Toast.push(socket, :error, gettext("This discount is gone."))}
@@ -168,35 +171,32 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discounts.Index do
 
   def handle_info({:row_action, event, %{"id" => id}}, socket) when event in @moves do
     case Moves.run(event, id, socket.assigns.current_user) do
-      {:ok, _discount, words, opts} ->
-        {:noreply, socket |> moved(id) |> Toast.push(:ok, words, opts)}
-
-      {:error, words} ->
-        {:noreply, socket |> moved(id) |> Toast.push(:error, words)}
+      {:ok, _discount, words, opts} -> told(socket, id, :ok, words, opts)
+      {:error, words} -> told(socket, id, :error, words)
     end
   end
 
   def handle_info({:form_saved, :create, %Discount{id: id}}, socket) do
     words = id |> Moves.find(socket.assigns.current_user) |> Moves.stands()
     link = [navigate: List.path(id), link_label: gettext("Open it")]
-    {:noreply, socket |> numbers() |> Toast.push(:ok, words, link)}
+    new_socket = socket |> numbers() |> Toast.push(:ok, words, link)
+    {:noreply, new_socket}
   end
 
   def handle_info({:toast_undo, {_what, id, _how} = undo}, socket) do
     case Moves.take_back(undo, socket.assigns.current_user) do
-      :ok ->
-        {:noreply, socket |> moved(id) |> Toast.push(:info, gettext("It is as it was before."))}
-
-      {:error, words} ->
-        {:noreply, socket |> moved(id) |> Toast.push(:error, words)}
+      :ok -> told(socket, id, :info, gettext("It is as it was before."))
+      {:error, words} -> told(socket, id, :error, words)
     end
   end
 
   def handle_info(_message, socket), do: {:noreply, socket}
 
-  defp moved(socket, id) do
+  # The line and the numbers as they are by now, and what happened.
+  defp told(socket, id, tone, words, opts \\ []) do
     Live.touch(@list, [id])
-    numbers(socket)
+    new_socket = socket |> numbers() |> Toast.push(tone, words, opts)
+    {:noreply, new_socket}
   end
 
   ## The words of the page

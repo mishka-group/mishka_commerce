@@ -176,6 +176,6 @@ defmodule MishkaCommerceWeb.Parts.Offers.Moves do
   @spec copy(Phoenix.LiveView.Socket.t(), String.t(), String.t()) :: Phoenix.LiveView.Socket.t()
   def copy(socket, target, text) do
     js = JS.dispatch("mishka:copy", to: "##{target}", detail: %{text: text})
-    push_event(socket, "gervaz:exec-js", %{target: target, js: Jason.encode!(js.ops)})
+    push_event(socket, "gervaz:exec-js", %{target: target, js: JSON.encode!(js.ops)})
   end
 end

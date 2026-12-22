@@ -32,7 +32,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
   alias MishkaCmsCore.Runtime.States.SiteState
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, LivePage, RecordPage, Windows}
   alias MishkaCommerce.{Events, Failure, Offers}
-  alias MishkaCommerce.Offers.{CodeFile, CodesForm, Discount, Examples, History, Kinds}
+  alias MishkaCommerce.Offers.{CodeFile, CodesForm, Discount, Examples, Figures, History, Kinds}
   alias MishkaCommerceWeb.{Components, SidebarMenu, Slots, UIAdapter}
   alias MishkaCommerceWeb.Parts.Offers.{Cards, List, Moves, Words}
   alias MishkaCommerceWeb.Shared.{FormWindow, LiveSwitch, Refusal, StoreName}
@@ -97,7 +97,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
       discount: discount,
       user: opts[:actor],
       store: socket.assigns.all_sites && StoreName.of(site_id),
-      days: Offers.by_day(discount, actor: opts[:actor]),
+      days: Figures.by_day(discount, actor: opts[:actor]),
       history: History.of(discount),
       codes: codes(discount, opts),
       examples: Examples.carts(site_id, discount.currency),
@@ -138,11 +138,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
   @impl true
   def handle_event("try", %{"option" => try}, %{assigns: %{discount: %{}}} = socket)
       when try in @tries,
-      do: {:noreply, socket |> assign(:try, try) |> tried()}
+      do: {:noreply, tried(assign(socket, :try, try))}
 
   def handle_event(event, _params, %{assigns: %{discount: %{id: id}}} = socket)
       when event in @moves,
-      do: {:noreply, moved(socket, event, id)}
+      do: moved(socket, event, id)
 
   def handle_event("copied", %{"what" => "link"}, socket),
     do: {:noreply, Toast.push(socket, :ok, gettext("The link is copied."))}
@@ -175,7 +175,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
   end
 
   def handle_event("remove", _params, %{assigns: %{discount: %{id: id}}} = socket),
-    do: {:noreply, moved(socket, "remove", id)}
+    do: moved(socket, "remove", id)
 
   def handle_event("ask_drop", _params, %{assigns: %{discount: %{} = discount}} = socket) do
     confirm = [
@@ -194,11 +194,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
   def handle_event("drop_codes", _params, %{assigns: %{discount: %{} = discount}} = socket) do
     case MishkaCommerce.drop_discount_codes(discount, Moves.as(socket.assigns.user, discount)) do
       {:ok, _discount} ->
-        {:noreply, socket |> found() |> Toast.push(:ok, gettext("The single codes are deleted."))}
+        told(socket, :ok, gettext("The single codes are deleted."))
 
       {:error, error} ->
         Failure.log("the single codes of a discount were not deleted", :error, error, [])
-        {:noreply, socket |> found() |> Toast.push(:error, Refusal.sentence(error))}
+        told(socket, :error, Refusal.sentence(error))
     end
   end
 
@@ -207,9 +207,15 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
 
   defp moved(socket, event, id) do
     case Moves.run(event, id, socket.assigns.current_user) do
-      {:ok, _discount, words, opts} -> socket |> found() |> Toast.push(:ok, words, opts)
-      {:error, words} -> socket |> found() |> Toast.push(:error, words)
+      {:ok, _discount, words, opts} -> told(socket, :ok, words, opts)
+      {:error, words} -> told(socket, :error, words)
     end
+  end
+
+  # The page as it is by now, and what happened.
+  defp told(socket, tone, words, opts \\ []) do
+    new_socket = socket |> found() |> Toast.push(tone, words, opts)
+    {:noreply, new_socket}
   end
 
   defp drop_title(count) do
@@ -236,20 +242,17 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
     before = socket.assigns.discount
     socket = found(socket)
     now = socket.assigns.discount
-    undo = {:rules, id, before |> Map.take(@rules) |> Map.merge(old_code(before, now))}
-    {:noreply, Toast.push(socket, :ok, saved(before, now), undo: undo)}
+    rules = before |> Map.take(@rules) |> Map.merge(old_code(before, now))
+    {:noreply, Toast.push(socket, :ok, saved(before, now), undo: {:rules, id, rules})}
   end
 
   def handle_info({:form_saved, :create, %CodesForm{count: count}}, socket),
-    do: {:noreply, socket |> found() |> Toast.push(:ok, made(count))}
+    do: told(socket, :ok, made(count))
 
   def handle_info({:toast_undo, {_what, _id, _how} = undo}, socket) do
     case Moves.take_back(undo, socket.assigns.current_user) do
-      :ok ->
-        {:noreply, socket |> found() |> Toast.push(:info, gettext("It is as it was before."))}
-
-      {:error, words} ->
-        {:noreply, socket |> found() |> Toast.push(:error, words)}
+      :ok -> told(socket, :info, gettext("It is as it was before."))
+      {:error, words} -> told(socket, :error, words)
     end
   end
 

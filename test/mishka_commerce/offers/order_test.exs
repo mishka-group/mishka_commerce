@@ -14,7 +14,7 @@ defmodule MishkaCommerce.Offers.OrderTest do
 
   alias MishkaCmsCore.Notify.Notification
   alias MishkaCommerce.Offers
-  alias MishkaCommerce.Offers.{DiscountUse, Guesses}
+  alias MishkaCommerce.Offers.{DiscountUse, Figures, Guesses}
 
   setup do
     %{world: world() |> store(:kiln) |> person(:owner) |> customer(:mara) |> customer(:finn)}
@@ -22,6 +22,15 @@ defmodule MishkaCommerce.Offers.OrderTest do
 
   defp uses(world, name), do: thing(again(world, name), name).uses_count
   defp reason(applied), do: applied.why_not && applied.why_not.reason
+
+  # What so many wrong codes leave behind, counted as `price/3` counts them and with none looked up.
+  defp guessed(world, times, who \\ []) do
+    for n <- 1..times do
+      mine = Map.merge(%{visitor: "guesser-#{n}", account: nil, address: nil}, Map.new(who))
+      world |> site_id() |> Guesses.limits(mine) |> Guesses.count()
+      Guesses.watch(site_id(world))
+    end
+  end
 
   describe "the price" do
     test "is of the typed code, however it is typed, and writes nothing", %{world: world} do
@@ -121,7 +130,8 @@ defmodule MishkaCommerce.Offers.OrderTest do
             {"2a02:db8:1:2::9", "2a02:db8:1:3::9", "2a02:db8:1:2::1"},
             {"::ffff:93.184.216.9", "93.184.217.9", "93.184.216.34"}
           ] do
-        for n <- 1..100, do: price(world, "GUESS#{n}", address: first)
+        guessed(world, 99, address: first)
+        assert reason(price(world, "GUESS", address: first)) == :unknown
         assert reason(price(world, "SPRING10", address: near)) == :slow_down
         assert price(world, "SPRING10", address: far).off_minor == 480
       end
@@ -142,9 +152,8 @@ defmodule MishkaCommerce.Offers.OrderTest do
       ana = [by: :account, user: person(world)]
       kept = price(world, "SPRING10", address: "81.2.69.200").code_id
 
-      for net <- 1..2, n <- 1..110, do: price(world, "GUESS#{n}", address: "81.2.#{net}.#{n}")
-      for n <- 1..110, do: price(world, "GUESS#{n}", address: "81.2.69.#{n}")
-      for n <- 1..20, do: price(world, "GUESS#{n}", visitor: "one cookie")
+      for net <- ["81.2.1.7", "81.2.2.7", "81.2.69.7"], do: guessed(world, 110, address: net)
+      guessed(world, 20, visitor: "one cookie")
 
       guest = price(world, "SPRING10", by: :mara, address: "151.101.1.1")
       assert guest.off_minor == 480
@@ -162,9 +171,11 @@ defmodule MishkaCommerce.Offers.OrderTest do
       seller = person(person(world, :seller, ["admin:dashboard:commerce:discount"]))
       packer = person(person(world, :packer))
 
-      for n <- 1..199, do: price(world, "GUESS#{n}")
+      guessed(world, 198)
+      price(world, "GUESS199")
       assert Guesses.waiting(seller) == nil
-      for n <- 200..230, do: price(world, "GUESS#{n}")
+      price(world, "GUESS200")
+      guessed(world, 30)
       assert %DateTime{} = Guesses.waiting(seller)
       assert Guesses.waiting(packer) == nil
 
@@ -182,7 +193,7 @@ defmodule MishkaCommerce.Offers.OrderTest do
         |> signs_in(:account)
 
       net = [address: "81.2.69.1"]
-      for n <- 1..100, do: price(world, "GUESS#{n}", [by: :account] ++ net)
+      guessed(world, 100, net)
       assert reason(price(world, "SPRING10", [by: :account] ++ net)) == :slow_down
 
       eve = person(account(world, :eve))
@@ -487,13 +498,13 @@ defmodule MishkaCommerce.Offers.OrderTest do
       |> buys(:c, "SPRING10", by: :finn)
       |> cancels(:c)
 
-    numbers = Offers.numbers(person(world))
+    numbers = Figures.numbers(person(world))
     assert numbers.states.on == 2 and numbers.states.draft == 1
     assert numbers.uses == 2 and numbers.orders == 2
     assert numbers.sales.minor == 5_020 + 4_800
     assert numbers.given.minor == 480 + 700
 
-    days = Offers.by_day(thing(world, :spring), actor: person(world))
+    days = Figures.by_day(thing(world, :spring), actor: person(world))
     assert length(days) == 30
     assert List.last(days) == {Offers.Days.today(site_id(world)), 1}
 

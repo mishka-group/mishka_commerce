@@ -9,6 +9,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
   import MishkaCommerce.Test.Offers, only: [order: 3]
 
   alias MishkaCmsCore.ErrorsExceptions.NotFoundError
+  alias MishkaCmsCore.Runtime.States.SettingsState
   alias MishkaCommerce.{Events, Offers, Settings, Test}
   alias MishkaCommerce.Test.Hooks.Offers, as: Parts
   alias MishkaCommerce.Test.Kinds.SecondCheaper
@@ -51,19 +52,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
     view
   end
 
-  defp settled(view) do
-    Enum.each(1..6, fn _hop -> render(view) end)
-    render_async(view, 2_000)
-  end
-
   defp press(view, testid) do
     view |> element("[data-testid=#{testid}]") |> render_click()
-    settled(view)
+    at_rest(view)
   end
 
   defp row(view, event, %{id: id}) do
     send(view.pid, {:row_action, event, %{"id" => id}})
-    settled(view)
+    at_rest(view)
   end
 
   defp fill(view, window, values, how \\ :submit) do
@@ -75,12 +71,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
       :change -> render_change(form, %{"form" => values})
     end
 
-    settled(view)
+    at_rest(view)
   end
 
   defp undo(view) do
     view |> element("[data-role=gervaz-toast] button", "Undo") |> render_click()
-    settled(view)
+    at_rest(view)
   end
 
   defp state(store, %{id: id}),
@@ -154,12 +150,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
       site: site,
       store: store
     } do
+      SettingsState.put(site.id, "mishka_commerce.installed", "0.0.1")
+      on_exit(fn -> SettingsState.delete(site.id, "mishka_commerce.installed") end)
       owner = admin_conn(site, ["admin:dashboard:commerce:*"])
       refute has_element?(open(seller), "[data-testid=commerce-discounts-guesses]")
-      {:ok, cart} = Offers.Cart.builder(%{currency: "USD", lines: []})
-
-      for n <- 1..200,
-          do: Offers.price(cart, store.site.id, code: "NO#{n}", visitor: "#{n}", address: nil)
+      for _wrong <- 1..200, do: Offers.Guesses.watch(store.site.id)
 
       assert words(open(seller), "commerce-discounts-guesses") =~ "many discount codes"
 
@@ -363,7 +358,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
       press(view, "commerce-discount-pause")
       press(view, "commerce-discount-remove")
       view |> element("[data-role=gervaz-question] form") |> render_submit(%{})
-      settled(view)
+      at_rest(view)
       assert has_element?(view, "[data-testid=commerce-discount-not-here]")
 
       undo(view)
@@ -392,7 +387,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
 
       press(view, "commerce-discount-drop-codes")
       view |> element("[data-role=gervaz-question] form") |> render_submit(%{})
-      assert settled(view) =~ "The single codes are deleted."
+      assert at_rest(view) =~ "The single codes are deleted."
       refute has_element?(view, "[data-testid=commerce-discount-codes]")
     end
 

@@ -78,7 +78,7 @@ defmodule MishkaCommerce.Offers do
   require Ash.Query
 
   alias Ash.Changeset
-  alias MishkaCommerce.{Buyers, Events, Money, PluginRun, Settings}
+  alias MishkaCommerce.{Buyers, Events, PluginRun, Settings}
   alias MishkaCommerce.Buyers.Customer
 
   alias MishkaCommerce.Offers.{
@@ -97,12 +97,8 @@ defmodule MishkaCommerce.Offers do
     WhyNot
   }
 
-  alias MishkaCommerce.Store.Helpers.Rates
-
   @with_free_delivery "commerce.offers.with_free_delivery"
   @shown_only [:why_not, :code_id, :cart, :plain]
-  @month 30
-  @best 6
 
   @doc "The setting whether a cart with free delivery still takes a code."
   @spec with_free_delivery_key() :: String.t()
@@ -152,19 +148,19 @@ defmodule MishkaCommerce.Offers do
     {:ok, offered} =
       Offered.builder(%{with_free_delivery: Settings.get(@with_free_delivery, site_id)})
 
-    offered =
-      case discount.automatic do
-        true -> %{offered | automatic: Enum.reject([mine | others], &is_nil/1)}
-        false -> %{offered | automatic: others, code: mine || :unknown}
-      end
-
-    applied = asked(cart, offered, site_id)
+    applied = asked(cart, beside(discount, mine, %{offered | automatic: others}), site_id)
 
     case mine do
       %Offer{automatic: true} -> %{applied | why_not: Apply.why_not(mine, cart)}
       _by_code_or_off -> applied
     end
   end
+
+  defp beside(%{automatic: false}, mine, offered), do: %{offered | code: mine || :unknown}
+  defp beside(_automatic, nil, offered), do: offered
+
+  defp beside(_automatic, mine, %{automatic: others} = offered),
+    do: %{offered | automatic: [mine | others]}
 
   ## The code
 
@@ -184,10 +180,9 @@ defmodule MishkaCommerce.Offers do
       :ok ->
         applied = with_code(cart, offered, Facts.of_code(code, buyer), site_id)
 
-        case WhyNot.wrong?(applied.why_not) do
-          true -> wrong(site_id, limits)
-          false -> Guesses.give_back(limits)
-        end
+        if WhyNot.wrong?(applied.why_not),
+          do: wrong(site_id, limits),
+          else: Guesses.give_back(limits)
 
         applied
 
@@ -342,8 +337,10 @@ defmodule MishkaCommerce.Offers do
          :ok <- each_counts(offers, cart),
          :ok <- same_price(applied, offers, cart, site_id),
          :ok <- codes_left(parts, site_id) do
-      {:ok,
-       Enum.map(held, fn {part, discount, _offer} -> write(part, applied, order, discount) end)}
+      uses =
+        Enum.map(held, fn {part, discount, _offer} -> write(part, applied, order, discount) end)
+
+      {:ok, uses}
     else
       {:refused, offer, why_not} -> refused(offer, why_not, site_id)
     end
@@ -384,14 +381,13 @@ defmodule MishkaCommerce.Offers do
     fixed = Map.new(applied.parts, &{&1.discount_id, &1.fixed_minor})
     plain = Apply.apply(cart, offered(offered, offers))
 
-    now =
-      Apply.apply(cart, offered(offered, Enum.map(offers, &%{&1 | fixed_minor: fixed[&1.id]})))
+    asked = Enum.map(offers, &%{&1 | fixed_minor: fixed[&1.id]})
+    now = Apply.apply(cart, offered(offered, asked))
+    seen = {Cart.sorted(applied.cart), price_of(applied.plain), price_of(applied)}
 
-    case {Cart.sorted(cart), price_of(plain), price_of(now)} ==
-           {Cart.sorted(applied.cart), price_of(applied.plain), price_of(applied)} do
-      true -> :ok
-      false -> {:refused, nil, WhyNot.new(:price_changed)}
-    end
+    if seen == {Cart.sorted(cart), price_of(plain), price_of(now)},
+      do: :ok,
+      else: {:refused, nil, WhyNot.new(:price_changed)}
   end
 
   # All of an answer but its words, so a discount with another name costs the same.
@@ -403,7 +399,7 @@ defmodule MishkaCommerce.Offers do
   # Each discount as it is now, judged for this buyer, and held until the transaction ends.
   defp held(parts, customer, before, site_id) do
     Enum.reduce_while(parts, {:ok, []}, fn part, {:ok, held} ->
-      with {:ok, %{removed_at: nil} = discount} <- Helpers.lock(part.discount_id, site_id),
+      with {:ok, %{removed_at: nil} = discount} <- now(part.discount_id, site_id),
            %Offer{automatic: way} = offer when way == part.automatic <-
              Facts.of_order(discount, part.code_id, customer, before) do
         {:cont, {:ok, held ++ [{part, discount, offer}]}}
@@ -412,6 +408,9 @@ defmodule MishkaCommerce.Offers do
       end
     end)
   end
+
+  defp now(discount_id, site_id),
+    do: MishkaCommerce.system_lock_discount(discount_id, tenant: site_id, authorize?: false)
 
   defp codes_left(parts, site_id) do
     Enum.find_value(parts, :ok, fn
@@ -510,7 +509,7 @@ defmodule MishkaCommerce.Offers do
 
   # The discount first, as `take/3` does; then the use as it is by now.
   defp returned?(%{id: id, discount_id: discount_id, code_id: code_id, site_id: site_id}) do
-    {:ok, discount} = Helpers.lock(discount_id, site_id)
+    {:ok, discount} = now(discount_id, site_id)
 
     one = Ash.Query.filter(DiscountUse, id == ^id and is_nil(returned_at))
 
@@ -533,180 +532,9 @@ defmodule MishkaCommerce.Offers do
   end
 
   defp in_transaction! do
-    case Ash.DataLayer.in_transaction?(DiscountUse) do
-      true ->
-        :ok
-
-      false ->
-        raise ArgumentError,
-              "a discount is taken and given back inside the transaction of its order, so both happen or neither"
+    if !Ash.DataLayer.in_transaction?(DiscountUse) do
+      raise ArgumentError,
+            "a discount is taken and given back inside the transaction of its order, so both happen or neither"
     end
-  end
-
-  ## The numbers of the pages
-
-  @doc """
-  The numbers above the discounts, of the store `actor` looks at or, for a master on All stores, of every store: how
-  many there are by state, and for the last 30 days the uses, the orders, what those came to and what was given away.
-  Money is in the store's currency, or in US dollars at today's rate over several stores.
-  """
-  @spec numbers(map()) :: map()
-  def numbers(actor) do
-    uses = month(actor)
-    currency = currency(actor)
-    {rated, others} = Enum.split_with(uses, &rated?(&1, currency))
-
-    %{
-      states: states(actor),
-      together: together(actor),
-      uses: length(uses),
-      orders: uses |> Enum.uniq_by(& &1.order_id) |> length(),
-      sales: uses |> Enum.uniq_by(& &1.order_id) |> summed(& &1.sales_minor, currency),
-      given: summed(uses, &given/1, currency),
-      best: best(rated, currency, actor),
-      unrated: others |> Enum.map(& &1.currency) |> Enum.uniq() |> Enum.sort()
-    }
-  end
-
-  # A bit of its money has an amount in the currency of the page.
-  defp rated?(%{currency: same}, same), do: true
-
-  defp rated?(%{currency: from, site_id: site_id}, currency) do
-    with %{} = rates <- Rates.of(site_id),
-         {:ok, _money} <- Rates.convert(rates, money(1, from), currency) do
-      true
-    else
-      _no_rate -> false
-    end
-  end
-
-  defp given(use), do: use.amount_minor + use.delivery_minor
-
-  # The six that brought the most, in the currency of the page.
-  defp best(uses, currency, actor) do
-    rows =
-      uses
-      |> Enum.group_by(& &1.discount_id)
-      |> Enum.map(fn {id, uses} ->
-        %{
-          id: id,
-          sales: summed(uses, & &1.sales_minor, currency).minor,
-          given: summed(uses, &given/1, currency).minor
-        }
-      end)
-      |> Enum.sort_by(& &1.sales, :desc)
-      |> Enum.take(@best)
-
-    ids = Enum.map(rows, & &1.id)
-
-    discounts =
-      Discount
-      |> Ash.Query.for_read(read_action(actor, :master_list, :list), %{}, as(actor))
-      |> Ash.Query.filter(id in ^ids)
-      |> Ash.Query.load(:code)
-      |> Ash.read!()
-      |> Map.new(&{&1.id, &1})
-
-    for %{id: id} = row <- rows, discount = discounts[id], do: Map.put(row, :discount, discount)
-  end
-
-  defp read_action(%{site_id: nil}, all, _own), do: all
-  defp read_action(_actor, _all, own), do: own
-
-  defp states(actor) do
-    query =
-      Ash.Query.for_read(Discount, read_action(actor, :master_list, :list), %{}, as(actor))
-
-    counts =
-      for state <- [:draft, :on, :off, :scheduled, :used_up, :ended],
-          do: {state, :count, query: Ash.Query.filter(Discount, state == ^state)}
-
-    Ash.aggregate!(query, counts)
-  end
-
-  defp together(actor) do
-    query =
-      Ash.Query.for_read(Discount, read_action(actor, :master_list, :list), %{}, as(actor))
-
-    counts =
-      for way <- [:none, :delivery, :any],
-          do: {way, :count, query: Ash.Query.filter(Discount, together == ^way)}
-
-    Ash.aggregate!(query, counts)
-  end
-
-  defp month(actor) do
-    DiscountUse
-    |> Ash.Query.for_read(read_action(actor, :master_read, :read), %{}, as(actor))
-    |> Ash.Query.filter(is_nil(returned_at) and inserted_at >= ago(^@month, :day))
-    |> Ash.Query.select([
-      :order_id,
-      :discount_id,
-      :currency,
-      :sales_minor,
-      :amount_minor,
-      :delivery_minor,
-      :site_id
-    ])
-    |> Ash.read!()
-  end
-
-  defp as(%{site_id: site_id} = actor), do: [actor: actor, tenant: site_id]
-
-  @doc "The currency the numbers of `actor` are in."
-  @spec currency(map()) :: String.t()
-  def currency(%{site_id: nil}), do: "USD"
-
-  def currency(%{site_id: site_id}),
-    do: MishkaCommerce.public_store_profile!(tenant: site_id, authorize?: false).currency
-
-  defp summed(uses, amount, currency) do
-    uses
-    |> Enum.group_by(&{&1.site_id, &1.currency}, amount)
-    |> Enum.map(fn {{site_id, from}, minors} ->
-      shown(Enum.sum(minors), from, currency, site_id)
-    end)
-    |> Enum.sum()
-    |> money(currency)
-  end
-
-  @doc """
-  `minor` of `from` in `currency`, at the store's rate of today, in its smallest unit. Nothing when nobody has given a
-  rate.
-  """
-  @spec shown(integer(), String.t(), String.t(), String.t()) :: integer()
-  def shown(minor, same, same, _site_id), do: minor
-
-  def shown(minor, from, currency, site_id) do
-    with %{} = rates <- Rates.of(site_id),
-         {:ok, money} <- Rates.convert(rates, money(minor, from), currency) do
-      money.minor
-    else
-      _no_rate -> 0
-    end
-  end
-
-  defp money(minor, currency) do
-    {:ok, money} = Money.new(minor, currency)
-    money
-  end
-
-  @doc """
-  The uses of one discount for each of the last 30 days, today last: `[{~D[2026-12-22], 3}, ...]`. A day is the store's.
-  """
-  @spec by_day(struct(), keyword()) :: [{Date.t(), non_neg_integer()}]
-  def by_day(%Discount{id: id, site_id: site_id}, opts) do
-    today = Days.today(site_id)
-    first = Date.add(today, 1 - @month)
-
-    counts =
-      DiscountUse
-      |> Ash.Query.for_read(:of_discount, %{discount_id: id}, [tenant: site_id] ++ opts)
-      |> Ash.Query.filter(day >= ^first)
-      |> Ash.Query.select([:day])
-      |> Ash.read!()
-      |> Enum.frequencies_by(& &1.day)
-
-    for day <- Date.range(first, today), do: {day, Map.get(counts, day, 0)}
   end
 end

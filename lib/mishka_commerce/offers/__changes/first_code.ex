@@ -24,13 +24,9 @@ defmodule MishkaCommerce.Offers.Changes.FirstCode do
   defp coded(changeset, nil), do: coded(changeset, Codes.word())
 
   defp coded(changeset, code) do
-    case Codes.typed?(code) do
-      true ->
-        Changeset.after_action(changeset, &written(&1, &2, code))
-
-      false ->
-        Codes.wrong(changeset, :code, Codes.shape())
-    end
+    if Codes.typed?(code),
+      do: Changeset.after_action(changeset, &written(&1, &2, code)),
+      else: Codes.wrong(changeset, :code, Codes.shape())
   end
 
   defp written(_changeset, discount, code),

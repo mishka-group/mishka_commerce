@@ -1,11 +1,13 @@
 # Discounts and segments (lane 4.2)
 
+To work here, start with [the guide of the area](../agents/offers.md).
+
 Discounts (#51), One discount (#52) and Segments (#50), for what is built.
 
 ## Done
 
 - **Offers** in `lib/mishka_commerce/offers/`: `Discount`, `DiscountCode`, `DiscountUse`; the pure count
-  `Offers.Apply.apply/2`; `Offers.price/3`, `take/3`, `give_back/2`; codes, guesses, history, numbers.
+  `Offers.Apply.apply/2`; `Offers.price/3`, `take/3`, `give_back/2`; codes, guesses, history; the pages' numbers in `Offers.Figures`.
 - **Segments** in `lib/mishka_commerce/buyers/`: `Segment`, `SegmentMember`, `Buyers.Segments`.
 - **Contracts**: `MishkaCommerce.Plugin.DiscountKind`, `MishkaCommerce.Plugin.SegmentField`, each with its case.
 - **Pages**: the list with its numbers, one discount with "Try it on a cart", many single codes and their file, segments.
@@ -64,7 +66,7 @@ discounts get their codes the same way.
 
 - **Orders (4.4)**: the two calls above. The parts of the page that wait for them are in `TODO.md`; `DiscountUse` has the order's id.
 - **Cart and checkout (5.1)**: `price/3` and `take/3`; `?code=` in the shop's address, which the link of "Hand it out" carries.
-- **Conditions on orders**: add a field to `Buyers.Segments` beside `tag`, `mail` and `guest`, once `Customer` has the aggregate. The
+- **Conditions on orders**: add a field to `Buyers.SegmentFields` beside `tag`, `mail` and `guest`, once `Customer` has the aggregate. The
   form, the ideas and the card "What a segment can look at" draw it by themselves.
 - **Privacy (6.3)**: a use has the customer's id and no name. A `SegmentMember` row goes when the customer's row is deleted; an erase that keeps
   the row must delete theirs, or wait for the job, which takes out who fits no more.

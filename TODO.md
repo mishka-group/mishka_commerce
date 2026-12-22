@@ -113,3 +113,4 @@ grep -rn "# TODO" lib
 - "Try it on a cart" counts with an example delivery of 7.00 until the delivery lane has prices.
 - `?code=` in the shop's address is read by nobody until the cart's pages (5.1).
 - A discount for some products or collections works (`product_ids`, `collection_ids`) and has no field in the form.
+- The page tests of products, stock, customers, languages and settings wait by a number of renders: `ConnCase.at_rest/1` is there for them.

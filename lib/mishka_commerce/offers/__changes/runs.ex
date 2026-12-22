@@ -149,12 +149,9 @@ defmodule MishkaCommerce.Offers.Changes.Runs do
   defp only_its_own(changeset) do
     kind = Changeset.get_attribute(changeset, :kind)
     others = @every -- Map.get(@values, kind, [])
-    changeset = Changeset.force_change_attributes(changeset, Map.new(others, &{&1, nil}))
-
-    case kind in Kinds.built_in() do
-      true -> Changeset.force_change_attribute(changeset, :data, %{})
-      false -> changeset
-    end
+    none = Map.new(others, &{&1, nil})
+    none = if kind in Kinds.built_in(), do: Map.put(none, :data, %{}), else: none
+    Changeset.force_change_attributes(changeset, none)
   end
 
   defp wrong(changeset, field, message),

@@ -35,6 +35,7 @@ defmodule MishkaCommerce.Offers.DiscountUse do
       index [:discount_id, :inserted_at]
       index [:customer_id, :discount_id]
       index [:day]
+      index [:code_id], where: "code_id IS NOT NULL", all_tenants?: true
     end
   end
 

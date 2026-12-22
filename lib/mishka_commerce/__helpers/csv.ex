@@ -27,10 +27,9 @@ defmodule MishkaCommerce.Helpers.Csv do
   defp harmless(text), do: if(String.starts_with?(text, @formula), do: "'" <> text, else: text)
 
   defp quoted(text) do
-    case String.contains?(text, [",", "\"", "\n", "\r"]) do
-      true -> ["\"", String.replace(text, "\"", "\"\""), "\""]
-      false -> text
-    end
+    if String.contains?(text, [",", "\"", "\n", "\r"]),
+      do: ["\"", String.replace(text, "\"", "\"\""), "\""],
+      else: text
   end
 
   @doc "`text` as a part of a file's name: small letters, digits and dashes."

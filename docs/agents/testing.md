@@ -105,6 +105,16 @@ store". A name in a sentence stands between marks of direction: compare it with 
 is proved with `MishkaCommerce.Test.AtOnce`: `committed/1` runs on real connections and deletes what it made,
 `run/2` does one thing several times at the same moment. Take the lock out once and see the test fail.
 
+## Discounts in a test
+
+`import MishkaCommerce.Test.Offers`: `discount/3`, `segment/3`, `price/3`, `buys/4` and `cancels/2`. A plugin's kind is proved with
+`MishkaCommerce.Test.DiscountKindCase`, a plugin's condition with `MishkaCommerce.Test.SegmentFieldCase`.
+
+## A page that is done
+
+After a press, `ConnCase.at_rest/1` waits until the page has no message and no async left, however many it takes from a form to the
+page and on to a table. Never count renders.
+
 ## What a visitor may not learn
 
 A new resource with a `public_` or `my_` read is walked by `test/mishka_commerce/visitor_leaks_test.exs`

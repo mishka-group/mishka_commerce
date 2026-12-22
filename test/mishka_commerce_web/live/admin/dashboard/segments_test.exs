@@ -33,19 +33,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SegmentsTest do
     view
   end
 
-  defp settled(view) do
-    Enum.each(1..6, fn _hop -> render(view) end)
-    render_async(view, 2_000)
-  end
-
   defp press(view, testid) do
     view |> element("[data-testid=#{testid}]") |> render_click()
-    settled(view)
+    at_rest(view)
   end
 
   defp undo(view) do
     view |> element("[data-role=gervaz-toast] button", "Undo") |> render_click()
-    settled(view)
+    at_rest(view)
   end
 
   defp names(store),
@@ -120,7 +115,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SegmentsTest do
     assert render(form) =~ "Bought as a guest"
     render_submit(form, %{"form" => %{"name" => "Guests"}})
 
-    assert settled(view) =~ "is saved. 3 buyers fit right now."
+    assert at_rest(view) =~ "is saved. 3 buyers fit right now."
     assert names(store) == ["Guests"]
     assert words(view, "commerce-segment-now") =~ "3"
     refute has_element?(view, "[data-testid=commerce-segments-idea-guest]")
@@ -144,7 +139,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SegmentsTest do
     |> element("#commerce-segment-rename form")
     |> render_submit(%{"form" => %{"name" => "Makers"}})
 
-    assert settled(view) =~ "Makers"
+    assert at_rest(view) =~ "Makers"
     assert names(store) == ["Makers"]
     undo(view)
     assert names(store) == ["Studios"]
@@ -167,7 +162,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SegmentsTest do
     view = open(admin_conn(site, @both), "#{@path}?seg=#{studios.id}")
     press(view, "commerce-segment-remove")
     view |> element("[data-role=gervaz-question] form") |> render_submit(%{})
-    assert settled(view) =~ "is deleted."
+    assert at_rest(view) =~ "is deleted."
     assert names(store) == []
     undo(view)
     assert names(store) == ["Studios"]

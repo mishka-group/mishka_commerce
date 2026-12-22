@@ -108,18 +108,16 @@ defmodule MishkaCommerceWeb.Parts.Offers.Words do
     facts =
       Map.new([:percent, :amount_minor, :buy_count, :get_count], &{&1, Fields.value(state, &1)})
 
-    case filled?(kind, facts) do
-      true ->
-        {:ok, offer} =
-          facts
-          |> Map.reject(&match?({_key, nil}, &1))
-          |> Map.merge(%{id: "new", name: "new", kind: kind, automatic: true})
-          |> Offer.builder()
+    if filled?(kind, facts) do
+      {:ok, offer} =
+        facts
+        |> Map.reject(&match?({_key, nil}, &1))
+        |> Map.merge(%{id: "new", name: "new", kind: kind, automatic: true})
+        |> Offer.builder()
 
-        with_plugin(offer, kind, state)
-
-      false ->
-        :not_yet
+      with_plugin(offer, kind, state)
+    else
+      :not_yet
     end
   end
 

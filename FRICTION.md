@@ -101,3 +101,5 @@ extension; their date is the day they were first seen.
 | 2026-12-22 | The code of a copy was worked out from the first one's | `offers/__changes/copied.ex` | check:`test/mishka_commerce/offers/discount_test.exs` "has a code of its own that nobody works out from the first" |
 | 2026-12-22 | A relationship read with a seller's rights is nil when they may not see the other side, so a page said "its segment is gone" | `offers/discount.ex` | helper:`segment_name`, an aggregate with `authorize? false`; check:`discounts_test.exs` |
 | 2026-12-22 | A table told to show a store's rows to a master on All stores asked its children with no store | `segments/index.html.heex` | helper:`AdminSite.acting/2`; check:`segments_test.exs` |
+| 2026-12-22 | Eight people at once and the test itself need nine connections, and a machine with four schedulers had eight, so every race failed there | `config/test.exs` | check:the pool has twelve at least |
+| 2026-12-22 | Page tests waited for six renders, whether the page needed two or nine | `test/support/conn_case.ex` | helper:`ConnCase.at_rest/1`; the pages of the other lanes still count (`TODO.md`) |

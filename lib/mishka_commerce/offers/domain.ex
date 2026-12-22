@@ -26,6 +26,11 @@ defmodule MishkaCommerce.Offers.Domain do
       define :drop_discount_codes, action: :drop_codes
       define :remove_discount, action: :remove
       define :restore_discount, action: :restore
+
+      define :system_lock_discount,
+        action: :system_lock,
+        args: [:id],
+        not_found_error?: false
     end
 
     resource MishkaCommerce.Offers.DiscountCode do

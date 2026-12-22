@@ -34,6 +34,12 @@ defmodule MishkaCommerce.Offers.DiscountCode do
       reference :discount, on_delete: :delete, match_with: [site_id: :site_id], match_type: :full
     end
 
+    check_constraints do
+      check_constraint :uses_count, "discount_code_uses_count",
+        check: ~s{uses_count BETWEEN 0 AND coalesce("limit", uses_count)},
+        message: "is more than the code allows"
+    end
+
     custom_indexes do
       index [:discount_id, :batch]
     end

@@ -15,7 +15,7 @@ defmodule MishkaCommerceWeb.Parts.Offers.Cards do
   alias MishkaCommerceWeb.Shared.StoreName
 
   @doc "The discounts that brought the most, each with its sales and what it gave away on one scale."
-  attr(:rows, :list, required: true, doc: "`MishkaCommerce.Offers.numbers/1`'s `best`")
+  attr(:rows, :list, required: true, doc: "`MishkaCommerce.Offers.Figures.numbers/1`'s `best`")
   attr(:currency, :string, required: true)
   attr(:stores?, :boolean, default: false, doc: "whether each row says its store")
 
@@ -80,7 +80,7 @@ defmodule MishkaCommerceWeb.Parts.Offers.Cards do
   defp paid(_nothing, _sales, _currency), do: gettext("nothing given away")
 
   @doc "The uses of the last 30 days as bars, the best day strong."
-  attr(:days, :list, required: true, doc: "`MishkaCommerce.Offers.by_day/2`")
+  attr(:days, :list, required: true, doc: "`MishkaCommerce.Offers.Figures.by_day/2`")
 
   @spec days(map()) :: Phoenix.LiveView.Rendered.t()
   def days(assigns) do

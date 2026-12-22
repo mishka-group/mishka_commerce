@@ -8,12 +8,14 @@ defmodule MishkaCommerce.Offers.Changes.DropCodes do
   use Ash.Resource.Change
 
   alias Ash.Changeset
-  alias MishkaCommerce.Offers.{Codes, Helpers}
+  alias MishkaCommerce.Offers.Codes
 
   @impl true
   def change(changeset, _opts, _context) do
     Changeset.after_action(changeset, fn _changeset, %{id: id, site_id: site_id} = discount ->
-      {:ok, _held} = Helpers.lock(id, site_id)
+      {:ok, %{}} =
+        MishkaCommerce.system_lock_discount(id, tenant: site_id, authorize?: false)
+
       :ok = Codes.drop_batch(discount)
       {:ok, discount}
     end)

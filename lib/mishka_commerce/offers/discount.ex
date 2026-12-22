@@ -91,6 +91,16 @@ defmodule MishkaCommerce.Offers.Discount do
       reference :segment, ignore?: true
     end
 
+    check_constraints do
+      check_constraint :percent, "discount_percent",
+        check: "percent BETWEEN 1 AND 100",
+        message: "is not between 1 and 100"
+
+      check_constraint :uses_count, "discount_uses_count",
+        check: "uses_count >= 0",
+        message: "is less than nothing"
+    end
+
     custom_indexes do
       index [:status, :starts_at, :ends_at]
       index [:segment_id]
@@ -146,6 +156,12 @@ defmodule MishkaCommerce.Offers.Discount do
       description "What every cart of the store may get by itself now."
       filter expr(automatic and is_nil(removed_at) and state == :on)
       prepare build(sort: [inserted_at: :asc, id: :asc], limit: 100)
+    end
+
+    read :system_lock do
+      description "The discount as it is now, with its `state`, held until the transaction ends."
+      get_by :id
+      prepare build(load: [:state], lock: :for_update)
     end
 
     create :create do
@@ -275,7 +291,7 @@ defmodule MishkaCommerce.Offers.Discount do
   end
 
   policies do
-    policy action([:system_automatic, :system_count]) do
+    policy action([:system_automatic, :system_lock, :system_count]) do
       forbid_if always()
     end
   end
