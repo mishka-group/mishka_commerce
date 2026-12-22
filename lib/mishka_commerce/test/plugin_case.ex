@@ -77,9 +77,11 @@ defmodule MishkaCommerce.Test.PluginCase do
 
   @doc false
   def stores(opts) do
-    store = Test.store()
-    :ok = Test.plug_in(store, Keyword.fetch!(opts, :plugin))
-    %{store: store, other: Test.store()}
+    plugin = Keyword.fetch!(opts, :plugin)
+    {store, other} = {Test.store(), Test.store()}
+    :ok = Test.plug_in(store, plugin)
+    :ok = Test.switch!(other, Plugins.plugin_key(plugin), false)
+    %{store: store, other: other}
   end
 
   @doc false

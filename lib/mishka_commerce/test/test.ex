@@ -70,6 +70,9 @@ defmodule MishkaCommerce.Test do
     |> Keyword.put_new(:permissions, names)
     |> Boot.start!()
 
+    # The CMS reads them as it boots, and a suite has no such boot.
+    _definitions = Settings.load_definitions()
+
     :ok = MishkaPay.Test.setup!()
     Desk.open!()
   end
@@ -128,6 +131,8 @@ defmodule MishkaCommerce.Test do
   event for the rest of the run, off for every store, and is switched on here. So the test is
   `async: true`.
 
+  One that Commerce ships is on its event already and on for every store: it stays so, and is switched on here.
+
   With a plugin and no store, or with a mishka_installer hook of another package, which has no switch,
   see `plug_in/1`.
   """
@@ -137,8 +142,7 @@ defmodule MishkaCommerce.Test do
     case Plugins.contract?(plugin) do
       true ->
         key = Plugins.plugin_key(plugin)
-        :ok = SettingsState.put(nil, switch_key(key), %{"value" => false})
-        :ok = Desk.join(plugin, plugin.config(:__event__), priority(plugin))
+        :ok = join(plugin, key, plugin in MishkaCommerce.Application.plugins())
         switch!(store, key, true)
 
       false ->
@@ -161,6 +165,13 @@ defmodule MishkaCommerce.Test do
   """
   @spec plug_in(module()) :: :ok
   def plug_in(plugin) when is_atom(plugin), do: plug_in(plugin, %{})
+
+  defp join(_plugin, _key, true), do: :ok
+
+  defp join(plugin, key, false) do
+    :ok = SettingsState.put(nil, switch_key(key), %{"value" => false})
+    Desk.join(plugin, plugin.config(:__event__), priority(plugin))
+  end
 
   defp priority(plugin) do
     case Plugins.contract?(plugin) do
