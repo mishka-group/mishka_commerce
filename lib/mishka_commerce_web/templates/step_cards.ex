@@ -131,7 +131,7 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
       <.link
         :if={@step.entry[:waiting]}
         navigate={@step.entry[:waiting_path]}
-        class="relative z-[1] w-fit text-xs font-extrabold text-[#4f4bcc] no-underline hover:underline"
+        class="relative z-[1] inline-flex w-fit items-center text-xs font-extrabold text-[#4f4bcc] no-underline max-[640px]:min-h-11 hover:underline"
       >
         {@step.entry.waiting}
       </.link>

@@ -97,7 +97,7 @@ defmodule MishkaCommerceWeb.Templates.Lanes do
             :if={@table.options[:lanes_title]}
             title={Parts.words(@table.options[:lanes_title])}
             sub={Parts.words(@table.options[:lanes_sub])}
-            class="border-t border-[#f0efea] px-5 pt-3.5 max-[980px]:px-0"
+            class="border-t border-[#f0efea] px-5 pt-3.5 pb-3 max-[980px]:px-0"
           />
         </:lead>
         <Parts.sheet table={@table}>

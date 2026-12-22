@@ -10,6 +10,7 @@ defmodule MishkaCommerceWeb.Templates.GateTest do
   alias MishkaCommerceWeb.Templates
   alias MishkaCommerceWeb.Templates.Gate
   alias MishkaCommerceWeb.Test.{Gated, GatedLive}
+  alias MishkaGervaz.Resource.Info.Table
   alias MishkaGervaz.Table.Templates.Table, as: Stock
 
   @columns ~w(ColOpen ColHidden ColMaster ColOrders ColCost)
@@ -231,6 +232,21 @@ defmodule MishkaCommerceWeb.Templates.GateTest do
       assert %{price: "value-price"} = kept(record.id)
       refute_received {:page, {:commerce_grid, :saved, _ids}}
     end
+  end
+
+  test "every table a Commerce template draws refuses the events its buttons do not send" do
+    {:ok, modules} = :application.get_key(:mishka_commerce, :modules)
+
+    tables =
+      for resource <- modules,
+          Spark.Dsl.is?(resource, Ash.Resource),
+          MishkaGervaz.Resource in Spark.extensions(resource),
+          template = Table.config(resource)[:presentation][:template],
+          template |> inspect() |> String.starts_with?("MishkaCommerceWeb.Templates."),
+          do: {resource, Map.get(Table.events(resource) || %{}, :hooks)}
+
+    assert tables != []
+    assert for({resource, hooks} <- tables, hooks != Gate.Hooks, do: resource) == []
   end
 
   test "a forbidden field is nothing, in the records loaded with a record too" do

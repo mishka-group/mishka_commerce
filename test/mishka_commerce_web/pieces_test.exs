@@ -6,8 +6,21 @@ defmodule MishkaCommerceWeb.PiecesTest do
   # Not async: `localhost` is served from the node's site cache (`MishkaCommerce.ConnCase`).
   use MishkaCommerce.ConnCase, async: false
 
+  alias MishkaCommerceWeb.Templates.{
+    EditGrid,
+    Gallery,
+    GroupedList,
+    Lanes,
+    MiniRows,
+    Rows,
+    StepCards,
+    Stream,
+    Tracking
+  }
+
   @path "/admin/dashboard/commerce-pieces/tables"
 
+  @templates [Rows, MiniRows, Gallery, Lanes, GroupedList, Stream, EditGrid, StepCards, Tracking]
   @lists [
     {"pieces-products", "Drip cone"},
     {"pieces-lanes", "#KC-1042"},
@@ -62,6 +75,27 @@ defmodule MishkaCommerceWeb.PiecesTest do
     end
 
     assert words(empty, "pieces-products-empty") =~ "Add your first product"
+  end
+
+  test "every template draws grey rows before its first answer" do
+    for template <- @templates do
+      html =
+        render_component(&template.render_loading/1,
+          static: %{id: "a-list", template_options: []}
+        )
+
+      assert html =~ ~s(aria-busy="true"), inspect(template)
+      assert html =~ ~s(data-testid="a-list-loading"), inspect(template)
+    end
+  end
+
+  @tag :store
+  test "on a phone the name keeps its room, and a value says its column", %{conn: conn} do
+    row = "[data-testid=pieces-products-row]"
+    view = open(conn)
+    title = "[role=cell][class*='basis-[60%]']"
+    assert has_element?(view, "#{row} #{title}", "Bud vase")
+    assert has_element?(view, row, "On the shelf")
   end
 
   @tag :store

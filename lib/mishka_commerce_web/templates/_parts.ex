@@ -29,6 +29,9 @@ defmodule MishkaCommerceWeb.Templates.Parts do
   `MishkaCommerceWeb.Templates.Gate`, which asks gervaz's own rules, and the table names its hooks
   (`MishkaCommerceWeb.Templates.Gate.Hooks`), so an event sent by hand is refused too.
 
+  A `layout` header, footer or notice of the resource is not drawn: the page has its own head
+  (`MishkaCommerceWeb.Components.page_head/1`), and its notes stand there.
+
   ## A column on a phone
 
   Under 980px a row is a card. `ui do extra %{phone: …} end` says where a column goes in it: `:title` (the
@@ -196,7 +199,7 @@ defmodule MishkaCommerceWeb.Templates.Parts do
         </Components.action_button>
       </Components.list_state>
       <div class={[@shown != :rows && "hidden"]}>{render_slot(@inner_block)}</div>
-      <.foot :if={@shown == :rows} table={@table} />
+      <.foot :if={@shown == :rows} table={@table} surface={@surface} />
       {Shared.render_overlays(@table)}
     </div>
     """
@@ -436,7 +439,9 @@ defmodule MishkaCommerceWeb.Templates.Parts do
 
   ## The foot
 
+  # A list with no ground of its own has a foot only while more waits.
   attr(:table, :map, required: true)
+  attr(:surface, :boolean, required: true)
 
   defp foot(assigns) do
     %{static: static, state: state} = assigns.table
@@ -468,7 +473,7 @@ defmodule MishkaCommerceWeb.Templates.Parts do
       </Components.action_button>
     </div>
     <div
-      :if={@paged? and @kind in [:load_more, :infinite]}
+      :if={@paged? and @kind in [:load_more, :infinite] and (@surface or @more?)}
       class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-xs font-medium text-[#6f6d68] max-[980px]:px-0"
       data-testid={@table.testid <> "-foot"}
     >
@@ -489,8 +494,10 @@ defmodule MishkaCommerceWeb.Templates.Parts do
     """
   end
 
-  defp shown_words(%{shown: shown, total: total}) when is_integer(total),
-    do: gettext("{$shown} of {$total} shown", shown: shown, total: total)
+  # A read that cannot count says as many as it has read, while more wait.
+  defp shown_words(%{shown: shown, total: total, more?: more?})
+       when is_integer(total) and (total > shown or not more?),
+       do: gettext("{$shown} of {$total} shown", shown: shown, total: total)
 
   defp shown_words(%{shown: shown}), do: gettext("{$shown} shown", shown: shown)
 
@@ -649,7 +656,7 @@ defmodule MishkaCommerceWeb.Templates.Parts do
       id={@id}
       role="row"
       class={[
-        "mk-row gervaz-row relative grid items-center gap-3 border-b border-[#f0efea] px-5 has-[.gervaz-row-checkbox:checked]:bg-[#f8f7fe]",
+        "mk-row gervaz-row relative grid items-center gap-3 text-[12.5px] font-semibold text-[#17161a] border-b border-[#f0efea] px-5 has-[.gervaz-row-checkbox:checked]:bg-[#f8f7fe]",
         (@table.options[:dense] && "py-2.5") || "py-[13px]",
         "max-[980px]:mb-2.5 max-[980px]:flex max-[980px]:flex-wrap max-[980px]:gap-x-3 max-[980px]:gap-y-2 max-[980px]:rounded-2xl max-[980px]:border max-[980px]:border-[#ecebe6] max-[980px]:bg-white max-[980px]:p-3.5",
         Shared.arrived?(@record) && "mk-new",
@@ -712,7 +719,7 @@ defmodule MishkaCommerceWeb.Templates.Parts do
 
   attr(:class, :any,
     default:
-      "justify-end max-[980px]:order-5 max-[980px]:basis-full max-[980px]:justify-stretch max-[980px]:empty:hidden max-[640px]:[&_button]:min-h-11 max-[640px]:[&_a]:min-h-11"
+      "justify-end max-[980px]:order-5 max-[980px]:basis-full max-[980px]:justify-stretch max-[980px]:empty:hidden max-[640px]:[&_button:not([role=switch])]:min-h-11 max-[640px]:[&_a]:min-h-11"
   )
 
   @spec row_buttons(map()) :: Phoenix.LiveView.Rendered.t()
@@ -816,7 +823,7 @@ defmodule MishkaCommerceWeb.Templates.Parts do
 
   defp phone(column), do: column |> place() |> phone_class()
 
-  defp phone_class(:title), do: "max-[980px]:order-1 max-[980px]:flex-1 max-[980px]:basis-0"
+  defp phone_class(:title), do: "max-[980px]:order-1 max-[980px]:grow max-[980px]:basis-[60%]"
   defp phone_class(:aside), do: "max-[980px]:order-2 max-[980px]:ms-auto max-[980px]:text-end"
   defp phone_class(:line), do: "max-[980px]:order-3 max-[980px]:basis-full max-[980px]:text-start"
   defp phone_class(:pill), do: "max-[980px]:order-3 max-[980px]:text-start"
