@@ -29,7 +29,7 @@ defmodule MishkaCommerce.Test.CarrierCase do
   alias MishkaCommerce.Delivery
   alias MishkaCommerce.Delivery.{Answer, Rates, ShippingZone}
   alias MishkaCommerce.Test
-  alias MishkaCommerce.Test.{Factory, RateCase}
+  alias MishkaCommerce.Test.{Factory, PluginCase, RateCase}
 
   using opts do
     quote do: use(MishkaCommerce.Test.PluginCase, unquote([{:checks, __MODULE__} | opts]))
@@ -38,16 +38,9 @@ defmodule MishkaCommerce.Test.CarrierCase do
   @impl MishkaCommerce.Test.PluginCase
   def checks do
     [
-      {"it says whether it can answer, and why not", &stated/1},
+      {"it says whether it can answer, and why not", &PluginCase.stated!/1},
       {"its prices are whole, of the store's currency, and what a cart is offered", &offered/1}
     ]
-  end
-
-  defp stated(%{plugin: plugin, other: other}) do
-    case plugin.state(other.site.id) do
-      :on -> :ok
-      {:off, sentence} -> assert is_binary(sentence) and String.trim(sentence) != ""
-    end
   end
 
   defp offered(%{plugin: plugin, store: store, ready: {module, function}}) do
