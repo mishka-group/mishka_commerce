@@ -17,8 +17,7 @@ defmodule MishkaCommerce.Pay.Samples do
 
   alias MishkaCommerce.Dev.{Sample, Samples}
   alias MishkaCommerce.{Money, Settings}
-  alias MishkaCommerce.Pay.{Payment, TaxRegistration, Tenant}
-  alias MishkaPay.Provider
+  alias MishkaCommerce.Pay.{Keys, Payment, TaxRegistration, Tenant}
 
   @no_key "a-sample-and-no-key"
   @connected %{
@@ -52,7 +51,7 @@ defmodule MishkaCommerce.Pay.Samples do
     held = scope |> MishkaCommerce.pay_connections!() |> Enum.map(& &1.provider)
 
     for provider <- Map.fetch!(@connected, key) -- held,
-        match?({:ok, _module}, Provider.installed(provider)),
+        Keys.module_of(provider),
         do: connect(provider, scope)
 
     if held == [], do: prices(key, sample)
