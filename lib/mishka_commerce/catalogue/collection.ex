@@ -506,15 +506,20 @@ defmodule MishkaCommerce.Catalogue.Collection do
   end
 
   aggregates do
-    count :items_count, :items, authorize?: false
+    count :items_count, :items do
+      authorize? false
+      multitenancy :bypass
+    end
 
     count :live_count, :items do
       authorize? false
+      multitenancy :bypass
       filter expr(product.status == :live)
     end
 
     count :left_count, :items do
       authorize? false
+      multitenancy :bypass
 
       filter expr(
                product.status == :live and
@@ -526,11 +531,13 @@ defmodule MishkaCommerce.Catalogue.Collection do
 
     count :drafts_count, :items do
       authorize? false
+      multitenancy :bypass
       filter expr(product.status == :draft)
     end
 
     count :archived_count, :items do
       authorize? false
+      multitenancy :bypass
       filter expr(product.status == :archived)
     end
   end

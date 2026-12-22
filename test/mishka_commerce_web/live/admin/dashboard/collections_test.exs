@@ -13,6 +13,17 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CollectionsTest do
   alias MishkaCommerce.Test
   alias MishkaCommerce.Test.World
 
+  defmodule Season do
+    @moduledoc false
+    use MishkaCommerce.Slot,
+      place: MishkaCommerce.Events.collection_side(),
+      key: "test.season",
+      label: "Season",
+      summary: "Says when a collection is in season.",
+      render: {MishkaCommerce.Test.Hooks.Buyers, :part},
+      permissions: ["admin:dashboard:commerce:catalogue"]
+  end
+
   @moduletag :store
   @path "/admin/dashboard/commerce/collections"
   @keeper ["admin:dashboard:commerce:catalogue"]
@@ -340,6 +351,61 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CollectionsTest do
                  "[data-testid=commerce-collection-not-here]"
                )
       end
+    end
+
+    test "has a plugin's part beside it, once the store has it on", %{
+      keeper: keeper,
+      store: store,
+      world: world
+    } do
+      %{id: id} = world |> collection(:table) |> thing(:table)
+      refute render(open(keeper, "#{@path}/#{id}")) =~ "Part of"
+      Test.plug_in(store, Season)
+      assert render(open(keeper, "#{@path}/#{id}")) =~ "Part of test.season for #{id}"
+    end
+  end
+
+  describe "a master on All stores" do
+    setup %{world: world} do
+      theirs = %{world | stores: %{shop: Test.store()}} |> selling(:mug) |> selling(:bowl)
+      %{theirs: collection(theirs, :elsewhere, products: [:mug, :bowl])}
+    end
+
+    test "sees every store's, and makes one in the store he picks", %{
+      conn: conn,
+      world: world,
+      theirs: theirs
+    } do
+      world = collection(world, :table)
+      view = open(conn)
+      html = render(view)
+      assert html =~ named(world, :table) and html =~ named(theirs, :elsewhere)
+      assert has_element?(view, "[data-testid=commerce-collections-all-stores]")
+
+      press(view, "commerce-collections-new")
+
+      view
+      |> element("#commerce-collection-new form")
+      |> render_submit(%{"form" => %{"name" => "Chosen", "site_id" => site_id(theirs)}})
+
+      assert at_rest(view) =~ "is created."
+      assert "Chosen" in Enum.map(all(theirs), & &1.name)
+      refute "Chosen" in Enum.map(all(world), & &1.name)
+    end
+
+    test "changes one where it lives", %{conn: conn, theirs: theirs} do
+      view = page(conn, theirs, :elsewhere)
+      view |> row(theirs, :bowl, "commerce-collection-products-up") |> render_click()
+      assert at_rest(view) =~ "The site shows the new order."
+      assert contents(theirs, :elsewhere) == [:bowl, :mug]
+
+      press(view, "commerce-collection-hidden")
+      assert [%{hidden: true}] = all(theirs)
+
+      press(view, "commerce-collection-remove")
+      view |> element("[data-role=gervaz-question] form") |> render_submit()
+      assert at_rest(view) =~ "Its products are still here."
+      assert all(theirs) == []
     end
   end
 end
