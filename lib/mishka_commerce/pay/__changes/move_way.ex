@@ -1,0 +1,54 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerce.Pay.Changes.MoveWay do
+  @moduledoc """
+  Moves a way to pay past its neighbour (`to: :up | :down`). The store's ways are read again and locked in the
+  transaction of the save, and counted from 0, so two moves at once leave one order with no gap. At the end of
+  the list it is refused with a sentence.
+  """
+
+  use Ash.Resource.Change
+
+  use Gettext, backend: MishkaCmsCore.Gettext
+
+  alias Ash.Changeset
+
+  @impl true
+  def change(changeset, opts, _context),
+    do: Changeset.before_action(changeset, &move(&1, opts[:to]))
+
+  defp move(%{data: %{id: id}, resource: resource} = changeset, to) do
+    scope = [tenant: changeset.data.site_id, authorize?: false]
+
+    ways =
+      resource |> Ash.Query.for_read(:in_order) |> Ash.Query.lock(:for_update) |> Ash.read!(scope)
+
+    from = Enum.find_index(ways, &(&1.id == id))
+
+    case {to, from} do
+      {:up, 0} -> refused(changeset, dgettext("errors", "It is the first way to pay already."))
+      {:down, at} when at == length(ways) - 1 -> refused(changeset, last())
+      {:up, at} -> placed(changeset, ways, at, at - 1, scope)
+      {:down, at} -> placed(changeset, ways, at, at + 1, scope)
+    end
+  end
+
+  defp placed(changeset, ways, from, to, scope) do
+    ways
+    |> Enum.slide(from, to)
+    |> Enum.with_index()
+    |> Enum.each(fn {way, place} ->
+      if way.id != changeset.data.id and way.position != place,
+        do: Ash.update!(way, %{position: place}, [action: :system_place] ++ scope)
+    end)
+
+    Changeset.force_change_attribute(changeset, :position, to)
+  end
+
+  defp last, do: dgettext("errors", "It is the last way to pay already.")
+
+  defp refused(changeset, message),
+    do: Changeset.add_error(changeset, field: :position, message: message)
+end
