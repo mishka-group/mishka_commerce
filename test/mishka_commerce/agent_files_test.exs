@@ -185,7 +185,7 @@ defmodule MishkaCommerce.AgentFilesTest do
       "git restore ."
     ]
 
-    assert Enum.map(lost, &hook/1) == Enum.map(lost, fn _command -> 2 end)
+    assert for(command <- lost, hook(command) != 2, do: command) == []
 
     kept = [
       "git status",
@@ -195,7 +195,7 @@ defmodule MishkaCommerce.AgentFilesTest do
       "mix test"
     ]
 
-    assert Enum.map(kept, &hook/1) == Enum.map(kept, fn _command -> 0 end)
+    assert for(command <- kept, hook(command) != 0, do: command) == []
   end
 
   test "no private package is named" do
