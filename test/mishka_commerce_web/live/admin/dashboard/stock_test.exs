@@ -6,9 +6,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
   # Not async: `localhost` is served from the node's site cache (`MishkaCommerce.ConnCase`).
   use MishkaCommerce.ConnCase, async: false
 
+  import Ecto.Query, only: [from: 2]
   import MishkaCommerce.Test.Stock
 
-  alias MishkaCommerce.{Settings, Test}
+  alias MishkaCommerce.{Repo, Settings, Test}
   alias MishkaCommerce.Test.{Catalogue, World}
   alias MishkaCommerce.Test.Hooks.{StockFilter, StockPlaces}
   alias MishkaCommerceWeb.Parts.Stock.{Change, Words}
@@ -280,6 +281,41 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
       {form, rows}
     end
 
+    test "Enter saves what stands in the box and keeps it drawn there", %{
+      site: site,
+      world: world
+    } do
+      world = mugs(world)
+      id = shelf(world, :mug).id
+      view = list(admin_conn(site, @keeper))
+      click(view, "commerce-stock-count")
+
+      html =
+        view
+        |> element("[data-testid=commerce-stock-grid]")
+        |> render_submit(%{"rows" => %{id => %{"to_sell" => "9"}}})
+
+      box = html |> LazyHTML.from_fragment() |> LazyHTML.query("[name='rows[#{id}][to_sell]']")
+      assert LazyHTML.attribute(box, "value") == ["9"]
+      settled(view)
+      assert_stock(world, :mug, to_sell: 9)
+    end
+
+    test "every line tells its time on the clock of the store", %{conn: conn} do
+      world = World.world() |> World.store(:tea, time_zone: "Asia/Tokyo") |> mugs()
+
+      Repo.update_all(
+        from(m in "mishka_commerce_stock_moves",
+          where: m.site_id == type(^World.site_id(world), Ecto.UUID)
+        ),
+        set: [inserted_at: ~U[2026-03-10 20:00:00.000000Z]]
+      )
+
+      view = list(conn)
+      assert has_element?(view, "time[title*='Mar 11']")
+      refute has_element?(view, "time[title*='Mar 10']")
+    end
+
     test "several numbers are saved together, each a line, and undone together", %{
       site: site,
       world: world
@@ -322,6 +358,30 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
       assert_stock(world, :mug, on_shelf: 12, held: 3)
 
       render_submit(form, %{"rows" => rows})
+      settled(view)
+      assert_stock(world, :mug, to_sell: 11, held: 3)
+    end
+
+    test "a number typed after a sale, over the box that still shows the old one, is asked first",
+         %{
+           site: site,
+           world: world
+         } do
+      world = mugs(world)
+      %{id: id} = shelf(world, :mug)
+      view = list(admin_conn(site, @keeper))
+      click(view, "commerce-stock-count")
+      {:ok, _hold} = hold(world, :ana, mug: 3)
+      settled(view)
+      assert has_element?(view, "[name='rows[#{id}][to_sell]'][value='12']")
+      assert view |> words("commerce-stock-cell-to_sell-newer") |> unmarked() =~ "Now it is 9."
+
+      form = element(view, "[data-testid=commerce-stock-grid]")
+      rows = %{"rows" => %{id => %{"to_sell" => "11"}}}
+      render_submit(form, rows)
+      assert unmarked(settled(view)) =~ "Somebody changed this to “9” meanwhile"
+      assert_stock(world, :mug, on_shelf: 12, held: 3)
+      render_submit(form, rows)
       settled(view)
       assert_stock(world, :mug, to_sell: 11, held: 3)
     end
