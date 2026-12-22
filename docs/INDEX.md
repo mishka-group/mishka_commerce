@@ -23,7 +23,7 @@ current. A page that is not reachable from here fails `test/mishka_commerce/agen
 
 | Guide | Area | Status |
 |---|---|---|
-| [agents/catalogue.md](agents/catalogue.md) | products, variants, sets, the pages Products and One product | current |
+| [agents/catalogue.md](agents/catalogue.md) | products, variants, sets, the pages Products, One product and the editor | current |
 | [agents/buyers.md](agents/buyers.md) | customers, consent, credit, merge | current |
 | [agents/stock.md](agents/stock.md) | what is held and on the shelf, and what carts and orders call | current |
 | [agents/carts.md](agents/carts.md) | the snapshot: what is being bought, frozen for each attempt to pay | current; the cart comes with lane 5.1 |
@@ -65,7 +65,7 @@ Every other area holds only its `area.ex` and `domain.ex`: its guide comes with 
 
 | Page | Holds | Status |
 |---|---|---|
-| [plan/build-order.md](plan/build-order.md) | the lanes: who owns which files, tests, done-when | lanes 1.1 to 1.3, 2.1, 2.3, 2.4, 3.1, 3.4, 4.2 and the core of payments are on `master`; the rest is to build |
+| [plan/build-order.md](plan/build-order.md) | the lanes: who owns which files, tests, done-when | lanes 1.1 to 1.3, 2.1, 2.3, 2.4, 3.1, 3.2, 3.4, 4.2 and the core of payments are on `master`; the rest is to build |
 | [plan/architecture.md](plan/architecture.md) | the design of every area | a plan: for a built area its guide and the code win |
 | [plan/risks.md](plan/risks.md) | the ten most likely ways this ends half done or unsafe, each with its check | current |
 | [adr/README.md](adr/README.md) | the decisions, one line each, with their area | current |
@@ -80,7 +80,7 @@ line here, under its area.
 | Area | Handoffs |
 |---|---|
 | the project and its skeleton | [project setup](handoffs/2026-12-21-project-setup.md), [skeleton](handoffs/2026-12-21-skeleton.md) |
-| catalogue | [data](handoffs/2026-12-22-catalogue-data.md), [pages](handoffs/2026-12-22-products.md), [the edit grid put right](handoffs/2026-12-22-gridfix.md) |
+| catalogue | [data](handoffs/2026-12-22-catalogue-data.md), [pages](handoffs/2026-12-22-products.md), [the edit grid put right](handoffs/2026-12-22-gridfix.md), [the product editor](handoffs/2026-12-22-product-editor.md) |
 | buyers | [data and pages](handoffs/2026-12-22-buyers.md) |
 | getting paid | [the core](handoffs/2026-12-22-getting-paid.md) |
 | discounts and segments | [data and pages](handoffs/2026-12-22-discounts-segments.md) |

@@ -498,6 +498,29 @@ defmodule MishkaCommerce.Test.Hooks.ProductAction do
     do: MishkaGervaz.Toast.push(socket, :ok, "Printed #{socket.assigns.product.id}")
 end
 
+for {name, place, subject} <- [
+      {CustomerAction, MishkaCommerce.Events.customer_actions(), :customer},
+      {DiscountAction, MishkaCommerce.Events.discount_actions(), :discount}
+    ] do
+  defmodule Module.concat(MishkaCommerce.Test.Hooks, name) do
+    @moduledoc "A button in the head of a record page, with no look of its own."
+
+    use MishkaCommerce.Slot,
+      place: place,
+      key: "test.#{subject}_action",
+      label: "Print a card",
+      summary: "Prints a card.",
+      icon: "print",
+      handle: {__MODULE__, :print}
+
+    @subject subject
+
+    @doc false
+    def print(socket, _params),
+      do: MishkaGervaz.Toast.push(socket, :ok, "Printed #{socket.assigns[@subject].id}")
+  end
+end
+
 for {name, place} <- [
       ProductMain: "commerce:product:main",
       ProductSide: "commerce:product:side",
@@ -519,4 +542,77 @@ for {name, place} <- [
     @doc false
     def card(assigns), do: ~H|<div data-testid={@part.key}>said of {@record.id}</div>|
   end
+end
+
+for {name, place} <- [
+      EditSection: "commerce:product_edit:sections",
+      EditSet: "commerce:product_edit:set",
+      EditRelated: "commerce:product_edit:related",
+      EditSoldOut: "commerce:product_edit:sold_out"
+    ] do
+  defmodule Module.concat(MishkaCommerce.Test.Hooks, name) do
+    @moduledoc "A section of the product editor; `@record` is nothing while the product is not made yet."
+
+    use MishkaCommerce.Slot,
+      place: place,
+      key: "test." <> (name |> Atom.to_string() |> Macro.underscore()),
+      label: "Engraving",
+      summary: "Words a buyer has cut in it.",
+      render: {__MODULE__, :card}
+
+    import Phoenix.Component, only: [sigil_H: 2]
+
+    @doc false
+    def card(assigns),
+      do:
+        ~H|<div data-testid={@part.key}>Engraving of {if @record, do: "it", else: "a new one"}</div>|
+  end
+end
+
+defmodule MishkaCommerce.Test.Kinds.License do
+  @moduledoc "A product kind that asks for a key on the product and on each variant."
+
+  use MishkaCommerce.Plugin.ProductKind,
+    key: "license",
+    label: "License",
+    summary: "Asks another service for a license."
+
+  alias MishkaCommerce.Test.Kinds.Voucher
+
+  defmodule Fields do
+    @moduledoc "A secret, and a number that is none."
+
+    use GuardedStruct
+
+    guardedstruct do
+      field :api_key, String.t(), derives: "validate(string)"
+      field :seats, integer(), default: 1, derives: "validate(integer, min_len=1, max_len=50)"
+    end
+  end
+
+  @impl true
+  def editor_section(_product_or_variant), do: Fields
+
+  @impl true
+  defdelegate needs_delivery?(sold), to: Voucher
+  @impl true
+  defdelegate tracks_stock?(sold), to: Voucher
+  @impl true
+  def can_sell(_sold, _quantity), do: :ok
+  @impl true
+  defdelegate fulfil(line, buyer), to: Voucher
+  @impl true
+  defdelegate revoke(line, units, why), to: Voucher
+  @impl true
+  defdelegate restore(line, units), to: Voucher
+  @impl true
+  defdelegate buyer_parts(line, buyer), to: Voucher
+  @impl true
+  defdelegate line_state(line), to: Voucher
+  @impl true
+  defdelegate erase(buyer, site_id), to: Voucher
+  @impl true
+  defdelegate export(buyer, site_id), to: Voucher
+  @impl true
+  defdelegate numbers(site_id, days), to: Voucher
 end
