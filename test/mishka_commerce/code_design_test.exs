@@ -33,6 +33,8 @@ defmodule MishkaCommerce.CodeDesignTest do
     {MishkaCommerce.Buyers.Segment, :conditions} =>
       "`Condition.builder/1` with the fields of the store",
     {MishkaCommerce.Pay.Checkout, :snapshot} => "`Carts.Snapshot.builder/1`",
+    {MishkaCommerce.Catalogue.KeptEdit, :params} =>
+      "the raw fields of a form, which reads them again",
     {MishkaCommerce.Catalogue.Product, :custom} =>
       "the admin's own fields: a schema as data (#56)",
     {MishkaCommerce.Catalogue.Product, :kind_data} =>

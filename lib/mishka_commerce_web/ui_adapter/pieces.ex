@@ -23,6 +23,7 @@ defmodule MishkaCommerceWeb.UIAdapter.Pieces do
   | `tab_strip/1` | tabs with counts, over a list |
   | `toggle_row/1` | a switch with its words and note, in a card of switches |
   | `money_input/1` | an amount with its currency |
+  | `cell_input/1` | a small box in a row of boxes: a cell of a grid, the next value of a list |
   | `secret_input/1` | a key or password, never shown again |
   | `tick_card/1` | a choice of many as a card with a tick box |
   | `picture_card/1` | a choice of one with a picture or an icon |
@@ -361,6 +362,62 @@ defmodule MishkaCommerceWeb.UIAdapter.Pieces do
         {@currency}
       </span>
     </span>
+    """
+  end
+
+  @doc """
+  A small box in a row of boxes, such as a cell of a grid. `label` is read by a screen reader, since the box has no words of
+  its own beside it. `digits: true` sets its text in the type for digits, left to right, and `mode` is the phone's keyboard.
+  `wrong` marks it as one that needs another look, `described_by` the id of the sentence that says why.
+
+  With a `form` the box belongs to that form, wherever it stands on the page: Enter in it sends that one and not the form
+  around it.
+  """
+  def cell_input(assigns) do
+    assigns =
+      assigns
+      |> defaults(
+        id: nil,
+        name: nil,
+        value: nil,
+        placeholder: nil,
+        form: nil,
+        mode: nil,
+        digits: false,
+        wrong: false,
+        described_by: nil,
+        maxlength: nil,
+        phx_debounce: 300,
+        class: "w-full"
+      )
+      |> assign(:passed, passed(assigns))
+
+    ~H"""
+    <input
+      type="text"
+      id={@id}
+      name={@name}
+      form={@form}
+      value={@value}
+      placeholder={@placeholder}
+      maxlength={@maxlength}
+      inputmode={@mode}
+      autocomplete="off"
+      dir={if @digits, do: "ltr", else: "auto"}
+      aria-label={@label}
+      title={@label}
+      aria-invalid={@wrong && "true"}
+      aria-describedby={@described_by}
+      phx-debounce={@phx_debounce}
+      class={[
+        field_class(),
+        "h-[34px] min-w-0 rounded-[9px]! px-[9px] text-[12px]! font-semibold max-[640px]:h-11",
+        @digits && mono_font(),
+        @wrong && "border-[#d98a9a]!",
+        @class
+      ]}
+      {@passed}
+    />
     """
   end
 

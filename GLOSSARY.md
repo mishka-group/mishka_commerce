@@ -120,6 +120,15 @@ What a line of a product is once it is paid: goods in a parcel (`physical`), or 
 and can take back (ADR 0013).
 _Avoid_: product type (the type is the store's own word, such as Drinkware)
 
+**Draft** (of the editor):
+The rows of a product as they are typed, before one save sends them all. A product nobody can buy yet is also a
+draft, by its status.
+
+**Kept edit**:
+What a person typed in the editor and did not save, kept for that person alone and offered when they come back
+(`KeptEdit`). It never holds a key or a password.
+_Avoid_: autosave (nothing of the product is saved)
+
 **Hold on a variant**:
 What keeps a variant from being taken off, such as an open order (`Catalogue.Holds`).
 

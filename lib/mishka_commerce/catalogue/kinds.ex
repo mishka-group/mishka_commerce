@@ -14,6 +14,7 @@ defmodule MishkaCommerce.Catalogue.Kinds do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerce.{Failure, Plugins}
+  alias MishkaCommerce.Helpers.Secret
   alias MishkaCommerce.Plugin.ProductKind
   alias MishkaCommerce.Plugin.ProductKind.Sold
 
@@ -30,6 +31,39 @@ defmodule MishkaCommerce.Catalogue.Kinds do
   @doc "Whether a product of the store may be of `kind`."
   @spec known?(String.t(), String.t()) :: boolean()
   def known?(kind, site_id), do: kind in keys(site_id)
+
+  @doc """
+  The kinds a product of the store may be of, for a person to pick from: `{key, label, summary}`, each in the reader's
+  language, `physical` first.
+  """
+  @spec choices(String.t()) :: [{String.t(), String.t(), String.t()}]
+  def choices(site_id) do
+    physical =
+      {@physical, gettext("Physical goods"), gettext("It has stock, a weight and a parcel.")}
+
+    [
+      physical
+      | Enum.map(Plugins.infos(ProductKind, site_id), &{&1.key, said(&1.label), said(&1.summary)})
+    ]
+  end
+
+  defp said(words), do: Gettext.gettext(MishkaCmsCore.Gettext, words)
+
+  @doc """
+  The guarded_struct of what `kind` keeps for a product or a variant (`c:MishkaCommerce.Plugin.ProductKind.editor_section/1`),
+  or nothing: it keeps none, the store has it off, or it failed.
+  """
+  @spec section(String.t(), :product | :variant, String.t()) :: module() | nil
+  def section(@physical, _of, _site_id), do: nil
+
+  def section(kind, of, site_id) do
+    with {:ok, plugin} <- Plugins.fetch(ProductKind, kind, site_id),
+         {:ok, section} <- Failure.guarded(plugin, :editor_section, [of]) do
+      section
+    else
+      _off_or_failed -> nil
+    end
+  end
 
   @doc """
   What a kind keeps for a product or a variant, checked by the struct the kind gives for it
@@ -51,10 +85,17 @@ defmodule MishkaCommerce.Catalogue.Kinds do
   defp checked(nil, _data), do: {:ok, %{}}
 
   defp checked(section, data) do
-    case section.builder(data) do
+    case secret?(section, data) || section.builder(data) do
+      true -> {:error, dgettext_noop("errors", "cannot hold a key or a password")}
       {:ok, struct} -> {:ok, plain(struct)}
       {:error, _errors} -> {:error, dgettext_noop("errors", "is not what this kind asks for")}
     end
+  end
+
+  # `kind_data` is not sealed, so a secret never gets into it.
+  defp secret?(section, data) do
+    names = Secret.names(section)
+    Enum.any?(data, fn {name, value} -> to_string(name) in names and value not in [nil, ""] end)
   end
 
   defp plain(%struct{} = value) when struct in [Date, DateTime, NaiveDateTime, Time, Decimal],

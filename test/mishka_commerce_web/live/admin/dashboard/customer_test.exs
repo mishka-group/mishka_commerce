@@ -371,6 +371,15 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomerTest do
     assert render(view) =~ "Part of #{part(Events.customers_groups())}"
   end
 
+  test "a plugin's button in the head runs what it handles", %{keeper: keeper, store: store} do
+    mara = customer(store, "Mara Voss")
+    Test.plug_in(store, MishkaCommerce.Test.Hooks.CustomerAction)
+    view = open(keeper, mara)
+
+    view |> element("[data-testid='commerce-part-test.customer_action']") |> render_click()
+    assert render(view) =~ "Printed #{mara.id}"
+  end
+
   test "an address is kept as it was, and says so, when the country typed is none", %{
     keeper: keeper,
     store: store

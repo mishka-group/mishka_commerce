@@ -181,7 +181,8 @@
             ## The code design skill
             #
             {MishkaCommerce.Credo.BooleanCase, []},
-            {MishkaCommerce.Credo.CommentInList, [files: %{excluded: [~r"/\.credo\.exs$"]}]},
+            {MishkaCommerce.Credo.CommentInList,
+             [files: %{excluded: [~r"/\.(credo|dialyzer_ignore)\.exs$"]}]},
             {MishkaCommerce.Credo.PipeInTuple, []},
             {MishkaCommerce.Credo.RenderAsync,
              [files: %{included: ["test/"], excluded: ["test/support/conn_case.ex"]}]}

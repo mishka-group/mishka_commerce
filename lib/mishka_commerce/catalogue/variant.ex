@@ -303,6 +303,12 @@ defmodule MishkaCommerce.Catalogue.Variant do
       argument :language, :string, allow_nil?: false
     end
 
+    calculate :known_as,
+              :string,
+              expr(string_downcase(string_join([product.known_as, sku], " "))) do
+      description "What a picker of a variant searches in: what its product is known as, and its SKU."
+    end
+
     calculate :charged_in, :string, expr(product.charged_in) do
       description "The currency its price is in: its store's."
     end

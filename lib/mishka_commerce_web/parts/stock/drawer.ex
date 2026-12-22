@@ -120,7 +120,17 @@ defmodule MishkaCommerceWeb.Parts.Stock.Drawer do
           {Localized.number(max(-@shelf.sold_lately, 0))}
         </:fact>
         <:fact label={gettext("Lasts about")}>{@lasts}</:fact>
-        <:fact label={gettext("When sold out")}>{sold_out(@shelf.sold_out_way)}</:fact>
+        <:fact label={gettext("When sold out")}>
+          {sold_out(@shelf.sold_out_way)}
+          <.link
+            :if={path = product_path(@variant, @user)}
+            navigate={"#{path}/edit?at=sold_out"}
+            class="font-bold text-[#4f4bcc] no-underline hover:underline"
+            data-testid="commerce-stock-sold-out-change"
+          >
+            {gettext("Change")}
+          </.link>
+        </:fact>
         <:fact :if={@shelf.waiting > 0} label={gettext("Buyers who wait")}>
           {Localized.number(@shelf.waiting)}
         </:fact>

@@ -252,6 +252,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
     {:noreply, said(socket, done, reasoned(event, name(socket)))}
   end
 
+  def handle_event("commerce_part", %{"key" => key} = params, socket),
+    do: {:noreply, Slots.handle(Events.customer_actions(), key, socket, params)}
+
   defp reasoned("block", name), do: gettext("{$name} is blocked.", name: name)
 
   defp reasoned("stop_tax", name),

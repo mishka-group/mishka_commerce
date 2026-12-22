@@ -75,15 +75,18 @@ defmodule MishkaCommerceWeb.FormTemplates.Meanwhile do
     end)
   end
 
-  defp their_value(field, now, state) do
-    case Shown.text(field, Map.get(now, field.name), state) do
-      nil ->
-        gettext("Somebody emptied this meanwhile. Save again to keep yours.")
+  defp their_value(field, now, state),
+    do: field |> Shown.text(Map.get(now, field.name), state) |> said()
 
-      text ->
-        gettext("Somebody changed this to “{$value}” meanwhile. Save again to keep yours.",
-          value: text
-        )
-    end
+  @doc "The line under what both changed: the other's value as a text, nil when they emptied it, `:another` when it has no words."
+  @spec said(String.t() | nil | :another) :: String.t()
+  def said(nil), do: gettext("Somebody emptied this meanwhile. Save again to keep yours.")
+
+  def said(:another), do: gettext("Somebody changed this meanwhile. Save again to keep yours.")
+
+  def said(text) do
+    gettext("Somebody changed this to “{$value}” meanwhile. Save again to keep yours.",
+      value: text
+    )
   end
 end

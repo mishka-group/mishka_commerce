@@ -438,5 +438,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
       for place <- [Events.discount_actions(), Events.discount_side()],
           do: assert(html =~ "Part of test.#{String.replace(place, ":", "_")} for #{spring.id}")
     end
+
+    test "runs what a plugin's button in the head handles", %{seller: seller, store: store} do
+      spring = discount(store, "Spring")
+      Test.plug_in(store, MishkaCommerce.Test.Hooks.DiscountAction)
+      view = open(seller, "#{@path}/#{spring.id}")
+
+      view |> element("[data-testid='commerce-part-test.discount_action']") |> render_click()
+      assert render(view) =~ "Printed #{spring.id}"
+    end
   end
 end

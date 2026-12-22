@@ -162,6 +162,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
       assert render_hook(both, "stock_open", %{"id" => id}) =~ "7.77"
       link = "/admin/dashboard/commerce/products/#{shelf(world, :mug).product_id}"
       assert has_element?(both, "[data-testid=commerce-stock-variant-product][href*='#{link}']")
+
+      rule = "a[href$='#{link}/edit?at=sold_out'][data-testid=commerce-stock-sold-out-change]"
+      assert has_element?(both, rule)
+      refute has_element?(keeper, "[data-testid=commerce-stock-sold-out-change]")
     end
   end
 

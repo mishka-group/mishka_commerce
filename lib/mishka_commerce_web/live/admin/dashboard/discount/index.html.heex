@@ -46,7 +46,7 @@ SPDX-License-Identifier: Apache-2.0
     </:pill>
     <:sub>{under(@discount)}</:sub>
     <:actions>
-      <Slots.place name={Events.discount_actions()} user={@user} record={@discount} />
+      <Slots.actions name={Events.discount_actions()} user={@user} record={@discount} />
       <Components.action_button
         icon="copy"
         phx-click="duplicate"
