@@ -18,11 +18,26 @@ defmodule MishkaCommerce.Offers.Applied do
     field :currency, String.t(), enforce: true
     field :items_minor, integer(), enforce: true
     field :off_minor, integer(), default: 0
-    field :lines, map(), default: %{}
+    dynamic_field :lines, doc: "Off each line in all, by its id."
     field :delivery_minor, integer(), doc: "What is left to pay for it, nil while unknown."
     field :delivery_off_minor, integer(), default: 0
     field :total_minor, integer(), enforce: true
-    field :parts, list(struct()), default: []
+
+    sub_field :parts, list(struct()),
+      structs: true,
+      default: [],
+      doc: "One discount that counts for the cart, and what it takes off." do
+      field :discount_id, String.t(), enforce: true
+      field :code_id, String.t()
+      field :name, String.t(), enforce: true
+      field :kind, String.t(), enforce: true
+      field :automatic, boolean(), default: false
+      field :amount_minor, integer(), default: 0, doc: "Off the items: the sum of `lines`."
+      field :delivery_minor, integer(), default: 0, doc: "Off the delivery."
+      dynamic_field :lines, doc: "Off each line, by its id."
+      field :fixed_minor, integer(), doc: "What a plugin of `before_apply` made of the amount."
+    end
+
     field :why_not, struct()
 
     field :code_id, String.t(),

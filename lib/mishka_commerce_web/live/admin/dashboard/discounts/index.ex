@@ -23,7 +23,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discounts.Index do
   on_mount(MishkaCmsCore.Accounts.AdminSite)
 
   alias MishkaCmsCore.Localized
-  alias MishkaCmsCoreWeb.Live.Admin.{Ask, LivePage, Windows}
+  alias MishkaCmsCoreWeb.Live.Admin.{Ask, Windows}
   alias MishkaCommerce.Buyers.Segments
   alias MishkaCommerce.{Failure, Offers, Settings}
   alias MishkaCommerce.Money, as: Amount
@@ -110,23 +110,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discounts.Index do
     )
   end
 
-  # The numbers of the days move with every order, so they are read once for a burst.
-  defp heard({:commerce, "discounts", moment, %{id: id}} = message, socket) do
-    case LivePage.held(socket) do
-      nil ->
-        Live.touch(@list, [id], slide_in: moment == :created)
-        LivePage.soon(socket, &numbers/1)
-
-      _waiting ->
-        LivePage.heard_row(socket, message, %{}, &all_again/1)
-    end
-  end
-
-  defp all_again(socket) do
-    send_update(Live, id: @list, gervaz_refresh: true)
-    numbers(socket)
-  end
-
   @impl true
   def handle_event("free_delivery", _params, %{assigns: %{with_free_delivery: on?}} = socket)
       when is_boolean(on?) do
@@ -155,7 +138,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discounts.Index do
 
   @impl true
   def handle_info({:commerce, "discounts", _moment, _about} = message, socket),
-    do: {:noreply, heard(message, socket)}
+    do: {:noreply, LiveSwitch.heard_line(socket, message, @list, &numbers/1)}
 
   def handle_info({:row_action, "copy_code", %{"id" => id}}, socket) do
     case Moves.find(id, socket.assigns.current_user) do

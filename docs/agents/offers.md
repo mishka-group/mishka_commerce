@@ -8,14 +8,14 @@ every option are in the moduledoc of `MishkaCommerce.Offers`; why it is so is in
 | What | Where |
 |---|---|
 | what checkout and orders call | `offers/offers.ex`: `price/3`, `take/3`, `give_back/2`; `try_out/3` for the seller |
-| the count itself, pure | `offers/apply.ex`; its shapes `Cart`, `Line`, `Offered`, `Offer`, `Part`, `Applied`, `WhyNot` beside it |
+| the count itself, pure | `offers/apply.ex`; its shapes beside it: `Cart` with its `Cart.Lines`, `Offered`, `Offer`, `Applied` with its `Applied.Parts`, `WhyNot` |
 | a row and a buyer made into an `Offer` | `offers/facts.ex`, the only one who asks who the buyer is |
 | the rows | `offers/discount.ex`, `discount_code.ex`, `discount_use.ex`; the list and the form in `__fragments/discount_list.ex` |
 | codes: made, written, given back, looked up | `offers/codes.ex` |
 | wrong tries and who is told | `offers/guesses.ex` |
 | what a kind gives, and plugins' kinds | `offers/kinds.ex`, `plugin/discount_kind.ex` |
 | the numbers of the pages | `offers/figures.ex` |
-| segments: who fits, how many, joined and left | `buyers/segments.ex`; the fields a condition may look at in `buyers/segment_fields.ex` |
+| segments: who fits, how many, joined and left | `buyers/segments.ex`; the fields a condition may look at in `buyers/segment_fields.ex`; the shape of one condition in `buyers/condition.ex` |
 | the pages | `live/admin/dashboard/discounts/`, `discount/`, `segments/`; their words and cells in `parts/offers/`, `parts/buyers/segment_*.ex` |
 | test verbs | `MishkaCommerce.Test.Offers`: `discount`, `segment`, `price`, `buys`, `cancels` |
 
@@ -49,7 +49,11 @@ Locks, in this order: the order's own rows, **customer, discounts by id, code**,
 - The answer of `price/3` is typed by nobody but comes back late: never trust its amounts in an order, `take/3` does not either.
 - `price/3` with a `customer` and no `orders_before`, or with a code and no `visitor` and `address`, raises. That is meant.
 - A seller may hold discounts and not buyers. Read `segment_name`, not `segment.name`: the relationship is nil for them.
-- `Offered` and `Applied` are built and then given their maps and offers: a guarded_struct reads the keys of a map as names.
+- A guarded_struct reads the keys of a map as names. A map by a line's id is a `dynamic_field`, which leaves them alone.
+- What a plugin's kind keeps in `data` is built by the plugin's own settings module (`fields/0`, `Kinds.cast/3`) before it is saved, and is a
+  plain map in the row. What a segment's condition may be is judged by `Condition.builder/1`, for the form and for every other way in.
+- Which numbers a kind needs is checked on the row as it will be, so in an Ash validation (`Gives`): a guarded_struct of the resource sees only
+  what was sent.
 - `FOR UPDATE` and an aggregate do not go together: hold the row with `MishkaCommerce.system_lock_discount/2`, then read.
 - On All stores the actor has no store. An action takes `Moves.as/2`, a table inside a page `AdminSite.acting/2`.
 - Money of a store with no rate is named (`unrated`), and never drawn as zero.

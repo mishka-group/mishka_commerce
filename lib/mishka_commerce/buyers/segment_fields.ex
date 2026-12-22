@@ -19,7 +19,7 @@ defmodule MishkaCommerce.Buyers.SegmentFields do
   require Ash.Query
 
   alias MishkaCmsCore.Localized
-  alias MishkaCommerce.Buyers.Customer
+  alias MishkaCommerce.Buyers.{Condition, Customer}
   alias MishkaCommerce.{Failure, Money, Plugins}
   alias MishkaCommerce.Plugin.SegmentField
 
@@ -108,31 +108,15 @@ defmodule MishkaCommerce.Buyers.SegmentFields do
   def problem(conditions, site_id) do
     fields = Map.new(all(site_id), &{&1.key, &1})
 
-    Enum.find_value(conditions, fn condition ->
-      if fits?(fields[condition["field"]], condition),
-        do: nil,
-        else: dgettext_noop("errors", "A condition needs another look.")
-    end)
+    if Enum.all?(conditions, &fits?(&1, fields[&1["field"]])),
+      do: nil,
+      else: dgettext_noop("errors", "A condition needs another look.")
   end
 
-  defp fits?(nil, _condition), do: false
+  defp fits?(_condition, nil), do: false
 
-  defp fits?(field, %{"value" => value} = condition),
-    do: op?(field[:ops] || [], condition["op"]) and value?(field, value)
-
-  defp fits?(%{kind: :none} = field, condition), do: op?(field[:ops] || [], condition["op"])
-  defp fits?(_field, _condition), do: false
-
-  defp op?([], _op), do: true
-  defp op?(ops, op), do: Enum.any?(ops, fn {_label, one} -> one == op end)
-
-  defp value?(%{kind: :none}, _value), do: true
-  defp value?(%{kind: :text}, value), do: is_binary(value) and String.trim(value) != ""
-  defp value?(%{kind: :choice, choices: all}, value), do: Enum.any?(all, &(elem(&1, 1) == value))
-  defp value?(%{kind: :money}, value), do: is_integer(value) and value >= 0
-
-  defp value?(%{kind: :number}, value) when is_integer(value), do: true
-  defp value?(%{kind: :number}, value), do: is_binary(value) and value =~ ~r/\A\d+(\.\d{1,2})?\z/
+  defp fits?(condition, asks),
+    do: condition |> Map.put("asks", asks) |> Condition.builder() |> elem(0) == :ok
 
   @doc "A condition in words: \"Tag has the tag Studio\"."
   @spec words(map(), [map()]) :: String.t()

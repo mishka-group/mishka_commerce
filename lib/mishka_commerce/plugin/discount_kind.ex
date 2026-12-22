@@ -35,7 +35,7 @@ defmodule MishkaCommerce.Plugin.DiscountKind do
 
   use GuardedStruct, fragments: [MishkaCommerce.Plugin.Base]
 
-  alias MishkaCommerce.Offers.Line
+  alias MishkaCommerce.Offers.Cart
 
   guardedstruct using: {__MODULE__, :joins} do
     callback :fields, [], module() | nil,
@@ -47,7 +47,7 @@ defmodule MishkaCommerce.Plugin.DiscountKind do
     callback :take_off,
              [
                data :: map(),
-               lines :: [{Line.t(), left :: non_neg_integer()}],
+               lines :: [{Cart.Lines.t(), left :: non_neg_integer()}],
                currency :: String.t()
              ],
              {:ok, %{String.t() => non_neg_integer()}},

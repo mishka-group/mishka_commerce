@@ -17,9 +17,7 @@ defmodule MishkaCommerce.Buyers.Validations.Conditions do
   @impl true
   def validate(%{tenant: site_id} = changeset, _opts, _context) do
     case Changeset.get_attribute(changeset, :conditions) do
-      [_one] = conditions -> said(conditions, site_id)
-      [_one, _two] = conditions -> said(conditions, site_id)
-      [_one, _two, _three] = conditions -> said(conditions, site_id)
+      conditions when length(conditions) in 1..3 -> said(conditions, site_id)
       _none_or_too_many -> wrong(dgettext_noop("errors", "needs one to three conditions"))
     end
   end

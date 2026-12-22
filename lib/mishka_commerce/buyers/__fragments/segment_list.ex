@@ -82,7 +82,7 @@ defmodule MishkaCommerce.Buyers.Fragments.SegmentList do
 
           ui do
             type Columns.Store
-            width "120px"
+            width "112px"
             extra %{phone: :line}
           end
         end

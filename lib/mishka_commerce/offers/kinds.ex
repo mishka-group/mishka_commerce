@@ -12,7 +12,7 @@ defmodule MishkaCommerce.Offers.Kinds do
 
   alias MishkaCmsCore.Localized
   alias MishkaCommerce.{Failure, Money, Plugins}
-  alias MishkaCommerce.Offers.{Line, Offer}
+  alias MishkaCommerce.Offers.{Cart, Offer}
   alias MishkaCommerce.Plugin.DiscountKind
 
   @built_in ["percent", "amount", "buy_x_get_y", "free_delivery"]
@@ -85,7 +85,7 @@ defmodule MishkaCommerce.Offers.Kinds do
   end
 
   @doc "What a plugin's kind takes off each line. One that fails, or answers something else, takes nothing."
-  @spec take_off(Offer.t(), [{Line.t(), non_neg_integer()}], String.t()) :: %{
+  @spec take_off(Offer.t(), [{Cart.Lines.t(), non_neg_integer()}], String.t()) :: %{
           String.t() => integer()
         }
   def take_off(%Offer{plugin: plugin, data: data}, lines, currency) do

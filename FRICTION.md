@@ -103,3 +103,4 @@ extension; their date is the day they were first seen.
 | 2026-12-22 | A table told to show a store's rows to a master on All stores asked its children with no store | `segments/index.html.heex` | helper:`AdminSite.acting/2`; check:`segments_test.exs` |
 | 2026-12-22 | Eight people at once and the test itself need nine connections, and a machine with four schedulers had eight, so every race failed there | `config/test.exs` | check:the pool has twelve at least |
 | 2026-12-22 | Page tests waited for six renders, whether the page needed two or nine | `test/support/conn_case.ex` | helper:`ConnCase.at_rest/1`; the pages of the other lanes still count (`TODO.md`) |
+| 2026-12-22 | A `virtual_field` in a shape with `authorized_fields: true` is itself refused as an unknown key | `guarded_struct` `runtime.ex` `authorized_fields/3` | decided (`Buyers.Condition` keeps `asks` as a plain field); the library should count virtual names among the known ones |

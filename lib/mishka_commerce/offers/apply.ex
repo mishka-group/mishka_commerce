@@ -8,7 +8,7 @@ defmodule MishkaCommerce.Offers.Apply do
   nothing, writes nothing, and counts in whole numbers of the currency's smallest unit.
 
       Apply.apply(cart, offered)
-      #=> %Applied{items_minor: 4800, off_minor: 480, parts: [%Part{...}], total_minor: 5020}
+      #=> %Applied{items_minor: 4800, off_minor: 480, parts: [%Applied.Parts{...}], total_minor: 5020}
 
   ## Which ones count
 
@@ -35,7 +35,7 @@ defmodule MishkaCommerce.Offers.Apply do
   """
 
   alias MishkaCommerce.Money
-  alias MishkaCommerce.Offers.{Applied, Cart, Kinds, Offer, Offered, Part, WhyNot}
+  alias MishkaCommerce.Offers.{Applied, Cart, Kinds, Offer, Offered, WhyNot}
 
   @delivery "free_delivery"
 
@@ -136,7 +136,6 @@ defmodule MishkaCommerce.Offers.Apply do
 
   ## How much
 
-  # A builder reads the keys of a map as names. Those of `lines` are the lines' own ids, so they are put in after it.
   defp counted(offers, cart, items) do
     lines = Map.new(cart.lines, &{&1.id, &1.unit_minor * &1.quantity})
 
@@ -158,28 +157,28 @@ defmodule MishkaCommerce.Offers.Apply do
         off_minor: off,
         delivery_minor: delivery,
         delivery_off_minor: delivery_off,
-        total_minor: items - off + (delivery || 0)
+        total_minor: items - off + (delivery || 0),
+        parts: parts,
+        lines: saved
       })
 
-    %{applied | parts: parts, lines: saved}
+    applied
   end
 
   defp part(%Offer{} = offer, cart, left, delivery) do
     lines = taken(offer, cart, left)
 
-    {:ok, part} =
-      Part.builder(%{
-        discount_id: offer.id,
-        code_id: offer.code_id,
-        name: offer.name,
-        kind: offer.kind,
-        automatic: offer.automatic,
-        fixed_minor: offer.fixed_minor,
-        amount_minor: lines |> Map.values() |> Enum.sum(),
-        delivery_minor: if(offer.kind == @delivery, do: delivery || 0, else: 0)
-      })
-
-    %{part | lines: lines}
+    %{
+      discount_id: offer.id,
+      code_id: offer.code_id,
+      name: offer.name,
+      kind: offer.kind,
+      automatic: offer.automatic,
+      fixed_minor: offer.fixed_minor,
+      amount_minor: lines |> Map.values() |> Enum.sum(),
+      delivery_minor: if(offer.kind == @delivery, do: delivery || 0, else: 0),
+      lines: lines
+    }
   end
 
   defp taken(%Offer{kind: @delivery}, _cart, _left), do: %{}

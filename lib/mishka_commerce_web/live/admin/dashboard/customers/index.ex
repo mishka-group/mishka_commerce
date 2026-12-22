@@ -29,7 +29,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customers.Index do
 
   alias MishkaCmsCore.Accounts.AdminSite
   alias MishkaCmsCore.Localized
-  alias MishkaCmsCoreWeb.Live.Admin.{Ask, LivePage, Windows}
+  alias MishkaCmsCoreWeb.Live.Admin.{Ask, Windows}
   alias MishkaCommerce.{Buyers, Events, Failure}
   alias MishkaCommerce.Buyers.{Customer, MergeForm, TagForm}
   alias MishkaCommerceWeb.{Components, Slots, UIAdapter}
@@ -106,28 +106,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customers.Index do
     ]
   end
 
-  # Credit, an address or an answer changes the row of a customer too, and says so on the same topic.
-  defp heard({:commerce, "customers", moment, %{id: id}} = message, socket) do
-    case LivePage.held(socket) do
-      nil ->
-        Live.touch(@list, [id], slide_in: moment == :created)
-        LivePage.soon(socket, &numbers/1)
-
-      _waiting ->
-        LivePage.heard_row(socket, message, %{}, &all_again/1)
-    end
-  end
-
-  defp all_again(socket) do
-    send_update(Live, id: @list, gervaz_refresh: true)
-    numbers(socket)
-  end
-
   ## What the list and the forms tell the page
 
+  # Credit, an address or an answer changes the row of a customer too, and says so on the same topic.
   @impl true
   def handle_info({:commerce, "customers", _moment, _about} = message, socket),
-    do: {:noreply, heard(message, socket)}
+    do: {:noreply, LiveSwitch.heard_line(socket, message, @list, &numbers/1)}
 
   def handle_info({:buyers_picked, _what, []}, socket),
     do: {:noreply, Toast.push(socket, :info, gettext("They are not on the list any more."))}

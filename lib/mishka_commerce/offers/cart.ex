@@ -18,11 +18,24 @@ defmodule MishkaCommerce.Offers.Cart do
 
   use GuardedStruct
 
-  alias MishkaCommerce.Offers.Line
-
   guardedstruct do
     field :currency, String.t(), enforce: true
-    field :lines, list(struct()), structs: Line, default: []
+
+    sub_field :lines, list(struct()),
+      structs: true,
+      default: [],
+      doc: "One line of a cart as a discount sees it." do
+      field :id, String.t(), enforce: true, doc: "Of the cart's line; the answer names it."
+
+      field :unit_minor, integer(),
+        enforce: true,
+        derives: "validate(integer, min_len=0)",
+        doc: "The price of one, before any discount."
+
+      field :quantity, integer(), enforce: true, derives: "validate(integer, min_len=1)"
+      field :product_id, String.t()
+      field :collection_ids, list(String.t()), default: []
+    end
 
     field :delivery_minor, integer(),
       derives: "validate(integer, min_len=0)",
