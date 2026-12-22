@@ -21,7 +21,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
   link of the admin around it, offers it on the next visit; this page's own links ask first. When somebody else saves the
   product meanwhile, a page with nothing typed follows, and one with changes says so and takes theirs in on its save.
 
-  An offer from an earlier visit is answered first, so what is typed now never goes over it.
+  An offer from an earlier visit that nobody answered stays: what is typed now is kept over it, a discard throws away this
+  visit's typing alone, and bringing the offer back swaps the two. A refused save goes to what stopped it, and a save can be
+  taken back while nobody changed the product since (`MishkaCommerceWeb.Parts.Catalogue.Editor.TakeBack`).
 
   ## Whose store
 
@@ -61,7 +63,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
   alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerce.Limits
   alias MishkaCommerceWeb.{Components, UIAdapter}
-  alias MishkaCommerceWeb.Parts.Catalogue.Editor.{Cards, Draft, Held}
+  alias MishkaCommerceWeb.Parts.Catalogue.Editor.{Cards, Draft, Held, TakeBack}
   alias MishkaCommerceWeb.Parts.Catalogue.ProductRow
   alias MishkaCommerceWeb.Shared.{LiveSwitch, Refusal, StoreName, StorePick}
   alias MishkaGervaz.Form.Web.Live, as: Form
@@ -221,7 +223,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
   end
 
   def handle_event("kept_away", _params, socket) do
-    new_socket = socket |> throw_away() |> about(%{kept: nil})
+    {below, version} = Held.older(socket.assigns.about.kept)
+    new_socket = socket |> about(%{kept: below, kept_version: version}) |> keep()
     {:noreply, new_socket}
   end
 
@@ -336,8 +339,18 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
     {:noreply, new_socket}
   end
 
-  def handle_info(:editor_brought_back, %{assigns: %{about: %{kept: kept}}} = socket),
-    do: {:noreply, about(socket, %{kept: nil, retype?: Held.retype?(kept)})}
+  def handle_info(:editor_brought_back, socket) do
+    %{about: %{kept: kept}, typed: typed, product: product} = socket.assigns
+    {below, version} = Held.older(kept)
+
+    {offer, version} =
+      if typed,
+        do: {Held.over(typed, below, version), product && product.version},
+        else: {below, version}
+
+    changes = %{kept: offer, kept_version: version, retype?: Held.retype?(kept)}
+    {:noreply, about(socket, changes)}
+  end
 
   def handle_info({:editor_look, to}, socket), do: {:noreply, look(socket, to)}
 
@@ -346,6 +359,22 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
 
   def handle_info({:editor_finished, outcome}, socket),
     do: {:noreply, assign(socket, :saved, outcome)}
+
+  def handle_info({:toast_undo, {:product_save, _before, _version} = undo}, socket) do
+    new_socket =
+      case TakeBack.run(undo, socket.assigns.current_user) do
+        {:ok, _as_it_was} ->
+          socket |> heard() |> Toast.push(:info, gettext("The save is taken back."))
+
+        {:error, sentence} when is_binary(sentence) ->
+          Toast.push(socket, :error, sentence)
+
+        {:error, error} ->
+          Toast.push(socket, :error, Refusal.sentence(error))
+      end
+
+    {:noreply, new_socket}
+  end
 
   def handle_info({:form_saved, mode, %Product{} = product}, socket),
     do: {:noreply, saved(socket, mode, product)}
@@ -374,11 +403,16 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
     end
   end
 
-  defp say(%{assigns: %{saved: outcome}} = socket, mode, product) do
+  defp say(%{assigns: %{saved: outcome, product: before}} = socket, mode, product) do
     outcome = outcome || %{stock: :not_asked, live: :not_asked}
 
+    undo = TakeBack.offer(before, product)
+    page = path(socket, "#{@products}/#{product.id}")
+    link = [navigate: page, link_label: gettext("Open the product")]
+    ways = if undo, do: [undo: undo] ++ link, else: link
+
     socket
-    |> Toast.push(:ok, done(mode, product.status, ProductRow.name(product)))
+    |> Toast.push(:ok, done(mode, product.status, ProductRow.name(product)), ways)
     |> refused(outcome.stock, &gettext("Its stock is not counted yet: {$why}", why: &1))
     |> refused(outcome.live, &gettext("It is not live yet: {$why}", why: &1))
   end
@@ -411,8 +445,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
 
   ## What is kept
 
-  defp keep_soon(%{assigns: %{about: %{kept: %{}}}} = socket), do: socket
-
   defp keep_soon(%{assigns: %{timer: nil}} = socket),
     do: assign(socket, :timer, Process.send_after(self(), :editor_keep, @keep_after))
 
@@ -425,7 +457,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
       MishkaCommerce.keep_edit(
         %{
           product_id: product && product.id,
-          params: if(about.retype?, do: Held.retype(fields), else: fields),
+          params: params(fields, about),
           version: product && product.version
         },
         tenant: about.site_id,
@@ -433,6 +465,26 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
       )
 
     socket
+  end
+
+  defp params(fields, %{retype?: retype?, kept: kept, kept_version: version}) do
+    fields = if retype?, do: Held.retype(fields), else: fields
+    Held.over(fields, kept, version)
+  end
+
+  defp throw_away(%{assigns: %{about: %{kept: %{} = offer} = about} = assigns} = socket) do
+    {:ok, _kept} =
+      MishkaCommerce.keep_edit(
+        %{
+          product_id: assigns.product && assigns.product.id,
+          params: offer,
+          version: about.kept_version
+        },
+        tenant: about.site_id,
+        actor: assigns.editor
+      )
+
+    assign(socket, :typed, nil)
   end
 
   defp throw_away(

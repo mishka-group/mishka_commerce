@@ -92,6 +92,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Cards do
             <:tools>
               <Components.action_button
                 :if={@ready? and Grid.room?(@state)}
+                id="commerce-editor-option-add"
                 variant={:small}
                 icon="plus"
                 phx-click="editor"
@@ -382,7 +383,8 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Cards do
     <div
       id="commerce-editor-problems"
       role="alert"
-      class="rounded-[14px] border border-[#f0d5dc] bg-[#fbeef1] px-4 py-3"
+      tabindex="-1"
+      class="scroll-mt-24 outline-none rounded-[14px] border border-[#f0d5dc] bg-[#fbeef1] px-4 py-3"
       data-testid="commerce-editor-problems"
     >
       <div class="flex items-center gap-2 text-[13px] font-bold text-[#a23a52]">
