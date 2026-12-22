@@ -9,6 +9,7 @@ One-time per clone: `git config core.hooksPath .githooks`.
 | Step | Tool | Catches |
 |---|---|---|
 | Dangerous git | `.claude/hooks/block-dangerous-git.sh` | push, hard reset, clean, forced branch delete by an agent. It matches text, so another spelling or a script gets past it: the rule is what holds. `agent_files_test.exs` runs it |
+| Not to be undone | `permissions` in `.claude/settings.json` | a forced push, a lost stash, a Hex release, and an edit of a generated migration or snapshot are refused; a merge of a PR asks. It matches the text of a command, so it is a net and not a wall |
 | Commit hook | `.githooks/pre-commit`: `mix format --check-formatted` and `mix credo --strict` on staged files | style and smells before they are committed |
 | Design | `node test.mjs smoke` in `develop/mishka_commerce_design/kit2` | a design control that does nothing or throws |
 | Design rules | `node test.mjs static` there, after `python3 build.py` | the canvas template rules |

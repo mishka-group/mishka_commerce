@@ -70,12 +70,9 @@ about the code, no new gap of a page.
 
 ## Left for the owner
 
-Three points of the approved list change what an agent is allowed to do or is told at its start. An agent does not change
-its own limits, so they wait for the owner's hand:
+`CLAUDE.md` loads `AGENTS.md`, and `.claude/settings.json` has the `deny` and `ask` rules of the approved list. One point is
+left for the owner's hand, because an agent does not loosen its own guard:
 
-- **`CLAUDE.md`**: the one line `@AGENTS.md`, so the rules are loaded in every session and not only when one opens the file.
-- **`.claude/settings.json`**, `permissions`: `deny` for a forced push, a hard reset, `git clean`, dropping a stash,
-  `mix hex.publish`, and an edit in `priv/repo/migrations/` or `priv/resource_snapshots/`; `ask` for `gh pr merge`.
 - **`.claude/hooks/block-dangerous-git.sh`** refuses every `git push`, though work here goes to `master`. To let a plain one
   through, the pattern `git push` gives way to the forced spellings: `--force`, `-f`, `--force-with-lease` and `+<branch>`. The
   test in `agent_files_test.exs` holds those refused before and after.
