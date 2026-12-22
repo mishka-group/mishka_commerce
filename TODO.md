@@ -62,8 +62,6 @@ grep -rn "# TODO" lib
 - With the product editor (lane 3.2): "Add product", "Edit" and "Translate" draw once its routes are there
   (`MishkaCommerceWeb.Shared.Pages`).
 - With the storefront: "View on the site" and the whole address. Now the card shows the last part of it.
-- The queue `mishka_pay_inbox` of mishka_pay's own retry job has to be named in the host's Oban config, beside
-  `commerce_pay`. Without it a message that failed once is not tried again by mishka_pay; our own jobs still find the money.
 - With the storefront: "View on the site" and the whole address. Now the card shows, and copies, the last part of it.
 - The colour of an option value, so a card, a variant and the editor show their swatches (#29, #30, #31). The editor shows a
   variant's photo until then.
@@ -77,8 +75,6 @@ grep -rn "# TODO" lib
 
 ## Payments, One provider and Tax
 
-- The queue `mishka_pay_inbox` of mishka_pay's own retry job has to be named in the host's Oban config, beside
-  `commerce_pay`. Without it a message that failed once is not tried again by mishka_pay; our own jobs still find the money.
 - With mishka_pay 0.0.4 of Hex there is no way to pay by hand, and a live key pasted among the test keys is not refused:
   that release cannot say which set a key is of. Raise the requirement in `mix.exs` with mishka_pay's next release.
 - Drawn when their lane lands, and by nothing until then. Payouts (7.1): "Ready for the bank", "To the bank". Orders (4.4):
