@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-defmodule MishkaCommerceWeb.Test.Gated do
+defmodule MishkaCommerce.Test.Gated do
   @moduledoc """
   A table with one of each gate, for the test that holds every Commerce template against gervaz's stock
   one: a column, a filter, a filter group, a row action, a bulk action and a field that is open to
@@ -10,7 +10,7 @@ defmodule MishkaCommerceWeb.Test.Gated do
   """
 
   use Ash.Resource,
-    domain: MishkaCommerceWeb.Test.GatedDomain,
+    domain: MishkaCommerce.Test.GatedDomain,
     data_layer: Ash.DataLayer.Ets,
     authorizers: [Ash.Policy.Authorizer],
     extensions: [MishkaGervaz.Resource]
@@ -305,17 +305,17 @@ defmodule MishkaCommerceWeb.Test.Gated do
   end
 end
 
-defmodule MishkaCommerceWeb.Test.GatedDomain do
+defmodule MishkaCommerce.Test.GatedDomain do
   @moduledoc false
 
   use Ash.Domain, validate_config_inclusion?: false
 
   resources do
-    resource MishkaCommerceWeb.Test.Gated
+    resource MishkaCommerce.Test.Gated
   end
 end
 
-defmodule MishkaCommerceWeb.Test.GatedLive do
+defmodule MishkaCommerce.Test.GatedLive do
   @moduledoc "The gated table in the template of the session; what the table tells its page is sent to `test`."
 
   use Phoenix.LiveView
@@ -336,7 +336,7 @@ defmodule MishkaCommerceWeb.Test.GatedLive do
     <.live_component
       module={MishkaGervaz.Table.Web.Live}
       id="gated"
-      resource={MishkaCommerceWeb.Test.Gated}
+      resource={MishkaCommerce.Test.Gated}
       current_user={@user}
       template={@template}
     />

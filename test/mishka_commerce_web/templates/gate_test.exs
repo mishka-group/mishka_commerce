@@ -7,9 +7,9 @@ defmodule MishkaCommerceWeb.Templates.GateTest do
   use MishkaCommerce.ConnCase, async: false
 
   alias MishkaCommerce.Test
+  alias MishkaCommerce.Test.{Gated, GatedLive}
   alias MishkaCommerceWeb.Templates
   alias MishkaCommerceWeb.Templates.Gate
-  alias MishkaCommerceWeb.Test.{Gated, GatedLive}
   alias MishkaGervaz.Resource.Info.Table
   alias MishkaGervaz.Table.Templates.Table, as: Stock
 

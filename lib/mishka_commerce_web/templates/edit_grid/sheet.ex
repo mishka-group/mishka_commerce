@@ -148,7 +148,7 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
   def render(assigns) do
     assigns =
       assign(assigns,
-        count: assigns.drafts |> Enum.map(fn {_id, fields} -> map_size(fields) end) |> Enum.sum(),
+        count: Enum.sum_by(assigns.drafts, fn {_id, fields} -> map_size(fields) end),
         back: back(assigns.table),
         open?: Gate.opens?(assigns.table.static, assigns.table.state, :edit_cells)
       )
