@@ -477,7 +477,7 @@ defmodule MishkaCommerceWeb.UIAdapter do
 
   @doc "A `:neutral` notice is the design's grey line of help. Other notices are the stock ones."
   def alert(%{type: :neutral} = assigns),
-    do: assigns |> assign(:class, "not-first:mt-3.5") |> Pieces.info()
+    do: assigns |> assign(:class, assigns[:class] || "not-first:mt-3.5") |> Pieces.info()
 
   def alert(assigns), do: super(assigns)
 
