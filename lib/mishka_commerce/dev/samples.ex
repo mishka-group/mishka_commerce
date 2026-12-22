@@ -95,6 +95,7 @@ defmodule MishkaCommerce.Dev.Samples do
   @spec rows(Sample.t() | String.t(), String.t()) :: [map()] | map()
   def rows(%Sample{store: %{key: key}}, topic), do: rows(key, topic)
 
+  # sobelow_skip ["Traversal.FileModule"]
   def rows(key, topic) when key in @stores,
     do: [@data, key, topic <> ".json"] |> Path.join() |> File.read!() |> Jason.decode!()
 

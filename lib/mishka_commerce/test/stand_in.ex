@@ -11,10 +11,15 @@ defmodule MishkaCommerce.Test.StandIn do
   nothing for a store with no function of its own. So the tests that use it run side by side.
   """
 
+  alias MishkaCommerce.Events
   alias MishkaCommerce.Plugin.Question
   alias MishkaCommerce.Test.Desk
 
   @last 100
+  @modules Map.new(Events.questions() ++ Events.notices(), fn "commerce:" <> name = event ->
+             {event,
+              Module.concat(__MODULE__, name |> String.replace(":", "_") |> Macro.camelize())}
+           end)
 
   @doc "Stands in on `event` for the store with `fun`, from now on."
   @spec put(String.t(), String.t(), (map() -> term())) :: :ok
@@ -23,8 +28,8 @@ defmodule MishkaCommerce.Test.StandIn do
     Desk.keep(site_id, event, fun)
   end
 
-  defp module("commerce:" <> name = event) do
-    module = Module.concat(__MODULE__, name |> String.replace(":", "_") |> Macro.camelize())
+  defp module(event) do
+    module = Map.fetch!(@modules, event)
     :global.trans({module, self()}, fn -> defined(module, event) end)
   end
 

@@ -132,6 +132,7 @@ defmodule MishkaCommerce.Test do
   see `plug_in/1`.
   """
   @spec plug_in(store(), module()) :: :ok
+  @spec plug_in(module(), map()) :: :ok
   def plug_in(%{site: _site} = store, plugin) when is_atom(plugin) do
     case Plugins.contract?(plugin) do
       true ->

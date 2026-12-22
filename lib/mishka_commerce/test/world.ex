@@ -315,7 +315,7 @@ defmodule MishkaCommerce.Test.World do
   def story(%__MODULE__{steps: []}), do: "Nothing has been done yet."
 
   def story(%__MODULE__{steps: steps, news: news}),
-    do: Enum.map_join(Enum.reverse(steps) ++ Enum.map(news, &line/1), "\n", & &1)
+    do: steps |> Enum.reverse(Enum.map(news, &line/1)) |> Enum.join("\n")
 
   defp line(%{kind: :announced, area: area, moment: moment}), do: "  announced #{area} #{moment}"
   defp line(%{kind: kind, event: event}), do: "  #{kind} #{event}"
