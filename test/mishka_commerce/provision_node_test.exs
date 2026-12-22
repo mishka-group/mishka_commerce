@@ -7,6 +7,10 @@ defmodule MishkaCommerce.ProvisionNodeTest do
   # back.
   use MishkaCommerce.DataCase, async: false
 
+  import MishkaCommerce.Test.Catalogue
+  import MishkaCommerce.Test.Stock
+  import MishkaCommerce.Test.World, except: [store: 2]
+
   alias MishkaCmsCore.Install.{DoctorChecks, Extensions}
   alias MishkaCmsCore.Runtime.States.SettingsState
   alias MishkaCommerce.{Provision, Test}
@@ -42,11 +46,32 @@ defmodule MishkaCommerce.ProvisionNodeTest do
     site: site,
     master: master
   } do
-    [check] = checks(site, master)
+    [check, _stock] = checks(site, master)
 
     assert {:problems, [%{id: "missing"}]} = check.run.(site.id, master)
     assert {:ok, _sentence} = check.repair.run.(site.id, master, nil)
     assert check.run.(site.id, master) == :ok
+  end
+
+  test "the doctor finds a number of the stock that its log does not come to, and sets it right",
+       %{
+         site: site,
+         master: master
+       } do
+    world = world() |> MishkaCommerce.Test.World.store(:tea) |> live(:tea) |> stocked(:tea, 4)
+    [_profile, check] = checks(%{site | id: site_id(world)}, master)
+    assert check.run.(site_id(world), master) == :ok
+
+    [level] =
+      Ash.read!(MishkaCommerce.Stock.StockLevel, tenant: site_id(world), authorize?: false)
+
+    Ash.Seed.update!(level, %{on_shelf: 6, held: 1})
+
+    assert {:problems, [%{id: id, text: text}]} = check.run.(site_id(world), master)
+    assert id == level.id and text =~ variant(world, :tea).sku
+    assert {:ok, _sentence} = check.repair.run.(site_id(world), master, id)
+    assert check.run.(site_id(world), master) == :ok
+    assert_stock(world, :tea, on_shelf: 6, held: 0)
   end
 
   defp checks(site, actor) do

@@ -16,7 +16,8 @@ defmodule Mix.Tasks.MishkaCommerce.Authorizers do
       or its name says it is somebody else's (`MishkaCommerce.Resources.Checks.AdminAction`);
     * an admin's action without the store's fence, the rule on `site_id` a fragment of
       `MishkaCommerce.Resources.Fragments` brings;
-    * a bypass for anything but AshOban's jobs.
+    * a bypass for anything but AshOban's jobs, and the reads another area's permission opens with the
+      store's fence on them, as the stock's are to who keeps the products.
 
   A form-only resource, which keeps nothing, is left out. `mix ci` runs it. It writes no file, so it is
   a plain task and no Igniter one, and it lives in `test/support` with the rest of what only checks this
@@ -27,6 +28,7 @@ defmodule Mix.Tasks.MishkaCommerce.Authorizers do
 
   alias Ash.Policy.Check
   alias Ash.Resource.Info
+  alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCommerce.Resources.Checks.AdminAction
 
   @impl Mix.Task
@@ -70,8 +72,26 @@ defmodule Mix.Tasks.MishkaCommerce.Authorizers do
   end
 
   defp opened(resource, bypasses) do
-    for bypass <- bypasses, not job?(bypass), do: "#{inspect(resource)} has a bypass for people"
+    for bypass <- bypasses,
+        not job?(bypass),
+        not looked_at?(bypass, resource),
+        do: "#{inspect(resource)} has a bypass for people"
   end
+
+  # Named reads, for the holder of a permission, of their own store.
+  defp looked_at?(%{condition: [{Check.Action, opts}], policies: checks} = bypass, resource) do
+    reads? = opts[:action] |> List.wrap() |> Enum.all?(&read?(Info.action(resource, &1)))
+
+    permitted? =
+      Enum.any?(checks, &match?(%{type: :forbid_unless, check_module: AccessPermissions}, &1))
+
+    reads? and permitted? and fence?(bypass)
+  end
+
+  defp looked_at?(_bypass, _resource), do: false
+
+  defp read?(nil), do: true
+  defp read?(%{type: type}), do: type == :read
 
   defp job?(%{condition: condition}),
     do: Enum.any?(condition, &match?({AshOban.Checks.AshObanInteraction, _opts}, &1))
