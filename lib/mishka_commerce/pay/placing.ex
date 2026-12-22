@@ -20,7 +20,8 @@ defmodule MishkaCommerce.Pay.Placing do
 
     * In one transaction: write the order of `checkout.snapshot`, unless the cart or `checkout.order_id` has one
       already, and call `MishkaCommerce.Pay.settle/3` with it. On `{:error, _}` nothing of the order may stay, and
-      the answer is what `settle/3` said: `all_or_nothing/2` does both. For an attempt with `for_order_id` the order is that one.
+      the answer is what `settle/3` said: `all_or_nothing/2` does both. For an attempt with
+      `for_order_id` the order is that one.
     * **It is called again and again**, by a job, until the money has its order: after a crash, twice at once, after
       it is done. `settle/3` says `:ok` or `:part` once and `:already` after that, and only the first is a reason to
       ship, to count or to write to the buyer.

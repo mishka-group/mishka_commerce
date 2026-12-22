@@ -341,6 +341,9 @@ _Avoid_: slot (a slot is a place on a page), environment
 One try of a buyer to pay a cart as it was, a row of `Pay.Checkout`. A changed cart or a newer attempt replaces it.
 _Avoid_: session, payment intent.
 
+**What was paid for**:
+The frozen copy of a cart on its attempt (`snapshot`). The order is written from it, never from the cart as it is later.
+
 **To settle**:
 To decide that a payment is the money of an order (`Pay.settle/3`). Only a stored attempt can say so.
 

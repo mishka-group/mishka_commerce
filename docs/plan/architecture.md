@@ -223,6 +223,7 @@ needs them; add one only with that read.
 | `InboxEvent` | as `MishkaPay.Ash.Resource` `kind :inbox` gives | global. Identity `[:provider, :event_id]` today; the pay lane adds the tenant (build order) |
 | `WebhookRejection` | `kind :webhook_rejection` | global; listed on One provider (#36) |
 | `Payment` | `kind :payment` plus `order_id`, `cart_id`, `key_set` (`test`, `live`), `way` (the provider method), `fee_minor`, `risk_level` | tenant by `site_id`; unique `[:provider, :provider_id]`. Written only by its sync actions |
+| `Checkout` | one attempt to pay: `cart_id`, `cart_version`, `attempt`, `snapshot` (frozen, sensitive), `total_minor`, `currency`, `provider`, `method`, `key_set`, `state` (ADR 0020), `payment_id`, `order_id`, `for_order_id` (it pays an order that is there) | unique: one payable attempt of a cart, one order of a cart, one cart of an order | written before the provider is asked; its id is the `reference` |
 | `Dispute` | `kind :dispute` plus `order_id` | Stripe only today |
 | `Refund` | `amount_minor`, `currency`, `reason`, `way` (`provider`, `by_hand`, `store_credit`), `state` SM (`pending`, `sent`, `failed`), `provider_ref`, `restock`, `email_buyer`, `actor_id`, `failure` | belongs_to order, payment, return (optional). The row is made first, and its id is the `reference` of `MishkaPay.refund/1` (section 6) |
 | `TaxRegistration` | `country`, `region`, `tax_number`, `state`, `provider_ref` | mirrors the provider's registration |
@@ -231,7 +232,7 @@ needs them; add one only with that read.
 
 | Resource | Attributes | Identities and indexes | Notes |
 |---|---|---|---|
-| `Cart` | `state` SM (`open`, `checking_out`, `ordered`, `left`, `won_back`, `deleted`), `stage` (`cart`, `address`, `delivery`, `payment`), `visitor_key_hash`, `customer_id`, `email` (sensitive), `language`, `currency`, `device`, `came_from`, `ship_to` (guarded sub_field), `delivery_choice` (guarded), `discount_code`, `credit_minor`, `snapshot` (guarded, section 5), `checkout_ref`, `checkout_attempt`, `left_at`, `reminded_count`, `offer_code`, `key_set` | partial unique `[:site_id, :visitor_key_hash] where state in [:open, :checking_out]`; same for `customer_id`; index `[:site_id, :state, :updated_at]` | not in the log (personal data, short life) |
+| `Cart` | `state` SM (`open`, `checking_out`, `ordered`, `left`, `won_back`, `deleted`), `stage` (`cart`, `address`, `delivery`, `payment`), `visitor_key_hash`, `customer_id`, `email` (sensitive), `language`, `currency`, `device`, `came_from`, `ship_to` (guarded sub_field), `delivery_choice` (guarded), `discount_code`, `credit_minor`, `snapshot` (guarded, section 5; the working one: each `Pay.Checkout` keeps its own frozen copy, and the order is written from that), `checkout_ref`, `checkout_attempt`, `left_at`, `reminded_count`, `offer_code`, `key_set` | partial unique `[:site_id, :visitor_key_hash] where state in [:open, :checking_out]`; same for `customer_id`; index `[:site_id, :state, :updated_at]` | not in the log (personal data, short life) |
 | `CartLine` | `quantity`, `unit_price_minor`, `price_source` (`catalogue` or the plugin key that changed it), `custom` | unique `[:cart_id, :variant_id]` | `commerce:cart:before_add` may change the price or refuse |
 | `CartReminder` | `step` (1, 2), `sent_at`, `by` (`rule`, user id), `opened_at`, `code`, `mail_delivery_id` | unique `[:cart_id, :step]` | the identity is why a reminder is sent once |
 
@@ -361,9 +362,10 @@ points at a `FlowStep` row, and `:move_step` checks the move against the store's
 - The provider's session carries `reference = Pay.Checkout.id`, the row of the attempt written before the
   provider is asked, and metadata `cart_id`, `site_id`, `key_set`. The order is settled in the same transaction by
   `Pay.settle/3` alone (ADR 0020).
-- Two things can say "paid": the listener on `mishka_pay:payment:changed` and the buyer's return
-  (`/commerce/checkout/return`, which reads `MishkaPay.fetch_checkout/3`). Both call the one action
-  `Orders.Order.:place_from_cart` with the cart id.
+- The job of `Pay.Payment` brings money to its order, tried until it is done (`Pay.Driving`). The listener on
+  `mishka_pay:payment:changed` only starts it, and the buyer's return (`/commerce/checkout/return`, by `Pay.refresh/1`
+  and `Pay.place_order/1`) does the same at once. All call the one module that writes orders (`Pay.Placing`), which
+  runs `Orders.Order.:place_from_cart` with the attempt, whose snapshot is what was bought.
 - That action is an upsert on the identity `[:site_id, :cart_id]`. Inside one transaction it locks
   the cart row, and if the cart is already `ordered` it returns the order that exists. Otherwise it
   writes the order, lines, the `DiscountUse` rows, the store credit spend, turns the holds into
@@ -380,8 +382,8 @@ points at a `FlowStep` row, and `:move_step` checks the move against the store's
   order, one stock change, one email, one day-total move.
 
 **Money out.** A refund never runs inside a database transaction with the provider call.
-1. `Pay.Refund` is created `pending` in a transaction that also checks the amount against
-   `total - refunded` under a lock on the order, and asks `commerce:refund:before_send`.
+1. `Pay.Refund` is created `pending` in a transaction that also checks the amount against `Pay.figures/3` under a lock
+   on the order (`Pay.refund/3` counts again under the payment's lock and refuses more than is left), and asks `commerce:refund:before_send`.
 2. An AshOban trigger calls `MishkaPay.refund/1` with `reference: refund.id` (the keys answer
    `refunds: :many`). The same job retried sends the same reference, so the provider refunds once.
 3. On the answer the refund becomes `sent`, the order's `refunded_minor` and `payment_state` move,
@@ -396,7 +398,8 @@ points at a `FlowStep` row, and `:move_step` checks the move against the store's
 - An email of an order is sent through `MishkaCmsCore.Mail.deliver/2` with
   `idempotency_key: "<email key>:<record id>:<moment>"`, so a retried job mails once.
 - Lock order, for every action that locks more than one row: cart, then order, then customer, then
-  stock levels by `variant_id` then `location_id`. A listener that would lock the other way is
+  stock levels by `variant_id` then `location_id`, then what `Pay.settle/3` takes: the attempts of the cart by id, then the
+  payments by id. So `settle/3` comes last in the transaction. A listener that would lock the other way is
   delivered after commit (`AshOban.Signals`).
 
 ## 7. Events and plugins
