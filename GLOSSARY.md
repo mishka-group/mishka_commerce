@@ -393,7 +393,8 @@ What a test goes through as one pipe: its stores, the people in them and the thi
 (`MishkaCommerce.Test.World`).
 
 **Price grid**:
-The variants as a sheet to type prices, the shelf and the status in, saved together.
+The variants as a sheet to type prices, the shelf and the status in, saved together or not at all when a cell is wrong or
+was changed by somebody else meanwhile.
 _Avoid_: bulk editor, spreadsheet
 
 **Move** (of a product):

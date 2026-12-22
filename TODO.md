@@ -43,7 +43,8 @@ grep -rn "# TODO" lib
 - With the Io lane (8.1): Import, and an export as Excel or JSON that runs in the background.
 - With the product editor (lane 3.2): "Add product", "Edit" and "Translate" draw once its routes are there
   (`MishkaCommerceWeb.Shared.Pages`).
-- With the storefront: "View on the site" and the whole address. Now the card shows the last part of it.
+- With the storefront: "View on the site" and the whole address. Now the card shows, and copies, the last part of it.
+- With the product editor (lane 3.2): the colour of an option value, so a card and a variant show their swatches (#29, #30).
 - With their lanes: the custom fields' card, the payment fee of "Money on one unit", "Ask Automation".
 - The phone board (#64) has a live switch and one sheet for price and stock. Here the phone has the page in one column.
 
@@ -84,7 +85,6 @@ grep -rn "# TODO" lib
 ## Stock
 
 - The Stock page has no Import and Export, no "Ask Automation" and no order number in its log until those lanes land.
-- A batch takes one variant in the form; the action takes many. A form of several rows waits for one that needs it.
 - The two emails of a back in stock request are notices nobody listens to until lane 5.3, and the pages of their links
   (`/commerce/back-in-stock/confirm/:key`, `/commerce/emails/stop/:key`) come with the block of the shop (lane 4.2).
   Until then an asked address waits for nothing and is deleted after 7 days.
