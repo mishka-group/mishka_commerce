@@ -76,6 +76,8 @@ defmodule MishkaCommerce.Stock.Check do
     |> Ash.update!()
 
     if shelf != drift.moved do
+      group_id = Ash.UUIDv7.generate()
+
       StockMove
       |> Ash.Changeset.for_create(
         :system_write,
@@ -88,7 +90,9 @@ defmodule MishkaCommerce.Stock.Check do
           after: shelf,
           note: gettext("Check and repair"),
           actor_id: actor && actor.id,
-          group_id: Ash.UUIDv7.generate()
+          source_type: "check",
+          source_id: group_id,
+          group_id: group_id
         },
         tenant: site_id,
         authorize?: false

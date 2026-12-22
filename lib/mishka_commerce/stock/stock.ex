@@ -544,11 +544,13 @@ defmodule MishkaCommerce.Stock do
     {note, opts} = Keyword.pop_lazy(opts, :note, &count_note/0)
     asked = %{kind: :counted, way: :set, variant_ids: ids, note: note}
 
+    group_id = Ash.UUIDv7.generate()
+    given = %{way: :set, kind: :counted, note: note}
+
     with {:ok, context} <- AskMove.asked(asked, opts),
-         opts = Keyword.put(opts, :context, context),
-         given = %{way: :set, kind: :counted, note: note, group_id: Ash.UUIDv7.generate()},
+         opts = Keyword.put(opts, :context, Map.put(context, :stock_group_id, group_id)),
          {:ok, :ok} <- Ash.transact(@tables, fn -> count_all(rows, ids, given, opts) end) do
-      {:ok, given.group_id}
+      {:ok, group_id}
     else
       {:error, errors} -> {:error, Ash.Error.to_error_class(errors)}
     end

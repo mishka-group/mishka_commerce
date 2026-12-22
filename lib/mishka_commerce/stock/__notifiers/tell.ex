@@ -35,17 +35,21 @@ defmodule MishkaCommerce.Stock.Notifiers.Tell do
 
   def notify(%Notification{
         resource: BackInStockRequest,
-        action: %{name: :system_tell},
+        action: %{name: action},
         data: request
-      }) do
+      })
+      when action in [:system_tell, :system_write_to] do
     PluginRun.tell(
-      Events.stock_back_for_buyer(),
+      to_write(action),
       %{request_id: request.id, variant_id: request.variant_id},
       request.site_id
     )
   end
 
   def notify(_other), do: :ok
+
+  defp to_write(:system_tell), do: Events.stock_back_for_buyer()
+  defp to_write(:system_write_to), do: Events.stock_confirm_buyer()
 
   defp event(:ran_low), do: Events.stock_ran_low()
   defp event(:came_back), do: Events.stock_came_back()

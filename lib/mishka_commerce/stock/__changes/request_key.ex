@@ -2,14 +2,14 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-defmodule MishkaCommerce.Stock.Changes.StopKey do
-  @moduledoc "Gives a request the random key that the link in its email stops it with."
+defmodule MishkaCommerce.Stock.Changes.RequestKey do
+  @moduledoc "Gives a new request the random key that the links of its emails carry."
 
   use Ash.Resource.Change
 
   @impl true
   def change(changeset, _opts, _context) do
     key = 32 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
-    Ash.Changeset.force_change_attribute(changeset, :stop_key, key)
+    Ash.Changeset.force_change_attribute(changeset, :key, key)
   end
 end

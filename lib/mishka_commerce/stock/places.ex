@@ -32,6 +32,16 @@ defmodule MishkaCommerce.Stock.Places do
     end
   end
 
+  @doc "Whether `id` is a place of the store that is in use. With no id it is the Shop."
+  @spec of_store?(String.t() | nil, String.t()) :: boolean()
+  def of_store?(nil, _site_id), do: true
+
+  def of_store?(id, site_id) do
+    Location
+    |> Ash.Query.filter(id == ^id and active)
+    |> Ash.exists?(tenant: site_id, authorize?: false)
+  end
+
   defp make(site_id) do
     Location
     |> Ash.Changeset.for_create(:system_main, %{name: gettext("Shop")},

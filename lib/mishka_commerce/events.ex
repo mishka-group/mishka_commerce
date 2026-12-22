@@ -219,6 +219,7 @@ defmodule MishkaCommerce.Events do
     "commerce:stock:ran_low",
     "commerce:stock:came_back",
     "commerce:stock:back_for_buyer",
+    "commerce:stock:confirm_buyer",
     # Carts and checkout
     "commerce:cart:left",
     "commerce:checkout:paid",

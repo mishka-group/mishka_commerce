@@ -51,6 +51,7 @@ defmodule MishkaCommerce.Stock.Domain do
 
     resource MishkaCommerce.Stock.BackInStockRequest do
       define :tell_me_when_back, action: :public_ask, args: [:variant_id, :email]
+      define :confirm_telling_me, action: :public_confirm, args: [:key]
       define :stop_telling_me, action: :public_stop, args: [:key]
     end
   end

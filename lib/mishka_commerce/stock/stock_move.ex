@@ -195,4 +195,8 @@ defmodule MishkaCommerce.Stock.StockMove do
   @doc "The kinds a person writes."
   @spec by_hand() :: [atom()]
   def by_hand, do: @by_hand
+
+  @doc "The kinds of a change a person makes: those they write, and a move between places."
+  @spec by_a_person() :: [atom()]
+  def by_a_person, do: @by_hand ++ [:moved_out, :moved_in]
 end

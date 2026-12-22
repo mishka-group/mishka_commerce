@@ -7,7 +7,9 @@ defmodule MishkaCommerce.Stock.Manual.ByHand do
   What a person does to the stock of one variant: `does: :change`, `:move` or `:low_from`, on
   `MishkaCommerce.Stock.Shelf`, and `:undo` on a `MishkaCommerce.Stock.StockMove`. The row that is updated is the
   one the policies let the person at; the numbers move through `MishkaCommerce.Stock.Ledger`. The record that
-  comes back has `:group_id` in its metadata, which an undo names.
+  comes back has `:group_id` in its metadata, which an undo names. The group is made here or by a count
+  (`MishkaCommerce.Stock.count/2`), which hands it in the changeset's context: no argument carries it, so
+  nobody puts a change in the group of a sale or a batch.
   """
 
   use Ash.Resource.ManualUpdate
@@ -19,7 +21,7 @@ defmodule MishkaCommerce.Stock.Manual.ByHand do
 
   @impl true
   def update(%{data: record, arguments: arguments} = changeset, opts, %{actor: actor}) do
-    group_id = arguments[:group_id] || Ash.UUIDv7.generate()
+    group_id = changeset.context[:stock_group_id] || Ash.UUIDv7.generate()
     facts = %{actor_id: actor && actor.id, group_id: group_id, note: arguments[:note]}
 
     case run(opts[:does], record, changeset, facts) do
@@ -49,12 +51,8 @@ defmodule MishkaCommerce.Stock.Manual.ByHand do
     end
   end
 
-  defp run(:undo, %{source_type: nil} = move, _changeset, facts) do
-    Ledger.undo(move.group_id, %{facts | note: gettext("Undone")}, move.site_id)
-  end
-
-  defp run(:undo, _of_a_batch_or_an_order, _changeset, _facts),
-    do: {:error, :base, gettext("This is undone where it was made.")}
+  defp run(:undo, move, _changeset, facts),
+    do: Ledger.undo_by_hand(move.group_id, %{facts | note: gettext("Undone")}, move.site_id)
 
   defp fresh(%resource{} = record),
     do: Ash.get!(resource, record.id, tenant: record.site_id, authorize?: false)
