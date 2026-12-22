@@ -1,0 +1,569 @@
+[
+  {
+    "key": "mug",
+    "status": "live",
+    "type": "Drinkware",
+    "customs_code": "6912.00",
+    "sold": 1840,
+    "added_days_ago": 690,
+    "sold_out_way": "stop",
+    "texts": {
+      "en": {
+        "name": "Stoneware mug",
+        "tagline": "Hand thrown, dishwasher safe",
+        "description": "Thrown by hand in Portland from speckled stoneware. The glaze breaks over the rim, so no two are alike. Safe in the dishwasher and the microwave."
+      },
+      "es": {
+        "name": "Taza de gres",
+        "tagline": "Torneada a mano, apta para lavavajillas",
+        "description": "Torneada a mano en Portland con gres moteado. El esmalte se abre en el borde, así que no hay dos iguales. Apta para lavavajillas y microondas."
+      }
+    },
+    "options": [
+      "Glaze",
+      "Size"
+    ],
+    "variants": [
+      {
+        "sku": "KC-MUG-OAT-250",
+        "options": [
+          "Oat",
+          "250 ml"
+        ],
+        "label": "Oat / 250 ml",
+        "price_minor": 2800,
+        "compare_at_minor": null,
+        "cost_minor": 952,
+        "weight_grams": 380,
+        "stock": 34,
+        "tile": "#e6dcc8"
+      },
+      {
+        "sku": "KC-MUG-OAT-350",
+        "options": [
+          "Oat",
+          "350 ml"
+        ],
+        "label": "Oat / 350 ml",
+        "price_minor": 3200,
+        "compare_at_minor": null,
+        "cost_minor": 1088,
+        "weight_grams": 460,
+        "stock": 21,
+        "tile": "#e6dcc8"
+      },
+      {
+        "sku": "KC-MUG-MOS-250",
+        "options": [
+          "Moss",
+          "250 ml"
+        ],
+        "label": "Moss / 250 ml",
+        "price_minor": 2800,
+        "compare_at_minor": null,
+        "cost_minor": 952,
+        "weight_grams": 380,
+        "stock": 12,
+        "tile": "#8f9f7c"
+      },
+      {
+        "sku": "KC-MUG-MOS-350",
+        "options": [
+          "Moss",
+          "350 ml"
+        ],
+        "label": "Moss / 350 ml",
+        "price_minor": 3200,
+        "compare_at_minor": null,
+        "cost_minor": 1088,
+        "weight_grams": 460,
+        "stock": 3,
+        "tile": "#8f9f7c"
+      },
+      {
+        "sku": "KC-MUG-INK-250",
+        "options": [
+          "Ink",
+          "250 ml"
+        ],
+        "label": "Ink / 250 ml",
+        "price_minor": 2800,
+        "compare_at_minor": null,
+        "cost_minor": 952,
+        "weight_grams": 380,
+        "stock": 40,
+        "tile": "#343846"
+      },
+      {
+        "sku": "KC-MUG-INK-350",
+        "options": [
+          "Ink",
+          "350 ml"
+        ],
+        "label": "Ink / 350 ml",
+        "price_minor": 3200,
+        "compare_at_minor": null,
+        "cost_minor": 1088,
+        "weight_grams": 460,
+        "stock": 18,
+        "tile": "#343846"
+      }
+    ]
+  },
+  {
+    "key": "plates",
+    "status": "live",
+    "type": "Tableware",
+    "customs_code": "6912.00",
+    "sold": 412,
+    "added_days_ago": 540,
+    "sold_out_way": "stop",
+    "texts": {
+      "en": {
+        "name": "Dinner plates, set of 4",
+        "tagline": "26 cm, stackable",
+        "description": "Four dinner plates, 26 cm, with a low rim that keeps sauce on the plate. They stack flat and take the dishwasher."
+      },
+      "es": {
+        "name": "Platos llanos, juego de 4",
+        "tagline": "26 cm, apilables",
+        "description": null
+      }
+    },
+    "options": [
+      "Glaze"
+    ],
+    "variants": [
+      {
+        "sku": "KC-PLT-OAT-4",
+        "options": [
+          "Oat"
+        ],
+        "label": "Oat",
+        "price_minor": 9600,
+        "compare_at_minor": null,
+        "cost_minor": 3648,
+        "weight_grams": 3200,
+        "stock": 14,
+        "tile": "#e6dcc8"
+      },
+      {
+        "sku": "KC-PLT-MOS-4",
+        "options": [
+          "Moss"
+        ],
+        "label": "Moss",
+        "price_minor": 9600,
+        "compare_at_minor": null,
+        "cost_minor": 3648,
+        "weight_grams": 3200,
+        "stock": 6,
+        "tile": "#8f9f7c"
+      }
+    ]
+  },
+  {
+    "key": "dripper",
+    "status": "live",
+    "type": "Brewing",
+    "customs_code": "6912.00",
+    "sold": 655,
+    "added_days_ago": 410,
+    "sold_out_way": "tell_me",
+    "texts": {
+      "en": {
+        "name": "Pour-over dripper",
+        "tagline": "Fits size 02 paper filters",
+        "description": "A pour-over dripper with three ribs inside, for a slow, even brew. Fits size 02 paper filters and sits on any mug of this store."
+      },
+      "es": {
+        "name": "Gotero para café",
+        "tagline": "Para filtros de papel del tamaño 02",
+        "description": "Un gotero con tres nervios por dentro, para una extracción lenta y pareja. Encaja en cualquier taza de la tienda."
+      }
+    },
+    "options": [
+      "Glaze"
+    ],
+    "variants": [
+      {
+        "sku": "KC-DRP-OAT",
+        "options": [
+          "Oat"
+        ],
+        "label": "Oat",
+        "price_minor": 4200,
+        "compare_at_minor": null,
+        "cost_minor": 1386,
+        "weight_grams": 520,
+        "stock": 22,
+        "tile": "#e6dcc8"
+      },
+      {
+        "sku": "KC-DRP-MOS",
+        "options": [
+          "Moss"
+        ],
+        "label": "Moss",
+        "price_minor": 4200,
+        "compare_at_minor": null,
+        "cost_minor": 1386,
+        "weight_grams": 520,
+        "stock": 0,
+        "tile": "#8f9f7c"
+      },
+      {
+        "sku": "KC-DRP-INK",
+        "options": [
+          "Ink"
+        ],
+        "label": "Ink",
+        "price_minor": 4200,
+        "compare_at_minor": null,
+        "cost_minor": 1386,
+        "weight_grams": 520,
+        "stock": 9,
+        "tile": "#343846"
+      }
+    ]
+  },
+  {
+    "key": "bowl",
+    "status": "live",
+    "type": "Tableware",
+    "customs_code": "6912.00",
+    "sold": 508,
+    "added_days_ago": 380,
+    "sold_out_way": "stop",
+    "texts": {
+      "en": {
+        "name": "Ramen bowl",
+        "tagline": "1.1 litre, deep",
+        "description": "A deep bowl of 1.1 litre for ramen, pho or a big salad. Heavy enough to stay where you put it."
+      },
+      "es": {
+        "name": "Cuenco para ramen",
+        "tagline": "1,1 litros, hondo",
+        "description": null
+      }
+    },
+    "options": [
+      "Glaze"
+    ],
+    "variants": [
+      {
+        "sku": "KC-BWL-OAT",
+        "options": [
+          "Oat"
+        ],
+        "label": "Oat",
+        "price_minor": 3600,
+        "compare_at_minor": null,
+        "cost_minor": 1296,
+        "weight_grams": 740,
+        "stock": 27,
+        "tile": "#e6dcc8"
+      },
+      {
+        "sku": "KC-BWL-INK",
+        "options": [
+          "Ink"
+        ],
+        "label": "Ink",
+        "price_minor": 3600,
+        "compare_at_minor": null,
+        "cost_minor": 1296,
+        "weight_grams": 740,
+        "stock": 15,
+        "tile": "#343846"
+      }
+    ]
+  },
+  {
+    "key": "vase",
+    "status": "live",
+    "type": "Home",
+    "customs_code": "6913.90",
+    "sold": 377,
+    "added_days_ago": 300,
+    "sold_out_way": "stop",
+    "texts": {
+      "en": {
+        "name": "Bud vase",
+        "tagline": "Unglazed outside, glazed inside",
+        "description": "A bud vase with a raw clay outside and a glazed inside, so it holds water. Three sizes that look good in a row."
+      },
+      "es": {
+        "name": "Florero pequeño",
+        "tagline": "Sin esmalte por fuera, esmaltado por dentro",
+        "description": null
+      }
+    },
+    "options": [
+      "Size"
+    ],
+    "variants": [
+      {
+        "sku": "KC-VAS-S",
+        "options": [
+          "Small"
+        ],
+        "label": "Small",
+        "price_minor": 2400,
+        "compare_at_minor": null,
+        "cost_minor": 720,
+        "weight_grams": 210,
+        "stock": 31,
+        "tile": "#c98a6b"
+      },
+      {
+        "sku": "KC-VAS-M",
+        "options": [
+          "Medium"
+        ],
+        "label": "Medium",
+        "price_minor": 3400,
+        "compare_at_minor": null,
+        "cost_minor": 1020,
+        "weight_grams": 380,
+        "stock": 12,
+        "tile": "#c98a6b"
+      },
+      {
+        "sku": "KC-VAS-L",
+        "options": [
+          "Large"
+        ],
+        "label": "Large",
+        "price_minor": 4800,
+        "compare_at_minor": 5600,
+        "cost_minor": 1440,
+        "weight_grams": 640,
+        "stock": 2,
+        "tile": "#c98a6b"
+      }
+    ]
+  },
+  {
+    "key": "cups",
+    "status": "live",
+    "type": "Drinkware",
+    "customs_code": "6912.00",
+    "sold": 590,
+    "added_days_ago": 260,
+    "sold_out_way": "stop",
+    "texts": {
+      "en": {
+        "name": "Espresso cups, pair",
+        "tagline": "80 ml, no handle",
+        "description": "Two espresso cups of 80 ml with no handle. Thick walls keep the shot warm."
+      },
+      "es": {
+        "name": "Tazas de espresso, par",
+        "tagline": "80 ml, sin asa",
+        "description": null
+      }
+    },
+    "options": [
+      "Glaze"
+    ],
+    "variants": [
+      {
+        "sku": "KC-ESP-OAT-2",
+        "options": [
+          "Oat"
+        ],
+        "label": "Oat",
+        "price_minor": 3000,
+        "compare_at_minor": null,
+        "cost_minor": 1050,
+        "weight_grams": 300,
+        "stock": 19,
+        "tile": "#e6dcc8"
+      },
+      {
+        "sku": "KC-ESP-MOS-2",
+        "options": [
+          "Moss"
+        ],
+        "label": "Moss",
+        "price_minor": 3000,
+        "compare_at_minor": null,
+        "cost_minor": 1050,
+        "weight_grams": 300,
+        "stock": 25,
+        "tile": "#8f9f7c"
+      },
+      {
+        "sku": "KC-ESP-INK-2",
+        "options": [
+          "Ink"
+        ],
+        "label": "Ink",
+        "price_minor": 3000,
+        "compare_at_minor": null,
+        "cost_minor": 1050,
+        "weight_grams": 300,
+        "stock": 8,
+        "tile": "#343846"
+      }
+    ]
+  },
+  {
+    "key": "platter",
+    "status": "live",
+    "type": "Tableware",
+    "customs_code": "6912.00",
+    "sold": 143,
+    "added_days_ago": 200,
+    "sold_out_way": "stop",
+    "texts": {
+      "en": {
+        "name": "Serving platter",
+        "tagline": "38 cm oval",
+        "description": "An oval platter of 38 cm for the middle of the table. Each one takes a full day on the wheel."
+      },
+      "es": {
+        "name": "Fuente para servir",
+        "tagline": "Ovalada, 38 cm",
+        "description": null
+      }
+    },
+    "options": [],
+    "variants": [
+      {
+        "sku": "KC-PLA-OAT",
+        "options": [],
+        "label": "One size",
+        "price_minor": 6800,
+        "compare_at_minor": null,
+        "cost_minor": 2720,
+        "weight_grams": 1900,
+        "stock": 7,
+        "tile": "#e6dcc8"
+      }
+    ]
+  },
+  {
+    "key": "teapot",
+    "status": "live",
+    "type": "Brewing",
+    "customs_code": "6912.00",
+    "sold": 201,
+    "added_days_ago": 150,
+    "sold_out_way": "stop",
+    "texts": {
+      "en": {
+        "name": "Teapot, 800 ml",
+        "tagline": "With a steel strainer",
+        "description": "A teapot of 800 ml with a steel strainer that lifts out. The spout does not drip."
+      },
+      "es": {
+        "name": "Tetera, 800 ml",
+        "tagline": "Con colador de acero",
+        "description": null
+      }
+    },
+    "options": [
+      "Glaze"
+    ],
+    "variants": [
+      {
+        "sku": "KC-TPT-OAT",
+        "options": [
+          "Oat"
+        ],
+        "label": "Oat",
+        "price_minor": 8400,
+        "compare_at_minor": null,
+        "cost_minor": 3528,
+        "weight_grams": 980,
+        "stock": 4,
+        "tile": "#e6dcc8"
+      },
+      {
+        "sku": "KC-TPT-INK",
+        "options": [
+          "Ink"
+        ],
+        "label": "Ink",
+        "price_minor": 8400,
+        "compare_at_minor": null,
+        "cost_minor": 3528,
+        "weight_grams": 980,
+        "stock": 1,
+        "tile": "#343846"
+      }
+    ]
+  },
+  {
+    "key": "seconds",
+    "status": "live",
+    "type": "Home",
+    "customs_code": "6912.00",
+    "sold": 320,
+    "added_days_ago": 90,
+    "sold_out_way": "tell_me",
+    "texts": {
+      "en": {
+        "name": "Seconds box",
+        "tagline": "Three pieces with small flaws",
+        "description": "Three pieces with a small flaw: a pinhole in the glaze, a mark from the kiln shelf. Fine to use, sold at a lower price, no returns."
+      },
+      "es": {
+        "name": null,
+        "tagline": null,
+        "description": null
+      }
+    },
+    "options": [],
+    "variants": [
+      {
+        "sku": "KC-SEC-3",
+        "options": [],
+        "label": "One size",
+        "price_minor": 4000,
+        "compare_at_minor": 6000,
+        "cost_minor": 800,
+        "weight_grams": 1500,
+        "stock": 0,
+        "tile": "#c98a6b"
+      }
+    ]
+  },
+  {
+    "key": "incense",
+    "status": "draft",
+    "type": "Home",
+    "customs_code": "6913.90",
+    "sold": 0,
+    "added_days_ago": 6,
+    "sold_out_way": "stop",
+    "texts": {
+      "en": {
+        "name": "Incense holder",
+        "tagline": "A new piece, not for sale yet",
+        "description": "An incense holder from the new winter batch. Photos and the final price are still to come."
+      },
+      "es": {
+        "name": null,
+        "tagline": null,
+        "description": null
+      }
+    },
+    "options": [],
+    "variants": [
+      {
+        "sku": "KC-INC",
+        "options": [],
+        "label": "One size",
+        "price_minor": 1800,
+        "compare_at_minor": null,
+        "cost_minor": 540,
+        "weight_grams": 120,
+        "stock": 0,
+        "tile": "#c98a6b"
+      }
+    ]
+  }
+]

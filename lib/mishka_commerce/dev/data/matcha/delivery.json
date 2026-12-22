@@ -1,0 +1,69 @@
+{
+  "zones": [
+    {
+      "key": "jp",
+      "name": "Japan",
+      "countries": [
+        "JP"
+      ],
+      "rates": [
+        {
+          "key": "std",
+          "name": "Standard parcel",
+          "price_minor": 600,
+          "free_from_minor": 8000,
+          "takes": "1 to 2 days",
+          "per_extra_kg_minor": 0
+        }
+      ]
+    },
+    {
+      "key": "world",
+      "name": "Rest of the world",
+      "countries": [
+        "US",
+        "FR",
+        "KR",
+        "TW",
+        "GB",
+        "DE",
+        "SG",
+        "AU",
+        "CA"
+      ],
+      "rates": [
+        {
+          "key": "intl",
+          "name": "International, tracked",
+          "price_minor": 2400,
+          "free_from_minor": null,
+          "takes": "5 to 9 days",
+          "per_extra_kg_minor": 0
+        }
+      ]
+    }
+  ],
+  "pickup": [
+    {
+      "key": "p1",
+      "name": "Teramachi shop",
+      "address": "京都市中京区 寺町通 二条下ル",
+      "hours": "Every day, 11:00 to 19:00",
+      "ready_in": "4h"
+    }
+  ],
+  "local": {
+    "on": true,
+    "by": "postcode",
+    "postcodes": [
+      "604-0931",
+      "604-0932",
+      "604-8005",
+      "604-8006"
+    ],
+    "km": 4,
+    "price_minor": 500,
+    "from_minor": 3000,
+    "takes": "same"
+  }
+}

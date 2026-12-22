@@ -1,0 +1,155 @@
+[
+  {
+    "key": "roast",
+    "record": "product",
+    "name": "Roast level",
+    "field": "custom.roast_level",
+    "kind": "choice",
+    "shows": [
+      "editor",
+      "shop",
+      "filter",
+      "api"
+    ],
+    "needs_plugin": null,
+    "translated": true,
+    "choices": [
+      "Light",
+      "Medium",
+      "Dark"
+    ]
+  },
+  {
+    "key": "origin",
+    "record": "product",
+    "name": "Origin",
+    "field": "custom.origin",
+    "kind": "choice",
+    "shows": [
+      "editor",
+      "shop",
+      "filter",
+      "api"
+    ],
+    "needs_plugin": null,
+    "translated": true,
+    "choices": [
+      "Ethiopia",
+      "Yemen",
+      "Colombia",
+      "Blend"
+    ]
+  },
+  {
+    "key": "notes",
+    "record": "product",
+    "name": "Tasting notes",
+    "field": "custom.tasting_notes",
+    "kind": "text",
+    "shows": [
+      "editor",
+      "shop",
+      "mail",
+      "api"
+    ],
+    "needs_plugin": null,
+    "translated": true,
+    "choices": []
+  },
+  {
+    "key": "alt",
+    "record": "product",
+    "name": "Altitude in metres",
+    "field": "custom.altitude_m",
+    "kind": "number",
+    "shows": [
+      "editor",
+      "shop",
+      "api"
+    ],
+    "needs_plugin": null,
+    "translated": false,
+    "choices": []
+  },
+  {
+    "key": "roasted",
+    "record": "variant",
+    "name": "Roast date",
+    "field": "custom.roast_date",
+    "kind": "date",
+    "shows": [
+      "editor",
+      "shop",
+      "mail",
+      "api"
+    ],
+    "needs_plugin": null,
+    "translated": false,
+    "choices": []
+  },
+  {
+    "key": "window",
+    "record": "order",
+    "name": "Delivery window",
+    "field": "custom.delivery_window",
+    "kind": "choice",
+    "shows": [
+      "editor",
+      "shop",
+      "mail",
+      "filter",
+      "api"
+    ],
+    "needs_plugin": null,
+    "translated": true,
+    "choices": [
+      "Morning",
+      "Afternoon",
+      "Evening"
+    ]
+  },
+  {
+    "key": "cafe",
+    "record": "buyer",
+    "name": "Cafe name",
+    "field": "custom.cafe",
+    "kind": "text",
+    "shows": [
+      "editor",
+      "filter",
+      "api"
+    ],
+    "needs_plugin": null,
+    "translated": false,
+    "choices": []
+  },
+  {
+    "key": "licence",
+    "record": "buyer",
+    "name": "Trade licence",
+    "field": "custom.trade_licence",
+    "kind": "file",
+    "shows": [
+      "editor",
+      "api"
+    ],
+    "needs_plugin": null,
+    "translated": false,
+    "choices": []
+  },
+  {
+    "key": "banner",
+    "record": "collection",
+    "name": "Banner line",
+    "field": "custom.banner_line",
+    "kind": "text",
+    "shows": [
+      "editor",
+      "shop",
+      "api"
+    ],
+    "needs_plugin": null,
+    "translated": true,
+    "choices": []
+  }
+]

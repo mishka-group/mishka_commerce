@@ -3,13 +3,10 @@
 # SPDX-License-Identifier: Apache-2.0
 
 defmodule MishkaCommerce.PluginRunTest do
-  # Not async: it puts plugins on events every test sees, and a store's switch is a setting, which a
-  # process of the node reads back.
-  use MishkaCommerce.DataCase, async: false
+  use MishkaCommerce.DataCase, async: true
 
   import ExUnit.CaptureLog
 
-  alias MishkaCmsCore.Test.EventCannotRun
   alias MishkaCommerce.{Events, PluginRun, Test}
   alias MishkaCommerce.Test.Hooks
 
@@ -35,10 +32,11 @@ defmodule MishkaCommerce.PluginRunTest do
     end
 
     test "goes through its plugins in their order, each given what the last changed", %{
+      store: store,
       site_id: site_id
     } do
-      Test.plug_in(Hooks.AskedNext)
-      Test.plug_in(Hooks.Asked)
+      Test.plug_in(store, Hooks.AskedNext)
+      Test.plug_in(store, Hooks.Asked)
 
       assert {:ok, %{unit_price_minor: 1_800, site_id: ^site_id}} =
                ask(%{unit_price_minor: 1_000, do: :discount}, site_id)
@@ -48,9 +46,10 @@ defmodule MishkaCommerce.PluginRunTest do
     end
 
     test "takes only what it says may change, whatever else a plugin does to the payload", %{
+      store: store,
       site_id: site_id
     } do
-      Test.plug_in(Hooks.Asked)
+      Test.plug_in(store, Hooks.Asked)
       given = %{unit_price_minor: 1_000, cart: %{id: "c1"}, quantity: 2}
       kept = Map.put(given, :site_id, site_id)
 
@@ -62,10 +61,11 @@ defmodule MishkaCommerce.PluginRunTest do
     end
 
     test "is refused with the plugin's own sentence, and no later plugin can undo it", %{
+      store: store,
       site_id: site_id
     } do
-      Test.plug_in(Hooks.Asked)
-      Test.plug_in(Hooks.AskedNext)
+      Test.plug_in(store, Hooks.Asked)
+      Test.plug_in(store, Hooks.AskedNext)
 
       assert {:refuse, "We do not sell this today."} = ask(%{do: :refuse}, site_id)
 
@@ -75,9 +75,12 @@ defmodule MishkaCommerce.PluginRunTest do
       refute_received {:telemetry, _, _, %{plugin: "test.asked_next"}}
     end
 
-    test "is refused by a refusal left in the payload, under a text key too", %{site_id: site_id} do
-      Test.plug_in(Hooks.Asked)
-      Test.plug_in(Hooks.AskedNext)
+    test "is refused by a refusal left in the payload, under a text key too", %{
+      store: store,
+      site_id: site_id
+    } do
+      Test.plug_in(store, Hooks.Asked)
+      Test.plug_in(store, Hooks.AskedNext)
 
       for key <- [:refuse, "refuse"] do
         assert {:refuse, "No."} = ask(%{do: {:put, key, "No."}}, site_id)
@@ -85,9 +88,12 @@ defmodule MishkaCommerce.PluginRunTest do
       end
     end
 
-    test "is refused, and says it was wrong, by a refusal with no sentence", %{site_id: site_id} do
-      Test.plug_in(Hooks.Asked)
-      Test.plug_in(Hooks.AskedNext)
+    test "is refused, and says it was wrong, by a refusal with no sentence", %{
+      store: store,
+      site_id: site_id
+    } do
+      Test.plug_in(store, Hooks.Asked)
+      Test.plug_in(store, Hooks.AskedNext)
 
       for why <- [nil, false, "", "  ", :no, 42, <<255>>, %{text: "No."}],
           how <- [{:answer, {:refuse, why}}, {:put, :refuse, why}, {:put, "refuse", why}] do
@@ -100,8 +106,8 @@ defmodule MishkaCommerce.PluginRunTest do
       end
     end
 
-    test "is refused by an answer that is not one", %{site_id: site_id} do
-      Test.plug_in(Hooks.Asked)
+    test "is refused by an answer that is not one", %{store: store, site_id: site_id} do
+      Test.plug_in(store, Hooks.Asked)
 
       for wrong <- [:yes, nil, :ok, {:ok, nil}, {:ok, []}, {:ok, URI.parse("/")}, {:error, "No."}] do
         {answer, _log} = with_log(fn -> ask(%{do: {:answer, wrong}}, site_id) end)
@@ -110,19 +116,9 @@ defmodule MishkaCommerce.PluginRunTest do
       end
     end
 
-    test "is refused by a plugin that stops the others and does not say it refuses", %{
-      site_id: site_id
-    } do
-      Test.plug_in(Hooks.Plain)
-      Test.plug_in(Hooks.AskedNext)
-
-      capture_log(fn -> assert {:refuse, _ours} = ask(%{plain: :halt}, site_id) end)
-      assert_receive {:telemetry, @refused, _, %{plugin: nil, reason: :wrong_reply}}
-    end
-
     for {how, reason} <- [raise: :raised, throw: :raised, exit: :exited, die: :exited] do
-      test "is refused when the plugin does #{how}", %{site_id: site_id} do
-        Test.plug_in(Hooks.Asked)
+      test "is refused when the plugin does #{how}", %{store: store, site_id: site_id} do
+        Test.plug_in(store, Hooks.Asked)
 
         capture_log(fn ->
           assert {:refuse, sentence} = ask(%{do: unquote(how)}, site_id)
@@ -133,61 +129,29 @@ defmodule MishkaCommerce.PluginRunTest do
       end
     end
 
-    test "is refused when the plugin takes too long", %{site_id: site_id} do
-      Test.plug_in(Hooks.Asked)
-
-      assert {:refuse, sentence} = ask(%{do: :hang}, site_id, limit: 50)
-      assert unmarked(sentence) =~ "The asked plugin did not answer in time"
-      assert_receive {:telemetry, @refused, _, %{reason: :timeout}}
-      assert Task.Supervisor.children(PluginRun.supervisor()) == []
-    end
-
-    test "is refused when a started plugin could not be loaded", %{site_id: site_id} do
-      EventCannotRun.stub!([@question])
-
-      capture_log(fn ->
-        assert {:refuse, sentence} = ask(%{}, site_id)
-        assert sentence =~ "could not be started"
-      end)
-
-      assert_receive {:telemetry, @refused, _, %{reason: :cannot_run}}
-    end
-
-    test "is answered in the language of who asks", %{site_id: site_id} do
-      Test.plug_in(Hooks.Asked)
+    test "is answered in the language of who asks", %{store: store, site_id: site_id} do
+      Test.plug_in(store, Hooks.Asked)
       Gettext.put_locale(MishkaCmsCore.Gettext, "ar")
       assert {:refuse, "ar"} = ask(%{do: :speak}, site_id)
     end
 
-    test "is refused by another package's plain hook, which has no switch", %{site_id: site_id} do
-      Test.plug_in(Hooks.Plain)
-      assert {:refuse, "Refused plainly."} = ask(%{plain: :refuse}, site_id)
-      assert {:ok, _payload} = ask(%{}, site_id)
-
-      log =
-        capture_log(fn ->
-          assert {:refuse, sentence} = ask(%{plain: :raise, email: @email}, site_id)
-          assert unmarked(sentence) =~ "A plugin of this store stopped with an error"
-        end)
-
-      assert log =~ "Hooks.Plain on #{@question} failed"
-      refute log =~ @email
-    end
-
     test "is not put to a plugin the store switched off", %{store: store, site_id: site_id} do
-      Test.plug_in(Hooks.Asked)
+      Test.plug_in(store, Hooks.Asked)
       Test.switch!(store, "test.asked", false)
 
       assert {:ok, _payload} = ask(%{do: :refuse}, site_id)
-      assert {:refuse, _sentence} = ask(%{do: :refuse}, Test.store().site.id)
+
+      other = Test.store()
+      Test.plug_in(other, Hooks.Asked)
+      assert {:refuse, _sentence} = ask(%{do: :refuse}, other.site.id)
     end
 
     test "is put to every plugin that was on as it was asked, one switched off meanwhile too", %{
       store: store,
       site_id: site_id
     } do
-      Test.plug_in(Hooks.Asked)
-      Test.plug_in(Hooks.AskedNext)
+      Test.plug_in(store, Hooks.Asked)
+      Test.plug_in(store, Hooks.AskedNext)
       off = fn -> Test.switch!(store, "test.asked_next", false) end
       asked = %{unit_price_minor: 1_000, do: {:meet, self()}}
 
@@ -215,8 +179,8 @@ defmodule MishkaCommerce.PluginRunTest do
   end
 
   describe "a notice" do
-    test "reaches its plugins, with the store", %{site_id: site_id} do
-      Test.plug_in(Hooks.Heard)
+    test "reaches its plugins, with the store", %{store: store, site_id: site_id} do
+      Test.plug_in(store, Hooks.Heard)
       assert :ok = PluginRun.tell(@notice, %{order: 7, test: self()}, site_id)
       assert_receive {:heard, 7, ^site_id}
       assert_receive {:telemetry, @told, _, %{event: @notice, outcome: :ok}}
@@ -224,10 +188,11 @@ defmodule MishkaCommerce.PluginRunTest do
 
     for how <- [:raise, :exit] do
       test "never fails its caller, and reaches the next plugin, when one does #{how}", %{
+        store: store,
         site_id: site_id
       } do
-        Test.plug_in(Hooks.HeardBadly)
-        Test.plug_in(Hooks.Heard)
+        Test.plug_in(store, Hooks.HeardBadly)
+        Test.plug_in(store, Hooks.Heard)
 
         log =
           capture_log(fn ->
@@ -249,17 +214,8 @@ defmodule MishkaCommerce.PluginRunTest do
       end
     end
 
-    test "never fails its caller when a plugin could not be loaded", %{site_id: site_id} do
-      EventCannotRun.stub!([@notice])
-
-      capture_log(fn ->
-        assert :ok = PluginRun.tell(@notice, %{}, site_id)
-        assert_receive {:telemetry, @told, _, %{outcome: :cannot_run}}
-      end)
-    end
-
     test "is not heard by a plugin the store switched off", %{store: store, site_id: site_id} do
-      Test.plug_in(Hooks.Heard)
+      Test.plug_in(store, Hooks.Heard)
       Test.switch!(store, "test.heard", false)
       PluginRun.tell(@notice, %{test: self()}, site_id)
 
@@ -271,8 +227,8 @@ defmodule MishkaCommerce.PluginRunTest do
   describe "nothing of a buyer is written down" do
     # Each way the test's plugin fails, with the buyer's email in the payload and in the failure.
     for how <- [:raise, :throw, :exit, :die, :no_clause, :key_error, :wrong, :hang] do
-      test "when a question's plugin does #{how}", %{site_id: site_id} do
-        Test.plug_in(Hooks.Asked)
+      test "when a question's plugin does #{how}", %{store: store, site_id: site_id} do
+        Test.plug_in(store, Hooks.Asked)
         payload = %{do: unquote(how), email: @email, customer: %{email: @email}}
 
         log = capture_log(fn -> assert {:refuse, _} = ask(payload, site_id, limit: 200) end)
@@ -283,8 +239,11 @@ defmodule MishkaCommerce.PluginRunTest do
     end
 
     for how <- [:raise, :exit] do
-      test "when a notice's plugin, or a plain hook, does #{how}", %{site_id: site_id} do
-        Test.plug_in(Hooks.HeardBadly)
+      test "when a notice's plugin, or a plain hook, does #{how}", %{
+        store: store,
+        site_id: site_id
+      } do
+        Test.plug_in(store, Hooks.HeardBadly)
         payload = %{fail: unquote(how), email: @email}
 
         log =

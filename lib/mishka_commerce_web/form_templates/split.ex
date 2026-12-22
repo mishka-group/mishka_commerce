@@ -5,7 +5,7 @@
 defmodule MishkaCommerceWeb.FormTemplates.Split do
   @moduledoc """
   A form at the start and what it makes beside it: an email and its preview, a discount and what a customer
-  pays, a rate and what a parcel costs. On a phone, or in a narrow window, the preview comes under the form.
+  pays, a rate and what a parcel costs. On a page each group is a card. On a phone, or in a narrow window, the preview comes under the form.
 
       presentation do
         ui_adapter MishkaCommerceWeb.UIAdapter
@@ -26,7 +26,7 @@ defmodule MishkaCommerceWeb.FormTemplates.Split do
   use MishkaGervaz.Form.Behaviours.Template
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  alias MishkaCommerceWeb.FormTemplates.Gates
+  alias MishkaCommerceWeb.FormTemplates.{Cards, Gates}
 
   @impl true
   def name, do: :commerce_split
@@ -54,7 +54,7 @@ defmodule MishkaCommerceWeb.FormTemplates.Split do
         "grid grid-cols-1 items-start gap-5",
         @beside != [] && "@min-[720px]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]"
       ]}>
-        <div class="min-w-0">{Gates.standard(@alone)}</div>
+        <div class={["min-w-0", Cards.chrome()]}>{Gates.standard(@alone)}</div>
         <aside
           :if={@beside != [] and @state.form}
           aria-label={gettext("Preview")}

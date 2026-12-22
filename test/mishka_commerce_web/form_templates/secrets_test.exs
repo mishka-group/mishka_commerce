@@ -12,6 +12,7 @@ defmodule MishkaCommerceWeb.FormTemplates.SecretsTest do
 
   import ExUnit.CaptureLog
 
+  alias MishkaCommerce.Helpers.Secret
   alias MishkaCommerce.Resources.Changes.SealSecrets
   alias MishkaCommerce.Samples.{Connection, Order, Rule}
   alias MishkaCommerceWeb.FieldTypes.StructFields
@@ -84,8 +85,8 @@ defmodule MishkaCommerceWeb.FormTemplates.SecretsTest do
     refute log =~ "hush"
 
     saved = again(row)
-    assert SealSecrets.open(saved.token) == @typed
-    assert SealSecrets.open(saved.settings["api_key"]) == @typed
+    assert Secret.open(saved.token) == {:ok, @typed}
+    assert Secret.open(saved.settings["api_key"]) == {:ok, @typed}
     refute inspect(saved, limit: :infinity) =~ "hush"
     refute saved.settings["api_key"] =~ "hush"
   end
@@ -105,16 +106,16 @@ defmodule MishkaCommerceWeb.FormTemplates.SecretsTest do
     kept = again(row)
 
     assert %{"days" => 9} = kept.settings
-    assert SealSecrets.open(kept.token) == @kept
-    assert SealSecrets.open(kept.settings["api_key"]) == @kept
-    assert SealSecrets.open(kept.settings["signing_secret"]) == @kept
+    assert Secret.open(kept.token) == {:ok, @kept}
+    assert Secret.open(kept.settings["api_key"]) == {:ok, @kept}
+    assert Secret.open(kept.settings["signing_secret"]) == {:ok, @kept}
 
     forgetting = Map.put(settings, "forget", ["signing_secret"])
     view |> form("#sample-connection-form", typed(forgetting, "")) |> render_submit()
     removed = again(row)
 
     refute is_map_key(removed.settings, "signing_secret")
-    assert SealSecrets.open(removed.settings["api_key"]) == @kept
+    assert Secret.open(removed.settings["api_key"]) == {:ok, @kept}
 
     forgotten = removed |> Ash.Changeset.for_update(:forget_token, %{}) |> Ash.update!()
     assert forgotten.token == nil

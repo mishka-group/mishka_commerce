@@ -1,0 +1,91 @@
+[
+  {
+    "key": "beans",
+    "names": {
+      "en": "Beans",
+      "ar": "حبوب البن"
+    },
+    "kind": "hand",
+    "products": [
+      "blend",
+      "guji",
+      "qahwa",
+      "haraz"
+    ],
+    "rules": [],
+    "in_menu": true,
+    "on_home": true,
+    "hidden": false,
+    "note": "Roasted every Thursday.",
+    "needs_plugin": null,
+    "made_days_ago": 690
+  },
+  {
+    "key": "serve",
+    "names": {
+      "en": "Brewing and serving",
+      "ar": "أدوات التقديم"
+    },
+    "kind": "hand",
+    "products": [
+      "dallah",
+      "finjan"
+    ],
+    "rules": [],
+    "in_menu": true,
+    "on_home": false,
+    "hidden": false,
+    "note": "For the table and the majlis.",
+    "needs_plugin": null,
+    "made_days_ago": 270
+  },
+  {
+    "key": "light",
+    "names": {
+      "en": "Light roasts",
+      "ar": "تحميص فاتح"
+    },
+    "kind": "rule",
+    "products": [],
+    "rules": [
+      {
+        "field": "text",
+        "op": "has",
+        "value": "Light roast"
+      }
+    ],
+    "in_menu": false,
+    "on_home": false,
+    "hidden": false,
+    "note": "Bright and floral.",
+    "needs_plugin": null,
+    "made_days_ago": 150
+  },
+  {
+    "key": "under100",
+    "names": {
+      "en": "Under AED 100",
+      "ar": null
+    },
+    "kind": "rule",
+    "products": [],
+    "rules": [
+      {
+        "field": "price",
+        "op": "lt",
+        "value": 10000
+      },
+      {
+        "field": "stock",
+        "op": "gt",
+        "value": 0
+      }
+    ],
+    "in_menu": false,
+    "on_home": false,
+    "hidden": false,
+    "note": "A bag to try.",
+    "needs_plugin": null,
+    "made_days_ago": 40
+  }
+]

@@ -18,6 +18,10 @@ defmodule MishkaCommerce.Store.StoreProfile do
   A profile is only ever made by the install (`:install`), which makes the permissions with it, so there
   is no create form and no create for a master.
 
+  `:system_set_up` gives a store everything at once and opens it, once: a store that is open is refused,
+  since its amounts are already in a currency. No person holds it; the sample world and the test kit
+  call it as the system.
+
   Anybody may read a store's currency, time zone and weights and whether it sells, which the shop's pages
   need (`:public_current`). The rest needs `admin:dashboard:commerce:settings`.
 
@@ -45,6 +49,7 @@ defmodule MishkaCommerce.Store.StoreProfile do
   alias MishkaCommerce.Helpers.TimeZones
 
   @details [:legal_name, :address, :phone, :weight_unit, :time_zone]
+  @facts @details ++ [:currency, :home_country, :order_prefix, :plan, :goal_minor]
   @needed dgettext_noop("errors", "is required")
   @public [:id, :site_id, :currency, :time_zone, :weight_unit, :state]
 
@@ -59,7 +64,7 @@ defmodule MishkaCommerce.Store.StoreProfile do
 
   events do
     event_log MishkaCommerce.EventLog
-    only_actions [:install, :update, :master_update]
+    only_actions [:install, :update, :master_update, :system_set_up]
   end
 
   guardedstruct do
@@ -227,11 +232,24 @@ defmodule MishkaCommerce.Store.StoreProfile do
       validate {TenantContext, require_master: true}
       change TenantFromSite
     end
+
+    update :system_set_up do
+      description "Gives a store that is being set up its details, the currency too, and opens it."
+      require_atomic? false
+      accept @facts
+      validate attribute_equals(:state, :setting_up)
+      validate present([:legal_name, :address])
+      change set_attribute(:state, :open)
+    end
   end
 
   policies do
     policy action(:public_current) do
       authorize_if always()
+    end
+
+    policy action(:system_set_up) do
+      forbid_if always()
     end
   end
 

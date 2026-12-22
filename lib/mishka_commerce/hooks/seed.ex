@@ -8,9 +8,12 @@ defmodule MishkaCommerce.Hooks.Seed do
 
     * `pages`, in development and production: sets each site up as a store, through the installer, so
       the site is recorded as having Commerce;
-    * `samples`, in development only: runs each area's sample rows in the order of
-      `MishkaCommerce.Areas.samples/0`. A production build answers `:dev_in_production` and writes
+    * `samples`, in development only: the store's team and details, then each area's sample rows in
+      the order of `MishkaCommerce.Areas.samples/0`. A production build answers `:dev_in_production` and writes
       nothing.
+
+  The samples are the sample world's (`MishkaCommerce.Dev.Samples`): the part opens the store that
+  belongs on the site, and gives it to each area. A site with none, and a stress run, is skipped.
 
   It appends one report under its own key and hands any other call on untouched.
   """
@@ -32,7 +35,10 @@ defmodule MishkaCommerce.Hooks.Seed do
         %{
           id: "samples",
           label: gettext_noop("Sample shop"),
-          summary: gettext_noop("Sample products, buyers and orders"),
+          summary:
+            gettext_noop(
+              "The people, details, products, buyers and orders of three sample stores"
+            ),
           envs: [:dev],
           default: true
         }
@@ -41,6 +47,7 @@ defmodule MishkaCommerce.Hooks.Seed do
 
   alias MishkaCmsCore.Install.{Extensions, Seeds}
   alias MishkaCommerce.Areas
+  alias MishkaCommerce.Dev.Samples
 
   @key "mishka_commerce"
 
@@ -60,9 +67,18 @@ defmodule MishkaCommerce.Hooks.Seed do
   defp run("samples", payload) do
     case Seeds.production_build?() do
       true -> %{error: :dev_in_production}
-      false -> Map.new(Areas.samples(), &{&1, &1.run(payload)})
+      false -> payload |> opened() |> samples()
     end
   end
 
   defp run(part, _payload), do: %{error: {:unknown_part, part}}
+
+  defp opened(%{size: :stress}), do: :none
+  defp opened(%{site_id: site_id} = payload), do: Samples.open(site_id, payload.progress)
+
+  defp samples(:none), do: %{skipped: :no_sample_store}
+  defp samples({:error, reason}), do: %{error: reason}
+
+  defp samples({:ok, sample}),
+    do: Map.new([{:store, sample.store.key} | Enum.map(Areas.samples(), &{&1, &1.run(sample)})])
 end

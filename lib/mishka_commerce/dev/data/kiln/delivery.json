@@ -1,0 +1,96 @@
+{
+  "zones": [
+    {
+      "key": "us",
+      "name": "United States",
+      "countries": [
+        "US"
+      ],
+      "rates": [
+        {
+          "key": "std",
+          "name": "Standard post",
+          "price_minor": 600,
+          "free_from_minor": 8000,
+          "takes": "3 to 5 days",
+          "per_extra_kg_minor": 0
+        },
+        {
+          "key": "exp",
+          "name": "Express courier",
+          "price_minor": 1800,
+          "free_from_minor": null,
+          "takes": "1 to 2 days",
+          "per_extra_kg_minor": 0
+        }
+      ]
+    },
+    {
+      "key": "ca",
+      "name": "Canada",
+      "countries": [
+        "CA"
+      ],
+      "rates": [
+        {
+          "key": "ca",
+          "name": "Canada, tracked",
+          "price_minor": 1400,
+          "free_from_minor": null,
+          "takes": "6 to 9 days",
+          "per_extra_kg_minor": 0
+        }
+      ]
+    },
+    {
+      "key": "world",
+      "name": "Rest of the world",
+      "countries": [
+        "GB",
+        "DE",
+        "AU",
+        "FR",
+        "NL",
+        "JP",
+        "IE",
+        "SE",
+        "NZ",
+        "SG"
+      ],
+      "rates": [
+        {
+          "key": "intl",
+          "name": "International, by weight",
+          "price_minor": 2400,
+          "free_from_minor": null,
+          "takes": "8 to 14 days",
+          "per_extra_kg_minor": 600
+        }
+      ]
+    }
+  ],
+  "pickup": [
+    {
+      "key": "p1",
+      "name": "The studio",
+      "address": "1420 SE Alder Street, Portland, OR 97214",
+      "hours": "Monday to Saturday, 10:00 to 18:00",
+      "ready_in": "2h"
+    }
+  ],
+  "local": {
+    "on": false,
+    "by": "postcode",
+    "postcodes": [
+      "97202",
+      "97206",
+      "97214",
+      "97215",
+      "97232"
+    ],
+    "km": 5,
+    "price_minor": 600,
+    "from_minor": 3000,
+    "takes": "same"
+  }
+}

@@ -370,7 +370,8 @@ defmodule MishkaCommerceWeb.UIAdapter.Pieces do
 
   What is typed stays in the box in the browser alone, through an error or a change elsewhere in the form
   (`phx-update="ignore"`), and a new `round` draws the box anew and empty. `kept` says the record holds one
-  already: `true`, or up to four last characters its owner calls safe to show. An empty box then keeps it.
+  already: `true`, up to four last characters its owner calls safe to show, or `:unreadable` when it must be
+  typed again. An empty box then keeps it.
   """
   def secret_input(assigns) do
     assigns =
@@ -402,7 +403,12 @@ defmodule MishkaCommerceWeb.UIAdapter.Pieces do
             [@id && @id <> "-kept", @described_by] |> Enum.filter(& &1) |> Enum.join(" ")
           }
           phx-debounce={@phx_debounce}
-          class={[field_class(), "h-[42px] ps-[13px] pe-[150px]", mono_font()]}
+          class={[
+            field_class(),
+            "h-[42px] ps-[13px]",
+            if(@kept == :unreadable, do: "pe-[212px]", else: "pe-[150px]"),
+            mono_font()
+          ]}
         />
       </span>
       <span
@@ -428,6 +434,7 @@ defmodule MishkaCommerceWeb.UIAdapter.Pieces do
   defp kept_words(hint) when is_binary(hint) and hint != "",
     do: gettext("Saved, ends in {$last}", last: String.slice(hint, -4, 4))
 
+  defp kept_words(:unreadable), do: gettext("Cannot be read, type it again")
   defp kept_words(true), do: gettext("Saved, not shown")
   defp kept_words(_none), do: gettext("Sealed when saved")
 

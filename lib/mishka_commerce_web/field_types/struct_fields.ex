@@ -18,14 +18,13 @@ defmodule MishkaCommerceWeb.FieldTypes.StructFields do
     * `:words` - what to call each field, `%{url: %{label: "Address", help: "...", unit: "days"}}`. Without
       it the struct's own `words/0` is read, then the field's `hint`, and last its name in plain words. A
       choice's labels are its `:choices`, `%{"daily" => "Every day"}`
-    * `:secrets` - the fields that are secret. One whose name ends in `key`, `secret`, `token` or `password`
-      always is
     * `:hints` - for secrets kept elsewhere than in the record, such as a provider's keys in the settings:
       what is safe to show of each, `%{api_key: Settings.secret_hint(key, site_id)}`
 
   ## Secrets
 
-  A secret never goes back to the browser, not the kept one and not one just typed: its box is drawn empty and
+  Which fields are secret the struct says (`MishkaCommerce.Helpers.Secret.names/1`), to the form and to the
+  save alike. A secret never goes back to the browser, not the kept one and not one just typed: its box is drawn empty and
   the browser alone holds what is typed in it. In the value it is a `MishkaCommerce.Helpers.Secret`, which no
   log can read, and the action's `MishkaCommerce.Resources.Changes.SealSecrets` seals it. A box left empty is
   not in the value, so the old one stays. "Remove the saved one", under a kept secret the struct can do
@@ -66,11 +65,14 @@ defmodule MishkaCommerceWeb.FieldTypes.StructFields do
     held = state |> record() |> Map.get(name) |> texts()
 
     in_record =
-      for secret <- secrets(opts), held[secret] not in [nil, ""], into: %{}, do: {secret, true}
+      for secret <- opts |> Keyword.fetch!(:struct) |> Secret.names(),
+          kept = Secret.kept(held[secret]),
+          into: %{},
+          do: {secret, kept}
 
     hinted =
       for {secret, hint} <- opts[:hints] || %{},
-          is_binary(hint),
+          is_binary(hint) or hint == :unreadable,
           into: %{},
           do: {to_string(secret), hint}
 
@@ -79,11 +81,6 @@ defmodule MishkaCommerceWeb.FieldTypes.StructFields do
 
   defp record(%{form: %{data: %_resource{} = record}}), do: record
   defp record(_no_record), do: %{}
-
-  @doc "The names of the secrets of a settings struct, or of the `options` of a field over one."
-  @spec secrets(module() | keyword()) :: [String.t()]
-  def secrets(struct) when is_atom(struct), do: secrets(struct: struct)
-  def secrets(options), do: for(%{kind: :secret, name: name} <- keys(options), do: name)
 
   @impl true
   def render(assigns, field) do
@@ -142,15 +139,16 @@ defmodule MishkaCommerceWeb.FieldTypes.StructFields do
         >
           <.control key={key} disabled={@disabled} round={@round} />
         </UIAdapter.field_wrapper>
-        <UIAdapter.checkbox
-          :if={key.kind == :secret and key.kept != false and not key.required}
-          id={key.id <> "-forget"}
-          name={@forget}
-          value={key.name}
-          checked={key.forgotten}
-          label={gettext("Remove the saved one")}
-          disabled={@disabled}
-        />
+        <div :if={key.kind == :secret and key.kept != false and not key.required} class="mt-[7px]">
+          <UIAdapter.checkbox
+            id={key.id <> "-forget"}
+            name={@forget}
+            value={key.name}
+            checked={key.forgotten}
+            label={gettext("Remove the saved one")}
+            disabled={@disabled}
+          />
+        </div>
         <UIAdapter.field_error :if={key.problem} id={key.id <> "-problem"} errors={[key.problem]} />
       </div>
     </div>
@@ -198,7 +196,7 @@ defmodule MishkaCommerceWeb.FieldTypes.StructFields do
 
   defp control(assigns) do
     ~H"""
-    <span class="flex items-center gap-2">
+    <span class={["flex items-center gap-2", @key.kind == :text && "[&>div]:grow"]}>
       <UIAdapter.text_input
         id={@key.id}
         name={@key.input}
@@ -232,7 +230,7 @@ defmodule MishkaCommerceWeb.FieldTypes.StructFields do
   def keys(options) do
     struct = Keyword.fetch!(options, :struct)
     words = options[:words] || own_words(struct)
-    secrets = Enum.map(options[:secrets] || [], &to_string/1)
+    secrets = Secret.names(struct)
 
     for %{kind: :field, name: name} = field <- struct.__fields__() do
       said = Map.get(words, name, %{})
@@ -242,7 +240,7 @@ defmodule MishkaCommerceWeb.FieldTypes.StructFields do
       %{
         name: text,
         atom: name,
-        kind: kind(field, checks, text in secrets or text =~ ~r/(key|secret|token|password)\z/),
+        kind: kind(field, checks, text in secrets),
         label: said[:label] || Helpers.humanize(name),
         help: said[:help] || hint(field),
         unit: said[:unit],

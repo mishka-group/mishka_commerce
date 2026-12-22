@@ -1,0 +1,83 @@
+[
+  {
+    "key": "tea",
+    "names": {
+      "en": "Tea",
+      "ja": "お茶"
+    },
+    "kind": "hand",
+    "products": [
+      "matcha",
+      "sencha",
+      "hojicha"
+    ],
+    "rules": [],
+    "in_menu": true,
+    "on_home": true,
+    "hidden": false,
+    "note": "Loose tea and matcha.",
+    "needs_plugin": null,
+    "made_days_ago": 590
+  },
+  {
+    "key": "ware",
+    "names": {
+      "en": "Teaware",
+      "ja": "茶道具"
+    },
+    "kind": "hand",
+    "products": [
+      "chasen",
+      "chawan",
+      "chashaku",
+      "natsume"
+    ],
+    "rules": [],
+    "in_menu": true,
+    "on_home": false,
+    "hidden": false,
+    "note": "The tools of a bowl of tea.",
+    "needs_plugin": null,
+    "made_days_ago": 570
+  },
+  {
+    "key": "sets",
+    "names": {
+      "en": "Sets and gifts",
+      "ja": "セットとギフト"
+    },
+    "kind": "hand",
+    "products": [
+      "starter"
+    ],
+    "rules": [],
+    "in_menu": true,
+    "on_home": false,
+    "hidden": false,
+    "note": "Ready to give.",
+    "needs_plugin": null,
+    "made_days_ago": 200
+  },
+  {
+    "key": "under5k",
+    "names": {
+      "en": "Under ¥5,000",
+      "ja": "5,000円以下"
+    },
+    "kind": "rule",
+    "products": [],
+    "rules": [
+      {
+        "field": "price",
+        "op": "lt",
+        "value": 5000
+      }
+    ],
+    "in_menu": false,
+    "on_home": false,
+    "hidden": false,
+    "note": "A small first order.",
+    "needs_plugin": null,
+    "made_days_ago": 90
+  }
+]

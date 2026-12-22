@@ -38,6 +38,12 @@ defmodule MishkaCommerceWeb.FormTemplates.Cards do
   alias MishkaCommerceWeb.FormTemplates.Gates
   alias MishkaGervaz.Form.Web.Live
 
+  @doc "What makes each group of a form inside a white card, on a page and not in a window or a drawer."
+  @spec chrome() :: String.t()
+  def chrome do
+    "[&:not([data-role=gervaz-panel-body]_*)_[data-group]]:rounded-[16px] [&:not([data-role=gervaz-panel-body]_*)_[data-group]]:border [&:not([data-role=gervaz-panel-body]_*)_[data-group]]:border-[#ecebe6] [&:not([data-role=gervaz-panel-body]_*)_[data-group]]:bg-white [&:not([data-role=gervaz-panel-body]_*)_[data-group]]:p-5 [&:not([data-role=gervaz-panel-body]_*)_[data-group]]:shadow-[0_1px_2px_rgba(30,28,24,0.04)]"
+  end
+
   @impl true
   def name, do: :commerce_cards
 
@@ -58,7 +64,7 @@ defmodule MishkaCommerceWeb.FormTemplates.Cards do
         "[&:not([data-role=gervaz-panel-body]_*)_[data-dirty=false]_[data-role=gervaz-form-submit]]:hidden",
         (@alone? &&
            "rounded-[16px] border border-[#ecebe6] bg-white p-5 shadow-[0_1px_2px_rgba(30,28,24,0.04)]") ||
-          "[&:not([data-role=gervaz-panel-body]_*)_[data-group]]:rounded-[16px] [&:not([data-role=gervaz-panel-body]_*)_[data-group]]:border [&:not([data-role=gervaz-panel-body]_*)_[data-group]]:border-[#ecebe6] [&:not([data-role=gervaz-panel-body]_*)_[data-group]]:bg-white [&:not([data-role=gervaz-panel-body]_*)_[data-group]]:p-5 [&:not([data-role=gervaz-panel-body]_*)_[data-group]]:shadow-[0_1px_2px_rgba(30,28,24,0.04)]"
+          chrome()
       ]}
     >
       {Gates.standard(assigns)}

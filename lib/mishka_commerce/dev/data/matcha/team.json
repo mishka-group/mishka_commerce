@@ -1,0 +1,17 @@
+[
+  {
+    "key": "aiko",
+    "name": "Aiko Tanabe",
+    "role": "owner"
+  },
+  {
+    "key": "daichi",
+    "name": "Daichi Mori",
+    "role": "shop_manager"
+  },
+  {
+    "key": "kana",
+    "name": "Kana Ueda",
+    "role": "packer"
+  }
+]

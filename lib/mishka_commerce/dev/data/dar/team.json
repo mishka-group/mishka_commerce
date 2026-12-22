@@ -1,0 +1,27 @@
+[
+  {
+    "key": "salma",
+    "name": "Salma Qasim",
+    "role": "owner"
+  },
+  {
+    "key": "rami",
+    "name": "Rami Khoury",
+    "role": "shop_manager"
+  },
+  {
+    "key": "nabil",
+    "name": "Nabil Aziz",
+    "role": "packer"
+  },
+  {
+    "key": "dina",
+    "name": "Dina Farouk",
+    "role": "packer"
+  },
+  {
+    "key": "huda",
+    "name": "Huda Salem",
+    "role": "support"
+  }
+]

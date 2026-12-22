@@ -240,6 +240,16 @@ One part of Commerce with its own folder, resources, pages and tests (catalogue,
 on). Shared files only fold what the areas give (ADR 0003).
 _Avoid_: module, context
 
+**Kept secret**:
+A key or a password a record already holds. A page says only that there is one, or that it cannot be read
+any more and must be typed again.
+_Avoid_: saved password (in code), masked value
+
+**Meanwhile**:
+What a person is told when somebody else saved the same record while their form was open: the other
+value, and the choice to keep theirs or take it.
+_Avoid_: conflict, stale record (in UI text)
+
 **Lane**:
 One builder's piece of a wave in `docs/plan/build-order.md`, with the files it owns.
 
@@ -304,6 +314,17 @@ _Avoid_: role (in code; the page may say role)
 **Sample world**:
 The three stores of the design (US dollar, yen with tax in the prices, dirham right to left), seeded
 in development so a page can be compared with its board.
+
+**World**:
+What a test goes through as one pipe: its stores, the people in them and the things it made
+(`MishkaCommerce.Test.World`).
+
+**Stand-in**:
+A test's own function in the place of something outside: a plugin's answer, a payment provider.
+_Avoid_: mock, fake
+
+**Story**:
+A world, and later an order, as text line by line, printed when a test fails.
 
 **Design bar**:
 The dark "DESIGN VIEW" bar and the "Boards" button of the design. Test tools of the design, never

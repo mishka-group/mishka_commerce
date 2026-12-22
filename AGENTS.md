@@ -359,7 +359,7 @@ open issues before starting, and name them in commits and PRs (`Fixes #N`, `Part
 ## Testing
 
 A feature comes with the test structure that helps build it, not only tests of its output: a test
-kit in `lib/` (`MishkaCommerce.Test`, not built yet), a contract case per plugin kind, stand-ins for outside
+kit in `lib/` (`MishkaCommerce.Test`), a contract case per plugin kind, stand-ins for outside
 services, test resources in `test/support/`, and `Igniter.Test` for every mix task. The models:
 - **Igniter**: it built its own test framework, `Igniter.Test` (an in-memory project, assertions that
   take and return the igniter so a test is one pipe, asserts on effects as diffs, `puts_diff` on

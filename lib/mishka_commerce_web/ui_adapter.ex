@@ -38,6 +38,7 @@ defmodule MishkaCommerceWeb.UIAdapter do
     * `saves: :at_once` on a `:toggle`: a press saves the form, as the switches of a settings card do.
   """
 
+  alias MishkaCommerce.Helpers.Secret
   alias MishkaCommerceWeb.UIAdapter.{Icons, Pieces}
   alias Phoenix.LiveView.JS
 
@@ -95,9 +96,9 @@ defmodule MishkaCommerceWeb.UIAdapter do
 
   def icon(assigns), do: super(assigns)
 
-  @button "inline-flex h-9 cursor-pointer items-center justify-center gap-[7px] rounded-[10px] border border-[#ecebe6] bg-white px-[13px] text-[12px] font-bold text-[#3a382f] transition-colors hover:border-[#dcdad3] hover:bg-[#f7f6f3] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5b57d6]"
-  @main "inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-[11px] border-0 bg-[linear-gradient(140deg,#625ee0,#4f4bcc)] px-[17px] text-[13px] font-bold text-white transition-[filter] hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5b57d6]"
-  @danger "inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-[11px] border-0 bg-[#b3445c] px-[17px] text-[13px] font-bold text-white transition-colors hover:bg-[#9c3a50] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b3445c]"
+  @button "inline-flex h-9 max-sm:h-11 cursor-pointer items-center justify-center gap-[7px] rounded-[10px] border border-[#ecebe6] bg-white px-[13px] text-[12px] font-bold text-[#3a382f] transition-colors hover:border-[#dcdad3] hover:bg-[#f7f6f3] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5b57d6]"
+  @main "inline-flex h-10 max-sm:h-11 cursor-pointer items-center justify-center gap-2 rounded-[11px] border-0 bg-[linear-gradient(140deg,#625ee0,#4f4bcc)] px-[17px] text-[13px] font-bold text-white transition-[filter] hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5b57d6]"
+  @danger "inline-flex h-10 max-sm:h-11 cursor-pointer items-center justify-center gap-2 rounded-[11px] border-0 bg-[#b3445c] px-[17px] text-[13px] font-bold text-white transition-colors hover:bg-[#9c3a50] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b3445c]"
 
   @doc """
   A button with a design icon, or in one of the design's three looks: `look: :main` (the one thing a page or
@@ -206,7 +207,16 @@ defmodule MishkaCommerceWeb.UIAdapter do
   end
 
   @doc "A group of fields with no box: the design lays them straight in the window. A group's own `class` wins."
-  def field_group(assigns), do: assigns |> defaults(class: "m-0 border-0 p-0") |> super()
+  def field_group(assigns),
+    do:
+      assigns
+      |> defaults(
+        class: [
+          "m-0 border-0 p-0 [&>legend]:px-0! [&>legend]:text-[15px]!",
+          "[&>legend]:font-['Space_Grotesk',sans-serif]"
+        ]
+      )
+      |> super()
 
   @doc """
   The stock wrapper in the design's type: a 12px dark label 5px over its control, the help under it. The
@@ -279,7 +289,7 @@ defmodule MishkaCommerceWeb.UIAdapter do
 
     assigns
     |> assign(
-      kept: Map.get(record, name) not in [nil, ""],
+      kept: record |> Map.get(name) |> Secret.kept(),
       round: Pieces.round(state)
     )
     |> Pieces.secret_input()

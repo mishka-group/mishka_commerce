@@ -1,0 +1,50 @@
+[
+  {
+    "key": "placed",
+    "name": "Placed",
+    "needs_plugin": null,
+    "who": "The buyer",
+    "target_hours": 0,
+    "buyer_sees": true
+  },
+  {
+    "key": "paid",
+    "name": "Paid",
+    "needs_plugin": null,
+    "who": "The provider",
+    "target_hours": 1,
+    "buyer_sees": true
+  },
+  {
+    "key": "picked",
+    "name": "Picked",
+    "needs_plugin": "Warehouse",
+    "who": "Warehouse team",
+    "target_hours": 4,
+    "buyer_sees": false
+  },
+  {
+    "key": "packed",
+    "name": "Packed",
+    "needs_plugin": null,
+    "who": "Packing team",
+    "target_hours": 24,
+    "buyer_sees": true
+  },
+  {
+    "key": "shipped",
+    "name": "Shipped",
+    "needs_plugin": null,
+    "who": "The courier",
+    "target_hours": 24,
+    "buyer_sees": true
+  },
+  {
+    "key": "delivered",
+    "name": "Delivered",
+    "needs_plugin": null,
+    "who": "The courier",
+    "target_hours": 96,
+    "buyer_sees": true
+  }
+]

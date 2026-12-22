@@ -91,17 +91,19 @@ defmodule MishkaCommerceWeb.FieldTypes.StructFieldsTest do
   end
 
   test "which secrets are kept is read from the record, and a hint is only what was given" do
-    record = %Rule{settings: %{"api_key" => "sealed"}}
+    record = %Rule{settings: %{"api_key" => Secret.seal("k"), "signing_secret" => "old"}}
     options = &StructFields.options(&1, :settings, [struct: Settings] ++ &2)
 
     assert options.(%{form: %{data: record}}, kept: %{"signing_secret" => true})[:kept] ==
-             %{"api_key" => true}
+             %{"api_key" => true, "signing_secret" => :unreadable}
 
     assert options.(%{form: nil}, [])[:kept] == %{}
 
     hints = %{signing_secret: "1234", api_key: nil}
     assert options.(%{form: nil}, hints: hints)[:kept] == %{"signing_secret" => "1234"}
-    assert options.(%{form: nil}, hints: %{api_key: :unreadable})[:kept] == %{}
+
+    assert options.(%{form: nil}, hints: %{api_key: :unreadable})[:kept] ==
+             %{"api_key" => :unreadable}
   end
 
   test "what a struct says of a secret never repeats it" do
