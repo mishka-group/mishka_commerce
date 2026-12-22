@@ -10,8 +10,11 @@ defmodule MishkaCommerce.Offers.OrderTest do
   import MishkaCommerce.Test.Buyers
   import MishkaCommerce.Test.Offers
 
+  require Ash.Query
+
+  alias MishkaCmsCore.Notify.Notification
   alias MishkaCommerce.Offers
-  alias MishkaCommerce.Offers.DiscountUse
+  alias MishkaCommerce.Offers.{DiscountUse, Guesses}
 
   setup do
     %{world: world() |> store(:kiln) |> person(:owner) |> customer(:mara) |> customer(:finn)}
@@ -108,28 +111,67 @@ defmodule MishkaCommerce.Offers.OrderTest do
       assert price(world, "SPRING10", visitor: "another " <> me).off_minor == 480
     end
 
-    test "from new cookies stops at the store, and a right code is lost to nobody", %{
+    test "of one network is stopped after 100 wrong ones, and of a shared proxy is not", %{
       world: world
     } do
+      world = discount(world, :spring, code: "SPRING10")
+
+      for {near, far, first} <- [
+            {"81.2.69.200", "81.2.70.1", "81.2.69.1"},
+            {"2a02:db8:1:2::9", "2a02:db8:1:3::9", "2a02:db8:1:2::1"},
+            {"::ffff:93.184.216.9", "93.184.217.9", "93.184.216.34"}
+          ] do
+        for n <- 1..100, do: price(world, "GUESS#{n}", address: first)
+        assert reason(price(world, "SPRING10", address: near)) == :slow_down
+        assert price(world, "SPRING10", address: far).off_minor == 480
+      end
+
+      for shared <- ["10.0.0.7", "127.0.0.1", "172.20.0.2", "192.168.1.4", "fd00::1", "nonsense"] do
+        who = %{visitor: "me", account: nil, address: shared}
+        assert [{_key, 10, :visitor}] = Guesses.limits(site_id(world), who)
+      end
+    end
+
+    test "that fills every count it can refuses nobody else a right code", %{world: world} do
       world =
         world
         |> discount(:spring, code: "SPRING10")
         |> account(:ana)
         |> signs_in(:account)
 
-      kept = price(world, "SPRING10").code_id
       ana = [by: :account, user: person(world)]
+      kept = price(world, "SPRING10", address: "81.2.69.200").code_id
 
-      for n <- 1..200, do: assert(reason(price(world, "GUESS#{n}")) == :unknown)
+      for net <- 1..2, n <- 1..110, do: price(world, "GUESS#{n}", address: "81.2.#{net}.#{n}")
+      for n <- 1..110, do: price(world, "GUESS#{n}", address: "81.2.69.#{n}")
+      for n <- 1..20, do: price(world, "GUESS#{n}", visitor: "one cookie")
 
-      wrong = price(world, "GUESS201")
-      right = price(world, "SPRING10")
-      assert {reason(wrong), right.why_not} == {:guarded, wrong.why_not}
-      assert {right.off_minor, right.code_id} == {0, nil}
+      guest = price(world, "SPRING10", by: :mara, address: "151.101.1.1")
+      assert guest.off_minor == 480
+      assert {:ok, _order} = order(guest, thing(world, :mara), cart(world))
 
-      assert price(world, nil, code_id: kept).off_minor == 480
-      assert price(world, "SPRING10", ana).off_minor == 480
-      assert price(store(world, :matcha), "GUESS1").why_not.reason == :unknown
+      signed_in = price(world, "SPRING10", [address: "81.2.69.200"] ++ ana)
+      assert signed_in.off_minor == 480
+      assert {:ok, _order} = order(signed_in, thing(world, :account), cart(world))
+
+      assert price(world, nil, code_id: kept, address: "81.2.69.200").off_minor == 480
+    end
+
+    test "of many codes tells the sellers once, who may still sell", %{world: world} do
+      world = discount(world, :spring, code: "SPRING10")
+      seller = person(person(world, :seller, ["admin:dashboard:commerce:discount"]))
+      packer = person(person(world, :packer))
+
+      for n <- 1..199, do: price(world, "GUESS#{n}")
+      assert Guesses.waiting(seller) == nil
+      for n <- 200..230, do: price(world, "GUESS#{n}")
+      assert %DateTime{} = Guesses.waiting(seller)
+      assert Guesses.waiting(packer) == nil
+
+      told = Ash.Query.filter(Notification, type == "commerce:discount:guessed")
+      assert Ash.count!(Ash.Query.filter(told, user_id == ^seller.id), authorize?: false) == 1
+      MishkaCmsCore.Notify.mark_all_read(seller)
+      assert Guesses.waiting(seller) == nil
     end
 
     test "with somebody's email typed, or with another account, is a stranger's", %{world: world} do
@@ -138,16 +180,24 @@ defmodule MishkaCommerce.Offers.OrderTest do
         |> discount(:spring, code: "SPRING10")
         |> account(:ana)
         |> signs_in(:account)
-        |> account(:eve)
 
-      for n <- 1..200, do: price(world, "GUESS#{n}", by: :account)
+      net = [address: "81.2.69.1"]
+      for n <- 1..100, do: price(world, "GUESS#{n}", [by: :account] ++ net)
+      assert reason(price(world, "SPRING10", [by: :account] ++ net)) == :slow_down
 
-      assert reason(price(world, "SPRING10", by: :account)) == :guarded
-      eve = person(world)
-      assert reason(price(world, "SPRING10", by: :account, user: eve)) == :guarded
-      assert reason(price(world, "SPRING10", by: :mara, user: eve)) == :guarded
-      assert reason(price(world, "SPRING10", user: eve)) == :guarded
-      assert reason(price(world, "SPRING10", by: :account, placing: true)) == :guarded
+      eve = person(account(world, :eve))
+      ana = person(world)
+
+      for claim <- [
+            [by: :account, user: eve],
+            [by: :mara, user: ana],
+            [user: ana],
+            [by: :account, user: %{id: nil}],
+            [by: :account, placing: true]
+          ],
+          do: assert(reason(price(world, "SPRING10", claim ++ net)) == :slow_down)
+
+      assert price(world, "SPRING10", [by: :account, user: ana] ++ net).off_minor == 480
     end
 
     test "with an account has ten of the account, whatever the cookie", %{world: world} do
@@ -186,7 +236,12 @@ defmodule MishkaCommerce.Offers.OrderTest do
 
     test "nobody forgets who types, or how many orders a customer has", %{world: world} do
       cart = cart(world)
-      assert_raise KeyError, fn -> Offers.price(cart, site_id(world), code: "SPRING10") end
+
+      for who <- [[], [visitor: "me"], [address: nil]] do
+        assert_raise KeyError, fn ->
+          Offers.price(cart, site_id(world), [code: "SPRING10"] ++ who)
+        end
+      end
 
       assert_raise KeyError, fn ->
         Offers.price(cart, site_id(world), customer: thing(world, :mara))

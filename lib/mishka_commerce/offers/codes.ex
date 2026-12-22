@@ -6,8 +6,9 @@ defmodule MishkaCommerce.Offers.Codes do
   @moduledoc """
   The words of codes: how a typed one is read, and how many are made that nobody can guess.
 
-  One of the many is a prefix, a dash and six characters of 31 drawn by the system's own random source: 887
-  million for each prefix. The letters that look like a digit (I, L, O) and the digits 0 and 1 are left out, since a
+  One of the many is a prefix, a dash and ten characters of 31 drawn by the system's own random source: 819 million
+  million for each prefix, or 49 bits. Somebody who may try a million codes a day finds one of 5,000 after some 450
+  years, so the code itself is what keeps it, and the limits on tries only help. The letters that look like a digit (I, L, O) and the digits 0 and 1 are left out, since a
   person reads the code off a card.
   """
 
@@ -17,7 +18,7 @@ defmodule MishkaCommerce.Offers.Codes do
   alias MishkaCommerce.Offers.DiscountCode
 
   @letters ~c"ABCDEFGHJKMNPQRSTUVWXYZ23456789"
-  @long 6
+  @long 10
   @most 5_000
 
   @doc "The most of the many one discount can carry."
@@ -44,7 +45,9 @@ defmodule MishkaCommerce.Offers.Codes do
     |> Enum.take(count)
   end
 
-  defp word do
+  @doc "A code nobody can guess: ten characters of 31."
+  @spec word() :: String.t()
+  def word do
     # 248 is 31 times 8: a byte from there on is drawn again, so every character is as likely as the next.
     fn -> :crypto.strong_rand_bytes(1) end
     |> Stream.repeatedly()

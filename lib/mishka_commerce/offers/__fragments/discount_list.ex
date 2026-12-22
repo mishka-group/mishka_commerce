@@ -44,7 +44,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
             :month_uses,
             :month_sales,
             :month_given,
-            :segment
+            :segment_name
           ]
 
           master [:site]
@@ -64,7 +64,8 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
         default_sort inserted_at: :desc
 
         column :name do
-          requires [:code, :batch_count, :kind, :automatic]
+          static true
+          requires [:name, :code, :batch_count, :kind, :automatic, :state]
           label fn -> dgettext("mishka_gervaz", "Discount") end
           render &List.name/1
 
@@ -78,6 +79,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
           static true
 
           requires [
+            :site_id,
             :kind,
             :percent,
             :amount_minor,
@@ -90,7 +92,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
             :once_per_customer,
             :limit_total,
             :segment_id,
-            :segment
+            :segment_name
           ]
 
           label fn -> dgettext("mishka_gervaz", "Gives") end
@@ -117,7 +119,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
 
         column :used do
           static true
-          requires [:uses_count, :limit_total, :starts_on, :ends_on, :starts_at, :ends_at]
+          requires [:uses_count, :limit_total, :starts_on, :ends_on, :state]
           label fn -> dgettext("mishka_gervaz", "Used") end
           render &List.used/1
 
@@ -129,7 +131,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
 
         column :sales do
           static true
-          requires [:month_sales, :month_uses]
+          requires [:month_sales, :currency]
           label fn -> dgettext("mishka_gervaz", "Sales with it") end
           render &List.sales/1
 
@@ -142,7 +144,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
 
         column :given do
           static true
-          requires [:month_given]
+          requires [:month_given, :month_sales, :currency]
           label fn -> dgettext("mishka_gervaz", "Given away") end
           render &List.given/1
 
@@ -408,7 +410,6 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
         field :code, :text do
           virtual true
           show_on :create
-          required true
           max_length 20
           visible &Fields.by_code?/1
 
@@ -418,7 +419,10 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
             placeholder "SPRING10"
 
             description fn ->
-              dgettext("mishka_gervaz", "3 to 20 letters and digits, with no spaces.")
+              dgettext(
+                "mishka_gervaz",
+                "3 to 20 letters and digits, with no spaces. Anybody can guess a code like SUMMER10 or pass it on, so treat it as public. For an offer that is meant for few, leave this empty and we make a code nobody can guess, or pick a segment below."
+              )
             end
           end
         end

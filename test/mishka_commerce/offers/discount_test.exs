@@ -48,9 +48,23 @@ defmodule MishkaCommerce.Offers.DiscountTest do
       |> assert_ok()
     end
 
+    test "a code that was left empty is made, and nobody guesses it", %{world: world} do
+      codes =
+        for _twice <- 1..2 do
+          world
+          |> makes(code: nil)
+          |> assert_ok()
+          |> again(:made)
+          |> thing(:made)
+          |> Map.get(:code)
+        end
+
+      assert Enum.all?(codes, &(&1 =~ ~r/\A[A-HJKMNP-Z2-9]{10}\z/))
+      assert Enum.uniq(codes) == codes
+    end
+
     test "each field has its own limit, in words", %{world: world} do
       for {facts, words} <- [
-            {[code: nil], "required"},
             {[code: "AB"], "3 to 20"},
             {[code: "WITH SPACE"], "3 to 20"},
             {[code: "OK10", percent: nil], "required"},
@@ -244,7 +258,7 @@ defmodule MishkaCommerce.Offers.DiscountTest do
       codes = MishkaCommerce.discount_codes!(id, as(world))
 
       assert codes |> Enum.map(& &1.code) |> Enum.uniq() |> length() == 500
-      assert Enum.all?(codes, &(&1.code =~ ~r/\AMAKERS-[A-HJKMNP-Z2-9]{6}\z/ and &1.limit == 1))
+      assert Enum.all?(codes, &(&1.code =~ ~r/\AMAKERS-[A-HJKMNP-Z2-9]{10}\z/ and &1.limit == 1))
 
       {:ok, file} =
         CodeFile
@@ -310,7 +324,7 @@ defmodule MishkaCommerce.Offers.DiscountTest do
       counts = drawn |> String.graphemes() |> Enum.frequencies()
       assert map_size(counts) == 31
       # 18,000 letters over 31: 581 each. Six deviations of a fair draw is 143.
-      assert Enum.all?(counts, fn {_letter, count} -> count in 438..724 end)
+      assert Enum.all?(counts, fn {_letter, count} -> count in 815..1_121 end)
     end
   end
 

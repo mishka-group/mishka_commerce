@@ -83,7 +83,7 @@ defmodule MishkaCommerce.Test.Offers do
 
   @doc """
   The price of `cart/2` with a code. `by:` names the customer; the rest is `MishkaCommerce.Offers.price/3`'s. Each price is
-  of another visitor, unless `visitor:` names one.
+  of another visitor with no address, unless `visitor:` and `address:` say them.
   """
   @spec price(World.t(), String.t() | nil, keyword()) :: Offers.Applied.t()
   def price(world, code, opts \\ []) do
@@ -96,7 +96,13 @@ defmodule MishkaCommerce.Test.Offers do
     |> Offers.price(
       site_id(world),
       Keyword.merge(
-        [code: code, customer: customer, orders_before: 0, visitor: Ash.UUID.generate()],
+        [
+          code: code,
+          customer: customer,
+          orders_before: 0,
+          visitor: Ash.UUID.generate(),
+          address: nil
+        ],
         opts
       )
     )

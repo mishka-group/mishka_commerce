@@ -108,14 +108,14 @@ defmodule MishkaCommerceWeb.Parts.Offers.List do
 
   @doc "Whether the segment it was for is deleted."
   @spec gone?(map()) :: boolean()
-  def gone?(%{segment_id: id, segment: nil}) when is_binary(id), do: true
+  def gone?(%{segment_id: id, segment_name: nil}) when is_binary(id), do: true
   def gone?(_discount), do: false
 
   @doc "Who a discount is only for, or nil."
   @spec only_for(map()) :: String.t() | nil
   def only_for(%{segment_id: nil}), do: nil
 
-  def only_for(%{segment: %{name: name}}),
+  def only_for(%{segment_name: name}) when is_binary(name),
     do: gettext("Only for: {$segment}", segment: name)
 
   def only_for(_gone), do: gettext("Its segment is gone: nobody can use it")

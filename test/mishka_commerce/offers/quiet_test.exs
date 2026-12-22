@@ -14,7 +14,15 @@ defmodule MishkaCommerce.Offers.QuietTest do
 
   @code "HUSHCODE"
   @secrets [@code, "hushcode", "HUSHY-", "Quiet Mara"]
-  @counted for name <- [:taken, :given_back, :refused, :wrong_code, :slowed_down, :codes],
+  @counted for name <- [
+                 :taken,
+                 :given_back,
+                 :refused,
+                 :wrong_code,
+                 :slowed_down,
+                 :many_tries,
+                 :codes
+               ],
                do: [:mishka_cms, :commerce_offers, name]
 
   # Everything a store and a checkout do with a code, the refused ones too.
@@ -38,7 +46,7 @@ defmodule MishkaCommerce.Offers.QuietTest do
 
     world = world |> buys(:a, @code, by: :mara) |> assert_ok()
     {:refuse, _used_before} = order(priced, thing(world, :mara), cart(world))
-    for n <- 1..12, do: price(world, "#{@code}#{n}", visitor: me)
+    for n <- 1..200, do: price(world, "#{@code}#{n}", visitor: me)
 
     world
     |> answer("commerce:discount:before_apply", fn _payload -> raise one.code end)

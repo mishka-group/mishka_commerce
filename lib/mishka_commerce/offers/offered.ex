@@ -12,7 +12,7 @@ defmodule MishkaCommerce.Offers.Offered do
 
     field :code, any(),
       doc:
-        "The `Offer` of the typed code, `:unknown` for one the store has not, `:slow_down` after too many wrong ones, `:guarded` for a stranger while the store has had too many, nil for none."
+        "The `Offer` of the typed code, `:unknown` for one the store has not, `:slow_down` after too many wrong ones, nil for none."
 
     field :with_free_delivery, boolean(),
       default: true,

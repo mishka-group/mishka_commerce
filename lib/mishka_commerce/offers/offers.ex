@@ -14,7 +14,8 @@ defmodule MishkaCommerce.Offers do
         code: "WELCOME10",
         customer: customer,
         orders_before: 0,
-        visitor: visitor_key
+        visitor: visitor_key,
+        address: socket.assigns.client_request.remote_ip
       )
       #=> %Offers.Applied{off_minor: 480, parts: [...], why_not: nil}
 
@@ -26,20 +27,16 @@ defmodule MishkaCommerce.Offers do
 
   ## Who guesses
 
-  A try is counted before the code is looked up, in one step, and given back when the code was right. So many tries at
-  once are counted as many. Ten wrong codes in ten minutes are the most of one visitor, and beside it:
+  Wrong codes are counted for a visitor, an account and a network, and never against anybody else
+  (`MishkaCommerce.Offers.Guesses`). What the caller says of who types is a proof and no claim:
 
-    * **Somebody who is signed in** has ten of their own account, whatever cookie they come with. They are known only when
-      `user`, the person of this session, is the account of `customer`: a customer who was found by an email somebody
-      typed proves nothing.
-    * **Everybody else** shares 200 of the store, since a new cookie is a new visitor. Then the store is guarded: a
-      stranger's code is not looked up, right or wrong, until the ten minutes are over.
+    * `visitor` and `address` come with every code, so nobody forgets them;
+    * somebody is known by their account only when `user`, the person of this session, is the account of `customer`. A
+      customer who was found by an email somebody typed proves nothing;
+    * no option switches a limit off. Only the seller's own pages say `visitor: :staff`, who is not counted.
 
-  A guesser cannot take a right code from a buyer. A code that was right once is no guess any more: the cart keeps the
-  `code_id` of the answer and prices with it, and an id is looked up without a limit, since nobody guesses one. And
-  whoever comes with a new code while the store is guarded signs in, which the sentence says, and has their own ten.
-
-  Only the seller's own pages say `visitor: :staff`, who is not counted.
+  A code that was right once is no guess any more: the cart keeps the `code_id` of the answer and prices with it. An id
+  is looked up without a limit, since nobody guesses one.
 
   ## An order: `take/3` and `give_back/2`
 
@@ -73,14 +70,14 @@ defmodule MishkaCommerce.Offers do
     * `[:mishka_cms, :commerce_offers, :given_back]`: a use given back, `%{site_id:}`;
     * `[:mishka_cms, :commerce_offers, :refused]`: a use refused as the order was placed, `%{site_id:, reason:}`;
     * `[:mishka_cms, :commerce_offers, :wrong_code]`: a code that says nothing, `%{site_id:}`;
-    * `[:mishka_cms, :commerce_offers, :slowed_down]`: a code that was not looked up, `%{site_id:, by: :visitor | :account | :store}`;
+    * `[:mishka_cms, :commerce_offers, :slowed_down]`: a code that was not looked up, `%{site_id:, by: :visitor | :account | :network}`;
+    * `[:mishka_cms, :commerce_offers, :many_tries]`: a store had 200 wrong tries in ten minutes, `%{site_id:}`, once for them;
     * `[:mishka_cms, :commerce_offers, :codes]`: how many codes were made at once, `%{site_id:}`.
   """
 
   require Ash.Query
 
   alias Ash.Changeset
-  alias MishkaCmsCore.Runtime.States.RateLimitState
   alias MishkaCommerce.{Buyers, Events, Money, PluginRun, Settings}
   alias MishkaCommerce.Buyers.Customer
 
@@ -93,6 +90,7 @@ defmodule MishkaCommerce.Offers do
     DiscountCode,
     DiscountUse,
     Facts,
+    Guesses,
     Helpers,
     Offer,
     Offered,
@@ -102,10 +100,7 @@ defmodule MishkaCommerce.Offers do
   alias MishkaCommerce.Store.Helpers.Rates
 
   @with_free_delivery "commerce.offers.with_free_delivery"
-  @tries 10
-  @store_tries 200
   @shown_only [:why_not, :code_id, :cart, :plain]
-  @window :timer.minutes(10)
   @month 30
   @best 6
 
@@ -121,6 +116,8 @@ defmodule MishkaCommerce.Offers do
     * `:orders_before` - how many orders they have placed; it has to come with a customer
     * `:visitor` - who types the code: a text that stays the same for one visitor, such as the session's key. It has to
       come with one
+    * `:address` - the client's address as the CMS reads it behind its proxies (`client_request.remote_ip`), never a
+      header; nil when there is none. It has to come with a code too
     * `:user` - the person who is signed in **in this session**, never one that was looked up by what was typed
     * `:code_id` - in place of a code: the `code_id` of an answer before, as the cart's own row keeps it
   """
@@ -181,23 +178,45 @@ defmodule MishkaCommerce.Offers do
   end
 
   defp tried(cart, offered, code, {site_id, customer, _before} = buyer, opts) do
-    limits = limits(site_id, Keyword.fetch!(opts, :visitor), customer, opts[:user])
+    limits = Guesses.limits(site_id, who(customer, opts))
 
-    case counted(limits, []) do
+    case Guesses.count(limits) do
       :ok ->
         applied = with_code(cart, offered, Facts.of_code(code, buyer), site_id)
 
         case WhyNot.wrong?(applied.why_not) do
-          true -> Helpers.count(:wrong_code, site_id)
-          false -> given_back(limits)
+          true -> wrong(site_id, limits)
+          false -> Guesses.give_back(limits)
         end
 
         applied
 
-      {:not_looked_up, reason, by} ->
-        Helpers.count(:slowed_down, site_id, %{by: by})
-        asked(cart, %{offered | code: reason}, site_id)
+      {:too_many, whose} ->
+        Helpers.count(:slowed_down, site_id, %{by: whose})
+        Guesses.watch(site_id)
+        asked(cart, %{offered | code: :slow_down}, site_id)
     end
+  end
+
+  defp wrong(_site_id, []), do: :ok
+
+  defp wrong(site_id, _counted) do
+    Helpers.count(:wrong_code, site_id)
+    Guesses.watch(site_id)
+  end
+
+  defp who(customer, opts) do
+    account =
+      case {customer, opts[:user]} do
+        {%{user_id: id}, %{id: id}} when is_binary(id) -> id
+        _stranger -> nil
+      end
+
+    %{
+      visitor: Keyword.fetch!(opts, :visitor),
+      address: Keyword.fetch!(opts, :address),
+      account: account
+    }
   end
 
   # The code is kept by its id once it is said to be one, and not while the answer is that of a wrong one.
@@ -209,40 +228,6 @@ defmodule MishkaCommerce.Offers do
       _wrong -> applied
     end
   end
-
-  # Each limit a try counts for: its key, how many, and what the answer says when they are used up.
-  defp limits(_site_id, :staff, _customer, _user), do: []
-
-  # The visitor's session is not kept as it is, only what it hashes to.
-  defp limits(site_id, visitor, customer, user) when is_binary(visitor) do
-    hash = Base.encode16(:crypto.hash(:sha256, visitor))
-    mine = {"commerce_code:#{site_id}:#{hash}", @tries, :slow_down, :visitor}
-
-    case {customer, user} do
-      {%{user_id: id}, %{id: id}} when is_binary(id) ->
-        [mine, {"commerce_code_account:#{site_id}:#{id}", @tries, :slow_down, :account}]
-
-      _stranger ->
-        [mine, {"commerce_codes:#{site_id}", @store_tries, :guarded, :store}]
-    end
-  end
-
-  # Counted first, so tries that come at once are each a number of their own.
-  defp counted([], _done), do: :ok
-
-  defp counted([{key, most, reason, by} = limit | others], done) do
-    case RateLimitState.hit(key, @window, most) do
-      {:allow, _count} ->
-        counted(others, [limit | done])
-
-      {:deny, _wait} ->
-        given_back(done)
-        {:not_looked_up, reason, by}
-    end
-  end
-
-  defp given_back(limits),
-    do: Enum.each(limits, fn {key, _, _, _} -> RateLimitState.inc(key, @window, -1) end)
 
   ## The plugins' question: each discount that counts is asked about once
 

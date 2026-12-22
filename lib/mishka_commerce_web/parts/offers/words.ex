@@ -163,7 +163,7 @@ defmodule MishkaCommerceWeb.Parts.Offers.Words do
         )
 
       true ->
-        gettext("The buyer types the code at the checkout.")
+        gettext("We make a code nobody can guess, and the buyer types it at the checkout.")
     end
   end
 

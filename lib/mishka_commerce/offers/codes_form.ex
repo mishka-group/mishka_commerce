@@ -64,7 +64,7 @@ defmodule MishkaCommerce.Offers.CodesForm do
             description fn ->
               dgettext(
                 "mishka_gervaz",
-                "Each code is the prefix, a dash and six letters and digits nobody can guess."
+                "Each code is the prefix, a dash and ten letters and digits nobody can guess."
               )
             end
           end

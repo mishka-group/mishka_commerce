@@ -3,7 +3,10 @@
 # SPDX-License-Identifier: Apache-2.0
 
 defmodule MishkaCommerce.Offers.Changes.FirstCode do
-  @moduledoc "Writes the code a buyer types, with a new discount. An automatic one has none."
+  @moduledoc """
+  Writes the code a buyer types, with a new discount. An automatic one has none, and one that was left empty is made, so
+  nobody can guess it.
+  """
 
   use Ash.Resource.Change
   use Gettext, backend: MishkaCmsCore.Gettext
@@ -19,8 +22,7 @@ defmodule MishkaCommerce.Offers.Changes.FirstCode do
     end
   end
 
-  defp coded(changeset, nil),
-    do: Codes.wrong(changeset, :code, dgettext_noop("errors", "is required"))
+  defp coded(changeset, nil), do: coded(changeset, Codes.word())
 
   defp coded(changeset, code) do
     case code =~ ~r/\A[A-Z0-9]{3,20}\z/ do

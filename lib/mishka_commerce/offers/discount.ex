@@ -230,7 +230,7 @@ defmodule MishkaCommerce.Offers.Discount do
     end
 
     update :make_codes do
-      description "Makes many codes at once, each for one order: `PREFIX-` and six characters nobody can guess."
+      description "Makes many codes at once, each for one order: `PREFIX-` and ten characters nobody can guess."
       require_atomic? false
       accept []
       argument :prefix, :string, constraints: [max_length: 10]
@@ -461,6 +461,13 @@ defmodule MishkaCommerce.Offers.Discount do
       authorize? false
       multitenancy :bypass
       description "The code a buyer types, not one of the many."
+    end
+
+    first :segment_name, :segment, :name do
+      authorize? false
+      multitenancy :bypass
+
+      description "What its segment is called, for a seller who may not see buyers. Nothing when the segment is gone."
     end
 
     first :batch, :codes, :batch do

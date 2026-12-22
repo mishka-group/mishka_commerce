@@ -93,7 +93,7 @@ defmodule MishkaCommerce.Offers.DiscountCode do
       sensitive? true
       filterable? false
       sortable? false
-      constraints max_length: 40, match: ~r/\A[A-Z0-9]{2,20}(-[A-Z0-9]{6})?\z/
+      constraints max_length: 40, match: ~r/\A[A-Z0-9]{2,20}(-[A-Z0-9]{10})?\z/
     end
 
     attribute :batch, :string do
