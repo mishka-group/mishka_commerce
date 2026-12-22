@@ -123,6 +123,12 @@ says it kept what it dropped. `typed_pick_test.exs` holds every form to it.
   keyboard away; keep it for a new row or another order.
 - A card's root takes the `id` its template gives it, and a button of a row has one, or a row drawn again is another
   element to the browser.
+- A card that leaves with the button that was pressed hands the keyboard on: the Stock page's `focus_on/2` after a batch.
+
+## A choice drawn again
+
+`segmented/1` and any `for` of HEEx reads the assign inside its body, never in a second generator
+(`for option <- @options, on? <- [option == @value]`): that one is drawn again only when `@options` changes.
 
 ## A record page
 
