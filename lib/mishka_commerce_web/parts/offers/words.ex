@@ -6,6 +6,8 @@ defmodule MishkaCommerceWeb.Parts.Offers.Words do
   @moduledoc """
   A discount in plain words: its rules on one line, when it runs, and, before it is saved, what it will do with
   a cart as an example. The example is counted by `MishkaCommerce.Offers.Apply`, as the checkout counts.
+
+  A box of the kind's own that was left empty says nothing yet.
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
@@ -101,7 +103,6 @@ defmodule MishkaCommerceWeb.Parts.Offers.Words do
     end
   end
 
-  # The kind's own numbers have to be there: a percent box left empty says nothing yet.
   defp offer(state) do
     kind = Fields.value(state, :kind)
 

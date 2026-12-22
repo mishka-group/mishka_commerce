@@ -51,6 +51,9 @@ defmodule MishkaCommerce.CodeDesignTest do
   # Their maps are declared by AshEvents and by mishka_pay.
   @brought [MishkaCommerce.EventLog, MishkaCommerce.Pay.OfflinePayment]
 
+  # How many comments still stand above a `defp`, by file, from before the check.
+  @left "test/mishka_commerce/code_design_left.txt"
+
   setup_all do
     %{code: for(file <- Path.wildcard("lib/**/*.ex"), do: {file, parsed(File.read!(file))})}
   end
@@ -91,7 +94,44 @@ defmodule MishkaCommerce.CodeDesignTest do
     assert Map.keys(@maps) -- loose == [], "Take off @maps what has a shape now"
   end
 
+  test "nothing is said above a `defp`: the moduledoc or a better name says it" do
+    left =
+      for line <- File.stream!(@left),
+          [count, file] <- [String.split(line)],
+          into: %{},
+          do: {file, String.to_integer(count)}
+
+    now =
+      for file <- Path.wildcard("{lib,test}/**/*.{ex,exs}"),
+          count = file |> File.read!() |> above(),
+          count > 0,
+          into: %{},
+          do: {file, count}
+
+    more = for {file, count} <- now, count > Map.get(left, file, 0), do: file
+
+    assert more == [],
+           "Say it in the @moduledoc or with a better name, and take the comment away: #{said(more)}"
+
+    fewer = for {file, count} <- left, count != now[file], do: "#{now[file] || 0} #{file}"
+    assert fewer == [], "The list only gets shorter. Write in #{@left}: #{said(fewer)}"
+  end
+
   test "the checks see what they are for" do
+    comments = """
+      # Why it is so,
+      # and more.
+      defp one, do: 1
+
+      # TODO: the real one
+      defp two, do: 2
+
+      # About a public one
+      def three, do: 3
+    """
+
+    assert above(comments) == 1
+
     code = ~S"""
     :telemetry.execute([:mishka_commerce, :stock, :held], %{}, %{})
     @event [:mishka_cms, :stock, :held]
@@ -110,6 +150,16 @@ defmodule MishkaCommerce.CodeDesignTest do
           {&behind/1, [6, 7]}
         ],
         do: assert(lines(parsed(code), rule) == lines)
+  end
+
+  defp above(code) do
+    code
+    |> String.split("\n")
+    |> Enum.chunk_by(&(&1 =~ ~r/^\s*#/))
+    |> Enum.chunk_every(2, 1, :discard)
+    |> Enum.count(fn [[first | _lines], [next | _more]] ->
+      first =~ ~r/^\s*#(?! TODO| credo:)/ and next =~ ~r/^\s*defp /
+    end)
   end
 
   defp agrees(found, named, do_this) do

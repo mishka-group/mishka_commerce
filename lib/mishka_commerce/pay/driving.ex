@@ -12,6 +12,10 @@ defmodule MishkaCommerce.Pay.Driving do
   to (`MishkaCommerce.Pay.place_order/1`); and a person who accepts a payment. A try that did not end it is made
   again, after a minute at first and at most six hours apart.
 
+  What was sent back and is not in the provider's sum yet is read again first. When the gate refuses the money for
+  good, the payment has its reason and waits for a person. A part that a person took by hand is not the end of what
+  is waited for, and a time the provider's word set meanwhile is kept.
+
   ## Telemetry
 
   `[:mishka_cms, :commerce_pay, :drive]`, `%{count: 1, tries: n}`, `%{site_id:, provider:, payment_id:, outcome:}`: the
@@ -59,7 +63,6 @@ defmodule MishkaCommerce.Pay.Driving do
       {:error, :failed}
   end
 
-  # What was sent back and not seen in the provider's sum is read again first.
   defp driven(payment, placing) do
     sent = Refunding.look_again(payment)
 
@@ -69,7 +72,6 @@ defmodule MishkaCommerce.Pay.Driving do
     end
   end
 
-  # A refusal of the gate can end it too: the payment then has its reason, and waits for a person.
   defp after_all(outcome, %{id: id, site_id: site_id} = payment, sent) do
     if outcome == :not_owed, do: Settling.not_owed(payment)
 
@@ -106,7 +108,6 @@ defmodule MishkaCommerce.Pay.Driving do
     end
   end
 
-  # A part a person took by hand is not the end of what is waited for.
   defp waits_for(%{by_hand: true}, %{status: :pending}), do: nil
   defp waits_for(checkout, _payment), do: checkout
 
@@ -117,7 +118,6 @@ defmodule MishkaCommerce.Pay.Driving do
     end
   end
 
-  # A write of the provider's word that came meanwhile set another time, and keeps it.
   defp said(outcome, payment) do
     tries = payment.drive_tries + 1
 

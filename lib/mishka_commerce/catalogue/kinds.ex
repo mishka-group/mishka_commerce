@@ -9,6 +9,9 @@ defmodule MishkaCommerce.Catalogue.Kinds do
 
   A kind whose plugin the store switched off, or that fails, sells nothing: `can_sell/3` refuses, and
   a line of it counts as one with no stock and no parcel. What was sold before stays as it is.
+
+  What a kind keeps on a product (`kind_data`) is not sealed, so a value for a secret field of its settings is
+  refused.
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
@@ -92,7 +95,6 @@ defmodule MishkaCommerce.Catalogue.Kinds do
     end
   end
 
-  # `kind_data` is not sealed, so a secret never gets into it.
   defp secret?(section, data) do
     names = Secret.names(section)
     Enum.any?(data, fn {name, value} -> to_string(name) in names and value not in [nil, ""] end)

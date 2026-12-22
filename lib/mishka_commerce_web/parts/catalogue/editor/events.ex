@@ -19,6 +19,8 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Events do
   that is refused tells the page `{:editor_says, sentence}`.
 
   A pick of the two search boxes, `add_part` and `add_related`, becomes a row and leaves the box empty.
+
+  A row that moved keeps the focus on the button that moved it.
   """
 
   use MishkaGervaz.Form.Web.Events
@@ -75,7 +77,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Events do
 
   def handle(event, params, socket), do: super(event, params, socket)
 
-  # A row that moved keeps the focus on the button that moved it.
   defp stay_on("move", %{"list" => list, "key" => key, "way" => way}, %{static: %{id: id}})
        when is_map_key(@boxes, list),
        do: send(self(), {:editor_look, "#{id}-form_#{@boxes[list]}-#{key}-#{way}"})

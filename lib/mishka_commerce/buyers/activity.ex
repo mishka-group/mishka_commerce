@@ -12,6 +12,8 @@ defmodule MishkaCommerce.Buyers.Activity do
   admin reads the entries of their own store, and only who may read customers sees any.
 
   What a buyer did themself, and what the shop did, is on the customer's page and not here.
+
+  An amount is on the customer's page alone.
   """
 
   use MishkaCmsCore.ProviderRegistry, event: "activity:sources", priority: 50
@@ -94,7 +96,6 @@ defmodule MishkaCommerce.Buyers.Activity do
     }
   end
 
-  # The amounts are on the customer's page.
   defp words(:credit_given), do: gettext("A customer got store credit by hand")
   defp words(:credit_taken), do: gettext("Store credit of a customer was taken away")
   defp words(:credit_refund), do: gettext("A customer got a refund as store credit")

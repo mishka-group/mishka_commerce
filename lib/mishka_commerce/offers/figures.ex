@@ -6,6 +6,9 @@ defmodule MishkaCommerce.Offers.Figures do
   @moduledoc """
   The numbers the pages show about discounts: the tiles and the chart above the list, and the uses of one discount day by
   day. Each is read as the person who looks, so nobody counts what they may not see.
+
+  An amount is in the currency of the page, at the store's rate of today. One in a currency with no rate counts for
+  nothing, and the currency is named.
   """
 
   require Ash.Query
@@ -40,7 +43,6 @@ defmodule MishkaCommerce.Offers.Figures do
     }
   end
 
-  # A bit of its money has an amount in the currency of the page.
   defp rated?(%{currency: same}, same), do: true
 
   defp rated?(%{currency: from, site_id: site_id}, currency) do
@@ -54,7 +56,6 @@ defmodule MishkaCommerce.Offers.Figures do
 
   defp given(use), do: use.amount_minor + use.delivery_minor
 
-  # The six that brought the most, in the currency of the page.
   defp best(uses, currency, actor) do
     rows =
       uses
@@ -139,7 +140,6 @@ defmodule MishkaCommerce.Offers.Figures do
     |> money(currency)
   end
 
-  # In the smallest unit, at the store's rate of today. Nothing when nobody has given a rate.
   defp shown(minor, same, same, _site_id), do: minor
 
   defp shown(minor, from, currency, site_id) do

@@ -23,6 +23,9 @@ defmodule MishkaCommerce.Buyers.Merge do
     * is blocked when either was, so a merge never lifts a block. No tax stays as it was set on them;
     * hears news only when the newest answer of the two was a yes.
 
+  Who merges two buyers may not see discounts, and is told how many uses move all the same. The other gives way
+  first, so that its email and its account are free for the one who stays.
+
   ## Who is asked
 
   Two customers of different stores, an erased one, one merged already and a customer with themself are refused
@@ -76,7 +79,6 @@ defmodule MishkaCommerce.Buyers.Merge do
   defp count(resource, id, opts),
     do: resource |> Ash.Query.filter(customer_id == ^id) |> Ash.count!(opts)
 
-  # Who merges two buyers may not see discounts, and is told how many uses move all the same.
   defp used(id, site_id) do
     DiscountUse
     |> Ash.Query.filter(customer_id == ^id and is_nil(returned_at))
@@ -134,7 +136,6 @@ defmodule MishkaCommerce.Buyers.Merge do
 
   defp refusal(sentence), do: InvalidChanges.exception(fields: [:id], message: sentence)
 
-  # Both as they are now, held until the end. The other gives way first, so its email and its account are free.
   defp joined(%{valid?: false} = changeset), do: changeset
 
   defp joined(%{data: %{id: id}, tenant: site_id} = changeset) do

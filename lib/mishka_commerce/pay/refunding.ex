@@ -12,6 +12,9 @@ defmodule MishkaCommerce.Pay.Refunding do
   answer the provider was asked for later was written, so its sum has the refund (`seen/1`). The first two are counted
   beside the provider's sum. When it says no, the refund is forgotten. When nobody knows, because it did not answer, it
   stays `asked`: the same reference is sent again and is the same refund there.
+
+  Only an answer that says for certain that nothing moved counts as a no. Any other leaves it open whether the money
+  went back.
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
@@ -116,7 +119,6 @@ defmodule MishkaCommerce.Pay.Refunding do
     :ok
   end
 
-  # A no that is final: nothing moved. Any other answer leaves it open whether the money went back.
   defp refused?(%Rejected{code: "idempotency_error"}), do: false
   defp refused?(%Rejected{status: status}), do: status in 400..499 and status != 409
 

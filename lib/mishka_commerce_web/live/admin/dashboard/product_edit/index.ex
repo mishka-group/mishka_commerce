@@ -21,6 +21,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
   link of the admin around it, offers it on the next visit; this page's own links ask first. When somebody else saves the
   product meanwhile, a page with nothing typed follows, and one with changes says so and takes theirs in on its save.
 
+  An offer from an earlier visit is answered first, so what is typed now never goes over it.
+
   ## Whose store
 
   A master on All stores edits a product in the store it is of, and picks a store before they make one. A product of another
@@ -36,6 +38,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
 
   TODO: collections under "Where it shows" come with the collections lane, the custom fields with theirs, and "Ask Automation"
   with the job that writes a product's words.
+
+  The first units of a variant are counted here by who may count them, in a store that keeps them in one place.
   """
 
   use MishkaCmsCore.ExtensionLiveView
@@ -120,11 +124,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
     {:noreply, new_socket}
   end
 
-  # A page that says a rule links to where it is set.
   defp at(socket, "sold_out"), do: look(socket, "#{@form}-form_sold_out_way")
   defp at(socket, _nowhere), do: socket
 
-  # Who edits, and what the form is told of the store.
   defp store(%{assigns: %{current_user: user}} = socket, site_id) do
     editor = if user.site_id, do: user, else: AdminSite.acting(user, site_id)
     facts = Map.get(Stores.facts([site_id]), site_id, %{currency: nil})
@@ -155,7 +157,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
     end
   end
 
-  # The first units of a variant are counted here by who may count them, in a store that keeps them in one place.
   defp first_stock?(site_id, editor) do
     AccessPermissions.match?(editor, %{}, permissions: @stock) and
       site_id not in Stores.with_places([site_id])
@@ -190,7 +191,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
   defp kept(product, %{editor: editor, about: %{site_id: site_id}}),
     do: MishkaCommerce.kept_edit!(product && product.id, tenant: site_id, actor: editor)
 
-  # A new product starts from an empty draft, a saved one from itself.
   defp defaults(%{assigns: %{product: nil, about: about}} = socket),
     do: assign(socket, :defaults, %{about: about, draft: Draft.new(about.languages)})
 
@@ -268,7 +268,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
     |> Toast.push(:info, gettext("The changes are gone."))
   end
 
-  # The form starts over from what is saved now.
   defp again(
          %{assigns: %{product: product, current_user: user, about: %{language: language}}} =
            socket
@@ -359,8 +358,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
 
   def handle_info(_not_ours, socket), do: {:noreply, socket}
 
-  # gervaz starts the form over by itself after a save: an edit on its product, a new one empty, so that one
-  # is sent to what it made.
   defp saved(%{assigns: %{about: %{language: language}}} = socket, mode, %{id: id}) do
     {:ok, now} = ProductSheet.read(id, socket.assigns.current_user)
     socket = socket |> throw_away() |> say(mode, now) |> assign(saved: nil)
@@ -377,7 +374,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
     end
   end
 
-  # One line for what happened, and one for each thing that did not.
   defp say(%{assigns: %{saved: outcome}} = socket, mode, product) do
     outcome = outcome || %{stock: :not_asked, live: :not_asked}
 
@@ -400,7 +396,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
 
   defp done(:update, _status, name), do: gettext("{$name} is saved.", name: name)
 
-  # Somebody saved a product: a page with nothing typed follows, one with changes says so.
   defp heard(%{assigns: %{product: %{id: id, version: version}, current_user: user}} = socket) do
     case ProductSheet.read(id, user) do
       {:ok, %{version: ^version}} -> socket
@@ -416,7 +411,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
 
   ## What is kept
 
-  # An offer from before is answered first, so what is typed now never goes over it.
   defp keep_soon(%{assigns: %{about: %{kept: %{}}}} = socket), do: socket
 
   defp keep_soon(%{assigns: %{timer: nil}} = socket),

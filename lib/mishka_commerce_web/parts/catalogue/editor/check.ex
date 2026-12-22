@@ -13,6 +13,9 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
 
   A mistake is `{key, sentence}` under the field of the form that draws it, the key naming the cell: `{"n2.price", ...}`
   under `:variants_grid`, `{"en.name", ...}` under `:draft`, `{"en.slug", ...}` under `:listing`.
+
+  An option nobody filled in is not one, and a language with no word in it is one the product is not translated to. A
+  new variant with no code gets one, while an emptied box of a saved one keeps the code it has.
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
@@ -73,7 +76,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
     boxed(said)
   end
 
-  # Each mistake under the box that draws its cell, the address and the search words apart from the others.
   defp boxed(said) do
     said
     |> Enum.uniq()
@@ -226,11 +228,9 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
 
   defp rows(list), do: Enum.map(list, & &1["key"])
 
-  # An option nobody filled in is not one.
   defp named(options),
     do: Enum.reject(options, &(Draft.blank?(&1["name"]) and &1["values"] == []))
 
-  # A language with no word in it is one the product is not translated to.
   defp written(%{"texts" => texts}, %{languages: [main | _others] = languages}) do
     Enum.filter(languages, fn language ->
       words = Map.get(texts, language, %{})
@@ -282,7 +282,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
     |> then(&given(row, &1))
   end
 
-  # A new variant with no code gets one; an emptied box of a saved one keeps the code it has.
   defp with_code(facts, %{"sku" => sku}),
     do: if(Draft.blank?(sku), do: facts, else: Map.put(facts, :sku, sku))
 
@@ -377,7 +376,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
   defp placed(%{path: [:content, list | _the_list]} = error, _keys, _draft),
     do: [{list, sentence(error, cell(Map.get(error, :field)))}]
 
-  # What a live product may not lose (`MishkaCommerce.Catalogue.Changes.KeepSellable`).
   defp placed(%{field: :price_minor}, _keys, draft) do
     for %{"key" => key, "price" => price, "active" => "true"} <- draft["variants"],
         Draft.blank?(price),

@@ -6,6 +6,8 @@ defmodule MishkaCommerce.Buyers.Changes.TagMany do
   @moduledoc """
   Adds the tag of a `MishkaCommerce.Buyers.TagForm` to its customers, in one transaction, as the person who
   sent it. The customers who have it already are not touched.
+
+  A master on All stores has no store of their own, so the customers say whose they are.
   """
 
   use Ash.Resource.ManualCreate
@@ -31,7 +33,6 @@ defmodule MishkaCommerce.Buyers.Changes.TagMany do
     end
   end
 
-  # A master on All stores has no store of their own, so the customers say whose they are.
   defp customers(ids, nil, opts), do: read(:master_list, ids, opts)
   defp customers(ids, _store, opts), do: read(:list, ids, opts)
 

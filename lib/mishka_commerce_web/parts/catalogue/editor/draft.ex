@@ -22,6 +22,9 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
 
   A variant keeps its price, its stock, its code and itself as options change around it. A value added to an option makes
   new ones that start with the price, the cost and the weight of the first.
+
+  A variant that has no value of an option yet takes the option's first. A cost the person may not see is `nil`, and
+  its cell is neither drawn nor saved.
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
@@ -131,7 +134,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
     })
   end
 
-  # A cost the person may not see is `nil` here, and its cell is neither drawn nor saved.
   defp money(%Ash.ForbiddenField{}, _currency), do: nil
   defp money(minor, currency), do: Money.text(minor, currency) || ""
 
@@ -351,7 +353,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
     end
   end
 
-  # The variants the options make now, each the one that is there or a new one like the first.
   defp refit(%{"options" => before, "variants" => held} = draft, options) do
     counted = if live(options) == live(before), do: held, else: made(live(options), held)
     keys = Enum.map(counted, & &1["key"])
@@ -387,7 +388,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
     rows
   end
 
-  # A variant that has no value of an option yet takes the option's first.
   defp same?(held, values, options) do
     Enum.all?(options, fn %{"key" => key, "values" => [first | _more]} ->
       Map.get(held, key, first) == values[key]

@@ -11,6 +11,8 @@ defmodule MishkaCommerce.Buyers.Segments do
   Who may ask: the page of the segments and their file need the customers permission, by the policies of the resources.
   `names/1`, `holds?/2` and `known?/2` are for a discount, whose seller need not hold it: they say what a segment is called
   and whether the one buyer at the checkout is in it, and nothing of who else is.
+
+  A segment with no condition holds nobody: one that means everybody would be a mistake.
   """
 
   import Ash.Expr
@@ -35,7 +37,6 @@ defmodule MishkaCommerce.Buyers.Segments do
   def query(conditions, site_id),
     do: site_id |> everybody() |> Ash.Query.filter(^holding(conditions, site_id))
 
-  # With no condition nobody fits: a segment that means everybody would be a mistake.
   defp holding([], _site_id), do: expr(false)
 
   defp holding(conditions, site_id) do

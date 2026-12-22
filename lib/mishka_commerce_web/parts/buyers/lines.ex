@@ -6,6 +6,10 @@ defmodule MishkaCommerceWeb.Parts.Buyers.Lines do
   @moduledoc """
   The words of a buyer's small lists, for their tables: a line of store credit, a note, an address, and what
   happened. A row keeps what it was and never a sentence, so each is worded here in the reader's language.
+
+  A refund on an order, and a balance whose time was over, are written by the shop itself. What a buyer does in the
+  shop is written by the system too, and is not the system's doing. A changed field is named, and what it held is on
+  no line.
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
@@ -46,7 +50,6 @@ defmodule MishkaCommerceWeb.Parts.Buyers.Lines do
   defp credit_words(:moved, _source, _minor),
     do: {gettext("Moved to a merged account"), "link", :mute}
 
-  # A refund on an order and a balance whose time was over are written by the shop itself.
   defp credited(%{done_by: nil, kind: kind}) when kind in [:refund, :expired], do: :system
   defp credited(%{done_by: person}), do: person
 
@@ -108,7 +111,6 @@ defmodule MishkaCommerceWeb.Parts.Buyers.Lines do
     }
   end
 
-  # What a buyer does in the shop is written by the system too, and is not the system's doing.
   defp by_itself(kind, %{"by" => "system"})
        when kind not in [:claimed, :credit_spent, :agreed, :withdrew],
        do: :system
@@ -183,7 +185,6 @@ defmodule MishkaCommerceWeb.Parts.Buyers.Lines do
     Money.format(money)
   end
 
-  # How it came about, for the line under the title. What a field held is on no line.
   defp how(:changed, %{"fields" => fields}) when is_list(fields),
     do: fields |> Enum.map(&field/1) |> Enum.reject(&is_nil/1) |> Localized.list()
 

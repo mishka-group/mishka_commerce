@@ -13,6 +13,8 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Submit do
       is told as `{:editor_finished, outcome}` before gervaz's `{:form_saved, mode, product}`.
     * What the action refused is put at its cell. When somebody else saved in between, what only they changed is taken in
       and the rest stays as it was typed here, with theirs said under each cell both changed (`MishkaCommerceWeb.FormTemplates.Meanwhile`).
+    * Where the product goes and whether it is taxed are read from the record, so gervaz takes neither in by itself
+      after such a save: this does.
   """
 
   use MishkaGervaz.Form.Web.Events.SubmitHandler
@@ -61,7 +63,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Submit do
     |> without_kind(state)
   end
 
-  # A live product leaves the site with the save; one goes live after it.
   defp goes_to("live", %{status: :archived}), do: "draft"
   defp goes_to(to, %{status: status}), do: if(to != to_string(status), do: off_the_site(to))
   defp goes_to(to, nil), do: off_the_site(to)
@@ -139,7 +140,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Submit do
     State.update(state, form: %{form | source: source, params: source.params}, errors: errors)
   end
 
-  # Where the product goes and whether it is taxed are read from the record, so gervaz takes neither in by itself.
   defp theirs(params, before, now) do
     params
     |> follow("status_to", to_string(before.status), to_string(now.status))

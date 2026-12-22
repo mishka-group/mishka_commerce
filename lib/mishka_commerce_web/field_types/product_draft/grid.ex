@@ -14,6 +14,8 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
   written down, and here it is only shown.
 
   On a narrow page each variant is a card with the names of its boxes in it.
+
+  The columns follow the reader: no cost for who may not know it, no shelf for what has none.
   """
 
   use MishkaCommerceWeb.FieldTypes.ProductDraft
@@ -158,7 +160,6 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
     """
   end
 
-  # What a variant's row is drawn from.
   defp row(assigns, %{"key" => key} = variant) do
     %{
       variant: variant,
@@ -183,7 +184,6 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
   attr(:stock, :any, required: true)
   attr(:photo, :string, default: nil)
 
-  # The only variant of a product, as plain fields.
   defp one(assigns) do
     ~H"""
     <div
@@ -224,7 +224,6 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
     """
   end
 
-  # One variant of many: a row of the grid, and a card on a narrow page.
   defp line(assigns) do
     assigns =
       assign(assigns,
@@ -370,7 +369,6 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
   defp note("sku", _row), do: gettext("Your own code for it, if you have one.")
   defp note(_cell, _row), do: nil
 
-  # The columns follow what the reader sees: no cost for who may not know it, no shelf for what has none.
   defp columns(true, true),
     do:
       "@[600px]:grid-cols-[minmax(92px,1.1fr)_minmax(92px,1.2fr)_minmax(58px,0.7fr)_minmax(58px,0.7fr)_minmax(58px,0.7fr)_52px_58px_44px] @[600px]:gap-1.5"
@@ -408,7 +406,6 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
 
   ## The pieces beside the grid
 
-  # The next value of an option. Its form stands after the product's own, so Enter adds the value and saves nothing.
   defp new_value(%{state: %{static: %{id: id}}, option: %{"key" => key}} = assigns) do
     assigns = assign(assigns, :form, "#{id}-value-#{key}")
 
@@ -463,7 +460,6 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
 
   attr(:row, :map, required: true)
 
-  # What the kind of the product keeps for each variant.
   defp kind_settings(%{row: %{about: %{variant_kind: nil}}} = assigns), do: ~H""
 
   defp kind_settings(%{row: %{field: field, key: key, about: about, variant: variant}} = assigns) do
