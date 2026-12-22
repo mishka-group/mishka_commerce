@@ -282,6 +282,10 @@ _A payment SDK for Elixir: plugin-based providers, Stripe in full, PayPal includ
 ## mishka_pay:ash usage
 [mishka_pay:ash usage rules](deps/mishka_pay/usage-rules/ash.md)
 <!-- mishka_pay:ash-end -->
+<!-- mishka_pay:offline-start -->
+## mishka_pay:offline usage
+[mishka_pay:offline usage rules](deps/mishka_pay/usage-rules/offline.md)
+<!-- mishka_pay:offline-end -->
 <!-- mishka_pay:paypal-start -->
 ## mishka_pay:paypal usage
 [mishka_pay:paypal usage rules](deps/mishka_pay/usage-rules/paypal.md)
