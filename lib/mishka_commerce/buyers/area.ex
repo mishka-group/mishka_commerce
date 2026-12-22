@@ -70,7 +70,7 @@ defmodule MishkaCommerce.Buyers.Area do
         label: gettext_noop("Segments"),
         path: "/admin/dashboard/commerce/segments",
         module: Segments.Index,
-        parent: "commerce",
+        parent: "commerce.customers",
         order: 95,
         permissions: @names
       }
