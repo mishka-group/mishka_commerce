@@ -10,7 +10,6 @@ defmodule MishkaCommerceWeb.Parts.Pay.Words do
   alias MishkaCmsCore.Localized
   alias MishkaCommerce.Money
 
-  # Under this part of the payments going through, a page says it in amber.
   @fine 0.92
 
   @doc "A part between 0 and 1 as a percent, or \"n/a\" for nothing."

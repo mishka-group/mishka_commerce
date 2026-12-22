@@ -11,7 +11,7 @@ defmodule MishkaCommerceWeb.ThumbBar do
 
   A tab is drawn when `MishkaCommerceWeb.SidebarMenu` has its entry and the reader sees it, so a page
   that is not built yet has no tab. The page being read marks its tab through its entry's parents; any
-  other page marks More. The number is the sidebar's (`@sidebar_counts`, kept live by the core).
+  other page, and one whose tab the reader does not see, marks More. The number is the sidebar's (`@sidebar_counts`, kept live by the core).
   `MishkaCommerceWeb.Components.design_styles/1` draws the bar and keeps the page's end clear of it.
   """
 
@@ -41,11 +41,12 @@ defmodule MishkaCommerceWeb.ThumbBar do
   @spec thumb_bar(map()) :: Phoenix.LiveView.Rendered.t()
   def thumb_bar(assigns) do
     user = AccessPermissions.with_permissions(assigns.user)
+    tabs = tabs(user)
 
     assigns =
       assign(assigns,
-        here: tab(assigns.page),
-        tabs: tabs(user),
+        here: assigns.page |> tab() |> among(tabs),
+        tabs: tabs,
         counts: assigns.counts || Counts.for_viewer(Map.get(user, :site_id)),
         sheet: @sheet
       )
@@ -100,6 +101,13 @@ defmodule MishkaCommerceWeb.ThumbBar do
       end
 
     for {key, icon} <- @tabs, item = seen[key], do: {item, icon}
+  end
+
+  defp among(key, tabs) do
+    case Enum.any?(tabs, fn {item, _icon} -> item.key == key end) do
+      true -> key
+      false -> :more
+    end
   end
 
   @doc "The tab the page `page` (a LiveView module) marks: an entry's key, or `:more`."

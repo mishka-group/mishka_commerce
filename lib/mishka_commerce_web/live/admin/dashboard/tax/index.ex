@@ -108,7 +108,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Tax.Index do
   defp places({:ok, %{key_set: key_set}}, scope), do: MishkaCommerce.tax_places!(key_set, scope)
   defp places({:off, _why}, _scope), do: []
 
-  # What a buyer usually pays here, or a plain sum while nobody did.
   defp cart(%{currency: currency} = report) do
     case Report.sums(report) do
       %{through: count, paid: %Money{minor: minor} = paid} when count > 0 and minor >= count ->
@@ -219,7 +218,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Tax.Index do
     ]
   end
 
-  # Only a place of the list is asked for, and the service answers away from the page.
   defp try_cart(%{assigns: %{places: places, site_id: site_id, cart: cart}} = socket, id) do
     case Enum.find(places, &(&1.id == id and TaxTry.possible?(&1))) do
       nil ->
@@ -267,7 +265,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Tax.Index do
   defp prices_said(%{settings: %{@in_prices => true}}), do: gettext("inside the prices")
   defp prices_said(_added), do: gettext("added at the checkout")
 
-  # The service of a provider is known by the provider's name.
   defp service_name(service, %{account: {:ok, %{provider: provider}}}) do
     if service == MishkaCommerce.Pay.TaxServices.OfProvider,
       do: Provider.label_of(provider),

@@ -16,6 +16,9 @@ defmodule MishkaCommerceWeb.Templates.Parts do
     * `dense`: `true` for the 10px rows of Orders and Products, 13px otherwise
     * `more`: the words of the button that reads the next rows, a text or a function
     * `empty_text`: the line under the words of an empty list, a text or a function
+    * `filter_labels`: `true` to show the names of the filters above them, for a list whose "Everyone" would not say
+      of what; they are read out alone otherwise
+    * `found`: a function of the number of rows that match, for the words beside the filters
     * `row_label`: the field a row's link and its tick are read out by, or `{module, function}` of the record,
       `:name` when not said
     * `above`: `{module, function}` of a component drawn over the card, given the table's `state`, such as the
@@ -152,6 +155,12 @@ defmodule MishkaCommerceWeb.Templates.Parts do
   attr(:table, :map, required: true, doc: "the assigns `prepare/1` made")
   attr(:surface, :boolean, default: true)
   attr(:filters, :boolean, default: true)
+
+  attr(:keep, :boolean,
+    default: false,
+    doc: "the inner block stays when no row is shown, and hides its rows itself (`shown/1`)"
+  )
+
   attr(:class, :any, default: nil)
   slot(:inner_block, required: true)
   slot(:lead, doc: "between the page's own rows and the filters")
@@ -185,7 +194,8 @@ defmodule MishkaCommerceWeb.Templates.Parts do
       {render_slot(@table.before_table, @given)}
       {render_slot(@lead)}
       <.filters :if={@filters} table={@table} given={@given} />
-      <.picked_bar table={@table} />
+      <div :if={@table.ticks?} id={"#{@table.static.id}-picked"}><.picked_bar table={@table} /></div>
+      <div :if={@keep} id={"#{@table.static.id}-body"}>{render_slot(@inner_block)}</div>
       <Components.list_state
         :if={@shown == :loading}
         state={:loading}
@@ -223,7 +233,9 @@ defmodule MishkaCommerceWeb.Templates.Parts do
           {words(get_in(empty(@table), [:action, :label]))}
         </Components.action_button>
       </Components.list_state>
-      <div class={[@shown != :rows && "hidden"]}>{render_slot(@inner_block)}</div>
+      <div :if={!@keep} id={"#{@table.static.id}-body"} class={[@shown != :rows && "hidden"]}>
+        {render_slot(@inner_block)}
+      </div>
       <.foot :if={@shown == :rows} table={@table} surface={@surface} />
       {Shared.render_overlays(@table)}
     </div>
@@ -235,10 +247,12 @@ defmodule MishkaCommerceWeb.Templates.Parts do
 
   defp above(_table), do: nil
 
-  defp shown(%{loading?: true}), do: :loading
-  defp shown(%{failed_first?: true}), do: :error
-  defp shown(%{empty?: true}), do: :empty
-  defp shown(_table), do: :rows
+  @doc "What stands where the rows are: the rows, or why there are none."
+  @spec shown(map()) :: :loading | :error | :empty | :rows
+  def shown(%{loading?: true}), do: :loading
+  def shown(%{failed_first?: true}), do: :error
+  def shown(%{empty?: true}), do: :empty
+  def shown(_table), do: :rows
 
   defp empty(%{static: %{config: config}}), do: Map.get(config, :empty_state) || %{}
 
@@ -268,6 +282,7 @@ defmodule MishkaCommerceWeb.Templates.Parts do
         all: all,
         tabs: Enum.reject(tabs, &(&1.name == options[:lanes])),
         others: others,
+        found: found(options[:found], state),
         quiet: quiet,
         switch: switch(static, options),
         edit: edit_template(assigns.table) || nil
@@ -280,7 +295,11 @@ defmodule MishkaCommerceWeb.Templates.Parts do
           @switch != [] or @edit != nil or
           @table.parts.filters_place != []
       }
-      class="mk-filters flex flex-wrap items-end gap-2 px-5 pt-2.5 pb-3 max-[980px]:px-0"
+      id={"#{@table.static.id}-filters"}
+      class={[
+        "mk-filters flex flex-wrap items-end gap-2 px-5 pt-2.5 pb-3 max-[980px]:px-0",
+        @table.options[:filter_labels] && "mk-labelled"
+      ]}
       data-testid={@table.testid <> "-filters"}
     >
       <form
@@ -324,6 +343,14 @@ defmodule MishkaCommerceWeb.Templates.Parts do
         record={nil}
         context={Map.put(Slots.context(@table.state.current_user), :table, @table.myself)}
       />
+      <span
+        :if={@found}
+        role="status"
+        class="self-end pb-2.5 text-xs font-semibold text-[#6f6d68]"
+        data-testid={@table.testid <> "-found"}
+      >
+        {@found}
+      </span>
       <div class="ms-auto flex flex-wrap items-center gap-2 max-[640px]:ms-0">
         <.dynamic_component
           :if={@table.state.supports_archive}
@@ -373,6 +400,11 @@ defmodule MishkaCommerceWeb.Templates.Parts do
     </div>
     """
   end
+
+  defp found(words, %{total_count: count}) when is_function(words, 1) and is_integer(count),
+    do: words.(count)
+
+  defp found(_words, _state), do: nil
 
   defp switch(static, options) do
     looks = if Shared.show_switcher?(static), do: static.switchable_templates, else: []
@@ -573,12 +605,13 @@ defmodule MishkaCommerceWeb.Templates.Parts do
 
   @doc "The frame that scrolls the columns sideways, and gives them up under 980px."
   attr(:table, :map, required: true)
+  attr(:class, :any, default: nil)
   slot(:inner_block, required: true)
 
   @spec sheet(map()) :: Phoenix.LiveView.Rendered.t()
   def sheet(assigns) do
     ~H"""
-    <div class="overflow-x-auto max-[980px]:overflow-visible">
+    <div class={["overflow-x-auto max-[980px]:overflow-visible", @class]}>
       <div
         role="table"
         aria-label={words(@table.options[:label]) || gettext("The list")}
@@ -715,7 +748,12 @@ defmodule MishkaCommerceWeb.Templates.Parts do
       {@rest}
     >
       <.open_link table={@table} record={@record} />
-      <span :if={@table.ticks?} role="cell" class="relative z-[1] max-[980px]:order-0">
+      <span
+        :if={@table.ticks?}
+        id={"#{@id}-tick"}
+        role="cell"
+        class="relative z-[1] max-[980px]:order-0"
+      >
         <.record_tick table={@table} record={@record} />
       </span>
       <div
@@ -785,7 +823,7 @@ defmodule MishkaCommerceWeb.Templates.Parts do
       id={"#{@table.static.id}-#{@record.id}-buttons"}
       role="cell"
       class={[
-        "relative z-[1] flex min-w-0 items-center gap-1.5",
+        "relative z-[1] flex min-w-0 items-center gap-1.5 [&_.lbl]:whitespace-nowrap [&>div]:flex-wrap min-[981px]:[&>div]:justify-end",
         @class || @look
       ]}
     >
@@ -814,6 +852,7 @@ defmodule MishkaCommerceWeb.Templates.Parts do
 
     assigns =
       assign(assigns,
+        id: "#{static.id}-#{assigns.record.id}-open",
         path: Shared.row_path(static, assigns.record, state),
         event: Shared.row_event(static, assigns.record),
         label: row_label(options, assigns.record),
@@ -821,11 +860,12 @@ defmodule MishkaCommerceWeb.Templates.Parts do
       )
 
     ~H"""
-    <.link :if={@path} navigate={@path} class={@link} data-testid={@table.testid <> "-open"}>
+    <.link :if={@path} id={@id} navigate={@path} class={@link} data-testid={@table.testid <> "-open"}>
       <span class="sr-only">{@label}</span>
     </.link>
     <button
       :if={@event}
+      id={@id}
       type="button"
       phx-click={JS.push(elem(@event, 0), value: elem(@event, 1))}
       class={@link}
@@ -836,7 +876,12 @@ defmodule MishkaCommerceWeb.Templates.Parts do
     """
   end
 
-  @doc "The tick that picks a record."
+  @doc """
+  The tick that picks a record. The row is drawn again as it is picked, and the bar of picked rows comes in above.
+  The browser keeps the tick in its place, and the keyboard on it, only when everything around and before it is known
+  by an `id` and nothing new comes between: so each of those has one, and the bar comes in a place that is always
+  there.
+  """
   attr(:table, :map, required: true)
   attr(:record, :any, required: true)
 
@@ -868,6 +913,7 @@ defmodule MishkaCommerceWeb.Templates.Parts do
     <.dynamic_component
       module={@table.static.ui_adapter}
       function={:checkbox}
+      look={:tick}
       id={"#{@table.static.id}-#{@name}-#{@value}"}
       name={@name}
       value={@value}

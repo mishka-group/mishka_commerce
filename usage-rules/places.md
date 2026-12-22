@@ -1,0 +1,123 @@
+# Places on pages
+
+A part of yours on an admin page of Commerce: a card, a button, a column. A place with no part draws nothing, so a store
+without your plugin sees no gap.
+
+```elixir
+defmodule MyShop.CareCard do
+  @moduledoc "How to look after a product, beside it."
+
+  use Phoenix.Component
+  use Gettext, backend: MishkaCmsCore.Gettext
+
+  use MishkaCommerce.Slot,
+    place: MishkaCommerce.Events.product_side(),
+    key: "my_shop.care_card",
+    label: "Care",
+    summary: "How to look after the product.",
+    render: {__MODULE__, :card},
+    permissions: ["admin:dashboard:commerce:catalogue"]
+
+  alias MishkaCommerceWeb.Components
+
+  @doc "The card, given `part`, `record` (the product) and `context`."
+  @spec card(map()) :: Phoenix.LiveView.Rendered.t()
+  def card(assigns) do
+    ~H"""
+    <Components.card title={gettext("Care")} testid="my-shop-care">
+      {gettext("Wash by hand.")}
+    </Components.card>
+    """
+  end
+end
+```
+
+- **`render: {module, function}`** is a function component, **`component:`** a LiveComponent, for a part with a state of its
+  own. Give one of them.
+- It is given `part`, `record` and `context`. `context.site_id` is the store and `nil` for a master who looks at All
+  stores; `context.actor` is the person. On All stores a part is drawn when it is on by default.
+- **`permissions`**: holding any one is enough. Leave it out only for what every person on that page may read. It hides the
+  part; the action behind it needs its own policy.
+- `shown?/1`, when you define it, is given `context` and says whether to draw at all.
+- `order` is its rank in the place, low first. `icon` and `tone` are for a button.
+- Draw with `MishkaCommerceWeb.Components`. A table or a form in your part is mishka_gervaz's, with
+  `ui_adapter MishkaCommerceWeb.UIAdapter`.
+- Read your data in the part, for its one record. A column is drawn for each row: read nothing in it, use what the record
+  holds.
+
+## Drawn now
+
+| Place | Status | Where | `record` | Note |
+|---|---|---|---|---|
+| `commerce:products:filters` | now | beside the filters of Products | none | it draws; the list is not narrowed by it |
+| `commerce:products:grid_columns` | now | a column of the price grid | the variant | - |
+| `commerce:products:columns` | now | a column of the list | the product | - |
+| `commerce:product:actions` | now | the head of One product | the product | a button; with no look of its own its press runs `handle` |
+| `commerce:product:main` | now | the wide column | the product | - |
+| `commerce:product:timeline` | now | under "What happened" | the product | - |
+| `commerce:product:side` | now | the narrow column | the product | - |
+| `commerce:stock:filters` | now | beside the filters of Stock | none | it draws; the list is not narrowed by it |
+| `commerce:stock:locations` | now | under the places | none | - |
+| `commerce:customers:tiles` | now | the tiles over the list | none | - |
+| `commerce:customers:groups` | now | the groups over the list | none | - |
+| `commerce:customer:actions` | now | the head of One customer | the customer | give it a `render` or a `component`: the page runs no `handle` yet |
+| `commerce:customer:tiles` | now | the tiles over one customer | the customer | - |
+| `commerce:customer:main` | now | the wide column | the customer | - |
+| `commerce:customer:credit` | now | under the store credit | the customer | - |
+| `commerce:customer:timeline` | now | under what happened | the customer | - |
+| `commerce:customer:side` | now | the narrow column | the customer | - |
+| `commerce:discount:actions` | now | the head of One discount | the discount | give it a `render` or a `component`: the page runs no `handle` yet |
+| `commerce:discount:side` | now | the narrow column | the discount | - |
+| `commerce:provider:side` | now | the narrow column of One provider | a `MishkaCommerce.Pay.ProviderRow`: its `id` is the provider's | - |
+| `commerce:tax:buyers` | now | under the business buyers of Tax | none | - |
+| `commerce:settings:sections` | now | a card of Settings | none | say `area:`: `"main"`, `"side"` or `"setup"` |
+| `commerce:mobile:product` | now | One product on a phone | the product | - |
+
+## Not drawn yet
+
+The page, or the spot on it, is not built. The names are fixed.
+
+| Place | Status |
+|---|---|
+| `commerce:overview:cards` | not yet |
+| `commerce:overview:needs` | not yet |
+| `commerce:orders:filters` | not yet |
+| `commerce:orders:bulk_actions` | not yet |
+| `commerce:orders:columns` | not yet |
+| `commerce:order:actions` | not yet |
+| `commerce:order:main` | not yet |
+| `commerce:order:timeline` | not yet |
+| `commerce:order:side` | not yet |
+| `commerce:order:risk` | not yet |
+| `commerce:product_edit:set` | not yet |
+| `commerce:product_edit:sections` | not yet |
+| `commerce:product_edit:related` | not yet |
+| `commerce:product_edit:sold_out` | not yet |
+| `commerce:collection:side` | not yet |
+| `commerce:shipment:actions` | not yet |
+| `commerce:shipment:side` | not yet |
+| `commerce:shipping:pickup` | not yet |
+| `commerce:shipping:local` | not yet |
+| `commerce:zone:side` | not yet |
+| `commerce:returns:filters` | not yet |
+| `commerce:return:actions` | not yet |
+| `commerce:return:money` | not yet |
+| `commerce:return:side` | not yet |
+| `commerce:carts:recovery` | not yet |
+| `commerce:cart:actions` | not yet |
+| `commerce:cart:side` | not yet |
+| `commerce:storefront:blocks` | not yet |
+| `commerce:emails:campaigns` | not yet |
+| `commerce:stores:columns` | not yet |
+| `commerce:store:cards` | not yet |
+| `commerce:extend:cards` | not yet |
+| `commerce:module:side` | not yet |
+| `commerce:developers:tools` | not yet |
+| `commerce:mobile:tabs` | not yet |
+| `commerce:mobile:return` | not yet |
+| `commerce:mobile:cart` | not yet |
+| `commerce:mobile:customer` | not yet |
+| `commerce:mobile:discount` | not yet |
+| `commerce:mobile:couriers` | not yet |
+| `commerce:mobile:providers` | not yet |
+| `commerce:mobile:plugin` | not yet |

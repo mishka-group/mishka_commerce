@@ -1,0 +1,442 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
+  # Not async: `localhost` is served from the node's site cache (`MishkaCommerce.ConnCase`).
+  use MishkaCommerce.ConnCase, async: false
+
+  import MishkaCommerce.Test.Offers, only: [order: 3]
+
+  alias MishkaCmsCore.ErrorsExceptions.NotFoundError
+  alias MishkaCmsCore.Runtime.States.SettingsState
+  alias MishkaCommerce.{Events, Offers, Settings, Test}
+  alias MishkaCommerce.Test.Hooks.Offers, as: Parts
+  alias MishkaCommerce.Test.Kinds.SecondCheaper
+  alias MishkaCommerce.Test.World
+
+  @moduletag :store
+  @path "/admin/dashboard/commerce/discounts"
+  @seller ["admin:dashboard:commerce:discount"]
+  @both @seller ++ ["admin:dashboard:commerce:customer"]
+
+  defp by(store), do: [tenant: store.site.id, actor: Test.actor(store, @both)]
+
+  defp discount(store, name, facts \\ %{}) do
+    code = String.upcase(String.replace(name, " ", ""))
+    known = %{name: name, kind: "percent", percent: 10, code: code, once_per_customer: false}
+    MishkaCommerce.create_discount!(Map.merge(known, facts), by(store))
+  end
+
+  # An order of one thing of 48.00 with the code, by a buyer of its own.
+  defp sold(store, code) do
+    site_id = store.site.id
+
+    {:ok, cart} =
+      Offers.Cart.builder(%{
+        currency: store.profile.currency,
+        delivery_minor: 700,
+        lines: [%{id: "line", unit_minor: 4_800, quantity: 1}]
+      })
+
+    email = "buyer#{System.unique_integer([:positive])}@example.com"
+    buyer = MishkaCommerce.create_customer!(%{name: "Buyer", email: email}, by(store))
+
+    {:ok, _order} =
+      order(Offers.price(cart, site_id, code: code, visitor: email, address: nil), buyer, cart)
+  end
+
+  defp open(conn, path \\ @path) do
+    {:ok, view, _html} = live(conn, path)
+    render_async(view, 2_000)
+    view
+  end
+
+  defp press(view, testid) do
+    view |> element("[data-testid=#{testid}]") |> render_click()
+    at_rest(view)
+  end
+
+  defp row(view, event, %{id: id}) do
+    send(view.pid, {:row_action, event, %{"id" => id}})
+    at_rest(view)
+  end
+
+  defp fill(view, window, values, how \\ :submit) do
+    render_async(view, 2_000)
+    form = element(view, "##{window} form")
+
+    case how do
+      :submit -> render_submit(form, %{"form" => values})
+      :change -> render_change(form, %{"form" => values})
+    end
+
+    at_rest(view)
+  end
+
+  defp undo(view) do
+    view |> element("[data-role=gervaz-toast] button", "Undo") |> render_click()
+    at_rest(view)
+  end
+
+  defp state(store, %{id: id}),
+    do: MishkaCommerce.get_discount!(id, [load: [:state]] ++ by(store)).state
+
+  setup %{site: site} = context do
+    Map.merge(context, %{seller: admin_conn(site, @seller)})
+  end
+
+  describe "the list" do
+    test "of a store has its own, with what they brought, and no store column", %{
+      seller: seller,
+      store: store
+    } do
+      discount(store, "Spring")
+      discount(store, "Winter", %{start: :draft})
+      discount(Test.store(), "Elsewhere")
+      sold(store, "SPRING")
+
+      view = open(seller)
+      html = render(view)
+      assert html =~ "SPRING" and html =~ "WINTER"
+      refute html =~ "ELSEWHERE"
+      refute has_element?(view, "[data-role=column-title]", "Store")
+      assert words(view, "commerce-discounts-head") =~ "1 discount works at the checkout"
+      assert words(view, "commerce-discounts-tile-orders") =~ "1"
+      assert words(view, "commerce-discounts-tile-sales") =~ "$50.20"
+      assert words(view, "commerce-discounts-tile-given") =~ "$4.80"
+      assert words(view, "commerce-discounts-brought-rows") =~ "SPRING"
+      assert words(view, "commerce-discounts-back") =~ "10.5"
+    end
+
+    test "with nothing in it says so, and draws no empty bars", %{seller: seller} do
+      view = open(seller)
+      assert words(view, "commerce-discounts-head") =~ "No discount works"
+      assert words(view, "commerce-discounts-brought-empty") =~ "No discount was used"
+      refute has_element?(view, "[data-testid=commerce-discounts-back]")
+    end
+
+    test "of a master has every store's, and no switch of one store", %{conn: conn, store: store} do
+      other = Test.store()
+      discount(store, "Spring")
+      discount(other, "Elsewhere")
+      view = open(conn)
+      html = render(view)
+      assert html =~ "SPRING" and html =~ "ELSEWHERE" and html =~ other.site.name
+      assert words(view, "commerce-discounts-head") =~ "money in USD"
+      refute has_element?(view, "[data-testid=commerce-discounts-free-delivery]")
+      assert has_element?(view, "[data-testid=commerce-discounts-free-delivery-each]")
+    end
+
+    test "of a master says what is not in the numbers, and never draws it as zero", %{
+      conn: conn,
+      store: store
+    } do
+      yen = World.world() |> World.store(:tea, currency: "JPY") |> World.store()
+      discount(store, "Spring")
+      discount(yen, "Haru")
+      sold(store, "SPRING")
+      sold(yen, "HARU")
+      view = open(conn)
+
+      brought = words(view, "commerce-discounts-brought-rows")
+      assert brought =~ "SPRING" and brought =~ store.site.name
+      refute brought =~ "HARU"
+      assert words(view, "commerce-discounts-unrated") =~ "JPY"
+    end
+
+    test "says when somebody tries many codes, and so does the Overview", %{
+      seller: seller,
+      site: site,
+      store: store
+    } do
+      SettingsState.put(site.id, "mishka_commerce.installed", "0.0.1")
+      on_exit(fn -> SettingsState.delete(site.id, "mishka_commerce.installed") end)
+      owner = admin_conn(site, ["admin:dashboard:commerce:*"])
+      refute has_element?(open(seller), "[data-testid=commerce-discounts-guesses]")
+      for _wrong <- 1..200, do: Offers.Guesses.watch(store.site.id)
+
+      assert words(open(seller), "commerce-discounts-guesses") =~ "many discount codes"
+
+      assert words(open(owner, "/admin/dashboard/commerce"), "commerce-overview-needs-guesses") =~
+               "many discount codes"
+    end
+
+    test "is not for who holds only orders", %{site: site, store: store} do
+      %{id: id} = discount(store, "Spring")
+      orders = admin_conn(site, ["admin:dashboard:commerce:order"])
+
+      for path <- [@path, "#{@path}/#{id}"] do
+        assert {:error, {kind, %{to: to}}} = live(orders, path)
+        assert kind in [:redirect, :live_redirect]
+        refute to =~ "discounts"
+      end
+    end
+
+    test "in yen has no decimals", %{conn: conn} do
+      yen = World.world() |> World.store(:tea, currency: "JPY") |> World.store()
+      discount = discount(yen, "Haru", %{kind: "amount", percent: nil, amount_minor: 500})
+      view = open(conn, "#{@path}/#{discount.id}")
+      assert words(view, "commerce-discount-facts") =~ "¥500"
+      refute words(view, "commerce-discount-sums") =~ "."
+    end
+  end
+
+  describe "a press" do
+    test "on a row pauses, resumes and starts, each with its Undo", %{
+      seller: seller,
+      store: store
+    } do
+      spring = discount(store, "Spring")
+      later = Date.add(Offers.Days.today(store.site.id), 9)
+      autumn = discount(store, "Autumn", %{start: :later, starts_on: later})
+      view = open(seller)
+
+      assert row(view, "pause", spring) =~ "is paused"
+      assert state(store, spring) == :off
+      undo(view)
+      assert state(store, spring) == :on
+
+      assert row(view, "start", autumn) =~ "works at the checkout now"
+      assert state(store, autumn) == :on
+      undo(view)
+      assert state(store, autumn) == :scheduled
+    end
+
+    test "on a discount of another store does nothing", %{seller: seller} do
+      other = Test.store()
+      theirs = discount(other, "Elsewhere")
+      assert row(open(seller), "pause", theirs) =~ "This discount is gone."
+      assert state(other, theirs) == :on
+    end
+
+    test "on the switch saves it for the store", %{seller: seller, store: store} do
+      view = open(seller)
+      assert press(view, "commerce-discounts-free-delivery") =~ "takes no code now"
+      assert Settings.get(Offers.with_free_delivery_key(), store.site.id) == false
+      press(view, "commerce-discounts-free-delivery")
+      assert Settings.get(Offers.with_free_delivery_key(), store.site.id) == true
+    end
+  end
+
+  describe "the form" do
+    test "makes a code, and says before what it will do", %{seller: seller, store: store} do
+      view = open(seller)
+      press(view, "commerce-discounts-new")
+
+      values = %{
+        "kind" => "percent",
+        "percent" => "20",
+        "name" => "Spring",
+        "code" => "spring20",
+        "start" => "now",
+        "together" => "none"
+      }
+
+      assert fill(view, "commerce-discount-new", values, :change) =~ "$"
+      assert fill(view, "commerce-discount-new", values) =~ "SPRING20"
+      assert [%{percent: 20, name: "Spring"}] = MishkaCommerce.list_discounts!(by(store))
+      assert render(view) =~ "works at the checkout now"
+    end
+
+    test "comes filled in for a segment, of this store alone", %{site: site, store: store} do
+      segment = fn store ->
+        condition = %{"field" => "tag", "op" => "has", "value" => "Studio"}
+
+        MishkaCommerce.create_segment!(
+          %{name: "Studios", conditions: [condition]},
+          by(store)
+        )
+      end
+
+      mine = segment.(store)
+      theirs = segment.(Test.store())
+      seller = admin_conn(site, @both)
+
+      view = open(seller, "#{@path}?segment=#{mine.id}")
+      assert has_element?(view, "#commerce-discount-new form")
+      assert has_element?(view, "#commerce-discount-new option[value='#{mine.id}'][selected]")
+
+      for id <- [theirs.id, "nonsense"],
+          do:
+            refute(
+              has_element?(open(seller, "#{@path}?segment=#{id}"), "#commerce-discount-new form")
+            )
+    end
+
+    test "has the kinds of the plugins that are on", %{seller: seller, store: store} do
+      refute render(open(seller)) =~ "commerce-discounts-kind-"
+      Test.plug_in(store, SecondCheaper)
+      view = open(seller)
+
+      assert has_element?(
+               view,
+               "[data-testid='commerce-discounts-kind-#{SecondCheaper.info().key}']"
+             )
+    end
+  end
+
+  describe "one discount" do
+    test "says its rules, its use and what a cart comes to", %{seller: seller, store: store} do
+      spring = discount(store, "Spring", %{limit_total: 5, first_order_only: true})
+      sold(store, "SPRING")
+      view = open(seller, "#{@path}/#{spring.id}")
+
+      facts = words(view, "commerce-discount-facts")
+      assert facts =~ "10%" and facts =~ "A code the buyer types"
+      assert facts =~ "Every buyer, on a first order" and facts =~ "Nothing else"
+      assert words(view, "commerce-discount-limit") =~ "1 of 5"
+      assert words(view, "commerce-discount-best-day") =~ "Best day"
+      assert words(view, "commerce-discount-message") =~ "The buyer saves"
+      assert words(view, "commerce-discount-history-rows") =~ "Created"
+      assert words(view, "commerce-discount-link") =~ "/?code=SPRING"
+
+      usual = words(view, "commerce-discount-total")
+      view |> element("[phx-click=try][phx-value-option=big]") |> render_click()
+      refute words(view, "commerce-discount-total") == usual
+    end
+
+    test "tells the staff the whole reason it does not count", %{seller: seller, store: store} do
+      paused = discount(store, "Spring")
+      MishkaCommerce.pause_discount!(paused, by(store))
+      view = open(seller, "#{@path}/#{paused.id}")
+      assert words(view, "commerce-discount-message") =~ "paused"
+
+      auto = discount(store, "Auto", %{automatic: true, code: nil, start: :draft})
+      view = open(seller, "#{@path}/#{auto.id}")
+      assert words(view, "commerce-discount-message") =~ "draft"
+      refute has_element?(view, "[data-testid=commerce-discount-hand-out]")
+    end
+
+    test "is edited with an Undo of the rules", %{seller: seller, store: store} do
+      spring = discount(store, "Spring")
+      view = open(seller, "#{@path}/#{spring.id}")
+
+      press(view, "commerce-discount-edit-open")
+
+      html = fill(view, "commerce-discount-edit", %{"percent" => "25", "name" => "Spring"})
+      assert html =~ "Saved. The next cart gets the new rules."
+      assert words(view, "commerce-discount-facts") =~ "25%"
+      undo(view)
+      assert words(view, "commerce-discount-facts") =~ "10%"
+    end
+
+    test "is duplicated as a draft", %{seller: seller, store: store} do
+      spring = discount(store, "Spring")
+      view = open(seller, "#{@path}/#{spring.id}")
+      assert press(view, "commerce-discount-duplicate") =~ "Open the copy"
+      assert length(MishkaCommerce.list_discounts!(by(store))) == 2
+    end
+
+    test "is given another code while it is a draft, with an Undo", %{
+      seller: seller,
+      store: store
+    } do
+      draft = discount(store, "Spring", %{start: :draft})
+      view = open(seller, "#{@path}/#{draft.id}")
+      press(view, "commerce-discount-edit-open")
+
+      assert fill(view, "commerce-discount-edit", %{"new_code" => "no good"}) =~
+               "3 to 20 letters and digits"
+
+      fill(view, "commerce-discount-edit", %{"new_code" => "maker"})
+      assert has_element?(view, "[data-testid=commerce-discount-code]", "MAKER")
+      undo(view)
+      assert has_element?(view, "[data-testid=commerce-discount-code]", "SPRING")
+
+      MishkaCommerce.start_discount!(draft, by(store))
+      view = open(seller, "#{@path}/#{draft.id}")
+      press(view, "commerce-discount-edit-open")
+      refute has_element?(view, "#commerce-discount-edit [name='form[new_code]']")
+    end
+
+    test "is deleted only once it does not run, and comes back", %{seller: seller, store: store} do
+      spring = discount(store, "Spring")
+      view = open(seller, "#{@path}/#{spring.id}")
+      assert press(view, "commerce-discount-remove") =~ "Pause it first."
+
+      press(view, "commerce-discount-pause")
+      press(view, "commerce-discount-remove")
+      view |> element("[data-role=gervaz-question] form") |> render_submit(%{})
+      at_rest(view)
+      assert has_element?(view, "[data-testid=commerce-discount-not-here]")
+
+      undo(view)
+      assert has_element?(view, "[data-testid=commerce-discount-page]")
+      assert state(store, spring) == :off
+    end
+
+    test "makes many single codes, exports them and deletes them", %{
+      site: site,
+      seller: seller,
+      store: store
+    } do
+      spring = discount(store, "Spring")
+      view = open(seller, "#{@path}/#{spring.id}")
+      press(view, "commerce-discount-make-codes")
+      html = fill(view, "commerce-discount-many", %{"count" => "12", "prefix" => "MAKERS"})
+      assert html =~ "codes are made"
+      assert words(view, "commerce-discount-codes") =~ "and 9 more"
+
+      file = seller |> get("#{@path}/#{spring.id}/codes") |> response(200)
+      assert length(Regex.scan(~r/MAKERS-/, file)) == 12
+
+      orders = admin_conn(site, ["admin:dashboard:commerce:order"])
+
+      assert_raise NotFoundError, fn -> get(orders, "#{@path}/#{spring.id}/codes") end
+
+      press(view, "commerce-discount-drop-codes")
+      view |> element("[data-role=gervaz-question] form") |> render_submit(%{})
+      assert at_rest(view) =~ "The single codes are deleted."
+      refute has_element?(view, "[data-testid=commerce-discount-codes]")
+    end
+
+    test "of another store, deleted or made up is not here", %{seller: seller} do
+      theirs = discount(Test.store(), "Elsewhere")
+
+      for id <- [theirs.id, Ash.UUID.generate(), "nonsense"] do
+        view = open(seller, "#{@path}/#{id}")
+        assert has_element?(view, "[data-testid=commerce-discount-not-here]")
+        refute render(view) =~ "ELSEWHERE"
+      end
+    end
+
+    test "is changed by a master on All stores in its own store", %{conn: conn} do
+      other = Test.store()
+      theirs = discount(other, "Elsewhere")
+      view = open(conn, "#{@path}/#{theirs.id}")
+      assert render(view) =~ other.site.name
+      press(view, "commerce-discount-pause")
+      assert state(other, theirs) == :off
+    end
+
+    test "names its segment, and links it for who may see buyers", %{
+      site: site,
+      seller: seller,
+      store: store
+    } do
+      condition = %{"field" => "tag", "op" => "has", "value" => "Studio"}
+
+      segment =
+        MishkaCommerce.create_segment!(%{name: "Studios", conditions: [condition]}, by(store))
+
+      club = discount(store, "Club", %{segment_id: segment.id})
+      link = "a[href$='segments?seg=#{segment.id}']"
+
+      view = open(seller, "#{@path}/#{club.id}")
+      assert words(view, "commerce-discount-segment") =~ "Studios"
+      refute has_element?(view, link)
+      assert has_element?(open(admin_conn(site, @both), "#{@path}/#{club.id}"), link)
+    end
+
+    test "has a plugin's part in each place", %{seller: seller, store: store} do
+      spring = discount(store, "Spring")
+      refute render(open(seller, "#{@path}/#{spring.id}")) =~ "Part of"
+      Enum.each(Parts.all(), &Test.plug_in(store, &1))
+      html = render(open(seller, "#{@path}/#{spring.id}"))
+
+      for place <- [Events.discount_actions(), Events.discount_side()],
+          do: assert(html =~ "Part of test.#{String.replace(place, ":", "_")} for #{spring.id}")
+    end
+  end
+end

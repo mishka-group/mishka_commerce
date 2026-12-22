@@ -36,6 +36,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Product.Index do
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, LivePage, Panel, RecordPage, Windows}
   alias MishkaCommerce.Catalogue.Helpers.{History, Stores}
   alias MishkaCommerce.Catalogue.{ProductExport, ProductSheet, Variant}
+  alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerceWeb.{Components, Design, ProductExportController, Slots, UIAdapter}
 
   alias MishkaCommerceWeb.Parts.Catalogue.{
@@ -47,6 +48,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Product.Index do
   }
 
   alias MishkaCommerceWeb.Shared.{LiveSwitch, Pages, Refusal, StoreName}
+  alias MishkaCommerceWeb.Templates.EditGrid.Leaving
   alias MishkaGervaz.Table.Web.Live, as: Table
   alias MishkaGervaz.Toast
 
@@ -59,6 +61,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Product.Index do
       socket
       |> assign(product: nil, products: @products)
       |> Ask.attach()
+      |> Leaving.attach()
       |> Windows.attach()
       |> LiveSwitch.tables(["products", "stock"], &load/1)
       |> Toast.attach()
@@ -166,5 +169,5 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Product.Index do
   end
 
   defp subtitle(%{listed: %{line: line, other: other}}),
-    do: [other, line] |> Enum.reject(&(&1 in [nil, ""])) |> Enum.join(" · ")
+    do: Bidi.dotted([other, line])
 end

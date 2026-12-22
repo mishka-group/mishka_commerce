@@ -126,7 +126,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentProvider.Index do
 
   defp address(_no_host, _connection), do: nil
 
-  # What a buyer who pays by hand reads, and the way it is written on. With several, each is in the list.
   defp told(scope, %{} = connection, %{by_hand: true, id: id}) do
     way = scope |> MishkaCommerce.pay_ways!() |> Enum.find(&(&1.provider == id))
 
@@ -151,8 +150,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentProvider.Index do
     end
   end
 
-  # Which stores of the install use this provider. Only a master sees another store at all, and one who picked a store
-  # asks for all of them as the master they are.
   defp used_by(actor, id) do
     if AdminSite.master?(actor),
       do:
@@ -241,7 +238,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentProvider.Index do
   def handle_info({:commerce, _area, _moment, _about}, socket), do: {:noreply, refresh(socket)}
   def handle_info(_not_ours, socket), do: {:noreply, socket}
 
-  # One that was connected before still has its keys, so it is only turned on again.
   defp connect(socket, %{connection: %{state: :off}, id: id}),
     do: Asked.reconnect(socket, id, &refresh/1)
 
@@ -285,7 +281,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentProvider.Index do
       else: gettext("{$provider} is in test mode.", names(assigns))
   end
 
-  # The connection is read again as the person who pressed.
   defp change(%{assigns: %{id: id}} = socket, fun, said) do
     with {:ok, %{} = connection} <- MishkaCommerce.pay_connection(id, scope(socket)),
          {:ok, _changed} <- fun.(connection, scope(socket)) do

@@ -30,15 +30,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.TaxTest do
 
   defp opened(site, names \\ @keeper) do
     {:ok, view, _html} = live(admin_conn(site, names), @path)
-    settled(view)
+    at_rest(view)
     view
-  end
-
-  defp settled(view) do
-    Enum.each(1..2, fn _read ->
-      render(view)
-      render_async(view, 5_000)
-    end)
   end
 
   defp place!(store, country \\ "DE"),
@@ -53,13 +46,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.TaxTest do
     assert words(view, "commerce-tax-test") =~ "test mode"
 
     view |> element("[data-testid=commerce-tax-collect-open]") |> render_click()
-    settled(view)
+    at_rest(view)
 
     view
     |> element("#commerce-tax-collect form")
     |> render_submit(%{"form" => %{"country" => "DE", "tax_number" => "DE 123"}})
 
-    settled(view)
+    at_rest(view)
 
     assert [%{country: "DE", tax_number: "DE 123"} = place] =
              MishkaCommerce.tax_places!(:test, scope(store))
@@ -69,7 +62,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.TaxTest do
     send(view.pid, {:row_action, "tax_stop", %{"id" => place.id}})
     assert unmarked(render(view)) =~ "Stop collecting tax in Germany?"
     view |> element("[data-role=gervaz-question] form") |> render_submit()
-    settled(view)
+    at_rest(view)
     assert MishkaCommerce.tax_places!(:test, scope(store)) == []
   end
 
@@ -78,7 +71,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.TaxTest do
     view = opened(site)
     refute has_element?(view, "[data-testid=commerce-tax-answer-total]")
     view |> element("[data-testid='commerce-tax-try-place-#{place.id}']") |> render_click()
-    settled(view)
+    at_rest(view)
     assert words(view, "commerce-tax-answer-tax") =~ "$2.40"
     assert words(view, "commerce-tax-answer-total") =~ "$24.00"
   end
@@ -87,11 +80,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.TaxTest do
     Settings.get("commerce.tax.in_prices", site.id)
     view = opened(site)
     view |> element("[data-testid=commerce-tax-in-prices-in]") |> render_click()
-    settled(view)
+    at_rest(view)
     assert Settings.get("commerce.tax.in_prices", site.id)
     assert words(view, "commerce-tax-stat-prices") =~ "With tax"
     view |> element("[data-testid=commerce-tax-ask-business]") |> render_click()
-    settled(view)
+    at_rest(view)
     assert Settings.get("commerce.tax.ask_business", site.id)
   end
 

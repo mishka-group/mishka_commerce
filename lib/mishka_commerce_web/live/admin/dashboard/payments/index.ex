@@ -118,7 +118,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Payments.Index do
     )
   end
 
-  # The payment step in the language the shop is written in, whatever the reader's own is.
   defp step(site_id, usual) do
     language = site_id |> Languages.site() |> hd()
 
@@ -217,7 +216,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Payments.Index do
   def handle_info({:commerce, _area, _moment, _about}, socket), do: {:noreply, refresh(socket)}
   def handle_info(_not_ours, socket), do: {:noreply, socket}
 
-  # One that was connected before still has its keys, so it is only turned on again.
   defp connect(socket, %{state: :broken, id: id}), do: Asked.reconnect(socket, id, &refresh/1)
 
   defp connect(socket, %{id: id}),
@@ -225,7 +223,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Payments.Index do
 
   defp connect(socket, nil), do: refresh(socket)
 
-  # The list keeps its own order, so it is told, and nothing jumps under the pointer.
   defp move(socket, id, to) do
     with {:ok, way} <- MishkaCommerce.pay_way(id, scope(socket)),
          {:ok, _moved} <- MishkaCommerce.move_pay_way(way, to, scope(socket)) do
@@ -237,7 +234,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Payments.Index do
     end
   end
 
-  # The payment is read again as the person who pressed, so an id of another store finds nothing.
   defp with_payment(socket, id, fun, said) do
     with {:ok, payment} <- MishkaCommerce.payment(id, scope(socket)),
          {:ok, _done} <- fun.(payment, scope(socket)) do
@@ -269,7 +265,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Payments.Index do
 
   defp offered(ways), do: Enum.filter(ways, &(&1.offered and &1.open))
 
-  # How often the ways that are offered now go through, each weighed by how much it is used.
   defp goes_through(ways) do
     sums = for way <- offered(ways), do: way.sums
     Report.part(Enum.sum_by(sums, & &1.through), Enum.sum_by(sums, &(&1.through + &1.failed)))
@@ -349,7 +344,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Payments.Index do
     )
   end
 
-  # The way that goes through most often, and whether it stands where most buyers begin.
   defp best_said(ways) do
     offered = offered(ways)
 
@@ -402,7 +396,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Payments.Index do
     end
   end
 
-  # What a payment usually comes to here, once somebody paid.
   defp usual_cart(%{through: 0}), do: nil
 
   defp usual_cart(%{paid: %Money{minor: minor} = paid, through: count}),

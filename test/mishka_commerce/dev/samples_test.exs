@@ -14,6 +14,7 @@ defmodule MishkaCommerce.Dev.SamplesTest do
   alias MishkaCommerce.Hooks.Seed
   alias MishkaCommerce.Pay.Payment
   alias MishkaCommerce.Test
+  alias MishkaCommerce.Test.Bank
 
   setup do
     settings = SettingsState.snapshot()
@@ -112,10 +113,12 @@ defmodule MishkaCommerce.Dev.SamplesTest do
          :test |> MishkaCommerce.tax_places!(scope) |> Enum.map(& &1.country)}
       end
 
+    by_hand = if Code.ensure_loaded?(Bank), do: ["offline"], else: []
+
     assert paid == [
-             {["offline", "stripe"], true, []},
+             {by_hand ++ ["stripe"], true, []},
              {["stripe"], true, ["JP"]},
-             {["offline", "paypal", "stripe"], true, ["AE"]}
+             {by_hand ++ ["paypal", "stripe"], true, ["AE"]}
            ]
   end
 

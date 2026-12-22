@@ -63,6 +63,13 @@ SPDX-License-Identifier: Apache-2.0
   >
     <:before_table :let={table}>
       <SavedViews.row views={@saved_views} state={table.state} myself={table.myself} />
+      <span
+        :if={@merges > 0}
+        id={"#{@list}-pick-none-#{@merges}"}
+        hidden
+        phx-mounted={pick_none(table.myself)}
+        data-testid="commerce-customers-pick-none"
+      ></span>
     </:before_table>
   </.live_component>
 

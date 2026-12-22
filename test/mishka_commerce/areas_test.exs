@@ -9,6 +9,23 @@ defmodule MishkaCommerce.AreasTest do
   alias MishkaCommerce.Areas
   alias MishkaCommerceWeb.{Routes, SidebarMenu}
 
+  # The table "The menu" of issue #3: the entries under Commerce in their order, each with those under it.
+  @table [
+    {"commerce.overview", ~w(commerce.live commerce.reports)},
+    {"commerce.orders", ~w(commerce.fulfilment commerce.returns commerce.carts)},
+    {"commerce.products", ~w(commerce.collections commerce.stock)},
+    {"commerce.customers", ~w(commerce.segments)},
+    {"commerce.discounts", []},
+    {"commerce.shipping", []},
+    {"commerce.payments", ~w(commerce.tax commerce.payouts)},
+    {"commerce.storefront", ~w(commerce.languages commerce.emails)},
+    {"commerce.extend", ~w(commerce.flow commerce.rules commerce.fields commerce.developers)},
+    {"commerce.settings", ~w(commerce.stores commerce.plan)}
+  ]
+
+  # Built before the page it belongs under: it stands in that page's place until the page exists.
+  @before_its_parent ["commerce.languages"]
+
   test "there are the 17 areas of the plan" do
     assert length(Areas.all()) == 17
   end
@@ -35,16 +52,56 @@ defmodule MishkaCommerce.AreasTest do
     for %{key: key} <- SidebarMenu.items(), do: assert(SidebarMenu.permissions(key) != [])
   end
 
+  test "every entry has the parent and the place the menu of the plan gives it" do
+    links = Enum.filter(SidebarMenu.items(), & &1.nav)
+
+    menu = for key <- under(links, "commerce"), do: {key, under(links, key)}
+
+    assert menu == Enum.flat_map(@table, &built(&1, Enum.map(links, fn link -> link.key end)))
+  end
+
+  # The core up to 0.0.10 hides an entry whose parent the reader may not open; the next one moves it up.
+  test "who may open Stock and not Products opens the page, and has it under Commerce" do
+    stock = Enum.find(SidebarMenu.items(), &(&1.key == "commerce.stock"))
+    permissions = ["admin:dashboard:commerce:stock"]
+
+    assert Sidebar.visible_to?(stock, reader(permissions))
+    refute "commerce.products" in keys(permissions)
+
+    core = :mishka_cms_core |> Application.spec(:vsn) |> to_string()
+
+    case Version.compare(core, "0.0.10") do
+      :gt -> assert keys(permissions) == ["commerce", "commerce.stock"]
+      _released -> assert keys(permissions) == ["commerce"]
+    end
+  end
+
   test "the sidebar shows Commerce with its pages to a holder of any of its permissions, and to nobody else" do
     assert keys(["admin:dashboard:commerce:order"]) == ["commerce", "commerce.overview"]
     assert keys(["admin:dashboard:commerce:settings"]) == ["commerce", "commerce.settings"]
     assert keys(["admin:dashboard:blog:post"]) == []
   end
 
-  defp keys(permissions) do
-    user = %{site_id: Ash.UUID.generate(), permissions: Enum.map(permissions, &%{name: &1})}
+  defp under(links, parent) do
+    links
+    |> Enum.filter(&(&1.parent == parent))
+    |> Enum.sort_by(&{&1.order, &1.key})
+    |> Enum.map(& &1.key)
+  end
 
-    user
+  defp built({key, children}, links) do
+    case key in links do
+      true -> [{key, Enum.filter(children, &(&1 in links))}]
+      false -> for child <- children, child in links, child in @before_its_parent, do: {child, []}
+    end
+  end
+
+  defp reader(permissions),
+    do: %{site_id: Ash.UUID.generate(), permissions: Enum.map(permissions, &%{name: &1})}
+
+  defp keys(permissions) do
+    permissions
+    |> reader()
     |> Sidebar.menu()
     |> inspect(limit: :infinity, printable_limit: :infinity)
     |> then(&Regex.scan(~r/key: "(commerce[a-z._]*)"/, &1, capture: :all_but_first))

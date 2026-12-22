@@ -30,7 +30,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Moves do
   alias MishkaCommerce.Catalogue.Helpers.Names
   alias MishkaCommerce.Catalogue.{Product, ProductList}
   alias MishkaCommerceWeb.Shared.{Pages, Refusal}
-  alias MishkaGervaz.Table.Web.DataLoader
+  alias MishkaGervaz.Table.Web.{DataLoader, Events}
   alias MishkaGervaz.Toast
   alias Phoenix.LiveView.Socket
 
@@ -75,9 +75,22 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Moves do
   @doc false
   def picked_export(ids, state), do: picked(:export, ids, state)
 
+  @doc "The question before the `count` picked products are archived. The table may not know how many they are."
+  @spec archive_title(pos_integer() | nil) :: String.t()
+  def archive_title(nil), do: gettext("Archive every product the list shows?")
+
+  def archive_title(count),
+    do:
+      gettext(
+        ".input {$count :number}\n.match $count\none {{Archive {$count} product?}}\n* {{Archive {$count} products?}}",
+        count: count
+      )
+
+  # Products that are moved are no longer picked; the page draws their rows again (`run/3`).
   defp picked(move, ids, state) do
-    send(self(), {:products_picked, move, few(shown(ids, state))})
-    {:ok, state}
+    ids = few(shown(ids, state))
+    send(self(), {:products_picked, move, ids})
+    {:ok, if(move == :export or ids == :too_many, do: state, else: Events.clear_selection(state))}
   end
 
   defp few(ids) when length(ids) > @most, do: :too_many
@@ -227,7 +240,10 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Moves do
   defp said(:publish, name), do: gettext("{$name} is live. Buyers can see it.", name: name)
 
   defp said(:unpublish, name),
-    do: gettext("{$name} is a draft now. Hidden from the site, kept in the admin.", name: name)
+    do:
+      gettext("{$name} is a draft now. Buyers no longer see it; you go on working on it here.",
+        name: name
+      )
 
   defp said(:hide, name), do: gettext("{$name} is hidden from the site.", name: name)
 
@@ -241,7 +257,8 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Moves do
 
   defp said_of_many(:unpublish, count),
     do:
-      gettext("{$count} products are drafts now. Hidden from the site, kept in the admin.",
+      gettext(
+        "{$count} products are drafts now. Buyers no longer see them; you go on working on them here.",
         count: count
       )
 
@@ -370,6 +387,10 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Moves do
   end
 
   ## Reading
+
+  @doc "The products of `undo/2`'s moves as they are now, for the table to put back in their place."
+  @spec records([map()], map()) :: [map()]
+  def records(moves, user), do: moves |> Enum.map(& &1.id) |> read(user) |> Map.values()
 
   defp read(ids, user) do
     Product

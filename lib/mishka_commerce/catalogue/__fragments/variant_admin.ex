@@ -266,6 +266,7 @@ defmodule MishkaCommerce.Catalogue.Fragments.VariantAdmin do
 
         template_options dense: true,
                          testid: "commerce-variants",
+                         quiet: [:mark],
                          label: fn -> dgettext("mishka_gervaz", "Variants") end,
                          more: fn -> dgettext("mishka_gervaz", "Show more variants") end,
                          min_width: 600,
@@ -275,6 +276,7 @@ defmodule MishkaCommerce.Catalogue.Fragments.VariantAdmin do
                          filters_place: {VariantRow, :filters_place},
                          edit_template: :commerce_edit_grid,
                          close: {VariantRow, :close},
+                         check: {VariantCells, :check},
                          save: {VariantCells, :save}
       end
     end

@@ -2,5 +2,11 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-# Every exception names its file and warning, with its reason here. There is none.
-[]
+# Every exception names its file and warning, with its reason here.
+[
+  # A right code gives its try back: Hammer counts by any number, and its type names only those above nothing.
+  {"lib/mishka_commerce/offers/guesses.ex", :call},
+  {"lib/mishka_commerce/offers/guesses.ex", :no_return},
+  # Asked of gervaz only where it has it. Goes with gervaz 0.0.17.
+  {"lib/mishka_commerce_web/ui_adapter.ex", :call_to_missing}
+]

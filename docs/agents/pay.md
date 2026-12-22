@@ -64,9 +64,13 @@ Every one that asks a provider raises inside a transaction. Every `{:error, sent
 - A page asks for its rows and sums by the domain (`pay_provider_rows`, `pay_way_rows`, `payment_report`,
   `payments_that_need_you`, `tax_places`) as the person who looks. It counts nothing itself.
 - What moves money or changes the mode asks first (`Ask`), and reads the row again as that person when it is confirmed.
+- A provider that was connected before still has its keys, so "Connect" only turns it on again.
+- "Used by" names other stores, so it is read only for a master, and as the master they are (`site_id: nil`), also when
+  they picked one store.
+- The payment step is drawn in the language the shop is written in, not in the reader's.
 - No text of a provider is shown: `Setup`, `Parts.Pay.Words` and `TaxTry` have the sentences.
-- Where a plugin joins: the lists `commerce:payments:providers`, `commerce:provider:methods` and `commerce:tax:services`,
-  the places `commerce:provider:side` and `commerce:tax:buyers`.
+- Where a plugin joins: the lists `commerce:provider:methods` and `commerce:tax:services`, the places
+  `commerce:provider:side` and `commerce:tax:buyers`. A provider itself joins mishka_pay, and is on the page by that.
 
 ## Traps
 

@@ -11,6 +11,9 @@ defmodule MishkaCommerce.Pay.Samples do
   of it can reach a provider: a checkout and "Check the connection" say what to do. `docs/guides/payments-test-keys.md` says how real
   test keys are pasted.
 
+  The place tax is collected in was never told to a tax service, so its row is written and not asked for. Kiln adds the
+  tax at the checkout, as a shop of the United States does. A fee is near what a card usually costs a seller.
+
   A payment is not told by a provider here, so its row is written as it would be after that. Its `reference` is the number
   of the order, and `order_id/2` is the id the order's own sample takes.
   """
@@ -72,13 +75,11 @@ defmodule MishkaCommerce.Pay.Samples do
     MishkaCommerce.connect_provider!(%{provider: provider, mode: :test, test_keys: keys}, scope)
   end
 
-  # In the United States the tax is added at the checkout.
   defp prices("kiln", %{site_id: site_id, actor: actor}),
     do: {:ok, _kept} = Settings.put(actor, "commerce.tax.in_prices", false, site_id)
 
   defp prices(_others, _sample), do: :ok
 
-  # The place was never told to a tax service, so it is written and not asked for.
   defp collect(nil, _sample, _scope), do: :ok
 
   defp collect(country, %{site_id: site_id} = sample, scope) do
@@ -159,7 +160,6 @@ defmodule MishkaCommerce.Pay.Samples do
     MishkaCommerce.Pay.to_pay(money).amount
   end
 
-  # What a card usually costs a seller, near enough for a sample.
   defp fee(minor), do: div(minor * 29, 1000)
 
   @doc "The id of the sample order `number` of a store, the same at every seed."

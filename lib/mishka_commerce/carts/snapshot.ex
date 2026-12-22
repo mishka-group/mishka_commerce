@@ -123,7 +123,6 @@ defmodule MishkaCommerce.Carts.Snapshot do
 
   def main_validator(_no_line), do: wrong(:lines, "at least one line")
 
-  # What is no number, or below zero, is said by its own field.
   defp whole?(%{} = amounts) do
     Enum.all?(amounts, fn {name, value} -> name not in @amounts or is_integer(value) end)
   end

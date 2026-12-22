@@ -12,7 +12,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Overview.Index do
   install has no store at all.
 
   On a store it is the overview. What it shows of a day with nothing to do is all there is for now:
-  the numbers and the "Needs you" list join it with the pages they count.
+  the numbers and the "Needs you" list join it with the pages they count. Its one line by now is that someone tries
+  many discount codes (`MishkaCommerce.Offers.Guesses`), until the person reads their notification of it.
   """
 
   use MishkaCmsCore.ExtensionLiveView
@@ -24,8 +25,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Overview.Index do
 
   on_mount(MishkaCmsCore.Accounts.AdminSite)
 
+  alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.Site
   alias MishkaCmsCoreWeb.Live.Admin.Components.ExtensionInstallerPanel
+  alias MishkaCommerce.Offers.Guesses
   alias MishkaCommerce.{Permissions, Provision, Topics}
   alias MishkaCommerce.Store.StoreProfile
   alias MishkaCommerceWeb.Shared.StoreName
@@ -41,7 +44,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Overview.Index do
       |> assign(
         page_title: gettext("Store overview"),
         site_name: StoreName.of(user.site_id),
-        settings?: settings?(user)
+        settings?: settings?(user),
+        guessed_at: Guesses.waiting(user)
       )
       |> ExtensionInstallerPanel.setup(
         app: :mishka_commerce,

@@ -13,7 +13,6 @@ defmodule MishkaCommerceWeb.Parts.Pay.TaxPlace do
   alias MishkaCommerceWeb.FieldTypes.Countries
   alias Phoenix.HTML.Form
 
-  # Where a tax is a state's or a province's and not the country's alone.
   @by_region ~w(US CA)
 
   @doc "The place: the country, and its state or province."

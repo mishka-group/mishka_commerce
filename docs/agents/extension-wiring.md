@@ -70,7 +70,8 @@ Rules:
 
 ## 2. Routes: `MishkaCommerceWeb.Routes`
 
-An area answers its routes from its `routes/1`, and `MishkaCommerceWeb.Routes` folds them:
+An area answers its routes from its `routes/1`, and `MishkaCommerceWeb.Routes` folds them (the orders of these examples come
+with their lane):
 
 ```elixir
 # lib/mishka_commerce/orders/area.ex
@@ -115,6 +116,11 @@ The row "Commerce" itself is declared by `MishkaCommerce.Store.Area`.
 
 - The menu of #3 has one entry, Commerce, and two levels under it, with counts on Orders and
   Products. It appears under **Plugins**.
+- **Where an entry goes**: `parent:` is the entry of #3's table it stands under (`"commerce.products"` for Stock), and
+  `order:` its place among its siblings. `areas_test.exs` holds that table with the key of every entry, built or not:
+  an entry under another parent, in another order or with a key the table does not have fails.
+- A page under a parent the reader may not open moves up, in the parent's place (core after 0.0.10). So a page asks
+  for its own permission alone, never for its parent's too.
 - A page that is not a menu link (one order, one product) is still declared, with `nav: false`, and
   lights the entry it belongs to. This is the one place its gate is written down.
 - Each page reads its own gate from here:
@@ -210,8 +216,11 @@ Its own events are `commerce:*`, listed on #3 (AGENTS.md, rule 26).
    removing the package removes it all.
 2. A new page means a route in `Routes`, an item in `SidebarMenu` (`nav: false` if it is not a
    link), and `on_mount` reading its gate from `SidebarMenu.permissions/1`.
-3. A new hook goes into its group in `Application.plugins/0`, with a comment naming the event.
+3. A new hook goes into its area's `plugins/0`; one that belongs to no area into `MishkaCommerce.Application`.
 4. Install is idempotent and runs only on an admin's request.
 5. The host's config lines for Commerce stay local; only the extension's own files are committed.
-6. The test host in `test/support/` mirrors the CMS router and pipelines, so tests exercise real
+6. What changes a line of the sidebar's status card calls `MishkaCmsCore.Layouts.SidebarStatus.changed/1` with the site once
+   the change is committed (`Ash.Changeset.after_transaction/2`, as `lib/mishka_commerce/store/__changes/tell_store.ex`). Before
+   the commit the card reads the old row and keeps it.
+7. The test host in `test/support/` mirrors the CMS router and pipelines, so tests exercise real
    tenancy and permissions.
