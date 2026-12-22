@@ -615,6 +615,21 @@ defmodule MishkaCommerce.Stock do
     end
   end
 
+  @doc "Undoes a count or a change by hand, named by its `group_id`, as the person of `opts`. Once."
+  @spec undo(String.t(), keyword()) :: {:ok, StockMove.t()} | {:error, term()}
+  def undo(group_id, opts) do
+    StockMove
+    |> Ash.Query.for_read(:read, %{}, opts)
+    |> Ash.Query.filter(group_id == ^group_id)
+    |> Ash.Query.sort(id: :asc)
+    |> Ash.Query.limit(1)
+    |> Ash.read_one(not_found_error?: true)
+    |> case do
+      {:ok, move} -> MishkaCommerce.undo_stock_move(move, opts)
+      {:error, error} -> {:error, error}
+    end
+  end
+
   defp count_note,
     do: gettext("Shelf count of {$day}", day: Date.to_iso8601(Date.utc_today()))
 

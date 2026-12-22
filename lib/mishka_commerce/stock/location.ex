@@ -19,14 +19,15 @@ defmodule MishkaCommerce.Stock.Location do
   use Ash.Resource,
     otp_app: :mishka_commerce,
     domain: MishkaCommerce,
-    extensions: [AshEvents.Events, GuardedStruct.AshResource, MishkaGervaz.Resource],
+    extensions: [AshEvents.Events, GuardedStruct.AshResource],
     notifiers: [Ash.Notifier.PubSub],
     fragments: [
+      MishkaCommerce.Stock.Fragments.PlaceTable,
       MishkaCommerce.Stock.Fragments.Kept,
       MishkaCommerce.Resources.Fragments.StockPolicies
     ]
 
-  use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
+  use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Runtime.Resources.Changes.TenantFromSite
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
@@ -66,10 +67,15 @@ defmodule MishkaCommerce.Stock.Location do
   end
 
   actions do
-    read :places do
-      description "The places the store has, the Shop first."
-      filter expr(active)
-      prepare build(sort: [id: :asc], load: [:units, :variant_count])
+    for {name, master?} <- [places: false, master_places: true] do
+      read name do
+        description "The places the store has, the Shop first."
+        pagination offset?: true, keyset?: true, required?: false, countable: true
+        filter expr(active)
+        prepare build(sort: [id: :asc], load: [:units, :variant_count])
+        multitenancy if(master?, do: :bypass_all, else: :enforce)
+        validate {TenantContext, require_master: master?}
+      end
     end
 
     create :create do
@@ -206,9 +212,10 @@ defmodule MishkaCommerce.Stock.Location do
   end
 
   aggregates do
-    sum :units, :levels, :on_shelf, default: 0
+    sum :units, :levels, :on_shelf, default: 0, multitenancy: :bypass
 
     count :variant_count, :levels do
+      multitenancy :bypass
       filter expr(on_shelf > 0)
     end
   end
