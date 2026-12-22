@@ -12,7 +12,7 @@ Read the repo you are in first. Its existing tree is the authority, and this fil
   - `lib/app/workers/__helpers/pipeline.ex` → `App.Workers.Helpers.Pipeline`
   - `lib/app/runtime/authoring/__strict/violation.ex` → `App.Runtime.Authoring.Strict.Violation`
 
-  Folders in use: `__actions`, `__calculations`, `__changes`, `__checks`, `__embeddeds`, `__mixins`, `__notifiers`, `__preparations`, `__validations`, `__helpers` (and the one-file `_helpers.ex`, below).
+  Folders in use: `__actions`, `__calculations`, `__changes`, `__checks`, `__embeddeds`, `__fragments`, `__mixins`, `__notifiers`, `__preparations`, `__validations`, `__helpers` (and the one-file `_helpers.ex`, below).
 - **What other parts call stays at the top level.** Behaviours, events, provisioning and the domain stay there. What only one part uses moves into that part's `__` folder.
 - **Shared helpers live in the closest folder that holds every caller.** A function written the same way in two modules moves out of both, to a helper:
 
