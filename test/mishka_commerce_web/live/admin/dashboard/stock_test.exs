@@ -71,7 +71,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
       site: site,
       world: world
     } do
-      world = mugs(world)
+      mugs(world)
       World.world() |> World.store(:other) |> sells(:bowl, "Foreign Bowl")
       view = list(admin_conn(site, @keeper))
       html = render(view)
@@ -84,7 +84,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
     end
 
     test "a master on All stores sees every store's", %{conn: conn, world: world} do
-      world = mugs(world)
+      mugs(world)
       World.world() |> World.store(:other) |> sells(:bowl, "Foreign Bowl")
       view = list(conn)
       html = render(view)
@@ -327,7 +327,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
     end
 
     test "hostile text is text, in a name and in the search", %{site: site, world: world} do
-      world = world |> sells(:mug, "<script>alert(1)</script>") |> stocked(:mug, 1)
+      world |> sells(:mug, "<script>alert(1)</script>") |> stocked(:mug, 1)
       view = list(admin_conn(site, @keeper))
       refute render(view) =~ "<script>alert(1)"
       assert filter(view, %{"q" => "'; drop table x; --"}) =~ "No variant matches"
@@ -445,7 +445,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
     store: store,
     world: world
   } do
-    world = mugs(world)
+    mugs(world)
     Enum.each([StockFilter, StockPlaces], &Test.plug_in(store, &1))
     view = list(admin_conn(site, @keeper))
     assert has_element?(view, "#commerce-stock [data-testid=test-stock-filter]")
