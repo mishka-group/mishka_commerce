@@ -25,10 +25,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Overview.Index do
   on_mount(MishkaCmsCore.Accounts.AdminSite)
 
   alias MishkaCmsCore.Runtime.Site
-  alias MishkaCmsCore.Runtime.States.SiteState
   alias MishkaCmsCoreWeb.Live.Admin.Components.ExtensionInstallerPanel
   alias MishkaCommerce.{Permissions, Provision, Topics}
   alias MishkaCommerce.Store.StoreProfile
+  alias MishkaCommerceWeb.Shared.StorePick
 
   require Ash.Query
 
@@ -40,7 +40,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Overview.Index do
       socket
       |> assign(
         page_title: gettext("Store overview"),
-        site_name: site_name(user.site_id),
+        site_name: StorePick.name(user.site_id),
         settings?: settings?(user)
       )
       |> ExtensionInstallerPanel.setup(
@@ -52,15 +52,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Overview.Index do
       |> gate()
 
     {:ok, new_socket}
-  end
-
-  defp site_name(nil), do: nil
-
-  defp site_name(site_id) do
-    case SiteState.get(site_id) do
-      {:ok, %{name: name}} -> name
-      {:error, :not_found} -> gettext("this store")
-    end
   end
 
   defp settings?(user) do

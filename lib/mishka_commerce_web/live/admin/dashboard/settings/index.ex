@@ -39,7 +39,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Settings.Index do
 
   on_mount(MishkaCmsCore.Accounts.AdminSite)
 
-  alias MishkaCmsCore.Runtime.States.SiteState
   alias MishkaCmsCore.Settings
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, PageParts, Windows}
   alias MishkaCommerce.{Events, Topics}
@@ -71,17 +70,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Settings.Index do
   defp activity?(user),
     do: Settings.permitted?(%{permission: ["admin:dashboard:runtime:activity"]}, user)
 
-  defp context(%{site_id: nil} = master), do: %{site_id: nil, site_name: nil, actor: master}
-
-  defp context(%{site_id: site_id} = user) do
-    name =
-      case SiteState.get(site_id) do
-        {:ok, %{name: name}} -> name
-        {:error, :not_found} -> gettext("this store")
-      end
-
-    %{site_id: site_id, site_name: name, actor: user}
-  end
+  defp context(%{site_id: site_id} = user),
+    do: %{site_id: site_id, site_name: StorePick.name(site_id), actor: user}
 
   defp sections(%{assigns: %{context: %{site_id: nil}}} = socket),
     do: assign(socket, main: [], side: [], setup: [])

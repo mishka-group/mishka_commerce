@@ -19,11 +19,23 @@ defmodule MishkaCommerceWeb.Shared.StorePick do
   import MishkaCmsCore.Helpers, only: [path: 2]
 
   alias MishkaCmsCore.Accounts.AdminSite
+  alias MishkaCmsCore.Runtime.States.SiteState
   alias MishkaCommerceWeb.UIAdapter
   alias MishkaGervaz.Toast
 
   attr(:id, :string, required: true, doc: "also its `data-testid`; the form in it is `<id>-form`")
   attr(:current_user, :any, required: true)
+
+  @doc "The name of the store a person looks at, and nothing on All stores."
+  @spec name(String.t() | nil) :: String.t() | nil
+  def name(nil), do: nil
+
+  def name(site_id) do
+    case SiteState.get(site_id) do
+      {:ok, %{name: name}} -> name
+      {:error, :not_found} -> gettext("this store")
+    end
+  end
 
   @doc "The card with the picker. A pick reaches the page as `{:store_picked, site_id}`."
   def card(assigns) do

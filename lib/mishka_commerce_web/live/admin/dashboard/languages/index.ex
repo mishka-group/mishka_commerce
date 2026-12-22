@@ -30,7 +30,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
 
   alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.Languages
-  alias MishkaCmsCore.Runtime.States.SiteState
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, Windows}
   alias MishkaCommerce.Helpers.Currencies
   alias MishkaCommerce.{Money, Plugins, Settings, Topics}
@@ -62,7 +61,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
       |> assign(
         page_title: gettext("Languages and currencies"),
         site_id: user.site_id,
-        site_name: site_name(user.site_id),
+        site_name: StorePick.name(user.site_id),
         language: nil,
         fixed: nil,
         rated: nil,
@@ -76,15 +75,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
       |> Toast.attach()
 
     {:ok, new_socket}
-  end
-
-  defp site_name(nil), do: nil
-
-  defp site_name(site_id) do
-    case SiteState.get(site_id) do
-      {:ok, %{name: name}} -> name
-      {:error, :not_found} -> gettext("this store")
-    end
   end
 
   defp read(%{assigns: %{site_id: nil}} = socket), do: assign(socket, :rates, nil)
