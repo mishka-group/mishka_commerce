@@ -16,6 +16,18 @@ Find the placeholders in code with:
 grep -rn "# TODO" lib
 ```
 
+## The menu
+
+- "Languages and currencies" stands under Commerce until Storefront exists: the storefront lane (4.3) gives it
+  `parent: "commerce.storefront"` with its page, and takes it out of `@before_its_parent` in `areas_test.exs` (#38, #39).
+- Each lane puts its own pages under the parent of #3's table: Live view and Reports under Overview; Fulfilment,
+  Returns and Abandoned carts under Orders; Collections under Products; Segments under Customers; Tax and Payouts under
+  Payments; Emails under Storefront; Order flow, Rules, Custom fields and Developers under Extend; Stores and Plan and
+  usage under Settings.
+- Who may open Stock and not Products (the ready set `packer`) has no Stock in the menu with the core of Hex (0.0.10);
+  the page opens by its address. The core's next release moves it up (mishka_cms_core #235): then raise the
+  requirement in `mix.exs` and take the other branch out of `areas_test.exs`.
+
 ## Overview
 
 - "Check and repair" opens the core's modal, which draws with a kit's modal: the button comes with the
