@@ -102,10 +102,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Segments.Index do
     do: assign(socket, numbers: Segments.numbers(user), ideas: ideas(user))
 
   defp all_again(%{assigns: %{picked: picked}} = socket) do
-    send_update(Live, id: @list, gervaz_refresh: true)
-    if picked, do: send_update(Live, id: members_id(picked), gervaz_refresh: true)
-    socket |> counted() |> pick(picked && picked.id)
+    new_socket = socket |> counted() |> pick(picked && picked.id)
+    for id <- drawn(new_socket.assigns), do: send_update(Live, id: id, gervaz_refresh: true)
+    new_socket
   end
+
+  defp drawn(%{picked: nil}), do: [@list]
+  defp drawn(%{picked: picked}), do: [@list, members_id(picked)]
 
   ## The buttons
 
