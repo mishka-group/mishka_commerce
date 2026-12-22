@@ -59,6 +59,9 @@ config :mishka_commerce, Oban,
   queues: false,
   plugins: false
 
+# A payment provider is answered by the test (`MishkaCommerce.Test.stub_pay/4`), never called.
+config :mishka_pay, req_options: [plug: {Req.Test, MishkaPay.Client}]
+
 # Boot-time settings seeding announces itself over PubSub; tests neither need nor assert it.
 config :mishka_cms_core, seed_announce: false
 
