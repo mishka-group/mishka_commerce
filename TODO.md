@@ -74,8 +74,7 @@ grep -rn "# TODO" lib
 
 - Drawn when their lane lands, and by nothing until then. Orders (4.1): the tiles "Come back", "Worth over time"
   and "Average order", the columns Orders, Spent and Last order, "Spent most first", the groups, and on One
-  customer the orders, its four tiles, "What they like" and "New order". Segments (5.1): the button and "How a
-  group fills itself". Import / Export (6.1). Privacy (6.3): "Send them their data" and "Erase this person".
+  customer the orders, its four tiles, "What they like" and "New order". "How a group fills itself" comes with the groups. Import / Export (6.1). Privacy (6.3): "Send them their data" and "Erase this person".
   Email (the mail lane): "Email" and "Email them".
 - Store credit has a column of its own until Spent is there to stand under (#48).
 - The design says a buyer gets an email when their credit changes. None goes yet, and the window does not say it (#49).
@@ -84,3 +83,13 @@ grep -rn "# TODO" lib
   are the CMS's and other plugins' to tell (#49).
 - The samples have no answer about emails, since the design's data has none: "Take emails" starts at nothing.
 - The customers' lines in the CMS's Activity log show when the log is opened, and do not come live.
+
+## Discounts, One discount and Segments
+
+- Drawn when their lane lands, and by nothing until then. Orders (4.4): "Orders that used it", the share of all orders and
+  sales, the store's average order, the conditions on orders, money spent, days and group, their ideas, and "How all buyers split".
+  Email (the mail lane): "Put it in an email" and "Email them". Automation: "Ask Automation" and "Use it in a workflow".
+  Import / Export (6.1).
+- "Try it on a cart" counts with an example delivery of 7.00 until the delivery lane has prices.
+- `?code=` in the shop's address is read by nobody until the cart's pages (5.1).
+- A discount for some products or collections works (`product_ids`, `collection_ids`) and has no field in the form.
