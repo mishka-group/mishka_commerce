@@ -55,6 +55,7 @@ defmodule MishkaCommerce.Pay.Fragments.PaymentNeeds do
 
           ui do
             width "minmax(0,2fr)"
+            extra %{phone: :line}
           end
         end
       end

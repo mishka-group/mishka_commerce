@@ -65,7 +65,7 @@ defmodule MishkaCommerce.Pay.Fragments.TaxPlaces do
 
           ui do
             width "140px"
-            extra %{phone: :aside}
+            extra %{phone: :line}
           end
         end
       end
