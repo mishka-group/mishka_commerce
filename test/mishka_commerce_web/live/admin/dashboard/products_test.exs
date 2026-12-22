@@ -283,12 +283,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
       world = Enum.reduce(names, world, &selling(&2, &1))
       view = opened(site)
       before = rows(view)
-      assert length(before) == 3
+      assert [_first, _second, _third] = before
 
       view |> picked(world, [:bowl]) |> press(:archive)
       view |> element("[data-role=gervaz-question] form") |> render_submit()
       settled(view)
-      assert length(rows(view)) == 2
+      assert [_first, _second] = rows(view)
       refute has_element?(view, "[data-testid=commerce-products-picked]")
 
       view |> undo() |> ready()
