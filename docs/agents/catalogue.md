@@ -62,6 +62,8 @@ their parts in `lib/mishka_commerce_web/parts/catalogue/`. Decisions: ADR 0004, 
 
 - **The editor saves once**: every card writes into the one field `draft`, and `Submit` sends the product with its whole
   `content:`. A card that saves by itself breaks ADR 0019.
+- **What was kept is offered until something is typed**: from then on the new words take its place, and the banner says so. A keep that
+  fails is said on the page and never stops it.
 - **No secret is kept with an edit**: `Held.fields/1` takes out what a kind's struct names as one, of the product and of
   each variant, and `kind_data` refuses one (`Kinds.cast/4`), since that column is not sealed.
 

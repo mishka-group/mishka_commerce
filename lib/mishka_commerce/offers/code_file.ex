@@ -41,8 +41,10 @@ defmodule MishkaCommerce.Offers.CodeFile do
   @spec path(map()) :: String.t()
   def path(%{id: id}), do: "/admin/dashboard/commerce/discounts/#{id}/codes"
 
-  @doc "The file itself. A discount with no such codes has none."
+  @doc "The file itself. A discount with no such codes has none, and one whose codes are still being made has none yet."
   @spec file(struct()) :: {:ok, map()} | :none
+  def file(%{row: %{codes_waiting: waiting}}) when waiting > 0, do: :none
+
   def file(%{row: %{id: id, site_id: site_id}}) do
     case MishkaCommerce.discount_codes!(id, tenant: site_id, authorize?: false) do
       [] ->

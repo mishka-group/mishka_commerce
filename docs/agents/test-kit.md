@@ -83,6 +83,10 @@ A press or a filter answers before the table's own load does. `MishkaCommerce.Co
 message and no async left, however many it takes from a form to the page and on to a table, and answers the HTML. Never count
 renders, and write no `settled/1` of your own.
 
+It waits for every page the test opened, as they share one database connection: LiveView stops the read of a table that leaves
+a page, and one stopped inside a query ends that connection (`DBConnection.OwnershipError`). So a page that hears news finds
+what it still draws first, and asks only those tables to read again (`segments/index.ex`, `all_again/1`).
+
 ## Buyers in a test, and two at once
 
 `import MishkaCommerce.Test.Buyers`: `customer/3` (with `address:`, `note:`, `credit:`), `credit/3`, `agrees/3`,
@@ -141,7 +145,7 @@ password of the core's development accounts.
 ```
 lib/mishka_commerce/test/test.ex         MishkaCommerce.Test: setup!/1 for test_helper.exs, and the parts
                                          the world is made of (store/1, actor/2, plug_in/2, answer/3,
-                                         hear/2, switch!/3, put!/3, stub_pay/4, watch_telemetry/2, queries/1)
+                                         hear/2, switch!/3, put!/3, stub_pay/4, watch_telemetry/2, queries/1, most_rows/1)
 lib/mishka_commerce/test/case.ex         MishkaCommerce.Test.Case: the sandbox and the imports
 lib/mishka_commerce/test/world.ex        stores, people, things, steps, story/1
 lib/mishka_commerce/test/assertions.ex   assertions that take the world and answer it

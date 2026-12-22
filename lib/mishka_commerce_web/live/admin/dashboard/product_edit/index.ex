@@ -21,7 +21,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
   link of the admin around it, offers it on the next visit; this page's own links ask first. When somebody else saves the
   product meanwhile, a page with nothing typed follows, and one with changes says so and takes theirs in on its save.
 
-  An offer from an earlier visit is answered first, so what is typed now never goes over it.
+  Whoever types on without an answer to that offer has answered it: what they type now takes its place, as the offer says, so
+  nothing typed is left unkept. A keep that fails is said once, and asks before the page is left; it never stops the page.
 
   ## Whose store
 
@@ -57,8 +58,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
   alias MishkaCommerce.Catalogue
   alias MishkaCommerce.Catalogue.{Collections, Kinds, Product, ProductSheet}
   alias MishkaCommerce.Catalogue.Helpers.Stores
+  alias MishkaCommerce.{Failure, Limits}
   alias MishkaCommerce.Helpers.Reader
-  alias MishkaCommerce.Limits
   alias MishkaCommerceWeb.{Components, UIAdapter}
   alias MishkaCommerceWeb.Parts.Catalogue.Editor.{Cards, Draft, Held}
   alias MishkaCommerceWeb.Parts.Catalogue.ProductRow
@@ -86,6 +87,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
         dirty?: false,
         typed: nil,
         timer: nil,
+        unkept?: false,
         saved: nil,
         newer?: false,
         looks: 0,
@@ -303,7 +305,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
       cancel_label: gettext("Keep editing")
     ]
 
-    Ask.ask(socket, question, nil, &(&1 |> keep() |> push_navigate(to: path(&1, to))))
+    Ask.ask(socket, question, nil, &left(&1, to))
   end
 
   defp delete(%{assigns: %{product: product, editor: editor}} = socket) do
@@ -411,6 +413,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
 
   ## What is kept
 
+  defp keep_soon(%{assigns: %{typed: %{}, about: %{kept: %{}}}} = socket),
+    do: socket |> about(%{kept: nil}) |> keep_soon()
+
   defp keep_soon(%{assigns: %{about: %{kept: %{}}}} = socket), do: socket
 
   defp keep_soon(%{assigns: %{timer: nil}} = socket),
@@ -418,10 +423,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
 
   defp keep_soon(socket), do: socket
 
+  defp keep(%{assigns: %{editor: nil}} = socket), do: socket
   defp keep(%{assigns: %{typed: nil}} = socket), do: throw_away(socket)
 
   defp keep(%{assigns: %{typed: fields, product: product, editor: editor, about: about}} = socket) do
-    {:ok, _kept} =
+    kept =
       MishkaCommerce.keep_edit(
         %{
           product_id: product && product.id,
@@ -432,18 +438,49 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
         actor: editor
       )
 
-    socket
+    case kept do
+      {:ok, _kept} -> assign(socket, :unkept?, false)
+      {:error, error} -> unkept(socket, error)
+    end
   end
+
+  defp unkept(%{assigns: %{unkept?: told?}} = socket, error) do
+    Failure.log("keeping what was typed in the product editor", :error, error, [])
+
+    words =
+      gettext("What you type here is not kept right now. Save it, or copy it, before you leave.")
+
+    if told?,
+      do: socket,
+      else: socket |> assign(:unkept?, true) |> Toast.push(:warn, words)
+  end
+
+  defp left(socket, to) do
+    case socket |> assign(:unkept?, false) |> keep() do
+      %{assigns: %{unkept?: true, editor: %{}}} = staying -> staying
+      kept -> push_navigate(kept, to: path(kept, to))
+    end
+  end
+
+  defp throw_away(%{assigns: %{editor: nil}} = socket), do: assign(socket, :typed, nil)
 
   defp throw_away(
          %{assigns: %{product: product, editor: editor, about: %{site_id: site_id}}} = socket
        ) do
     opts = [tenant: site_id, actor: editor]
 
-    with %{} = kept <- MishkaCommerce.kept_edit!(product && product.id, opts),
-         do: :ok = MishkaCommerce.throw_edit_away(kept, opts)
+    with {:ok, %{} = kept} <- MishkaCommerce.kept_edit(product && product.id, opts),
+         :ok <- MishkaCommerce.throw_edit_away(kept, opts) do
+      :ok
+    else
+      {:ok, nil} ->
+        :ok
 
-    assign(socket, :typed, nil)
+      {:error, error} ->
+        Failure.log("throwing away what was kept of the product editor", :error, error, [])
+    end
+
+    assign(socket, typed: nil, unkept?: false)
   end
 
   ## Drawing

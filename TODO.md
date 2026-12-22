@@ -28,6 +28,12 @@ grep -rn "# TODO" lib
   the page opens by its address. The core's next release moves it up (mishka_cms_core #235): then raise the
   requirement in `mix.exs` and take the other branch out of `areas_test.exs`.
 
+## Every page
+
+- With the core of Hex (0.0.10) a busy shop's page reads its numbers once for each burst. The core's next release keeps
+  two reads five seconds apart (`every:` of `LivePage.follow/3`, mishka_cms_core #235), which `LiveSwitch.tables/3` asks
+  for already: then raise the requirement in `mix.exs`.
+
 ## Overview
 
 - "Check and repair" opens the core's modal, which draws with a kit's modal: the button comes with the
@@ -66,8 +72,6 @@ grep -rn "# TODO" lib
 
 ## Payments, One provider and Tax
 
-- The queue `mishka_pay_inbox` of mishka_pay's own retry job has to be named in the host's Oban config, beside
-  `commerce_pay`. Without it a message that failed once is not tried again by mishka_pay; our own jobs still find the money.
 - With mishka_pay 0.0.4 of Hex there is no way to pay by hand, and a live key pasted among the test keys is not refused:
   that release cannot say which set a key is of. Raise the requirement in `mix.exs` with mishka_pay's next release.
 - Drawn when their lane lands, and by nothing until then. Payouts (7.1): "Ready for the bank", "To the bank". Orders (4.4):

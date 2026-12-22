@@ -347,6 +347,99 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
       assert Ash.read!(KeptEdit, tenant: site.id, authorize?: false) == []
     end
 
+    test "typing on, with an offer unanswered, takes the place of what was kept", %{
+      site: site,
+      world: world
+    } do
+      world = draft(world, :mug)
+      conn = admin_conn(site, @keeper)
+      kept = fn -> Ash.read!(KeptEdit, tenant: site.id, authorize?: false) end
+
+      first =
+        conn |> edit(world, :mug) |> type(%{"draft" => texts(%{"tagline" => "Half a line"})})
+
+      send(first.pid, :editor_keep)
+      at_rest(first)
+      assert [%{params: before}] = kept.()
+      assert inspect(before) =~ "Half a line"
+
+      again = edit(conn, world, :mug)
+      assert words(again, "commerce-editor-kept") =~ "takes their place"
+      type(again, %{"draft" => texts(%{"tagline" => "Something new"})})
+      refute has_element?(again, "[data-testid=commerce-editor-kept]")
+      send(again.pid, :editor_keep)
+      at_rest(again)
+      assert [%{params: now}] = kept.()
+      assert inspect(now) =~ "Something new"
+      refute inspect(now) =~ "Half a line"
+    end
+
+    test "typing on past an offer, while somebody else saves, keeps both and leaves nothing kept",
+         %{
+           site: site,
+           world: world
+         } do
+      world = draft(world, :mug)
+      conn = admin_conn(site, @keeper)
+      kept = fn -> Ash.read!(KeptEdit, tenant: site.id, authorize?: false) end
+
+      first =
+        conn |> edit(world, :mug) |> type(%{"draft" => texts(%{"tagline" => "Half a line"})})
+
+      send(first.pid, :editor_keep)
+      at_rest(first)
+
+      again =
+        conn |> edit(world, :mug) |> type(%{"draft" => texts(%{"tagline" => "Something new"})})
+
+      MishkaCommerce.update_product!(hd(saved(site)), %{type: "Theirs"},
+        tenant: site.id,
+        authorize?: false
+      )
+
+      ready(again)
+      save(again)
+      assert words(again, "commerce-editor-problems") =~ "Somebody else saved this"
+      send(again.pid, :editor_keep)
+      at_rest(again)
+      assert [%{params: now}] = kept.()
+      assert inspect(now) =~ "Something new"
+
+      save(again)
+      assert [%{type: "Theirs", texts: texts}] = saved(site)
+      assert Enum.any?(texts, &(&1.tagline == "Something new"))
+      assert kept.() == []
+    end
+
+    test "a page whose product was deleted while somebody typed stays, and says what is not kept",
+         %{
+           site: site,
+           world: world
+         } do
+      world = draft(world, :mug)
+      %{id: id} = thing(world, :mug)
+      open = fn -> site |> admin_conn(@keeper) |> edit(world, :mug) end
+      heard = type(open.(), %{"draft" => texts(%{"tagline" => "Half a line"})})
+      behind = type(open.(), %{"draft" => texts(%{"tagline" => "Half a line"})})
+
+      Repo.query!("DELETE FROM mishka_commerce_products WHERE id = $1", [Ecto.UUID.dump!(id)])
+
+      log =
+        capture_log(fn ->
+          send(behind.pid, :editor_keep)
+          assert at_rest(behind) =~ "is not kept"
+        end)
+
+      assert log =~ "keeping what was typed in the product editor failed"
+      refute log =~ "Half a line"
+
+      send(heard.pid, {:commerce, "products", :deleted, %{id: id, site_id: site.id}})
+      at_rest(heard)
+      send(heard.pid, :editor_keep)
+      at_rest(heard)
+      assert has_element?(heard, "[data-testid=commerce-editor-gone]")
+    end
+
     test "a key typed for a plugin's kind is in no kept row, no event and no log, and is asked for again",
          %{
            site: site,

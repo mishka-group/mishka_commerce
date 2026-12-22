@@ -11,10 +11,10 @@ every option are in the moduledoc of `MishkaCommerce.Offers`; why it is so is in
 | the count itself, pure | `offers/apply.ex`; its shapes beside it: `Cart` with its `Cart.Lines`, `Offered`, `Offer`, `Applied` with its `Applied.Parts`, `WhyNot` |
 | a row and a buyer made into an `Offer` | `offers/facts.ex`, the only one who asks who the buyer is |
 | the rows | `offers/discount.ex`, `discount_code.ex`, `discount_use.ex`; the list and the form in `__fragments/discount_list.ex` |
-| codes: made, written, given back, looked up | `offers/codes.ex` |
+| codes: made, written, given back, looked up | `offers/codes.ex`; above 500 asked for at once, the job `:make_rest` of the discount: `offers/more_codes.ex` |
 | wrong tries and who is told | `offers/guesses.ex` |
 | what a kind gives, and plugins' kinds | `offers/kinds.ex`, `plugin/discount_kind.ex` |
-| the numbers of the pages | `offers/figures.ex` |
+| the numbers of the pages | `offers/figures.ex`: the database adds up, and no read answers more than a few rows |
 | segments: who fits, how many, joined and left | `buyers/segments.ex`; the fields a condition may look at in `buyers/segment_fields.ex`; the shape of one condition in `conditions/condition.ex`, and what a collection's rules share with it in `conditions/conditions.ex` |
 | the pages | `live/admin/dashboard/discounts/`, `discount/`, `segments/`; their words and cells in `parts/offers/`, `parts/buyers/segment_*.ex` |
 | test verbs | `MishkaCommerce.Test.Offers`: `discount`, `segment`, `price`, `buys`, `cancels` |
@@ -46,6 +46,8 @@ Locks, in this order: the order's own rows, **customer, discounts by id, code**,
 6. No count that strangers fill refuses a buyer. The count of the whole store only tells the sellers.
 7. A state is the calculation `state`, for a row, a filter and a number. No job turns it.
 8. A segment is its conditions. `SegmentMember` is for the table and the events, and decides nothing.
+9. An Undo puts back what its own save changed (`Changes.WhatChanged`), and is refused once somebody changed the same since.
+10. What a question asks runs as a function handed to `Ask.ask/4`. An event name of the page is open to whoever can send one.
 
 ## Traps
 
@@ -57,6 +59,7 @@ Locks, in this order: the order's own rows, **customer, discounts by id, code**,
   plain map in the row. What a segment's condition may be is judged by `Condition.builder/1`, for the form and for every other way in.
 - Which numbers a kind needs is checked on the row as it will be, so in an Ash validation (`Gives`): a guarded_struct of the resource sees only
   what was sent.
+- An action in the event log (`only_actions`) takes no atomic change: `codes_waiting` moves by `:system_wait`, with the row locked.
 - `FOR UPDATE` and an aggregate do not go together: hold the row with `MishkaCommerce.system_lock_discount/2`, then read.
 - On All stores the actor has no store. An action takes `Moves.as/2`, a table inside a page `AdminSite.acting/2`.
 - Money of a store with no rate is named (`unrated`, and `:no_rate` of `month_in_dollars`), and never drawn as zero.

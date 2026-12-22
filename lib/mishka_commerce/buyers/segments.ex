@@ -52,21 +52,23 @@ defmodule MishkaCommerce.Buyers.Segments do
 
   @doc "`count/2` of many lists of conditions of one store, in one query for every #{@at_once} of them."
   @spec counts([[map()]], String.t()) :: [standing()]
-  def counts(lists, site_id),
-    do: lists |> Enum.chunk_every(@at_once) |> Enum.flat_map(&counted(&1, site_id))
+  def counts(lists, site_id), do: lists |> Enum.map(&holding(&1, site_id)) |> standings(site_id)
 
-  defp counted(lists, site_id) do
-    named = Enum.zip(lists, @names)
+  defp standings(groups, site_id),
+    do: groups |> Enum.chunk_every(@at_once) |> Enum.flat_map(&counted(&1, site_id))
+
+  defp counted(groups, site_id) do
+    named = Enum.zip(groups, @names)
 
     aggregates =
-      Enum.flat_map(named, fn {conditions, {now, mail}} ->
-        fits = Ash.Query.filter(Customer, ^holding(conditions, site_id))
+      Enum.flat_map(named, fn {group, {now, mail}} ->
+        fits = Ash.Query.filter(Customer, ^group)
         [{now, :count, query: fits}, {mail, :count, query: Ash.Query.filter(fits, takes_emails)}]
       end)
 
     found = site_id |> everybody() |> Ash.aggregate!([{:all, :count} | aggregates])
 
-    for {_conditions, {now, mail}} <- named,
+    for {_group, {now, mail}} <- named,
         do: %{now: found[now], mail: found[mail], all: found.all}
   end
 
@@ -80,10 +82,11 @@ defmodule MishkaCommerce.Buyers.Segments do
     segments =
       Segment
       |> Ash.Query.for_read(Reader.action(site_id, :read, :master_read), %{}, Reader.opts(actor))
-      |> Ash.Query.load([:discounts_count, :standing])
+      |> Ash.Query.load(:discounts_count)
       |> Ash.read!()
 
-    stores = segments |> Enum.group_by(& &1.site_id) |> Enum.map(&in_any/1)
+    {stores, each} =
+      segments |> Enum.group_by(& &1.site_id) |> Enum.map(&in_any/1) |> Enum.unzip()
 
     %{
       segments: length(segments),
@@ -91,25 +94,15 @@ defmodule MishkaCommerce.Buyers.Segments do
       now: Enum.sum_by(stores, & &1.now),
       mail: Enum.sum_by(stores, & &1.mail),
       all: Enum.sum_by(stores, & &1.all),
-      largest: Enum.max_by(segments, & &1.standing.now, fn -> nil end)
+      largest: each |> List.flatten() |> Enum.max_by(& &1.standing.now, fn -> nil end)
     }
   end
 
   defp in_any({site_id, segments}) do
-    any =
-      segments
-      |> Enum.map(&holding(&1.conditions, site_id))
-      |> Enum.reduce(fn one, any -> expr(^any or ^one) end)
-
-    fits = Ash.Query.filter(Customer, ^any)
-
-    site_id
-    |> everybody()
-    |> Ash.aggregate!([
-      {:all, :count},
-      {:now, :count, query: fits},
-      {:mail, :count, query: Ash.Query.filter(fits, takes_emails)}
-    ])
+    groups = Enum.map(segments, &holding(&1.conditions, site_id))
+    any = Enum.reduce(groups, fn one, any -> expr(^any or ^one) end)
+    [in_any | standings] = standings([any | groups], site_id)
+    {in_any, Enum.zip_with(segments, standings, &%{&1 | standing: &2})}
   end
 
   @doc "Whether the customer is in the segment now."

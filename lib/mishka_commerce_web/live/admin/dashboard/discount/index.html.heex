@@ -273,6 +273,13 @@ SPDX-License-Identifier: Apache-2.0
               {more_codes(@discount, @codes)}
             </span>
           </div>
+          <p
+            :if={@discount.codes_waiting > 0}
+            class="mt-2 mb-0 text-[11.5px] font-semibold text-[#6f6d68]"
+            data-testid="commerce-discount-codes-waiting"
+          >
+            {still_made(@discount)}
+          </p>
           <div class="mt-3 flex flex-wrap gap-2">
             <Components.action_button
               variant={:small}
@@ -284,7 +291,7 @@ SPDX-License-Identifier: Apache-2.0
               {(@codes == [] && gettext("Make many codes")) || gettext("Make more")}
             </Components.action_button>
             <Components.action_button
-              :if={@codes != []}
+              :if={@codes != [] and @discount.codes_waiting == 0}
               variant={:small}
               icon="download"
               href={path(@socket, CodeFile.path(@discount))}
