@@ -44,14 +44,19 @@ defmodule MishkaCommerce.Test.TenantCase do
         MishkaCmsCore.DataCase.setup_sandbox(tags)
       end
 
-      test "no store reads or changes another store's rows" do
-        MishkaCommerce.Test.TenantCase.kept_apart!(__MODULE__, unquote(opts))
+      for resource <- MishkaCommerce.Test.TenantCase.resources(unquote(opts)) do
+        @tag resource: resource
+        test "no store reads or changes another store's rows of #{inspect(resource)}", %{
+          resource: resource
+        } do
+          MishkaCommerce.Test.TenantCase.kept_apart!(__MODULE__, resource)
+        end
       end
     end
   end
 
   @doc false
-  def kept_apart!(test, opts) do
+  def kept_apart!(test, resource) do
     own = Test.store()
     other = Test.store()
 
@@ -62,19 +67,18 @@ defmodule MishkaCommerce.Test.TenantCase do
       master: Test.actor(own, :master)
     }
 
-    for resource <- resources(opts) do
-      assert {Info.multitenancy_attribute(resource), Info.multitenancy_global?(resource)} ==
-               {:site_id, false},
-             "#{inspect(resource)} is not kept by site_id"
+    assert {Info.multitenancy_attribute(resource), Info.multitenancy_global?(resource)} ==
+             {:site_id, false},
+           "#{inspect(resource)} is not kept by site_id"
 
-      rows = %{own: test.row(resource, own), other: test.row(resource, other)}
-      reads!(resource, rows, people)
-      writes!(resource, rows, people)
-      master!(resource, rows, people)
-    end
+    rows = %{own: test.row(resource, own), other: test.row(resource, other)}
+    reads!(resource, rows, people)
+    writes!(resource, rows, people)
+    master!(resource, rows, people)
   end
 
-  defp resources(opts) do
+  @doc false
+  def resources(opts) do
     except = Keyword.get(opts, :except, [])
 
     opts
