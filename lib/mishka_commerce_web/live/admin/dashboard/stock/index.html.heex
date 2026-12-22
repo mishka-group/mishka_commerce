@@ -76,6 +76,7 @@ SPDX-License-Identifier: Apache-2.0
       />
       <Components.action_button
         :if={@keeper?}
+        id="commerce-stock-expect"
         variant={:small}
         icon="plus"
         phx-click={FormWindow.open(@windows.batch)}
@@ -88,7 +89,13 @@ SPDX-License-Identifier: Apache-2.0
     <.live_component module={Live} id={@batches} resource={Batch} current_user={@current_user} />
   </Components.card>
 
-  <.live_component module={Live} id={@list} resource={Shelf} current_user={@current_user}>
+  <.live_component
+    module={Live}
+    id={@list}
+    resource={Shelf}
+    current_user={@current_user}
+    url_state={@url_state}
+  >
     <:before_table :let={table}>
       <SavedViews.row views={@saved_views} state={table.state} myself={table.myself} />
       <Components.mark_bar
@@ -113,7 +120,7 @@ SPDX-License-Identifier: Apache-2.0
     </:table_footer>
   </.live_component>
 
-  <div class="grid grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] items-start gap-4 max-[980px]:grid-cols-1">
+  <div class="grid grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] items-start gap-4 max-[1240px]:grid-cols-1">
     <Components.card body_class="p-5" testid="commerce-stock-log">
       <div class="mb-3 flex flex-wrap items-center justify-between gap-2.5">
         <Components.card_head
@@ -135,7 +142,7 @@ SPDX-License-Identifier: Apache-2.0
       </div>
       <.live_component
         module={Live}
-        id={@moves}
+        id={log(@way)}
         resource={StockMove}
         current_user={@current_user}
         fixed_filters={%{way: @way}}
@@ -146,10 +153,7 @@ SPDX-License-Identifier: Apache-2.0
       <Rules.card rules={@rules} />
       <Components.card
         title={gettext("Where the stock is")}
-        sub={
-          (@store && gettext("Every place counts as stock to sell.")) ||
-            gettext("Each store keeps its stock in its own places.")
-        }
+        sub={places_words(@place_names)}
         testid="commerce-stock-places"
       >
         <.live_component

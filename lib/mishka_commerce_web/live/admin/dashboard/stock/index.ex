@@ -8,7 +8,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
   the list and its count, the log, the rules and the places.
 
   Whoever keeps the stock changes it here; whoever keeps the catalogue alone sees the same page without its buttons.
-  A master on All stores sees every store's, and picks the store as they add a batch or a place.
+  A master on All stores sees every store's, and picks the store as they add a batch or a place. What is pressed is read
+  again as the person, so an id that was sent by hand is one they may change. The tab, the search, the order and the view
+  are in the address. A batch that is received or does not come takes its card away with the button that was pressed, so
+  the keyboard goes to "Expect a batch" beside it.
 
   ## Places
 
@@ -28,7 +31,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
   alias MishkaCmsCore.Localized
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, LivePage, Windows}
   alias MishkaCommerce.{Events, Failure, Money, Stock}
-  alias MishkaCommerce.Helpers.Reader
+  alias MishkaCommerce.Helpers.{Bidi, Reader}
 
   alias MishkaCommerce.Stock.{
     Batch,
@@ -45,14 +48,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
   alias MishkaCommerceWeb.Parts.Stock.{Drawer, List, Rules, Words}
   alias MishkaCommerceWeb.Shared.{FormWindow, LiveSwitch, Refusal, SavedViews, StoreName}
   alias MishkaCommerceWeb.Templates.EditGrid.Leaving
-  alias MishkaGervaz.Table.Web.Live
+  alias MishkaGervaz.Table.Web.{Live, UrlSync}
   alias MishkaGervaz.Toast
   alias Phoenix.LiveView.JS
 
   @list "commerce-stock"
   @batches "commerce-batches"
-  @moves "commerce-stock-moves"
   @places "commerce-places"
+  @undo_ms 20_000
   @windows %{
     change: "commerce-stock-change",
     low: "commerce-stock-low-from",
@@ -74,8 +77,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
         windows: @windows,
         list: @list,
         batches: @batches,
-        moves: @moves,
         places: @places,
+        url_state: nil,
         way: "all",
         rules: Rules.read(user),
         variant: nil,
@@ -95,6 +98,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
 
     {:ok, new_socket}
   end
+
+  @impl true
+  def handle_params(params, uri, socket),
+    do: {:noreply, assign(socket, :url_state, UrlSync.decode(params, uri, Shelf))}
 
   defp ready do
     [
@@ -117,10 +124,17 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
   end
 
   defp figures(%{assigns: %{current_user: user}} = socket),
-    do: assign(socket, :figures, Figures.of(user))
+    do: assign(socket, figures: Figures.of(user), place_names: place_names(user))
+
+  defp place_names(%{site_id: nil}), do: []
+
+  defp place_names(%{site_id: site_id} = user),
+    do: for(%{name: name} <- MishkaCommerce.list_places!(Reader.acting(user, site_id)), do: name)
+
+  defp log(way), do: "commerce-stock-moves-" <> way
 
   defp all_again(%{assigns: %{variant: variant, place: place, current_user: user}} = socket) do
-    for id <- [@list, @batches, @moves, @places],
+    for id <- [@list, @batches, log(socket.assigns.way), @places],
         do: send_update(Live, id: id, gervaz_refresh: true)
 
     socket
@@ -213,7 +227,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
           socket
           |> Windows.close(@windows.place_drawer)
           |> assign(:place, nil)
-          |> Toast.push(:info, words, undo: {:place_back, place})
+          |> offer_undo(:info, words, {:place_back, place})
 
         {:noreply, new_socket}
 
@@ -225,6 +239,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
   defp gone(socket), do: Toast.push(socket, :info, gettext("It is not here any more."))
+
+  defp offer_undo(socket, tone, words, undo),
+    do: Toast.push(socket, tone, words, undo: undo, ms: @undo_ms)
 
   ## What the lists and the forms tell the page
 
@@ -251,7 +268,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
         variants: Words.variants(count)
       )
 
-    {:noreply, Toast.push(socket, :ok, words, undo: {:groups, groups})}
+    {:noreply, offer_undo(socket, :ok, words, {:groups, groups})}
   end
 
   def handle_info({:form_saved, :update, %Shelf{} = shelf}, socket) do
@@ -265,7 +282,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
         count: Localized.number(now.shelf.to_sell)
       )
 
-    {:noreply, Toast.push(socket, :ok, words, undo: {:groups, [{shelf.site_id, group_id}]})}
+    {:noreply, offer_undo(socket, :ok, words, {:groups, [{shelf.site_id, group_id}]})}
   end
 
   def handle_info({:form_saved, :create, %LowFromForm{} = form}, socket) do
@@ -289,7 +306,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
         variant: form.called
       )
 
-    {:noreply, Toast.push(socket, :ok, words, undo: {:groups, [{site_id, form.group_id}]})}
+    {:noreply, offer_undo(socket, :ok, words, {:groups, [{site_id, form.group_id}]})}
   end
 
   def handle_info({:form_saved, :create, %Batch{} = batch}, socket) do
@@ -308,7 +325,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
         place: place.name
       )
 
-    {:noreply, Toast.push(socket, :ok, words)}
+    {:noreply, offer_undo(socket, :ok, words, {:place_gone, place})}
   end
 
   def handle_info({:form_saved, :update, %Location{name: name}}, socket),
@@ -319,7 +336,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
   def handle_info({:toast_undo, undo}, socket), do: {:noreply, undo(socket, undo)}
   def handle_info(_message, socket), do: {:noreply, socket}
 
-  # The window says which variant it is about, as it stands now.
   defp change(%{assigns: %{current_user: user}} = socket, id) do
     case Drawer.variant(id, user) do
       nil ->
@@ -332,15 +348,19 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
     end
   end
 
-  # A row is read again as the person, so an id that was sent by hand is one they may change.
   defp batch(%{assigns: %{current_user: user}} = socket, id, run, done) do
     with %Batch{} = batch <- Sheet.batch(id, user),
          {:ok, %Batch{} = changed} <- run.(batch, Reader.acting(user, batch.site_id)) do
-      done.(socket, %{batch | group_id: changed.group_id})
+      socket |> done.(%{batch | group_id: changed.group_id}) |> focus_on("commerce-stock-expect")
     else
       nil -> gone(socket)
       {:error, error} -> Toast.push(socket, :warn, Refusal.sentence(error))
     end
+  end
+
+  defp focus_on(socket, id) do
+    %JS{ops: ops} = JS.focus(to: "#" <> id)
+    push_event(socket, "gervaz:exec-js", %{target: id, js: JSON.encode!(ops)})
   end
 
   defp received(socket, batch) do
@@ -350,7 +370,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
         units: Words.units(batch.units)
       )
 
-    Toast.push(socket, :ok, words, undo: {:batch, batch})
+    offer_undo(socket, :ok, words, {:batch, batch})
   end
 
   defp cancelled(socket, batch),
@@ -379,6 +399,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
   defp undo(%{assigns: %{current_user: user}} = socket, {:place_back, place}),
     do:
       undone(socket, [MishkaCommerce.bring_place_back(place, Reader.acting(user, place.site_id))])
+
+  defp undo(%{assigns: %{current_user: user}} = socket, {:place_gone, place}),
+    do: undone(socket, [MishkaCommerce.remove_place(place, Reader.acting(user, place.site_id))])
 
   defp undone(socket, answers) do
     case Enum.find(answers, &match?({:error, _error}, &1)) do
@@ -494,6 +517,21 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
       %{value: "orders", label: gettext("Orders")}
     ]
   end
+
+  defp places_words([shop]),
+    do: gettext("{$place} is the one place of this store.", place: shop)
+
+  defp places_words([_shop, _another | _more] = names) do
+    gettext("The places of this store are {$places}. Every place counts as stock to sell.",
+      places: names |> Bidi.isolated() |> Localized.list()
+    )
+  end
+
+  defp places_words(_every_store),
+    do:
+      gettext(
+        "Each store keeps its stock in its own places. Every place counts as stock to sell."
+      )
 
   defp count(list),
     do: JS.push("switch_template", value: %{template: "commerce_edit_grid"}, target: "#" <> list)
