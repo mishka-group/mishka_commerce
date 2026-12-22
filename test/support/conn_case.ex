@@ -40,6 +40,10 @@ defmodule MishkaCommerce.ConnCase do
   @spec admin_conn(struct(), [String.t()]) :: Plug.Conn.t()
   defdelegate admin_conn(site, permissions), to: Admin, as: :narrow_conn
 
+  @doc "`text` without the marks a formatted message carries."
+  @spec unmarked(String.t()) :: String.t()
+  defdelegate unmarked(text), to: Text
+
   @doc "The words of the element `data-testid`, without the marks a formatted message carries. `nil` when it is not drawn."
   @spec words(struct(), String.t()) :: String.t() | nil
   def words(view, testid) do

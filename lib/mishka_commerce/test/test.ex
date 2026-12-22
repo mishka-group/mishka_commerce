@@ -70,8 +70,21 @@ defmodule MishkaCommerce.Test do
     |> Keyword.put_new(:permissions, names)
     |> Boot.start!()
 
+    :ok = load_settings!(Keyword.fetch!(opts, :repo))
     :ok = MishkaPay.Test.setup!()
     Desk.open!()
+  end
+
+  # The core loads every definition as it boots, and seeds the defaults of its own: here in a transaction that is
+  # rolled back, so the suite's database stays empty.
+  defp load_settings!(repo) do
+    {:error, :loaded} =
+      repo.transaction(fn ->
+        Settings.load_definitions()
+        repo.rollback(:loaded)
+      end)
+
+    :ok
   end
 
   @doc """
@@ -213,7 +226,7 @@ defmodule MishkaCommerce.Test do
   def put!(store, "commerce.plugin." <> _own = key, value), do: cached(store, key, value)
 
   def put!(store, "commerce." <> _own = key, value) do
-    with %{} = definition <- Settings.definition(key),
+    with %{} = definition <- MishkaCommerce.Settings.definition(key),
          {:ok, checked} <- Settings.cast(definition, value) do
       cached(store, key, checked)
     else
