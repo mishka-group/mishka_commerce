@@ -16,6 +16,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
       (`MishkaCommerce.Store.ShownCurrency`, `MishkaCommerce.Store.Helpers.Rates`). A plugin gives rates, or draws a
       part of its own, at `commerce:languages:markets` (`MishkaCommerce.Plugin.Market`).
 
+  Its two lists read a changed row again where it stands, so the keyboard stays on the switch that was pressed.
+
   They are one store's, so a master on All stores is asked which one first. A change of anybody shows at once.
   """
 
@@ -32,7 +34,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, Windows}
   alias MishkaCommerce.Helpers.Currencies
-  alias MishkaCommerce.{Money, Plugins, Settings, Topics}
+  alias MishkaCommerce.{Money, Permissions, Plugins, Settings, Topics}
   alias MishkaCommerce.Plugin.Market
   alias MishkaCommerce.Store.Helpers.{FixedTexts, Rates, ShopLanguages, ShopTexts}
   alias MishkaCommerce.Store.{MissingText, ShopLanguage, ShownCurrency}
@@ -48,6 +50,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
   @currencies "commerce-languages-currencies"
   @round "commerce.languages.round_shown"
   @provider "commerce.languages.provider_rates"
+  @say "commerce.languages.say_charged"
 
   @impl true
   def mount(_params, _session, %{assigns: %{current_user: user}} = socket) do
@@ -65,9 +68,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
         language: nil,
         fixed: nil,
         rated: nil,
+        drawn: nil,
         ids: %{add: @add, rate: @rate, languages: @languages, currencies: @currencies}
       )
       |> read()
+      |> drawn()
       |> count_fixed()
       |> Ask.attach()
       |> Windows.attach()
@@ -83,6 +88,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
     languages = Languages.site(site_id)
     rates = Rates.of(site_id)
     markets = Plugins.all(Market, site_id)
+    currencies = MishkaCommerce.shown_currencies!(tenant: site_id)
 
     assign(socket,
       languages: languages,
@@ -91,8 +97,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
       counted?: ShopTexts.any?(site_id),
       written: first_counted(site_id, languages),
       rates: rates,
-      taken: taken(rates, site_id),
+      currencies: currencies,
+      taken: taken(rates, currencies),
       round?: Settings.get(@round, site_id),
+      say?: Settings.get(@say, site_id),
       provider?: Settings.get(@provider, site_id),
       gives_rates?: Enum.any?(markets, &function_exported?(&1, :rates, 2)),
       markets: for(plugin <- markets, info = plugin.info(), info.component, do: info)
@@ -107,10 +115,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
     end
   end
 
-  defp taken(nil, _site_id), do: []
-
-  defp taken(%{base: base}, site_id),
-    do: [base | Enum.map(MishkaCommerce.shown_currencies!(tenant: site_id), & &1.code)]
+  defp taken(nil, _currencies), do: []
+  defp taken(%{base: base}, currencies), do: [base | Enum.map(currencies, & &1.code)]
 
   defp count_fixed(%{assigns: %{site_id: nil}} = socket), do: socket
 
@@ -132,7 +138,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
     end
   end
 
-  def handle_event("money", %{"key" => key}, socket) when key in [@round, @provider] do
+  def handle_event("money", %{"key" => key}, socket) when key in [@round, @provider, @say] do
     %{site_id: site_id, current_user: actor} = socket.assigns
 
     new_socket =
@@ -186,7 +192,17 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
 
   def handle_info({:row_action, "currency_rate", %{"id" => id}}, socket) do
     new_socket =
-      with_currency(socket, id, fn currency, _scope -> {:open, currency} end)
+      case MishkaCommerce.shown_currency(id, scope(socket)) do
+        {:ok, currency} ->
+          assign(socket, :rated, currency)
+
+        {:error, error} ->
+          socket
+          |> Windows.close(@rate)
+          |> read()
+          |> refresh()
+          |> Toast.push(:error, Refusal.sentence(error))
+      end
 
     {:noreply, new_socket}
   end
@@ -218,28 +234,48 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
   def handle_info(_not_ours, socket), do: {:noreply, socket}
 
   # The row is read again as the person who pressed, so an id of another store finds nothing.
-  defp with_currency(%{assigns: %{site_id: site_id, current_user: actor}} = socket, id, fun) do
-    scope = [tenant: site_id, actor: actor]
+  defp with_currency(socket, id, fun) do
+    scope = scope(socket)
 
     with {:ok, currency} <- MishkaCommerce.shown_currency(id, scope),
          {:ok, sentence} <- fun.(currency, scope) do
       socket |> read() |> refresh() |> Toast.push(:ok, sentence)
     else
-      {:open, currency} -> socket |> assign(:rated, currency) |> FormWindow.show(@rate, id)
-      {:ask, question} -> Ask.ask(socket, question, nil, "currency_remove_now", %{"id" => id})
-      {:error, error} -> socket |> refresh() |> Toast.push(:error, Refusal.sentence(error))
+      {:ask, question} ->
+        Ask.ask(socket, question, nil, "currency_remove_now", %{"id" => id})
+
+      {:error, error} ->
+        socket |> read() |> refresh() |> Toast.push(:error, Refusal.sentence(error))
     end
   end
 
+  defp scope(%{assigns: %{site_id: site_id, current_user: actor}}),
+    do: [tenant: site_id, actor: actor]
+
   defp refresh(%{assigns: %{site_id: nil}} = socket), do: socket
 
-  defp refresh(%{assigns: %{language: language, counted?: counted?}} = socket) do
-    missing = if counted?, do: [missing(language)], else: []
+  defp refresh(%{assigns: %{drawn: before}} = socket) do
+    %{assigns: %{drawn: now} = assigns} = new_socket = drawn(socket)
+    redraw(@languages, before.languages, now.languages)
+    redraw(@currencies, before.currencies, now.currencies)
 
-    for id <- [@languages, @currencies | missing],
-        do: send_update(Table, id: id, gervaz_refresh: true)
+    if assigns.counted?,
+      do: send_update(Table, id: missing(assigns.language), gervaz_refresh: true)
 
-    socket
+    new_socket
+  end
+
+  defp drawn(%{assigns: %{site_id: nil}} = socket), do: socket
+
+  defp drawn(%{assigns: %{languages: languages, currencies: currencies}} = socket),
+    do: assign(socket, :drawn, %{languages: languages, currencies: Enum.map(currencies, & &1.id)})
+
+  # A list of the same rows, or of fewer, is read again in place. A new row or another order draws all of it.
+  defp redraw(id, before, now) do
+    case now != [] and now == Enum.filter(before, &(&1 in now)) do
+      true -> Table.touch(id, before)
+      false -> send_update(Table, id: id, gervaz_refresh: true)
+    end
   end
 
   defp missing(language), do: "commerce-languages-missing-" <> language
@@ -332,6 +368,31 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
 
   defp example(%{base: base}), do: base |> Rates.example() |> Money.format()
 
-  defp cms_settings?(user),
-    do: MishkaCmsCore.Settings.permitted?(%{permission: ["admin:dashboard:setting"]}, user)
+  defp cms_settings?(user), do: may?(user, ["admin:dashboard:setting"])
+  defp settings?(user), do: may?(user, Permissions.names(:settings))
+  defp may?(user, names), do: MishkaCmsCore.Settings.permitted?(%{permission: names}, user)
+
+  defp said_of(%{shown: languages, rates: %{base: base} = rates}) do
+    gettext("{$languages} and {$currencies}. Charged in {$currency}, whatever the visitor sees.",
+      languages: how_many_languages(length(languages)),
+      currencies: how_many_currencies(length(Rates.codes(rates)) + 1),
+      currency: base
+    )
+  end
+
+  defp said_of(_no_store), do: gettext("The languages of the shop and the money a visitor reads.")
+
+  defp how_many_languages(count) do
+    gettext(
+      ".input {$count :number}\n.match $count\none {{{$count} language}}\n* {{{$count} languages}}",
+      count: count
+    )
+  end
+
+  defp how_many_currencies(count) do
+    gettext(
+      ".input {$count :number}\n.match $count\none {{{$count} currency}}\n* {{{$count} currencies}}",
+      count: count
+    )
+  end
 end

@@ -13,6 +13,7 @@ defmodule MishkaCommerce.Buyers.Fragments.AddressBook do
 
   alias MishkaCommerce.Buyers.FormCustomer
   alias MishkaCommerceWeb.Parts.Buyers.{Lines, List}
+  alias MishkaCommerceWeb.Templates.Actions.Opens
   alias MishkaCommerceWeb.Templates.Columns
 
   mishka_gervaz do
@@ -68,9 +69,9 @@ defmodule MishkaCommerce.Buyers.Fragments.AddressBook do
         end
 
         action :change do
-          type :event
+          type Opens
           event "address_change"
-          payload fn record -> %{id: record.id} end
+          payload fn record -> %{id: record.id, window: "commerce-customer-address-form"} end
 
           ui do
             label fn -> dgettext("mishka_gervaz", "Change") end

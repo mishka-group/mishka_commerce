@@ -264,9 +264,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
       ),
       do: {:noreply, LivePage.heard_row(socket, message, %{}, &heard/1)}
 
-  def handle_info({:row_action, "address_change", %{"id" => id}}, socket),
-    do: {:noreply, FormWindow.show(socket, @windows.address, id)}
-
   def handle_info({:form_saved, _mode, record}, socket),
     do: {:noreply, saved(record, again(socket))}
 

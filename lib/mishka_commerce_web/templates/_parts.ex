@@ -725,7 +725,11 @@ defmodule MishkaCommerceWeb.Templates.Parts do
   @spec row_buttons(map()) :: Phoenix.LiveView.Rendered.t()
   def row_buttons(assigns) do
     ~H"""
-    <div role="cell" class={["relative z-[1] flex min-w-0 items-center gap-1.5", @class]}>
+    <div
+      id={"#{@table.static.id}-#{@record.id}-buttons"}
+      role="cell"
+      class={["relative z-[1] flex min-w-0 items-center gap-1.5", @class]}
+    >
       <Shared.render_row_actions
         row_actions={Gate.buttons(@table.static)}
         record={@record}

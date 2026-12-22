@@ -271,7 +271,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomerTest do
     fill(view, "address-form", values)
     assert words(view, "commerce-customer-addresses-card") =~ "1 First, LS1 1AA Leeds"
 
-    view |> element("[phx-value-event=address_change]") |> render_click()
+    view |> element("[data-opens=commerce-customer-address-form]") |> render_click()
     settled(view)
     render_async(view, 2_000)
     fill(view, "address-form", %{values | "line1" => "2 Second"})

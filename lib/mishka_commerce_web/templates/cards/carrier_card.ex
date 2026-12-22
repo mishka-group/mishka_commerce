@@ -21,7 +21,7 @@ defmodule MishkaCommerceWeb.Templates.Cards.CarrierCard do
   @spec card(map()) :: Phoenix.LiveView.Rendered.t()
   def card(assigns) do
     ~H"""
-    <div class="flex items-center gap-3 px-3.5 py-3">
+    <div id={@id} class="flex items-center gap-3 px-3.5 py-3">
       <Components.tile icon="truck" tone={:blue} size={32} />
       <div class="min-w-0 flex-1">
         <div class="truncate text-[12.5px] font-bold text-[#17161a]">{@entry.name}</div>

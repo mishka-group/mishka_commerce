@@ -22,6 +22,7 @@ defmodule MishkaCommerceWeb.Parts.Store.RuleRow do
   def card(assigns) do
     ~H"""
     <div
+      id={@id}
       class={[
         "flex gap-3 py-[7px]",
         (@entry.kind == :switch && "items-start") || "items-center border-t border-[#f0efea] pt-3"

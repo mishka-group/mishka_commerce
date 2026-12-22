@@ -124,11 +124,26 @@ defmodule MishkaCommerceWeb.UIAdapter do
   defp design_button(assigns) do
     assigns =
       assigns
-      |> defaults(label: nil, type: "button", class: nil, icon: nil, form: nil, inner_block: [])
+      |> defaults(
+        id: nil,
+        label: nil,
+        type: "button",
+        class: nil,
+        icon: nil,
+        form: nil,
+        inner_block: []
+      )
       |> then(&assign(&1, :passed, Map.merge(passed(&1), &1[:rest] || %{})))
 
     ~H"""
-    <button type={@type} form={@form} class={@class || look_class(:plain)} title={@label} {@passed}>
+    <button
+      id={@id}
+      type={@type}
+      form={@form}
+      class={@class || look_class(:plain)}
+      title={@label}
+      {@passed}
+    >
       <Pieces.glyph :if={@icon} name={@icon} size={14} />
       <span :if={@label not in [nil, ""]} class="lbl">{@label}</span>
       {render_slot(@inner_block)}
