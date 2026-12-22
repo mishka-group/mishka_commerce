@@ -4,9 +4,11 @@
 
 defmodule MishkaCommerce.Helpers.DoneBy do
   @moduledoc """
-  What the person of the staff in the attribute `of` is called (`MishkaCommerce.Helpers.Person`), or nil:
+  Who the person in the attribute `of` is to the actor of the read (`MishkaCommerce.Helpers.Person`), or nil:
 
-      calculate :done_by, :string, {DoneBy, of: :actor_id}
+      calculate :done_by, :term, {DoneBy, of: :actor_id}
+
+  The store is the row's own `site_id`. A read with no actor is told no email.
   """
 
   use Ash.Resource.Calculation
@@ -14,12 +16,12 @@ defmodule MishkaCommerce.Helpers.DoneBy do
   alias MishkaCommerce.Helpers.Person
 
   @impl true
-  def load(_query, opts, _context), do: [opts[:of]]
+  def load(_query, opts, _context), do: [opts[:of], :site_id]
 
   @impl true
-  def calculate(rows, opts, _context) do
-    ids = Enum.map(rows, &Map.get(&1, opts[:of]))
-    called = Person.called_by_id(ids)
-    Enum.map(ids, &called[&1])
+  def calculate(rows, opts, %{actor: reader}) do
+    named = Enum.map(rows, &{Map.get(&1, opts[:of]), &1.site_id})
+    told = Person.told(named, reader)
+    Enum.map(named, &told[&1])
   end
 end

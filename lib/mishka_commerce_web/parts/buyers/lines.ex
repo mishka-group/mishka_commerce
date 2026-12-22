@@ -14,12 +14,19 @@ defmodule MishkaCommerceWeb.Parts.Buyers.Lines do
   alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerce.Money
   alias MishkaCommerceWeb.FieldTypes.Countries
+  alias MishkaCommerceWeb.Shared.DoneBy
 
   @doc "A line of store credit."
   @spec credit(map()) :: map()
   def credit(%{kind: kind, source: source, amount_minor: minor} = line) do
     {title, icon, tone} = credit_words(kind, source, minor)
-    %{title: title, icon: icon, tone: tone, note: Bidi.dotted([line.reason, by(line.done_by)])}
+
+    %{
+      title: title,
+      icon: icon,
+      tone: tone,
+      note: Bidi.dotted([line.reason, DoneBy.by(credited(line))])
+    }
   end
 
   defp credit_words(:by_hand, :refund, _minor), do: {gettext("A refund"), "undo", :warn}
@@ -39,6 +46,10 @@ defmodule MishkaCommerceWeb.Parts.Buyers.Lines do
   defp credit_words(:moved, _source, _minor),
     do: {gettext("Moved to a merged account"), "link", :mute}
 
+  # A refund on an order and a balance whose time was over are written by the shop itself.
+  defp credited(%{done_by: nil, kind: kind}) when kind in [:refund, :expired], do: :system
+  defp credited(%{done_by: person}), do: person
+
   @doc "What a line of store credit adds or takes, as money."
   @spec credit_money(map()) :: Money.t()
   def credit_money(%{amount_minor: minor, currency: currency}) do
@@ -48,8 +59,8 @@ defmodule MishkaCommerceWeb.Parts.Buyers.Lines do
 
   @doc "A note of the staff's, with who wrote it and when."
   @spec note(map()) :: map()
-  def note(%{text: text, done_by: name, inserted_at: at}),
-    do: %{title: text, note: Bidi.dotted([by(name), Localized.ago(at)])}
+  def note(%{text: text, done_by: person, inserted_at: at}),
+    do: %{title: text, note: Bidi.dotted([DoneBy.by(person), Localized.ago(at)])}
 
   @doc "An address on one line, with what it is used for."
   @spec address(map()) :: map()
@@ -83,18 +94,31 @@ defmodule MishkaCommerceWeb.Parts.Buyers.Lines do
 
   @doc "One thing that happened, for the timeline."
   @spec happened(map(), map()) :: map()
-  def happened(%{kind: kind, facts: facts, done_by: name, inserted_at: at}, _state) do
+  def happened(%{kind: kind, facts: facts, done_by: person, inserted_at: at}, _state) do
     {title, icon, tone} = event(kind, facts)
+    person = person || by_itself(kind, facts)
 
     %{
-      title: (kind == :added && is_nil(name) && gettext("Added by your team")) || title,
+      title: if(kind == :added, do: added(person), else: title),
       icon: icon,
       tone: tone,
-      note: Bidi.dotted([how(kind, facts), by(name)]),
+      note: Bidi.dotted([how(kind, facts), DoneBy.by(person)]),
       at: Localized.ago(at),
       at_full: at
     }
   end
+
+  # What a buyer does in the shop is written by the system too, and is not the system's doing.
+  defp by_itself(kind, %{"by" => "system"})
+       when kind not in [:claimed, :credit_spent, :agreed, :withdrew],
+       do: :system
+
+  defp by_itself(kind, _facts) when kind in [:credit_refund, :credit_expired], do: :system
+  defp by_itself(_kind, _facts), do: nil
+
+  defp added(nil), do: gettext("Added by your team")
+  defp added(:system), do: gettext("Added by the system")
+  defp added(_person), do: gettext("Added by hand")
 
   @doc "What happened, as a title with its icon and tone."
   @spec event(atom(), map()) :: {String.t(), String.t(), atom()}
@@ -194,7 +218,4 @@ defmodule MishkaCommerceWeb.Parts.Buyers.Lines do
   def source("import"), do: gettext("From a file")
   def source("link"), do: gettext("By a link in an email")
   def source(_unknown), do: nil
-
-  defp by(name) when is_binary(name), do: gettext("By {$name}", name: name)
-  defp by(_nobody), do: nil
 end

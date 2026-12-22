@@ -15,7 +15,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductWords do
   alias MishkaCommerce.Catalogue.Helpers.Stores
   alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerceWeb.Parts.Catalogue.{Margin, ProductRow, VariantRow}
-  alias MishkaCommerceWeb.Shared.Money
+  alias MishkaCommerceWeb.Shared.{DoneBy, Money}
   alias MishkaCommerceWeb.Templates.Gate
 
   @doc "What the pill of the stock says, and its tone. Nothing for a product nobody counts."
@@ -323,7 +323,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductWords do
   @spec happened(map()) :: map()
   def happened(%{of: :product, what: what, data: data, by: by, at: at}) do
     {title, icon, tone} = changed(what, data)
-    note = by && gettext("By {$who}", who: by)
+    note = DoneBy.by(by || :system)
     %{title: title, icon: icon, tone: tone, note: note, at: Localized.ago(at)}
   end
 

@@ -401,7 +401,7 @@ SPDX-License-Identifier: Apache-2.0
             :if={@consent && @consent.agreed && @consent.done_by}
             label={gettext("Written by")}
           >
-            <bdi>{@consent.done_by}</bdi>
+            <bdi>{DoneBy.who(@consent.done_by)}</bdi>
           </:fact>
           <:fact
             :if={@consent && @consent.agreed && @consent.text_shown}

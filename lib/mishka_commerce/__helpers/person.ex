@@ -4,39 +4,74 @@
 
 defmodule MishkaCommerce.Helpers.Person do
   @moduledoc """
-  What a person of the staff is called wherever a page says who did something: their name, else their email, and
-  nothing when nobody is known, as for the system or an account that is gone.
+  Who did a thing, as far as the one who reads it may know. A name is told to everybody who sees the thing. An
+  account without a name has only its email, which is told to who may read that account and to nobody else:
 
-  Who did a thing is told to every colleague who may see the thing. So the two are read as the system, and only
-  the words leave: a reader who may not open the CMS's users reads the name and gets no user.
+  | The account | A reader who may read it | Everybody else |
+  |---|---|---|
+  | of the row's own store | its email | `:colleague` |
+  | a master's, or of another store | its email, to a master | `:platform` |
+
+  Who may read an account is the core's own rule for one: the permission of the users, within the reader's site.
+  Nothing is known of an account that is gone, and of a row that names none.
+
+  The accounts are read as the system, in one query for a whole list, and never leave this module.
+  `MishkaCommerceWeb.Shared.DoneBy` has the words.
   """
+
+  alias MishkaCmsCore.Accounts.{AdminSite, User}
+  alias MishkaCmsCore.Accounts.Checks.AccessPermissions
 
   require Ash.Query
 
-  alias MishkaCmsCore.Accounts.User
+  @users ["admin:dashboard:user", "admin:api:user"]
 
-  @doc "What `person` is called, or nil."
-  @spec called(term()) :: String.t() | nil
-  def called(%{name: name}) when is_binary(name) and name != "", do: name
-  def called(%{email: email}) when not is_nil(email), do: to_string(email)
-  def called(_nobody), do: nil
+  @typedoc "A name or an email, somebody of the reader's store, or somebody who is not."
+  @type t :: String.t() | :colleague | :platform
 
-  @doc "The accounts with what `called/1` reads and no more, for a query's `load`."
-  @spec asked() :: Ash.Query.t()
-  def asked, do: Ash.Query.select(User, [:id, :name, :email])
+  @typedoc "The id of an account, and the store of the row that names it."
+  @type named :: {String.t() | nil, String.t()}
 
-  @doc "What each of these accounts is called, by its id."
-  @spec called_by_id([String.t() | nil]) :: %{String.t() => String.t()}
-  def called_by_id(ids) do
-    case ids |> Enum.reject(&is_nil/1) |> Enum.uniq() do
-      [] ->
-        %{}
+  @doc "Who each of these is to `reader`, nil for a reader who is nobody. Who is not known is left out."
+  @spec told([named()], reader :: map() | nil) :: %{named() => t()}
+  def told(named, reader) do
+    wanted = named |> Enum.filter(fn {id, _site_id} -> is_binary(id) end) |> Enum.uniq()
+    accounts = accounts(wanted)
+    sees? = AccessPermissions.match?(reader, %{}, permissions: @users)
 
-      ids ->
-        asked()
-        |> Ash.Query.filter(id in ^ids)
-        |> Ash.read!(authorize?: false, tenant: nil)
-        |> Map.new(&{&1.id, called(&1)})
+    for {id, site_id} = one <- wanted, account = accounts[id], into: %{} do
+      {one, who(account, site_id, sees? and reader)}
     end
   end
+
+  defp accounts([]), do: %{}
+
+  defp accounts(wanted) do
+    ids = wanted |> Enum.map(&elem(&1, 0)) |> Enum.uniq()
+
+    User
+    |> Ash.Query.select([:id, :name, :email, :site_id])
+    |> Ash.Query.filter(id in ^ids)
+    |> Ash.read!(authorize?: false, tenant: nil)
+    |> Map.new(&{&1.id, &1})
+  end
+
+  defp who(%{name: name} = account, site_id, reader) do
+    case String.trim(name || "") do
+      "" -> unnamed(account, site_id, reader)
+      name -> name
+    end
+  end
+
+  defp unnamed(%{site_id: home, email: email}, site_id, reader) do
+    case {home == site_id, reads?(reader, home)} do
+      {_whose, true} -> to_string(email)
+      {true, false} -> :colleague
+      {false, false} -> :platform
+    end
+  end
+
+  defp reads?(false, _home), do: false
+  defp reads?(%{site_id: site_id}, site_id) when is_binary(site_id), do: true
+  defp reads?(reader, _home), do: AdminSite.master?(reader)
 end

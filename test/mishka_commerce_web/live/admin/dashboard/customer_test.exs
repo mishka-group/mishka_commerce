@@ -396,10 +396,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomerTest do
     assert %{city: "Bonn"} = MishkaCommerce.get_customer!(mara.id, [load: [:city]] ++ by(store))
   end
 
-  test "who did it is their name, else their email, for staff who may not see the users", %{
-    site: site,
-    store: store
-  } do
+  test "who did it is told by email to who may read the users, and as a colleague to other staff",
+       %{
+         site: site,
+         store: store
+       } do
     colleague = Test.actor(store, @keeper)
     as = [tenant: site.id, actor: colleague]
     facts = %{name: "Mara Voss", email: "mara@example.com", agreed: true, tag: "Cafe"}
@@ -412,14 +413,23 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomerTest do
       as
     )
 
-    view = open(admin_conn(site, @keeper), mara)
-    by = "By #{colleague.email}"
+    users = @keeper ++ ["admin:dashboard:user"]
 
-    for card <- ["history-card", "credit-card", "tags-card"],
-        do: assert(words(view, "commerce-customer-#{card}") =~ by, card)
+    email = to_string(colleague.email)
 
-    assert words(view, "commerce-customer-data-facts") =~ to_string(colleague.email)
-    refute words(view, "commerce-customer-history-card") =~ "Added by your team"
+    for {holds, by, who} <- [
+          {@keeper, "By a colleague", "A colleague"},
+          {users, "By #{email}", email}
+        ] do
+      view = open(admin_conn(site, holds), mara)
+
+      for card <- ["history-card", "credit-card", "tags-card"],
+          do: assert(words(view, "commerce-customer-#{card}") =~ by, card)
+
+      assert words(view, "commerce-customer-data-facts") =~ who
+      refute words(view, "commerce-customer-history-card") =~ "Added by your team"
+      assert render(view) =~ email == (who == email)
+    end
   end
 
   test "the history says which details changed and which tag, and never what was typed", %{

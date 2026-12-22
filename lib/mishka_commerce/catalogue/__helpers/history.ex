@@ -40,33 +40,37 @@ defmodule MishkaCommerce.Catalogue.Helpers.History do
           id: String.t(),
           what: atom(),
           data: map(),
-          by: String.t() | nil,
+          by: Person.t() | nil,
           at: DateTime.t()
         }
 
   @doc "The last `count` things that happened to `product`, as `user` may see them."
   @spec last(Product.t(), map(), pos_integer()) :: [entry()]
   def last(product, user, count) do
-    (changes(product, count) ++ moves(product, user, count))
+    (changes(product, user, count) ++ moves(product, user, count))
     |> Enum.sort_by(& &1.at, {:desc, DateTime})
     |> Enum.take(count)
   end
 
-  defp changes(%{id: id, site_id: site_id}, count) do
-    EventLog
-    |> Ash.Query.filter(site_id == ^site_id and record_id == ^id and resource == ^Product)
-    |> Ash.Query.filter(action in ^@told)
-    |> Ash.Query.sort(occurred_at: :desc, id: :desc)
-    |> Ash.Query.limit(count)
-    |> Ash.Query.load(actor: Person.asked())
-    |> Ash.read!(authorize?: false)
-    |> Enum.map(
+  defp changes(%{id: id, site_id: site_id}, user, count) do
+    events =
+      EventLog
+      |> Ash.Query.filter(site_id == ^site_id and record_id == ^id and resource == ^Product)
+      |> Ash.Query.filter(action in ^@told)
+      |> Ash.Query.sort(occurred_at: :desc, id: :desc)
+      |> Ash.Query.limit(count)
+      |> Ash.read!(authorize?: false)
+
+    told = events |> Enum.map(&{&1.actor_id, site_id}) |> Person.told(user)
+
+    Enum.map(
+      events,
       &%{
         of: :product,
         id: &1.id,
         what: &1.action,
         data: &1.data,
-        by: Person.called(&1.actor),
+        by: told[{&1.actor_id, site_id}],
         at: &1.occurred_at
       }
     )

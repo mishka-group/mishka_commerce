@@ -53,7 +53,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
   alias MishkaCommerceWeb.{Components, Design, Slots, UIAdapter}
   alias MishkaCommerceWeb.FieldTypes.Countries
   alias MishkaCommerceWeb.Parts.Buyers.{Lines, List, MergeWindow}
-  alias MishkaCommerceWeb.Shared.{FormWindow, LiveSwitch, StoreName}
+  alias MishkaCommerceWeb.Shared.{DoneBy, FormWindow, LiveSwitch, StoreName}
   alias MishkaGervaz.Table.Web.Live
   alias MishkaGervaz.Toast
 

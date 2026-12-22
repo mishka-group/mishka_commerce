@@ -28,7 +28,7 @@ defmodule MishkaCommerce.Store.Helpers.Changes do
           id: String.t(),
           text: String.t(),
           area: String.t(),
-          by: String.t() | nil,
+          by: Person.t() | nil,
           at: DateTime.t()
         }
 
@@ -40,20 +40,20 @@ defmodule MishkaCommerce.Store.Helpers.Changes do
     |> seen_by(Helpers.resources_for(viewer))
     |> Ash.Query.sort(occurred_at: :desc, id: :desc)
     |> Ash.Query.limit(count)
-    |> Ash.Query.load(actor: Person.asked())
     |> Ash.read!(authorize?: false)
-    |> in_words(site_id)
+    |> in_words(site_id, viewer)
   end
 
-  defp in_words(events, site_id) do
+  defp in_words(events, site_id, viewer) do
     names = names(events, site_id)
+    told = events |> Enum.map(&{&1.actor_id, site_id}) |> Person.told(viewer)
 
     for %{id: id, record_id: record_id} = event <- events do
       %{
         id: id,
         text: ChangeWords.text(event, names[record_id]),
         area: ChangeWords.area(event),
-        by: Person.called(event.actor),
+        by: told[{event.actor_id, site_id}],
         at: event.occurred_at
       }
     end

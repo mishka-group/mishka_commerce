@@ -15,6 +15,11 @@ A user with no `site_id` (`MishkaCmsCore.Accounts.Helper.master_user?/1`); it re
 limited by its permissions, and signs in at `/auth?master_user=true`.
 _Avoid_: admin, superuser, root, global user
 
+**A colleague**, **the platform's team**:
+What a page calls whoever did something, when they have no name and the reader may not see their email: somebody of the
+reader's own store, and a master or somebody of another store (`MishkaCommerce.Helpers.Person`).
+_Avoid_: unknown user, admin, master (to a store's staff)
+
 **Site user**:
 A user with a `site_id`; it reads and writes only its own site, whatever it holds.
 _Avoid_: tenant user, local user, customer (a customer is a buyer)

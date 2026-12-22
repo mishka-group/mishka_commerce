@@ -14,6 +14,7 @@ defmodule MishkaCommerceWeb.Parts.Stock.Log do
   alias MishkaCmsCoreWeb.Templates.SiteCell
   alias MishkaCommerceWeb.Components
   alias MishkaCommerceWeb.Parts.Stock.Words
+  alias MishkaCommerceWeb.Shared.DoneBy
 
   @orders [:sold, :returned]
 
@@ -66,9 +67,9 @@ defmodule MishkaCommerceWeb.Parts.Stock.Log do
 
   defp went(_stays), do: nil
 
-  defp who(%{by: name}) when is_binary(name) and name != "", do: name
-  defp who(%{kind: :sold}), do: gettext("Sent to a buyer")
-  defp who(_nobody), do: nil
+  defp who(%{by: nil, kind: :sold}), do: gettext("Sent to a buyer")
+  defp who(%{by: nil, actor_id: nil}), do: DoneBy.who(:system)
+  defp who(%{by: person}), do: DoneBy.who(person)
 
   @doc "Why it changed."
   @spec why(map()) :: Phoenix.LiveView.Rendered.t()

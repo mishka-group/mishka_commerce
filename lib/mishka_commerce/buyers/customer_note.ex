@@ -118,8 +118,8 @@ defmodule MishkaCommerce.Buyers.CustomerNote do
   end
 
   calculations do
-    calculate :done_by, :string, {DoneBy, of: :author_id} do
-      description "What the person of the staff who did it is called. Nobody for a buyer's own act and the system's."
+    calculate :done_by, :term, {DoneBy, of: :author_id} do
+      description "Who of the staff did it, as far as the reader may know. Nobody for a buyer's own act and the system's."
     end
   end
 end

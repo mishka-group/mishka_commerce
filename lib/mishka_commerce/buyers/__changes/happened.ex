@@ -14,7 +14,8 @@ defmodule MishkaCommerce.Buyers.Changes.Happened do
   more. A save that changed no field, and a tag that was there already, happened to nobody and writes nothing.
 
   On a row of a customer's, such as a note, it is the history of that customer. The person who did it is the
-  actor, when they are of the store's staff: a buyer's own act (`my_…`) names nobody.
+  actor, when they are of the store's staff: a buyer's own act (`my_…`) names nobody, and what the system or a
+  plugin did with no actor says so in `facts["by"]`.
   """
 
   use Ash.Resource.Change
@@ -35,7 +36,7 @@ defmodule MishkaCommerce.Buyers.Changes.Happened do
   @impl true
   def change(changeset, opts, context) do
     Changeset.after_action(changeset, fn changeset, row ->
-      about = about(opts[:kind], changeset)
+      about = opts[:kind] |> about(changeset) |> by_itself(changeset, context)
 
       with {:ok, _written} <- told(row, opts, about, staff(changeset, context)), do: {:ok, row}
     end)
@@ -45,6 +46,17 @@ defmodule MishkaCommerce.Buyers.Changes.Happened do
 
   defp told(row, opts, about, actor_id),
     do: write(row, opts[:kind], Map.merge(about, opts[:facts] || %{}), actor_id)
+
+  # So that a row that names nobody can say whether it was the system, or a colleague whose account is gone.
+  defp by_itself(:nothing, _changeset, _context), do: :nothing
+
+  defp by_itself(about, %{action: %{name: name}} = changeset, context) do
+    case {Atom.to_string(name), staff(changeset, context)} do
+      {"my_" <> _own, nil} -> about
+      {_no_persons, nil} -> Map.put(about, "by", "system")
+      {_a_persons, _id} -> about
+    end
+  end
 
   defp about(:changed, %{attributes: now, data: before}) do
     case for name <- @fields, changed?(now, before, name), do: to_string(name) do

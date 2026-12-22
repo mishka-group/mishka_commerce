@@ -186,7 +186,7 @@ defmodule MishkaCommerce.Stock.StockMove do
               :boolean,
               expr(not is_nil(undoes_id) or exists(undoing, true))
 
-    calculate :by, :string, {DoneBy, of: :actor_id} do
+    calculate :by, :term, {DoneBy, of: :actor_id} do
       description "Who changed it, for a reader of the log who may not open the people of the site."
     end
   end
