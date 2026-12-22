@@ -106,7 +106,7 @@ defmodule MishkaCommerce.Settings do
     |> Enum.each(&MishkaCommerce.record_setting_change!(Map.put(&1, :key, key), scope))
   end
 
-  defp changes(%{type: :list, items: true}, {before, saved})
+  defp changes(%{type: :list}, {before, saved})
        when is_list(before) and is_list(saved) do
     Enum.map(saved -- before, &%{item: &1, change: :added}) ++
       Enum.map(before -- saved, &%{item: &1, change: :removed})

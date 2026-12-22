@@ -8,7 +8,7 @@ defmodule MishkaCommerce.Store.SettingChange do
   (`MishkaCommerce.EventLog`). The value itself is a setting of the core, which keeps no history. This has no table:
   `MishkaCommerce.Settings.put/4` runs `:record` after each write, and AshEvents writes the row.
 
-  The new value is kept for a switch, a number and a choice. A list defined with `items: true`, whose items are names
+  The new value is kept for a switch, a number and a choice. A list, whose items are names
   and nothing a person typed, writes one row for each `item` that was `:added` or `:removed`. Another type may hold what
   a person typed, and only its key is kept.
   """

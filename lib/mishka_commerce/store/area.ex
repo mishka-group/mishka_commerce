@@ -60,7 +60,6 @@ defmodule MishkaCommerce.Store.Area do
       Settings.define("commerce.languages.hidden", :list,
         default: [],
         permission: @storefront,
-        items: true,
         label: gettext_noop("Languages the shop does not show")
       ),
       Settings.define("commerce.languages.say_charged", :boolean,

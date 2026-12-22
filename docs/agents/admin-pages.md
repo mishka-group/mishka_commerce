@@ -91,7 +91,7 @@ The plan's names sit on `PageParts` through `MishkaCommerce.Events.place/1` (ADR
 
 Each hook is one line in the area's `plugins/0`. A card is given `context`
 (`site_id`, `site_name`, `actor`), and hears the store's news as `update(%{heard: message}, socket)`: the moduledoc of
-the page has the whole of it. A list defined with `items: true` tells in "Last changes" what was added and what was
+the page has the whole of it. A setting that is a list tells in "Last changes" what was added and what was
 taken off; a resource that joins `MishkaCommerce.EventLog` gets its sentences and its area in
 `Store.Helpers.ChangeWords`. A refused button says why with `Shared.Refusal.sentence/1`.
 
