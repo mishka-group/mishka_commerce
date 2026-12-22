@@ -34,7 +34,9 @@ SPDX-License-Identifier: Apache-2.0
     testid="commerce-customer-head"
   >
     <:pill>
-      <Components.chip testid="commerce-customer-since">{since(@customer)}</Components.chip>
+      <Components.chip testid="commerce-customer-since">
+        {since(@customer, @zone)}
+      </Components.chip>
       <Components.store_label :if={@store} name={@store} />
       <Components.pill
         :if={@customer.blocked}
@@ -88,7 +90,7 @@ SPDX-License-Identifier: Apache-2.0
     title={
       gettext(
         "This person was erased on {$day}: the name, the email and the addresses are removed.",
-        day: Localized.date(@customer.erased_at)
+        day: day(@customer.erased_at, @zone)
       )
     }
     testid="commerce-customer-erased"
@@ -241,7 +243,7 @@ SPDX-License-Identifier: Apache-2.0
               first
               on={@customer.takes_emails == true}
               title={gettext("Takes emails")}
-              help={emails(@consent)}
+              help={emails(@consent, @zone)}
               testid="commerce-customer-emails"
               phx-click="emails"
             />
@@ -393,7 +395,7 @@ SPDX-License-Identifier: Apache-2.0
         testid="commerce-customer-data-card"
       >
         <Components.facts lines testid="commerce-customer-data-facts">
-          <:fact label={gettext("News by email")}>{emails(@consent)}</:fact>
+          <:fact label={gettext("News by email")}>{emails(@consent, @zone)}</:fact>
           <:fact :if={proof(@consent)} label={gettext("Where they said yes")}>
             {proof(@consent)}
           </:fact>

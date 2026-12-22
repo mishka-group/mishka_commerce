@@ -6,8 +6,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomerTest do
   # Not async: `localhost` is served from the node's site cache (`MishkaCommerce.ConnCase`).
   use MishkaCommerce.ConnCase, async: false
 
-  alias MishkaCommerce.{Events, Test}
+  import Ecto.Query, only: [from: 2]
+
+  alias MishkaCmsCore.Localized
+  alias MishkaCommerce.{Events, Repo, Test}
   alias MishkaCommerce.Test.Hooks.Buyers, as: Parts
+  alias MishkaCommerce.Test.World
 
   @moduletag :store
   @path "/admin/dashboard/commerce/customers/"
@@ -94,6 +98,32 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomerTest do
     end
   end
 
+  test "every day and time is the store's own", %{conn: conn} do
+    tokyo = World.world() |> World.store(:tea, time_zone: "Asia/Tokyo") |> World.store()
+    mara = customer(tokyo, "Mara Voss", %{agreed: true})
+    credit = %{amount: 500, source: :gift, reason: "A thank you"}
+    MishkaCommerce.change_credit_by_hand!(mara.id, credit, by(tokyo))
+    evening = ~U[2026-03-10 20:00:00.000000Z]
+
+    for {table, fields} <- [
+          {"mishka_commerce_customers", [:inserted_at]},
+          {"mishka_commerce_consents", [:at]},
+          {"mishka_commerce_store_credits", [:inserted_at]}
+        ] do
+      rows = from(r in table, where: r.site_id == type(^tokyo.site.id, Ecto.UUID))
+      Repo.update_all(rows, set: Enum.map(fields, &{&1, evening}))
+    end
+
+    view = open(conn, mara)
+    day = Localized.date(~D[2026-03-11])
+    assert words(view, "commerce-customer-since") =~ day
+    assert words(view, "commerce-customer-data-facts") =~ day
+
+    assert view
+           |> element("[data-testid=commerce-customer-credit-card] span[title*='Mar 11']")
+           |> has_element?()
+  end
+
   test "a master on All stores opens a customer of any store and works in it", %{conn: conn} do
     other = Test.store()
     theirs = customer(other, "Someone Else")
@@ -126,7 +156,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomerTest do
     assert words(view, "commerce-customer-credit-card") =~ "A gift"
     assert html =~ "A thank you"
 
-    press(view, "credit-change")
+    assert press(view, "credit-change") =~ "To correct it, change the credit again."
 
     assert fill(view, "credit-form", %{"way" => "take", "amount" => "20", "reason" => "Too much"}) =~
              "is more than the balance, which is"

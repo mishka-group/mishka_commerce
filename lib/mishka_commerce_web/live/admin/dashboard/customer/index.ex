@@ -139,6 +139,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
     acting = AdminSite.acting(socket.assigns.current_user, site_id)
     user = if socket.assigns.current_user.site_id, do: socket.assigns.current_user, else: acting
     opts = [actor: user, tenant: site_id]
+    profile = MishkaCommerce.public_store_profile!(opts)
 
     socket
     |> assign(
@@ -146,7 +147,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
       user: user,
       store: socket.assigns.all_sites && StoreName.of(site_id),
       balance: Buyers.credit(customer),
-      currency: MishkaCommerce.public_store_profile!(opts).currency,
+      currency: profile.currency,
+      zone: profile.time_zone,
       consent: consent(customer, opts),
       merged: MishkaCommerce.customers_merged_with!(customer.id, opts)
     )
@@ -367,7 +369,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
   defp called(%{name: name}) when is_binary(name) and name != "", do: name
   defp called(%{email: email}), do: email
 
-  defp since(%{inserted_at: at}), do: gettext("Here since {$day}", day: Localized.date(at))
+  defp since(%{inserted_at: at}, zone), do: gettext("Here since {$day}", day: day(at, zone))
+
+  defp day(at, zone), do: at |> DateTime.shift_zone!(zone) |> Localized.date()
 
   defp under(%{is_erased: true}), do: gettext("Erased. What is left is what the books need.")
   defp under(_customer), do: gettext("Who they are, what they have and what you know of them.")
@@ -379,15 +383,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
   defp language(%{language: nil}), do: gettext("The store's own")
   defp language(%{language: language}), do: Localized.language(language)
 
-  defp emails(%{agreed: true} = consent), do: gettext("Yes, since {$day}", day: said_on(consent))
+  defp emails(%{agreed: true, at: at}, zone),
+    do: gettext("Yes, since {$day}", day: day(at, zone))
 
-  defp emails(%{agreed: false} = consent),
-    do: gettext("Taken back on {$day}", day: said_on(consent))
+  defp emails(%{agreed: false, withdrawn_at: at}, zone),
+    do: gettext("Taken back on {$day}", day: day(at, zone))
 
-  defp emails(nil), do: gettext("Never said yes, so no news goes to them")
-
-  defp said_on(%{agreed: true, at: at}), do: Localized.date(at)
-  defp said_on(%{withdrawn_at: at}), do: Localized.date(at)
+  defp emails(nil, _zone), do: gettext("Never said yes, so no news goes to them")
 
   defp proof(%{agreed: true, source: source}), do: Lines.source(source)
   defp proof(_none), do: nil

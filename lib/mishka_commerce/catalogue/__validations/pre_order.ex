@@ -12,6 +12,7 @@ defmodule MishkaCommerce.Catalogue.Validations.PreOrder do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias Ash.Changeset
+  alias MishkaCommerce.Helpers.TimeZones
 
   @impl true
   def validate(changeset, _opts, _context) do
@@ -45,8 +46,6 @@ defmodule MishkaCommerce.Catalogue.Validations.PreOrder do
   defp refuse(message), do: {:error, field: :pre_order_ship_by, message: message}
 
   defp today(changeset) do
-    site_id = changeset.tenant || Changeset.get_attribute(changeset, :site_id)
-    %{time_zone: zone} = MishkaCommerce.public_store_profile!(tenant: site_id)
-    zone |> DateTime.now!() |> DateTime.to_date()
+    TimeZones.today(changeset.tenant || Changeset.get_attribute(changeset, :site_id))
   end
 end
