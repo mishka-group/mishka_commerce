@@ -128,7 +128,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Segments.Index do
       confirm_label: gettext("Delete it")
     ]
 
-    {:noreply, Ask.ask(socket, confirm, nil, "remove")}
+    {:noreply, Ask.ask(socket, confirm, nil, &removed(&1, segment))}
   end
 
   def handle_event("ask_remove", _params, %{assigns: %{picked: %{} = segment}} = socket) do
@@ -147,20 +147,19 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Segments.Index do
     {:noreply, Toast.push(socket, :warn, words, link)}
   end
 
-  def handle_event("remove", _params, %{assigns: %{picked: %{} = segment}} = socket) do
+  def handle_event(_event, _params, socket), do: {:noreply, socket}
+
+  defp removed(socket, segment) do
     case MishkaCommerce.remove_segment(segment, as(socket, segment)) do
       :ok ->
         facts = Map.take(segment, [:site_id, :name, :note, :conditions])
         words = gettext("{$name} is deleted. The buyers are still here.", name: segment.name)
-        new_socket = socket |> gone() |> Toast.push(:ok, words, undo: {:make_again, facts})
-        {:noreply, new_socket}
+        socket |> gone() |> Toast.push(:ok, words, undo: {:make_again, facts})
 
       {:error, error} ->
-        {:noreply, Toast.push(socket, :error, Refusal.sentence(error))}
+        Toast.push(socket, :error, Refusal.sentence(error))
     end
   end
-
-  def handle_event(_event, _params, socket), do: {:noreply, socket}
 
   defp gone(socket) do
     socket

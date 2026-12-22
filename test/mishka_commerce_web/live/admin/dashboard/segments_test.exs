@@ -168,6 +168,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SegmentsTest do
     assert names(store) == ["Studios"]
   end
 
+  test "it is deleted only by the answer to the question", %{keeper: keeper, store: store} do
+    %{id: id} = segment(store)
+    render_hook(open(keeper, "#{@path}?seg=#{id}"), "remove", %{})
+    assert names(store) == ["Studios"]
+  end
+
   test "a master on All stores sees every store's, each named", %{conn: conn, store: store} do
     other = Test.store()
     segment(store)
