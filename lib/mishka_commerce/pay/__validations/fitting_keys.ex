@@ -8,7 +8,8 @@ defmodule MishkaCommerce.Pay.Validations.FittingKeys do
   the reverse, so a test sale never moves real money. It asks the provider by the way the key is written, which
   it says for the ones that tell (`MishkaCommerce.Pay.Keys.key_set_of/3`).
 
-  A key has to be a single line of at most 500 characters. No message holds what was typed.
+  What one key looks like is said by the struct they are kept in (`MishkaCommerce.Pay.Keys.struct_of/1`). No message
+  holds what was typed.
   """
 
   use Ash.Resource.Validation
@@ -34,28 +35,25 @@ defmodule MishkaCommerce.Pay.Validations.FittingKeys do
   end
 
   defp wrong(provider, attribute, key_set, keys) do
-    Enum.find_value(keys, fn {name, value} ->
-      text = text(value)
+    typed = Map.new(keys, fn {name, value} -> {to_string(name), text(value)} end)
 
-      cond do
-        text == nil ->
-          nil
+    case Keys.struct_of(provider).builder(typed) do
+      {:ok, _keys} ->
+        Enum.find_value(typed, &other(provider, attribute, key_set, &1))
 
-        String.length(text) > 500 or String.trim(text) =~ ~r/\s/ ->
-          refused(attribute, dgettext("errors", "A key is one line with no spaces."))
+      {:error, _which} ->
+        refused(attribute, dgettext("errors", "A key is one line with no spaces."))
+    end
+  end
 
-        Keys.key_set_of(provider, to_string(name), text) not in [nil, key_set] ->
-          refused(attribute, other_set(key_set))
-
-        true ->
-          nil
-      end
-    end)
+  defp other(provider, attribute, key_set, {name, text}) do
+    if text != nil and Keys.key_set_of(provider, name, text) not in [nil, key_set],
+      do: refused(attribute, other_set(key_set))
   end
 
   defp text(%Secret{} = secret), do: secret |> Secret.reveal() |> text()
-  defp text(text) when is_binary(text) and text != "", do: text
-  defp text(_nothing), do: nil
+  defp text(""), do: nil
+  defp text(typed), do: typed
 
   defp other_set(:test),
     do: dgettext("errors", "This is a live key. Put it with the live keys.")

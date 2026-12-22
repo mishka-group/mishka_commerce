@@ -18,7 +18,8 @@ defmodule MishkaCommerce.Pay.Placing do
 
   ## What it has to do
 
-    * In one transaction: write the order of `checkout.snapshot`, unless the cart or `checkout.order_id` has one
+    * In one transaction: write the order of what was bought
+      (`MishkaCommerce.Carts.Snapshot.of/1` of the checkout), unless the cart or `checkout.order_id` has one
       already, and call `MishkaCommerce.Pay.settle/3` with it. On `{:error, _}` nothing of the order may stay, and
       the answer is what `settle/3` said: `all_or_nothing/2` does both. For an attempt with
       `for_order_id` the order is that one.

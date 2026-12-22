@@ -1,0 +1,189 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerce.Carts.Snapshot do
+  @moduledoc """
+  What is being bought, frozen: each attempt to pay keeps its own (`MishkaCommerce.Pay.Checkout`), and the order is
+  written from it, never from the cart as it is by then.
+
+  ```text
+  Snapshot
+  ├── currency, language
+  ├── email, customer_id, customer_name
+  ├── lines        what, how many, for how much         (at least one)
+  ├── ship_to      where it is sent, or none            (MishkaCommerce.Carts.Snapshot.Place)
+  ├── bill_to      where the bill goes, or none
+  ├── delivery     the way that was picked, or none
+  ├── tax          who counted it, or none              (MishkaCommerce.Pay.checkout/2 writes it)
+  ├── items_minor, discount_minor, delivery_minor, tax_minor, credit_minor, total_minor
+  ├── tax_included, discount_code
+  └── custom       a plugin's own, names kept as given
+  ```
+
+  **One way in.** The cart, a test and a plugin make one only through `builder/1`, and `of/1` reads the stored one back
+  through it, so the same rules hold everywhere. `dump/1` is what is stored.
+
+  **The amounts add up**, or it is not built. All of them are of `currency`, in its smallest unit:
+
+    * a line's `total_minor` is `unit_minor` times `quantity`, less its `discount_minor`;
+    * `items_minor` is every line before its discount, and `discount_minor` every line's discount: a code on the whole
+      cart is shared out over the lines, since the tax and a refund are of a line;
+    * `total_minor` is `items_minor` less `discount_minor`, and `delivery_minor`, and `tax_minor` unless `tax_included`,
+      less `credit_minor`.
+  """
+
+  use GuardedStruct
+
+  alias MishkaCommerce.Helpers.Shapes
+  alias MishkaCommerce.Money
+
+  defmodule Place do
+    @moduledoc "An address of an order, with the names of `MishkaCommerce.Buyers.Address`."
+    use GuardedStruct
+
+    guardedstruct authorized_fields: true do
+      field :name, String.t(), derives: "validate(optional=[string, max_len=200])"
+      field :company, String.t(), derives: "validate(optional=[string, max_len=200])"
+      field :line1, String.t(), derives: "validate(optional=[string, max_len=200])"
+      field :line2, String.t(), derives: "validate(optional=[string, max_len=200])"
+      field :city, String.t(), derives: "validate(optional=[string, max_len=120])"
+      field :region, String.t(), derives: "validate(optional=[string, max_len=120])"
+      field :postcode, String.t(), derives: "validate(optional=[string, max_len=20])"
+      field :phone, String.t(), derives: "validate(optional=[string, max_len=40])"
+
+      field :country, String.t(),
+        enforce: true,
+        derives: "sanitize(trim, upcase) validate(string, regex=^[A-Z]{2}$)"
+    end
+  end
+
+  guardedstruct authorized_fields: true do
+    field :currency, String.t(), enforce: true, validator: {Money, :currency_field}
+    field :language, String.t(), derives: "validate(optional=[string, max_len=20])"
+    field :email, String.t(), derives: "sanitize(trim) validate(optional=[string, max_len=320])"
+    field :customer_id, String.t(), derives: "validate(optional=[uuid])"
+    field :customer_name, String.t(), derives: "validate(optional=[string, max_len=200])"
+
+    sub_field :lines, list(struct()), structs: true, authorized_fields: true do
+      field :reference, String.t(),
+        enforce: true,
+        derives: "validate(string, not_empty, max_len=100)",
+        doc: "Names the line in the cart, and its tax in the answer."
+
+      field :product_id, String.t(), derives: "validate(optional=[uuid])"
+      field :variant_id, String.t(), derives: "validate(optional=[uuid])"
+      field :name, String.t(), enforce: true, derives: "validate(string, not_empty)"
+      field :variant_name, String.t(), derives: "validate(optional=[string])"
+      field :sku, String.t(), derives: "validate(optional=[string, max_len=120])"
+      field :kind, String.t(), derives: "validate(optional=[string, max_len=60])"
+      field :quantity, integer(), enforce: true, derives: "validate(integer, min_len=1)"
+      field :unit_minor, integer(), enforce: true, derives: "validate(integer, min_len=0)"
+      field :discount_minor, integer(), default: 0, derives: "validate(integer, min_len=0)"
+      field :tax_minor, integer(), default: 0, derives: "validate(integer, min_len=0)"
+      field :total_minor, integer(), enforce: true, derives: "validate(integer, min_len=0)"
+      field :weight_grams, integer(), derives: "validate(optional=[integer, min_len=0])"
+      field :custom, map(), default: %{}, derives: "validate(map)"
+    end
+
+    field :ship_to, struct(), struct: Place
+    field :bill_to, struct(), struct: Place
+
+    sub_field :delivery, struct(), authorized_fields: true do
+      field :key, String.t(), enforce: true, derives: "validate(string, not_empty, max_len=130)"
+      field :name, String.t(), enforce: true, derives: "validate(string, not_empty)"
+      field :pickup_point_id, String.t(), derives: "validate(optional=[uuid])"
+      field :custom, map(), default: %{}, derives: "validate(map)"
+    end
+
+    sub_field :tax, struct(), authorized_fields: true do
+      field :service, String.t(), derives: "validate(optional=[string])"
+      field :provider, String.t(), derives: "validate(optional=[string])"
+      field :ref, String.t(), derives: "validate(optional=[string])"
+      field :free, boolean(), default: false, derives: "validate(boolean)"
+    end
+
+    field :items_minor, integer(), enforce: true, derives: "validate(integer, min_len=0)"
+    field :discount_minor, integer(), default: 0, derives: "validate(integer, min_len=0)"
+    field :delivery_minor, integer(), default: 0, derives: "validate(integer, min_len=0)"
+    field :tax_minor, integer(), default: 0, derives: "validate(integer, min_len=0)"
+    field :credit_minor, integer(), default: 0, derives: "validate(integer, min_len=0)"
+    field :total_minor, integer(), enforce: true, derives: "validate(integer, min_len=0)"
+    field :tax_included, boolean(), default: false, derives: "validate(boolean)"
+    field :discount_code, String.t(), derives: "validate(optional=[string, max_len=100])"
+    dynamic_field :custom
+  end
+
+  @amounts ~w(quantity unit_minor discount_minor tax_minor total_minor items_minor delivery_minor credit_minor)a
+
+  @doc false
+  def main_validator(%{lines: [%{} | _more] = lines} = given) do
+    if Enum.all?([given | lines], &whole?/1), do: added_up(given, lines), else: {:ok, given}
+  end
+
+  def main_validator(_no_line), do: wrong(:lines, "at least one line")
+
+  # What is no number, or below zero, is said by its own field.
+  defp whole?(%{} = amounts) do
+    Enum.all?(amounts, fn {name, value} -> name not in @amounts or is_integer(value) end)
+  end
+
+  defp whole?(_no_line), do: false
+
+  defp added_up(given, lines) do
+    items = Enum.sum_by(lines, &full/1)
+    discount = Enum.sum_by(lines, &minor(&1, :discount_minor))
+
+    cond do
+      not Enum.all?(lines, &(minor(&1, :total_minor) == full(&1) - minor(&1, :discount_minor))) ->
+        wrong(:lines, "a line costs its unit times its quantity, less its discount")
+
+      minor(given, :items_minor) != items ->
+        wrong(:items_minor, "the lines before their discounts")
+
+      minor(given, :discount_minor) != discount ->
+        wrong(:discount_minor, "the discounts of the lines")
+
+      minor(given, :total_minor) != summed(given) ->
+        wrong(:total_minor, "the amounts have to add up to it")
+
+      true ->
+        {:ok, given}
+    end
+  end
+
+  defp full(line), do: minor(line, :unit_minor) * minor(line, :quantity)
+
+  defp summed(given) do
+    tax = if given[:tax_included], do: 0, else: minor(given, :tax_minor)
+
+    minor(given, :items_minor) - minor(given, :discount_minor) + minor(given, :delivery_minor) +
+      tax -
+      minor(given, :credit_minor)
+  end
+
+  defp minor(amounts, name), do: Map.get(amounts, name, 0)
+
+  defp wrong(field, message),
+    do: {:error, [%{field: field, action: :main_validator, message: message}]}
+
+  @doc "The snapshot an attempt keeps, or nil for one that pays an order there already is."
+  @spec of(%{snapshot: map()}) :: t() | nil
+  def of(%{snapshot: kept}) when kept == %{}, do: nil
+
+  def of(%{snapshot: kept}) do
+    {:ok, snapshot} = builder(kept)
+    snapshot
+  end
+
+  @doc "What is stored: plain data, which `of/1` reads back as the same snapshot."
+  @spec dump(t()) :: map()
+  def dump(%__MODULE__{} = snapshot), do: Shapes.to_data(snapshot)
+
+  @doc "What the buyer pays."
+  @spec total(t()) :: Money.t()
+  def total(%__MODULE__{total_minor: minor, currency: currency}) do
+    {:ok, total} = Money.new(minor, currency)
+    total
+  end
+end

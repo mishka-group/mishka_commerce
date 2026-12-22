@@ -15,22 +15,24 @@ defmodule MishkaCommerce.PayTest do
   defp usd(minor), do: Money.new(minor, "USD") |> elem(1)
 
   defp asked(more) do
-    Map.merge(
-      %{
-        way: "stripe:card",
-        cart_id: Ecto.UUID.generate(),
-        cart_version: "v1",
-        snapshot: %{"lines" => []},
-        attempt: 1,
-        total: usd(5000),
-        tax: nil,
-        lines: [%{name: "Mug", quantity: 2, unit: usd(2500)}],
-        success_url: "https://shop.test/thanks",
-        cancel_url: "https://shop.test/checkout",
-        email: "buyer@example.com"
-      },
-      more
-    )
+    asked =
+      Map.merge(
+        %{
+          way: "stripe:card",
+          cart_id: Ecto.UUID.generate(),
+          cart_version: "v1",
+          attempt: 1,
+          total: usd(5000),
+          tax: nil,
+          lines: [%{name: "Mug", quantity: 2, unit: usd(2500)}],
+          success_url: "https://shop.test/thanks",
+          cancel_url: "https://shop.test/checkout",
+          email: "buyer@example.com"
+        },
+        more
+      )
+
+    Map.put_new(asked, :snapshot, bought(max(asked.total.minor, 0)))
   end
 
   defp order(checkout, id) do
@@ -113,6 +115,10 @@ defmodule MishkaCommerce.PayTest do
       world
       |> act("pays with nothing", &checkout(&1, %{way: "stripe:gold"}))
       |> assert_refused(gone)
+
+      world
+      |> act("pays another sum than was bought", &checkout(&1, %{snapshot: bought(4999)}))
+      |> assert_refused("The total of this cart has to be worked out again.")
 
       world |> act("pays less than nothing", &checkout(&1, %{total: usd(-1)})) |> assert_refused()
 

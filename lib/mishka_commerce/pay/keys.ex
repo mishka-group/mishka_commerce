@@ -11,6 +11,8 @@ defmodule MishkaCommerce.Pay.Keys do
   A provider that asks for more brings a struct of its own (`:keys` of `MishkaCommerce.Plugin.PayWay`). What it
   has beyond these three goes to the provider under `:extra`.
 
+  Each is one line, with no space in it. No field of such a struct is enforced: an empty box keeps the saved key.
+
   The publishable key is made to be seen in a browser, so it is no secret.
   """
 
@@ -23,9 +25,23 @@ defmodule MishkaCommerce.Pay.Keys do
   @names [:secret_key, :publishable_key, :webhook_secret]
 
   guardedstruct do
-    field :secret_key, String.t(), derives: "sanitize(trim) validate(string, max_len=500)"
-    field :publishable_key, String.t(), derives: "sanitize(trim) validate(string, max_len=500)"
-    field :webhook_secret, String.t(), derives: "sanitize(trim) validate(string, max_len=500)"
+    field :secret_key, String.t(),
+      derives: "sanitize(trim) validate(string, max_len=500, regex=^\\S*$)"
+
+    field :publishable_key, String.t(),
+      derives: "sanitize(trim) validate(string, max_len=200, regex=^\\S*$)"
+
+    field :webhook_secret, String.t(),
+      derives: "sanitize(trim) validate(string, max_len=500, regex=^\\S*$)"
+  end
+
+  @doc "The rule of a connection's `provider`: one mishka_pay has installed (`MishkaPay.Provider.installed/1`)."
+  @spec installed(atom(), term()) :: {:ok, atom(), String.t()} | {:error, atom(), String.t()}
+  def installed(field, provider) do
+    case is_binary(provider) && Provider.installed(provider) do
+      {:ok, _module} -> {:ok, field, provider}
+      _nobody -> {:error, field, dgettext("errors", "This provider is not installed.")}
+    end
   end
 
   @doc "The field that is no secret (`MishkaCommerce.Helpers.Secret.names/1`)."
