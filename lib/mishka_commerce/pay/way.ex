@@ -21,7 +21,10 @@ defmodule MishkaCommerce.Pay.Way do
     data_layer: AshPostgres.DataLayer,
     notifiers: [Ash.Notifier.PubSub],
     extensions: [AshEvents.Events],
-    fragments: [MishkaCommerce.Resources.Fragments.PaymentPolicies]
+    fragments: [
+      MishkaCommerce.Resources.Fragments.PaymentPolicies,
+      MishkaCommerce.Resources.Fragments.HowItGoes
+    ]
 
   alias MishkaCommerce.Pay.Changes.MoveWay
   alias MishkaCommerce.Pay.Payment
@@ -162,18 +165,6 @@ defmodule MishkaCommerce.Pay.Way do
                site_id == parent(site_id) and sale? and
                  (is_nil(parent(method)) or way == parent(method))
              )
-    end
-  end
-
-  aggregates do
-    count :gone_through, :payments do
-      public? true
-      filter expr(status in [:paid, :partially_refunded, :refunded, :authorized])
-    end
-
-    count :failed, :payments do
-      public? true
-      filter expr(status == :failed)
     end
   end
 

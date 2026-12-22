@@ -226,6 +226,25 @@ defmodule MishkaCommerce.Pay.DrivingTest do
       assert Orders.all(now.orders) == %{}
     end
 
+    test "reads that the bank asks for the money back, and the job leaves it alone until that is over",
+         now do
+      charge = &%{"latest_charge" => %{"object" => "charge", "id" => "ch_1", "disputed" => &1}}
+      id = now.payment.provider_id
+      Provider.put(now.provider, :payments, id, charge.(true))
+      Provider.tell(now.world, now.provider, id)
+
+      assert {:error, "This money is not all there" <> _} =
+               Pay.accept(row(now.world, id), as(now.world))
+
+      drives(now.world)
+      assert %{accepted_at: nil, order_id: nil, drive_at: nil} = row(now.world, id)
+      assert [_a_person_sees_it] = needs_you(now.world)
+
+      Provider.put(now.provider, :payments, id, charge.(false))
+      Provider.tell(now.world, now.provider, id)
+      assert {:ok, %{order_id: "" <> _}} = Pay.accept(row(now.world, id), as(now.world))
+    end
+
     test "or gives back only through what does the whole of it", now do
       for action <- [:accept, :give_back] do
         assert {:error, %Ash.Error.Invalid{}} =

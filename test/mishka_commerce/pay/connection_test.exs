@@ -234,7 +234,8 @@ defmodule MishkaCommerce.Pay.ConnectionTest do
           "pi_2" => %{status: :failed},
           "pi_test" => %{key_set: :test},
           "pi_old" => %{provider_created_at: DateTime.add(now, -31, :day)},
-          "pi_wallet" => %{way: "link"}
+          "pi_wallet" => %{way: "link"},
+          "pi_of_another_store" => %{needs: :not_from_shop}
         } do
       row = %{
         site_id: site_id(world),

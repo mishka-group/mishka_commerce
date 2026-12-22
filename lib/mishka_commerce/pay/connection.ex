@@ -37,7 +37,10 @@ defmodule MishkaCommerce.Pay.Connection do
     data_layer: AshPostgres.DataLayer,
     notifiers: [Ash.Notifier.PubSub],
     extensions: [AshEvents.Events],
-    fragments: [MishkaCommerce.Resources.Fragments.PaymentPolicies]
+    fragments: [
+      MishkaCommerce.Resources.Fragments.PaymentPolicies,
+      MishkaCommerce.Resources.Fragments.HowItGoes
+    ]
 
   alias MishkaCmsCore.Runtime.Resources.Changes.TenantFromSite
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
@@ -201,18 +204,6 @@ defmodule MishkaCommerce.Pay.Connection do
       source_attribute :provider
       destination_attribute :provider
       filter expr(site_id == parent(site_id) and sale?)
-    end
-  end
-
-  aggregates do
-    count :gone_through, :payments do
-      public? true
-      filter expr(status in [:paid, :partially_refunded, :refunded, :authorized])
-    end
-
-    count :failed, :payments do
-      public? true
-      filter expr(status == :failed)
     end
   end
 

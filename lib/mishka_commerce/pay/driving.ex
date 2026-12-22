@@ -97,15 +97,12 @@ defmodule MishkaCommerce.Pay.Driving do
   def todo(%{needs: needs} = payment) do
     with true <- needs == :no_order or payment.accepted_at != nil,
          %Checkout{} = checkout <- attempt(payment),
-         true <- comes?(checkout, payment.status) do
+         true <- Settling.counts?(checkout, payment) do
       checkout
     else
       _nothing -> nil
     end
   end
-
-  defp comes?(_checkout, status) when status in [:paid, :authorized], do: true
-  defp comes?(%{by_hand: by_hand}, status), do: by_hand and status == :pending
 
   # A part a person took by hand is not the end of what is waited for.
   defp waits_for(%{by_hand: true}, %{status: :pending}), do: nil

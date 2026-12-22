@@ -526,9 +526,23 @@ defmodule MishkaCommerce.Pay do
         _not_accepted = Settling.write(now, :system_unaccept, %{})
         {:error, gettext("Its order is paid by another payment. Give the money back.")}
 
-      _placed_or_later ->
+      {_no_order, %{order_id: nil} = now} ->
+        if waits?(now), do: :ok, else: not_whole(now)
+
+      _placed ->
         :ok
     end
+  end
+
+  defp waits?(payment), do: Driving.todo(payment) != nil
+
+  defp not_whole(payment) do
+    _not_accepted = Settling.write(payment, :system_unaccept, %{})
+
+    {:error,
+     gettext(
+       "This money is not all there: the buyer's bank asks for it back, or a part of it went back. No order can be made of it."
+     )}
   end
 
   @doc """

@@ -327,6 +327,13 @@ defmodule MishkaCommerce.Pay.Settling do
     end
   end
 
+  @doc """
+  Whether an order can be made of `payment` as its money stands. It cannot while a bank asks for it back, or when a part
+  was given back or never taken: only the provider's next word changes that.
+  """
+  @spec counts?(Checkout.t(), Payment.t()) :: boolean()
+  def counts?(checkout, payment), do: match?({:ok, _stands}, standing(checkout, payment))
+
   defp standing(%{by_hand: true} = checkout, %{status: :pending} = payment),
     do: undisputed(checkout, payment, {:waiting, :waiting})
 

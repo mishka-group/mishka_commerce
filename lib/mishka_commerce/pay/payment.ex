@@ -352,9 +352,15 @@ defmodule MishkaCommerce.Pay.Payment do
   end
 
   calculations do
-    calculate :sale?, :boolean, expr(key_set == :live and provider_created_at > ago(30, :day)) do
+    calculate :sale?,
+              :boolean,
+              expr(
+                key_set == :live and provider_created_at > ago(30, :day) and
+                  (is_nil(needs) or needs != :not_from_shop)
+              ) do
       public? true
-      description "Whether it counts in the figures of a page: real money, of the last 30 days."
+
+      description "Whether it counts in the figures of a page: real money of this store, of the last 30 days."
     end
   end
 end

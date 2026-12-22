@@ -322,6 +322,7 @@ defmodule MishkaCommerce.Pay.LifeTest do
 
         {gone, "succeeded"} when gone in ["canceled", "requires_payment_method"] ->
           put(run.agent, :payments, id, %{"status" => "succeeded"})
+          completed(run, id)
 
         _it_is_over ->
           :ok
@@ -399,6 +400,12 @@ defmodule MishkaCommerce.Pay.LifeTest do
   defp told(run, id, :twice, false), do: for(_time <- 1..2, do: tell(run, id))
   defp told(run, id, :silent, false), do: dies(run, id)
   defp told(_run, _id, _how, _no_line), do: :ok
+
+  # A page whose payment went through takes no other, as at a provider.
+  defp completed(run, payment) do
+    for {page, %{status: "open", payment: ^payment}} <- now(run.agent).pages,
+        do: put(run.agent, :pages, page, %{status: "complete"})
+  end
 
   # Both shops have their address at the provider, so both hear.
   defp tell(run, id) do
@@ -506,18 +513,36 @@ defmodule MishkaCommerce.Pay.LifeTest do
     attempts = attempts(run.world)
 
     for payment <- payments(run.world), do: known!(run, payment, asks, attempts)
+    for payment <- payments(run.world), do: told!(payment, asks, attempts)
 
     known = for %{provider: "stripe"} = payment <- payments(run.world), do: payment.provider_id
 
     assert Enum.sort(known) ==
              run.agent |> now() |> Map.fetch!(:payments) |> Map.keys() |> Enum.sort()
 
-    # A page that can be paid is of an attempt that can be. One whose address never reached us, or that the provider
-    # could not end, is the exception, and its payment is a notice.
-    if run.closed? and not run.lost? do
-      mine = for attempt <- attempts, Moves.payable?(attempt), do: attempt.checkout_id
-      open = for {id, %{status: "open"}} <- now(run.agent).pages, do: id
-      assert open -- mine == []
+    if run.closed? and not run.lost?, do: closed!(run, attempts)
+  end
+
+  # A page that can be paid is of an attempt that can be. One whose address never reached us, or that the provider could
+  # not end, is the exception, and its payment is a notice.
+  defp closed!(run, attempts) do
+    mine = for attempt <- attempts, Moves.payable?(attempt), do: attempt.checkout_id
+    open = for {id, %{status: "open"}} <- now(run.agent).pages, do: id
+    assert open -- mine == []
+  end
+
+  # The job is done with each payment, and the reason a person reads is what is true of it.
+  defp told!(payment, asks, attempts) do
+    said = "#{payment.provider}, #{payment.status}, #{payment.needs}"
+    assert payment.drive_at == nil, "the job never ends with a payment: #{said}"
+    of = Enum.find(attempts, &(&1.payment_id == payment.id))
+
+    if payment.order_id != nil and payment.status in [:failed, :canceled] and
+         payment.key_set == :live do
+      assert of.state == :closed
+
+      assert payment.needs == :money_gone and payment.id in asks,
+             "an order lost its money, and nobody is told"
     end
   end
 
