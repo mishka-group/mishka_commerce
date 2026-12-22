@@ -80,4 +80,19 @@ defmodule MishkaCommerce.Offers.WhyNot do
 
   defp words(:slow_down, _offer, _short),
     do: gettext("Too many tries. Wait a few minutes, then try again.")
+
+  defp words(:at_order, _offer, _short),
+    do:
+      gettext(
+        "We check this code when you place the order. You see the new total then, before you pay."
+      )
+
+  defp words(:cart_changed, _offer, _short),
+    do: gettext("The cart changed meanwhile. Look at the new total.")
+
+  defp words(:no_longer, %{name: name}, _short),
+    do:
+      gettext("\"{$name}\" does not count for this order any more. Look at the new total.",
+        name: name
+      )
 end

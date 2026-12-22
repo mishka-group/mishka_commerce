@@ -23,6 +23,8 @@ defmodule MishkaCommerce.Test.Offers do
   import MishkaCommerce.Test.Factory
   import MishkaCommerce.Test.World
 
+  require Ash.Query
+
   alias MishkaCommerce.Buyers.Segment
   alias MishkaCommerce.Offers
   alias MishkaCommerce.Offers.{Cart, Discount, DiscountUse}
@@ -79,7 +81,10 @@ defmodule MishkaCommerce.Test.Offers do
     cart
   end
 
-  @doc "The price of `cart/2` with a code. `by:` names the customer; the rest is `MishkaCommerce.Offers.price/3`'s."
+  @doc """
+  The price of `cart/2` with a code. `by:` names the customer; the rest is `MishkaCommerce.Offers.price/3`'s. Each price is
+  of another visitor, unless `visitor:` names one.
+  """
   @spec price(World.t(), String.t() | nil, keyword()) :: Offers.Applied.t()
   def price(world, code, opts \\ []) do
     {by, opts} = Keyword.pop(opts, :by)
@@ -88,7 +93,13 @@ defmodule MishkaCommerce.Test.Offers do
 
     world
     |> cart(facts)
-    |> Offers.price(site_id(world), [code: code, customer: customer] ++ opts)
+    |> Offers.price(
+      site_id(world),
+      Keyword.merge(
+        [code: code, customer: customer, orders_before: 0, visitor: Ash.UUID.generate()],
+        opts
+      )
+    )
   end
 
   @doc "Places an order of `cart/2` with a code, kept under `name`: the applied discounts and the uses it took."
@@ -98,16 +109,26 @@ defmodule MishkaCommerce.Test.Offers do
       world,
       "orders #{name}",
       fn world ->
-        order(price(world, code, opts), thing(world, opts[:by]), site_id(world))
+        facts = Keyword.get(opts, :cart, [])
+        order(price(world, code, opts), thing(world, opts[:by]), cart(world, facts))
       end,
       keep: name
     )
   end
 
-  @doc "The use of an order of a price, in a transaction as the order's own is."
-  @spec order(Offers.Applied.t(), struct(), String.t()) :: {:ok, map()} | {:refuse, String.t()}
-  def order(applied, customer, site_id) do
-    order = %{id: Ash.UUIDv7.generate(), customer: customer, sales_minor: applied.total_minor}
+  @doc """
+  The use of an order of a price, in a transaction as the order's own is. An order is counted by the discounts it used, and one
+  that was cancelled is not.
+  """
+  @spec order(Offers.Applied.t(), struct(), Cart.t()) :: {:ok, map()} | {:refuse, String.t()}
+  def order(applied, %{site_id: site_id} = customer, cart) do
+    order = %{
+      id: Ash.UUIDv7.generate(),
+      customer: customer,
+      cart: cart,
+      sales_minor: applied.total_minor,
+      orders_before: &orders_of(&1, site_id)
+    }
 
     DiscountUse
     |> Ash.transact(fn ->
@@ -120,6 +141,12 @@ defmodule MishkaCommerce.Test.Offers do
       {:ok, order} -> {:ok, order}
       {:error, %{error: sentence}} when is_binary(sentence) -> {:refuse, sentence}
     end
+  end
+
+  defp orders_of(customer_ids, site_id) do
+    DiscountUse
+    |> Ash.Query.filter(customer_id in ^customer_ids and is_nil(returned_at))
+    |> Ash.count!(tenant: site_id, authorize?: false)
   end
 
   @doc "Cancels the order kept under `name`."

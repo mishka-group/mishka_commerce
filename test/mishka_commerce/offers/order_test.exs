@@ -108,6 +108,45 @@ defmodule MishkaCommerce.Offers.OrderTest do
       assert price(world, "SPRING10", visitor: "another " <> me).off_minor == 480
     end
 
+    test "from new cookies stops at the store, and a right code is lost to nobody", %{
+      world: world
+    } do
+      world =
+        world
+        |> discount(:spring, code: "SPRING10")
+        |> account(:ana)
+        |> signs_in(:account)
+
+      for n <- 1..200, do: assert(reason(price(world, "GUESS#{n}")) == :unknown)
+
+      wrong = price(world, "GUESS201")
+      right = price(world, "SPRING10")
+      assert {reason(wrong), right.why_not} == {:at_order, wrong.why_not}
+      assert right.off_minor == 0
+
+      assert price(world, "SPRING10", placing: true).off_minor == 480
+      assert price(world, "SPRING10", by: :account).off_minor == 480
+      assert price(store(world, :matcha), "GUESS1").why_not.reason == :unknown
+    end
+
+    test "is stopped as the order is placed too", %{world: world} do
+      world = discount(world, :spring, code: "SPRING10")
+      me = "visitor-#{System.unique_integer()}"
+      for n <- 1..10, do: price(world, "GUESS#{n}", visitor: me, placing: true)
+      assert reason(price(world, "SPRING10", visitor: me, placing: true)) == :slow_down
+    end
+
+    test "nobody forgets who types, or how many orders a customer has", %{world: world} do
+      cart = cart(world)
+      assert_raise KeyError, fn -> Offers.price(cart, site_id(world), code: "SPRING10") end
+
+      assert_raise KeyError, fn ->
+        Offers.price(cart, site_id(world), customer: thing(world, :mara))
+      end
+
+      assert Offers.price(cart, site_id(world)).off_minor == 0
+    end
+
     test "a right code is no guess", %{world: world} do
       world = discount(world, :spring, code: "SPRING10")
       me = "visitor-#{System.unique_integer()}"
@@ -148,15 +187,109 @@ defmodule MishkaCommerce.Offers.OrderTest do
       priced = price(world, "SPRING10", by: :mara)
       world = buys(world, :first, "SPRING10", by: :finn)
 
-      assert {:refuse, sentence} = order(priced, thing(world, :mara), site_id(world))
+      assert {:refuse, sentence} = order(priced, thing(world, :mara), cart(world))
       assert sentence == Offers.WhyNot.new(:used_up).sentence
 
       other = world |> discount(:autumn, code: "AUTUMN")
       priced = price(other, "AUTUMN", by: :mara)
       MishkaCommerce.pause_discount!(thing(other, :autumn), as(other))
-      assert {:refuse, sentence} = order(priced, thing(world, :mara), site_id(world))
+      assert {:refuse, sentence} = order(priced, thing(world, :mara), cart(world))
       assert sentence == Offers.WhyNot.new(:unknown).sentence
       assert uses(other, :autumn) == 0
+    end
+
+    test "judges every rule for whoever orders, not for whom it was priced", %{world: world} do
+      world =
+        world
+        |> discount(:first, code: "FIRST", first_order_only: true)
+        |> discount(:once, code: "ONCE", once_per_customer: true)
+        |> segment(:studios, [{"tag", "has", "Studio"}])
+        |> then(&discount(&1, :club, code: "CLUB", segment_id: thing(&1, :studios).id))
+        |> buys(:before, "ONCE", by: :mara)
+        |> assert_ok()
+
+      studio = MishkaCommerce.tag_customer!(thing(world, :finn), "Studio", as(world))
+      world = thing(world, :finn, studio)
+
+      as_guest = &order(price(world, &1), thing(world, &2), cart(world))
+      said = &{:refuse, Offers.WhyNot.new(&1).sentence}
+      assert as_guest.("FIRST", :mara) == said.(:not_first)
+      assert as_guest.("ONCE", :mara) == said.(:used_before)
+      assert {:ok, _order} = as_guest.("FIRST", :finn)
+
+      priced = price(world, "CLUB", by: :finn)
+      assert order(priced, thing(world, :mara), cart(world)) == said.(:not_yours)
+      MishkaCommerce.untag_customer!(studio, "Studio", as(world))
+      assert order(priced, studio, cart(world)) == said.(:not_yours)
+    end
+
+    test "a customer who was merged after the price is the one who stayed", %{world: world} do
+      world = world |> discount(:first, code: "FIRST", first_order_only: true)
+      world = world |> discount(:ten, code: "TENTEN") |> buys(:before, "TENTEN", by: :mara)
+      priced = price(world, "FIRST", by: :finn)
+      finn = thing(world, :finn)
+      MishkaCommerce.merge_customer!(thing(world, :mara), finn.id, as(world))
+
+      assert order(priced, finn, cart(world)) == {:refuse, Offers.WhyNot.new(:not_first).sentence}
+    end
+
+    test "judges the days, the least, the products and the cart again", %{world: world} do
+      product = Ash.UUID.generate()
+      line = %{id: "line", unit_minor: 4_800, quantity: 1}
+      with_product = [lines: [Map.put(line, :product_id, product)]]
+
+      world = discount(world, :spring, code: "SPRING10")
+      mara = thing(world, :mara)
+      priced = price(world, "SPRING10", by: :mara)
+
+      change = fn facts ->
+        MishkaCommerce.update_discount!(thing(again(world, :spring), :spring), facts, as(world))
+      end
+
+      yesterday = Date.add(Offers.Days.today(site_id(world)), -1)
+
+      change.(%{starts_on: Date.add(yesterday, -5), ends_on: yesterday})
+      assert {:refuse, ended} = order(priced, mara, cart(world))
+      assert ended == Offers.WhyNot.new(:ended).sentence
+
+      change.(%{ends_on: nil, cart_from_minor: 5_000})
+      assert {:refuse, "Add " <> _more} = order(priced, mara, cart(world))
+
+      change.(%{cart_from_minor: 0, product_ids: [product]})
+      assert {:refuse, fits} = order(priced, mara, cart(world))
+      assert fits == Offers.WhyNot.new(:nothing_fits).sentence
+      assert {:ok, _order} = order(priced, mara, cart(world, with_product))
+
+      changed = {:refuse, Offers.WhyNot.new(:cart_changed).sentence}
+      assert order(priced, mara, cart(world, minor: 9_600)) == changed
+      assert order(priced, mara, cart(world, currency: "EUR")) == changed
+    end
+
+    test "an automatic one that ended is named, and what goes together is asked again", %{
+      world: world
+    } do
+      world =
+        world
+        |> discount(:auto, automatic: true, code: nil, percent: 5, together: :any)
+        |> discount(:free,
+          code: "FREE",
+          kind: "free_delivery",
+          percent: nil,
+          together: :any
+        )
+
+      priced = price(world, "FREE", by: :mara)
+      assert length(priced.parts) == 2
+      mara = thing(world, :mara)
+
+      alone = MishkaCommerce.update_discount!(thing(world, :free), %{together: :none}, as(world))
+      assert {:refuse, _sentence} = order(priced, mara, cart(world))
+      MishkaCommerce.update_discount!(alone, %{together: :any}, as(world))
+
+      MishkaCommerce.pause_discount!(thing(world, :auto), as(world))
+      assert {:refuse, sentence} = order(priced, mara, cart(world))
+      assert sentence =~ "Auto" and sentence =~ "new total"
+      assert {uses(world, :auto), uses(world, :free)} == {0, 0}
     end
 
     test "with one of many codes uses that code up, and counts as the one discount", %{
@@ -182,7 +315,14 @@ defmodule MishkaCommerce.Offers.OrderTest do
 
     test "outside a transaction is a mistake of the caller", %{world: world} do
       world = discount(world, :spring, code: "SPRING10")
-      order = %{id: Ash.UUID.generate(), customer: thing(world, :mara), sales_minor: 0}
+
+      order = %{
+        id: Ash.UUID.generate(),
+        customer: thing(world, :mara),
+        cart: cart(world),
+        sales_minor: 0,
+        orders_before: fn _ids -> 0 end
+      }
 
       assert_raise ArgumentError, ~r/inside the transaction/, fn ->
         Offers.take(price(world, "SPRING10"), order, site_id(world))

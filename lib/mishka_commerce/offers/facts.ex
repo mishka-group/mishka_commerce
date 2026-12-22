@@ -20,7 +20,7 @@ defmodule MishkaCommerce.Offers.Facts do
 
   alias MishkaCommerce.Buyers
   alias MishkaCommerce.Buyers.{Customer, Segments}
-  alias MishkaCommerce.Offers.{Codes, Discount, DiscountUse, Kinds, Offer}
+  alias MishkaCommerce.Offers.{Codes, Discount, DiscountCode, DiscountUse, Kinds, Offer}
 
   @doc "The offers every cart of the store gets by itself, for this buyer."
   @spec automatic(String.t(), Customer.t() | nil, non_neg_integer()) :: [Offer.t()]
@@ -47,6 +47,31 @@ defmodule MishkaCommerce.Offers.Facts do
     else
       _none -> :unknown
     end
+  end
+
+  @doc """
+  The offer of a discount as it is now, judged for the buyer of an order that is being placed, with the code it used.
+  `:unknown` when its plugin is off or the code is gone. The caller holds the rows of both.
+  """
+  @spec of_order(struct(), String.t() | nil, Customer.t(), non_neg_integer()) ::
+          Offer.t() | :unknown
+  def of_order(%Discount{site_id: site_id} = discount, code_id, customer, orders_before) do
+    discount = Ash.load!(discount, [:segment], tenant: site_id, authorize?: false)
+    used = used(if(discount.once_per_customer, do: [discount], else: []), customer)
+
+    case {discount.automatic, code_of(discount, code_id)} do
+      {true, _no_code} -> offer(discount, nil, customer, orders_before, used) || :unknown
+      {false, nil} -> :unknown
+      {false, code} -> offer(discount, code, customer, orders_before, used) || :unknown
+    end
+  end
+
+  defp code_of(_discount, nil), do: nil
+
+  defp code_of(%{id: id, site_id: site_id}, code_id) do
+    DiscountCode
+    |> Ash.Query.filter(id == ^code_id and discount_id == ^id and is_nil(retired_at))
+    |> Ash.read_one!(tenant: site_id, authorize?: false)
   end
 
   @doc "The offer of a discount as it is, whoever the buyer: for the seller's own preview."
@@ -131,8 +156,4 @@ defmodule MishkaCommerce.Offers.Facts do
     |> Enum.map(& &1.discount_id)
     |> Enum.uniq()
   end
-
-  @doc "Whether this buyer used the discount before."
-  @spec used?(struct(), Customer.t()) :: boolean()
-  def used?(discount, customer), do: used([discount], customer) != []
 end

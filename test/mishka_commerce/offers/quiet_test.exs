@@ -37,7 +37,7 @@ defmodule MishkaCommerce.Offers.QuietTest do
     me = "visitor-#{System.unique_integer()}"
 
     world = world |> buys(:a, @code, by: :mara) |> assert_ok()
-    {:refuse, _used_before} = order(priced, thing(world, :mara), site_id(world))
+    {:refuse, _used_before} = order(priced, thing(world, :mara), cart(world))
     for n <- 1..12, do: price(world, "#{@code}#{n}", visitor: me)
 
     world

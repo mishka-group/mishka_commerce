@@ -36,7 +36,7 @@ defmodule MishkaCommerce.Offers.AtOnceTest do
       world = ready(code: "ATONCE", limit_total: 3)
       applied = price(world, "ATONCE")
 
-      answers = AtOnce.run(@buyers, &order(applied, buyer(world, &1), site_id(world)))
+      answers = AtOnce.run(@buyers, &order(applied, buyer(world, &1), cart(world)))
 
       assert done(answers) == 3
       assert {counted(world), kept(world)} == {3, 3}
@@ -51,7 +51,7 @@ defmodule MishkaCommerce.Offers.AtOnceTest do
       [%{code: code}] = MishkaCommerce.discount_codes!(spring.id, as(world))
       applied = price(world, code)
 
-      answers = AtOnce.run(@buyers, &order(applied, buyer(world, &1), site_id(world)))
+      answers = AtOnce.run(@buyers, &order(applied, buyer(world, &1), cart(world)))
 
       assert done(answers) == 1
       assert {counted(world), kept(world)} == {1, 1}
@@ -63,10 +63,38 @@ defmodule MishkaCommerce.Offers.AtOnceTest do
       world = ready(code: "ONCEEACH", once_per_customer: true)
       applied = price(world, "ONCEEACH")
 
-      answers = AtOnce.run(@buyers, fn _n -> order(applied, buyer(world, 1), site_id(world)) end)
+      answers = AtOnce.run(@buyers, fn _n -> order(applied, buyer(world, 1), cart(world)) end)
 
       assert done(answers) == 1
       assert {counted(world), kept(world)} == {1, 1}
+    end)
+  end
+
+  test "one buyer places eight first orders at once: one is the first" do
+    AtOnce.committed(fn ->
+      world = ready(code: "FIRSTONE", first_order_only: true)
+      applied = price(world, "FIRSTONE")
+
+      answers = AtOnce.run(@buyers, fn _n -> order(applied, buyer(world, 1), cart(world)) end)
+
+      assert done(answers) == 1
+      assert {counted(world), kept(world)} == {1, 1}
+    end)
+  end
+
+  test "wrong codes at once are each a try, and the right one is not told after the tenth" do
+    AtOnce.committed(fn ->
+      world = ready(code: "HIDDEN")
+      me = "visitor-#{System.unique_integer()}"
+
+      for n <- 1..7, do: price(world, "BEFORE#{n}", visitor: me)
+
+      answers =
+        AtOnce.run(@buyers, fn n -> price(world, "GUESS#{n}", visitor: me).why_not.reason end)
+
+      assert Enum.frequencies(answers) == %{unknown: 3, slow_down: 5}
+      assert price(world, "HIDDEN", visitor: me).why_not.reason == :slow_down
+      assert price(world, "HIDDEN").off_minor == 480
     end)
   end
 
@@ -83,7 +111,7 @@ defmodule MishkaCommerce.Offers.AtOnceTest do
 
       answers =
         AtOnce.run(@buyers, fn n ->
-          order(if(rem(n, 2) == 0, do: applied, else: turned), buyer(world, n), site_id(world))
+          order(if(rem(n, 2) == 0, do: applied, else: turned), buyer(world, n), cart(world))
         end)
 
       assert done(answers) == @buyers
@@ -112,13 +140,13 @@ defmodule MishkaCommerce.Offers.AtOnceTest do
       answers =
         AtOnce.run(@buyers, fn
           1 -> MishkaCommerce.pause_discount(thing(world, :spring), as(world))
-          n -> order(applied, buyer(world, n), site_id(world))
+          n -> order(applied, buyer(world, n), cart(world))
         end)
 
       orders = answers |> tl() |> done()
       assert {:ok, _paused} = hd(answers)
       assert {counted(world), kept(world)} == {orders, orders}
-      assert {:refuse, _sentence} = order(applied, buyer(world, 1), site_id(world))
+      assert {:refuse, _sentence} = order(applied, buyer(world, 1), cart(world))
     end)
   end
 end
