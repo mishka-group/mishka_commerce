@@ -134,6 +134,32 @@ SPDX-License-Identifier: Apache-2.0
     </div>
 
     <div class="flex min-w-0 flex-col gap-4">
+      <Components.card
+        :if={@home?}
+        title={gettext("Without a courier")}
+        sub={
+          gettext(
+            "For buyers near the shop, next to the rates of this zone. Both are set on Shipping."
+          )
+        }
+        testid="commerce-zone-near"
+      >
+        <div class="flex flex-col gap-2">
+          <.link
+            :for={near <- near(assigns)}
+            navigate={path(@socket, "/admin/dashboard/commerce/shipping")}
+            class="mk-card flex items-center gap-[11px] rounded-xl border border-[#ecebe6] bg-white px-3 py-2.5 text-inherit no-underline"
+          >
+            <Components.tile icon={near.icon} tone={:mute} size={32} />
+            <span class="min-w-0 flex-1">
+              <span class="block text-[12.5px] font-bold text-[#17161a]">{near.title}</span>
+              <span class="block text-[11px] font-medium [overflow-wrap:anywhere] text-[#6f6d68]">{near.note}</span>
+            </span>
+            <Components.pill entry={on_pill(near.on?)} />
+          </.link>
+        </div>
+      </Components.card>
+
       <Components.card title={gettext("This zone")} testid="commerce-zone-facts-card">
         <Components.facts lines>
           <:fact label={gettext("Store")}>{@store}</:fact>
@@ -163,32 +189,6 @@ SPDX-License-Identifier: Apache-2.0
           >
             {gettext("Delete the zone")}
           </Components.action_button>
-        </div>
-      </Components.card>
-
-      <Components.card
-        :if={@home?}
-        title={gettext("Without a courier")}
-        sub={
-          gettext(
-            "For buyers near the shop, next to the rates of this zone. Both are set on Shipping."
-          )
-        }
-        testid="commerce-zone-near"
-      >
-        <div class="flex flex-col gap-2">
-          <.link
-            :for={near <- near(assigns)}
-            navigate={path(@socket, "/admin/dashboard/commerce/shipping")}
-            class="mk-card flex items-center gap-[11px] rounded-xl border border-[#ecebe6] bg-white px-3 py-2.5 text-inherit no-underline"
-          >
-            <Components.tile icon={near.icon} tone={:mute} size={32} />
-            <span class="min-w-0 flex-1">
-              <span class="block text-[12.5px] font-bold text-[#17161a]">{near.title}</span>
-              <span class="block text-[11px] font-medium [overflow-wrap:anywhere] text-[#6f6d68]">{near.note}</span>
-            </span>
-            <Components.pill entry={on_pill(near.on?)} />
-          </.link>
         </div>
       </Components.card>
 

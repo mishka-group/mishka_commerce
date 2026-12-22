@@ -235,8 +235,11 @@ defmodule MishkaCommerce.Delivery.Rates do
     if Enum.any?(codes, &String.starts_with?(typed, plain(&1))), do: :near, else: :outside
   end
 
-  defp near(%{by: :distance, distance: most}, %{distance: far}) when is_number(far),
-    do: if(far <= most, do: :near, else: :outside)
+  defp near(%{by: :distance, distance: most}, %{distance: far})
+       when is_number(far) and far <= most,
+       do: :near
+
+  defp near(%{by: :distance}, %{distance: far}) when is_number(far), do: :outside
 
   defp near(%{by: :distance}, %{postcode: code}) when code in [nil, ""], do: :distance
   defp near(%{by: :distance}, _request), do: :outside

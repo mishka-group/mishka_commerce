@@ -355,7 +355,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Shipping.Index do
       live ->
         [
           gettext("{$rates} offered to buyers in {$countries}.",
-            rates: live |> Enum.map(& &1.offered_count) |> Enum.sum() |> Words.rates(),
+            rates: live |> Enum.sum_by(& &1.offered_count) |> Words.rates(),
             countries: Words.countries(covered(assigns))
           ),
           assigns.free_from &&

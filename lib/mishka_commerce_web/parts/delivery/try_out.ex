@@ -32,8 +32,8 @@ defmodule MishkaCommerceWeb.Parts.Delivery.TryOut do
     Map.new(Examples.carts(site_id, currency), fn %{key: key, lines: lines} ->
       {to_string(key),
        %{
-         items: lines |> Enum.map(& &1.quantity) |> Enum.sum(),
-         subtotal_minor: lines |> Enum.map(&(&1.quantity * &1.unit_minor)) |> Enum.sum(),
+         items: Enum.sum_by(lines, & &1.quantity),
+         subtotal_minor: Enum.sum_by(lines, &(&1.quantity * &1.unit_minor)),
          weight_grams: @weights[key]
        }}
     end)
