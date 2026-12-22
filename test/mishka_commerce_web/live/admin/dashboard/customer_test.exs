@@ -286,6 +286,26 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomerTest do
     assert %{no_tax: false} = now(store, mara)
   end
 
+  test "an address needs a street or a city, and marks neither as required", %{
+    keeper: keeper,
+    store: store
+  } do
+    view = open(keeper, customer(store, "Mara Voss"))
+    html = press(view, "address-add")
+    assert html =~ "A street or a city is needed."
+    refute has_element?(view, "#commerce-customer-address-form [name='form[city]'][required]")
+    refute words_of_label(html, "city") =~ "*"
+
+    fill(view, "address-form", %{"line1" => "1 First", "city" => "", "country" => "GB"})
+    assert words(view, "commerce-customer-addresses-card") =~ "1 First"
+  end
+
+  defp words_of_label(html, field) do
+    document = LazyHTML.from_document(html)
+    [id] = document |> LazyHTML.query("[name='form[#{field}]']") |> LazyHTML.attribute("id")
+    document |> LazyHTML.query("label[for='#{id}']") |> LazyHTML.text()
+  end
+
   test "an address is added, changed and removed", %{keeper: keeper, store: store} do
     mara = customer(store, "Mara Voss")
     view = open(keeper, mara)
