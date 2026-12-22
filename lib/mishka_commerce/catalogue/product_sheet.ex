@@ -44,13 +44,10 @@ defmodule MishkaCommerce.Catalogue.ProductSheet do
     |> Ash.Query.filter(id == ^id)
     |> Ash.Query.load(@load)
     |> ProductList.of(user)
-    |> Ash.Query.for_read(action(user), %{}, scope(user))
+    |> Ash.Query.for_read(action(user), %{}, ProductList.scope(user))
     |> Ash.read_one()
   end
 
   defp action(%{site_id: nil}), do: :master_read
   defp action(_of_a_store), do: :read
-
-  defp scope(%{site_id: nil} = master), do: [actor: master]
-  defp scope(%{site_id: site_id} = user), do: [actor: user, tenant: site_id]
 end

@@ -4,8 +4,8 @@
 
 defmodule MishkaCommerce.Catalogue.ProductExport do
   @moduledoc """
-  The products as a CSV file, one line for each variant, read as the person who asks and in parts, so 5,000 products take
-  no more memory than a hundred:
+  The products as a CSV file, one line for each variant, read as the person who asks and a part at a
+  time:
 
       ProductExport.stream(%{filters: %{"state" => "low"}, columns: ["name", "sku"]}, actor: admin, tenant: site_id)
 

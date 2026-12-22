@@ -16,6 +16,7 @@ defmodule MishkaCommerce.Catalogue.Helpers.History do
   alias MishkaCmsCore.Accounts.User
   alias MishkaCommerce.Catalogue.Product
   alias MishkaCommerce.EventLog
+  alias MishkaCommerce.Store.Helpers.Changes
 
   @told [
     :create,
@@ -66,7 +67,7 @@ defmodule MishkaCommerce.Catalogue.Helpers.History do
         id: &1.id,
         what: &1.action,
         data: &1.data,
-        by: by(&1.actor),
+        by: Changes.by(&1.actor),
         at: &1.occurred_at
       }
     )
@@ -106,8 +107,4 @@ defmodule MishkaCommerce.Catalogue.Helpers.History do
       at: move.inserted_at
     }
   end
-
-  defp by(%{name: name}) when is_binary(name) and name != "", do: name
-  defp by(%{email: email}), do: to_string(email)
-  defp by(_system), do: nil
 end

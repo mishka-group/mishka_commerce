@@ -82,4 +82,9 @@ defmodule MishkaCommerce.Catalogue.ProductList do
   @spec of(Query.t(), map()) :: Query.t()
   def of(query, %{site_id: nil}), do: Query.set_context(query, @every_store)
   def of(query, _of_a_store), do: query
+
+  @doc "The options a person reads products with: their own store, or none for a master on All stores."
+  @spec scope(map()) :: keyword()
+  def scope(%{site_id: nil} = master), do: [actor: master]
+  def scope(%{site_id: site_id} = user), do: [actor: user, tenant: site_id]
 end

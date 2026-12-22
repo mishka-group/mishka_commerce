@@ -77,12 +77,9 @@ defmodule MishkaCommerceWeb.ProductExportController do
   defp uuids(nil), do: nil
   defp uuids(text), do: for(id <- listed(text) || [], {:ok, id} <- [Ecto.UUID.cast(id)], do: id)
 
-  # Written whole before it is sent, so a read that fails is an error page and never half a file.
+  # Read whole before it is sent, so a read that fails is an error page and never half a file.
   defp send_file(conn, lines) do
-    path = Plug.Upload.random_file!("commerce-products")
-    lines |> Stream.into(File.stream!(path)) |> Stream.run()
-
-    send_download(conn, {:file, path},
+    send_download(conn, {:binary, Enum.join(lines)},
       filename: "products-#{Date.to_iso8601(Date.utc_today())}.csv",
       content_type: "text/csv"
     )

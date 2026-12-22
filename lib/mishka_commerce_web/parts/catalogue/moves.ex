@@ -28,7 +28,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Moves do
   alias MishkaCmsCoreWeb.Live.Admin.Ask
   alias MishkaCommerce.Catalogue
   alias MishkaCommerce.Catalogue.Helpers.Names
-  alias MishkaCommerce.Catalogue.Product
+  alias MishkaCommerce.Catalogue.{Product, ProductList}
   alias MishkaCommerceWeb.Shared.{Pages, Refusal}
   alias MishkaGervaz.Table.Web.DataLoader
   alias MishkaGervaz.Toast
@@ -62,10 +62,18 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Moves do
   @spec editor?() :: boolean()
   def editor?, do: is_binary(Pages.path("/commerce/products/:id/edit"))
 
-  for move <- [:publish, :unpublish, :hide, :archive, :restore, :export] do
-    @doc false
-    def unquote(:"picked_#{move}")(ids, state), do: picked(unquote(move), ids, state)
-  end
+  @doc false
+  def picked_publish(ids, state), do: picked(:publish, ids, state)
+  @doc false
+  def picked_unpublish(ids, state), do: picked(:unpublish, ids, state)
+  @doc false
+  def picked_hide(ids, state), do: picked(:hide, ids, state)
+  @doc false
+  def picked_archive(ids, state), do: picked(:archive, ids, state)
+  @doc false
+  def picked_restore(ids, state), do: picked(:restore, ids, state)
+  @doc false
+  def picked_export(ids, state), do: picked(:export, ids, state)
 
   defp picked(move, ids, state) do
     send(self(), {:products_picked, move, few(shown(ids, state))})
@@ -85,7 +93,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Moves do
     |> Ash.Query.filter(id not in ^but)
     |> Ash.Query.select([:id, :site_id])
     |> Ash.Query.limit(@most + 1)
-    |> Ash.Query.for_read(read(user), %{}, scope(user))
+    |> Ash.Query.for_read(read(user), %{}, ProductList.scope(user))
     |> Ash.read!()
     |> Enum.map(& &1.id)
   end
@@ -160,7 +168,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Moves do
   end
 
   @doc "Changes the products `ids` and says what was done, with an Undo."
-  @spec run(Socket.t(), move(), [String.t()] | :too_many) :: Socket.t()
+  @spec run(Socket.t(), move() | :export, [String.t()] | :too_many) :: Socket.t()
   def run(socket, _move, :too_many) do
     Toast.push(
       socket,
@@ -367,16 +375,13 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Moves do
     Product
     |> Ash.Query.filter(id in ^ids)
     |> Ash.Query.load(texts: [:language, :name, :tagline])
-    |> Ash.Query.for_read(read(user), %{}, scope(user))
+    |> Ash.Query.for_read(read(user), %{}, ProductList.scope(user))
     |> Ash.read!()
     |> Map.new(&{&1.id, &1})
   end
 
   defp read(%{site_id: nil}), do: :master_read
   defp read(_of_a_store), do: :read
-
-  defp scope(%{site_id: nil} = master), do: [actor: master]
-  defp scope(%{site_id: site_id} = user), do: [actor: user, tenant: site_id]
 
   @doc "What a product with its texts is called."
   @spec name(map()) :: String.t()
