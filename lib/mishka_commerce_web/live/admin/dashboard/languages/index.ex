@@ -304,8 +304,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
   defp written(_site_id, [_only]), do: []
 
   defp written(site_id, [_main, second | _others]) do
-    case ShopTexts.counts(site_id, [second]) do
-      %{^second => [%{label: label, done: done, all: all} | _more]} when all > 0 ->
+    counted = ShopTexts.counts(site_id, [second])
+
+    case Enum.find(counted[second] || [], &(&1.all > 0)) do
+      %{label: label, done: done, all: all} ->
         [
           %{
             label:
@@ -318,7 +320,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
           }
         ]
 
-      _nothing_counted ->
+      nil ->
         []
     end
   end

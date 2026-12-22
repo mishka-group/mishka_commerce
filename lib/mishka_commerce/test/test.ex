@@ -139,7 +139,7 @@ defmodule MishkaCommerce.Test do
   @doc """
   Puts `plugin`, a module made with one of Commerce's contracts, in for `store` alone: it joins its
   event for the rest of the run, off for every store, and is switched on here. So the test is
-  `async: true`.
+  `async: true`. One that Commerce ships is on for every store already and stays so.
 
   With a plugin and no store, or with a mishka_installer hook of another package, which has no switch,
   see `plug_in/1`.
@@ -150,8 +150,7 @@ defmodule MishkaCommerce.Test do
     case Plugins.contract?(plugin) do
       true ->
         key = Plugins.plugin_key(plugin)
-        :ok = SettingsState.put(nil, switch_key(key), %{"value" => false})
-        :ok = Desk.join(plugin, plugin.config(:__event__), priority(plugin))
+        if plugin not in MishkaCommerce.Application.plugins(), do: join_off(plugin, key)
         switch!(store, key, true)
 
       false ->
@@ -174,6 +173,11 @@ defmodule MishkaCommerce.Test do
   """
   @spec plug_in(module()) :: :ok
   def plug_in(plugin) when is_atom(plugin), do: plug_in(plugin, %{})
+
+  defp join_off(plugin, key) do
+    :ok = SettingsState.put(nil, switch_key(key), %{"value" => false})
+    :ok = Desk.join(plugin, plugin.config(:__event__), priority(plugin))
+  end
 
   defp priority(plugin) do
     case Plugins.contract?(plugin) do

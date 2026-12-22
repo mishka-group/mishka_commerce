@@ -146,7 +146,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.LanguagesTest do
   test "a plugin's rates and texts show while it is on", %{site: site, store: store} do
     euro!(store)
     view = opened(site)
-    refute has_element?(view, "[data-testid=commerce-languages-missing]")
+    refute words(view, "commerce-languages-missing") =~ "Mug card"
 
     Test.plug_in(store, Hooks.Bank)
     Test.plug_in(store, Hooks.CardTexts)
