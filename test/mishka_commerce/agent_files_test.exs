@@ -56,7 +56,7 @@ defmodule MishkaCommerce.AgentFilesTest do
   end
 
   test "a link or a path in the files for agents points at something" do
-    pages = files(["*.md", "docs/**/*.md", "usage-rules/*.md", ".claude/skills/mishka-*/**/*.md"])
+    pages = files(["*.md", "docs/**/*.md", "usage-rules/*.md", ".claude/skills/{mishka-*,verify}/**/*.md"])
 
     assert for(page <- pages, link <- links(page), not there?(page, link), do: {page, link}) == []
 
@@ -143,6 +143,50 @@ defmodule MishkaCommerce.AgentFilesTest do
     assert ["usage-rules.md", "usage-rules"] -- Mix.Project.config()[:package][:files] == []
   end
 
+  test "every agent is led to AGENTS.md, and it stays short with each hard rule in its place" do
+    for file <- ~w(CLAUDE.md GEMINI.md .cursorrules .github/copilot-instructions.md),
+        do: assert(File.read!(file) =~ "AGENTS.md", file)
+
+    rules = File.read!("AGENTS.md")
+    [_before, hard] = String.split(rules, "\n## Hard rules\n")
+    numbers = for [_all, number] <- Regex.scan(~r/^(\d+)\. \*\*/m, hard), do: String.to_integer(number)
+
+    assert numbers == Enum.to_list(1..30) ++ Enum.drop(numbers, 30)
+    assert length(String.split(rules, "\n")) <= 300
+  end
+
+  test "the usage rules of the dependencies are a list of their own, each once" do
+    [_before, list] = "dependency-rules.md" |> File.read!() |> String.split("<!-- usage-rules-start -->")
+    names = for [_all, name] <- Regex.scan(~r/^<!-- (\S+)-start -->$/m, list), do: name
+
+    assert names != []
+    assert twice(names) == []
+    refute File.read!("AGENTS.md") =~ "usage-rules-start"
+  end
+
+  test "who reviews and who tries a change has a page" do
+    for file <- ~w(REVIEW.md .claude/skills/verify/SKILL.md),
+        do: assert(File.read!("AGENTS.md") =~ file and File.regular?(file), file)
+  end
+
+  test "the hook refuses the git commands that lose work, and leaves the others" do
+    lost = [
+      "git push --force origin master",
+      "git push -f",
+      "git push --force-with-lease",
+      "git push origin +master",
+      "git reset --hard HEAD~1",
+      "git clean -fd",
+      "git branch -D topic",
+      "git checkout .",
+      "git restore ."
+    ]
+
+    assert Enum.map(lost, &hook/1) == Enum.map(lost, fn _command -> 2 end)
+    kept = ["git status", "git commit -m done", "git fetch origin", "git switch -c topic", "mix test"]
+    assert Enum.map(kept, &hook/1) == Enum.map(kept, fn _command -> 0 end)
+  end
+
   test "no private package is named" do
     assert for(
              file <- files(@written),
@@ -165,6 +209,12 @@ defmodule MishkaCommerce.AgentFilesTest do
              |) == ["commerce:order:paid", "commerce:order:side"]
 
     assert Enum.join(["the File", "Seller"], "-") =~ @private
+  end
+
+  defp hook(command) do
+    script = ~S(jq -n --arg command "$1" '{tool_input: {command: $command}}' | .claude/hooks/block-dangerous-git.sh)
+    {_said, status} = System.cmd("bash", ["-c", script, "hook", command], stderr_to_stdout: true)
+    status
   end
 
   defp files(patterns) do
