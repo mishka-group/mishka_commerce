@@ -11,12 +11,51 @@ defmodule MishkaCommerce.Offers.Area do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
+  alias MishkaCmsCoreWeb.DownloadController
   alias MishkaCommerce.{Offers, Settings}
+  alias MishkaCommerce.Offers.CodeFile
+  alias MishkaCommerceWeb.Live.Admin.Dashboard.{Discount, Discounts}
 
   @names ["admin:dashboard:commerce:discount"]
 
   @impl true
   def topics, do: ["discounts"]
+
+  @impl true
+  def routes(:admin) do
+    [
+      {:live, "/commerce/discounts", Discounts.Index, :index},
+      {:live, "/commerce/discounts/:id", Discount.Index, :index},
+      DownloadController.route("/commerce/discounts/:id/codes", CodeFile, {CodeFile, :file})
+    ]
+  end
+
+  def routes(_type), do: []
+
+  @impl true
+  def menu do
+    [
+      %{
+        key: "commerce.discounts",
+        label: gettext_noop("Discounts"),
+        path: "/admin/dashboard/commerce/discounts",
+        module: Discounts.Index,
+        parent: "commerce",
+        order: 110,
+        permissions: @names
+      },
+      %{
+        key: "commerce.discount",
+        label: gettext_noop("One discount"),
+        path: "/admin/dashboard/commerce/discounts/:id",
+        module: Discount.Index,
+        parent: "commerce",
+        nav: false,
+        mark: "commerce.discounts",
+        permissions: @names
+      }
+    ]
+  end
 
   @impl true
   def samples, do: [Offers.Samples]

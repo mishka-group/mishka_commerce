@@ -74,6 +74,50 @@ defmodule MishkaCommerce.Buyers.Segments do
         do: %{now: found[now], mail: found[mail], all: found.all}
   end
 
+  @doc """
+  The numbers above the segments of the store `actor` looks at or, for a master on All stores, of every store: how many
+  segments, how many of them a discount is only for, the buyers who are in at least one and take emails, every buyer, and
+  the largest segment with its `standing`.
+  """
+  @spec numbers(map()) :: map()
+  def numbers(%{site_id: site_id} = actor) do
+    action = if site_id, do: :read, else: :master_read
+
+    segments =
+      Segment
+      |> Ash.Query.for_read(action, %{}, actor: actor, tenant: site_id)
+      |> Ash.Query.load([:discounts_count, :standing])
+      |> Ash.read!()
+
+    stores = segments |> Enum.group_by(& &1.site_id) |> Enum.map(&in_any/1)
+
+    %{
+      segments: length(segments),
+      used: Enum.count(segments, &(&1.discounts_count > 0)),
+      now: Enum.sum_by(stores, & &1.now),
+      mail: Enum.sum_by(stores, & &1.mail),
+      all: Enum.sum_by(stores, & &1.all),
+      largest: Enum.max_by(segments, & &1.standing.now, fn -> nil end)
+    }
+  end
+
+  defp in_any({site_id, segments}) do
+    any =
+      segments
+      |> Enum.map(&holding(&1.conditions, site_id))
+      |> Enum.reduce(fn one, any -> expr(^any or ^one) end)
+
+    fits = Ash.Query.filter(Customer, ^any)
+
+    site_id
+    |> everybody()
+    |> Ash.aggregate!([
+      {:all, :count},
+      {:now, :count, query: fits},
+      {:mail, :count, query: Ash.Query.filter(fits, takes_emails)}
+    ])
+  end
+
   @doc "Whether the customer is in the segment now."
   @spec holds?(struct(), struct()) :: boolean()
   def holds?(%{conditions: conditions, site_id: site_id}, %{id: id, site_id: site_id}),

@@ -1,0 +1,194 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SegmentsTest do
+  # Not async: `localhost` is served from the node's site cache (`MishkaCommerce.ConnCase`).
+  use MishkaCommerce.ConnCase, async: false
+
+  alias MishkaCmsCore.ErrorsExceptions.NotFoundError
+  alias MishkaCommerce.Test
+  alias MishkaCommerce.Test.Kinds.EmailAt
+
+  @moduletag :store
+  @path "/admin/dashboard/commerce/segments"
+  @keeper ["admin:dashboard:commerce:customer"]
+  @both @keeper ++ ["admin:dashboard:commerce:discount"]
+
+  defp by(store), do: [tenant: store.site.id, actor: Test.actor(store, @both)]
+
+  defp customer(store, name, facts) do
+    email = String.downcase(String.replace(name, " ", ".")) <> "@example.com"
+    MishkaCommerce.create_customer!(Map.merge(%{name: name, email: email}, facts), by(store))
+  end
+
+  defp segment(store, name \\ "Studios", tag \\ "Studio") do
+    conditions = [%{"field" => "tag", "op" => "has", "value" => tag}]
+    MishkaCommerce.create_segment!(%{name: name, conditions: conditions}, by(store))
+  end
+
+  defp open(conn, path \\ @path) do
+    {:ok, view, _html} = live(conn, path)
+    render_async(view, 2_000)
+    view
+  end
+
+  defp settled(view) do
+    Enum.each(1..6, fn _hop -> render(view) end)
+    render_async(view, 2_000)
+  end
+
+  defp press(view, testid) do
+    view |> element("[data-testid=#{testid}]") |> render_click()
+    settled(view)
+  end
+
+  defp undo(view) do
+    view |> element("[data-role=gervaz-toast] button", "Undo") |> render_click()
+    settled(view)
+  end
+
+  defp names(store),
+    do: [] |> Kernel.++(by(store)) |> MishkaCommerce.list_segments!() |> Enum.map(& &1.name)
+
+  setup %{site: site, store: store} = context do
+    customer(store, "Mara Voss", %{tag: "Studio", agreed: true})
+    customer(store, "Finn Oder", %{tag: "Studio"})
+    customer(store, "Ada Whitfield", %{tag: "Cafe"})
+    Map.merge(context, %{keeper: admin_conn(site, @keeper)})
+  end
+
+  test "the page counts who fits now, and shows who is in the picked one", %{
+    keeper: keeper,
+    store: store
+  } do
+    %{id: id} = segment(store)
+    segment(Test.store(), "Elsewhere")
+    view = open(keeper)
+    refute render(view) =~ "Elsewhere"
+    assert words(view, "commerce-segments-tile-buyers") =~ "2"
+    assert words(view, "commerce-segments-tile-mail") =~ "1"
+    assert words(view, "commerce-segments-tile-largest") =~ "Studios"
+    assert has_element?(view, "[data-testid=commerce-segment-none]")
+
+    view = open(keeper, "#{@path}?seg=#{id}")
+    assert words(view, "commerce-segment-conditions") =~ "Has the tag Studio"
+    assert words(view, "commerce-segment-now") =~ "2"
+    members = view |> element("#commerce-segment-members-#{id}") |> render()
+    assert members =~ "mara.voss@example.com" and members =~ "finn.oder@example.com"
+    refute members =~ "ada.whitfield"
+    refute has_element?(view, "[data-testid=commerce-segment-discount]")
+  end
+
+  test "a segment of another store, or none, picks nothing", %{keeper: keeper} do
+    theirs = segment(Test.store(), "Elsewhere")
+
+    for id <- [theirs.id, "nonsense"] do
+      view = open(keeper, "#{@path}?seg=#{id}")
+      assert has_element?(view, "[data-testid=commerce-segment-none]")
+      refute render(view) =~ "Elsewhere"
+    end
+  end
+
+  test "somebody without the buyers' right cannot open it, nor its file", %{
+    site: site,
+    store: store
+  } do
+    %{id: id} = segment(store)
+    seller = admin_conn(site, ["admin:dashboard:commerce:discount"])
+    assert {:error, {_kind, %{to: to}}} = live(seller, "#{@path}?seg=#{id}")
+    refute to =~ "segments"
+    assert_raise NotFoundError, fn -> get(seller, "#{@path}/#{id}/buyers") end
+  end
+
+  test "the file has only who agreed to email", %{keeper: keeper, store: store} do
+    %{id: id} = segment(store)
+    file = keeper |> get("#{@path}/#{id}/buyers") |> response(200)
+    assert file =~ "mara.voss@example.com"
+    refute file =~ "finn.oder@example.com"
+  end
+
+  test "an idea opens the form filled in, and a saved one is picked, with an Undo", %{
+    keeper: keeper,
+    store: store
+  } do
+    view = open(keeper)
+    assert words(view, "commerce-segments-idea-guest") =~ "3"
+    press(view, "commerce-segments-idea-guest")
+    render_async(view, 2_000)
+    form = element(view, "#commerce-segment-new form")
+    assert render(form) =~ "Bought as a guest"
+    render_submit(form, %{"form" => %{"name" => "Guests"}})
+
+    assert settled(view) =~ "is saved. 3 buyers fit right now."
+    assert names(store) == ["Guests"]
+    assert words(view, "commerce-segment-now") =~ "3"
+    refute has_element?(view, "[data-testid=commerce-segments-idea-guest]")
+    undo(view)
+    assert names(store) == []
+  end
+
+  test "it is renamed, and deleted when nothing uses it, each with an Undo", %{
+    site: site,
+    store: store
+  } do
+    studios = segment(store)
+    view = open(admin_conn(site, @both), "#{@path}?seg=#{studios.id}")
+    assert has_element?(view, "[data-testid=commerce-segment-discount]")
+
+    press(view, "commerce-segment-rename-open")
+
+    render_async(view, 2_000)
+
+    view
+    |> element("#commerce-segment-rename form")
+    |> render_submit(%{"form" => %{"name" => "Makers"}})
+
+    assert settled(view) =~ "Makers"
+    assert names(store) == ["Makers"]
+    undo(view)
+    assert names(store) == ["Studios"]
+
+    club =
+      MishkaCommerce.create_discount!(
+        %{name: "Club", kind: "percent", percent: 10, code: "CLUB", segment_id: studios.id},
+        by(store)
+      )
+
+    view = open(admin_conn(site, @both), "#{@path}?seg=#{studios.id}")
+
+    assert unmarked(press(view, "commerce-segment-remove")) =~ "Club is only for this segment"
+    assert names(store) == ["Studios"]
+
+    club
+    |> MishkaCommerce.pause_discount!(by(store))
+    |> MishkaCommerce.remove_discount!(by(store))
+
+    view = open(admin_conn(site, @both), "#{@path}?seg=#{studios.id}")
+    press(view, "commerce-segment-remove")
+    view |> element("[data-role=gervaz-question] form") |> render_submit(%{})
+    assert settled(view) =~ "is deleted."
+    assert names(store) == []
+    undo(view)
+    assert names(store) == ["Studios"]
+  end
+
+  test "a master on All stores sees every store's, each named", %{conn: conn, store: store} do
+    other = Test.store()
+    segment(store)
+    %{id: id} = segment(other, "Elsewhere")
+    view = open(conn, "#{@path}?seg=#{id}")
+    html = render(view)
+    assert html =~ "Studios" and html =~ other.site.name
+    assert words(view, "commerce-segments-tile-all") =~ "2"
+    refute has_element?(view, "[data-testid=commerce-segments-ideas]")
+    assert words(view, "commerce-segment-now") =~ "0"
+  end
+
+  test "a plugin's field is in what a segment can look at", %{keeper: keeper, store: store} do
+    row = "[data-testid='commerce-segments-field-#{EmailAt.info().key}']"
+    refute has_element?(open(keeper), row)
+    Test.plug_in(store, EmailAt)
+    assert has_element?(open(keeper), row)
+  end
+end
