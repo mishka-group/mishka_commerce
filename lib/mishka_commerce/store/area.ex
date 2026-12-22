@@ -50,7 +50,7 @@ defmodule MishkaCommerce.Store.Area do
       %{
         key: "commerce",
         label: gettext_noop("Commerce"),
-        icon: "hero-shopping-bag",
+        icon: "hero-shopping-cart",
         path: "/admin/dashboard/commerce",
         module: MishkaCommerceWeb.Live.Admin.Dashboard.Overview.Index,
         group: "plugins",
