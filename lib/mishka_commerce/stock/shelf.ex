@@ -15,7 +15,7 @@ defmodule MishkaCommerce.Stock.Shelf do
     * `sold_lately`: the units shipped in 30 days, and `lasts`, the days `to_sell` lasts at that pace.
 
   What a variant costs is guarded as in the catalogue: it is for who keeps the products, and nobody filters or
-  sorts by it. `MishkaCommerce.Stock.worth/1` sums it for them.
+  sorts by it.
 
   Everything is counted in the database in one query, whatever the number of rows, so a list sorts and
   filters by it. The one thing changed here is `low_from`; units move through
