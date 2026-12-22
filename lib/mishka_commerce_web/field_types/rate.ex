@@ -54,7 +54,7 @@ defmodule MishkaCommerceWeb.FieldTypes.Rate do
       assign(assigns,
         from: options[:from],
         to: options[:to],
-        text: text(assigns.value),
+        text: assigns.value |> kept(field, assigns.state) |> text(),
         example: example(assigns.value, options),
         required: Map.get(field, :required) == true
       )
@@ -94,23 +94,43 @@ defmodule MishkaCommerceWeb.FieldTypes.Rate do
     """
   end
 
-  @doc "The example under the box: a price of the store, and what a visitor reads. Nothing while either is unknown."
+  @doc """
+  The example under the box: a price of the store, and what a visitor reads, with what it comes to first when it is
+  rounded for them. Nothing while either currency or the rate is unknown.
+  """
   @spec example(term(), keyword()) :: String.t() | nil
   def example(value, options) do
     with %{from: from, to: to} when is_binary(from) and is_binary(to) and from != to <-
            Map.new(options),
          {:ok, %Decimal{} = rate} <- read(value),
-         price = Rates.example(from),
          rates = %Rates{base: from, neat?: options[:neat?] != false, rates: %{to => rate}},
-         {:ok, shown} <- Rates.show(rates, price, to) do
-      gettext("A price of {$price} is shown as {$shown}.",
-        price: Money.format(price),
-        shown: Money.format(shown)
-      )
+         {:ok, worked} <- Rates.worked(rates, to) do
+      said(worked)
     else
       _not_yet -> nil
     end
   end
+
+  defp said(%{price: price, comes_to: same, shown: same}) do
+    gettext("A price of {$price} is shown as {$shown}.",
+      price: Money.format(price),
+      shown: Money.format(same)
+    )
+  end
+
+  defp said(%{price: price} = worked) do
+    gettext("A price of {$price} comes to {$exact}. {$rounded}",
+      price: Money.format(price),
+      exact: Money.format(worked.comes_to),
+      rounded: rounded(worked)
+    )
+  end
+
+  defp rounded(%{comes_to: %{minor: exact}, shown: %{minor: more} = shown}) when more > exact,
+    do: gettext("Visitors see it rounded up to {$shown}.", shown: Money.format(shown))
+
+  defp rounded(%{shown: shown}),
+    do: gettext("Visitors see it rounded to {$shown}.", shown: Money.format(shown))
 
   @impl true
   def parse_params(value, _config) do
@@ -148,27 +168,37 @@ defmodule MishkaCommerceWeb.FieldTypes.Rate do
   def read(text) when is_binary(text) do
     case String.trim(text) do
       "" -> {:ok, nil}
-      text -> text |> TypedNumber.read(decimals: Rates.decimals()) |> said()
+      text -> text |> TypedNumber.read(decimals: Rates.decimals()) |> bounded()
     end
   end
 
-  def read(_hostile), do: said({:error, :not_a_number})
+  def read(_hostile), do: bounded({:error, :not_a_number})
 
-  defp said({:ok, rate}), do: within(rate)
+  defp bounded({:ok, rate}), do: within(rate)
 
-  defp said({:error, :too_many_decimals}),
+  defp bounded({:error, :too_many_decimals}),
     do: {:error, gettext("At most {$count} decimals.", count: Rates.decimals())}
 
-  defp said({:error, :not_a_number}),
+  defp bounded({:error, :not_a_number}),
     do:
       {:error,
        gettext("Type a number, such as {$number}.", number: Localized.number(Decimal.new("0.92")))}
 
-  defp said({:error, _below_or_above}), do: out_of_bounds()
+  defp bounded({:error, _below_or_above}), do: out_of_bounds()
 
   defp within(rate), do: if(Rates.rate?(rate), do: {:ok, rate}, else: out_of_bounds())
 
   defp out_of_bounds, do: {:error, gettext("A rate is more than 0 and at most 1,000,000.")}
+
+  # The form holds a kept rate in all the decimals of its column. What a person types is left as it is.
+  defp kept(value, %{name: name}, %{form: %{data: %{} = record}}) when is_binary(value) do
+    case record do
+      %{^name => %Decimal{} = rate} -> if Decimal.to_string(rate) == value, do: rate, else: value
+      _new -> value
+    end
+  end
+
+  defp kept(value, _field, _state), do: value
 
   defp text(%{"typed" => typed}) when is_binary(typed), do: typed
 

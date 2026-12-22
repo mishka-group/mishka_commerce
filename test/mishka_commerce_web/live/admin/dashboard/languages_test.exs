@@ -46,6 +46,20 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.LanguagesTest do
     settled(view)
   end
 
+  defp set_rate(view, id) do
+    view |> element("#commerce-languages-rate-of-#{id}") |> render_click()
+    settled(view)
+    render_async(view, 2_000)
+  end
+
+  defp input(html, name) do
+    html
+    |> LazyHTML.from_fragment()
+    |> LazyHTML.query("[name='#{name}']")
+    |> LazyHTML.attribute("value")
+    |> List.first()
+  end
+
   test "a language is taken out of the shop and put back, and the main one stays", %{
     site: site,
     store: store
@@ -95,9 +109,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.LanguagesTest do
   test "a rate typed over somebody else's says so, and is not lost", %{site: site, store: store} do
     %{id: id} = euro = euro!(store)
     view = opened(site)
-    row(view, "currency_rate", %{"id" => id})
-    render_async(view, 2_000)
+    set_rate(view, id)
     form = element(view, "#commerce-languages-rate form")
+    assert form |> render() |> input("form[rate]") == "0.92"
 
     MishkaCommerce.set_currency_rate!(euro, %{rate: "0.95"},
       tenant: site.id,
@@ -111,6 +125,65 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.LanguagesTest do
     settled(view)
     assert [%{rate: rate}] = MishkaCommerce.shown_currencies!(tenant: site.id)
     assert Decimal.equal?(rate, "0.97")
+  end
+
+  test "the browser opens the rate's window from its button, which takes the keyboard back", %{
+    site: site,
+    store: store
+  } do
+    %{id: id} = euro!(store)
+    view = opened(site)
+    assert view |> element("#commerce-languages-rate-of-#{id}") |> render() =~ "push_focus"
+
+    set_rate(view, id)
+    assert unmarked(render(view)) =~ "Set the rate"
+    refute_push_event(view, "gervaz:exec-js", %{target: "commerce-languages-rate"}, 0)
+  end
+
+  test "a pressed switch is read again in its row, which stays the element it was", %{
+    site: site,
+    store: store
+  } do
+    %{id: id} = euro!(store)
+    view = opened(site)
+
+    for {switch, off} <- [
+          {"#commerce-language_switch-ar", "Not in the shop"},
+          {"#commerce-currency_switch-#{id}", nil}
+        ] do
+      view |> element(switch) |> render_click()
+      settled(view)
+
+      assert has_element?(
+               view,
+               "article > div[id] [role=cell][id] #{switch}[aria-checked=false]"
+             )
+
+      if off, do: assert(render(view) =~ off)
+    end
+
+    view |> element("#commerce-currency_switch-#{id}") |> render_click()
+    settled(view)
+    assert has_element?(view, "#commerce-currency_switch-#{id}[aria-checked=true]")
+  end
+
+  test "it says which currency is charged, with the way to change it for who may", %{
+    site: site,
+    store: store
+  } do
+    view = opened(site)
+    refute has_element?(view, "[data-testid=commerce-languages-base-change]")
+    assert Settings.get("commerce.languages.say_charged", store.site.id)
+
+    view |> element("[phx-value-key='commerce.languages.say_charged']") |> render_click()
+    refute Settings.get("commerce.languages.say_charged", store.site.id)
+
+    owner = opened(site, @keeper ++ ["admin:dashboard:commerce:settings"])
+
+    assert has_element?(
+             owner,
+             "a[data-testid=commerce-languages-base-change][href='/admin/dashboard/commerce/settings']"
+           )
   end
 
   test "a currency is switched off, and removed after a question", %{site: site, store: store} do
@@ -142,10 +215,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.LanguagesTest do
     euro!(store)
     view = opened(site)
     assert words(view, "commerce-currency-EUR") =~ "22.99"
+    assert words(view, "commerce-currency-EUR") =~ "comes to €22.08"
+    assert words(view, "commerce-currency-EUR") =~ "set by hand"
 
     view |> element("[phx-value-key='commerce.languages.round_shown']") |> render_click()
     settled(view)
     assert words(view, "commerce-currency-EUR") =~ "22.08"
+    refute words(view, "commerce-currency-EUR") =~ "rounded"
     refute has_element?(view, "[phx-value-key='commerce.languages.provider_rates']")
   end
 
@@ -164,10 +240,16 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.LanguagesTest do
     assert words(view, "commerce-language-ar-test.card_texts") =~ "33%"
     assert words(view, "commerce-languages-stat-written") =~ "1 of 3"
     assert words(view, "commerce-languages-missing") =~ "Mug card"
+    assert words(view, "commerce-language-ar-left") =~ "2 texts to translate"
+    refute has_element?(view, "[data-testid=commerce-language-en-left]")
 
     view |> element("[data-testid=commerce-languages-missing-language-en]") |> render_click()
     settled(view)
     refute words(view, "commerce-languages-missing") =~ "Mug card"
+
+    view |> element("[data-testid=commerce-language-ar-left]") |> render_click()
+    settled(view)
+    assert words(view, "commerce-languages-missing") =~ "Mug card"
   end
 
   test "the tile of what is written follows the texts, though nothing else changed", %{

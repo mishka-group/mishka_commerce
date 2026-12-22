@@ -78,8 +78,9 @@ defmodule MishkaCommerce.Store.Rule do
 
       row_actions do
         action :change do
-          type :event
+          type Actions.Opens
           event "rule_change"
+          payload fn rule -> %{id: rule.id, window: "commerce-settings-rule"} end
           visible fn record, _state -> record.kind == :number end
 
           ui do

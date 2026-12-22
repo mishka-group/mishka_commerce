@@ -768,6 +768,7 @@ defmodule MishkaCommerceWeb.Templates.Parts do
 
     ~H"""
     <div
+      id={"#{@table.static.id}-#{@record.id}-buttons"}
       role="cell"
       class={[
         "relative z-[1] flex min-w-0 items-center gap-1.5",

@@ -5,6 +5,7 @@
 defmodule MishkaCommerce.Store.StoreStateTest do
   use MishkaCommerce.Test.Case, async: true
 
+  alias MishkaCmsCore.Layouts.SidebarStatus
   alias MishkaCommerce.{Events, Test}
   alias MishkaCommerce.Store.Helpers.Rates
   alias MishkaCommerce.Store.StoreProfile
@@ -31,6 +32,22 @@ defmodule MishkaCommerce.Store.StoreStateTest do
     |> act("opens it", &open/1)
     |> assert_ok()
     |> assert_told(Events.store_opened(), &(&1.store.state == :open))
+  end
+
+  test "the sidebar's note follows at once, and every open page is told" do
+    world = opened()
+    %{id: site_id} = store(world).site
+    Phoenix.PubSub.subscribe(MishkaCmsCore.PubSub, "sidebar:status")
+    context = %{current_user: person(world)}
+    noted? = fn -> Enum.any?(SidebarStatus.collect(context), &(&1.id == "commerce-paused")) end
+
+    refute noted?.()
+    act(world, "pauses the store", &pause/1)
+    assert_received {:sidebar_status_changed, ^site_id}
+    assert noted?.()
+    act(world, "opens it", &open/1)
+    assert_received {:sidebar_status_changed, ^site_id}
+    refute noted?.()
   end
 
   test "a plugin may refuse the pause, and one that fails refuses it" do

@@ -10,16 +10,13 @@ SPDX-License-Identifier: Apache-2.0
     title={gettext("Languages and currencies")}
     crumbs={[
       %{label: gettext("Commerce"), navigate: path(@socket, "/admin/dashboard/commerce")},
+      %{label: gettext("Storefront")},
       %{label: gettext("Languages and currencies")}
     ]}
   >
     <:sub>
       <span data-testid="commerce-languages-scope">
-        {(@rates &&
-            gettext("{$store} charges in {$currency}, whatever the visitor sees.",
-              store: @site_name,
-              currency: @rates.base
-            )) || gettext("The languages of the shop and the money a visitor reads.")}
+        {said_of(assigns)}
       </span>
     </:sub>
     <:actions :if={@site_id && cms_settings?(@current_user)}>
@@ -226,7 +223,7 @@ SPDX-License-Identifier: Apache-2.0
             currency: @rates.base
           )}
         </p>
-        <div class="flex items-center gap-3 rounded-xl border border-[#dcdaf7] bg-[#f7f6ff] px-[13px] py-3">
+        <div class="flex flex-wrap items-center gap-3 rounded-xl border border-[#dcdaf7] bg-[#f7f6ff] px-[13px] py-3">
           <span
             aria-hidden="true"
             class={[
@@ -236,7 +233,7 @@ SPDX-License-Identifier: Apache-2.0
           >
             {@rates.base}
           </span>
-          <span class="min-w-0 flex-1">
+          <span class="min-w-0 flex-[1_1_150px]">
             <span
               class="block text-[13px] font-bold text-[#17161a]"
               data-testid="commerce-languages-base"
@@ -246,8 +243,24 @@ SPDX-License-Identifier: Apache-2.0
             <span class="block text-[11.5px] font-medium text-[#6f6d68]">
               {gettext("Prices, orders, refunds and payouts. One for each store.")}
             </span>
+            <span class="block text-[11.5px] font-medium text-[#6f6d68]">
+              <.link
+                :if={settings?(@current_user)}
+                navigate={path(@socket, "/admin/dashboard/commerce/settings")}
+                class="font-bold text-[#4f4bcc] no-underline hover:underline max-[640px]:inline-block max-[640px]:py-3"
+                data-testid="commerce-languages-base-change"
+              >
+                {gettext("Change it in Settings")}
+              </.link>
+              <span :if={!settings?(@current_user)}>
+                {gettext("Whoever keeps the store's Settings can change it.")}
+              </span>
+            </span>
           </span>
-          <span class={["text-[15px] font-semibold text-[#17161a]", Components.space_font()]}>
+          <span class={[
+            "ms-auto text-[15px] font-semibold text-[#17161a]",
+            Components.space_font()
+          ]}>
             {example(@rates)}
           </span>
         </div>
@@ -262,6 +275,19 @@ SPDX-License-Identifier: Apache-2.0
         </div>
 
         <div class="mt-3 divide-y divide-[#f0efea]">
+          <Components.toggle_row
+            on={@say?}
+            title={gettext("Say which currency is charged")}
+            help={
+              gettext(
+                "\"You pay in {$currency}\" next to the total in the cart and the checkout.",
+                currency: @rates.base
+              )
+            }
+            phx-click="money"
+            phx-value-key="commerce.languages.say_charged"
+            testid="commerce-languages-say"
+          />
           <Components.toggle_row
             on={@round?}
             title={gettext("Round the shown prices")}

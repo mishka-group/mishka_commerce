@@ -4,27 +4,32 @@
 
 defmodule MishkaCommerce.Store.Helpers.Changes do
   @moduledoc """
-  The last rows of a store's history (`MishkaCommerce.EventLog`), each as one sentence, for the card "Last changes".
+  The last rows of a store's history (`MishkaCommerce.EventLog`), each as one sentence
+  (`MishkaCommerce.Store.Helpers.ChangeWords`), for the card "Last changes".
 
   A reader sees the rows of the resources whose permission they hold, as in the CMS's Activity
   (`MishkaCmsCore.Activity.Helpers.resources_for/1`). The parts of a product, such as its variants, are written with it
   and are not told one by one: the Activity has them.
   """
 
-  use Gettext, backend: MishkaCmsCore.Gettext
-
   alias MishkaCmsCore.Activity.Helpers
-  alias MishkaCmsCore.Activity.Sources.EventLog, as: Activity
-  alias MishkaCmsCore.Settings
+  alias MishkaCmsCore.Runtime.Languages
   alias MishkaCommerce.Catalogue.Product
   alias MishkaCommerce.EventLog
-  alias MishkaCommerce.Money
-  alias MishkaCommerce.Store.{SettingChange, ShownCurrency, StoreProfile}
+  alias MishkaCommerce.Stock.Location
+  alias MishkaCommerce.Store.Helpers.ChangeWords
+  alias MishkaCommerce.Store.ShownCurrency
 
   require Ash.Query
 
-  @typedoc "A change: what, who (nothing for the system) and when."
-  @type change :: %{id: String.t(), text: String.t(), by: String.t() | nil, at: DateTime.t()}
+  @typedoc "A change: what, in which area of the shop, who (nothing for the system) and when."
+  @type change :: %{
+          id: String.t(),
+          text: String.t(),
+          area: String.t(),
+          by: String.t() | nil,
+          at: DateTime.t()
+        }
 
   @doc "The last `count` changes `viewer` may see."
   @spec last(String.t(), map(), pos_integer()) :: [change()]
@@ -36,7 +41,21 @@ defmodule MishkaCommerce.Store.Helpers.Changes do
     |> Ash.Query.limit(count)
     |> Ash.Query.load(actor: Ash.Query.select(MishkaCmsCore.Accounts.User, [:id, :name, :email]))
     |> Ash.read!(authorize?: false)
-    |> Enum.map(&%{id: &1.id, text: text(&1), by: by(&1.actor), at: &1.occurred_at})
+    |> in_words(site_id)
+  end
+
+  defp in_words(events, site_id) do
+    names = names(events, site_id)
+
+    for %{id: id, record_id: record_id} = event <- events do
+      %{
+        id: id,
+        text: ChangeWords.text(event, names[record_id]),
+        area: ChangeWords.area(event),
+        by: by(event.actor),
+        at: event.occurred_at
+      }
+    end
   end
 
   defp parts do
@@ -62,51 +81,39 @@ defmodule MishkaCommerce.Store.Helpers.Changes do
   def by(%{email: email}), do: to_string(email)
   def by(_system), do: nil
 
-  defp text(%{resource: StoreProfile, action: action, data: data}), do: profile(action, data)
+  # What each row is about, by its id. A currency that was removed is named by the row that added it.
+  defp names(events, site_id) do
+    ids = Enum.group_by(events, & &1.resource, & &1.record_id)
 
-  defp text(%{resource: ShownCurrency, action: action, data: data} = event),
-    do: currency(action, data, event)
-
-  defp text(%{resource: SettingChange, data: %{"key" => key} = data}) do
-    label =
-      case MishkaCommerce.Settings.definition(key) do
-        %{label: label} when is_binary(label) -> Settings.text(label)
-        _gone -> key
-      end
-
-    case data["value"] do
-      "true" -> gettext("{$setting}: on", setting: label)
-      "false" -> gettext("{$setting}: off", setting: label)
-      nil -> gettext("{$setting}: changed", setting: label)
-      value -> gettext("{$setting}: {$value}", setting: label, value: value)
-    end
+    Enum.reduce(ids, %{}, fn {resource, of}, named ->
+      Map.merge(named, names(resource, Enum.uniq(of), site_id))
+    end)
   end
 
-  defp text(event), do: Activity.entry_from_record(event).message
+  defp names(ShownCurrency, ids, site_id) do
+    EventLog
+    |> Ash.Query.filter(
+      site_id == ^site_id and resource == ShownCurrency and action == :create and
+        record_id in ^ids
+    )
+    |> Ash.read!(authorize?: false)
+    |> Map.new(&{&1.record_id, &1.data["code"]})
+  end
 
-  defp profile(:install, _data), do: gettext("The store was made")
-  defp profile(:system_set_up, _data), do: gettext("The store was set up and opened")
-  defp profile(:pause, _data), do: gettext("The store was paused")
-  defp profile(:open, _data), do: gettext("The store was opened")
+  defp names(Product, ids, site_id) do
+    Product
+    |> Ash.Query.filter(id in ^ids)
+    |> Ash.Query.load(name_in: %{language: Languages.primary(site_id)})
+    |> Ash.read!(tenant: site_id, authorize?: false)
+    |> Map.new(&{&1.id, &1.name_in})
+  end
 
-  defp profile(:renumber, %{"order_prefix" => prefix}),
-    do: gettext("Order prefix set to {$prefix}", prefix: prefix)
+  defp names(Location, ids, site_id) do
+    Location
+    |> Ash.Query.filter(id in ^ids)
+    |> Ash.read!(tenant: site_id, authorize?: false)
+    |> Map.new(&{&1.id, &1.name})
+  end
 
-  defp profile(:change_currency, %{"currency" => code}),
-    do: gettext("The store charges in {$currency}", currency: Money.currency_name(code))
-
-  defp profile(_details, _data), do: gettext("The details of the store were changed")
-
-  defp currency(:create, %{"code" => code}, _event),
-    do: gettext("{$code} added as a shown currency", code: code)
-
-  defp currency(:update, %{"rate" => rate}, _event),
-    do: gettext("A rate was set to {$rate}", rate: to_string(rate))
-
-  defp currency(:switch, %{"on" => true}, _event),
-    do: gettext("Prices are shown in one more currency")
-
-  defp currency(:switch, _data, _event), do: gettext("Prices are shown in one currency less")
-  defp currency(:destroy, _data, _event), do: gettext("A shown currency was removed")
-  defp currency(_action, _data, event), do: Activity.entry_from_record(event).message
+  defp names(_named_by_its_row, _ids, _site_id), do: %{}
 end

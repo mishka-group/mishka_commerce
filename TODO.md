@@ -49,6 +49,8 @@ grep -rn "# TODO" lib
 
 ## Settings
 
+- Escape in a window with something typed leaves the keyboard behind the question, and a switch in a table's row loses
+  it once pressed: both need the core and gervaz (`docs/handoffs/2026-12-22-settings.md`, "Put right").
 - The card's picture is the shop icon for every store. The design has a mark of the store's own, which no
   store has yet.
 
@@ -60,6 +62,11 @@ grep -rn "# TODO" lib
 
 - A row of "Texts that are missing" opens One product; with lane 3.2 it opens the editor with that language on: `path` in
   `Catalogue.Hooks.ProductTexts`.
+- "Who sees what" (which language and currency a visitor gets, and where they change it) says what the shop does, so
+  it comes with the shop's pages (lane 4.3), and so does the page "Storefront" its trail names (#39).
+- "Say which currency is charged" is kept, and nothing reads it yet: the cart and the checkout do
+  (`commerce.languages.say_charged`, lane 5.1, #39).
+- Import / Export of the texts, for a translator, comes with lane 8.1 (#39).
 - "Shown to": the share of visitors who read each currency needs the counts of the storefront lane (#39).
 - A language is added, and the main one chosen, in the CMS's own settings: the button leads there (#39).
 - "Addresses keep their script" and "Also in each language" (emails, papers) come with the shop's pages and the
