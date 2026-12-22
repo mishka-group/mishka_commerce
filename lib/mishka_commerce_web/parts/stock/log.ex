@@ -12,6 +12,7 @@ defmodule MishkaCommerceWeb.Parts.Stock.Log do
 
   alias MishkaCmsCore.Localized
   alias MishkaCmsCoreWeb.Templates.SiteCell
+  alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerceWeb.Components
   alias MishkaCommerceWeb.Parts.Stock.Words
   alias MishkaCommerceWeb.Shared.DoneBy
@@ -55,11 +56,9 @@ defmodule MishkaCommerceWeb.Parts.Stock.Log do
   end
 
   @doc "Its note, where it went, who did it, and the store when one is given."
-  @spec note(map(), String.t() | nil) :: String.t()
+  @spec note(map(), String.t() | nil) :: String.t() | nil
   def note(move, store \\ nil) do
-    [move.note, went(move), who(move), store]
-    |> Enum.filter(&(is_binary(&1) and &1 != ""))
-    |> Enum.join(" · ")
+    Bidi.dotted([move.note, went(move), who(move), store])
   end
 
   defp went(%{kind: :moved_out, location: %{name: from}, to_place: to}) when is_binary(to),
