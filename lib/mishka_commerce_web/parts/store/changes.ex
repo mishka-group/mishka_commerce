@@ -16,6 +16,7 @@ defmodule MishkaCommerceWeb.Parts.Store.Changes do
   alias MishkaCmsCore.{Localized, Settings}
   alias MishkaCommerce.Store.Helpers.Changes
   alias MishkaCommerceWeb.Components
+  alias MishkaCommerceWeb.Shared.DoneBy
 
   @shown 6
 
@@ -64,7 +65,7 @@ defmodule MishkaCommerceWeb.Parts.Store.Changes do
               {change.text}
             </span>
             <span class="block text-[11px] font-medium text-[#6f6d68]">
-              {change.by || gettext("The system")} · {change.area} · {Localized.ago(change.at)}
+              {DoneBy.who(change.by || :system)} · {change.area} · {Localized.ago(change.at)}
             </span>
           </span>
         </li>

@@ -304,6 +304,10 @@ defmodule MishkaCommerce.Catalogue.Variant do
       argument :language, :string, allow_nil?: false
     end
 
+    calculate :charged_in, :string, expr(product.charged_in) do
+      description "The currency its price is in: its store's."
+    end
+
     calculate :units_left, :integer, expr(shelf.to_sell)
     calculate :sku_key, :string, expr(fragment("lower(?)", sku))
 

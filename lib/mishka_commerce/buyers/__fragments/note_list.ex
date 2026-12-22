@@ -31,7 +31,7 @@ defmodule MishkaCommerce.Buyers.Fragments.NoteList do
         end
 
         preload do
-          always [:author]
+          always [:done_by]
         end
       end
 
@@ -39,12 +39,12 @@ defmodule MishkaCommerce.Buyers.Fragments.NoteList do
         default_sort inserted_at: :desc
 
         column :text do
-          requires [:author, :inserted_at]
+          requires [:done_by, :inserted_at]
           label fn -> dgettext("mishka_gervaz", "Note") end
 
           ui do
             type Columns.Entry
-            width "minmax(160px,1fr)"
+            width "minmax(110px,1fr)"
             extra %{phone: :title, entry: {Lines, :note}}
           end
         end

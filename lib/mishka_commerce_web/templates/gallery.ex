@@ -99,7 +99,7 @@ defmodule MishkaCommerceWeb.Templates.Gallery do
       data-testid={@table.testid <> "-card"}
     >
       <Parts.open_link table={@table} record={@record} />
-      <span :if={@table.ticks?} class="absolute start-3 top-3 z-[2]">
+      <span :if={@table.ticks?} id={"#{@id}-tick"} class="absolute start-3 top-3 z-[2]">
         <Parts.record_tick table={@table} record={@record} />
       </span>
       {@card.card(%{

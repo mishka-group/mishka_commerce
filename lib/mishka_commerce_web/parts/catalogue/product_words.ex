@@ -13,8 +13,9 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductWords do
   alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCommerce.Catalogue.Helpers.Stores
+  alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerceWeb.Parts.Catalogue.{Margin, ProductRow, VariantRow}
-  alias MishkaCommerceWeb.Shared.Money
+  alias MishkaCommerceWeb.Shared.{DoneBy, Money}
   alias MishkaCommerceWeb.Templates.Gate
 
   @doc "What the pill of the stock says, and its tone. Nothing for a product nobody counts."
@@ -119,7 +120,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductWords do
   def options(%{options: []}), do: gettext("One variant, no options.")
 
   def options(%{options: options}),
-    do: Enum.map_join(options, " · ", &"#{&1.name}: #{Enum.join(&1.values, ", ")}")
+    do: options |> Enum.map(&"#{&1.name}: #{Enum.join(&1.values, ", ")}") |> Bidi.dotted()
 
   @doc "The sums under the variants."
   @spec sums(map()) :: String.t()
@@ -322,12 +323,12 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductWords do
   @spec happened(map()) :: map()
   def happened(%{of: :product, what: what, data: data, by: by, at: at}) do
     {title, icon, tone} = changed(what, data)
-    note = by && gettext("By {$who}", who: by)
+    note = DoneBy.by(by || :system)
     %{title: title, icon: icon, tone: tone, note: note, at: Localized.ago(at)}
   end
 
   def happened(%{of: :stock, what: kind, data: data, at: at}) do
-    note = [data.variant, data.place, data.note] |> Enum.reject(&is_nil/1) |> Enum.join(" · ")
+    note = Bidi.dotted([data.variant, data.place, data.note])
 
     %{
       title: moved(kind, Localized.number(abs(data.units))),

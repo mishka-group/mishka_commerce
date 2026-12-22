@@ -162,4 +162,24 @@ defmodule MishkaCommerce.Catalogue.ListsTest do
     assert [%{price_minor: 3000, compare_at_minor: 3500}, %{price_minor: 100}] =
              variants(world, :mug)
   end
+
+  test "prices of stores in different currencies are put in order currency by currency" do
+    kiln =
+      world()
+      |> store(:kiln, currency: "USD")
+      |> live(:mug, price: 2500)
+      |> live(:cup, price: 900)
+
+    dar = kiln |> store(:dar, currency: "AED") |> live(:pot, price: 6000)
+    wanted = [thing(dar, :pot).id, thing(kiln, :cup).id, thing(kiln, :mug).id]
+
+    ids =
+      Product
+      |> Ash.Query.for_read(:master_read, %{}, actor: dar |> person(:master) |> person())
+      |> Catalogue.ProductList.narrow(:order, "price")
+      |> Ash.read!()
+      |> Enum.map(& &1.id)
+
+    assert Enum.filter(ids, &(&1 in wanted)) == wanted
+  end
 end

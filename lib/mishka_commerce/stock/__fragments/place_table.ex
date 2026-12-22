@@ -9,6 +9,7 @@ defmodule MishkaCommerce.Stock.Fragments.PlaceTable do
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerce.Helpers.StoreField
+  alias MishkaCommerceWeb.FormTemplates.TypedPick
   alias MishkaCommerceWeb.Parts.Stock.PlaceCard
 
   mishka_gervaz do
@@ -129,6 +130,12 @@ defmodule MishkaCommerce.Stock.Fragments.PlaceTable do
             end
           end
         end
+      end
+
+      events do
+        relation TypedPick.Relation
+        validation TypedPick.Validation
+        submit TypedPick.Submit
       end
 
       presentation do

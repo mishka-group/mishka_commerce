@@ -510,6 +510,13 @@ defmodule MishkaCommerce.Buyers.Customer do
     end
 
     has_many :addresses, Address
+
+    has_one :main_address, Address do
+      from_many? true
+      sort default_ship: :desc, inserted_at: :asc
+      description "The address their parcels go to, or the first one there is."
+    end
+
     has_many :notes, CustomerNote
     has_many :consents, Consent
     has_many :credits, StoreCredit
@@ -551,6 +558,10 @@ defmodule MishkaCommerce.Buyers.Customer do
 
     calculate :email_is, :string, expr(email) do
       description "The email as Commerce's own lookups compare it."
+    end
+
+    calculate :has_credit, :boolean, expr(credit_minor > 0) do
+      description "What a list is put in the order of the credit by first, before the currency and the sum."
     end
 
     calculate :is_blocked, :boolean, expr(blocked)

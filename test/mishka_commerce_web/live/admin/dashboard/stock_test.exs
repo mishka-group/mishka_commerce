@@ -11,6 +11,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
   alias MishkaCommerce.{Settings, Test}
   alias MishkaCommerce.Test.{Catalogue, World}
   alias MishkaCommerce.Test.Hooks.{StockFilter, StockPlaces}
+  alias MishkaCommerceWeb.Parts.Stock.{Change, Words}
 
   @moduletag :store
   @path "/admin/dashboard/commerce/stock"
@@ -64,6 +65,16 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
 
   defp mugs(world, units \\ 12) do
     world |> sells(:mug, "Moss Mug") |> stocked(:mug, units)
+  end
+
+  test "a name in Arabic and a size beside it each keep their own direction" do
+    shelf = %{name: "قهوة", sku: "QHW-250", option_values: %{"1" => "Filter", "2" => "250 g"}}
+    apart = for part <- ["قهوة", "Filter", "250 g"], do: "\u2068#{part}\u2069"
+
+    assert for(part <- apart, do: Words.variant(shelf) =~ part) == [true, true, true]
+    assert Words.options(shelf) =~ "\u2068250 g\u2069"
+    assert Change.variant_label(shelf) =~ "\u2068QHW-250\u2069"
+    assert Words.options(%{shelf | option_values: %{}}) == nil
   end
 
   describe "who sees what" do

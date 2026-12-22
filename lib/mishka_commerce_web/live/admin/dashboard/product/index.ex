@@ -36,6 +36,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Product.Index do
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, LivePage, Panel, RecordPage, Windows}
   alias MishkaCommerce.Catalogue.Helpers.{History, Stores}
   alias MishkaCommerce.Catalogue.{ProductExport, ProductSheet, Variant}
+  alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerceWeb.{Components, Design, ProductExportController, Slots, UIAdapter}
 
   alias MishkaCommerceWeb.Parts.Catalogue.{
@@ -166,5 +167,5 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Product.Index do
   end
 
   defp subtitle(%{listed: %{line: line, other: other}}),
-    do: [other, line] |> Enum.reject(&(&1 in [nil, ""])) |> Enum.join(" · ")
+    do: Bidi.dotted([other, line])
 end

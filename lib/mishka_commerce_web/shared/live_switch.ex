@@ -62,6 +62,7 @@ defmodule MishkaCommerceWeb.Shared.LiveSwitch do
     <span
       id={@id}
       class="inline-flex max-[640px]:[&_button]:h-11"
+      title={title(@held)}
       phx-disconnected={
         JS.hide(to: "##{@id}-on") |> JS.show(to: "##{@id}-off", display: "inline-flex")
       }
@@ -82,4 +83,13 @@ defmodule MishkaCommerceWeb.Shared.LiveSwitch do
     </span>
     """
   end
+
+  defp title(nil),
+    do:
+      gettext(
+        "What others change shows here by itself. Press it to hold the page still while you read."
+      )
+
+  defp title(_waiting),
+    do: gettext("The page stands still. Press it to see what changed meanwhile.")
 end

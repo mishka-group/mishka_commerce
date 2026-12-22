@@ -14,6 +14,7 @@ defmodule MishkaCommerce.Store.StorePick do
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerce.Helpers.StoreField
+  alias MishkaCommerceWeb.FormTemplates.TypedPick
 
   mishka_gervaz do
     form do
@@ -44,6 +45,12 @@ defmodule MishkaCommerce.Store.StorePick do
             empty_text fn -> dgettext("mishka_gervaz", "No store matches") end
           end
         end
+      end
+
+      events do
+        relation TypedPick.Relation
+        validation TypedPick.Validation
+        submit TypedPick.Submit
       end
 
       hooks do

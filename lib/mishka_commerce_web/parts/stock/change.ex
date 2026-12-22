@@ -13,6 +13,7 @@ defmodule MishkaCommerceWeb.Parts.Stock.Change do
   require Ash.Query
 
   alias MishkaCmsCore.Localized
+  alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerce.Stock.Helpers.Acting
   alias MishkaCommerceWeb.Parts.Stock.Words
 
@@ -165,5 +166,5 @@ defmodule MishkaCommerceWeb.Parts.Stock.Change do
     )
   end
 
-  def variant_label(%{sku: sku} = shelf), do: Words.variant(shelf) <> " · " <> sku
+  def variant_label(%{sku: sku} = shelf), do: Bidi.dotted([Words.variant(shelf), sku])
 end
