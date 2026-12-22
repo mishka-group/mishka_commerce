@@ -6,11 +6,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
   # Not async: `localhost` is served from the node's site cache (`MishkaCommerce.ConnCase`).
   use MishkaCommerce.ConnCase, async: false
 
+  import Ecto.Query, only: [from: 2]
   import MishkaCommerce.Test.Offers, only: [order: 3]
 
   alias MishkaCmsCore.ErrorsExceptions.NotFoundError
+  alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.States.SettingsState
   alias MishkaCommerce.{Events, Offers, Settings, Test}
+  alias MishkaCommerce.Helpers.TimeZones
   alias MishkaCommerce.Test.Hooks.Offers, as: Parts
   alias MishkaCommerce.Test.Kinds.SecondCheaper
   alias MishkaCommerce.Test.World
@@ -109,6 +112,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
       assert words(view, "commerce-discounts-back") =~ "10.5"
     end
 
+    test "names the button that copies a code by what it copies", %{seller: seller, store: store} do
+      discount(store, "Spring")
+      view = open(seller)
+      assert has_element?(view, "#commerce-discounts [role=row] button", "Copy the code")
+    end
+
     test "with nothing in it says so, and draws no empty bars", %{seller: seller} do
       view = open(seller)
       assert words(view, "commerce-discounts-head") =~ "No discount works"
@@ -123,7 +132,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
       view = open(conn)
       html = render(view)
       assert html =~ "SPRING" and html =~ "ELSEWHERE" and html =~ other.site.name
-      assert words(view, "commerce-discounts-head") =~ "money in USD"
+      assert words(view, "commerce-discounts-head") =~ ~r/All \d+ stores, money in USD/
       refute has_element?(view, "[data-testid=commerce-discounts-free-delivery]")
       assert has_element?(view, "[data-testid=commerce-discounts-free-delivery-each]")
     end
@@ -188,7 +197,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
       store: store
     } do
       spring = discount(store, "Spring")
-      later = Date.add(Offers.Days.today(store.site.id), 9)
+      later = Date.add(TimeZones.today(store.site.id), 9)
       autumn = discount(store, "Autumn", %{start: :later, starts_on: later})
       view = open(seller)
 
@@ -271,6 +280,87 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
 
       assert has_element?(
                view,
+    test "says who gets it, for everybody and for one segment", %{seller: seller, store: store} do
+      condition = %{"field" => "tag", "op" => "has", "value" => "Studio"}
+
+      %{id: studios} =
+        MishkaCommerce.create_segment!(%{name: "Studios", conditions: [condition]}, by(store))
+
+      view = open(seller)
+      press(view, "commerce-discounts-new")
+
+      typed = %{
+        "kind" => "percent",
+        "percent" => "20",
+        "code" => "spring20",
+        "automatic" => "false"
+      }
+
+      says = fn more ->
+        unmarked(fill(view, "commerce-discount-new", Map.merge(typed, more), :change))
+      end
+
+      assert says.(%{}) =~ "The buyer types SPRING20 at the checkout."
+      assert says.(%{"automatic" => "true"}) =~ "Every cart that fits gets it by itself."
+
+      only = %{"segment_id" => studios}
+      assert says.(only) =~ "A buyer in Studios types SPRING20 at the checkout."
+
+      assert says.(Map.put(only, "code", "")) =~
+               "We make a code nobody can guess, and a buyer in Studios types it at the checkout."
+
+      html = says.(Map.merge(only, %{"automatic" => "true", "first_order_only" => "true"}))
+      assert html =~ "Every cart of a buyer in Studios that fits gets it by itself."
+      assert html =~ "It counts only on a first order."
+      refute html =~ "Every cart that fits gets it by itself"
+
+      club = discount(store, "Club", %{segment_id: studios})
+      view = open(seller, "#{@path}/#{club.id}")
+      press(view, "commerce-discount-edit-open")
+      html = fill(view, "commerce-discount-edit", %{"percent" => "25"}, :change)
+      assert unmarked(html) =~ "A buyer in Studios types its code at the checkout."
+    end
+
+    test "offers every buyer first, before the segments", %{seller: seller} do
+      view = open(seller)
+      press(view, "commerce-discounts-new")
+      render_async(view, 2_000)
+
+      assert view
+             |> element("#commerce-discount-new [name='form[segment_id]'] option:first-child")
+             |> render() =~ "Every buyer"
+    end
+
+    test "asks what is bought before the percent, and counts it with the words of a shop", %{
+      seller: seller
+    } do
+      view = open(seller)
+      press(view, "commerce-discounts-new")
+      typed = %{"kind" => "buy_x_get_y", "buy_count" => "2", "get_count" => "1"}
+
+      says = fn more ->
+        unmarked(fill(view, "commerce-discount-new", Map.merge(typed, more), :change))
+      end
+
+      html = says.(%{"percent" => "50"})
+
+      assert html =~
+               "Example: buy 2 at $20.00 each and get 1 more at 50% off. All 3 cost $50.00 instead of $60.00."
+
+      assert [["buy_count"], ["get_count"], ["percent"]] =
+               Regex.scan(~r/<input[^>]* name="form\[(buy_count|get_count|percent)\]"/, html,
+                 capture: :all_but_first
+               )
+
+      assert html =~ "Items bought at full price" and html =~ "Items then cheaper"
+      assert html =~ "Off the cheaper items only"
+
+      assert says.(%{"percent" => "100"}) =~
+               "get 1 more for free. All 3 cost $40.00 instead of $60.00."
+
+      refute says.(%{"percent" => "150"}) =~ "Example: buy"
+    end
+
                "[data-testid='commerce-discounts-kind-#{SecondCheaper.info().key}']"
              )
     end
@@ -326,6 +416,19 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
       view = open(seller, "#{@path}/#{spring.id}")
       assert press(view, "commerce-discount-duplicate") =~ "Open the copy"
       assert length(MishkaCommerce.list_discounts!(by(store))) == 2
+    end
+
+    test "tells its history in the days of the store", %{conn: conn} do
+      tokyo = World.world() |> World.store(:tea, time_zone: "Asia/Tokyo") |> World.store()
+      spring = discount(tokyo, "Spring")
+
+      MishkaCommerce.Repo.update_all(
+        from(e in MishkaCommerce.EventLog, where: e.site_id == ^tokyo.site.id),
+        set: [occurred_at: ~U[2026-03-10 20:00:00.000000Z]]
+      )
+
+      history = conn |> open("#{@path}/#{spring.id}") |> words("commerce-discount-history-rows")
+      assert history =~ Localized.date(~D[2026-03-11])
     end
 
     test "is given another code while it is a draft, with an Undo", %{
