@@ -70,6 +70,8 @@ defmodule MishkaCommerce.Test do
     |> Keyword.put_new(:permissions, names)
     |> Boot.start!()
 
+    # The areas' settings with their defaults, which the CMS registers as it boots.
+    _definitions = MishkaCmsCore.Settings.load_definitions()
     :ok = MishkaPay.Test.setup!()
     Desk.open!()
   end
