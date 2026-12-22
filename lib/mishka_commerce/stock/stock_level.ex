@@ -82,7 +82,6 @@ defmodule MishkaCommerce.Stock.StockLevel do
     module MishkaCommerce.Topics
     prefix "commerce"
 
-    publish_all :update, ["stock_shelf", [nil, :site_id], "updated"]
     publish_all :update, ["area", "stock", "changed"]
   end
 

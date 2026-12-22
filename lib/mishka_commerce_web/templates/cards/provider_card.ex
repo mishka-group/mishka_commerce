@@ -24,7 +24,10 @@ defmodule MishkaCommerceWeb.Templates.Cards.ProviderCard do
   @spec card(map()) :: Phoenix.LiveView.Rendered.t()
   def card(assigns) do
     ~H"""
-    <div class={["flex h-full flex-col gap-3 p-4", @entry[:ready?] == false && "bg-[#faf9f6]"]}>
+    <div
+      id={@id}
+      class={["flex h-full flex-col gap-3 p-4", @entry[:ready?] == false && "bg-[#faf9f6]"]}
+    >
       <div class="flex items-start gap-3">
         <Components.tile icon={@entry[:icon] || "plug"} tone={@entry[:tone] || :info} size={38} />
         <div class="min-w-0 flex-1">

@@ -79,7 +79,7 @@ SPDX-License-Identifier: Apache-2.0
         sub={gettext("Each part of the store has its own page. This is where it stands.")}
         testid="commerce-settings-setup"
       >
-        <div class="grid grid-cols-2 gap-2.5 max-[640px]:grid-cols-1">
+        <div class="grid grid-cols-[repeat(auto-fill,minmax(min(230px,100%),1fr))] gap-2.5">
           <PageParts.part
             :for={tile <- @setup}
             part={tile}

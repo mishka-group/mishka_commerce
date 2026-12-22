@@ -21,7 +21,7 @@ defmodule MishkaCommerceWeb.Templates.Cards.CollectionCard do
   @spec card(map()) :: Phoenix.LiveView.Rendered.t()
   def card(assigns) do
     ~H"""
-    <div class="grid grid-cols-[104px_minmax(0,1fr)] gap-3.5 p-3.5">
+    <div id={@id} class="grid grid-cols-[104px_minmax(0,1fr)] gap-3.5 p-3.5">
       <div aria-hidden="true" class="grid h-fit grid-cols-2 gap-1">
         <Components.swatch
           :for={tile <- tiles(@entry[:tiles])}

@@ -82,8 +82,9 @@ defmodule MishkaCommerce.Store.ShownCurrency do
 
       row_actions do
         action :rate do
-          type :event
+          type Actions.Opens
           event "currency_rate"
+          payload fn currency -> %{id: currency.id, window: "commerce-languages-rate"} end
 
           ui do
             label fn -> dgettext("mishka_gervaz", "Set the rate") end

@@ -1,0 +1,412 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
+  # Not async: `localhost` is served from the node's site cache (`MishkaCommerce.ConnCase`).
+  use MishkaCommerce.ConnCase, async: false
+
+  import MishkaCommerce.Test.Catalogue, except: [live: 2, live: 3, words: 2]
+  import MishkaCommerce.Test.Stock, only: [stocked: 3]
+  import MishkaCommerce.Test.World, except: [store: 1, store: 2]
+
+  alias MishkaCmsCore.Sidebar.Counts
+  alias MishkaCommerce.Catalogue.Notifiers.CountProducts
+  alias MishkaCommerce.Catalogue.Product
+  alias MishkaCommerce.Test
+  alias MishkaCommerce.Test.{Hooks, World}
+
+  @moduletag :store
+  @path "/admin/dashboard/commerce/products"
+  @keeper ["admin:dashboard:commerce:catalogue"]
+  @stock ["admin:dashboard:commerce:stock" | @keeper]
+  @table "#commerce-products-table_commerce_products"
+
+  setup %{store: store} do
+    %{world: World.world() |> shop(store)}
+  end
+
+  defp shop(world, store), do: %{world | here: :shop, stores: %{shop: store}}
+
+  defp selling(world, name, opts \\ []),
+    do: MishkaCommerce.Test.Catalogue.live(world, name, opts)
+
+  defp opened(site, path \\ @path, names \\ @keeper) do
+    {:ok, view, _html} = live(admin_conn(site, names), path)
+    ready(view)
+  end
+
+  # The rows and then their counts are read beside the page, the counts once the rows are there.
+  defp ready(view) do
+    Enum.each(1..2, fn _read ->
+      settled(view)
+      render_async(view, 5_000)
+    end)
+
+    settled(view)
+  end
+
+  defp settled(view) do
+    Enum.each(1..4, fn _hop -> render(view) end)
+    view
+  end
+
+  defp now(world, name),
+    do: Ash.get!(Product, thing(world, name).id, tenant: site_id(world), authorize?: false)
+
+  defp name(world, name), do: world |> read(name, :texts) |> hd() |> Map.fetch!(:name)
+
+  defp row(world, name), do: "#{@table}-#{thing(world, name).id}"
+
+  defp picked(view, world, names) do
+    for name <- names,
+        do: view |> element("#{row(world, name)} input[type=checkbox]") |> render_click()
+
+    view
+  end
+
+  defp press(view, action) do
+    view |> element(~s([phx-value-action="#{action}"])) |> render_click()
+    settled(view)
+  end
+
+  defp menu(view, world, name, event) do
+    view
+    |> element(~s(#{row(world, name)} [phx-value-event="product_#{event}"]))
+    |> render_click()
+
+    settled(view)
+  end
+
+  defp undo(view) do
+    view |> element("[data-role=gervaz-toast] button", "Undo") |> render_click()
+    settled(view)
+  end
+
+  describe "the list" do
+    test "the tabs, the tiles and the ready views show one count", %{site: site, world: world} do
+      world |> selling(:mug) |> selling(:bowl) |> draft(:vase) |> stocked(:mug, 40)
+      view = opened(site)
+
+      assert words(view, "commerce-products-stat-live") =~ ~r/2 ?1 draft not on the site/
+      assert words(view, "commerce-products-stat-low") =~ ~r/1 ?1 variant sold out/
+      assert words(view, "commerce-products-filters") =~ ~r/All ?3 Live ?2 Draft ?1 Hidden ?0/
+      assert words(view, "commerce-products-filters") =~ ~r/Sold out ?1 Archived ?0/
+      assert has_element?(view, "[data-testid=commerce-products-view]", "Drafts")
+      refute has_element?(view, "[data-testid=commerce-products-view]", "Buyers wait for it")
+    end
+
+    test "a filter in the address narrows it, and a search finds a SKU", %{
+      site: site,
+      world: world
+    } do
+      world = world |> selling(:mug, type: "Drinkware") |> draft(:vase, type: "Home")
+
+      view = opened(site, @path <> "?products_filter_state=draft")
+      assert has_element?(view, row(world, :vase))
+      refute has_element?(view, row(world, :mug))
+
+      %{sku: sku} = variant(world, :mug)
+      view = opened(site, @path <> "?products_filter_q=#{sku}")
+      assert has_element?(view, row(world, :mug))
+      refute has_element?(view, row(world, :vase))
+
+      view = opened(site, @path <> "?products_filter_type=Home&products_filter_order=price")
+      assert has_element?(view, row(world, :vase))
+      refute has_element?(view, row(world, :mug))
+    end
+
+    test "the gallery shows the same products as cards", %{site: site, world: world} do
+      world = selling(world, :mug)
+      view = opened(site)
+
+      view |> element("[phx-value-template=commerce_gallery]") |> render_click()
+      ready(view)
+      assert render(view) =~ name(world, :mug)
+      refute has_element?(view, "[role=columnheader]")
+      assert_patch(view)
+    end
+
+    test "a store with no product is told what to do", %{site: site} do
+      view = opened(site)
+      assert words(view, "commerce-products") =~ "No product yet"
+      assert words(view, "commerce-products") =~ "Add your first product"
+    end
+
+    test "a line costs the same queries whatever their number", %{site: site, world: world} do
+      count = fn ->
+        elem(Test.queries(fn -> opened(site) end), 1)
+      end
+
+      world = Enum.reduce([:a, :b], world, &selling(&2, &1))
+      few = count.()
+      Enum.reduce([:c, :d, :e, :f, :g, :h, :i], world, &selling(&2, &1))
+      assert count.() == few
+    end
+  end
+
+  describe "many at once" do
+    test "hides the picked ones and takes it back", %{site: site, world: world} do
+      world = world |> selling(:mug) |> selling(:bowl) |> selling(:vase)
+      view = site |> opened() |> picked(world, [:mug, :bowl]) |> press(:hide)
+
+      assert unmarked(render(view)) =~ "2 products are hidden"
+      assert %{status: :hidden} = now(world, :mug)
+      assert %{status: :live} = now(world, :vase)
+
+      undo(view)
+      assert %{status: :live} = now(world, :mug)
+      assert %{status: :live} = now(world, :bowl)
+    end
+
+    test "sets live what can be, and names the others with why", %{site: site, world: world} do
+      world = world |> draft(:mug) |> draft(:bare, photos: [])
+      view = site |> opened() |> picked(world, [:mug, :bare]) |> press(:publish)
+
+      assert %{status: :live} = now(world, :mug)
+      assert %{status: :draft} = now(world, :bare)
+      assert unmarked(render(view)) =~ "Not live yet: #{name(world, :bare)} (no photo)"
+    end
+
+    test "asks before it archives", %{site: site, world: world} do
+      world = selling(world, :mug)
+      view = site |> opened() |> picked(world, [:mug]) |> press(:archive)
+      assert %{status: :live} = now(world, :mug)
+      assert render(view) =~ "Archive the picked products?"
+
+      view |> element("[data-role=gervaz-question] form") |> render_submit()
+      settled(view)
+      assert %{status: :archived} = now(world, :mug)
+      refute has_element?(view, row(world, :mug))
+    end
+
+    test "more than a hundred are refused in words", %{site: site} do
+      view = opened(site)
+      send(view.pid, {:products_picked, :hide, :too_many})
+      assert unmarked(render(view)) =~ "Pick up to 100 at once"
+    end
+
+    test "an Undo leaves a product somebody changed since", %{site: site, world: world} do
+      world = selling(world, :mug)
+      view = site |> opened() |> picked(world, [:mug]) |> press(:hide)
+
+      MishkaCommerce.publish_product!(now(world, :mug), %{},
+        tenant: site.id,
+        authorize?: false
+      )
+
+      undo(view)
+      assert unmarked(render(view)) =~ "1 product was changed since"
+      assert %{status: :live} = now(world, :mug)
+    end
+  end
+
+  test "the number beside Products is the live ones, and follows their status", %{
+    site: site,
+    world: world
+  } do
+    world = world |> selling(:mug) |> selling(:bowl) |> draft(:vase)
+    assert %{"commerce.products" => {2, :plain}} = numbers(site)
+
+    MishkaCommerce.hide_product!(now(world, :mug), %{}, tenant: site.id, authorize?: false)
+    assert %{"commerce.products" => {1, :plain}} = numbers(site)
+
+    Counts.put("commerce.products", 0, :plain, site.id)
+    assert CountProducts.count_all()[site.id] == 1
+    assert %{"commerce.products" => {1, :plain}} = numbers(site)
+  end
+
+  describe "the menu of a row" do
+    test "duplicates, takes back to a draft and archives after asking", %{
+      site: site,
+      world: world
+    } do
+      world = selling(world, :mug)
+      view = site |> opened() |> menu(world, :mug, "duplicate")
+      assert unmarked(render(view)) =~ "A draft copy is made"
+      assert has_element?(view, "[data-role=gervaz-toast] a", "Open the copy")
+
+      menu(view, world, :mug, "unpublish")
+      assert %{status: :draft} = now(world, :mug)
+
+      menu(view, world, :mug, "archive")
+      assert unmarked(render(view)) =~ "Archive #{name(world, :mug)}?"
+      view |> element("[data-role=gervaz-question] form") |> render_submit()
+      settled(view)
+      assert %{status: :archived} = now(world, :mug)
+    end
+
+    test "the editor has no button while its page is not there", %{site: site, world: world} do
+      world = selling(world, :mug)
+      view = opened(site)
+      refute has_element?(view, ~s(#{row(world, :mug)} [phx-value-event="product_edit"]))
+      refute has_element?(view, "[data-testid=commerce-products-new]")
+    end
+  end
+
+  describe "the price grid" do
+    defp grid(site, names), do: opened(site, @path <> "?grid=on", names)
+
+    defp typed(view, world, name, cells) do
+      %{id: id} = variant(world, name)
+
+      view
+      |> element("[data-testid=commerce-variants-grid]")
+      |> render_change(%{"rows" => %{id => cells}})
+
+      view
+      |> element("[data-testid=commerce-variants-grid]")
+      |> render_submit(%{"rows" => %{id => cells}})
+
+      settled(view)
+    end
+
+    test "opens from the list, keeps the filters and closes again", %{site: site, world: world} do
+      selling(world, :mug)
+      view = opened(site, @path <> "?products_filter_state=live")
+      view |> element("[data-testid=commerce-products-edit-grid]") |> render_click()
+      ready(view)
+      assert has_element?(view, "[data-testid=commerce-variants-grid]")
+
+      view |> element("[data-testid=commerce-variants-grid-cancel]") |> render_click()
+      ready(view)
+      assert has_element?(view, "[data-testid=commerce-products-stats]")
+    end
+
+    test "saves a price, a price before and a status", %{site: site, world: world} do
+      world = selling(world, :mug, price: 2800)
+      view = grid(site, @keeper)
+      refute has_element?(view, "[data-testid=commerce-variants-cell-shelf]")
+
+      typed(view, world, :mug, %{"price" => "31.50", "before" => "40", "status" => "hidden"})
+      assert unmarked(render(view)) =~ "Saved: 1 variant"
+      assert %{price_minor: 3150, compare_at_minor: 4000} = variant(world, :mug)
+      assert %{status: :hidden} = now(world, :mug)
+    end
+
+    test "a wrong price stays with why, and nothing is saved", %{site: site, world: world} do
+      world = selling(world, :mug, price: 2800)
+      view = grid(site, @keeper)
+      typed(view, world, :mug, %{"price" => "free"})
+
+      assert words(view, "commerce-variants-cell-price-error") =~ "needs a price above 0"
+      assert %{price_minor: 2800} = variant(world, :mug)
+    end
+
+    test "who keeps the stock counts the shelf in it", %{site: site, world: world} do
+      world = world |> selling(:mug) |> stocked(:mug, 5)
+      view = grid(site, @stock)
+      typed(view, world, :mug, %{"shelf" => "8"})
+      assert %{on_shelf: 8} = MishkaCommerce.Test.Stock.shelf(world, :mug)
+    end
+  end
+
+  describe "the file" do
+    test "has the variants of the shown products, for who may read them", %{
+      site: site,
+      world: world
+    } do
+      world = world |> selling(:mug, price: 2800) |> draft(:vase)
+      sku = variant(world, :mug).sku
+
+      file =
+        site
+        |> admin_conn(@keeper)
+        |> get(@path <> "/export?state=live&columns=product,sku,price")
+        |> response(200)
+
+      assert file =~ sku
+      assert file =~ "28.00"
+      refute file =~ variant(world, :vase).sku
+
+      file = fn asked ->
+        site |> admin_conn(@keeper) |> get(@path <> "/export" <> asked) |> response(200)
+      end
+
+      assert file.("") =~ ~r/id,name,status.*#{sku}/s
+      only = file.("?ids=" <> thing(world, :vase).id)
+      assert only =~ variant(world, :vase).sku
+      refute only =~ sku
+      refute file.("?ids=nothing") =~ sku
+
+      assert_error_sent(404, fn ->
+        get(admin_conn(site, ["admin:dashboard:commerce:order"]), @path <> "/export")
+      end)
+    end
+
+    test "is asked for in a window that knows how many it has", %{site: site, world: world} do
+      selling(world, :mug)
+      view = opened(site)
+      view |> element("[data-testid=commerce-products-export]") |> render_click()
+      settled(view)
+
+      view |> element("#commerce-products-io-form form") |> render_submit(%{})
+      settled(view)
+      assert has_element?(view, "[data-testid=commerce-products-download]")
+    end
+  end
+
+  describe "who sees what" do
+    test "a person of another area never opens it", %{site: site} do
+      assert {:error, {:redirect, _elsewhere}} =
+               live(admin_conn(site, ["admin:dashboard:commerce:order"]), @path)
+    end
+
+    test "a master on All stores sees the store of each, and changes it where it lives", %{
+      conn: conn,
+      world: world
+    } do
+      other = World.world() |> store_of() |> selling(:whisk)
+      world = selling(world, :mug)
+
+      {:ok, view, _html} = live(conn, @path)
+      ready(view)
+      assert has_element?(view, "[data-testid=commerce-products-all-stores]")
+      assert has_element?(view, "[role=columnheader]", "Store")
+      assert has_element?(view, row(world, :mug))
+      assert has_element?(view, row(other, :whisk))
+
+      menu(view, other, :whisk, "hide")
+
+      assert %{status: :hidden} = now(other, :whisk)
+      assert %{status: :live} = now(world, :mug)
+    end
+
+    test "an id of another store finds nothing", %{site: site} do
+      other = World.world() |> store_of() |> selling(:whisk)
+      view = opened(site)
+      refute has_element?(view, row(other, :whisk))
+
+      send(view.pid, {:row_action, "product_hide", %{"id" => thing(other, :whisk).id}})
+      assert render(view) =~ "That product is not here any more."
+      assert %{status: :live} = now(other, :whisk)
+    end
+
+    test "a plugin's column and filter join, in the list and in the grid", %{
+      site: site,
+      store: store,
+      world: world
+    } do
+      world = selling(world, :mug)
+
+      for hook <- [Hooks.ProductColumn, Hooks.ProductFilter, Hooks.GridColumn],
+          do: Test.plug_in(store, hook)
+
+      view = opened(site)
+      assert words(view, "test-stars") =~ thing(world, :mug).id
+      assert has_element?(view, "[data-testid=test-rated]")
+
+      view = opened(site, @path <> "?grid=on")
+      assert words(view, "test-label") =~ variant(world, :mug).sku
+      assert has_element?(view, "[data-testid=test-rated]")
+    end
+  end
+
+  # The numbers are written by a cast, which a call to the same process waits for.
+  defp numbers(site) do
+    :sys.get_state(Counts)
+    Counts.for_viewer(site.id)
+  end
+
+  defp store_of(world), do: World.store(world, :other)
+end

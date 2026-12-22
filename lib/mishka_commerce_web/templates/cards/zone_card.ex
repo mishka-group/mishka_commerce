@@ -22,7 +22,7 @@ defmodule MishkaCommerceWeb.Templates.Cards.ZoneCard do
   @spec card(map()) :: Phoenix.LiveView.Rendered.t()
   def card(assigns) do
     ~H"""
-    <div class="flex flex-wrap items-center gap-3 px-5 py-3.5">
+    <div id={@id} class="flex flex-wrap items-center gap-3 px-5 py-3.5">
       <Components.tile icon="globe" tone={(@entry[:on?] == false && :mute) || :blue} size={38} />
       <div class="min-w-0 flex-1 basis-40">
         <div class="flex flex-wrap items-center gap-2">

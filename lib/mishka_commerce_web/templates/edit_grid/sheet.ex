@@ -15,15 +15,17 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
   import MishkaGervaz.Helpers, only: [dynamic_component: 1]
   import MishkaGervaz.Table.Behaviours.Template, only: [get_cell_value: 2]
 
-  alias MishkaCommerceWeb.Components
+  alias MishkaCmsCoreWeb.Live.Admin.PageParts
+  alias MishkaCommerceWeb.{Components, Slots}
   alias MishkaCommerceWeb.Templates.{Gate, Parts}
   alias MishkaGervaz.Table.Templates.Shared
   alias MishkaGervaz.Table.Web.Live
+  alias Phoenix.LiveView.JS
 
   @input "h-8 w-full rounded-lg border px-2 text-xs font-semibold text-[#17161a] outline-none focus:border-[#5b57d6] max-[640px]:h-11"
 
   @impl true
-  def mount(socket), do: {:ok, assign(socket, drafts: %{}, errors: %{})}
+  def mount(socket), do: {:ok, assign(socket, drafts: %{}, errors: %{}, seen: %{})}
 
   @impl true
   def update(%{table: table, records: records} = assigns, socket) do
@@ -60,17 +62,24 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
 
   @impl true
   def handle_event("change", params, socket) do
-    drafts = drafts(socket.assigns.rows, params["rows"])
-    {:noreply, assign(socket, drafts: drafts, errors: still(socket.assigns.errors, drafts))}
+    %{rows: rows, errors: errors, seen: seen} = socket.assigns
+    drafts = drafts(rows, params["rows"])
+
+    {:noreply,
+     assign(socket,
+       drafts: drafts,
+       errors: still(errors, drafts),
+       seen: seen(seen, drafts, rows)
+     )}
   end
 
   def handle_event("save", params, %{assigns: %{rows: rows, table: table}} = socket) do
     drafts = drafts(rows, params["rows"])
-    {:noreply, save(socket, drafts, table)}
+    {:noreply, socket |> update(:seen, &seen(&1, drafts, rows)) |> save(drafts, table)}
   end
 
   def handle_event("cancel", _params, socket),
-    do: {:noreply, assign(socket, drafts: %{}, errors: %{})}
+    do: {:noreply, assign(socket, drafts: %{}, errors: %{}, seen: %{})}
 
   defp save(socket, drafts, _table) when drafts == %{}, do: assign(socket, :drafts, %{})
 
@@ -82,7 +91,7 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
           %{id: id, cells: cells} = row(table, record),
           changes = changed(cells, drafts[id]),
           changes != %{},
-          do: %{record: record, changes: changes}
+          do: %{record: record, changes: changes, seen: socket.assigns.seen[id]}
 
     answered = apply(module, function, [edits, state])
     errors = Map.merge(refused(drafts, edits), answered)
@@ -98,7 +107,18 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
       send(self(), {:commerce_grid, :saved, saved})
     end
 
-    assign(socket, drafts: left, errors: errors)
+    assign(socket,
+      drafts: left,
+      errors: errors,
+      seen: Map.take(socket.assigns.seen, Map.keys(left))
+    )
+  end
+
+  # What stood in a row's cells as its first letter was typed: the row may change under the person's hands.
+  defp seen(seen, drafts, rows) do
+    for %{id: id, cells: cells} <- rows, is_map_key(drafts, id), into: %{} do
+      {id, seen[id] || for({name, %{value: value}} <- cells, into: %{}, do: {name, value})}
+    end
   end
 
   # A cell the person had when they typed and has no more: the record moved, or was closed to them.
@@ -149,7 +169,7 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
     assigns =
       assign(assigns,
         count: Enum.sum_by(assigns.drafts, fn {_id, fields} -> map_size(fields) end),
-        back: back(assigns.table),
+        leave: leave(assigns),
         open?: Gate.opens?(assigns.table.static, assigns.table.state, :edit_cells)
       )
 
@@ -178,9 +198,7 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
           <span class="flex-1"></span>
           <button
             type="button"
-            phx-click={(@back && @count == 0 && "switch_template") || "cancel"}
-            phx-value-template={@back && @back.name()}
-            phx-target={(@back && @count == 0 && @table.myself) || @myself}
+            phx-click={(@count == 0 && @leave) || JS.push("cancel", target: @myself)}
             class="h-8 cursor-pointer rounded-[9px] border border-[#3a3940] bg-[#26252b] px-3 text-xs font-bold text-white max-[640px]:h-11"
             data-testid={@table.testid <> "-grid-cancel"}
           >
@@ -202,18 +220,26 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
               :for={row <- @rows}
               id={"#{@id}-#{row.id}"}
               role="row"
-              class="grid items-center gap-3 border-b border-[#f0efea] px-5 py-2 max-[980px]:mb-2.5 max-[980px]:grid-cols-2! max-[980px]:rounded-2xl max-[980px]:border max-[980px]:border-[#ecebe6] max-[980px]:bg-white max-[980px]:p-3.5"
+              class="grid items-center gap-3 border-b border-[#f0efea] px-5 py-2 text-[13px] font-semibold text-[#17161a] max-[980px]:mb-2.5 max-[980px]:grid-cols-2! max-[980px]:rounded-2xl max-[980px]:border max-[980px]:border-[#ecebe6] max-[980px]:bg-white max-[980px]:p-3.5"
               style={Parts.tracks(@table)}
               data-testid={@table.testid <> "-row"}
             >
               <div
-                :for={column <- @table.columns}
+                :for={{column, at} <- Enum.with_index(@table.columns)}
                 role="cell"
                 class={[
-                  "min-w-0",
-                  is_nil(row.cells[to_string(column.name)]) && "max-[980px]:col-span-2"
+                  "min-w-0 max-[980px]:text-start",
+                  Parts.align(column),
+                  at == 0 && "max-[980px]:col-span-2"
                 ]}
               >
+                <span
+                  :if={at > 0 and is_nil(row.cells[to_string(column.name)])}
+                  class="hidden text-[10.5px] font-bold text-[#6f6d68] max-[980px]:block"
+                  aria-hidden="true"
+                >
+                  {Parts.column_label(column)}
+                </span>
                 <Shared.render_cell
                   :if={is_nil(row.cells[to_string(column.name)])}
                   column={column}
@@ -232,6 +258,19 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
                   draft={get_in(@drafts, [row.id, to_string(column.name)])}
                   error={get_in(@errors, [row.id, to_string(column.name)])}
                   testid={"#{@table.testid}-cell-#{column.name}"}
+                />
+              </div>
+              <div
+                :for={part <- @table.parts.columns_place}
+                role="cell"
+                class="min-w-0"
+                data-testid={@table.testid <> "-part"}
+              >
+                <PageParts.part
+                  part={part}
+                  id={"#{@id}-#{row.id}-#{part.key}"}
+                  record={row.record}
+                  context={Slots.context(@table.state.current_user)}
                 />
               </div>
             </div>
@@ -265,6 +304,7 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
         name={@name}
         value={@draft || @cell.value}
         options={@cell[:options]}
+        placeholder={@cell[:placeholder]}
         prompt={nil}
         min={@cell[:min]}
         step={@cell[:step] || "any"}
@@ -295,6 +335,18 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
 
   defp input_class(nil, nil), do: @input <> " border-[#e4e2dc] bg-white"
   defp input_class(_draft, nil), do: @input <> " border-[#5b57d6] bg-[#f2f1fc]"
+
+  defp leave(%{table: %{options: options, state: state} = table}) do
+    closed(options[:close], state) || switch(back(table), table)
+  end
+
+  defp closed({module, function}, state), do: apply(module, function, [state])
+  defp closed(nil, _state), do: nil
+
+  defp switch(nil, _table), do: nil
+
+  defp switch(template, table),
+    do: JS.push("switch_template", value: %{template: template.name()}, target: table.myself)
 
   defp back(%{static: static, options: options}) do
     Enum.find(static.switchable_templates || [], &(&1.name() != options[:edit_template]))

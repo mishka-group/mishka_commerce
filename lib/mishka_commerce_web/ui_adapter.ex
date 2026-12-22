@@ -16,6 +16,7 @@ defmodule MishkaCommerceWeb.UIAdapter do
 
     * `icon/1`, `button/1`, `empty_state/1`: the design's own icons by name (`MishkaCommerceWeb.UIAdapter.Icons`);
       a `hero-*` name still goes to the stock piece.
+    * `dropdown/1`: the menu of a row, its button named for a screen reader and its actions as plain lines.
     * `window/1`, `drawer/1`: the design's head with a tile, a bordered close button and a foot on warm grey.
     * `field_group/1`, `field_wrapper/1`, `field_error/1`: no box round a group, a 12px dark label, the help
       and the error under the control.
@@ -100,6 +101,48 @@ defmodule MishkaCommerceWeb.UIAdapter do
   @main "inline-flex h-10 max-sm:h-11 cursor-pointer items-center justify-center gap-2 rounded-[11px] border-0 bg-[linear-gradient(140deg,#625ee0,#4f4bcc)] px-[17px] text-[13px] font-bold text-white transition-[filter] hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5b57d6]"
   @danger "inline-flex h-10 max-sm:h-11 cursor-pointer items-center justify-center gap-2 rounded-[11px] border-0 bg-[#b3445c] px-[17px] text-[13px] font-bold text-white transition-colors hover:bg-[#9c3a50] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b3445c]"
 
+  @menu_items "[&_button]:h-9 [&_button]:max-sm:h-11 [&_button]:w-full [&_button]:justify-start [&_button]:gap-2.5 [&_button]:rounded-[9px] [&_button]:border-0 [&_button]:bg-transparent [&_button]:px-2.5 [&_button]:text-[12.5px] [&_button]:font-semibold"
+
+  @doc """
+  The menu of a row: a button with three dots, and its actions one under the other in the browser's top layer, so no card or
+  scrolling frame cuts it off. Escape, a press outside and a press on an action close it, as on the stock piece.
+  """
+  def dropdown(assigns) do
+    assigns = assign(assigns, :menu, "commerce-menu-#{System.unique_integer([:positive])}")
+
+    ~H"""
+    <div class="relative inline-block text-start">
+      <button
+        id={@menu <> "-trigger"}
+        type="button"
+        aria-label={gettext("Actions")}
+        aria-haspopup="menu"
+        aria-controls={@menu}
+        popovertarget={@menu}
+        style={"anchor-name: --#{@menu}"}
+        class="grid size-[30px] max-sm:size-11 place-items-center rounded-[8px] text-[#6f6d68] transition-colors hover:bg-[#f2f1ed] hover:text-[#17161a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5b57d6]"
+        phx-click-away={
+          JS.remove_attribute("popover", to: "##{@menu}")
+          |> JS.set_attribute({"popover", "auto"}, to: "##{@menu}")
+        }
+      >
+        <Pieces.glyph name="dots" size={16} stroke="3" />
+      </button>
+      <div
+        id={@menu}
+        popover="auto"
+        style={"position-anchor: --#{@menu}; position-area: block-end span-inline-start; position-try-fallbacks: flip-block"}
+        class={[
+          "w-[210px] overflow-hidden rounded-[14px] border border-[#ecebe6] bg-white p-1.5 text-inherit shadow-[0_18px_44px_rgba(30,28,24,0.16)] supports-[position-area:block-end]:m-0 supports-[position-area:block-end]:mt-2",
+          menu_items()
+        ]}
+      >
+        {render_slot(@inner_block)}
+      </div>
+    </div>
+    """
+  end
+
   @doc """
   A button with a design icon, or in one of the design's three looks: `look: :main` (the one thing a page or
   a window is for), `:danger` (what cannot be taken back) and `:plain`. `form` names the form it submits, for
@@ -117,6 +160,8 @@ defmodule MishkaCommerceWeb.UIAdapter do
 
   def button(assigns), do: super(assigns)
 
+  defp menu_items, do: @menu_items
+
   defp look_class(:main), do: @main
   defp look_class(:danger), do: @danger
   defp look_class(:plain), do: @button
@@ -124,11 +169,26 @@ defmodule MishkaCommerceWeb.UIAdapter do
   defp design_button(assigns) do
     assigns =
       assigns
-      |> defaults(label: nil, type: "button", class: nil, icon: nil, form: nil, inner_block: [])
+      |> defaults(
+        id: nil,
+        label: nil,
+        type: "button",
+        class: nil,
+        icon: nil,
+        form: nil,
+        inner_block: []
+      )
       |> then(&assign(&1, :passed, Map.merge(passed(&1), &1[:rest] || %{})))
 
     ~H"""
-    <button type={@type} form={@form} class={@class || look_class(:plain)} title={@label} {@passed}>
+    <button
+      id={@id}
+      type={@type}
+      form={@form}
+      class={@class || look_class(:plain)}
+      title={@label}
+      {@passed}
+    >
       <Pieces.glyph :if={@icon} name={@icon} size={14} />
       <span :if={@label not in [nil, ""]} class="lbl">{@label}</span>
       {render_slot(@inner_block)}
@@ -477,7 +537,7 @@ defmodule MishkaCommerceWeb.UIAdapter do
 
   @doc "A `:neutral` notice is the design's grey line of help. Other notices are the stock ones."
   def alert(%{type: :neutral} = assigns),
-    do: assigns |> assign(:class, "not-first:mt-3.5") |> Pieces.info()
+    do: assigns |> assign(:class, assigns[:class] || "not-first:mt-3.5") |> Pieces.info()
 
   def alert(assigns), do: super(assigns)
 

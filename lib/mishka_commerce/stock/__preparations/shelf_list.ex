@@ -6,7 +6,7 @@ defmodule MishkaCommerce.Stock.Preparations.ShelfList do
   @moduledoc """
   The rows of the Stock page: the variants of products that are counted and not archived, narrowed by the
   tab, the mark of a ready view and the words typed. Sold out and Low are of live products alone, as on every
-  other page.
+  other page. The page's filters narrow its rows by the same functions.
   """
 
   use Ash.Resource.Preparation
@@ -24,19 +24,25 @@ defmodule MishkaCommerce.Stock.Preparations.ShelfList do
     |> text(Query.get_argument(query, :text))
   end
 
-  defp tab(query, nil), do: query
-  defp tab(query, :held), do: Query.filter(query, held > 0)
-  defp tab(query, :coming), do: Query.filter(query, coming > 0)
+  @doc "The rows of a tab."
+  @spec tab(Query.t(), atom()) :: Query.t()
+  def tab(query, nil), do: query
+  def tab(query, :held), do: Query.filter(query, held > 0)
+  def tab(query, :coming), do: Query.filter(query, coming > 0)
 
-  defp tab(query, state) when state in [:sold_out, :low],
+  def tab(query, state) when state in [:sold_out, :low],
     do: Query.filter(query, live and state == ^state)
 
-  defp mark(query, nil), do: query
-  defp mark(query, :waiting), do: Query.filter(query, live and waiting > 0)
+  @doc "What sells out with nothing on its way (`:reorder`), or what buyers wait for (`:waiting`)."
+  @spec mark(Query.t(), atom()) :: Query.t()
+  def mark(query, nil), do: query
+  def mark(query, :waiting), do: Query.filter(query, live and waiting > 0)
 
-  defp mark(query, :reorder),
+  def mark(query, :reorder),
     do: Query.filter(query, live and not is_set and state != :in_stock and coming == 0)
 
-  defp text(query, none) when none in [nil, ""], do: query
-  defp text(query, text), do: Query.filter(query, product.found_by(text: ^text))
+  @doc "The variants of products whose name, option or SKU holds the text."
+  @spec text(Query.t(), String.t() | nil) :: Query.t()
+  def text(query, none) when none in [nil, ""], do: query
+  def text(query, text), do: Query.filter(query, product.found_by(text: ^text))
 end

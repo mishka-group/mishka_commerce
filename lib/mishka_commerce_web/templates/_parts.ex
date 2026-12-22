@@ -16,12 +16,23 @@ defmodule MishkaCommerceWeb.Templates.Parts do
     * `dense`: `true` for the 10px rows of Orders and Products, 13px otherwise
     * `more`: the words of the button that reads the next rows, a text or a function
     * `empty_text`: the line under the words of an empty list, a text or a function
-    * `row_label`: the field a row's link and its tick are read out by, `:name` when not said
+    * `row_label`: the field a row's link and its tick are read out by, or `{module, function}` of the record,
+      `:name` when not said
+    * `above`: `{module, function}` of a component drawn over the card, given the table's `state`, such as the
+      tiles that show the counts of its tabs
+    * `foot`: `{module, function}` of the words under the list, given the counts of gervaz's `table_footer` and the
+      table's state; "12 of 40 shown" while it gives none
     * `entry`: `{module, function}` that makes, from a record and the table's state, the map a card
       template draws; the record itself when not said. A field the reader may not read is `nil` in it
     * `columns_place`, `filters_place`, `bulk_place`: the places of `MishkaCommerce.Events` whose
-      parts join the columns, the filters and the bar of picked rows
-    * `edit_template`: the name of the switchable template drawn as "Edit in a grid", off the switcher
+      parts join the columns, the filters and the bar of picked rows, or `{module, function}` that gives one
+      from the table's state
+    * `surface`: whether the list stands in a white card of its own, or `{module, function}` that says so from
+      the table's state, for a list that is on a page of its own and in a card of another
+    * `edit_template`: the name of the switchable template drawn as "Edit in a grid", off the switcher;
+      `edit_button: false` when the page has a button of its own for it
+    * `quiet`: the filters with no control of their own, set by a view or a button of the page. The form
+      keeps their value, and a view that does not name them takes it off
 
   ## Who sees what
 
@@ -47,7 +58,7 @@ defmodule MishkaCommerceWeb.Templates.Parts do
   alias MishkaCmsCoreWeb.Live.Admin.PageParts
   alias MishkaCommerceWeb.{Components, Slots}
   alias MishkaCommerceWeb.Templates.Gate
-  alias MishkaCommerceWeb.UIAdapter.Icons
+  alias MishkaCommerceWeb.UIAdapter.{Icons, Pieces}
   alias MishkaGervaz.Table.Templates.Shared
   alias MishkaGervaz.Table.Web.State
   alias Phoenix.LiveView.JS
@@ -93,13 +104,16 @@ defmodule MishkaCommerceWeb.Templates.Parts do
 
   defp drawer(_none, _state), do: nil
 
-  defp parts(options, %{current_user: user}) when is_map(user) do
+  defp parts(options, %{current_user: user} = state) when is_map(user) do
     Map.new([:columns_place, :filters_place, :bulk_place], fn place ->
-      {place, if(name = options[place], do: Slots.parts(name, user), else: [])}
+      {place, if(name = place(options[place], state), do: Slots.parts(name, user), else: [])}
     end)
   end
 
   defp parts(_options, _state), do: %{columns_place: [], filters_place: [], bulk_place: []}
+
+  defp place({module, function}, state), do: apply(module, function, [state])
+  defp place(name, _state), do: name
 
   @doc "What a card template draws for `record`: the map of the `entry` option, or the record."
   @spec entry(map(), map(), map()) :: map()
@@ -111,13 +125,23 @@ defmodule MishkaCommerceWeb.Templates.Parts do
   @doc "The words a record is read out by."
   @spec row_label(map(), map()) :: String.t()
   def row_label(options, record) do
-    case Map.get(record, options[:row_label] || :name) do
+    case read_label(options[:row_label] || :name, record) do
       label when is_binary(label) and label != "" -> label
       _none -> gettext("Open")
     end
   end
 
+  defp read_label({module, function}, record), do: apply(module, function, [record])
+  defp read_label(field, record), do: Map.get(record, field)
+
   ## The card around a list
+
+  @doc "Whether the list stands in a white card of its own: the option `surface`, or `{module, function}` of the state."
+  @spec surface?(map(), boolean()) :: boolean()
+  def surface?(%{options: %{surface: {module, function}}, state: state}, _default),
+    do: apply(module, function, [state])
+
+  def surface?(%{options: options}, default), do: Map.get(options, :surface, default)
 
   @doc """
   The whole list: the page's own rows above it, the filters, the bar of the picked rows, one of the four
@@ -145,6 +169,7 @@ defmodule MishkaCommerceWeb.Templates.Parts do
       )
 
     ~H"""
+    {above(@table)}
     <div
       class={[
         "min-w-0",
@@ -205,6 +230,11 @@ defmodule MishkaCommerceWeb.Templates.Parts do
     """
   end
 
+  defp above(%{options: %{above: {module, function}}, state: state}),
+    do: apply(module, function, [%{__changed__: nil, state: state}])
+
+  defp above(_table), do: nil
+
   defp shown(%{loading?: true}), do: :loading
   defp shown(%{failed_first?: true}), do: :error
   defp shown(%{empty?: true}), do: :empty
@@ -230,6 +260,7 @@ defmodule MishkaCommerceWeb.Templates.Parts do
     all = Shared.merge_relation_filter_state(static.filters, state.relation_filter_state || %{})
     shown? = :filter in (static.features || [])
     filters = if shown?, do: Gate.filters(all, static, state), else: []
+    {quiet, filters} = Enum.split_with(filters, &(&1.name in (options[:quiet] || [])))
     {tabs, others} = Enum.split_with(filters, &(&1.type == :tabs))
 
     assigns =
@@ -237,14 +268,16 @@ defmodule MishkaCommerceWeb.Templates.Parts do
         all: all,
         tabs: Enum.reject(tabs, &(&1.name == options[:lanes])),
         others: others,
-        switch: switch(static, options)
+        quiet: quiet,
+        switch: switch(static, options),
+        edit: edit_template(assigns.table) || nil
       )
 
     ~H"""
     <div
       :if={
         @tabs != [] or @others != [] or @table.state.supports_archive or @table.filter_actions != [] or
-          @switch != [] or
+          @switch != [] or @edit != nil or
           @table.parts.filters_place != []
       }
       class="mk-filters flex flex-wrap items-end gap-2 px-5 pt-2.5 pb-3 max-[980px]:px-0"
@@ -258,6 +291,11 @@ defmodule MishkaCommerceWeb.Templates.Parts do
         phx-target={@table.myself}
         class="contents"
       >
+        <Pieces.hidden_input
+          :for={filter <- @quiet}
+          name={filter.name}
+          value={@table.state.filter_values[filter.name]}
+        />
         <div
           :for={filter <- @tabs}
           class="mk-tabs -mx-5 mb-1 basis-[calc(100%+40px)] px-5 max-[980px]:mx-0 max-[980px]:basis-full max-[980px]:px-0"
@@ -297,15 +335,15 @@ defmodule MishkaCommerceWeb.Templates.Parts do
         />
         {render_slot(@table.filter_actions, @given)}
         <Components.action_button
-          :if={edit = edit_template(@table)}
+          :if={@edit}
           variant={:small}
           icon="grid"
           phx-click="switch_template"
-          phx-value-template={edit.name()}
+          phx-value-template={@edit.name()}
           phx-target={@table.myself}
           data-testid={@table.testid <> "-edit-grid"}
         >
-          {edit.label()}
+          {@edit.label()}
         </Components.action_button>
         <div
           :if={@switch != []}
@@ -346,7 +384,9 @@ defmodule MishkaCommerceWeb.Templates.Parts do
   end
 
   defp edit_template(%{options: options, static: static, state: state}) do
-    options[:edit_template] && Gate.opens?(static, state, :edit_cells) &&
+    options[:edit_template] && options[:edit_button] != false &&
+      options[:edit_template] != state.template.name() &&
+      Gate.opens?(static, state, :edit_cells) &&
       Enum.find(static.switchable_templates || [], &(&1.name() == options[:edit_template]))
   end
 
@@ -449,7 +489,7 @@ defmodule MishkaCommerceWeb.Templates.Parts do
 
     assigns =
       assign(assigns,
-        paged?: :paginate in (static.features || []),
+        paged?: :paginate in (static.features || []) or assigns.table[:foot?] == true,
         kind: kind,
         more?: kind in [:load_more, :infinite] and state.has_more?,
         counts: Shared.table_counts(state)
@@ -477,7 +517,7 @@ defmodule MishkaCommerceWeb.Templates.Parts do
       class="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-xs font-medium text-[#6f6d68] max-[980px]:px-0"
       data-testid={@table.testid <> "-foot"}
     >
-      <span role="status">{shown_words(@counts)}</span>
+      <span role="status">{foot_words(@table, @counts) || shown_words(@counts)}</span>
       <Shared.render_load_more
         :if={@more?}
         static={@table.static}
@@ -493,6 +533,11 @@ defmodule MishkaCommerceWeb.Templates.Parts do
     {render_slot(@table.table_footer, @counts)}
     """
   end
+
+  defp foot_words(%{options: %{foot: {module, function}}, state: state}, counts),
+    do: apply(module, function, [counts, state])
+
+  defp foot_words(_table, _counts), do: nil
 
   # A read that cannot count says as many as it has read, while more wait.
   defp shown_words(%{shown: shown, total: total, more?: more?})
@@ -636,9 +681,12 @@ defmodule MishkaCommerceWeb.Templates.Parts do
   defp arrow("descending"), do: "↓"
   defp arrow(_none), do: "↕"
 
-  defp align(%{ui: %{align: :right}}), do: "text-end"
-  defp align(%{ui: %{align: :center}}), do: "text-center"
-  defp align(_column), do: "text-start"
+  @doc "The side a column's cells stand on."
+  @spec align(map()) :: String.t()
+  def align(column)
+  def align(%{ui: %{align: :right}}), do: "text-end"
+  def align(%{ui: %{align: :center}}), do: "text-center"
+  def align(_column), do: "text-start"
 
   @doc "One record in the columns; under 980px, one card."
   attr(:id, :string, required: true)
@@ -713,19 +761,34 @@ defmodule MishkaCommerceWeb.Templates.Parts do
     """
   end
 
+  @in_row "justify-end max-[980px]:order-5 max-[980px]:empty:hidden max-[640px]:[&_button:not([role=switch])]:min-h-11 max-[640px]:[&_a]:min-h-11"
+  @buttons "max-[980px]:basis-full max-[980px]:justify-stretch"
+  @menu "max-[980px]:ms-auto max-[640px]:[&_button]:min-w-11"
+
   @doc "The buttons of a record, over the link that opens it."
   attr(:table, :map, required: true)
   attr(:record, :any, required: true)
 
   attr(:class, :any,
-    default:
-      "justify-end max-[980px]:order-5 max-[980px]:basis-full max-[980px]:justify-stretch max-[980px]:empty:hidden max-[640px]:[&_button:not([role=switch])]:min-h-11 max-[640px]:[&_a]:min-h-11"
+    default: nil,
+    doc:
+      "in place of the look in a row: a line of its own under 980px, or the end of the last line for a menu alone"
   )
 
   @spec row_buttons(map()) :: Phoenix.LiveView.Rendered.t()
   def row_buttons(assigns) do
+    place = if menu_only?(assigns.table.static), do: @menu, else: @buttons
+    assigns = assign(assigns, :look, [@in_row, place])
+
     ~H"""
-    <div role="cell" class={["relative z-[1] flex min-w-0 items-center gap-1.5", @class]}>
+    <div
+      id={"#{@table.static.id}-#{@record.id}-buttons"}
+      role="cell"
+      class={[
+        "relative z-[1] flex min-w-0 items-center gap-1.5",
+        @class || @look
+      ]}
+    >
       <Shared.render_row_actions
         row_actions={Gate.buttons(@table.static)}
         record={@record}
@@ -736,6 +799,10 @@ defmodule MishkaCommerceWeb.Templates.Parts do
     </div>
     """
   end
+
+  defp menu_only?(%{row_actions_layout: %{inline: [_first | _more]}}), do: false
+  defp menu_only?(%{row_actions_layout: %{dropdown: [_menu]}}), do: true
+  defp menu_only?(_buttons), do: false
 
   @doc "The whole row or card as one link, when the resource's `row` block opens something."
   attr(:table, :map, required: true)

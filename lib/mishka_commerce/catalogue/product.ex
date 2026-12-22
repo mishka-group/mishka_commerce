@@ -62,12 +62,17 @@ defmodule MishkaCommerce.Catalogue.Product do
     otp_app: :mishka_commerce,
     domain: MishkaCommerce,
     data_layer: AshPostgres.DataLayer,
-    notifiers: [Ash.Notifier.PubSub],
-    extensions: [AshEvents.Events, AshJsonApi.Resource, GuardedStruct.AshResource],
-    fragments: [MishkaCommerce.Resources.Fragments.CataloguePolicies]
+    notifiers: [Ash.Notifier.PubSub, MishkaCommerce.Catalogue.Notifiers.CountProducts],
+    extensions: [AshEvents.Events, AshJsonApi.Resource, AshOban, GuardedStruct.AshResource],
+    fragments: [
+      MishkaCommerce.Resources.Fragments.CataloguePolicies,
+      MishkaCommerce.Catalogue.Fragments.ProductFilters,
+      MishkaCommerce.Catalogue.Fragments.ProductAdmin
+    ]
 
-  use Gettext, backend: MishkaCmsCore.Gettext
+  use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
+  alias AshOban.Checks.AshObanInteraction
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Runtime.Resources.Changes.TenantFromSite
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
@@ -92,6 +97,7 @@ defmodule MishkaCommerce.Catalogue.Product do
     Version
   }
 
+  alias MishkaCommerce.Catalogue.Notifiers.CountProducts
   alias MishkaCommerce.Catalogue.Validations.{Free, KnownKind, PreOrder, WithinPlan}
   alias MishkaCommerce.Stock.Preparations.OnTheSite
 
@@ -151,6 +157,17 @@ defmodule MishkaCommerce.Catalogue.Product do
       :restore,
       :destroy
     ]
+  end
+
+  oban do
+    scheduled_actions do
+      schedule :count_live, "@reboot" do
+        action :system_count_live
+        queue :commerce
+        max_attempts 3
+        worker_module_name MishkaCommerce.Catalogue.Product.CountLiveWorker
+      end
+    end
   end
 
   guardedstruct do
@@ -338,6 +355,15 @@ defmodule MishkaCommerce.Catalogue.Product do
       change {Tell, event: :updated}
     end
 
+    action :system_count_live do
+      description "Puts every store's number of live products beside the menu entry, once a node starts."
+
+      run fn _input, _context ->
+        CountProducts.count_all()
+        :ok
+      end
+    end
+
     update :system_touch do
       description "Counts the version up after one of its variants changed on its own."
       require_atomic? false
@@ -358,11 +384,15 @@ defmodule MishkaCommerce.Catalogue.Product do
   end
 
   policies do
+    bypass AshObanInteraction do
+      authorize_if always()
+    end
+
     policy action([:public_read, :public_get]) do
       authorize_if always()
     end
 
-    policy action(:system_touch) do
+    policy action([:system_touch, :system_count_live]) do
       forbid_if always()
     end
   end
@@ -609,6 +639,10 @@ defmodule MishkaCommerce.Catalogue.Product do
               :boolean,
               expr(count_stock and exists(shelf, state != :in_stock)) do
       description "Whether a variant it sells is low or sold out."
+    end
+
+    calculate :asked_for, :boolean, expr(exists(shelf, waiting > 0)) do
+      description "Whether buyers asked to be told when it is back."
     end
 
     calculate :sold_out,

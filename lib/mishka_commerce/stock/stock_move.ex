@@ -26,15 +26,13 @@ defmodule MishkaCommerce.Stock.StockMove do
   use Ash.Resource,
     otp_app: :mishka_commerce,
     domain: MishkaCommerce,
-    extensions: [MishkaGervaz.Resource],
     notifiers: [Ash.Notifier.PubSub, MishkaCommerce.Stock.Notifiers.Tell],
     fragments: [
+      MishkaCommerce.Stock.Fragments.MoveTable,
       MishkaCommerce.Stock.Fragments.Kept,
       MishkaCommerce.Stock.Fragments.AtPlace,
       MishkaCommerce.Resources.Fragments.StockPolicies
     ]
-
-  use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
   alias MishkaCommerce.Stock.Manual.ByHand
@@ -62,6 +60,10 @@ defmodule MishkaCommerce.Stock.StockMove do
     identity_wheres_to_sql one_source: "source_id IS NOT NULL",
                            undone_once: "undoes_id IS NOT NULL"
 
+    references do
+      reference :actor, ignore?: true
+    end
+
     custom_indexes do
       index [:inserted_at]
       index [:variant_id, :inserted_at]
@@ -70,21 +72,30 @@ defmodule MishkaCommerce.Stock.StockMove do
   end
 
   actions do
-    read :log do
-      description "The changes a person reads, newest first, a move between places as one line."
-      argument :way, :atom, constraints: [one_of: [:hand, :orders]]
-      argument :variant_id, :uuid
-      pagination offset?: true, keyset?: true, required?: false, countable: true
-      filter expr(kind != :moved_in and not (kind == :moved_out and undone))
+    for {name, master?} <- [log: false, master_log: true] do
+      read name do
+        description "The changes a person reads, newest first, a move between places as one line."
+        argument :way, :atom, constraints: [one_of: [:hand, :orders]]
+        argument :variant_id, :uuid
+        pagination offset?: true, keyset?: true, required?: false, countable: true
+        filter expr(kind != :moved_in and not (kind == :moved_out and undone))
 
-      filter expr(
-               is_nil(^arg(:way)) or
-                 (^arg(:way) == :orders and kind in [:sold, :returned]) or
-                 (^arg(:way) == :hand and kind not in [:sold, :returned])
-             )
+        filter expr(
+                 is_nil(^arg(:way)) or
+                   (^arg(:way) == :orders and kind in [:sold, :returned]) or
+                   (^arg(:way) == :hand and kind not in [:sold, :returned])
+               )
 
-      filter expr(is_nil(^arg(:variant_id)) or variant_id == ^arg(:variant_id))
-      prepare build(sort: [inserted_at: :desc, id: :desc])
+        filter expr(is_nil(^arg(:variant_id)) or variant_id == ^arg(:variant_id))
+
+        prepare build(
+                  sort: [inserted_at: :desc, id: :desc],
+                  load: [location: [:name], shelf: [:name]]
+                )
+
+        multitenancy if(master?, do: :bypass_all, else: :enforce)
+        validate {TenantContext, require_master: master?}
+      end
     end
 
     for {name, master?} <- [undo: false, master_undo: true] do
@@ -151,14 +162,21 @@ defmodule MishkaCommerce.Stock.StockMove do
   end
 
   relationships do
+    belongs_to :actor, MishkaCmsCore.Accounts.User do
+      domain MishkaCmsCore.Accounts
+      define_attribute? false
+    end
+
     has_many :undoing, __MODULE__ do
       source_attribute :group_id
       destination_attribute :undoes_id
     end
 
-    has_many :halves, __MODULE__ do
+    has_one :other_half, __MODULE__ do
       source_attribute :group_id
       destination_attribute :group_id
+      filter expr(kind == :moved_in and parent(kind) == :moved_out)
+      from_many? true
     end
   end
 
@@ -166,6 +184,20 @@ defmodule MishkaCommerce.Stock.StockMove do
     calculate :undone,
               :boolean,
               expr(not is_nil(undoes_id) or exists(undoing, true))
+  end
+
+  aggregates do
+    first :by, :actor, :name do
+      multitenancy :bypass
+      authorize? false
+
+      description "Who changed it, for a reader of the log who may not open the people of the site."
+    end
+
+    first :to_place, [:other_half, :location], :name do
+      multitenancy :bypass
+      description "Where a move between places went."
+    end
   end
 
   identities do
