@@ -16,6 +16,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Settings.Index do
 
   ## What a section may ask of the page
 
+    * a form in a `MishkaCommerceWeb.Shared.FormWindow`: the page asks before it drops changes, and closes it
+      once it is saved. It needs nothing else of the page;
     * `{:settings_window, :open | :close, id}` and `{:settings_window, :open, id, :drawer}`: its own
       window or drawer (`MishkaCmsCoreWeb.Live.Admin.Windows`), which asks before it drops changes.
 
@@ -33,11 +35,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Settings.Index do
 
   on_mount(MishkaCmsCore.Accounts.AdminSite)
 
-  alias MishkaCmsCore.Accounts.AdminSite
   alias MishkaCmsCore.Runtime.States.SiteState
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, PageParts, Windows}
-  alias MishkaCmsCoreWeb.UIAdapters.Admin, as: AdminUI
   alias MishkaCommerce.{Events, Topics}
+  alias MishkaCommerceWeb.Shared.{FormWindow, StorePick}
+  alias MishkaCommerceWeb.UIAdapter
   alias MishkaGervaz.Toast
 
   @impl true
@@ -50,6 +52,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Settings.Index do
       |> sections()
       |> Ask.attach()
       |> Windows.attach()
+      |> FormWindow.attach()
       |> Toast.attach()
 
     {:ok, new_socket}
@@ -78,15 +81,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Settings.Index do
   end
 
   @impl true
-  def handle_info({:store_picked, site_id}, socket) do
-    case AdminSite.keep(socket.assigns.current_user, site_id) do
-      :ok ->
-        {:noreply, push_navigate(socket, to: path(socket, "/admin/dashboard/commerce/settings"))}
-
-      {:error, :refused} ->
-        {:noreply, Toast.push(socket, :error, gettext("That store cannot be opened."))}
-    end
-  end
+  def handle_info({:store_picked, site_id}, socket),
+    do: {:noreply, StorePick.keep(socket, site_id, "/admin/dashboard/commerce/settings")}
 
   def handle_info({:settings_window, :open, id}, socket),
     do: {:noreply, Windows.open(socket, id)}

@@ -48,6 +48,7 @@ defmodule MishkaCommerce.Test.PluginCase do
 
   alias MishkaCmsCore.Test.PagePartsCase
   alias MishkaCommerce.{Events, Plugins, Slot, Test}
+  alias MishkaCommerce.Helpers.Secret
   alias MishkaCommerce.Plugin.Question
 
   @typedoc "One check: what it proves, in words, and the function that does."
@@ -112,7 +113,7 @@ defmodule MishkaCommerce.Test.PluginCase do
       {"it defines every function of its kind", &defined/1},
       {"it runs on its event", &runs/1},
       {"a store's switch is its own", &switched/1},
-      {"its settings are a guarded struct", &settings/1}
+      {"its settings are a flat guarded struct that says what is secret", &settings/1}
     ]
   end
 
@@ -161,9 +162,30 @@ defmodule MishkaCommerce.Test.PluginCase do
   defp settings(%{plugin: plugin}) do
     case declared(plugin).settings do
       nil -> :ok
-      module -> assert Code.ensure_loaded?(module) and function_exported?(module, :builder, 1)
+      module -> settings!(plugin, module)
     end
   end
+
+  @doc false
+  # A form draws no nested struct, and a secret in one is refused as it is saved.
+  def settings!(plugin, module) do
+    assert Code.ensure_loaded?(module) and function_exported?(module, :builder, 1)
+    nested = for %{kind: kind, name: name} <- module.__fields__(), kind != :field, do: name
+    assert nested == [], "the settings of #{inspect(plugin)} are not flat: #{inspect(nested)}"
+
+    hidden =
+      for %{name: name} <- module.__fields__(),
+          Secret.sounds?(name),
+          to_string(name) not in Secret.names(module),
+          not declared_open?(module, name),
+          do: name
+
+    assert hidden == [],
+           "#{inspect(module)} says neither secrets/0 nor not_secret/0 of #{inspect(hidden)}"
+  end
+
+  defp declared_open?(module, name),
+    do: function_exported?(module, :not_secret, 0) and name in module.not_secret()
 
   # Asked itself, not through `PluginRun`, which turns a plugin that fails into a refusal.
   defp answers(%{plugin: plugin, store: %{site: site} = store, payload: payload}) do
