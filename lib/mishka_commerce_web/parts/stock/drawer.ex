@@ -121,7 +121,7 @@ defmodule MishkaCommerceWeb.Parts.Stock.Drawer do
           <.link
             :if={path = product_path(@variant, @user)}
             navigate={"#{path}/edit?at=sold_out"}
-            class="font-bold text-[#4f4bcc] no-underline hover:underline"
+            class="ms-1.5 font-bold text-[#4f4bcc] no-underline hover:underline"
             data-testid="commerce-stock-sold-out-change"
           >
             {gettext("Change")}

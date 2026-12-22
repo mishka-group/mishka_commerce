@@ -86,7 +86,7 @@ defmodule MishkaCommerceWeb.Parts.Stock.BatchCard do
           class="flex items-center gap-2 text-xs font-semibold text-[#3a382f]"
         >
           <Components.swatch icon="box" size={18} class="rounded-[5px]!" />
-          <span class="min-w-0 flex-1 truncate"><bdi>{Words.variant(line.shelf)}</bdi></span>
+          <span class="min-w-0 flex-1 truncate">{Words.variant(line.shelf)}</span>
           <span class="font-extrabold text-[#177a53]">{Words.signed(line.quantity)}</span>
         </div>
         <div :if={@entry.more > 0} class="text-[11.5px] font-medium text-[#6f6d68]">
