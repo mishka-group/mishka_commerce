@@ -118,6 +118,17 @@ defmodule MishkaCommerce.Pay.SendingBackTest do
     assert %{given_back_at: %DateTime{}} = row(now.world, now.id)
   end
 
+  test "a payment its provider cannot have waits for a person, and is not asked for ever", now do
+    decided(now)
+
+    MishkaCommerce.Repo.query!(
+      "UPDATE mishka_commerce_payments SET provider_id = 'no-id-of-stripe' WHERE provider_id = $1",
+      [now.id]
+    )
+
+    assert %{give_back_trouble: :wrong, drive_at: nil} = run(%{now | id: "no-id-of-stripe"})
+  end
+
   test "money that is only held is let go, also when the answer was lost", now do
     Provider.put(now.provider, :payments, now.id, %{"status" => "requires_capture"})
     Provider.tell(now.world, now.provider, now.id)

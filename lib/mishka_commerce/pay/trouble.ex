@@ -47,6 +47,7 @@ defmodule MishkaCommerce.Pay.Trouble do
   def of(%Invalid{}), do: :wrong
   def of(%{errors: [error | _more]}), do: of(error)
   def of(%Ash.Error.Unknown.UnknownError{value: %_error{} = error}), do: of(error)
+  def of(%Ash.Error.Changes.InvalidArgument{}), do: :wrong
   def of(%Ash.Error.Changes.InvalidChanges{}), do: :keys
   def of(%MissingCredentials{}), do: :keys
   def of(%Declined{}), do: :declined
