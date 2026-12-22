@@ -13,15 +13,20 @@ Take the first line that fits.
 
 | The shape or the rule | Goes in | In Commerce |
 |---|---|---|
-| A fixed map of a resource: we know its keys | the resource's own `guardedstruct`, `auto_wire true`, a `sub_field` for the map | `facts` of `CustomerEvent` is still a plain `:map` with three known keys |
+| A fixed map of a resource: we know its keys | the resource's own `guardedstruct`, `auto_wire true`, a `sub_field` for the map | `facts` of `Buyers.CustomerEvent`: a key nobody declared is refused |
 | A shape a plugin brings | the plugin's own settings module, which the plugin names | `kind_data` of a product and a variant: `editor_section/1` of the kind gives the module, `Catalogue.Kinds.cast/4` runs its `builder/1` |
 | A shape an admin makes | a schema as data, below | `custom` of a product and a customer, with the custom fields (#56) |
-| A rule that only checks or cleans one field | `derives:` on the field | the names and notes of `Stock.Batch` and `Stock.Location` |
-| A rule over a map, or over fields always sent together | `main_validator` of the shape | `Store.Validations.ViewFilters` is still an Ash validation and reads nothing but its two maps |
+| A rule that only checks or cleans one field | `derives:` on the field, or a `validator:` that is a function beside the data it knows | the names and notes of `Stock.Batch`; `Helpers.Currencies.valid/2` and `Countries.valid/2` |
+| A map whose keys others choose | `dynamic_field` with a `validator:` that bounds it | `filters` and `sort` of `Store.SavedView`, both through `choice/2` |
+| A rule over fields always sent together | `main_validator` of the shape | none yet |
 | A rule that reads the database, or a value the change did not send | an Ash validation | `Catalogue.Validations.Free` asks who holds a variant; `CompareAt` needs the price of the row when only the price before is saved |
 
-A plain map or a check that sits on the wrong line of this table is changed by the lane that owns it, or by the lane
-`shape`. Do not add a new one.
+`test/mishka_commerce/code_design_test.exs` fails for a map of a resource with no shape. The few left are named there, each with
+its reason.
+
+These stay several modules on purpose: `Plugin.ProductKind.{Line,Part,Buyer,Sold}`, since a callback takes each alone (a
+`Sold` is asked about before there is an order, a `Buyer` comes with no line in an erase), and the plugin contracts, which
+share the fragment `Plugin.Base` and differ in their callbacks.
 
 ## Where the truth is
 
@@ -177,6 +182,12 @@ Traps, each in `guarded_struct/usage-rules/ash.md`:
 - **A nested map is stored with its defaults**, so a change that sends part of a `sub_field` writes the rest as `default:` or
   `nil`: send the map whole.
 - **The error of a nested field** has the names it sits in as its `path`; one of a list names the list, not the item.
+
+- **A `validator:` runs before the `derives:`** and gets the value as it was typed: it cleans what it compares and answers
+  the clean value (`Countries.valid/2`). It runs only when the field is in the changeset; nil is left to the attribute.
+- **A declared field that was not sent is stored as nil** in a `sub_field`. A reader asks `is_binary/1`, not whether the key
+  is there.
+- **A field that is not `filterable?`** can be in no Ash filter, the system's own neither (`Store.Validations.NoAmounts`).
 
 ## Rules
 

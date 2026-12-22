@@ -42,7 +42,6 @@ defmodule MishkaCommerce.Store.SavedView do
   alias MishkaCmsCore.Accounts.User
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
   alias MishkaCommerce.Resources.Checks.{AdminAction, Master}
-  alias MishkaCommerce.Store.Validations.ViewFilters
 
   @kept [:page, :name, :scope, :filters, :sort]
   @settings ["admin:dashboard:commerce:settings", "admin:api:commerce:settings"]
@@ -65,8 +64,13 @@ defmodule MishkaCommerce.Store.SavedView do
     field :name, :string,
       derives: "sanitize(trim, squish) validate(string, not_empty_string, max_len=32)"
 
-    dynamic_field :filters, doc: "The values of the list's filter form, as the form sends them."
-    dynamic_field :sort, doc: "The column the list is sorted by, and the way."
+    dynamic_field :filters,
+      validator: {__MODULE__, :choice},
+      doc: "The values of the list's filter form, as the form sends them."
+
+    dynamic_field :sort,
+      validator: {__MODULE__, :choice},
+      doc: "The column the list is sorted by, and the way."
   end
 
   mishka_gervaz do
@@ -153,7 +157,6 @@ defmodule MishkaCommerce.Store.SavedView do
       primary? true
       accept @kept
       validate {TenantContext, require_master: false}
-      validate ViewFilters
       change relate_actor(:user)
     end
 
@@ -162,7 +165,6 @@ defmodule MishkaCommerce.Store.SavedView do
       multitenancy :bypass
       accept @kept
       validate {TenantContext, require_master: true}
-      validate ViewFilters
       change relate_actor(:user)
     end
 
@@ -282,6 +284,30 @@ defmodule MishkaCommerce.Store.SavedView do
     do: dgettext("mishka_gervaz", "Every master of the install")
 
   defp everyone(_state), do: dgettext("mishka_gervaz", "Every admin of this store")
+
+  @doc """
+  The `validator:` of `filters` and `sort`: what a filter form sends, so at most 40 values under names of plain
+  letters, each a text, a list or a pair of texts, 4,000 characters together. A list reads the values through its own
+  filters again, so a name it does not know is left out there.
+  """
+  @spec choice(atom(), term()) :: {:ok, atom(), map()} | {:error, atom(), String.t()}
+  def choice(field, values) do
+    if small?(values),
+      do: {:ok, field, values},
+      else: {:error, field, dgettext_noop("errors", "is not a choice of filters")}
+  end
+
+  defp small?(values) when is_map(values) and map_size(values) <= 40,
+    do: Enum.all?(values, &named?/1) and byte_size(Jason.encode!(values)) <= 4_000
+
+  defp small?(_values), do: false
+
+  defp named?({name, value}), do: to_string(name) =~ ~r/^[a-z][a-z0-9_]{0,59}$/ and value?(value)
+
+  defp value?(value) when is_binary(value), do: true
+  defp value?(values) when is_list(values), do: Enum.all?(values, &is_binary/1)
+  defp value?(%{} = pair), do: Enum.all?(pair, fn {_name, value} -> is_binary(value) end)
+  defp value?(_other), do: false
 
   @doc """
   The form's `before_save` hook: the list and its filters are the ones the page opened the form with

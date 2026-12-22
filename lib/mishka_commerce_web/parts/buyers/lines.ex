@@ -126,10 +126,10 @@ defmodule MishkaCommerceWeb.Parts.Buyers.Lines do
   def event(:claimed, _facts), do: {gettext("Made an account"), "user", :ok}
   def event(:changed, _facts), do: {gettext("Their details were changed"), "edit", :mute}
 
-  def event(:tagged, %{"tag" => tag}),
+  def event(:tagged, %{"tag" => tag}) when is_binary(tag),
     do: {gettext("Got the tag \"{$tag}\"", tag: tag), "tag", :mute}
 
-  def event(:untagged, %{"tag" => tag}),
+  def event(:untagged, %{"tag" => tag}) when is_binary(tag),
     do: {gettext("The tag \"{$tag}\" was removed", tag: tag), "tag", :mute}
 
   def event(:tagged, _facts), do: {gettext("Got a tag"), "tag", :mute}
@@ -184,10 +184,12 @@ defmodule MishkaCommerceWeb.Parts.Buyers.Lines do
   end
 
   # How it came about, for the line under the title. What a field held is on no line.
-  defp how(:changed, %{"fields" => fields}),
+  defp how(:changed, %{"fields" => fields}) when is_list(fields),
     do: fields |> Enum.map(&field/1) |> Enum.reject(&is_nil/1) |> Localized.list()
 
-  defp how(kind, %{"source" => source}) when kind in [:agreed, :withdrew], do: source(source)
+  defp how(kind, %{"source" => source}) when kind in [:agreed, :withdrew] and is_binary(source),
+    do: source(source)
+
   defp how(:credit_given, %{"source" => "refund"}), do: gettext("A refund, kept as credit")
   defp how(:credit_given, %{"source" => "gesture"}), do: gettext("As a gesture")
   defp how(:credit_given, %{"source" => "gift"}), do: gettext("As a gift")

@@ -59,6 +59,19 @@ defmodule MishkaCommerceWeb.FieldTypes.Countries do
   @spec codes() :: [String.t()]
   def codes, do: @countries
 
+  @doc "The `validator:` of a field that holds one code, taken as people type it. Whether it may be empty the resource says."
+  @spec valid(atom(), String.t() | nil) ::
+          {:ok, atom(), String.t() | nil} | {:error, atom(), String.t()}
+  def valid(field, nil), do: {:ok, field, nil}
+
+  def valid(field, typed) do
+    code = typed |> String.trim() |> String.upcase()
+
+    if code in @countries,
+      do: {:ok, field, code},
+      else: {:error, field, dgettext_noop("errors", "is not a country")}
+  end
+
   @doc "The name of a country in the reader's language, or its code when it has none."
   @spec name(String.t()) :: String.t()
   def name(@rest), do: gettext("The rest of the world")

@@ -20,6 +20,7 @@ defmodule MishkaCommerce.Buyers.CustomerEvent do
   use Ash.Resource,
     otp_app: :mishka_commerce,
     domain: MishkaCommerce,
+    extensions: [GuardedStruct.AshResource],
     fragments: [
       MishkaCommerce.Resources.Fragments.CustomerPolicies,
       MishkaCommerce.Buyers.Fragments.OfCustomer,
@@ -64,6 +65,25 @@ defmodule MishkaCommerce.Buyers.CustomerEvent do
     end
   end
 
+  guardedstruct do
+    auto_wire true
+
+    sub_field :facts, :map do
+      authorized_fields true
+      field :amount_minor, :integer, derives: "validate(optional=[integer])"
+      field :currency, :string, derives: "validate(optional=[string, max_len=3])"
+      field :consent, :string, derives: "validate(optional=[string, max_len=20])"
+      field :source, :string, derives: "validate(optional=[string, max_len=40])"
+      field :fields, {:array, :string}, derives: "validate(optional=[list])"
+      field :tag, :string, derives: "validate(optional=[string, max_len=200])"
+
+      field :did, :string,
+        derives: "validate(optional=[enum=String[added::changed::removed::main]])"
+
+      field :by, :string, derives: "validate(optional=[enum=String[system]])"
+    end
+  end
+
   actions do
     read :of_customer do
       description "What happened to one customer, the newest first."
@@ -96,7 +116,7 @@ defmodule MishkaCommerce.Buyers.CustomerEvent do
       default %{}
       public? true
 
-      description "`amount_minor`, `currency`, `consent`, `source`, `fields`, `tag` and `did`, with text keys, and nothing else."
+      description "The fields of `facts` in the `guardedstruct`, read back with text keys, nil where the kind has none."
     end
   end
 

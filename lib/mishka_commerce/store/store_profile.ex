@@ -59,9 +59,9 @@ defmodule MishkaCommerce.Store.StoreProfile do
   alias MishkaCmsCore.Runtime.Resources.Changes.TenantFromSite
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
   alias MishkaCommerce.Events
-  alias MishkaCommerce.Helpers.TimeZones
+  alias MishkaCommerce.Helpers.{Currencies, TimeZones}
   alias MishkaCommerce.Resources.Changes.{Ask, Tell}
-  alias MishkaCommerce.Store.Validations.{KnownCurrency, NoAmounts}
+  alias MishkaCommerce.Store.Validations.NoAmounts
   alias MishkaCommerceWeb.FormTemplates.TypedPick
 
   @details [:legal_name, :address, :phone, :weight_unit, :time_zone]
@@ -131,6 +131,9 @@ defmodule MishkaCommerce.Store.StoreProfile do
 
     field :order_prefix, :string,
       derives: "sanitize(trim, upcase) validate(optional=[string, regex=^[A-Z0-9]{2,4}$])"
+
+    field :currency, :string, validator: {Currencies, :valid}
+    field :time_zone, :string, validator: {TimeZones, :valid}
   end
 
   mishka_gervaz do
@@ -309,7 +312,6 @@ defmodule MishkaCommerce.Store.StoreProfile do
       require_atomic? false
       accept [:currency]
       validate {TenantContext, require_master: false}
-      validate KnownCurrency, where: changing(:currency)
       validate {NoAmounts, []}, where: changing(:currency), before_action?: true
       change set_attribute(:goal_minor, nil), where: changing(:currency)
       change optimistic_lock(:version)
@@ -386,11 +388,6 @@ defmodule MishkaCommerce.Store.StoreProfile do
     publish_all :create, ["area", "store", "created"]
     publish_all :update, ["store_profile", [nil, :site_id], "updated"]
     publish_all :update, ["area", "store", "changed"]
-  end
-
-  validations do
-    validate {MishkaCommerce.Store.Validations.TimeZone, attribute: :time_zone},
-      where: changing(:time_zone)
   end
 
   attributes do

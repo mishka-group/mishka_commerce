@@ -110,7 +110,7 @@ defmodule MishkaCommerce.Buyers.Changes.Posted do
     facts = %{
       "amount_minor" => abs(line.amount_minor),
       "currency" => line.currency,
-      "source" => line.source
+      "source" => line.source && to_string(line.source)
     }
 
     Happened.write(line, kind(line), facts, Happened.staff(changeset, context))

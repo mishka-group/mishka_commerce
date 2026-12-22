@@ -61,6 +61,24 @@ defmodule MishkaCommerce.Store.SavedViewTest do
     assert {:error, %Ash.Error.Forbidden{}} = keep(blogger, %{})
   end
 
+  test "it keeps what a filter form sends, and nothing else", %{packer: packer} do
+    fits = %{"tags" => ["a", "b"], "paid" => %{"from" => "1", "to" => "2"}}
+    assert {:ok, %{filters: ^fits}} = keep(packer, %{filters: fits})
+
+    for {field, value} <- [
+          {:filters, %{"Not a name" => "x"}},
+          {:filters, %{"state" => 1}},
+          {:filters, %{"state" => String.duplicate("a", 4_001)}},
+          {:filters, Map.new(1..41, &{"field_#{&1}", "x"})},
+          {:sort, %{"column" => %{"deep" => ["x"]}}}
+        ] do
+      assert {:error, %Ash.Error.Invalid{} = refused} =
+               keep(packer, %{field => value, name: "Other"})
+
+      assert Exception.message(refused) =~ "is not a choice of filters"
+    end
+  end
+
   test "one name once a person and a list", %{packer: packer, clerk: clerk} do
     assert {:ok, _first} = keep(packer, %{})
     assert {:error, %Ash.Error.Invalid{} = taken} = keep(packer, %{})
