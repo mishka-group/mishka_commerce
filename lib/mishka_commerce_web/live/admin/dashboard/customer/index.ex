@@ -337,7 +337,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
     do: socket |> again() |> Toast.push(:ok, words, opts)
 
   defp said(socket, {:error, error}, _words, _opts) do
-    Failure.log("a customer was not changed", :warning, error, [])
+    Failure.log("a customer was not changed", :error, error, [])
 
     words =
       gettext(

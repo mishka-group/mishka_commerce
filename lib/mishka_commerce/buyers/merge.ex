@@ -38,7 +38,7 @@ defmodule MishkaCommerce.Buyers.Merge do
 
   alias Ash.Changeset
   alias Ash.Error.Changes.InvalidChanges
-  alias MishkaCommerce.Buyers.{Address, Customer, CustomerNote, Helpers, Signals, StoreCredit}
+  alias MishkaCommerce.Buyers.{Address, Customer, CustomerNote, Helpers, Signals}
   alias MishkaCommerce.Buyers.Changes.StillHere
   alias MishkaCommerce.{Events, Money, PluginRun}
 
@@ -75,16 +75,10 @@ defmodule MishkaCommerce.Buyers.Merge do
     do: resource |> Ash.Query.filter(customer_id == ^id) |> Ash.count!(opts)
 
   defp credit(id, opts) do
-    lines = Ash.Query.filter(StoreCredit, customer_id == ^id)
-    left = Ash.sum!(lines, :amount_minor, opts) || 0
-    %{key: :credit, count: if(left > 0, do: 1, else: 0), amount: money(left, lines, opts)}
-  end
-
-  defp money(0, _lines, _opts), do: nil
-
-  defp money(left, lines, opts) do
-    {:ok, money} = Money.new(left, Ash.first!(lines, :currency, opts))
-    money
+    case Helpers.balance(id, opts[:tenant]) do
+      %{minor: 0} -> %{key: :credit, count: 0, amount: nil}
+      money -> %{key: :credit, count: 1, amount: money}
+    end
   end
 
   @doc "Why `one` and `other` cannot become one customer, or nil when they can."

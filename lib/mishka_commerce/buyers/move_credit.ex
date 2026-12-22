@@ -10,9 +10,7 @@ defmodule MishkaCommerce.Buyers.MoveCredit do
 
   use Ash.Resource.Actions.Implementation
 
-  require Ash.Query
-
-  alias MishkaCommerce.Buyers.StoreCredit
+  alias MishkaCommerce.Buyers.{Helpers, StoreCredit}
 
   @impl true
   def run(
@@ -21,13 +19,12 @@ defmodule MishkaCommerce.Buyers.MoveCredit do
         _context
       ) do
     opts = [tenant: site_id, authorize?: false]
-    lines = Ash.Query.filter(StoreCredit, customer_id == ^from_id)
 
-    case Ash.sum!(lines, :amount_minor, opts) || 0 do
-      0 ->
+    case Helpers.balance(from_id, site_id) do
+      %{minor: 0} ->
         :ok
 
-      left ->
+      %{minor: left} ->
         with {:ok, _taken} <- line(from_id, :take, left, opts),
              {:ok, _given} <- line(to_id, :add, left, opts),
              do: :ok

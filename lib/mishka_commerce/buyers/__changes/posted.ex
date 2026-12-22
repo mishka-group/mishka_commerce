@@ -18,12 +18,10 @@ defmodule MishkaCommerce.Buyers.Changes.Posted do
   use Ash.Resource.Change
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  require Ash.Query
-
   alias Ash.Changeset
   alias Ash.Error.Changes.{InvalidAttribute, InvalidChanges}
   alias MishkaCommerce.Buyers.Changes.{Happened, StillHere}
-  alias MishkaCommerce.Buyers.{Helpers, StoreCredit}
+  alias MishkaCommerce.Buyers.Helpers
   alias MishkaCommerce.Money
 
   @missing dgettext_noop("errors", "This customer is not one of the store.")
@@ -51,7 +49,7 @@ defmodule MishkaCommerce.Buyers.Changes.Posted do
 
     with [customer] <- Helpers.lock([customer_id], site_id),
          nil <- if(!opts[:merging], do: StillHere.why_not(customer)),
-         {left, currency} <- left(customer_id, site_id),
+         %{minor: left, currency: currency} <- Helpers.balance(customer_id, site_id),
          :ok <- same_currency(left, currency, way(changeset, opts), site_id) do
       put(changeset, left, currency, signed(changeset, opts))
     else
@@ -69,17 +67,6 @@ defmodule MishkaCommerce.Buyers.Changes.Posted do
   end
 
   defp way(changeset, opts), do: opts[:way] || Changeset.get_argument(changeset, :way) || :add
-
-  # What is left, and in which currency: the ledger's while something is left in it, else the store's.
-  defp left(customer_id, site_id) do
-    lines = Ash.Query.filter(StoreCredit, customer_id == ^customer_id)
-    opts = [tenant: site_id, authorize?: false]
-
-    case Ash.sum!(lines, :amount_minor, opts) || 0 do
-      0 -> {0, MishkaCommerce.public_store_profile!(opts).currency}
-      left -> {left, lines |> Ash.first!(:currency, opts)}
-    end
-  end
 
   # A line that takes is in the ledger's own currency, whatever the store counts in now.
   defp same_currency(0, _currency, _way, _site_id), do: :ok

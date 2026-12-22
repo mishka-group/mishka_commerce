@@ -219,6 +219,22 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomerTest do
     refute words(view, "commerce-customer-blocked")
   end
 
+  test "a press on somebody who was merged away meanwhile changes nothing and opens who stayed",
+       %{
+         keeper: keeper,
+         store: store
+       } do
+    mara = customer(store, "Mara Voss", %{tag: "Press"})
+    ada = customer(store, "Ada Whitfield")
+    view = open(keeper, mara)
+    view |> element("[phx-click=live_hold]") |> render_click()
+    MishkaCommerce.merge_customer!(ada, mara.id, by(store))
+
+    view |> element("[data-testid=commerce-customer-untag]") |> render_click()
+    assert_redirect(view, @path <> ada.id)
+    assert %{tags: ["Press"]} = now(store, ada)
+  end
+
   test "a tax number has to fit the country, and no tax asks why", %{keeper: keeper, store: store} do
     mara = customer(store, "Mara Voss", %{city: "Bonn", country: "DE"})
     view = open(keeper, mara)

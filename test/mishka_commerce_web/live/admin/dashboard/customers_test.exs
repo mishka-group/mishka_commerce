@@ -245,6 +245,23 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomersTest do
     assert tags.() == %{"Mara Voss" => ["Press"], "Ada Whitfield" => []}
   end
 
+  test "an Undo that comes too late for somebody says so", %{site: site, store: store} do
+    mara = customer(store, "Mara Voss")
+    ada = customer(store, "Ada Whitfield")
+    view = list(admin_conn(site, @keeper))
+
+    view
+    |> pick([mara, ada])
+    |> element("[phx-click=bulk_action][phx-value-action=tag]")
+    |> render_click()
+
+    submit(view, "commerce-customers-tag", %{"tag" => "press"})
+    MishkaCommerce.merge_customer!(mara, ada.id, by(store))
+    view |> element("[phx-click=gervaz_toast_undo]") |> render_click()
+    assert settled(view) =~ "The tag could not be taken off everybody"
+    assert %{tags: []} = MishkaCommerce.get_customer!(mara.id, by(store))
+  end
+
   test "two picked customers are merged, and the window says what moves", %{
     site: site,
     store: store

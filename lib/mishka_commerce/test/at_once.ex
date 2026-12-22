@@ -48,7 +48,8 @@ defmodule MishkaCommerce.Test.AtOnce do
 
   @doc """
   `fun` for each number from 1 to `people`, all let go together, and what each answered. A person starts when
-  everybody has their connection.
+  everybody has their connection. One who fails fails the test after the others are done, so what was committed is
+  deleted all the same.
   """
   @spec run(pos_integer(), (pos_integer() -> result)) :: [result] when result: term()
   def run(people, fun) when is_integer(people) and is_function(fun, 1) do
@@ -65,7 +66,13 @@ defmodule MishkaCommerce.Test.AtOnce do
     end
 
     Enum.each(tasks, &send(&1.pid, :go))
-    Task.await_many(tasks, @patience)
+
+    tasks
+    |> Task.await_many(@patience)
+    |> Enum.map(fn
+      {:answered, result} -> result
+      {:failed, kind, reason, stacktrace} -> :erlang.raise(kind, reason, stacktrace)
+    end)
   end
 
   defp waits(test, number, fun) do
@@ -74,9 +81,15 @@ defmodule MishkaCommerce.Test.AtOnce do
       send(test, {:ready, self()})
 
       receive do
-        :go -> fun.(number)
+        :go -> answered(fun, number)
       end
     end)
+  end
+
+  defp answered(fun, number) do
+    {:answered, fun.(number)}
+  catch
+    kind, reason -> {:failed, kind, reason, __STACKTRACE__}
   end
 
   defp ids,

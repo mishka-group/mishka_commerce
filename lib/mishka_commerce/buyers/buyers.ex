@@ -206,19 +206,7 @@ defmodule MishkaCommerce.Buyers do
 
   @doc "The store credit a customer has now. Nothing is an amount of zero."
   @spec credit(struct()) :: Money.t()
-  def credit(%Customer{id: id, site_id: site_id}) do
-    opts = [tenant: site_id, authorize?: false]
-    lines = Ash.Query.filter(StoreCredit, customer_id == ^id)
-
-    {left, currency} =
-      case Ash.sum!(lines, :amount_minor, opts) || 0 do
-        0 -> {0, MishkaCommerce.public_store_profile!(opts).currency}
-        left -> {left, Ash.first!(lines, :currency, opts)}
-      end
-
-    {:ok, money} = Money.new(left, currency)
-    money
-  end
+  def credit(%Customer{id: id, site_id: site_id}), do: Helpers.balance(id, site_id)
 
   @doc """
   Pays `minor` of the order `order_id` with the customer's store credit, once for each order. Inside the

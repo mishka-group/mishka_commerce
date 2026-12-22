@@ -160,9 +160,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customers.Index do
     %{current_user: user} = socket.assigns
 
     failed =
-      Enum.reject(customers, fn customer ->
-        match?({:ok, _}, MishkaCommerce.untag_customer(customer, tag, as(customer, user)))
-      end)
+      for customer <- customers,
+          {:error, error} <- [MishkaCommerce.untag_customer(customer, tag, as(customer, user))],
+          do: error
 
     Live.touch(@list, Enum.map(customers, & &1.id))
     {:noreply, untagged(socket, failed)}
@@ -174,8 +174,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customers.Index do
 
   defp untagged(socket, []), do: Toast.push(socket, :info, gettext("The tag is off again."))
 
-  defp untagged(socket, failed) do
-    Failure.log("a tag was not taken off again", :error, :untag, count: length(failed))
+  defp untagged(socket, [error | _others]) do
+    Failure.log("a tag was not taken off again", :error, error, [])
     Toast.push(socket, :error, gettext("The tag could not be taken off everybody. Try again."))
   end
 

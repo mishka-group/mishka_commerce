@@ -4,14 +4,15 @@
 
 defmodule MishkaCommerce.Buyers.Helpers do
   @moduledoc """
-  What the buyers' resources share: the lock on a customer, the words of a tag, and what a broadcast of a
+  What the buyers' resources share: the lock on a customer, what is left of their credit, the words of a tag, and what a broadcast of a
   buyer's row may carry.
   """
 
   require Ash.Query
 
   alias Ash.Notifier.Notification
-  alias MishkaCommerce.Buyers.Customer
+  alias MishkaCommerce.Buyers.{Customer, StoreCredit}
+  alias MishkaCommerce.Money
 
   @events [:mishka_cms, :commerce_buyers]
   @separators [",", ";"]
@@ -74,4 +75,23 @@ defmodule MishkaCommerce.Buyers.Helpers do
   @spec count(atom(), String.t(), map()) :: :ok
   def count(what, site_id, about \\ %{}),
     do: :telemetry.execute(@events ++ [what], %{count: 1}, Map.put(about, :site_id, site_id))
+
+  @doc """
+  The store credit left to a customer: the sum of the lines, in the ledger's currency while something is left in
+  it, else in the store's (ADR 0023). Who is about to write a line locks the customer first.
+  """
+  @spec balance(String.t(), String.t()) :: Money.t()
+  def balance(customer_id, site_id) do
+    lines = Ash.Query.filter(StoreCredit, customer_id == ^customer_id)
+    opts = [tenant: site_id, authorize?: false]
+
+    {left, currency} =
+      case Ash.sum!(lines, :amount_minor, [default: 0] ++ opts) do
+        0 -> {0, MishkaCommerce.public_store_profile!(opts).currency}
+        left -> {left, Ash.first!(lines, :currency, opts)}
+      end
+
+    {:ok, money} = Money.new(left, currency)
+    money
+  end
 end

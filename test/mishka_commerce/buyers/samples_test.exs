@@ -43,7 +43,7 @@ defmodule MishkaCommerce.Buyers.SamplesTest do
         assert customer.takes_emails == "Newsletter" in row["tags"]
 
         assert customer.credit_minor ==
-                 row["credit"] |> Enum.map(& &1["amount_minor"]) |> Enum.sum()
+                 Enum.sum_by(row["credit"], & &1["amount_minor"])
 
         assert Date.diff(Date.utc_today(), DateTime.to_date(customer.inserted_at)) ==
                  row["since_days"]
