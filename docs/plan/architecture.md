@@ -193,10 +193,10 @@ needs them; add one only with that read.
 
 | Resource | Attributes | Relations | Identities and indexes | Notes |
 |---|---|---|---|---|
-| `Product` | `kind` (text, a product kind key: `physical` by default), `status` (`draft`, `live`, `hidden`, `archived`), `slug`, `tax_kind`, `sold_out_way` (`stop`, `pre_order`, `tell_me`), `pre_order_ship_by`, `pre_order_cap`, `tags`, `custom` (dynamic_field), `kind_data` (dynamic_field, owned by the kind's plugin), `published_at`, `draft_step` | has_many variants, texts, photos, option types; many_to_many collections through `CollectionItem` | unique `[:site_id, :slug]`; index `[:site_id, :status, :inserted_at]` | Log. `:publish` asks `commerce:product:before_publish`. A wizard draft is `status: :draft` with `draft_step` |
-| `ProductText` | `language`, `language_group_id`, `name`, `tagline`, `description`, `seo_title`, `seo_description`, `state` (`live`, `draft`, `not_translated`) | belongs_to product | unique `[:product_id, :language]` | the core's language editions (`MishkaCmsCore.LanguageEditions`) |
+| `Product` | `kind` (text, a product kind key: `physical` by default), `status` (`draft`, `live`, `hidden`, `archived`), `type`, `customs_code`, `tax_kind`, `count_stock`, `sold_out_way` (`stop`, `pre_order`, `tell_me`), `pre_order_ship_by`, `pre_order_cap`, `set_price_way`, `set_percent_off`, `related_way`, `tags`, `custom` (dynamic_field), `kind_data` (dynamic_field, owned by the kind's plugin), `published_at`, `draft_step`, `version` | has_many variants, texts, photos, option types, parts, related; many_to_many collections through `CollectionItem` | index `[:site_id, :status, :inserted_at]`, `[:site_id, :type]`, GIN on `tags` | Log. Its parts are written only by its own save (ADR 0019). `:publish` asks `commerce:product:before_publish`. A wizard draft is `status: :draft` with `draft_step` |
+| `ProductText` | `language`, `name`, `tagline`, `description`, `slug`, `former_slugs`, `seo_title`, `seo_description`, `state` (`live`, `draft`) | belongs_to product | unique `[:product_id, :language]`; unique `[:site_id, :language, :slug]` | one row a language; no row is "not translated". The address is one a language (ADR 0019) |
 | `OptionType` | `name`, `values` (list), `position` | belongs_to product | unique `[:product_id, :name]` | at most 3 a product |
-| `Variant` | `sku`, `option_values` (map), `price_minor`, `compare_at_minor`, `cost_minor`, `barcode`, `weight_grams`, `low_from`, `position`, `active`, `kind_data` | belongs_to product; has_many stock levels | unique `[:site_id, :sku]`; unique `[:product_id, :option_values]`; index `[:site_id, :barcode]` | Log. A product always has at least one |
+| `Variant` | `sku`, `option_values` (map), `price_minor`, `compare_at_minor`, `cost_minor`, `barcode`, `weight_grams`, `low_from`, `position`, `active`, `kind_data`, `version` | belongs_to product; has_many stock levels | unique `[:site_id, lower(sku)]`; unique `[:product_id, :option_values]`; index `[:site_id, :barcode]` | Log. A product always has at least one, and 24 at most |
 | `Photo` | `media_id` (the core's media row), `alt`, `position`, `variant_id` | belongs_to product | index `[:product_id, :position]` | no file of our own |
 | `Bundle` | `quantity` | belongs_to `product` (the set), belongs_to `part_variant` | unique `[:product_id, :part_variant_id]` | a set has no stock level; "to sell" is the smallest of `part to sell / quantity` |
 | `RelatedProduct` | `position`, `source` (`hand`, `bought_together`) | product, related product | unique pair | |
@@ -487,11 +487,11 @@ stock, weight and a parcel. Any other kind is a `ProductKind` plugin:
 
 | Callback | When | Must be |
 |---|---|---|
-| `editor_section/1` | the product editor draws the kind's fields; values go to `Product.kind_data` and `Variant.kind_data` | pure |
+| `editor_section/1` | names a guarded struct for `:product` and for `:variant`, or nil; the product editor draws its fields, the save checks them; values go to `Product.kind_data` and `Variant.kind_data` | pure |
 | `needs_delivery?/1`, `tracks_stock?/1` | pricing and checkout: a cart of only such lines asks no address and no rate | pure |
-| `can_sell?/2` | before a line is added (`commerce:cart:before_add` runs after it) | fast, no write |
+| `can_sell/2` | before a line is added (`commerce:cart:before_add` runs after it); `:ok`, or `{:refuse, sentence}` for the buyer | fast, no write |
 | `fulfil/2` | an order line is paid; gets the line, the order's buyer and the line id as the idempotency reference; answers `{:ok, ref}`, `{:hold, sentence}` or `{:error, sentence}` | idempotent on the line id; runs as an AshOban job, not in the place transaction |
-| `revoke/3` | a line is refunded in full, the order is cancelled or a dispute is lost; the reason is passed | idempotent |
+| `revoke/3` | a line is refunded in full, the order is cancelled or a dispute is lost; how many units and the reason are passed | idempotent |
 | `restore/2` | a dispute is won, or a refund is taken back by a new charge | idempotent |
 | `buyer_parts/2` | the buyer's order page and the order emails: what the buyer got (a link, a key), as data the kit block and the email draw | reads only as that buyer |
 | `line_state/1` | the admin's order page: the pill and one line of detail | pure read |

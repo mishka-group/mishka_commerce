@@ -42,3 +42,16 @@ grep -rn "# TODO" lib
 
 - The store's currency is shown and not changed: changing it with orders in the store needs the
   currency lane (2.4, #39).
+
+## Catalogue
+
+- The names and values of options, and what a photo shows, are in one language. The plan has texts a
+  language for the product alone.
+- Two variants that swap their SKU or their option values in one save are refused by the unique index:
+  it takes two saves.
+- The plan's cap on products is asked for and always answers yes, until the plans lane gives
+  `Limits` its numbers. It has no test until then.
+- "Low" and "Sold out", the list's stock filters, wait for the stock levels of lane 3.4. What they
+  compare with is here: `Variant.low_from`, `Product.count_stock` and `sold_out_way`.
+- `Catalogue.Holds` has no holder yet: lane 3.4 adds the units held, lane 5.2 the open orders. Until
+  then nothing but a set keeps a product from being deleted.

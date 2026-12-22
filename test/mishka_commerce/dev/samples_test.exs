@@ -88,8 +88,8 @@ defmodule MishkaCommerce.Dev.SamplesTest do
     {:ok, _kept} = MishkaCmsCore.Settings.put("site.languages", ["en"], site_id: id)
     people = people(id)
 
-    assert %{store: "dar"} = again = seed(id)
-    for {module, filled} <- again, module != :store, do: assert(%{made: 0} = filled)
+    again = seed(id)
+    assert for({_area, %{made: made}} <- again, made > 0, do: made) == []
     assert profile(id) == store
     assert Languages.site(id) == ["en"]
     assert Enum.sort(Enum.map(people(id), & &1.id)) == Enum.sort(Enum.map(people, & &1.id))

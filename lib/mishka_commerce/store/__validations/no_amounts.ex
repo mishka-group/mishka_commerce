@@ -15,8 +15,7 @@ defmodule MishkaCommerce.Store.Validations.NoAmounts do
   use Ash.Resource.Validation
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  require Ash.Query
-  import Ash.Expr
+  import Ecto.Query, only: [dynamic: 1, dynamic: 2, from: 2]
 
   alias Ash.Error.Changes.InvalidAttribute
   alias Ash.Resource.Info
@@ -58,11 +57,12 @@ defmodule MishkaCommerce.Store.Validations.NoAmounts do
 
   defp holds?(_resource, [], _site_id), do: false
 
+  # On the table itself: an amount a visitor must not see, such as a cost, is in no filter of Ash.
   defp holds?(resource, names, site_id) do
-    amount = names |> Enum.map(&expr(not is_nil(^ref(&1)))) |> Enum.reduce(&expr(^&1 or ^&2))
+    amount =
+      Enum.reduce(names, dynamic(false), &dynamic([row], ^&2 or not is_nil(field(row, ^&1))))
 
-    resource
-    |> Ash.Query.filter(^amount)
-    |> Ash.exists?(tenant: site_id, authorize?: false)
+    query = from(row in resource, where: row.site_id == ^site_id, where: ^amount)
+    AshPostgres.DataLayer.Info.repo(resource, :read).exists?(query)
   end
 end

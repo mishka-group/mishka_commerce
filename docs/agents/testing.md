@@ -87,6 +87,19 @@ end
 A lane that makes a plugin kind writes its case too: a list of checks, as the moduledoc of
 `MishkaCommerce.Test.PluginCase` shows (`MishkaCommerce.Test.PluginCaseTest.RateCase` is one).
 
+A product kind is proved with `use MishkaCommerce.Test.ProductKindCase, plugin: MyShop.Voucher`.
+
+## Products in a test
+
+`import MishkaCommerce.Test.Catalogue`: `draft/3` and `live/3` make a product through its real action,
+`variant/3` finds one of its variants, `save/3` saves it as the person who is there.
+
+## What a visitor may not learn
+
+A new resource with a `public_` or `my_` read is walked by `test/mishka_commerce/visitor_leaks_test.exs`
+at once (AGENTS.md, rule 25). When it names yours, close the field or the relationship; name an exception
+only where the visitor reads the same rows anyway.
+
 ## Fill the sample stores
 
 The three stores of the design open on the core's three development sites: Kiln and Co. on

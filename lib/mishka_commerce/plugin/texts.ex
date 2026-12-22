@@ -22,7 +22,7 @@ defmodule MishkaCommerce.Plugin.Texts do
         def missing(site_id, language, limit), do: ...
       end
 
-  `counts/2` is one query for all of `languages`, and answers `%{language => {written, all}}`. `missing/3`
+  `counts/2` makes a query or two for each of `languages` and never one for each row, and answers `%{language => {written, all}}`. `missing/3`
   answers at most `limit` maps, the ones to write first at the top:
 
       %{id: product.id, name: "Mug", what: "Name and description", state: :not_started,

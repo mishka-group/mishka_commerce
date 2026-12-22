@@ -4,9 +4,50 @@
 
 defmodule MishkaCommerce.Catalogue.Domain do
   @moduledoc """
-  The catalogue area's part of the domain (`MishkaCommerce`): its resources, their code interface and their
-  JSON:API routes. None yet.
+  The catalogue's part of the domain (`MishkaCommerce`): products and their parts.
+
+  What starts with `public_` is for anybody and gives live rows only. The rest needs
+  `admin:dashboard:commerce:catalogue`. What does many rows at once is in `MishkaCommerce.Catalogue`.
   """
 
   use Spark.Dsl.Fragment, of: Ash.Domain
+
+  resources do
+    resource MishkaCommerce.Catalogue.Product do
+      define :list_products, action: :read
+      define :get_product, action: :read, get_by: [:id]
+      define :list_product_types, action: :types
+      define :create_product, action: :create
+      define :update_product, action: :update
+      define :duplicate_product, action: :duplicate, args: [:product_id]
+      define :set_product_language, action: :set_language, args: [:language, :state]
+      define :publish_product, action: :publish
+      define :unpublish_product, action: :unpublish
+      define :hide_product, action: :hide
+      define :archive_product, action: :archive
+      define :restore_product, action: :restore
+      define :delete_product, action: :destroy
+      define :public_products, action: :public_read
+      define :public_product, action: :public_get, args: [:id]
+    end
+
+    resource MishkaCommerce.Catalogue.ProductText do
+      define :public_product_text, action: :public_by_slug, args: [:language, :slug]
+      define :former_product_text, action: :public_by_former_slug, args: [:language, :slug]
+    end
+
+    resource MishkaCommerce.Catalogue.OptionType
+
+    resource MishkaCommerce.Catalogue.Variant do
+      define :list_variants, action: :read
+      define :get_variant, action: :read, get_by: [:id]
+      define :reprice_variant, action: :reprice
+      define :set_low_mark, action: :set_low_mark, args: [:low_from]
+      define :public_variants, action: :public_by_ids, args: [:ids]
+    end
+
+    resource MishkaCommerce.Catalogue.Photo
+    resource MishkaCommerce.Catalogue.Bundle
+    resource MishkaCommerce.Catalogue.RelatedProduct
+  end
 end
