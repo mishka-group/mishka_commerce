@@ -1,0 +1,124 @@
+<%!--
+SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+
+SPDX-License-Identifier: Apache-2.0
+--%>
+
+<div class="mk-page flex flex-col gap-4" data-testid="commerce-products-page">
+  <Components.design_styles nonce={assigns[:csp_nonce]} user={@current_user} />
+  <Components.page_head
+    title={gettext("Products")}
+    live_held={@live_held}
+    crumbs={[
+      %{label: gettext("Commerce"), navigate: path(@socket, "/admin/dashboard/commerce")},
+      %{label: gettext("Products")}
+    ]}
+  >
+    <:sub>
+      {if @site_name,
+        do:
+          gettext(
+            "Everything {$store} sells, with its stock and price. Press a row to open a product, tick rows to change many at once.",
+            store: @site_name
+          ),
+        else:
+          gettext(
+            "Everything your stores sell, with its stock and price. Press a row to open a product, tick rows to change many at once."
+          )}
+    </:sub>
+    <:actions :if={new = Pages.path("/commerce/products/new")}>
+      <Components.action_button
+        variant={:primary}
+        icon="plus"
+        navigate={path(@socket, new)}
+        data-testid="commerce-products-new"
+      >
+        {gettext("New product")}
+      </Components.action_button>
+    </:actions>
+  </Components.page_head>
+
+  <Components.banner
+    :if={is_nil(@current_user.site_id)}
+    icon="store"
+    title={gettext("All stores")}
+    testid="commerce-products-all-stores"
+  >
+    {gettext(
+      "Each product belongs to one store and is priced in the money of that store. What you change is changed there."
+    )}
+  </Components.banner>
+
+  <.live_component
+    :if={!@grid?}
+    module={Table}
+    id={@ids.table}
+    resource={Product}
+    current_user={@current_user}
+    url_state={@url_state}
+  >
+    <:before_table :let={table}>
+      <SavedViews.row
+        views={views(@saved_views, table.state)}
+        state={table.state}
+        myself={table.myself}
+      />
+    </:before_table>
+    <:filter_actions :let={table}>
+      <Components.action_button
+        variant={:small}
+        icon="swap"
+        phx-click={
+          JS.push("products_export", value: exported(table.state))
+          |> JS.concat(IoForm.open("products"))
+        }
+        aria-haspopup="dialog"
+        data-testid="commerce-products-export"
+      >
+        {gettext("Export")}
+      </Components.action_button>
+      <Components.action_button
+        variant={:small}
+        icon="grid"
+        phx-click="products_grid"
+        data-testid="commerce-products-edit-grid"
+      >
+        {gettext("Edit in a grid")}
+      </Components.action_button>
+    </:filter_actions>
+  </.live_component>
+
+  <.live_component
+    :if={@grid?}
+    module={Table}
+    id={@ids.grid}
+    resource={Variant}
+    current_user={@current_user}
+    url_state={@url_state}
+    template={EditGrid}
+  />
+
+  <IoForm.window
+    what="products"
+    title={gettext("Export products")}
+    current_user={@current_user}
+    only={:export}
+    formats={[{"CSV", "csv"}]}
+    columns={ProductExport.columns()}
+    rows={(@ticked && :ticked) || :all}
+    counts={%{all: @export.all, shown: @export.shown || 0, ticked: length(@ticked || [])}}
+  />
+  <SavedViews.window views={@saved_views} user={@current_user} />
+
+  <iframe
+    :if={@download}
+    id={"commerce-products-download-#{:erlang.phash2(@download)}"}
+    src={@download}
+    class="hidden"
+    title={gettext("Download")}
+    data-testid="commerce-products-download"
+  ></iframe>
+
+  <Ask.window question={@question} />
+  <Toast.toasts toasts={@gervaz_toasts} ui={UIAdapter} />
+</div>

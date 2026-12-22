@@ -291,3 +291,90 @@ defmodule MishkaCommerce.Test.Hooks.Rules do
     {:reply, %{data | definitions: definitions ++ rules}}
   end
 end
+
+defmodule MishkaCommerce.Test.Hooks.ProductColumn do
+  @moduledoc "A column of the products list."
+
+  use MishkaCommerce.Slot,
+    place: "commerce:products:columns",
+    key: "test.product_column",
+    label: "Stars",
+    summary: "The stars of a product.",
+    render: {__MODULE__, :cell}
+
+  import Phoenix.Component, only: [sigil_H: 2]
+
+  @doc false
+  def cell(assigns), do: ~H|<span data-testid="test-stars">five of {@record.id}</span>|
+end
+
+defmodule MishkaCommerce.Test.Hooks.ProductFilter do
+  @moduledoc "A filter of the products list and of its price grid."
+
+  use MishkaCommerce.Slot,
+    place: "commerce:products:filters",
+    key: "test.product_filter",
+    label: "Rated",
+    summary: "Only the rated ones.",
+    render: {__MODULE__, :filter}
+
+  import Phoenix.Component, only: [sigil_H: 2]
+
+  @doc false
+  def filter(assigns), do: ~H|<span data-testid="test-rated">Rated only</span>|
+end
+
+defmodule MishkaCommerce.Test.Hooks.GridColumn do
+  @moduledoc "A column of the price grid."
+
+  use MishkaCommerce.Slot,
+    place: "commerce:products:grid_columns",
+    key: "test.grid_column",
+    label: "Shelf label",
+    summary: "The label of a variant.",
+    render: {__MODULE__, :cell}
+
+  import Phoenix.Component, only: [sigil_H: 2]
+
+  @doc false
+  def cell(assigns), do: ~H|<span data-testid="test-label">label {@record.sku}</span>|
+end
+
+defmodule MishkaCommerce.Test.Hooks.ProductAction do
+  @moduledoc "A button of the page One product, which says what it did in the page's title."
+
+  use MishkaCommerce.Slot,
+    place: "commerce:product:actions",
+    key: "test.product_action",
+    label: "Print a label",
+    summary: "Prints the label of a product.",
+    icon: "print",
+    handle: {__MODULE__, :print}
+
+  @doc false
+  def print(socket, _params),
+    do: MishkaGervaz.Toast.push(socket, :ok, "Printed #{socket.assigns.product.id}")
+end
+
+for {name, place} <- [
+      ProductMain: "commerce:product:main",
+      ProductSide: "commerce:product:side",
+      ProductTimeline: "commerce:product:timeline",
+      ProductPhone: "commerce:mobile:product"
+    ] do
+  defmodule Module.concat(MishkaCommerce.Test.Hooks, name) do
+    @moduledoc "A card of the page One product."
+
+    use MishkaCommerce.Slot,
+      place: place,
+      key: "test." <> (name |> Atom.to_string() |> Macro.underscore()),
+      label: "Reviews",
+      summary: "What buyers say of a product.",
+      render: {__MODULE__, :card}
+
+    import Phoenix.Component, only: [sigil_H: 2]
+
+    @doc false
+    def card(assigns), do: ~H|<div data-testid={@part.key}>said of {@record.id}</div>|
+  end
+end
