@@ -1,0 +1,233 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerceWeb.PiecesTest do
+  # Not async: `localhost` is served from the node's site cache (`MishkaCommerce.ConnCase`).
+  use MishkaCommerce.ConnCase, async: false
+
+  @path "/admin/dashboard/commerce-pieces/tables"
+
+  @lists [
+    {"pieces-products", "Drip cone"},
+    {"pieces-lanes", "#KC-1042"},
+    {"pieces-mini", "Ana Ribeiro"},
+    {"pieces-mails", "Thank you for your order"},
+    {"pieces-events", "Order #KC-1042 was placed by Ana Ribeiro"},
+    {"pieces-history", "A card was refused by the bank"},
+    {"pieces-cards", "Winter mugs"},
+    {"pieces-steps", "Packed"},
+    {"pieces-lines", "Packed"},
+    {"pieces-parcel", "Out for delivery"}
+  ]
+
+  defp open(conn, look \\ nil) do
+    {:ok, view, _html} = live(conn, @path <> ((look && "?look=" <> look) || ""))
+    render_async(view)
+    view
+  end
+
+  defp click(view, testid, text \\ nil),
+    do: view |> element("[data-testid=#{testid}]", text) |> render_click()
+
+  defp count(view, testid) do
+    view
+    |> render()
+    |> LazyHTML.from_document()
+    |> LazyHTML.query("[data-testid=#{testid}]")
+    |> Enum.count()
+  end
+
+  @tag :store
+  test "every template draws its rows", %{conn: conn} do
+    view = open(conn)
+
+    for {list, words} <- @lists,
+        do: assert(words(view, list) =~ words, "#{list}: #{words(view, list)}")
+  end
+
+  @tag :store
+  @tag :capture_log
+  test "every template says it is empty, and says a read failed with a way to try again", %{
+    conn: conn
+  } do
+    empty = open(conn, "empty")
+    failed = open(conn, "error")
+
+    for {list, _words} <- @lists do
+      assert has_element?(empty, "[data-testid=#{list}-empty]"), list
+      refute has_element?(empty, "[data-testid=#{list}-nothing-found]"), list
+      assert has_element?(failed, "[data-testid=#{list}-error]"), list
+      assert has_element?(failed, "[data-testid=#{list}-retry]"), list
+    end
+
+    assert words(empty, "pieces-products-empty") =~ "Add your first product"
+  end
+
+  @tag :store
+  test "the filters narrow, and nothing found clears them", %{conn: conn} do
+    view = open(conn)
+    form = element(view, "#pieces-products form[phx-change=filter]")
+    render_change(form, %{"state" => "draft"})
+    assert count(view, "pieces-products-row") == 2
+
+    render_change(form, %{"q" => "no such thing"})
+    assert words(view, "pieces-products-nothing-found") =~ "No product fits"
+    click(view, "pieces-products-clear")
+    assert count(view, "pieces-products-row") == 8
+
+    view |> element("#pieces-products button", "Show more products") |> render_click()
+    render_async(view)
+    assert count(view, "pieces-products-row") == 12
+  end
+
+  @tag :store
+  test "picked rows get a bar that counts them, and unpicks them", %{conn: conn} do
+    view = open(conn)
+    refute has_element?(view, "[data-testid=pieces-products-picked]")
+
+    for id <- ["product-0", "product-3"],
+        do: view |> element("#pieces-products-select_row-#{id}") |> render_click()
+
+    assert words(view, "pieces-products-picked") =~ "2 rows picked"
+    click(view, "pieces-products-clear-picked")
+    refute has_element?(view, "[data-testid=pieces-products-picked]")
+  end
+
+  @tag :store
+  test "a column sorts, and says which way", %{conn: conn} do
+    view = open(conn)
+    view |> element("[data-testid=pieces-products-sort]", "On the shelf") |> render_click()
+
+    assert has_element?(
+             view,
+             "#pieces-products [role=columnheader][aria-sort=ascending]",
+             "On the shelf"
+           )
+  end
+
+  @tag :store
+  test "the gallery and the grid are looks of the same list", %{conn: conn} do
+    view = open(conn)
+    view |> element("[data-testid=pieces-products-switch] button", "Grid") |> render_click()
+    assert count(view, "pieces-products-card") == 8
+    assert words(view, "pieces-products-card") =~ "on the shelf"
+
+    click(view, "pieces-products-edit-grid")
+    assert has_element?(view, "[data-testid=pieces-products-grid]")
+    click(view, "pieces-products-grid-cancel")
+    refute has_element?(view, "[data-testid=pieces-products-grid]")
+  end
+
+  @tag :store
+  test "the edit grid keeps what fits, and says what does not beside its cell", %{conn: conn} do
+    view = open(conn)
+    click(view, "pieces-products-edit-grid")
+    grid = element(view, "[data-testid=pieces-products-grid]")
+    assert words(view, "pieces-products-grid-bar") =~ "Nothing changed yet"
+
+    rows = %{"product-0" => %{"on_shelf" => "31", "price" => "none"}}
+    render_change(grid, %{"rows" => rows})
+    assert words(view, "pieces-products-grid-bar") =~ "2 cells changed"
+
+    render_submit(grid, %{"rows" => rows})
+    assert words(view, "pieces-products-cell-price-error") =~ "Write an amount"
+    assert words(view, "pieces-products-grid-bar") =~ "1 cell changed"
+    render_async(view)
+
+    assert has_element?(view, "[name='rows[product-0][on_shelf]'][value='31']")
+    refute has_element?(view, "[data-testid=pieces-products-cell-on_shelf][data-changed]")
+  end
+
+  @tag :store
+  test "a lane shows its own rows, each with its next step", %{conn: conn} do
+    view = open(conn)
+    lane = element(view, "[data-testid=pieces-lanes-lane]", "To send")
+    render_click(lane)
+    assert render(lane) =~ ~s(aria-pressed="true")
+    refute words(view, "pieces-lanes") =~ "Pack it"
+
+    assert words(view, "pieces-lanes-row") =~ "Mark as sent"
+
+    view
+    |> element("#pieces-lanes-rows > :first-child button[phx-value-event=next_step]")
+    |> render_click()
+
+    assert words(view, "pieces-heard") =~ ~s("step" => "send")
+  end
+
+  @tag :store
+  test "a step moves with its arrow, and the first cannot go up", %{conn: conn} do
+    view = open(conn)
+    assert has_element?(view, "#pieces-lines-step-step-0 [data-testid=pieces-lines-up][disabled]")
+
+    assert has_element?(
+             view,
+             "#pieces-lines-step-step-4 [data-testid=pieces-lines-down][disabled]"
+           )
+
+    view |> element("#pieces-lines-step-step-0 [data-testid=pieces-lines-down]") |> render_click()
+    render_async(view)
+    assert has_element?(view, "#pieces-lines-step-step-1 [data-testid=pieces-lines-up][disabled]")
+  end
+
+  @tag :store
+  test "a row's switch turns", %{conn: conn} do
+    view = open(conn)
+    switch = "#pieces-mails-row-mail-0 [role=switch]"
+    assert has_element?(view, switch <> "[aria-checked=true]")
+    view |> element(switch) |> render_click()
+    render_async(view)
+    assert has_element?(view, switch <> "[aria-checked=false]")
+  end
+
+  describe "a saved view" do
+    defp save(view, attrs, typed \\ "a") do
+      view
+      |> element("#pieces-products form[phx-change=filter]")
+      |> render_change(%{"state" => "draft", "q" => typed})
+
+      click(view, "commerce-pieces-view-save")
+      view |> element("#commerce-saved-view form") |> render_submit(%{"form" => attrs})
+      render_async(view)
+      view
+    end
+
+    @tag :store
+    test "keeps the filters set now, and one press sets them again", %{conn: conn} do
+      view = conn |> open() |> save(%{"name" => "Drafts with an a"})
+      assert words(view, "commerce-pieces-views") =~ "Drafts with an a"
+      rows = count(view, "pieces-products-row")
+
+      again = open(conn)
+      assert count(again, "pieces-products-row") == 8
+      click(again, "commerce-pieces-view", "Drafts with an a")
+      render_async(again)
+      assert count(again, "pieces-products-row") == rows
+
+      assert has_element?(
+               again,
+               "[data-testid=commerce-pieces-view][aria-pressed=true]",
+               "Drafts with an a"
+             )
+
+      click(again, "commerce-pieces-view-remove")
+      refute words(again, "commerce-pieces-views") =~ "Drafts with an a"
+    end
+
+    @tag :store
+    test "is seen by nobody else until it is shared", %{conn: conn, store: %{site: site}} do
+      keeper = admin_conn(site, MishkaCommerce.Permissions.roles()[:shop_manager])
+      packer = admin_conn(site, MishkaCommerce.Permissions.roles()[:packer])
+
+      keeper |> open() |> save(%{"name" => "Mine", "scope" => "mine"})
+      keeper |> open() |> save(%{"name" => "For all", "scope" => "store"}, "e")
+
+      seen = packer |> open() |> words("commerce-pieces-views")
+      assert seen =~ "For all"
+      refute seen =~ "Mine"
+      refute packer |> open() |> has_element?("[data-testid=commerce-pieces-view-remove]")
+      refute conn |> open() |> words("commerce-pieces-views") =~ "Mine"
+    end
+  end
+end

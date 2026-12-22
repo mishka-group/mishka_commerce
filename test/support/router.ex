@@ -39,6 +39,7 @@ defmodule MishkaCommerce.TestRouter do
         {MishkaCmsCore.LiveUserAuth, {:require_permission, [{:under, "admin:dashboard"}]}}
       ] do
       extension_routes(:admin)
+      live("/commerce-pieces/tables", MishkaCommerceWeb.Pieces.Tables)
     end
   end
 end
