@@ -13,10 +13,9 @@ defmodule MishkaCommerce.Catalogue.Helpers.History do
 
   require Ash.Query
 
-  alias MishkaCmsCore.Accounts.User
   alias MishkaCommerce.Catalogue.Product
   alias MishkaCommerce.EventLog
-  alias MishkaCommerce.Store.Helpers.Changes
+  alias MishkaCommerce.Helpers.Person
 
   @told [
     :create,
@@ -59,7 +58,7 @@ defmodule MishkaCommerce.Catalogue.Helpers.History do
     |> Ash.Query.filter(action in ^@told)
     |> Ash.Query.sort(occurred_at: :desc, id: :desc)
     |> Ash.Query.limit(count)
-    |> Ash.Query.load(actor: Ash.Query.select(User, [:id, :name, :email]))
+    |> Ash.Query.load(actor: Person.asked())
     |> Ash.read!(authorize?: false)
     |> Enum.map(
       &%{
@@ -67,7 +66,7 @@ defmodule MishkaCommerce.Catalogue.Helpers.History do
         id: &1.id,
         what: &1.action,
         data: &1.data,
-        by: Changes.by(&1.actor),
+        by: Person.called(&1.actor),
         at: &1.occurred_at
       }
     )

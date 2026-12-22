@@ -12,6 +12,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.StockChanges do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Localized
+  alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerceWeb.Components
 
   @most 5
@@ -57,7 +58,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.StockChanges do
       title: "#{signed(move.quantity)} · #{kind(move.kind)}",
       icon: if(move.quantity < 0, do: "upload", else: "download"),
       tone: if(move.quantity < 0, do: :warn, else: :ok),
-      note: [move.location.name, move.note] |> Enum.reject(&is_nil/1) |> Enum.join(" · "),
+      note: Bidi.dotted([move.location.name, move.note]),
       at: Localized.ago(move.inserted_at)
     }
   end

@@ -12,6 +12,7 @@ defmodule MishkaCommerce.Buyers.Fragments.AddressBook do
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerce.Buyers.FormCustomer
+  alias MishkaCommerceWeb.FormTemplates.TypedPick
   alias MishkaCommerceWeb.Parts.Buyers.{Lines, List}
   alias MishkaCommerceWeb.Templates.Actions.Opens
   alias MishkaCommerceWeb.Templates.Columns
@@ -66,6 +67,17 @@ defmodule MishkaCommerce.Buyers.Fragments.AddressBook do
       row_actions do
         actions_layout do
           width "206px"
+        end
+
+        action :main do
+          type :event
+          event "address_main"
+          visible fn address, _state -> not address.default_ship end
+
+          ui do
+            label fn -> dgettext("mishka_gervaz", "Send parcels here") end
+            icon "home"
+          end
         end
 
         action :change do
@@ -248,6 +260,12 @@ defmodule MishkaCommerce.Buyers.Fragments.AddressBook do
             label fn -> dgettext("mishka_gervaz", "Put it on invoices") end
           end
         end
+      end
+
+      events do
+        relation TypedPick.Relation
+        validation TypedPick.Validation
+        submit TypedPick.Submit
       end
 
       hooks do

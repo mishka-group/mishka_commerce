@@ -76,7 +76,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomerTest do
     assert words(view, "commerce-customer-tags") =~ "Cafe"
     assert words(view, "commerce-customer-data-facts") =~ "Told to your team"
     assert words(view, "commerce-customer-balance") == "$0.00"
-    assert words(view, "commerce-customer-history-card") =~ "Added by your team"
+    assert words(view, "commerce-customer-history-card") =~ "Added by hand"
     assert words(view, "commerce-customer-site-facts") =~ "None yet"
   end
 
@@ -374,5 +374,92 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomerTest do
     {:ok, view, _html} = live(keeper, "/admin/dashboard/commerce/customers")
     assert render(view) =~ "Part of #{part(Events.customers_tiles())}"
     assert render(view) =~ "Part of #{part(Events.customers_groups())}"
+  end
+
+  test "an address is kept as it was, and says so, when the country typed is none", %{
+    keeper: keeper,
+    store: store
+  } do
+    mara = customer(store, "Mara Voss", %{city: "Bonn", country: "DE"})
+    view = open(keeper, mara)
+    view |> element("[data-opens=commerce-customer-address-form]") |> render_click()
+    settled(view)
+    render_async(view, 2_000)
+
+    form = "#commerce-customer-address-form form"
+    tell(view, form, "relation_focus", %{"filter" => "country"})
+    tell(view, form, "relation_search", %{"filter" => "country", "value" => "Germ"})
+    html = fill(view, "address-form", %{"city" => "Berlin"})
+
+    assert html =~ "is not in the list"
+    refute html =~ "The address is saved."
+    assert %{city: "Bonn"} = MishkaCommerce.get_customer!(mara.id, [load: [:city]] ++ by(store))
+  end
+
+  test "who did it is their name, else their email, for staff who may not see the users", %{
+    site: site,
+    store: store
+  } do
+    colleague = Test.actor(store, @keeper)
+    as = [tenant: site.id, actor: colleague]
+    facts = %{name: "Mara Voss", email: "mara@example.com", agreed: true, tag: "Cafe"}
+    mara = MishkaCommerce.create_customer!(facts, as)
+    MishkaCommerce.note_customer!(mara.id, "Rings twice", as)
+
+    MishkaCommerce.change_credit_by_hand!(
+      mara.id,
+      %{amount: 500, source: :gift, reason: "Thanks"},
+      as
+    )
+
+    view = open(admin_conn(site, @keeper), mara)
+    by = "By #{colleague.email}"
+
+    for card <- ["history-card", "credit-card", "tags-card"],
+        do: assert(words(view, "commerce-customer-#{card}") =~ by, card)
+
+    assert words(view, "commerce-customer-data-facts") =~ to_string(colleague.email)
+    refute words(view, "commerce-customer-history-card") =~ "Added by your team"
+  end
+
+  test "the history says which details changed and which tag, and never what was typed", %{
+    keeper: keeper,
+    store: store
+  } do
+    mara = customer(store, "Mara Voss")
+    mara = MishkaCommerce.update_customer!(mara, %{phone: "+44 7000 123"}, by(store))
+    mara = MishkaCommerce.tag_customer!(mara, "Studio", by(store))
+    MishkaCommerce.untag_customer!(mara, "studio", by(store))
+
+    history = keeper |> open(mara) |> words("commerce-customer-history-card")
+    assert history =~ "Phone"
+    assert history =~ ~s(Got the tag "Studio")
+    assert history =~ ~s(The tag "Studio" was removed)
+    refute history =~ "7000"
+  end
+
+  test "another address is made the one parcels go to from its row", %{
+    keeper: keeper,
+    store: store
+  } do
+    mara = customer(store, "Mara Voss", %{city: "Bonn", country: "DE"})
+    MishkaCommerce.add_address!(mara.id, %{city: "Leeds", country: "GB"}, by(store))
+    view = open(keeper, mara)
+    assert words(view, "commerce-customer-facts") =~ "Bonn, Germany"
+
+    view |> element("button", "Send parcels here") |> render_click()
+    settled(view)
+
+    assert words(view, "commerce-customer-facts") =~ "Leeds, United Kingdom"
+  end
+
+  test "each part of an address keeps its own direction", %{keeper: keeper, store: store} do
+    mara = customer(store, "Mara Voss")
+    street = "شارع الملك"
+    values = %{line1: street, city: "دبي", postcode: "12345", country: "AE"}
+    MishkaCommerce.add_address!(mara.id, values, by(store))
+
+    html = keeper |> open(mara) |> render()
+    for part <- [street, "دبي", "12345"], do: assert(html =~ "\u2068#{part}\u2069")
   end
 end

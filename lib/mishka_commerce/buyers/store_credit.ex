@@ -45,12 +45,13 @@ defmodule MishkaCommerce.Buyers.StoreCredit do
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Accounts.User
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
+  alias MishkaCommerce.Buyers.Calculations.DoneBy
   alias MishkaCommerce.Buyers.Changes.Posted
   alias MishkaCommerce.Buyers.{Helpers, MoveCredit}
   alias MishkaCommerce.Buyers.Signals.CustomerMerged
 
   @needed dgettext_noop("errors", "is required")
-  @staff_only [:reason, :source, :actor_id, :refund_id]
+  @staff_only [:reason, :source, :actor_id, :done_by, :refund_id]
   @most 100_000_000_000
 
   postgres do
@@ -77,7 +78,7 @@ defmodule MishkaCommerce.Buyers.StoreCredit do
       description "The lines of one customer, the newest first."
       argument :customer_id, :uuid, allow_nil?: false
       filter expr(customer_id == ^arg(:customer_id))
-      prepare build(sort: [inserted_at: :desc, id: :desc], load: [actor: [:name]])
+      prepare build(sort: [inserted_at: :desc, id: :desc], load: [:done_by])
       pagination offset?: true, keyset?: true, required?: false, countable: true
     end
 
@@ -257,6 +258,12 @@ defmodule MishkaCommerce.Buyers.StoreCredit do
   signals_in do
     from MishkaCommerce.Buyers.Signals do
       on :customer_merged, :system_follow_merge
+    end
+  end
+
+  calculations do
+    calculate :done_by, :string, {DoneBy, of: :actor_id} do
+      description "What the person of the staff who did it is called. Nobody for a buyer's own act and the system's."
     end
   end
 

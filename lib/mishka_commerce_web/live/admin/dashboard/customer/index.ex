@@ -52,7 +52,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
 
   alias MishkaCommerceWeb.{Components, Design, Slots, UIAdapter}
   alias MishkaCommerceWeb.FieldTypes.Countries
-  alias MishkaCommerceWeb.Parts.Buyers.{List, MergeWindow}
+  alias MishkaCommerceWeb.Parts.Buyers.{Lines, List, MergeWindow}
   alias MishkaCommerceWeb.Shared.{FormWindow, LiveSwitch, StoreName}
   alias MishkaGervaz.Table.Web.Live
   alias MishkaGervaz.Toast
@@ -65,7 +65,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
     :takes_emails,
     :credit_minor,
     :credit_currency,
-    :notes_count
+    :notes_count,
+    :main_address
   ]
   @tables %{
     StoreCredit => "commerce-customer-credit",
@@ -145,6 +146,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
       user: user,
       store: socket.assigns.all_sites && StoreName.of(site_id),
       balance: Buyers.credit(customer),
+      currency: MishkaCommerce.public_store_profile!(opts).currency,
       consent: consent(customer, opts),
       merged: MishkaCommerce.customers_merged_with!(customer.id, opts)
     )
@@ -267,6 +269,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
   def handle_info({:form_saved, _mode, record}, socket),
     do: {:noreply, saved(record, again(socket))}
 
+  def handle_info({:row_action, "address_main", %{"id" => id}}, socket) do
+    done = MishkaCommerce.send_parcels_here(id, as(socket))
+    {:noreply, said(socket, done, gettext("Their parcels go there from now on."))}
+  end
+
   def handle_info({:toast_undo, undo}, socket) do
     {:noreply, said(socket, undone(undo, socket), gettext("It is as it was before."))}
   end
@@ -365,8 +372,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
   defp under(%{is_erased: true}), do: gettext("Erased. What is left is what the books need.")
   defp under(_customer), do: gettext("Who they are, what they have and what you know of them.")
 
-  defp lives(%{city: nil}), do: nil
-  defp lives(%{city: city, country: country}), do: "#{city}, #{Countries.name(country)}"
+  # The address their parcels go to, or the first one there is.
+  defp home(%{main_address: %{} = address}), do: Lines.one_line(address)
+  defp home(_none), do: nil
 
   defp language(%{language: nil}), do: gettext("The store's own")
   defp language(%{language: language}), do: Localized.language(language)
@@ -381,14 +389,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
   defp said_on(%{agreed: true, at: at}), do: Localized.date(at)
   defp said_on(%{withdrawn_at: at}), do: Localized.date(at)
 
-  defp proof(%{agreed: true, source: source}), do: source(source)
+  defp proof(%{agreed: true, source: source}), do: Lines.source(source)
   defp proof(_none), do: nil
-
-  defp source(:checkout), do: gettext("At the checkout")
-  defp source(:account), do: gettext("On their account page")
-  defp source(:staff), do: gettext("Told to your team")
-  defp source(:import), do: gettext("From a file")
-  defp source(:link), do: gettext("By a link in an email")
 
   defp fit(%{tax_number: nil}), do: nil
   defp fit(%{country: nil}), do: nil

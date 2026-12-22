@@ -12,6 +12,7 @@ defmodule MishkaCommerceWeb.Parts.Buyers.MergeWords do
   require Ash.Query
 
   alias MishkaCmsCore.Localized
+  alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerce.Money
 
   @doc "The form's `on_validate`: tells the page who was picked. What was sent stays as it is."
@@ -48,7 +49,7 @@ defmodule MishkaCommerceWeb.Parts.Buyers.MergeWords do
   @doc "How a customer reads in the picker."
   @spec other_label(map()) :: String.t()
   def other_label(%{name: name, email: email}),
-    do: [name, email] |> Enum.filter(&is_binary/1) |> Enum.join(" · ")
+    do: Bidi.dotted([name, email]) || ""
 
   @doc "The label of the picker."
   @spec other_field() :: String.t()
@@ -77,7 +78,11 @@ defmodule MishkaCommerceWeb.Parts.Buyers.MergeWords do
   def keep_options(_state), do: []
 
   defp card(person, value),
-    do: %{label: person.name, value: value, description: "#{person.email} · #{account(person)}"}
+    do: %{
+      label: person.name,
+      value: value,
+      description: Bidi.dotted([person.email, account(person)])
+    }
 
   defp account(%{account?: true}), do: gettext("has an account")
   defp account(_guest), do: gettext("no account")

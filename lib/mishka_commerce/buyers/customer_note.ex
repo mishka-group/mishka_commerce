@@ -22,6 +22,7 @@ defmodule MishkaCommerce.Buyers.CustomerNote do
 
   alias MishkaCmsCore.Accounts.User
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
+  alias MishkaCommerce.Buyers.Calculations.DoneBy
   alias MishkaCommerce.Buyers.Changes.{Happened, StillHere}
   alias MishkaCommerce.Buyers.Helpers
 
@@ -47,7 +48,7 @@ defmodule MishkaCommerce.Buyers.CustomerNote do
       description "The notes on one customer, the newest first."
       argument :customer_id, :uuid, allow_nil?: false
       filter expr(customer_id == ^arg(:customer_id))
-      prepare build(sort: [inserted_at: :desc, id: :desc], load: [author: [:name]])
+      prepare build(sort: [inserted_at: :desc, id: :desc], load: [:done_by])
     end
 
     create :create do
@@ -113,6 +114,12 @@ defmodule MishkaCommerce.Buyers.CustomerNote do
         read_action: :system_of_customer,
         args: [customer_id: :from_id],
         inputs: [customer_id: :to_id]
+    end
+  end
+
+  calculations do
+    calculate :done_by, :string, {DoneBy, of: :author_id} do
+      description "What the person of the staff who did it is called. Nobody for a buyer's own act and the system's."
     end
   end
 end

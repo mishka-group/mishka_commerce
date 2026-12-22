@@ -28,6 +28,7 @@ defmodule MishkaCommerce.Buyers.Consent do
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Accounts.User
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
+  alias MishkaCommerce.Buyers.Calculations.DoneBy
   alias MishkaCommerce.Buyers.Changes.{Answered, OwnCustomer, StillHere}
   alias MishkaCommerce.Buyers.{Helpers, MoveConsents}
   alias MishkaCommerce.Buyers.Signals.CustomerMerged
@@ -50,7 +51,7 @@ defmodule MishkaCommerce.Buyers.Consent do
       argument :customer_id, :uuid, allow_nil?: false
       argument :kind, :atom, allow_nil?: false, constraints: [one_of: [:email, :sms]]
       filter expr(customer_id == ^arg(:customer_id) and kind == ^arg(:kind))
-      prepare build(load: [actor: [:name]])
+      prepare build(load: [:done_by])
     end
 
     read :my_consents do
@@ -166,7 +167,7 @@ defmodule MishkaCommerce.Buyers.Consent do
   field_policies do
     private_fields :include
 
-    field_policy :actor_id do
+    field_policy [:actor_id, :done_by] do
       authorize_if {AccessPermissions,
                     permissions: [
                       "admin:dashboard:commerce:customer",
@@ -228,6 +229,12 @@ defmodule MishkaCommerce.Buyers.Consent do
   signals_in do
     from MishkaCommerce.Buyers.Signals do
       on :customer_merged, :system_follow_merge
+    end
+  end
+
+  calculations do
+    calculate :done_by, :string, {DoneBy, of: :actor_id} do
+      description "What the person of the staff who did it is called. Nobody for a buyer's own act and the system's."
     end
   end
 

@@ -13,6 +13,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductWords do
   alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCommerce.Catalogue.Helpers.Stores
+  alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerceWeb.Parts.Catalogue.{Margin, ProductRow, VariantRow}
   alias MishkaCommerceWeb.Shared.Money
   alias MishkaCommerceWeb.Templates.Gate
@@ -119,7 +120,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductWords do
   def options(%{options: []}), do: gettext("One variant, no options.")
 
   def options(%{options: options}),
-    do: Enum.map_join(options, " · ", &"#{&1.name}: #{Enum.join(&1.values, ", ")}")
+    do: options |> Enum.map(&"#{&1.name}: #{Enum.join(&1.values, ", ")}") |> Bidi.dotted()
 
   @doc "The sums under the variants."
   @spec sums(map()) :: String.t()
@@ -327,7 +328,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductWords do
   end
 
   def happened(%{of: :stock, what: kind, data: data, at: at}) do
-    note = [data.variant, data.place, data.note] |> Enum.reject(&is_nil/1) |> Enum.join(" · ")
+    note = Bidi.dotted([data.variant, data.place, data.note])
 
     %{
       title: moved(kind, Localized.number(abs(data.units))),
