@@ -18,8 +18,10 @@ defmodule MishkaCommerce.Delivery.Validations.Fits do
 
   @impl true
   def validate(changeset, _opts, _context) do
-    with :ok <- takes(Changeset.get_attribute(changeset, :takes) || ""), do: zone(changeset)
+    with :ok <- takes(Changeset.get_attribute(changeset, :takes)), do: zone(changeset)
   end
+
+  defp takes(empty) when empty in [nil, ""], do: :ok
 
   defp takes(text) do
     cond do
@@ -38,8 +40,14 @@ defmodule MishkaCommerce.Delivery.Validations.Fits do
   end
 
   defp zone(%{action_type: :create, tenant: site_id} = changeset) when is_binary(site_id) do
-    zone_id = Changeset.get_attribute(changeset, :zone_id)
+    changeset |> Changeset.get_attribute(:zone_id) |> of_the_store(site_id)
+  end
 
+  defp zone(_as_it_was), do: :ok
+
+  defp of_the_store(nil, _site_id), do: :ok
+
+  defp of_the_store(zone_id, site_id) do
     ShippingZone
     |> Ash.Query.filter(id == ^zone_id and is_nil(removed_at))
     |> Ash.exists?(tenant: site_id, authorize?: false)
@@ -51,6 +59,4 @@ defmodule MishkaCommerce.Delivery.Validations.Fits do
         {:error, field: :zone_id, message: dgettext_noop("errors", "Pick a zone of this store.")}
     end
   end
-
-  defp zone(_as_it_was), do: :ok
 end

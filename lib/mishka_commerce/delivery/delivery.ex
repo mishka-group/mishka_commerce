@@ -140,13 +140,17 @@ defmodule MishkaCommerce.Delivery do
 
   @doc "The zone a buyer at home is in, with its rates on offer."
   @spec home_zone(String.t()) :: ShippingZone.t() | nil
-  def home_zone(site_id) do
+  def home_zone(site_id), do: site_id |> home() |> Facts.zone(site_id)
+
+  @doc "The country the store is in, nil while nobody said it. Pickup and the store's own delivery are for buyers there."
+  @spec home(String.t()) :: String.t() | nil
+  def home(site_id) do
     case MishkaCommerce.store_profile(
            tenant: site_id,
            authorize?: false,
            not_found_error?: false
          ) do
-      {:ok, %{home_country: home}} -> Facts.zone(home, site_id)
+      {:ok, %{home_country: home}} -> home
       _no_store -> nil
     end
   end

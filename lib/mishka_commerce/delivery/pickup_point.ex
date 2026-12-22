@@ -18,7 +18,8 @@ defmodule MishkaCommerce.Delivery.PickupPoint do
       MishkaCommerce.Resources.Fragments.DeliveryPolicies,
       MishkaCommerce.Resources.Fragments.EditedByPeople,
       MishkaCommerce.Delivery.Fragments.Kept,
-      MishkaCommerce.Delivery.Fragments.TakenAway
+      MishkaCommerce.Delivery.Fragments.TakenAway,
+      MishkaCommerce.Delivery.Fragments.PickupList
     ]
 
   use Gettext, backend: MishkaCmsCore.Gettext

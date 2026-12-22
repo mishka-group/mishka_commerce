@@ -23,16 +23,20 @@ defmodule MishkaCommerce.Delivery.ShippingRate do
       MishkaCommerce.Resources.Fragments.DeliveryPolicies,
       MishkaCommerce.Resources.Fragments.EditedByPeople,
       MishkaCommerce.Delivery.Fragments.Kept,
-      MishkaCommerce.Delivery.Fragments.TakenAway
+      MishkaCommerce.Delivery.Fragments.Offered,
+      MishkaCommerce.Delivery.Fragments.TakenAway,
+      MishkaCommerce.Delivery.Fragments.RateList
     ]
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Runtime.Resources.Changes.TenantFromSite
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
+  alias MishkaCommerce.Delivery.Calculations.WeightUnit
   alias MishkaCommerce.Delivery.Changes.{InCurrency, OfItsKind, Placed}
-  alias MishkaCommerce.Delivery.ShippingZone
+  alias MishkaCommerce.Delivery.{Kinds, ShippingZone}
   alias MishkaCommerce.Delivery.Validations.{Fits, Priced}
+  alias MishkaCommerce.Resources.Changes.SealSecrets
 
   @needed dgettext_noop("errors", "is required")
   @fields [
@@ -106,6 +110,7 @@ defmodule MishkaCommerce.Delivery.ShippingRate do
         change InCurrency
         validate Fits
         change OfItsKind
+        change {SealSecrets, attribute: :data, struct: &__MODULE__.data_struct/1}
         validate Priced
         change {Placed, at: :last}
       end
@@ -121,17 +126,8 @@ defmodule MishkaCommerce.Delivery.ShippingRate do
       validate present(:takes), message: @needed
       validate Fits
       change OfItsKind
+      change {SealSecrets, attribute: :data, struct: &__MODULE__.data_struct/1}
       validate Priced
-    end
-
-    for {name, offered?} <- [offer: true, withhold: false] do
-      update name do
-        description "Offers it at the checkout, or not."
-        require_atomic? false
-        accept []
-        validate {TenantContext, require_master: false}
-        change set_attribute(:offered, offered?)
-      end
     end
 
     update :put_first do
@@ -208,6 +204,7 @@ defmodule MishkaCommerce.Delivery.ShippingRate do
       allow_nil? false
       default %{}
       public? true
+      sensitive? true
       description "What a plugin's kind keeps, checked by its own struct (`OfItsKind`)."
     end
 
@@ -226,7 +223,23 @@ defmodule MishkaCommerce.Delivery.ShippingRate do
     belongs_to :zone, ShippingZone, allow_nil?: false, attribute_public?: true
   end
 
+  calculations do
+    calculate :weight_unit, :atom, WeightUnit,
+      description: "In which unit the store writes a weight."
+
+    calculate :picked,
+              :boolean,
+              expr(offered and not exists(zone.rates, offered and position < parent(position))) do
+      description "Whether it is the first of its zone on offer, which is picked for the buyer."
+    end
+  end
+
   identities do
     identity :one_per_store, [:id]
   end
+
+  @doc "The struct a plugin's kind keeps its fields in, for `SealSecrets`; nil for a built-in kind."
+  @spec data_struct(Ash.Changeset.t()) :: module() | nil
+  def data_struct(changeset),
+    do: changeset |> Ash.Changeset.get_attribute(:kind) |> Kinds.fields(changeset.tenant)
 end

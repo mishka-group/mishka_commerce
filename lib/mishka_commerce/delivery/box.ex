@@ -16,13 +16,15 @@ defmodule MishkaCommerce.Delivery.Box do
       MishkaCommerce.Resources.Fragments.DeliveryPolicies,
       MishkaCommerce.Resources.Fragments.EditedByPeople,
       MishkaCommerce.Delivery.Fragments.Kept,
-      MishkaCommerce.Delivery.Fragments.TakenAway
+      MishkaCommerce.Delivery.Fragments.TakenAway,
+      MishkaCommerce.Delivery.Fragments.BoxList
     ]
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Runtime.Resources.Changes.TenantFromSite
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
+  alias MishkaCommerce.Delivery.Calculations.WeightUnit
   alias MishkaCommerce.Delivery.Changes.TheUsual
 
   @needed dgettext_noop("errors", "is required")
@@ -112,6 +114,11 @@ defmodule MishkaCommerce.Delivery.Box do
     end
 
     attribute :usual, :boolean, allow_nil?: false, default: false, public?: true, writable?: false
+  end
+
+  calculations do
+    calculate :weight_unit, :atom, WeightUnit,
+      description: "In which unit the store writes a weight."
   end
 
   identities do

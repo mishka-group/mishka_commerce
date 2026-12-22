@@ -13,11 +13,50 @@ defmodule MishkaCommerce.Delivery.Area do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerce.{Delivery, Settings}
+  alias MishkaCommerceWeb.Live.Admin.Dashboard.{Shipping, ShippingZone}
 
   @names ["admin:dashboard:commerce:delivery"]
 
   @impl true
   def topics, do: ["shipping"]
+
+  @impl true
+  def plugins, do: [Delivery.Hooks.ShippingTile]
+
+  @impl true
+  def routes(:admin) do
+    [
+      {:live, "/commerce/shipping", Shipping.Index, :index},
+      {:live, "/commerce/shipping/zones/:id", ShippingZone.Index, :index}
+    ]
+  end
+
+  def routes(_type), do: []
+
+  @impl true
+  def menu do
+    [
+      %{
+        key: "commerce.shipping",
+        label: gettext_noop("Shipping"),
+        path: "/admin/dashboard/commerce/shipping",
+        module: Shipping.Index,
+        parent: "commerce",
+        order: 111,
+        permissions: @names
+      },
+      %{
+        key: "commerce.zone",
+        label: gettext_noop("One shipping zone"),
+        path: "/admin/dashboard/commerce/shipping/zones/:id",
+        module: ShippingZone.Index,
+        parent: "commerce",
+        nav: false,
+        mark: "commerce.shipping",
+        permissions: @names
+      }
+    ]
+  end
 
   @impl true
   def samples, do: [Delivery.Samples]

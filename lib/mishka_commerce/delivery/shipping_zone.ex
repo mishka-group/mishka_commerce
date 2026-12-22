@@ -25,13 +25,15 @@ defmodule MishkaCommerce.Delivery.ShippingZone do
       MishkaCommerce.Resources.Fragments.DeliveryPolicies,
       MishkaCommerce.Resources.Fragments.EditedByPeople,
       MishkaCommerce.Delivery.Fragments.Kept,
-      MishkaCommerce.Delivery.Fragments.TakenAway
+      MishkaCommerce.Delivery.Fragments.TakenAway,
+      MishkaCommerce.Delivery.Fragments.ZoneList
     ]
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Runtime.Resources.Changes.TenantFromSite
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
+  alias MishkaCommerce.Delivery.Calculations.WeightUnit
   alias MishkaCommerce.Delivery.Changes.ZonePlaces
   alias MishkaCommerce.Delivery.{ShippingRate, ZoneCountry}
 
@@ -139,6 +141,11 @@ defmodule MishkaCommerce.Delivery.ShippingZone do
       filter expr(is_nil(removed_at))
       sort position: :asc, id: :asc
     end
+  end
+
+  calculations do
+    calculate :weight_unit, :atom, WeightUnit,
+      description: "In which unit the store writes a weight."
   end
 
   aggregates do

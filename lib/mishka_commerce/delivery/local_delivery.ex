@@ -18,7 +18,9 @@ defmodule MishkaCommerce.Delivery.LocalDelivery do
     fragments: [
       MishkaCommerce.Resources.Fragments.DeliveryPolicies,
       MishkaCommerce.Resources.Fragments.EditedByPeople,
-      MishkaCommerce.Delivery.Fragments.Kept
+      MishkaCommerce.Delivery.Fragments.Kept,
+      MishkaCommerce.Delivery.Fragments.Offered,
+      MishkaCommerce.Delivery.Fragments.LocalForm
     ]
 
   use Gettext, backend: MishkaCmsCore.Gettext
@@ -73,16 +75,6 @@ defmodule MishkaCommerce.Delivery.LocalDelivery do
       validate {TenantContext, require_master: false}
       change TidyPostcodes
       validate Reaches
-    end
-
-    for {name, offered?} <- [offer: true, withhold: false] do
-      update name do
-        description "Offers it at the checkout, or not."
-        require_atomic? false
-        accept []
-        validate {TenantContext, require_master: false}
-        change set_attribute(:offered, offered?)
-      end
     end
   end
 
