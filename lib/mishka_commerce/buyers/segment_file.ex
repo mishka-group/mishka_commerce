@@ -5,7 +5,7 @@
 defmodule MishkaCommerce.Buyers.SegmentFile do
   @moduledoc """
   The file of who is in a segment now and agreed to email, `/admin/dashboard/commerce/segments/:id/buyers`. Nobody who
-  did not agree is in it. Its id is the segment's, and who may read the segment may have it.
+  did not agree is in it, and everybody who did is, however many: they are read a thousand at a time. Its id is the segment's, and who may read the segment may have it.
   """
 
   use Ash.Resource,
@@ -21,7 +21,7 @@ defmodule MishkaCommerce.Buyers.SegmentFile do
   alias MishkaCommerce.Helpers.Csv
   alias MishkaCommerce.Resources.Preparations.HandedFile
 
-  @most 50_000
+  @at_once 1_000
 
   actions do
     read :read do
@@ -51,13 +51,14 @@ defmodule MishkaCommerce.Buyers.SegmentFile do
       conditions
       |> Segments.query(site_id)
       |> Ash.Query.filter(takes_emails)
+      |> Ash.Query.select([:name, :email, :language])
       |> Ash.Query.sort(inserted_at: :asc, id: :asc)
-      |> Ash.Query.limit(@most)
-      |> Ash.read!()
+      |> Ash.stream!(batch_size: @at_once)
+      |> Stream.map(&[&1.name, &1.email, &1.language])
 
     {:ok,
      %{
-       body: Csv.text(heads(), Enum.map(buyers, &[&1.name, &1.email, &1.language])),
+       body: Csv.text(heads(), buyers),
        filename: "segment-#{Csv.name(name)}.csv",
        content_type: "text/csv; charset=utf-8"
      }}
