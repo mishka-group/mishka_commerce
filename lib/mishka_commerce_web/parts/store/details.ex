@@ -6,7 +6,9 @@ defmodule MishkaCommerceWeb.Parts.Store.Details do
   @moduledoc """
   The "Store details" card of the Settings page (`MishkaCommerce.Store.Hooks.DetailsSection`): who the store
   is on paper and what it counts in, and a window whose mishka_gervaz form
-  (`MishkaCommerce.Store.StoreProfile`) changes them. A change made on another page shows at once.
+  (`MishkaCommerce.Store.StoreProfile`) changes them. The currency has a window of its own
+  (`MishkaCommerce.Store.CurrencyForm`), offered only while the store holds no amount
+  (`MishkaCommerce.Store.Validations.NoAmounts`). A change made on another page shows at once.
   """
 
   use Phoenix.LiveComponent
@@ -20,15 +22,17 @@ defmodule MishkaCommerceWeb.Parts.Store.Details do
   alias MishkaCmsCore.Settings
   alias MishkaCommerce.Helpers.TimeZones
   alias MishkaCommerce.Money
-  alias MishkaCommerce.Store.StoreProfile
+  alias MishkaCommerce.Store.{CurrencyForm, StoreProfile}
+  alias MishkaCommerce.Store.Validations.NoAmounts
   alias MishkaCommerceWeb.Shared.FormWindow
   alias MishkaCommerceWeb.UIAdapter
   alias MishkaGervaz.Toast
 
   @window "commerce-settings-details"
+  @currency "commerce-settings-currency"
 
   @impl true
-  def mount(socket), do: {:ok, assign(socket, window: @window, profile: nil)}
+  def mount(socket), do: {:ok, assign(socket, window: @window, currency: @currency, profile: nil)}
 
   @impl true
   def update(%{heard: {:commerce, "store", _moment, _about}}, socket), do: {:ok, read(socket)}
@@ -37,6 +41,18 @@ defmodule MishkaCommerceWeb.Parts.Store.Details do
     Toast.send_toast(
       :ok,
       gettext("The details of {$store} are saved.", store: socket.assigns.context.site_name)
+    )
+
+    {:ok, read(socket)}
+  end
+
+  def update(%{heard: {:form_saved, _mode, %CurrencyForm{currency: code}}}, socket) do
+    Toast.send_toast(
+      :ok,
+      gettext("{$store} charges in {$currency} now.",
+        store: socket.assigns.context.site_name,
+        currency: Money.currency_name(code)
+      )
     )
 
     {:ok, read(socket)}
@@ -57,7 +73,11 @@ defmodule MishkaCommerceWeb.Parts.Store.Details do
     profile =
       MishkaCommerce.store_profile!(tenant: site_id, actor: actor, not_found_error?: false)
 
-    assign(socket, profile: profile, about: about(site_id))
+    assign(socket,
+      profile: profile,
+      about: about(site_id),
+      fixed_currency?: NoAmounts.any?(site_id)
+    )
   end
 
   # The shop's address, and the site's tagline after it when it has one.

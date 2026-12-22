@@ -223,3 +223,114 @@ defmodule MishkaCommerce.Test.Hooks.Buyers do
     """
   end
 end
+
+defmodule MishkaCommerce.Test.Hooks.Bank do
+  @moduledoc "Knows two rates of the dollar, and one that is no rate."
+
+  use MishkaCommerce.Plugin.Market,
+    key: "test.bank",
+    label: "Test bank",
+    summary: "Two rates of the dollar."
+
+  @at ~U[2026-12-20 15:00:00Z]
+
+  @impl true
+  def rates("USD", _site_id) do
+    %{
+      "EUR" => %{rate: Decimal.new("0.9"), at: @at},
+      "JPY" => %{rate: Decimal.new("150"), at: @at}
+    }
+  end
+
+  def rates(_base, _site_id), do: %{}
+end
+
+defmodule MishkaCommerce.Test.Hooks.BrokenBank do
+  @moduledoc "A plugin of rates that fails."
+
+  use MishkaCommerce.Plugin.Market,
+    key: "test.broken_bank",
+    label: "Broken bank",
+    summary: "Fails."
+
+  @impl true
+  def rates(_base, site_id), do: raise("no rate for #{site_id}")
+end
+
+defmodule MishkaCommerce.Test.Hooks.CardTexts do
+  @moduledoc "Three cards, all written in English and one in every other language."
+
+  use MishkaCommerce.Plugin.Texts,
+    key: "test.card_texts",
+    label: "Test cards",
+    summary: "The words of three cards."
+
+  @impl true
+  def counts(_site_id, languages),
+    do: Map.new(languages, &{&1, if(&1 == "en", do: {3, 3}, else: {1, 3})})
+
+  @impl true
+  def missing(_site_id, "en", _limit), do: []
+
+  def missing(_site_id, _language, limit) do
+    Enum.take(
+      [
+        %{id: "1", name: "Mug card", what: "Name", state: :not_started, path: "/admin/dashboard"},
+        %{id: "2", name: "Bowl card", what: "Text", state: :partly, path: nil}
+      ],
+      limit
+    )
+  end
+end
+
+defmodule MishkaCommerce.Test.Hooks.GiftSection do
+  @moduledoc "A card of the Settings page."
+
+  use MishkaCommerce.Slot,
+    place: MishkaCommerce.Events.settings_sections(),
+    key: "test.gift_section",
+    label: "Gift wrapping",
+    summary: "A card of the Settings page.",
+    area: "side",
+    render: {__MODULE__, :card}
+
+  import Phoenix.Component, only: [sigil_H: 2]
+
+  @doc false
+  def card(assigns), do: ~H|<div data-testid="gift-section">Gifts of {@context.site_name}</div>|
+end
+
+defmodule MishkaCommerce.Test.Hooks.Rules do
+  @moduledoc "Three rules, as an area defines its own."
+
+  use MishkaInstaller.Event.Hook, event: "settings:register", initial: %{priority: 50}
+
+  alias MishkaCommerce.Settings
+
+  @impl true
+  def call(%{definitions: definitions} = data) do
+    rules = [
+      Settings.define("commerce.test.guests", :boolean,
+        default: true,
+        group: "orders",
+        label: "Order without an account",
+        description: "A buyer needs no password."
+      ),
+      Settings.define("commerce.test.unpaid_days", :integer,
+        default: 3,
+        min: 1,
+        max: 14,
+        unit: "days",
+        group: "orders",
+        label: "Cancel an unpaid order after"
+      ),
+      Settings.define("commerce.test.hide_sold_out", :boolean,
+        default: false,
+        group: "stock",
+        label: "Hide what is sold out"
+      )
+    ]
+
+    {:reply, %{data | definitions: definitions ++ rules}}
+  end
+end

@@ -136,6 +136,7 @@ defmodule MishkaCommerce.Events do
     "commerce:storefront:feeds",
     "commerce:storefront:tags",
     "commerce:languages:markets",
+    "commerce:languages:texts",
     # Numbers
     "commerce:reports:kinds",
     "commerce:reports:splits",

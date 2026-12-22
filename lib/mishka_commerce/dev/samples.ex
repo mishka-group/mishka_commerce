@@ -17,7 +17,7 @@ defmodule MishkaCommerce.Dev.Samples do
 
   Each store is a folder of plain JSON in `lib/mishka_commerce/dev/data/`, one file a topic:
   `store`, `team`, `products`, `collections`, `stock`, `customers`, `delivery`, `offers`, `orders`,
-  `returns`, `carts`, `flow`, `fields`, `rules`. `rows/2` reads one. Money is in the currency's
+  `returns`, `carts`, `currencies`, `flow`, `fields`, `rules`. `rows/2` reads one. Money is in the currency's
   smallest unit, and a moment is written as how long ago it was (`placed_minutes_ago`,
   `since_days`), which `ago/3` turns into a time, so the world is as fresh as its last seed.
 

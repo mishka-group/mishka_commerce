@@ -150,6 +150,7 @@ defmodule MishkaCommerce.Test.PluginCase do
 
   defp switched(%{plugin: plugin, store: store, other: other}) do
     key = Plugins.plugin_key(plugin)
+    Test.switch!(other, key, false)
     assert Plugins.on?(plugin, store.site.id)
     refute Plugins.on?(plugin, other.site.id)
 

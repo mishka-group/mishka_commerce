@@ -65,14 +65,25 @@ defmodule MishkaCommerceWeb.Shared.FormWindow do
   end
 
   @doc """
-  Opens the window `id` from the server, for a page that knows only after an event who the form is about.
-  `opts` are as `open/2` takes them. The page sets the window's assigns first.
+  Opens the window `id` from the page's own process, for a row action of a table, which reaches the page as a message:
+
+      def handle_info({:row_action, "currency_rate", %{"id" => id}}, socket),
+        do: {:noreply, FormWindow.show(socket, @window, id)}
   """
-  @spec show(Phoenix.LiveView.Socket.t(), String.t(), keyword()) :: Phoenix.LiveView.Socket.t()
-  def show(socket, id, opts \\ []) do
-    Phoenix.LiveView.send_update(__MODULE__, id: id, start: Map.new(opts))
+  @spec show(Phoenix.LiveView.Socket.t(), String.t(), String.t() | nil) ::
+          Phoenix.LiveView.Socket.t()
+  def show(socket, id, record_id \\ nil) do
+    start(id, record_id)
     Windows.open(socket, id)
   end
+
+  @doc """
+  The form's half of `show/3`, for a LiveComponent, which cannot open a window of the page: a new form in the window
+  `id`, for the record `record_id`.
+  """
+  @spec start(String.t(), String.t() | nil) :: :ok
+  def start(id, record_id \\ nil),
+    do: Phoenix.LiveView.send_update(__MODULE__, id: id, start_with: record_id)
 
   @doc """
   Makes the page close an open form window once its form is saved or cancelled. The page still gets the
@@ -107,7 +118,7 @@ defmodule MishkaCommerceWeb.Shared.FormWindow do
   end
 
   @impl true
-  def update(%{start: opts}, socket), do: {:ok, start(socket, opts[:record_id])}
+  def update(%{start_with: record_id}, socket), do: {:ok, start_over(socket, record_id)}
 
   def update(assigns, socket) do
     new_socket = assign(socket, assigns)
@@ -122,9 +133,9 @@ defmodule MishkaCommerceWeb.Shared.FormWindow do
 
   @impl true
   def handle_event("open", params, socket),
-    do: {:noreply, start(socket, params["record_id"])}
+    do: {:noreply, start_over(socket, params["record_id"])}
 
-  defp start(socket, record_id) do
+  defp start_over(socket, record_id) do
     socket
     |> update(:round, &(&1 + 1))
     |> assign(:opened_with, record_id || socket.assigns.record_id)

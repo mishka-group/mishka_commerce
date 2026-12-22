@@ -6,7 +6,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SettingsTest do
   # Not async: `localhost` is served from the node's site cache (`MishkaCommerce.ConnCase`).
   use MishkaCommerce.ConnCase, async: false
 
-  alias MishkaCommerce.Test
+  alias MishkaCommerce.{Settings, Test}
 
   @moduletag :store
   @path "/admin/dashboard/commerce/settings"
@@ -175,6 +175,147 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SettingsTest do
     settled(view)
 
     assert words(view, "commerce-settings-details-legal-name") == "By the master"
+  end
+
+  test "the cards of the page say what is true of the store", %{site: site, store: store} do
+    Test.actor(store, :packer)
+    {:ok, view, _html} = live(admin_conn(site, ["admin:dashboard:commerce:*"]), @path)
+
+    assert words(view, "commerce-settings-numbers-next") == store.profile.order_prefix <> "-1001"
+    assert words(view, "commerce-settings-plan") =~ "Your own server"
+    assert words(view, "commerce-settings-role-packer") =~ "Packer"
+    assert words(view, "commerce-settings-role-packer") =~ "1"
+    assert words(view, "commerce-settings-tile-languages") =~ "USD"
+    assert words(view, "commerce-settings-pause") =~ "The store is not open yet"
+    refute has_element?(view, "[data-testid=commerce-settings-rules-card]")
+    refute has_element?(view, "[data-testid=commerce-settings-roles-users]")
+    refute has_element?(view, "[data-testid=commerce-settings-changes-activity]")
+  end
+
+  test "a tile leads only who may open its page", %{site: site} do
+    {:ok, view, _html} = live(admin_conn(site, @keeper), @path)
+    refute has_element?(view, "[data-testid=commerce-settings-setup]")
+  end
+
+  test "the store opens, is paused after a question and opens again", %{site: site, store: store} do
+    {:ok, view, _html} = live(admin_conn(site, @keeper), @path)
+    press(view, "commerce-settings-pause-button")
+    assert unmarked(render(view)) =~ "The store needs its legal name and its address first."
+    assert saved(store).state == :setting_up
+
+    elsewhere!(store, %{})
+    press(view, "commerce-settings-pause-button")
+    assert saved(store).state == :open
+
+    press(view, "commerce-settings-pause-button")
+    assert unmarked(render(view)) =~ "Pause localhost?"
+    assert saved(store).state == :open
+    view |> element("[data-role=gervaz-question] form") |> render_submit()
+    settled(view)
+
+    assert saved(store).state == :paused
+    assert words(view, "commerce-settings-paused") =~ "localhost is paused: nobody can buy"
+    press(view, "commerce-settings-open-again")
+    assert saved(store).state == :open
+    refute has_element?(view, "[data-testid=commerce-settings-paused]")
+  end
+
+  test "the next order's prefix is changed in its window", %{site: site, store: store} do
+    {:ok, view, _html} = live(admin_conn(site, @keeper), @path)
+    press(view, "commerce-settings-numbers-change")
+    render_async(view, 2_000)
+    form = element(view, "#commerce-settings-numbers form")
+
+    assert render_submit(form, %{"form" => %{"order_prefix" => "K!"}}) =~
+             "Use two to four letters or digits"
+
+    render_submit(form, %{"form" => %{"order_prefix" => "zz"}})
+    settled(view)
+
+    assert words(view, "commerce-settings-numbers-next") == "ZZ-1001"
+    assert saved(store).order_prefix == "ZZ"
+  end
+
+  test "the currency is changed while there is no amount in it", %{site: site, store: store} do
+    {:ok, view, _html} = live(admin_conn(site, @keeper), @path)
+    assert words(view, "commerce-settings-currency-rule") =~ "until the store has its first price"
+
+    press(view, "commerce-settings-currency-change")
+    render_async(view, 2_000)
+
+    view
+    |> element("#commerce-settings-currency form")
+    |> render_submit(%{"form" => %{"currency" => "EUR"}})
+
+    settled(view)
+    assert words(view, "commerce-settings-details-currency") == "EUR, euro"
+    assert saved(store).currency == "EUR"
+  end
+
+  test "a plugin's section comes and goes with its switch", %{site: site, store: store} do
+    {:ok, view, _html} = live(admin_conn(site, @keeper), @path)
+    refute has_element?(view, "[data-testid=gift-section]")
+
+    Test.plug_in(store, MishkaCommerce.Test.Hooks.GiftSection)
+    Test.switch!(store, "test.gift_section", true)
+    settled(view)
+    assert words(view, "gift-section") == "Gifts of localhost"
+
+    Test.switch!(store, "test.gift_section", false)
+    settled(view)
+    refute has_element?(view, "[data-testid=gift-section]")
+  end
+
+  describe "the rules" do
+    setup do
+      MishkaCommerce.DataCase.rules!()
+    end
+
+    test "a switch is saved as it is pressed, and a number in its window", %{
+      site: site,
+      store: store
+    } do
+      {:ok, view, _html} = live(admin_conn(site, @keeper), @path)
+      settled(view)
+      assert words(view, "commerce-settings-rules-card") =~ "Order without an account"
+      refute words(view, "commerce-settings-rules-card") =~ "Hide what is sold out"
+
+      view
+      |> element("[data-testid=commerce-settings-rules-card] button[role=switch]")
+      |> render_click()
+
+      settled(view)
+      refute Settings.get("commerce.test.guests", store.site.id)
+
+      send(view.pid, {:row_action, "rule_change", %{"id" => "commerce.test.unpaid_days"}})
+      settled(view)
+      render_async(view, 2_000)
+      form = element(view, "#commerce-settings-rule form")
+
+      assert unmarked(render_submit(form, %{"form" => %{"value" => "15"}})) =~
+               "A whole number from 1 to 14."
+
+      render_submit(form, %{"form" => %{"value" => "5"}})
+      settled(view)
+      assert Settings.get("commerce.test.unpaid_days", store.site.id) == 5
+
+      view |> element("[data-testid=commerce-settings-rules-group-stock]") |> render_click()
+      settled(view)
+      assert words(view, "commerce-settings-rules-card") =~ "Hide what is sold out"
+    end
+
+    test "a key that is no rule is not written, whatever is sent", %{site: site, store: store} do
+      {:ok, view, _html} = live(admin_conn(site, @keeper), @path)
+      key = "commerce.languages.round_shown"
+      send(view.pid, {:row_action, "rule_switch", %{"id" => key, "on" => false}})
+      settled(view)
+      assert Settings.get(key, store.site.id)
+    end
+  end
+
+  defp press(view, testid) do
+    view |> element("[data-testid=#{testid}]") |> render_click()
+    settled(view)
   end
 
   test "who may not change the settings does not open them", %{site: site} do

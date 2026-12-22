@@ -29,12 +29,19 @@ defmodule MishkaCommerce.TenantTest do
     Variant
   }
 
-  alias MishkaCommerce.Store.{SavedView, StoreProfile}
+  alias MishkaCommerce.Store.{SavedView, ShownCurrency, StoreProfile}
   alias MishkaCommerce.Test
   alias MishkaCommerce.Test.Factory
 
   @impl true
   def row(StoreProfile, %{profile: profile}), do: profile
+
+  def row(ShownCurrency, %{site: site} = store) do
+    MishkaCommerce.show_currency!(%{code: "EUR", rate: "0.92"},
+      actor: Test.actor(store, :owner),
+      tenant: site.id
+    )
+  end
 
   def row(SavedView, %{site: site} = store) do
     MishkaCommerce.save_view!(

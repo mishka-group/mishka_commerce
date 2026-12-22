@@ -14,7 +14,8 @@ defmodule MishkaCommerce.Helpers.TypedNumber do
 
   A comma and a point are read by where they stand, then by the language. With both, the last one is the
   decimal mark. One that comes twice groups. One alone with other than three digits after it is the decimal
-  mark. One alone with three digits after it (`1,234`) is what the reader's language makes of it.
+  mark. One alone with three digits after it (`1,234`) is what the reader's language makes of it, and after
+  a nought (`0.006`) the decimal mark, since no group starts with one.
   """
 
   @longest 64
@@ -97,7 +98,7 @@ defmodule MishkaCommerce.Helpers.TypedNumber do
     end
   end
 
-  defp alone([whole, part], false) when byte_size(part) == 3 and whole != "",
+  defp alone([whole, part], false) when byte_size(part) == 3 and whole not in ["", "0"],
     do: {:ok, whole <> part, ""}
 
   defp alone([whole, part], _decimal?), do: {:ok, whole, part}
