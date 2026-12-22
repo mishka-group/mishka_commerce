@@ -57,7 +57,8 @@ defmodule MishkaCommerce.MixProject do
     [
       licenses: ["Apache-2.0"],
       maintainers: ["Shahryar Tavakkoli"],
-      files: ~w(lib .formatter.exs mix.exs LICENSE README* CHANGELOG.md),
+      files:
+        ~w(lib .formatter.exs mix.exs LICENSE README* CHANGELOG.md usage-rules.md usage-rules),
       links: %{
         "Mishka Commerce" => "https://mishka.tools/cms/extensions/commerce",
         "GitHub" => @source_url,
