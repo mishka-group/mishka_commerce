@@ -903,6 +903,7 @@ defmodule MishkaCommerceWeb.Components do
   attr(:text, :string, default: nil)
   attr(:icon, :string, default: nil)
   attr(:clear, :any, default: "clear_filters")
+  attr(:clear_label, :string, default: nil)
   attr(:retry, :any, default: "reload")
   attr(:target, :any, default: nil)
   attr(:rows, :integer, default: 5)
@@ -954,7 +955,7 @@ defmodule MishkaCommerceWeb.Components do
         phx-target={@target}
         data-testid={@testid <> "-clear"}
       >
-        {gettext("Clear the filters")}
+        {@clear_label || gettext("Clear the filters")}
       </.action_button>
       <.action_button
         :if={@state == :error}

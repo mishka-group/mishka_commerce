@@ -7,7 +7,8 @@ defmodule MishkaCommerce.Stock.Fragments.ShelfTable do
   The list of the Stock page (#34), its count, and the form that changes the units of one variant.
 
   "Count the shelf" is the list in `MishkaCommerceWeb.Templates.EditGrid`: a number typed next to each variant,
-  saved together by `MishkaCommerce.Stock.count/2`. The row's first order is what needs somebody first.
+  saved together by `MishkaCommerce.Stock.count/2`. The page draws it as a table of its own, whose fixed filter `place` is
+  the place that is counted. The row's first order is what needs somebody first.
   """
 
   use Spark.Dsl.Fragment, of: Ash.Resource, extensions: [MishkaGervaz.Resource]
@@ -45,7 +46,9 @@ defmodule MishkaCommerce.Stock.Fragments.ShelfTable do
             :is_set,
             :live,
             :draft,
-            :all_gone
+            :all_gone,
+            :pre_ordered,
+            :by_place
           ]
 
           master [:site]
@@ -196,6 +199,11 @@ defmodule MishkaCommerce.Stock.Fragments.ShelfTable do
           end
         end
 
+        filter :place, :text do
+          visible false
+          apply &List.by_place/3
+        end
+
         filter :order, :select do
           options &List.order_options/0
           apply &List.ordered/3
@@ -276,11 +284,15 @@ defmodule MishkaCommerce.Stock.Fragments.ShelfTable do
                          filters_place: MishkaCommerce.Events.stock_filters(),
                          edit_template: :commerce_edit_grid,
                          edit_button: false,
-                         grid_title: &List.count_title/0,
+                         grid_title: {List, :count_title},
+                         changes_label: &List.count_changed/1,
+                         close: {List, :count_over},
+                         close_label: &List.count_cancel/0,
                          save_label: &List.count_save/0,
                          check: {List, :check_count},
                          save: {List, :save_count},
                          more: &List.more/0,
+                         nothing: {List, :nothing},
                          empty_text: &List.empty_text/0
       end
     end
@@ -348,6 +360,7 @@ defmodule MishkaCommerce.Stock.Fragments.ShelfTable do
 
           ui do
             label fn -> dgettext("mishka_gervaz", "Units") end
+            description &Change.units_help/1
           end
         end
 

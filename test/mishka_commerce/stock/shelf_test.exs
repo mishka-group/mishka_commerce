@@ -8,6 +8,8 @@ defmodule MishkaCommerce.Stock.ShelfTest do
   import MishkaCommerce.Test.Catalogue
   import MishkaCommerce.Test.Stock
 
+  require Ash.Query
+
   @numbers [:on_shelf, :held, :to_sell, :state, :coming, :waiting, :lasts, :is_set]
 
   alias MishkaCommerce.{Events, Stock, Test}
@@ -103,13 +105,13 @@ defmodule MishkaCommerce.Stock.ShelfTest do
         MishkaCommerce.move_stock(shelf(world, :mug), shop(world).id, room, 4, as(world))
 
       world
-      |> changes(:mug, way: :set, units: 3, seen: 6, location_id: room)
+      |> changes(:mug, way: :set, units: 3, seen: 4, location_id: room)
       |> assert_ok()
       |> assert_stock(:mug, on_shelf: 5)
       |> changes(:mug, way: :set, units: 3, location_id: room)
       |> assert_refused("the number it has")
-      |> changes(:mug, way: :set, units: 2, seen: 6, location_id: room)
-      |> assert_refused("it is 5 now")
+      |> changes(:mug, way: :set, units: 2, seen: 4, location_id: room)
+      |> assert_refused("it is 3 now")
       |> changes(:mug, way: :set, units: 4)
       |> assert_ok()
       |> assert_stock(:mug, on_shelf: 4)
@@ -143,6 +145,34 @@ defmodule MishkaCommerce.Stock.ShelfTest do
             {[units: 100_000], "less than or equal to 99999"}
           ],
           do: world |> changes(:mug, facts) |> assert_refused(sentence)
+    end
+
+    test "is called by the main language of its store, in one store and over all of them" do
+      texts = [%{language: "en", name: "Tea caddy"}, %{language: "ja", name: "棗"}]
+      world = world() |> store(:tea, languages: ["ja", "en"]) |> live(:caddy, texts: texts)
+      only = world |> store(:kiln) |> live(:pot, texts: [%{language: "en", name: "Pot"}])
+      %{id: caddy} = shelf(store(only, :tea), :caddy)
+      %{id: pot} = shelf(store(only, :kiln), :pot)
+
+      own =
+        Ash.get!(Shelf, caddy, [
+          {:load, [:name, :known_as]} | as(person(store(only, :tea), :owner))
+        ])
+
+      assert own.name == "棗"
+      assert own.known_as =~ "棗"
+
+      master = as(person(only, :master))[:actor]
+
+      names =
+        Shelf
+        |> Ash.Query.for_read(:master_list, %{}, actor: master)
+        |> Ash.Query.filter(id in ^[caddy, pot])
+        |> Ash.Query.load(:name)
+        |> Ash.Query.sort(name: :asc)
+        |> Ash.read!()
+
+      assert Enum.map(names, & &1.name) == ["Pot", "棗"]
     end
 
     test "a set and a product nobody counts have no stock of their own" do

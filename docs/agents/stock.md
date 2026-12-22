@@ -29,7 +29,9 @@ all or nothing, never more than there is, no deadlock, safe to run again. To cal
   `assert_adds_up/1` (`MishkaCommerce.Test.Stock`).
 - **One row ends a hold** (ADR 0024): the sale, the buyer who leaves and the clock update it where it still is `held`.
 - **An atomic update whose filter says "there is enough"** is the check and the write in one. Never read, then write.
-- **A count says what it counted**: with a `location_id` that place alone, without one all places together. What is sold
+- **A count says what it counted**: with a `location_id` that place alone, and `seen` is of that place too; without one all
+  places together. The page's count is of one place wherever a store has several (`counting`, a table of its own whose
+  fixed filter `place` names it), so what was typed for one shelf is never saved for another. What is sold
   ahead stays owed after a count and is never written as units on a shelf.
 - **A day is the store's day** (`Helpers.TimeZones`), in the days until a batch and in the name of a count.
 - **Plugins are asked about what a person does, once** (the shared `Ask`), and never about what an order does.
@@ -39,8 +41,12 @@ all or nothing, never more than there is, no deadlock, safe to run again. To cal
   stop is in `Store.Mailbox`, outlives its variant, and is ended by its owner only.
 - **`tell_me_when_back` answers the same** for an address it knows, one it does not and one that stopped.
 
+- **A product is called by the main language of its store** (`Stock.Calculations.Called`), as in the catalogue.
+
 ## Traps already met
 
+- A table reads a record again without its filters (`Gate.records/2`), so what a cell of the count needs is in `preload` and
+  never loaded by a filter's `apply`: the grid saved the total of all places once for that.
 - A race is proved on real connections (`Test.AtOnce`), and any other error than the expected refusal fails it: a
   deadlock looked like a refusal once.
 - `Ash.bulk_update` with a nested action that fails rolls back the outer transaction and loses the error's path:

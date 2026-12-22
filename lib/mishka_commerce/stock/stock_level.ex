@@ -106,6 +106,10 @@ defmodule MishkaCommerce.Stock.StockLevel do
   end
 
   calculations do
+    calculate :free, :integer, expr(on_shelf - held) do
+      description "The units there that no order holds."
+    end
+
     calculate :cost_minor, :integer, expr(on_shelf * (shelf.cost_minor || 0)) do
       description "What the units there cost."
     end

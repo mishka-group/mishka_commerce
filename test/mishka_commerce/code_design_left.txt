@@ -17,7 +17,6 @@
 1 lib/mishka_commerce/settings.ex
 2 lib/mishka_commerce/stock/__actions/back_in_stock.ex
 1 lib/mishka_commerce/stock/__changes/batch_lines.ex
-1 lib/mishka_commerce/stock/figures.ex
 3 lib/mishka_commerce/stock/keep.ex
 1 lib/mishka_commerce/stock/units.ex
 1 lib/mishka_commerce/store/__helpers/changes.ex

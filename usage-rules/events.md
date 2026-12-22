@@ -38,7 +38,7 @@ A module that is a plain mishka_installer hook on the event runs too, for every 
 | The person | More keys |
 |---|---|
 | receives a batch | `kind: :received`, `batch_id`, `units` in all |
-| counts the shelf | `kind: :counted`, `way: :set`, `note`. Asked once for all the variants, with no `units` |
+| counts the shelf | `kind: :counted`, `way: :set`, `note`, and `location_id` when they counted one place. Asked once for all the variants, with no `units` |
 | changes one variant by hand | any of `way`, `units`, `kind`, `note`, `location_id` |
 | moves units to another place | `kind: :moved`, `units`, `from_id`, `to_id`, `note` |
 

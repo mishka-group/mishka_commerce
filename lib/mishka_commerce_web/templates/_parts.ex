@@ -16,6 +16,8 @@ defmodule MishkaCommerceWeb.Templates.Parts do
     * `dense`: `true` for the 10px rows of Orders and Products, 13px otherwise
     * `more`: the words of the button that reads the next rows, a text or a function
     * `empty_text`: the line under the words of an empty list, a text or a function
+    * `nothing`: `{module, function}` given the state of a list whose filters find nothing, for the `title`, the `text` and
+      the words of the button (`clear`) that name what was looked for
     * `filter_labels`: `true` to show the names of the filters above them, for a list whose "Everyone" would not say
       of what; they are read out alone otherwise
     * `found`: a function of the number of rows that match, for the words beside the filters
@@ -174,6 +176,7 @@ defmodule MishkaCommerceWeb.Templates.Parts do
       assign(assigns,
         given: given,
         shown: shown(table),
+        nothing: nothing(table),
         filtered?: map_size(State.reader_filter_values(state)) > 0
       )
 
@@ -211,7 +214,9 @@ defmodule MishkaCommerceWeb.Templates.Parts do
       <Components.list_state
         :if={@shown == :empty and @filtered?}
         state={:nothing_found}
-        title={words(empty(@table)[:filtered_message])}
+        title={@nothing[:title] || words(empty(@table)[:filtered_message])}
+        text={@nothing[:text]}
+        clear_label={@nothing[:clear]}
         target={@table.myself}
         testid={@table.testid}
       />
@@ -241,6 +246,11 @@ defmodule MishkaCommerceWeb.Templates.Parts do
     </div>
     """
   end
+
+  defp nothing(%{options: %{nothing: {module, function}}, state: state}),
+    do: apply(module, function, [state])
+
+  defp nothing(_table), do: %{}
 
   defp above(%{options: %{above: {module, function}}, state: state}),
     do: apply(module, function, [%{__changed__: nil, state: state}])

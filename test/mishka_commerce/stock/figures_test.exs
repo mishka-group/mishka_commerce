@@ -51,11 +51,12 @@ defmodule MishkaCommerce.Stock.FiguresTest do
            } =
              numbers = figures(world)
 
-    assert numbers.next_on == Date.add(Date.utc_today(), 3)
+    assert {numbers.next_in, numbers.stores} == {3, nil}
+    assert {numbers.reorder, numbers.waiting, numbers.holding} == {1, 0, 1}
   end
 
   test "an empty store has zeros" do
-    assert %{variants: 0, to_sell: 0, held: 0, coming: 0, batches: 0, next_on: nil} =
+    assert %{variants: 0, to_sell: 0, held: 0, coming: 0, batches: 0, next_in: nil} =
              world() |> store(:kiln) |> person(:owner) |> figures()
   end
 
