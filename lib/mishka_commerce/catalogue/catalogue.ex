@@ -27,6 +27,7 @@ defmodule MishkaCommerce.Catalogue do
 
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCommerce.Catalogue.{Product, Variant}
+  alias MishkaCommerce.Stock.Shelf
 
   @most 100
   @moves [:publish, :unpublish, :hide, :archive, :restore, :destroy]
@@ -40,23 +41,40 @@ defmodule MishkaCommerce.Catalogue do
 
   @doc """
   How many products there are in each state, and how many variants are on sale, in two queries whatever
-  the number. `all` leaves out the archived. With no tenant it counts every store, for a master.
+  the number. `all` leaves out the archived. `low` are the live products with a variant that is low or sold
+  out, `sold_out` those with nothing left, and `low_variants` and `sold_out_variants` their variants. With no
+  tenant it counts every store, for a master.
   """
   @spec counts(keyword()) :: %{atom() => non_neg_integer()}
   def counts(opts) do
     states = [:live, :draft, :hidden, :archived]
     counted = for state <- states, do: {state, :count, query: [filter: [status: state]]}
-    products = Product |> read(opts) |> Ash.aggregate!(counted, opts)
+
+    left = [
+      {:low, :count, query: [filter: [status: :live, runs_low: true]]},
+      {:sold_out, :count, query: [filter: [status: :live, sold_out: true]]}
+    ]
+
+    products = Product |> read(opts) |> Ash.aggregate!(counted ++ left, opts)
 
     variants =
-      Variant
+      Shelf
       |> read(opts)
       |> Ash.Query.filter(active and product.status == :live)
-      |> Ash.count!(opts)
+      |> Ash.aggregate!(
+        [
+          {:variants, :count, []},
+          {:low_variants, :count,
+           query: [filter: [state: [in: [:low, :sold_out]], product: [count_stock: true]]]},
+          {:sold_out_variants, :count,
+           query: [filter: [state: :sold_out, product: [count_stock: true]]]}
+        ],
+        opts
+      )
 
     products
     |> Map.put(:all, products.live + products.draft + products.hidden)
-    |> Map.put(:variants, variants)
+    |> Map.merge(variants)
   end
 
   defp read(resource, opts) do

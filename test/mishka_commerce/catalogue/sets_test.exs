@@ -41,13 +41,14 @@ defmodule MishkaCommerce.Catalogue.SetsTest do
 
     assert %{^box => %{units: 1, held_back_by: ^tea}} = of.(%{tea => 1, whisk => 7})
     assert %{^box => %{units: 0}} = of.(%{tea => 30, whisk => 1})
-    assert %{^box => %{units: 30, held_back_by: ^tea}} = of.(%{tea => 30})
+    assert %{^box => %{units: 0, held_back_by: ^whisk}} = of.(%{tea => 30})
   end
 
-  test "nobody counts until there is stock, and one that is not counted never runs out" do
+  test "a part that was never on a shelf leaves none of it, and one that is not counted never runs out" do
     world = live(shop(), :box, parts: [tea: 1], price: 9000)
     id = variant(world, :box).id
-    assert ToSell.of([id], site_id(world)) == %{id => %{units: nil, held_back_by: nil}}
+    tea = variant(world, :tea).id
+    assert ToSell.of([id], site_id(world)) == %{id => %{units: 0, held_back_by: tea}}
 
     world = live(world, :lesson, count_stock: false)
     lesson = variant(world, :lesson).id

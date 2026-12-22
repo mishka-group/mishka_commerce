@@ -10,9 +10,9 @@ defmodule MishkaCommerce.Catalogue.ToSell do
       ToSell.of([mug.id, gift_box.id], site_id)
       #=> %{mug.id => %{units: 34, held_back_by: nil}, gift_box.id => %{units: 6, held_back_by: whisk.id}}
 
-  `units: nil` is a variant nobody counts, which is never sold out. The stock of what is no set comes from
-  `counted`, a function of ids and the store, in one query for all of them. Until the stock area is
-  there (lane 3.4) its default counts nothing.
+  `units: nil` is a variant nobody counts, which is never sold out. One that is counted and was never on a
+  shelf has none. The stock of what is no set comes from `counted`, a function of ids and the store, in one
+  query for all of them: `MishkaCommerce.Stock.free/2` unless a test gives its own.
 
   It reads as the system: a cart asks for a visitor, and is told numbers of variants it named.
   """
@@ -29,15 +29,13 @@ defmodule MishkaCommerce.Catalogue.ToSell do
 
   @doc "What can be sold of each of the variants, with a fixed number of queries whatever their number."
   @spec of([String.t()], String.t(), counted()) :: %{String.t() => t()}
-  def of(variant_ids, site_id, counted \\ &nobody_counts/2) do
+  def of(variant_ids, site_id, counted \\ &MishkaCommerce.Stock.free/2) do
     variants = read(variant_ids, site_id)
     leaves = variants |> Enum.flat_map(&leaves/1) |> Enum.uniq()
     units = counted.(leaves, site_id)
 
     Map.new(variants, &{&1.id, to_sell(&1, units)})
   end
-
-  defp nobody_counts(_variant_ids, _site_id), do: %{}
 
   defp read(ids, site_id) do
     Variant
@@ -64,8 +62,7 @@ defmodule MishkaCommerce.Catalogue.ToSell do
   end
 
   defp counted(%{count_stock: false}, _units), do: nil
-  defp counted(_product, nil), do: nil
-  defp counted(_product, units), do: max(units, 0)
+  defp counted(_product, units), do: max(units || 0, 0)
 
   defp whole(nil, _quantity), do: nil
   defp whole(units, quantity), do: div(units, quantity)
