@@ -26,7 +26,6 @@ defmodule MishkaCommerceWeb.Shared.IoForm do
   alias MishkaCmsCore.Localized
   alias MishkaCommerce.Store.IoRequest
   alias MishkaCommerceWeb.Shared.FormWindow
-  alias Phoenix.LiveView.JS
 
   @doc "What a button runs to open the form of the list `what`."
   def open(what), do: FormWindow.open("commerce-#{what}-io-form")
