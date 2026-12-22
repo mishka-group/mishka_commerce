@@ -43,7 +43,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Settings.Index do
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, PageParts, Windows}
   alias MishkaCommerce.{Events, Topics}
   alias MishkaCommerceWeb.{Components, UIAdapter}
-  alias MishkaCommerceWeb.Shared.{FormWindow, Refusal, StorePick}
+  alias MishkaCommerceWeb.Shared.{FormWindow, Refusal, StoreName, StorePick}
   alias MishkaGervaz.Toast
 
   @impl true
@@ -71,7 +71,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Settings.Index do
     do: Settings.permitted?(%{permission: ["admin:dashboard:runtime:activity"]}, user)
 
   defp context(%{site_id: site_id} = user),
-    do: %{site_id: site_id, site_name: StorePick.name(site_id), actor: user}
+    do: %{site_id: site_id, site_name: StoreName.of(site_id), actor: user}
 
   defp sections(%{assigns: %{context: %{site_id: nil}}} = socket),
     do: assign(socket, main: [], side: [], setup: [])

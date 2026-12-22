@@ -28,7 +28,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Overview.Index do
   alias MishkaCmsCoreWeb.Live.Admin.Components.ExtensionInstallerPanel
   alias MishkaCommerce.{Permissions, Provision, Topics}
   alias MishkaCommerce.Store.StoreProfile
-  alias MishkaCommerceWeb.Shared.StorePick
+  alias MishkaCommerceWeb.Shared.StoreName
 
   require Ash.Query
 
@@ -40,7 +40,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Overview.Index do
       socket
       |> assign(
         page_title: gettext("Store overview"),
-        site_name: StorePick.name(user.site_id),
+        site_name: StoreName.of(user.site_id),
         settings?: settings?(user)
       )
       |> ExtensionInstallerPanel.setup(

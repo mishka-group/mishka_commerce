@@ -37,7 +37,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
   alias MishkaCommerce.Store.Helpers.{FixedTexts, Rates, ShopLanguages, ShopTexts}
   alias MishkaCommerce.Store.{MissingText, ShopLanguage, ShownCurrency}
   alias MishkaCommerceWeb.{Components, UIAdapter}
-  alias MishkaCommerceWeb.Shared.{FormWindow, Refusal, StorePick}
+  alias MishkaCommerceWeb.Shared.{FormWindow, Refusal, StoreName, StorePick}
   alias MishkaGervaz.Table.Web.Live, as: Table
   alias MishkaGervaz.Toast
 
@@ -61,7 +61,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
       |> assign(
         page_title: gettext("Languages and currencies"),
         site_id: user.site_id,
-        site_name: StorePick.name(user.site_id),
+        site_name: StoreName.of(user.site_id),
         language: nil,
         fixed: nil,
         rated: nil,
