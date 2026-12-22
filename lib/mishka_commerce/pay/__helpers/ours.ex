@@ -8,6 +8,8 @@ defmodule MishkaCommerce.Pay.Helpers.Ours do
   package may take payments through it on the same site, so each hook of `MishkaCommerce.Pay.Hooks` asks here
   first (ADR 0005).
 
+  A listener that is newer than the mishka_pay in use is left out.
+
   ## Telemetry
 
     * `[:mishka_cms, :commerce_pay, :foreign_event]`, measurement `%{count: 1}`: an event of a tenant that is
@@ -33,7 +35,6 @@ defmodule MishkaCommerce.Pay.Helpers.Ours do
     end
   end
 
-  # A listener that is newer than the mishka_pay in use is not there.
   defp heard(listener, state) do
     if Code.ensure_loaded?(listener) do
       {:reply, state} = listener.call(state)

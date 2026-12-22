@@ -35,19 +35,17 @@ defmodule MishkaCommerce.Buyers.Changes.SaveTaxNumber do
   end
 
   defp worded(%{errors: errors} = error) do
-    case Enum.any?(errors, &is_struct(&1, StaleRecord)) do
-      true ->
-        InvalidAttribute.exception(
-          field: :tax_number,
-          message:
-            dgettext_noop(
-              "errors",
-              "was not saved: somebody else changed this customer meanwhile. Close this and open it again."
-            )
-        )
-
-      false ->
-        error
+    if Enum.any?(errors, &is_struct(&1, StaleRecord)) do
+      InvalidAttribute.exception(
+        field: :tax_number,
+        message:
+          dgettext_noop(
+            "errors",
+            "was not saved: somebody else changed this customer meanwhile. Close this and open it again."
+          )
+      )
+    else
+      error
     end
   end
 

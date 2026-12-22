@@ -16,13 +16,11 @@ defmodule MishkaCommerce.Catalogue.Validations.WithinPlan do
   def validate(changeset, _opts, _context) do
     site_id = changeset.tenant || Ash.Changeset.get_attribute(changeset, :site_id)
 
-    case Enum.all?(@meters, &Limits.allowed?(site_id, &1)) do
-      true ->
-        :ok
-
-      false ->
-        {:error,
-         field: :status, message: dgettext_noop("errors", "the store's plan has no room for more")}
+    if Enum.all?(@meters, &Limits.allowed?(site_id, &1)) do
+      :ok
+    else
+      {:error,
+       field: :status, message: dgettext_noop("errors", "the store's plan has no room for more")}
     end
   end
 end

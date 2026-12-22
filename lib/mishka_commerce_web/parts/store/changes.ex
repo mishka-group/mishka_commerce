@@ -35,7 +35,8 @@ defmodule MishkaCommerceWeb.Parts.Store.Changes do
         activity? =
           Settings.permitted?(%{permission: ["admin:dashboard:runtime:activity"]}, actor)
 
-        {:ok, new_socket |> assign(:activity?, activity?) |> read()}
+        read_socket = new_socket |> assign(:activity?, activity?) |> read()
+        {:ok, read_socket}
     end
   end
 

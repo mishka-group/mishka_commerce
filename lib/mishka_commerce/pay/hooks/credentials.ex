@@ -19,6 +19,8 @@ defmodule MishkaCommerce.Pay.Hooks.Credentials do
       Whether a new payment may start is asked before (`MishkaCommerce.Pay.checkout/2`).
     * A payment settled by hand has no keys. It is only ever live, and kept in
       `MishkaCommerce.Pay.OfflinePayment`.
+    * One secret that cannot be opened makes the whole set unusable: a half set would sell and never hear that it was
+      paid.
   """
 
   use MishkaPay.Credentials
@@ -69,8 +71,6 @@ defmodule MishkaCommerce.Pay.Hooks.Credentials do
     defp by_hand(_needs_nothing), do: %{}
   end
 
-  # One secret that cannot be opened makes the whole set unusable. A half set would sell and never hear
-  # that it was paid.
   defp opened(kept, provider, key_set) do
     secrets = provider |> Keys.struct_of() |> Secret.names()
 

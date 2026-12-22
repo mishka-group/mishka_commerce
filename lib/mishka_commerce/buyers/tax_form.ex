@@ -72,18 +72,16 @@ defmodule MishkaCommerce.Buyers.TaxForm do
         number = Ash.Changeset.get_attribute(changeset, :tax_number)
         country = Ash.Changeset.get_attribute(changeset, :country)
 
-        case is_nil(number) or is_nil(country) or TaxNumber.fits?(String.upcase(number), country) do
-          true ->
-            :ok
-
-          false ->
-            {:error,
-             field: :tax_number,
-             message:
-               dgettext_noop(
-                 "errors",
-                 "does not look like a tax number of the customer's country"
-               )}
+        if is_nil(number) or is_nil(country) or TaxNumber.fits?(String.upcase(number), country) do
+          :ok
+        else
+          {:error,
+           field: :tax_number,
+           message:
+             dgettext_noop(
+               "errors",
+               "does not look like a tax number of the customer's country"
+             )}
         end
       end
 

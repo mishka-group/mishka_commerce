@@ -56,9 +56,8 @@ defmodule MishkaCommerce.Catalogue.Content.Related do
   defp wrong(_related, _id, true, _found), do: dgettext_noop("errors", "is there twice")
 
   defp wrong(related, _id, _twice?, found) do
-    case MapSet.member?(found, related) do
-      true -> nil
-      false -> dgettext_noop("errors", "is not a product of this store")
-    end
+    if MapSet.member?(found, related),
+      do: nil,
+      else: dgettext_noop("errors", "is not a product of this store")
   end
 end

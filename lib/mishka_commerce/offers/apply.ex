@@ -19,6 +19,8 @@ defmodule MishkaCommerce.Offers.Apply do
 
   With the store's switch off (`with_free_delivery`), a cart that gets free delivery takes no code.
 
+  Free delivery whose price is not known yet still wins over nothing.
+
   ## How much
 
   The automatic discount first, then the code on what is left of each line, then the delivery. A percent is rounded
@@ -126,7 +128,6 @@ defmodule MishkaCommerce.Offers.Apply do
   defp allows?(%{together: :delivery}, %{kind: @delivery}), do: true
   defp allows?(_offer, _other), do: false
 
-  # Free delivery whose price is not known yet still wins over nothing.
   defp worth(%Applied{parts: parts} = applied) do
     unknown? = is_nil(applied.delivery_minor) and Enum.any?(parts, &(&1.kind == @delivery))
     typed = Enum.count(parts, &(not &1.automatic))
@@ -215,7 +216,6 @@ defmodule MishkaCommerce.Offers.Apply do
     given |> money(cart.currency) |> Money.percent(offer.percent || 100) |> parted(cheap)
   end
 
-  # The price of the `count` cheapest units, by their line: of each line what its units still cost.
   defp cheapest(fitting, left, count) do
     fitting
     |> Enum.sort_by(&{&1.unit_minor, &1.id})
@@ -249,7 +249,7 @@ defmodule MishkaCommerce.Offers.Apply do
   end
 
   defp held(off, left) do
-    for {id, minor} <- off, had = left[id], into: %{}, do: {id, minor |> max(0) |> min(had)}
+    for {id, minor} <- off, had = left[id], into: %{}, do: {id, min(max(minor, 0), had)}
   end
 
   defp money(minor, currency) do

@@ -55,13 +55,11 @@ defmodule MishkaCommerce.Test.VisitorLeaks do
   defp reach([], _resources, seen), do: Enum.reverse(seen)
 
   defp reach([resource | rest], resources, seen) do
-    case resource in seen do
-      true ->
-        reach(rest, resources, seen)
-
-      false ->
-        next = for %{destination: to} <- open_relationships(resource), to in resources, do: to
-        reach(rest ++ next, resources, [resource | seen])
+    if resource in seen do
+      reach(rest, resources, seen)
+    else
+      next = for %{destination: to} <- open_relationships(resource), to in resources, do: to
+      reach(rest ++ next, resources, [resource | seen])
     end
   end
 

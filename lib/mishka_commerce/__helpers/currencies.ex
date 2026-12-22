@@ -8,6 +8,8 @@ defmodule MishkaCommerce.Helpers.Currencies do
   (Unicode CLDR, through `Localize`). They are the ones in use today; a row keeps the ISO 4217 code.
   """
 
+  use Gettext, backend: MishkaCmsCore.Gettext
+
   alias MishkaCommerce.Money
 
   @doc "Every currency in use, `{name, code}` by name. Made once for each language and kept."
@@ -24,6 +26,17 @@ defmodule MishkaCommerce.Helpers.Currencies do
   @doc "Whether `code` is one of them."
   @spec known?(term()) :: boolean()
   def known?(code), do: List.keymember?(options(), code, 1)
+
+  @doc "The `validator:` of a field that holds one. An empty one is left to the attribute, which says it is required."
+  @spec valid(atom(), String.t() | nil) ::
+          {:ok, atom(), String.t() | nil} | {:error, atom(), String.t()}
+  def valid(field, nil), do: {:ok, field, nil}
+
+  def valid(field, code) do
+    if known?(code),
+      do: {:ok, field, code},
+      else: {:error, field, dgettext_noop("errors", "This is no currency we know.")}
+  end
 
   @doc "`options/0` without the codes in `taken`."
   @spec options([String.t()]) :: [{String.t(), String.t()}]

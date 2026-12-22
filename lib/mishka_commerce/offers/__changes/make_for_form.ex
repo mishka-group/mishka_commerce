@@ -3,7 +3,11 @@
 # SPDX-License-Identifier: Apache-2.0
 
 defmodule MishkaCommerce.Offers.Changes.MakeForForm do
-  @moduledoc "Runs a `MishkaCommerce.Offers.CodesForm` on its discount, as the person who sent it."
+  @moduledoc """
+  Runs a `MishkaCommerce.Offers.CodesForm` on its discount, as the person who sent it.
+
+  A master on All stores has no store of their own, so the discount says whose it is.
+  """
 
   use Ash.Resource.ManualCreate
 
@@ -23,7 +27,6 @@ defmodule MishkaCommerce.Offers.Changes.MakeForForm do
     end
   end
 
-  # A master on All stores has no store of their own, so the discount says whose it is.
   defp discount(id, actor, nil), do: MishkaCommerce.master_get_discount(id, actor: actor)
 
   defp discount(id, actor, tenant),

@@ -6,7 +6,7 @@ defmodule MishkaCommerce.ProvisionTest do
   use MishkaCommerce.DataCase, async: true
 
   alias MishkaCmsCore.Install.Seeds
-  alias MishkaCommerce.{EventLog, Provision}
+  alias MishkaCommerce.{EventLog, Events, Provision, Test}
   alias MishkaCommerce.Store.StoreProfile
 
   setup do
@@ -28,6 +28,31 @@ defmodule MishkaCommerce.ProvisionTest do
     assert {:error, _sentence} = Provision.ensure!(create_site!().id, %{}, actor: admin)
     assert profiles(site) == []
     assert {:ok, %{store: :created}} = Provision.ensure!(site.id, %{}, actor: admin)
+  end
+
+  test "the plugins are told of a new store once", %{site: site, master: master} do
+    created = Events.store_created()
+    Test.hear(%{site: site}, created)
+    assert {:ok, %{store: :created}} = Provision.ensure!(site.id, %{}, actor: master)
+    assert_receive {:heard, ^created, %{store: %StoreProfile{site_id: site_id}}}
+    assert site_id == site.id
+
+    assert {:ok, %{store: :kept}} = Provision.ensure!(site.id, %{}, actor: master)
+    refute_received {:heard, ^created, _payload}
+  end
+
+  test "a plugin may refuse the store, and no profile is written", %{site: site, master: master} do
+    test = self()
+
+    Test.answer(%{site: site}, Events.store_before_create(), fn %{store: store} ->
+      send(test, {:asked, store})
+      {:refuse, "No more stores."}
+    end)
+
+    assert {:error, "No more stores."} = Provision.ensure!(site.id, %{}, actor: master)
+    assert_received {:asked, %{site_id: site_id, order_prefix: "KIL"}}
+    assert site_id == site.id
+    assert profiles(site) == []
   end
 
   test "orders start with the first letters and digits of the site", %{master: master} do

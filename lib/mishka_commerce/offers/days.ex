@@ -6,6 +6,8 @@ defmodule MishkaCommerce.Offers.Days do
   @moduledoc """
   The days of a discount in its store's own time zone: it starts at midnight as its first day begins and ends at midnight
   as its last day is over, wherever the server and the seller are.
+
+  On a day the clocks go forward at midnight there is no midnight: that day begins with its first minute.
   """
 
   @doc "The day it is now in the store `site_id`."
@@ -20,7 +22,6 @@ defmodule MishkaCommerce.Offers.Days do
   @spec over(Date.t(), String.t()) :: DateTime.t()
   def over(%Date{} = day, site_id), do: day |> Date.add(1) |> begins(site_id)
 
-  # On a day the clocks go forward at midnight there is no midnight: the day begins with its first minute.
   defp midnight(day, zone) do
     case DateTime.new(day, ~T[00:00:00.000000], zone) do
       {:ok, at} -> at

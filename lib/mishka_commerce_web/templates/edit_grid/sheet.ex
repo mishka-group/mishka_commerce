@@ -47,14 +47,17 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
   }
 
   @impl true
-  def mount(socket),
-    do: {:ok, socket |> assign(@clean) |> assign(rows: [], names: %{}, was: %{})}
+  def mount(socket) do
+    new_socket = socket |> assign(@clean) |> assign(rows: [], names: %{}, was: %{})
+    {:ok, new_socket}
+  end
 
   @impl true
   def update(%{table: table, records: records} = assigns, socket) do
     rows = Enum.map(records, &row(table, &1))
     was = was(socket.assigns.was, socket.assigns.rows, rows)
-    {:ok, socket |> assign(assigns) |> assign(rows: rows, was: was)}
+    new_socket = socket |> assign(assigns) |> assign(rows: rows, was: was)
+    {:ok, new_socket}
   end
 
   # What a cell said before the value it has now, each of them. The browser leaves the box a person stands in
@@ -75,10 +78,9 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
     do: %{record: Gate.open(record), id: to_string(record.id), cells: cells(table, record)}
 
   defp cells(%{columns: columns, static: static, state: state}, record) do
-    case Gate.opens?(static, state, :edit_cells, record) do
-      true -> Map.new(columns, &{to_string(&1.name), open_cell(&1, record, state)})
-      false -> %{}
-    end
+    if Gate.opens?(static, state, :edit_cells, record),
+      do: Map.new(columns, &{to_string(&1.name), open_cell(&1, record, state)}),
+      else: %{}
   end
 
   # What a person may not read, they may not type over either.
@@ -99,10 +101,15 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
   defp edit(%{} = cell, _record, _state), do: cell
 
   @impl true
-  def handle_event("change", params, socket),
-    do: {:noreply, socket |> take(params) |> check() |> settle()}
+  def handle_event("change", params, socket) do
+    new_socket = socket |> take(params) |> check() |> settle()
+    {:noreply, new_socket}
+  end
 
-  def handle_event("save", params, socket), do: {:noreply, socket |> take(params) |> save()}
+  def handle_event("save", params, socket) do
+    new_socket = socket |> take(params) |> save()
+    {:noreply, new_socket}
+  end
 
   def handle_event("leave", _params, %{assigns: %{drafts: drafts}} = socket),
     do: {:noreply, assign(socket, :leaving?, drafts != %{})}

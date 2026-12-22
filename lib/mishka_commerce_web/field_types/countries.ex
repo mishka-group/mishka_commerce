@@ -48,12 +48,8 @@ defmodule MishkaCommerceWeb.FieldTypes.Countries do
              {"africa", :"002"}
            ]
            |> Map.new(fn {region, code} ->
-             {region,
-              leaves
-              |> then(& &1.(&1, code))
-              |> Enum.uniq()
-              |> Kernel.--(@not_countries)
-              |> Enum.map(&to_string/1)}
+             codes = leaves |> then(& &1.(&1, code)) |> Enum.uniq()
+             {region, Enum.map(codes -- @not_countries, &to_string/1)}
            end)
            |> Map.put("gulf", ~w(AE BH KW OM QA SA))
 
@@ -62,6 +58,19 @@ defmodule MishkaCommerceWeb.FieldTypes.Countries do
   @doc "The ISO 3166 code of every country."
   @spec codes() :: [String.t()]
   def codes, do: @countries
+
+  @doc "The `validator:` of a field that holds one code, taken as people type it. Whether it may be empty the resource says."
+  @spec valid(atom(), String.t() | nil) ::
+          {:ok, atom(), String.t() | nil} | {:error, atom(), String.t()}
+  def valid(field, nil), do: {:ok, field, nil}
+
+  def valid(field, typed) do
+    code = typed |> String.trim() |> String.upcase()
+
+    if code in @countries,
+      do: {:ok, field, code},
+      else: {:error, field, dgettext_noop("errors", "is not a country")}
+  end
 
   @doc "The name of a country in the reader's language, or its code when it has none."
   @spec name(String.t()) :: String.t()

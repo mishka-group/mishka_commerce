@@ -91,8 +91,10 @@ defmodule MishkaCommerceWeb.Parts.Stock.Words do
   @doc "The reasons a person gives for a change."
   @spec reasons() :: [{String.t(), atom()}]
   def reasons do
-    for kind <- [:counted, :received, :damaged, :gift, :correction, :start],
-        do: {kind |> kind() |> elem(0), kind}
+    for kind <- [:counted, :received, :damaged, :gift, :correction, :start] do
+      {label, _tone} = kind(kind)
+      {label, kind}
+    end
   end
 
   @doc "A change as people write it: +12 or -3."

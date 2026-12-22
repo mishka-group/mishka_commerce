@@ -17,12 +17,9 @@ defmodule MishkaCommerce.Catalogue.Validations.KnownKind do
   def validate(changeset, _opts, _context) do
     site_id = changeset.tenant || Changeset.get_attribute(changeset, :site_id)
 
-    case Kinds.known?(Changeset.get_attribute(changeset, :kind), site_id) do
-      true ->
-        :ok
-
-      false ->
+    if Kinds.known?(Changeset.get_attribute(changeset, :kind), site_id),
+      do: :ok,
+      else:
         {:error, field: :kind, message: dgettext_noop("errors", "is not a kind of this store")}
-    end
   end
 end

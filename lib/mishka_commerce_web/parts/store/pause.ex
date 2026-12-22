@@ -19,7 +19,11 @@ defmodule MishkaCommerceWeb.Parts.Store.Pause do
   @impl true
   def update(%{heard: {:commerce, "store", _moment, _about}}, socket), do: {:ok, read(socket)}
   def update(%{heard: _message}, socket), do: {:ok, socket}
-  def update(assigns, socket), do: {:ok, socket |> assign(assigns) |> read()}
+
+  def update(assigns, socket) do
+    new_socket = socket |> assign(assigns) |> read()
+    {:ok, new_socket}
+  end
 
   defp read(%{assigns: %{context: %{site_id: site_id}}} = socket) do
     case MishkaCommerce.public_store_profile!(tenant: site_id, not_found_error?: false) do

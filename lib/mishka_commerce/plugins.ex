@@ -59,13 +59,9 @@ defmodule MishkaCommerce.Plugins do
   def on?(key, site_id) when is_binary(key), do: switched?(key, true, site_id)
 
   def on?(module, site_id) when is_atom(module) do
-    case contract?(module) do
-      true ->
-        switched?(plugin_key(module), module.__contract_values__().on_by_default, site_id)
-
-      false ->
-        true
-    end
+    if contract?(module),
+      do: switched?(plugin_key(module), module.__contract_values__().on_by_default, site_id),
+      else: true
   end
 
   @doc """

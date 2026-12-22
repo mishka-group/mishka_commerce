@@ -132,10 +132,7 @@ defmodule MishkaCommerce.Store.Helpers.Rates do
     typed = typed(currency, base)
     plugin = given[currency.code]
 
-    case Settings.get(@provider, site_id) do
-      true -> plugin || typed
-      false -> typed || plugin
-    end
+    if Settings.get(@provider, site_id), do: plugin || typed, else: typed || plugin
   end
 
   defp typed(%{rate: %Decimal{} = rate, rate_from: base, rate_at: at}, base),

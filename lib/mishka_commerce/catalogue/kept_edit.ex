@@ -12,6 +12,8 @@ defmodule MishkaCommerce.Catalogue.KeptEdit do
   that somebody saved it since. It is written over on each change, and goes when the product is saved, or the person
   throws it away. One nobody came back to goes after thirty days.
 
+  The product is one of the same store: its foreign key has the store in it.
+
   Nobody but its person reads it, a master included, and it is told on no topic.
   """
 
@@ -34,7 +36,7 @@ defmodule MishkaCommerce.Catalogue.KeptEdit do
     references do
       reference :site, on_delete: :delete
       reference :user, on_delete: :delete
-      reference :product, on_delete: :delete
+      reference :product, on_delete: :delete, match_with: [site_id: :site_id]
     end
   end
 

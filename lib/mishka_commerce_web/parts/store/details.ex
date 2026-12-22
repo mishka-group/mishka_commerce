@@ -91,6 +91,8 @@ defmodule MishkaCommerceWeb.Parts.Store.Details do
   defp address({:error, :not_found}), do: nil
 
   defp facts(profile, site_id) do
+    [main | _others] = Languages.site(site_id)
+
     columns = [
       [
         {"legal-name", gettext("Legal name"), profile.legal_name},
@@ -100,8 +102,7 @@ defmodule MishkaCommerceWeb.Parts.Store.Details do
       [
         {"currency", gettext("Currency"),
          "#{profile.currency}, #{Money.currency_name(profile.currency)}"},
-        {"language", gettext("Main language"),
-         site_id |> Languages.site() |> List.first() |> Languages.name()},
+        {"language", gettext("Main language"), Languages.name(main)},
         {"time-zone", gettext("Time zone"), TimeZones.name(profile.time_zone)},
         {"weights", gettext("Weights"), weights(profile.weight_unit)}
       ]

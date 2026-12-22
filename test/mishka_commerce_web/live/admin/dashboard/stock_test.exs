@@ -22,30 +22,25 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
 
   defp list(conn) do
     {:ok, view, _html} = live(conn, @path)
-    render_async(view, 2_000)
+    at_rest(view)
     view
-  end
-
-  defp settled(view) do
-    Enum.each(1..6, fn _hop -> render(view) end)
-    render_async(view, 2_000)
   end
 
   defp filter(view, values) do
     view |> element("#commerce-stock form[phx-change=filter]") |> render_change(values)
-    settled(view)
+    at_rest(view)
   end
 
   defp click(view, testid) do
     view |> element("[data-testid=#{testid}]") |> render_click()
-    settled(view)
+    at_rest(view)
   end
 
   defp submit(view, window, values) do
-    settled(view)
+    at_rest(view)
     view |> element("##{window} form") |> render_change(%{"form" => values})
     view |> element("##{window} form") |> render_submit(%{"form" => values})
-    settled(view)
+    at_rest(view)
   end
 
   # A press on a variant in the open list of the batch's picker.
@@ -54,17 +49,17 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
     |> element("#commerce-stock-batch [phx-hook$=SearchSelect][id*=variant_ids]")
     |> render_hook("relation_toggle", %{"filter" => "variant_ids", "id" => id, "label" => "It"})
 
-    settled(view)
+    at_rest(view)
   end
 
   defp open(view, id) do
     send(view.pid, {:row_action, "stock_change", %{"id" => id}})
-    settled(view)
+    at_rest(view)
   end
 
   defp undo(view) do
     view |> element("[phx-click=gervaz_toast_undo]") |> render_click()
-    settled(view)
+    at_rest(view)
   end
 
   defp sells(world, name, called, facts \\ []) do
@@ -134,7 +129,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
       render_hook(view, "stock_move", %{})
       send(view.pid, {:row_action, "batch_receive", %{"id" => id}})
       render_hook(view, "stock_rule", %{"rule" => "low"})
-      settled(view)
+      at_rest(view)
 
       assert_stock(world, :mug, to_sell: 12)
       assert Settings.get("commerce.stock.low_email", site.id)
@@ -270,7 +265,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
       refute render_hook(view, "stock_open", %{"id" => id}) =~ "Foreign Bowl"
       refute render_hook(view, "stock_open", %{"id" => "no id"}) =~ "Foreign Bowl"
       refute render_hook(view, "stock_low", %{"id" => id}) =~ "Foreign Bowl"
-      assert settled(view) =~ "It is not here any more."
+      assert at_rest(view) =~ "It is not here any more."
     end
   end
 
@@ -293,7 +288,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
       view = list(admin_conn(site, @keeper))
       {form, rows} = counting(view, %{mug => "11", bowl => "0"})
       render_submit(form, %{"rows" => rows})
-      html = settled(view)
+      html = at_rest(view)
 
       assert unmarked(html) =~ "The count is saved: 2 variants changed."
       world |> assert_stock(:mug, to_sell: 11) |> assert_stock(:bowl, state: :sold_out)
@@ -309,7 +304,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
       {form, rows} = counting(view, %{mug => "11", bowl => "-3"})
       render_submit(form, %{"rows" => rows})
 
-      assert unmarked(settled(view)) =~ "A whole number from 0 to 99,999"
+      assert unmarked(at_rest(view)) =~ "A whole number from 0 to 99,999"
       world |> assert_stock(:mug, to_sell: 12) |> assert_stock(:bowl, to_sell: 4)
     end
 
@@ -319,14 +314,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
       view = list(admin_conn(site, @keeper))
       {form, rows} = counting(view, %{id => "11"})
       {:ok, _hold} = hold(world, :ana, mug: 3)
-      settled(view)
+      at_rest(view)
       render_submit(form, %{"rows" => rows})
-      html = unmarked(settled(view))
+      html = unmarked(at_rest(view))
       assert html =~ "Somebody changed this to “9” meanwhile. Save again to keep yours."
       assert_stock(world, :mug, on_shelf: 12, held: 3)
 
       render_submit(form, %{"rows" => rows})
-      settled(view)
+      at_rest(view)
       assert_stock(world, :mug, to_sell: 11, held: 3)
     end
 
@@ -340,13 +335,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
       {form, rows} = counting(view, %{id => "11"})
       {:ok, _hold} = hold(world, :ana, mug: 3)
       render_submit(form, %{"rows" => rows})
-      assert unmarked(settled(view)) =~ "Somebody changed this to “9” meanwhile"
+      assert unmarked(at_rest(view)) =~ "Somebody changed this to “9” meanwhile"
 
       typed = &%{"_target" => ["rows", id, "to_sell"], "rows" => %{id => %{"to_sell" => &1}}}
       for units <- ["1", "10"], do: render_change(form, typed.(units))
-      refute unmarked(settled(view)) =~ "Somebody changed this"
+      refute unmarked(at_rest(view)) =~ "Somebody changed this"
       render_submit(form, %{"rows" => %{id => %{"to_sell" => "10"}}})
-      settled(view)
+      at_rest(view)
       assert_stock(world, :mug, to_sell: 10, held: 3)
     end
 
@@ -395,7 +390,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
 
       filter(view, %{"q" => ""})
       view |> element("#commerce-stock button", "Low or sold out, nothing") |> render_click()
-      settled(view)
+      at_rest(view)
       assert has_element?(view, "[data-testid=commerce-stock-mark]")
       refute has_element?(view, "#commerce-stock", "Moss Mug")
 
@@ -417,7 +412,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
       view = list(admin_conn(site, @keeper))
       stocked(world, :mug, 30)
       send(view.pid, {:commerce, "stock", "changed", %{id: nil, site_id: site.id}})
-      settled(view)
+      at_rest(view)
       assert words(view, "commerce-stock-tile-to-sell") =~ "42"
     end
   end
@@ -442,11 +437,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
       assert_stock(world, :mug, coming: 12, to_sell: 1)
 
       send(view.pid, {:row_action, "batch_receive", %{"id" => id}})
-      assert unmarked(settled(view)) =~ "Kiln firing 49 is on the shelf: 12 units."
+      assert unmarked(at_rest(view)) =~ "Kiln firing 49 is on the shelf: 12 units."
       assert_stock(world, :mug, coming: 0, to_sell: 13)
 
       send(view.pid, {:row_action, "batch_receive", %{"id" => id}})
-      settled(view)
+      at_rest(view)
       assert_stock(world, :mug, to_sell: 13)
       assert_adds_up(world)
     end
@@ -490,7 +485,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
       assert_stock(world, :bowl, coming: 7, to_sell: 0)
 
       send(view.pid, {:row_action, "batch_receive", %{"id" => id}})
-      settled(view)
+      at_rest(view)
       assert_stock(world, :mug, coming: 0, to_sell: 6)
       assert_stock(world, :bowl, coming: 0, to_sell: 7)
       assert_adds_up(world)
@@ -566,7 +561,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
 
       assert unmarked(render_hook(view, "stock_place", %{"id" => room})) =~ "5 units"
       render_hook(view, "place_remove", %{})
-      settled(view)
+      at_rest(view)
       assert length(MishkaCommerce.list_places!(tenant: site.id, authorize?: false)) == 2
     end
   end
@@ -598,7 +593,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
 
     :telemetry.attach(id, [:mishka_commerce, :repo, :query], &__MODULE__.count/4, counter)
     view = list(conn)
-    settled(view)
+    at_rest(view)
     :telemetry.detach(id)
     GenServer.stop(view.pid)
     :counters.get(counter, 1)

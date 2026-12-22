@@ -25,7 +25,9 @@ defmodule MishkaCommerce.Stock.Batch do
 
   alias MishkaCmsCore.Runtime.Resources.Changes.TenantFromSite
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
-  alias MishkaCommerce.Stock.Changes.{AskMove, BatchLines, Expected, Receive}
+  alias MishkaCommerce.Events
+  alias MishkaCommerce.Resources.Changes.Ask
+  alias MishkaCommerce.Stock.Changes.{BatchLines, Expected, Receive}
 
   @fields [:name, :supplier, :note, :expected_on, :location_id]
 
@@ -128,7 +130,10 @@ defmodule MishkaCommerce.Stock.Batch do
         change transition_state(:received)
         change set_attribute(:received_at, &DateTime.utc_now/0)
         change set_attribute(:group_id, &Ash.UUIDv7.generate/0)
-        change AskMove
+
+        change {Ask,
+                question: Events.stock_before_move(), payload: &__MODULE__.asked/2, on: :units}
+
         change Receive
       end
     end
@@ -227,5 +232,22 @@ defmodule MishkaCommerce.Stock.Batch do
 
   identities do
     identity :one_per_store, [:id]
+  end
+
+  @doc "What the plugins are asked before a batch is put on the shelf (`MishkaCommerce.Resources.Changes.Ask`)."
+  @spec asked(Ash.Changeset.t(), struct() | nil) :: {:ok, %{move: map()}}
+  def asked(%{data: batch}, actor) do
+    %{lines: lines} = Ash.load!(batch, :lines, tenant: batch.site_id, authorize?: false)
+
+    {:ok,
+     %{
+       move: %{
+         kind: :received,
+         batch_id: batch.id,
+         variant_ids: Enum.map(lines, & &1.variant_id),
+         units: Enum.sum_by(lines, & &1.quantity),
+         actor_id: actor && actor.id
+       }
+     }}
   end
 end

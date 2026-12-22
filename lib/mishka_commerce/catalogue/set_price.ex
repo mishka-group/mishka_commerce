@@ -18,23 +18,28 @@ defmodule MishkaCommerce.Catalogue.SetPrice do
 
   @doc """
   Prices `product` again when it is such a set, and every such set with one of the `repriced` variants
-  in it. Answers the ids of those other sets whose price moved, their `version` counted up.
+  in it. Each of those other sets whose price moved counts its `version` up, and is told of as updated.
 
   It runs as the system: a person who may set a price moves the sets that follow it, whatever they are.
   """
-  @spec follow(struct(), [String.t()], struct() | nil) :: {:ok, [String.t()]} | {:error, term()}
+  @spec follow(struct(), [String.t()], struct() | nil) :: :ok | {:error, term()}
   def follow(%{id: id, site_id: site_id} = product, repriced, actor) do
     sets = own(product) ++ with_parts(repriced, site_id)
 
     sets
     |> Enum.uniq()
     |> read(site_id)
-    |> Enum.reduce_while({:ok, []}, fn set, {:ok, moved} ->
+    |> Enum.reduce_while(:ok, fn set, :ok ->
       case price(set, actor) do
-        :same -> {:cont, {:ok, moved}}
-        {:ok, _variant} when set.id == id -> {:cont, {:ok, moved}}
-        {:ok, _variant} -> {:cont, touched(set, moved)}
-        {:error, error} -> {:halt, {:error, error}}
+        {:ok, _variant} when set.id != id ->
+          touch!(set)
+          {:cont, :ok}
+
+        {:error, error} ->
+          {:halt, {:error, error}}
+
+        _its_own_or_the_same ->
+          {:cont, :ok}
       end
     end)
   end
@@ -64,10 +69,9 @@ defmodule MishkaCommerce.Catalogue.SetPrice do
   defp price(%{parts: [_ | _] = parts, variants: [variant], set_percent_off: off}, actor) do
     prices = Enum.map(parts, &{&1.part_variant.price_minor, &1.quantity})
 
-    case Enum.all?(prices, fn {price, _units} -> is_integer(price) end) do
-      true -> moved(variant, sum(prices, off), actor)
-      false -> :same
-    end
+    if Enum.all?(prices, fn {price, _units} -> is_integer(price) end),
+      do: moved(variant, sum(prices, off), actor),
+      else: :same
   end
 
   defp price(_no_set, _actor), do: :same
@@ -93,12 +97,7 @@ defmodule MishkaCommerce.Catalogue.SetPrice do
     )
   end
 
-  defp touched(set, moved) do
-    touch!(set)
-    {:ok, [set.id | moved]}
-  end
-
-  @doc "Counts the version of a product up, so an editor that has it open is told (`:system_touch`)."
+  @doc "Counts the version of a product up, so an editor that has it open and the plugins are told (`:system_touch`)."
   @spec touch!(struct()) :: struct()
   def touch!(product),
     do:

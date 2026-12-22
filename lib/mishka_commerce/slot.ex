@@ -89,10 +89,9 @@ defmodule MishkaCommerce.Slot do
 
     case place do
       %{page: ^page, kind: ^kind, area: area} ->
-        case Plugins.on?(module, context[:site_id]) and drawn?(module, context) do
-          true -> {:reply, %{data | parts: parts ++ [part(slot, area)]}}
-          false -> {:reply, data}
-        end
+        if Plugins.on?(module, context[:site_id]) and drawn?(module, context),
+          do: {:reply, %{data | parts: parts ++ [part(slot, area)]}},
+          else: {:reply, data}
 
       _another ->
         {:reply, data}
@@ -102,10 +101,7 @@ defmodule MishkaCommerce.Slot do
   def join(_module, data), do: {:reply, data}
 
   defp drawn?(module, context) do
-    case function_exported?(module, :shown?, 1) do
-      true -> module.shown?(context)
-      false -> true
-    end
+    if function_exported?(module, :shown?, 1), do: module.shown?(context), else: true
   end
 
   defp part(slot, area) do

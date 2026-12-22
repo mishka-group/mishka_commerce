@@ -145,9 +145,14 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.DraftTest do
         |> ok()
         |> saved()
 
-      merged = Draft.meanwhile(base, mine, theirs)
+      {merged, clashes} = Draft.meanwhile(base, mine, theirs)
       assert %{"name" => "Mine", "tagline" => "A line"} = merged["texts"]["en"]
       assert [%{"price" => "11", "sku" => "NEW"}, _m, %{"key" => "n3"}] = merged["variants"]
+
+      assert Enum.sort(clashes) == [
+               {"texts", "en", "name", "Theirs"},
+               {"variants", "n1", "price", "12"}
+             ]
     end
 
     test "a row they took away goes when it was left alone here, and stays as a new one when not" do
@@ -155,8 +160,23 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.DraftTest do
       mine = Draft.merge(base, %{"variants" => %{"n2" => %{"price" => "11"}}})
       {:ask, _lost, theirs} = Draft.remove_value(base, "o1", "M")
 
-      assert [%{"key" => "n1"}] = Draft.meanwhile(base, base, theirs)["variants"]
-      assert [_s, %{"key" => "n2", "id" => nil}] = Draft.meanwhile(base, mine, theirs)["variants"]
+      assert {%{"variants" => [%{"key" => "n1"}]}, []} = Draft.meanwhile(base, base, theirs)
+      assert {%{"variants" => [_s, kept]}, _none} = Draft.meanwhile(base, mine, theirs)
+      assert %{"key" => "n2", "id" => nil} = kept
+    end
+
+    test "a photo they added stays when the only one of before was taken away here" do
+      [old, new] = for key <- ["p1", "p2"], do: %{"key" => key, "id" => key, "alt" => ""}
+      base = %{sized() | "photos" => [old]}
+
+      assert {%{"photos" => [^new]}, []} =
+               Draft.meanwhile(base, %{base | "photos" => []}, %{base | "photos" => [old, new]})
+    end
+
+    test "the same price typed in another way is no change of two people" do
+      base = saved(sized())
+      price = &Draft.merge(base, %{"variants" => %{"n1" => %{"price" => &1}}})
+      assert {_draft, []} = Draft.meanwhile(base, price.("15"), price.("15.00"))
     end
   end
 

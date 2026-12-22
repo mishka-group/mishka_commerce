@@ -38,18 +38,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
     ready(view)
   end
 
-  # The rows and then their counts are read beside the page, the counts once the rows are there.
   defp ready(view) do
-    Enum.each(1..2, fn _read ->
-      settled(view)
-      render_async(view, 5_000)
-    end)
-
-    settled(view)
-  end
-
-  defp settled(view) do
-    Enum.each(1..4, fn _hop -> render(view) end)
+    at_rest(view)
     view
   end
 
@@ -77,7 +67,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
 
   defp press(view, action) do
     view |> element(~s([phx-value-action="#{action}"])) |> render_click()
-    settled(view)
+    at_rest(view)
+    view
   end
 
   defp menu(view, world, name, event) do
@@ -85,7 +76,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
     |> element(~s(#{row(world, name)} [phx-value-event="product_#{event}"]))
     |> render_click()
 
-    settled(view)
+    at_rest(view)
+    view
   end
 
   defp rows(view) do
@@ -98,7 +90,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
 
   defp undo(view) do
     view |> element("[data-role=gervaz-toast] button", "Undo") |> render_click()
-    settled(view)
+    at_rest(view)
+    view
   end
 
   describe "the list" do
@@ -208,10 +201,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
       world = selling(world, :mug)
       menu = site |> opened() |> element("#{row(world, :mug)} [popover]") |> render()
 
-      case Code.ensure_loaded?(Tailwind) and function_exported?(Tailwind, :menu_hook, 0) do
-        true -> assert menu =~ ~s(phx-hook="#{Function.capture(Tailwind, :menu_hook, 0).()}")
-        false -> refute menu =~ "phx-hook"
-      end
+      if Code.ensure_loaded?(Tailwind) and function_exported?(Tailwind, :menu_hook, 0),
+        do:
+          assert(menu =~ ~s(phx-hook="#{Function.capture(Tailwind, :menu_hook, 0).()}"),
+            else: refute(menu =~ "phx-hook")
+          )
     end
 
     test "each move of the menu says what it does, in a line", %{site: site, world: world} do
@@ -270,7 +264,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
       assert view |> render() |> unmarked() =~ "Archive 1 product?"
 
       view |> element("[data-role=gervaz-question] form") |> render_submit()
-      settled(view)
+      at_rest(view)
       assert %{status: :archived} = now(world, :mug)
       refute has_element?(view, row(world, :mug))
     end
@@ -287,7 +281,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
 
       view |> picked(world, [:bowl]) |> press(:archive)
       view |> element("[data-role=gervaz-question] form") |> render_submit()
-      settled(view)
+      at_rest(view)
       assert [_first, _second] = rows(view)
       refute has_element?(view, "[data-testid=commerce-products-picked]")
 
@@ -357,7 +351,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
       menu(view, world, :mug, "archive")
       assert unmarked(render(view)) =~ "Archive #{name(world, :mug)}?"
       view |> element("[data-role=gervaz-question] form") |> render_submit()
-      settled(view)
+      at_rest(view)
       assert %{status: :archived} = now(world, :mug)
     end
 
@@ -383,7 +377,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
       |> element("[data-testid=commerce-variants-grid]")
       |> render_submit(%{"rows" => %{id => cells}})
 
-      settled(view)
+      at_rest(view)
     end
 
     test "opens from the list, keeps the filters and closes again", %{site: site, world: world} do
@@ -608,10 +602,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
       selling(world, :mug)
       view = opened(site)
       view |> element("[data-testid=commerce-products-export]") |> render_click()
-      settled(view)
+      at_rest(view)
 
       view |> element("#commerce-products-io-form form") |> render_submit(%{})
-      settled(view)
+      at_rest(view)
       assert has_element?(view, "[data-testid=commerce-products-download]")
     end
   end

@@ -187,7 +187,8 @@ defmodule MishkaCommerce.Money do
     digits = digits(currency)
 
     with {:ok, number} <- TypedNumber.read(text, [signs: signs, decimals: digits] ++ opts) do
-      {:ok, number |> Decimal.mult(Integer.pow(10, digits)) |> Decimal.to_integer()}
+      minor = number |> Decimal.mult(Integer.pow(10, digits)) |> Decimal.to_integer()
+      {:ok, minor}
     end
   end
 

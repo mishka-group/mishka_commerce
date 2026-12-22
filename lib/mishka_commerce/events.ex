@@ -21,15 +21,14 @@ defmodule MishkaCommerce.Events do
   `MishkaCommerce.Hooks.Notices` gives the notices to the installer's list of events, which Mishka
   Automation offers as what a workflow starts on, so a new one needs nothing more.
 
-  A new name is one line in the block of its own area below.
+  A new name is one line beside those of its own area below. The areas stand in the same order in each list, and the
+  parts of a phone's pages (`commerce:mobile:*`) come last.
   """
 
   # {name, page, kind of page part, area of the page}
   @places [
-    # Overview
     {"commerce:overview:cards", "commerce.overview", :panel, "cards"},
     {"commerce:overview:needs", "commerce.overview", :fact, "needs"},
-    # Orders
     {"commerce:orders:filters", "commerce.orders", :filter, nil},
     {"commerce:orders:bulk_actions", "commerce.orders", :bulk_action, nil},
     {"commerce:orders:columns", "commerce.orders", :column, nil},
@@ -38,7 +37,6 @@ defmodule MishkaCommerce.Events do
     {"commerce:order:timeline", "commerce.order", :panel, "timeline"},
     {"commerce:order:side", "commerce.order", :panel, "side"},
     {"commerce:order:risk", "commerce.order", :panel, "risk"},
-    # Catalogue
     {"commerce:products:filters", "commerce.products", :filter, nil},
     {"commerce:products:grid_columns", "commerce.products", :column, "grid"},
     {"commerce:products:columns", "commerce.products", :column, "list"},
@@ -51,25 +49,20 @@ defmodule MishkaCommerce.Events do
     {"commerce:product_edit:related", "commerce.product_edit", :section, "related"},
     {"commerce:product_edit:sold_out", "commerce.product_edit", :section, "sold_out"},
     {"commerce:collection:side", "commerce.collection", :panel, "side"},
-    # Stock
     {"commerce:stock:filters", "commerce.stock", :filter, nil},
     {"commerce:stock:locations", "commerce.stock", :panel, "locations"},
-    # Delivery
     {"commerce:shipment:actions", "commerce.shipment", :header_action, nil},
     {"commerce:shipment:side", "commerce.shipment", :panel, "side"},
     {"commerce:shipping:pickup", "commerce.shipping", :section, "pickup"},
     {"commerce:shipping:local", "commerce.shipping", :section, "local"},
     {"commerce:zone:side", "commerce.zone", :panel, "side"},
-    # Returns
     {"commerce:returns:filters", "commerce.returns", :filter, nil},
     {"commerce:return:actions", "commerce.return", :header_action, nil},
     {"commerce:return:money", "commerce.return", :panel, "money"},
     {"commerce:return:side", "commerce.return", :panel, "side"},
-    # Carts
     {"commerce:carts:recovery", "commerce.carts", :section, "recovery"},
     {"commerce:cart:actions", "commerce.cart", :header_action, nil},
     {"commerce:cart:side", "commerce.cart", :panel, "side"},
-    # Buyers
     {"commerce:customers:tiles", "commerce.customers", :panel, "tiles"},
     {"commerce:customers:groups", "commerce.customers", :tab, "groups"},
     {"commerce:customer:actions", "commerce.customer", :header_action, nil},
@@ -78,25 +71,18 @@ defmodule MishkaCommerce.Events do
     {"commerce:customer:credit", "commerce.customer", :panel, "credit"},
     {"commerce:customer:timeline", "commerce.customer", :panel, "timeline"},
     {"commerce:customer:side", "commerce.customer", :panel, "side"},
-    # Offers
     {"commerce:discount:actions", "commerce.discount", :header_action, nil},
     {"commerce:discount:side", "commerce.discount", :panel, "side"},
-    # Pay
     {"commerce:provider:side", "commerce.provider", :panel, "side"},
     {"commerce:tax:buyers", "commerce.tax", :section, "buyers"},
-    # Storefront
     {"commerce:storefront:blocks", "commerce.storefront", :section, "blocks"},
-    # Mail
     {"commerce:emails:campaigns", "commerce.emails", :section, "campaigns"},
-    # Store
     {"commerce:settings:sections", "commerce.settings", :section, nil},
     {"commerce:stores:columns", "commerce.stores", :column, nil},
     {"commerce:store:cards", "commerce.store", :panel, "cards"},
-    # Extend
     {"commerce:extend:cards", "commerce.extend", :panel, "cards"},
     {"commerce:module:side", "commerce.module", :panel, "side"},
     {"commerce:developers:tools", "commerce.developers", :section, "tools"},
-    # On a phone: the same pages, in their own area
     {"commerce:mobile:tabs", "commerce.overview", :tab, "mobile"},
     {"commerce:mobile:return", "commerce.return", :panel, "mobile"},
     {"commerce:mobile:cart", "commerce.cart", :panel, "mobile"},
@@ -109,49 +95,36 @@ defmodule MishkaCommerce.Events do
   ]
 
   @lists [
-    # Orders
     "commerce:order:steps",
     "commerce:order:documents",
-    # Catalogue
     "commerce:product_edit:kinds",
     "commerce:collections:rules",
-    # Delivery
     "commerce:shipping:rates",
     "commerce:shipping:carriers",
-    # Returns
     "commerce:returns:reasons",
     "commerce:returns:ways",
-    # Buyers
     "commerce:segments:fields",
-    # Offers
     "commerce:discount:kinds",
-    # Pay
     "commerce:payments:providers",
     "commerce:provider:methods",
     "commerce:tax:services",
     "commerce:payouts:exports",
-    # Storefront
     "commerce:storefront:policies",
     "commerce:storefront:search",
     "commerce:storefront:feeds",
     "commerce:storefront:tags",
     "commerce:languages:markets",
     "commerce:languages:texts",
-    # Numbers
     "commerce:reports:kinds",
     "commerce:reports:splits",
     "commerce:live:events",
     "commerce:live:boxes",
-    # Mail
     "commerce:emails:channels",
-    # Custom
     "commerce:fields:kinds",
     "commerce:fields:records",
     "commerce:rules:parts",
-    # Io
     "commerce:io:formats",
     "commerce:io:sources",
-    # Store
     "commerce:plan:meters"
   ]
 
@@ -163,43 +136,28 @@ defmodule MishkaCommerce.Events do
 
   # {name, the keys of the payload a plugin may change}. With none it lets the thing go on or refuses.
   @changes [
-    # Catalogue
     {"commerce:product:before_publish", []},
     {"commerce:product:before_delete", []},
     {"commerce:product:before_show", []},
-    # Stock
     {"commerce:stock:before_move", []},
-    # Carts and checkout
     {"commerce:cart:before_add", [:unit_price_minor]},
     {"commerce:checkout:before_start", []},
-    # Orders
     {"commerce:order:before_place", []},
     {"commerce:order:before_step", []},
     {"commerce:order:before_change", []},
     {"commerce:order:before_refund", []},
-    # Pay
     {"commerce:refund:before_send", []},
     {"commerce:tax:before_calculate", [:lines]},
-    # Returns
     {"commerce:return:before_accept", []},
-    # Delivery
     {"commerce:shipment:before_label", []},
-    # Offers
     {"commerce:discount:before_apply", [:amount_minor]},
-    # Buyers
     {"commerce:customer:before_merge", []},
-    # Storefront
     {"commerce:search:before_query", [:query]},
-    # Mail
     {"commerce:email:before_send", [:subject, :body]},
-    # Custom
     {"commerce:fields:before_save", []},
-    # Io
     {"commerce:io:before_import", [:rows]},
     {"commerce:io:before_export", [:rows]},
-    # Extend
     {"commerce:extend:before_switch_off", []},
-    # Store
     {"commerce:store:before_create", []},
     {"commerce:store:before_pause", []},
     {"commerce:store:before_close", []},
@@ -209,7 +167,6 @@ defmodule MishkaCommerce.Events do
   @questions Enum.map(@changes, &elem(&1, 0))
 
   @notices [
-    # Catalogue
     "commerce:product:created",
     "commerce:product:updated",
     "commerce:product:published",
@@ -217,36 +174,28 @@ defmodule MishkaCommerce.Events do
     "commerce:collection:created",
     "commerce:collection:updated",
     "commerce:collection:deleted",
-    # Stock
     "commerce:stock:moved",
     "commerce:stock:ran_low",
     "commerce:stock:came_back",
     "commerce:stock:back_for_buyer",
     "commerce:stock:confirm_buyer",
-    # Carts and checkout
     "commerce:cart:left",
     "commerce:checkout:paid",
     "commerce:payment:accepted",
-    # Orders
     "commerce:order:placed",
     "commerce:order:paid",
     "commerce:order:changed",
     "commerce:order:step_done",
     "commerce:order:refunded",
-    # Pay
     "commerce:refund:sent",
     "commerce:payout:paid",
     "commerce:payout:failed",
-    # Returns
     "commerce:return:asked",
     "commerce:return:received",
-    # Delivery
     "commerce:shipment:moved",
-    # Buyers
     "commerce:customer:erased",
     "commerce:segment:joined",
     "commerce:segment:left",
-    # Store
     "commerce:store:created",
     "commerce:store:opened",
     "commerce:store:paused",
@@ -336,9 +285,8 @@ defmodule MishkaCommerce.Events do
   def notice_field(field, name), do: one_of(field, name, @notices, "a notice")
 
   defp one_of(field, name, names, what) do
-    case name in names do
-      true -> {:ok, field, name}
-      false -> {:error, field, "#{inspect(name)} is not #{what} of MishkaCommerce.Events"}
-    end
+    if name in names,
+      do: {:ok, field, name},
+      else: {:error, field, "#{inspect(name)} is not #{what} of MishkaCommerce.Events"}
   end
 end

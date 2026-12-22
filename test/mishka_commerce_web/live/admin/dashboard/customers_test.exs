@@ -23,13 +23,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomersTest do
 
   defp list(conn) do
     {:ok, view, _html} = live(conn, @path)
-    render_async(view, 2_000)
+    at_rest(view)
     view
   end
 
   defp filter(view, values) do
     view |> element("#commerce-customers form[phx-change=filter]") |> render_change(values)
-    render_async(view, 2_000)
+    at_rest(view)
   end
 
   defp pick(view, customers) do
@@ -41,16 +41,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomersTest do
   end
 
   defp submit(view, window, values) do
-    render_async(view, 2_000)
+    at_rest(view)
     view |> element("##{window} form") |> render_submit(%{"form" => values})
-    settled(view)
+    at_rest(view)
   end
 
   # A button of a toast or of the list tells the page, and the page the list: each is a message.
-  defp settled(view) do
-    Enum.each(1..6, fn _hop -> render(view) end)
-    render_async(view, 2_000)
-  end
 
   defp names(store) do
     MishkaCommerce.list_customers!(by(store)) |> Enum.map(& &1.name) |> Enum.sort()
@@ -242,7 +238,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomersTest do
 
     assert tags.() == %{"Mara Voss" => ["Press"], "Ada Whitfield" => ["press"]}
     view |> element("[phx-click=gervaz_toast_undo]") |> render_click()
-    settled(view)
+    at_rest(view)
     assert tags.() == %{"Mara Voss" => ["Press"], "Ada Whitfield" => []}
   end
 
@@ -259,7 +255,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomersTest do
     submit(view, "commerce-customers-tag", %{"tag" => "press"})
     MishkaCommerce.merge_customer!(mara, ada.id, by(store))
     view |> element("[phx-click=gervaz_toast_undo]") |> render_click()
-    assert settled(view) =~ "The tag could not be taken off everybody"
+    assert at_rest(view) =~ "The tag could not be taken off everybody"
     assert %{tags: []} = MishkaCommerce.get_customer!(mara.id, by(store))
   end
 
@@ -276,7 +272,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomersTest do
     |> element("[phx-click=bulk_action][phx-value-action=merge]")
     |> render_click()
 
-    html = render_async(view, 2_000)
+    html = at_rest(view)
     assert html =~ "This cannot be taken back."
     assert html =~ "What moves from"
 
@@ -306,7 +302,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomersTest do
   test "a new customer comes to the open page", %{site: site, store: store} do
     view = list(admin_conn(site, @keeper))
     customer(store, "Mara Voss")
-    assert settled(view) =~ "mara.voss@example.com"
+    assert at_rest(view) =~ "mara.voss@example.com"
   end
 
   test "a master acting in one store adds to it", %{store: store} do
@@ -343,7 +339,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomersTest do
     |> element("[data-testid=commerce-customers-view]", "With store credit")
     |> render_click()
 
-    settled(view)
+    at_rest(view)
 
     assert [mara] = order(view)
     assert mara =~ "Mara Voss"
@@ -431,7 +427,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomersTest do
   } do
     view = list(admin_conn(site, @keeper))
     view |> element("[data-testid=commerce-customers-add]") |> render_click()
-    render_async(view, 2_000)
+    at_rest(view)
 
     ada = %{"name" => "Ada Whitfield", "email" => "ada@example.com", "city" => "Kyoto"}
     typed(view, "country", "Atlantis")

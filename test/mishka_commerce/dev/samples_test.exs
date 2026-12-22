@@ -109,8 +109,9 @@ defmodule MishkaCommerce.Dev.SamplesTest do
         payments = Ash.read!(Payment, scope)
         assert Enum.all?(payments, &(&1.currency == profile(id).currency))
 
-        {connections |> Enum.map(& &1.provider) |> Enum.sort(), payments != [],
-         :test |> MishkaCommerce.tax_places!(scope) |> Enum.map(& &1.country)}
+        providers = connections |> Enum.map(& &1.provider) |> Enum.sort()
+        countries = :test |> MishkaCommerce.tax_places!(scope) |> Enum.map(& &1.country)
+        {providers, payments != [], countries}
       end
 
     by_hand = if Code.ensure_loaded?(Bank), do: ["offline"], else: []

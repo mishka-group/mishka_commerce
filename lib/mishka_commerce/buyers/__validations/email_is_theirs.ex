@@ -15,14 +15,12 @@ defmodule MishkaCommerce.Buyers.Validations.EmailIsTheirs do
 
   @impl true
   def validate(%{data: %{user_id: user_id}} = changeset, _opts, _context) do
-    case is_binary(user_id) and Changeset.changing_attribute?(changeset, :email) do
-      true ->
-        {:error,
-         field: :email,
-         message: dgettext_noop("errors", "is the one they sign in with, and theirs to change")}
-
-      false ->
-        :ok
+    if is_binary(user_id) and Changeset.changing_attribute?(changeset, :email) do
+      {:error,
+       field: :email,
+       message: dgettext_noop("errors", "is the one they sign in with, and theirs to change")}
+    else
+      :ok
     end
   end
 end

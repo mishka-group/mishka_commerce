@@ -26,6 +26,10 @@ defmodule MishkaCommerce.Pay do
       another total or way is refused. Give it the next `attempt`, which ends the older ones.
     * The tax in the total was counted for this store and currency, with this set of keys, and not too long ago
       (`MishkaCommerce.Pay.Tax.holds?/3`).
+    * What the buyer is asked for, what the order will say and the tax that was counted are one sum.
+    * No tax is an answer only while the store has no tax service. One that is broken sells nothing.
+    * The money is held on the card until the order ships where the store asked for it and the provider can.
+    * While every provider of the store is still tried out, an order that costs nothing is a trial too.
 
   ## When the money arrives
 
@@ -44,10 +48,17 @@ defmodule MishkaCommerce.Pay do
   `order_changed/2`, `refresh/1`, `place_order/1`, `capture/1`, `refund/3`, `accept/2` and `give_back/2`. Only `settle/3`
   belongs in one.
 
+  What is true now is the answer: the money may have been sent by an earlier press nobody heard the end of. Held
+  money was never taken, so it is let go. The payment's own id names its refund, so it is sent once. Only a payment
+  settled by hand says who gave the money back.
+
   ## What goes wrong
 
   Every function answers `{:error, sentence}`, a text for the person who sees it, with nothing of the provider's
   in it. What the provider said is in telemetry, by the name of its error.
+
+  A question the shop asked wrongly is ours to repair, so the buyer reads a plain sentence and not what was wrong
+  with it.
 
   ## Telemetry
 
@@ -167,7 +178,6 @@ defmodule MishkaCommerce.Pay do
       }),
       do: {:error, gettext("There is nothing to pay.")}
 
-  # While every provider of the store is still tried out, an order that costs nothing is a trial too.
   defp free_key_set(site_id) do
     modes = for %{state: :on, mode: mode} <- connections(site_id), do: mode
     if modes != [] and Enum.all?(modes, &(&1 == :test)), do: :test, else: :live
@@ -223,7 +233,6 @@ defmodule MishkaCommerce.Pay do
   @spec figures(String.t(), String.t(), Money.t()) :: Figures.t()
   defdelegate figures(site_id, order_id, total), to: Figures, as: :of
 
-  # What the buyer is asked for, what the order will say and the tax that was counted are one sum.
   defp summed(%{snapshot: bought, total: total, tax: tax}) do
     if Snapshot.total(bought) == total and tax_in(bought) == counted(tax),
       do: :ok,
@@ -242,7 +251,6 @@ defmodule MishkaCommerce.Pay do
 
   defp sale(asked), do: %{total: asked.total, delivery: asked[:delivery]}
 
-  # No tax is an answer only while the store has no tax service. One that is broken sells nothing.
   defp taxed(nil, site_id, _asked, _key_set) do
     case Tax.service(site_id) do
       {:off, _sentence} -> :ok
@@ -325,7 +333,6 @@ defmodule MishkaCommerce.Pay do
     }
   end
 
-  # Held on the card until the order ships, where the store asked for it and the provider can.
   defp hold?(way, site_id) do
     Settings.get("commerce.pay.capture_when_sent", site_id) == true and
       match?({:ok, _provider}, Provider.capable(way.provider, :capture))
@@ -554,7 +561,6 @@ defmodule MishkaCommerce.Pay do
     end
   end
 
-  # What is not placed yet for any other reason is tried again by the job.
   defp ordered(payment) do
     case {Driving.drive(payment), Settling.payment(payment.id, payment.site_id)} do
       {{:refused, sentence}, now} ->
@@ -598,7 +604,6 @@ defmodule MishkaCommerce.Pay do
     end
   end
 
-  # What is true now is the answer: it may have been sent by an earlier press nobody heard the end of.
   defp went({:ok, %{status: status} = now}, _sent, _kept) when status in [:refunded, :canceled],
     do: {:ok, now}
 
@@ -621,7 +626,6 @@ defmodule MishkaCommerce.Pay do
     end
   end
 
-  # Held money was never taken: it is let go. The payment's own id names the refund, so it is sent once.
   defp send_back(%{status: :authorized} = payment) do
     span(:refund, payment, fn ->
       MishkaPay.cancel_payment(payment.provider, payment.provider_id, payment.tenant)
@@ -631,8 +635,6 @@ defmodule MishkaCommerce.Pay do
   defp send_back(payment),
     do: refund(payment, :all, reference: payment.id, by: payment.given_back_by_id)
 
-  # Only a payment settled by hand says who gave the money back, and only a mishka_pay that has such
-  # payments takes it.
   defp by_hand(%{provider: provider}, opts) do
     if Keys.by_hand?(provider),
       do: opts |> Keyword.take([:by, :note]) |> Map.new(),
@@ -679,7 +681,6 @@ defmodule MishkaCommerce.Pay do
   defp sentence(%MishkaPay.Errors.Rejected{}),
     do: gettext("The provider refused it. Look at its own page for the reason.")
 
-  # The shop asked wrongly, which is ours to repair and not the buyer's to understand.
   defp sentence(%MishkaPay.Errors.Invalid{}),
     do: gettext("The provider was asked for something it does not take. Tell the store about it.")
 

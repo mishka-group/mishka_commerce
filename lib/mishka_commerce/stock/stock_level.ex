@@ -105,6 +105,12 @@ defmodule MishkaCommerce.Stock.StockLevel do
     end
   end
 
+  calculations do
+    calculate :cost_minor, :integer, expr(on_shelf * (shelf.cost_minor || 0)) do
+      description "What the units there cost."
+    end
+  end
+
   aggregates do
     sum :moves_total, :moves, :quantity, default: 0
 

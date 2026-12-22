@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-defmodule MishkaCommerce.Stock.Helpers.Ask do
+defmodule MishkaCommerce.Stock.Actions.BackInStock do
   @moduledoc """
   What a visitor's two actions on `MishkaCommerce.Stock.BackInStockRequest` do.
 

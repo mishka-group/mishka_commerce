@@ -13,13 +13,18 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
 
   A mistake is `{key, sentence}` under the field of the form that draws it, the key naming the cell: `{"n2.price", ...}`
   under `:variants_grid`, `{"en.name", ...}` under `:draft`, `{"en.slug", ...}` under `:listing`.
+
+  An option nobody filled in is not one, and a language with no word in it is one the product is not translated to. A
+  new variant with no code gets one, while an emptied box of a saved one keeps the code it has.
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
+  alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCommerce.Helpers.TypedNumber
   alias MishkaCommerceWeb.FieldTypes.{Money, StructFields}
+  alias MishkaCommerceWeb.FormTemplates.Meanwhile
   alias MishkaCommerceWeb.Parts.Catalogue.Editor.Draft
   alias MishkaGervaz.Errors
 
@@ -71,7 +76,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
     boxed(said)
   end
 
-  # Each mistake under the box that draws its cell, the address and the search words apart from the others.
   defp boxed(said) do
     said
     |> Enum.uniq()
@@ -92,23 +96,18 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
           do:
             {:texts, {"#{language}.#{word}", gettext("{$most} characters at most.", most: most)}}
 
-    case moment == :save and Draft.blank?(texts[main]["name"]) do
-      true ->
-        [
-          {:texts,
-           {"#{main}.name",
-            gettext("Give it a name in {$language}: it is what a buyer reads first.",
-              language: Languages.name(main)
-            )}}
-          | long
-        ]
-
-      false ->
-        long
-    end
+    if moment == :save and Draft.blank?(texts[main]["name"]),
+      do: [{:texts, {"#{main}.name", nameless(main)}} | long],
+      else: long
   end
 
   defp words(_draft, _no_languages, _moment), do: []
+
+  defp nameless(main) do
+    gettext("Give it a name in {$language}: it is what a buyer reads first.",
+      language: Languages.name(main)
+    )
+  end
 
   defp options(_draft, :typing), do: []
 
@@ -229,11 +228,9 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
 
   defp rows(list), do: Enum.map(list, & &1["key"])
 
-  # An option nobody filled in is not one.
   defp named(options),
     do: Enum.reject(options, &(Draft.blank?(&1["name"]) and &1["values"] == []))
 
-  # A language with no word in it is one the product is not translated to.
   defp written(%{"texts" => texts}, %{languages: [main | _others] = languages}) do
     Enum.filter(languages, fn language ->
       words = Map.get(texts, language, %{})
@@ -285,7 +282,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
     |> then(&given(row, &1))
   end
 
-  # A new variant with no code gets one; an emptied box of a saved one keeps the code it has.
   defp with_code(facts, %{"sku" => sku}),
     do: if(Draft.blank?(sku), do: facts, else: Map.put(facts, :sku, sku))
 
@@ -347,6 +343,30 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
     errors |> Enum.flat_map(&placed(&1, keys, draft)) |> boxed()
   end
 
+  @doc """
+  What two people changed at once (`MishkaCommerceWeb.Parts.Catalogue.Editor.Draft.meanwhile/3`), under the field that draws
+  it and keyed by its cell: what the other one saved, so a person sees it before a second save writes over it.
+  """
+  @spec meanwhile([Draft.clash()]) :: mistakes()
+  def meanwhile(clashes) do
+    clashes
+    |> Enum.map(fn {list, key, cell, theirs} ->
+      list = String.to_existing_atom(list)
+      {list, {name(list, key, cell), Meanwhile.said(shown(cell, theirs))}}
+    end)
+    |> boxed()
+  end
+
+  defp shown("state", "live"), do: gettext("Live")
+  defp shown("state", _state), do: gettext("Draft")
+  defp shown("active", "true"), do: gettext("On sale")
+  defp shown("active", _off), do: gettext("Not on sale")
+  defp shown("values", [_ | _] = values), do: Localized.list(values)
+  defp shown(cell, theirs) when cell in ["shows", "kind"] or is_map(theirs), do: :another
+  defp shown(_cell, theirs) when is_binary(theirs), do: if(!Draft.blank?(theirs), do: theirs)
+  defp shown(_cell, theirs) when is_number(theirs), do: to_string(theirs)
+  defp shown(_cell, _nothing), do: nil
+
   defp placed(%{path: [:content, list, index | _deeper]} = error, keys, _draft)
        when is_integer(index) do
     cell = cell(Map.get(error, :field))
@@ -356,7 +376,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
   defp placed(%{path: [:content, list | _the_list]} = error, _keys, _draft),
     do: [{list, sentence(error, cell(Map.get(error, :field)))}]
 
-  # What a live product may not lose (`MishkaCommerce.Catalogue.Changes.KeepSellable`).
   defp placed(%{field: :price_minor}, _keys, draft) do
     for %{"key" => key, "price" => price, "active" => "true"} <- draft["variants"],
         Draft.blank?(price),

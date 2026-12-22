@@ -30,20 +30,18 @@ defmodule MishkaCommerce.Stock.Validations.RoomForPlace do
 
     places = Ash.Query.filter(Location, active)
 
-    case Ash.count!(places, tenant: site_id, authorize?: false) < Places.most() do
-      true ->
-        :ok
-
-      false ->
-        {:error,
-         InvalidAttribute.exception(
-           field: :name,
-           message:
-             dgettext_noop(
-               "errors",
-               "A store holds 6 places. More than that is the work of a warehouse plugin."
-             )
-         )}
+    if Ash.count!(places, tenant: site_id, authorize?: false) < Places.most() do
+      :ok
+    else
+      {:error,
+       InvalidAttribute.exception(
+         field: :name,
+         message:
+           dgettext_noop(
+             "errors",
+             "A store holds 6 places. More than that is the work of a warehouse plugin."
+           )
+       )}
     end
   end
 end

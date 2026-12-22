@@ -23,6 +23,9 @@ defmodule MishkaCommerce.Pay.Tax do
   Before the service is asked, the plugins of `commerce:tax:before_calculate` may change the lines or refuse.
   What they answer is checked again like a form's.
 
+  Neither is what the service answers taken on trust: it must be of this store, in this currency, and never below
+  zero.
+
   A buyer marked "no tax" (`no_tax: true`) pays none while the store's switch says so. A delivery that is not
   taxed is not sent.
 
@@ -36,6 +39,9 @@ defmodule MishkaCommerce.Pay.Tax do
 
   `holds?/3` asks the same of the answer a checkout is opened with, all but the lines and the buyer: ask
   `calculate/3` once more, with the last answer, as the buyer presses the button.
+
+  A store that changed its keys or a place while the service counted has an answer to something else, which is not
+  kept.
 
   ## Telemetry
 
@@ -109,7 +115,6 @@ defmodule MishkaCommerce.Pay.Tax do
     end
   end
 
-  # What decides the tax beside the cart itself.
   defp basis(site_id, service) do
     own = if function_exported?(service, :basis, 1), do: service.basis(site_id)
     switches = Enum.map(@switches, &Settings.get(&1, site_id))
@@ -269,7 +274,6 @@ defmodule MishkaCommerce.Pay.Tax do
       :failed
   end
 
-  # Another package's answer: of this store, in this currency, and no tax below zero.
   defp checked({:ok, %TaxAnswer{} = answer}, request) do
     ours? = answer.site_id == request.site_id and answer.currency == request.currency
     amounts = [answer.tax_minor, answer.delivery_minor | Enum.map(answer.lines, & &1.tax_minor)]
@@ -284,7 +288,6 @@ defmodule MishkaCommerce.Pay.Tax do
 
   defp checked(_wrong, _request), do: {:error, failed()}
 
-  # A store that changed its keys or a place while the service counted has an answer to something else.
   defp kept({:ok, %{site_id: site_id} = answer}, service, basis, hash) do
     case basis(site_id, service) do
       ^basis ->

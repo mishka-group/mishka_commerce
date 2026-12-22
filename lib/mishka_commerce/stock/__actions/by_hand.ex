@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-defmodule MishkaCommerce.Stock.Manual.ByHand do
+defmodule MishkaCommerce.Stock.Actions.ByHand do
   @moduledoc """
   What a person does to the stock of one variant: `does: :change`, `:move` or `:low_from`, on
   `MishkaCommerce.Stock.Shelf`, and `:undo` on a `MishkaCommerce.Stock.StockMove`. The row that is updated is the

@@ -129,7 +129,7 @@ defmodule MishkaCommerce.Pay.Report do
       |> Enum.filter(&(&1.status == :failed))
       |> Enum.group_by(&reason(&1.failure_code), & &1.count)
 
-    for reason <- @reasons, do: {reason, counted |> Map.get(reason, []) |> Enum.sum()}
+    for reason <- @reasons, do: {reason, Enum.sum(Map.get(counted, reason, []))}
   end
 
   @doc "How many payments the providers stopped because they looked too risky."

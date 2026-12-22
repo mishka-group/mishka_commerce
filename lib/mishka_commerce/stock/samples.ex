@@ -27,10 +27,9 @@ defmodule MishkaCommerce.Stock.Samples do
   @spec run(Sample.t()) :: Samples.filled()
   def run(%Sample{site_id: site_id} = sample) do
     filled =
-      case Ash.exists?(StockMove, tenant: site_id, authorize?: false) do
-        true -> %{made: 0, kept: 1}
-        false -> fill(sample)
-      end
+      if Ash.exists?(StockMove, tenant: site_id, authorize?: false),
+        do: %{made: 0, kept: 1},
+        else: fill(sample)
 
     sample.progress.("  -> #{sample.store.name}: stock, #{filled.made} variants filled")
     filled

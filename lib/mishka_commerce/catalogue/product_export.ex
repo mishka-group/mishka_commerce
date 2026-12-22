@@ -21,6 +21,7 @@ defmodule MishkaCommerce.Catalogue.ProductExport do
   require Ash.Query
 
   alias MishkaCommerce.Catalogue.{ProductList, Variant}
+  alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerce.Money
 
   @columns ~w(id name status type sku options price price_before cost on_shelf to_sell barcode weight_grams)
@@ -41,13 +42,14 @@ defmodule MishkaCommerce.Catalogue.ProductExport do
   @doc "The lines of the file, its head first. Raises `Ash.Error.Forbidden` for who may not read the products."
   @spec stream(wanted(), keyword()) :: Enumerable.t()
   def stream(wanted, opts) do
+    site_id = opts[:tenant]
     columns = Enum.filter(@columns, &(&1 in (wanted[:columns] || @columns)))
 
     rows =
       wanted
       |> query()
-      |> ProductList.of(%{site_id: opts[:tenant]})
-      |> Ash.Query.for_read(if(opts[:tenant], do: :read, else: :master_read), %{}, opts)
+      |> Reader.over(site_id)
+      |> Ash.Query.for_read(Reader.action(site_id, :read, :master_read), %{}, opts)
       |> Ash.stream!(batch_size: @batch)
       |> Stream.map(fn variant -> line(Enum.map(columns, &value(&1, variant))) end)
 

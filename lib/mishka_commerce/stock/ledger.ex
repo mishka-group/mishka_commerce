@@ -118,10 +118,9 @@ defmodule MishkaCommerce.Stock.Ledger do
   end
 
   defp place(id, site_id) do
-    case Places.of_store?(id, site_id) do
-      true -> :ok
-      false -> {:error, :location_id, gettext("This is no place of the store.")}
-    end
+    if Places.of_store?(id, site_id),
+      do: :ok,
+      else: {:error, :location_id, gettext("This is no place of the store.")}
   end
 
   defp unseen(nil, _free), do: :ok
@@ -147,10 +146,9 @@ defmodule MishkaCommerce.Stock.Ledger do
   defp by(_way, _none, _free), do: {:error, :units, gettext("Write at least 1.")}
 
   defp fits(units) do
-    case units <= Levels.most() do
-      true -> :ok
-      false -> {:error, :units, gettext("A variant holds 99,999 units at most.")}
-    end
+    if units <= Levels.most(),
+      do: :ok,
+      else: {:error, :units, gettext("A variant holds 99,999 units at most.")}
   end
 
   defp spread(_levels, by, place, site_id) when by > 0,
@@ -207,22 +205,20 @@ defmodule MishkaCommerce.Stock.Ledger do
       |> Ash.Query.lock(:for_update)
       |> Ash.read!(tenant: site_id, authorize?: false)
 
-    case undone?(group_id, site_id) do
-      true ->
-        {:error, :base, gettext("This was undone already.")}
+    if undone?(group_id, site_id) do
+      {:error, :base, gettext("This was undone already.")}
+    else
+      moves
+      |> Enum.map(&opposite/1)
+      |> write(Map.merge(facts, %{undoes_id: group_id}), site_id)
+      |> case do
+        {:ok, undone} ->
+          {:ok, undone}
 
-      false ->
-        moves
-        |> Enum.map(&opposite/1)
-        |> write(Map.merge(facts, %{undoes_id: group_id}), site_id)
-        |> case do
-          {:ok, undone} ->
-            {:ok, undone}
-
-          {:short, _variant_id} ->
-            {:error, :base,
-             gettext("Some of these units are sold or held by now, so this can't be undone.")}
-        end
+        {:short, _variant_id} ->
+          {:error, :base,
+           gettext("Some of these units are sold or held by now, so this can't be undone.")}
+      end
     end
   end
 
@@ -242,10 +238,9 @@ defmodule MishkaCommerce.Stock.Ledger do
       )
       |> Ash.exists?(tenant: site_id, authorize?: false)
 
-    case others? do
-      false -> undo(group_id, facts, site_id)
-      true -> {:error, :base, gettext("This is undone where it was made.")}
-    end
+    if others?,
+      do: {:error, :base, gettext("This is undone where it was made.")},
+      else: undo(group_id, facts, site_id)
   end
 
   @doc "Whether the group was undone."

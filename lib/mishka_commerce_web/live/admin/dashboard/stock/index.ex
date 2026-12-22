@@ -28,8 +28,19 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
   alias MishkaCmsCore.Localized
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, LivePage, Windows}
   alias MishkaCommerce.{Events, Failure, Money, Stock}
-  alias MishkaCommerce.Stock.{Batch, Figures, Location, LowFromForm, MoveForm, Shelf, StockMove}
-  alias MishkaCommerce.Stock.Helpers.Acting
+  alias MishkaCommerce.Helpers.Reader
+
+  alias MishkaCommerce.Stock.{
+    Batch,
+    Figures,
+    Location,
+    LowFromForm,
+    MoveForm,
+    Sheet,
+    Shelf,
+    StockMove
+  }
+
   alias MishkaCommerceWeb.{Components, Slots, UIAdapter}
   alias MishkaCommerceWeb.Parts.Stock.{Drawer, List, Rules, Words}
   alias MishkaCommerceWeb.Shared.{FormWindow, LiveSwitch, Refusal, SavedViews, StoreName}
@@ -129,8 +140,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
         {:noreply, gone(socket)}
 
       variant ->
-        {:noreply,
-         socket |> assign(:variant, variant) |> Windows.open(@windows.variant_drawer, :drawer)}
+        new_socket =
+          socket |> assign(:variant, variant) |> Windows.open(@windows.variant_drawer, :drawer)
+
+        {:noreply, new_socket}
     end
   end
 
@@ -140,8 +153,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
         {:noreply, gone(socket)}
 
       place ->
-        {:noreply,
-         socket |> assign(:place, place) |> Windows.open(@windows.place_drawer, :drawer)}
+        new_socket =
+          socket |> assign(:place, place) |> Windows.open(@windows.place_drawer, :drawer)
+
+        {:noreply, new_socket}
     end
   end
 
@@ -152,7 +167,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
 
       %{shelf: shelf} ->
         low = %{name: Words.variant(shelf), given: %{variant_id: id, low_from: shelf.low_from}}
-        {:noreply, socket |> assign(:low, low) |> FormWindow.show(@windows.low)}
+        new_socket = socket |> assign(:low, low) |> FormWindow.show(@windows.low)
+        {:noreply, new_socket}
     end
   end
 
@@ -168,7 +184,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
         _anywhere -> %{site_id: user.site_id}
       end
 
-    {:noreply, socket |> assign(:moving, given) |> FormWindow.show(@windows.move)}
+    new_socket = socket |> assign(:moving, given) |> FormWindow.show(@windows.move)
+    {:noreply, new_socket}
   end
 
   def handle_event("stock_log", %{"option" => way}, socket) when way in ["all", "hand", "orders"],
@@ -177,7 +194,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
   def handle_event("stock_rule", %{"rule" => rule}, %{assigns: %{current_user: user}} = socket) do
     case Rules.turn(user, rule) do
       {:ok, words} ->
-        {:noreply, socket |> assign(:rules, Rules.read(user)) |> Toast.push(:info, words)}
+        new_socket = socket |> assign(:rules, Rules.read(user)) |> Toast.push(:info, words)
+        {:noreply, new_socket}
 
       :error ->
         {:noreply, Toast.push(socket, :error, gettext("This could not be saved. Try again."))}
@@ -187,7 +205,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
   def handle_event("place_remove", _params, %{assigns: %{place: %{place: place}}} = socket) do
     %{current_user: user} = socket.assigns
 
-    case MishkaCommerce.remove_place(place, Acting.opts(user, place.site_id)) do
+    case MishkaCommerce.remove_place(place, Reader.acting(user, place.site_id)) do
       {:ok, _removed} ->
         words = gettext("{$place} is no longer a place of the store.", place: place.name)
 
@@ -257,7 +275,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
         count: Localized.number(form.low_from)
       )
 
-    {:noreply, socket |> all_again() |> Toast.push(:ok, words)}
+    new_socket = socket |> all_again() |> Toast.push(:ok, words)
+    {:noreply, new_socket}
   end
 
   def handle_info({:form_saved, :create, %MoveForm{} = form}, socket) do
@@ -315,22 +334,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
 
   # A row is read again as the person, so an id that was sent by hand is one they may change.
   defp batch(%{assigns: %{current_user: user}} = socket, id, run, done) do
-    with {:ok, %Batch{} = batch} <- expected(id, user),
-         {:ok, %Batch{} = changed} <- run.(batch, Acting.opts(user, batch.site_id)) do
+    with %Batch{} = batch <- Sheet.batch(id, user),
+         {:ok, %Batch{} = changed} <- run.(batch, Reader.acting(user, batch.site_id)) do
       done.(socket, %{batch | group_id: changed.group_id})
     else
-      {:ok, nil} -> gone(socket)
+      nil -> gone(socket)
       {:error, error} -> Toast.push(socket, :warn, Refusal.sentence(error))
     end
-  end
-
-  defp expected(id, %{site_id: site_id} = user) do
-    action = if site_id, do: :on_the_way, else: :master_on_the_way
-
-    Batch
-    |> Ash.Query.for_read(action, %{}, actor: user, tenant: site_id)
-    |> Ash.Query.do_filter(id: id)
-    |> Ash.read_one()
   end
 
   defp received(socket, batch) do
@@ -351,13 +361,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
 
   defp undo(%{assigns: %{current_user: user}} = socket, {:groups, groups}) do
     answers =
-      for {site_id, group_id} <- groups, do: Stock.undo(group_id, Acting.opts(user, site_id))
+      for {site_id, group_id} <- groups, do: Stock.undo(group_id, Reader.acting(user, site_id))
 
     undone(socket, answers)
   end
 
   defp undo(%{assigns: %{current_user: user}} = socket, {:batch, %{id: id, site_id: site_id}}) do
-    opts = Acting.opts(user, site_id)
+    opts = Reader.acting(user, site_id)
 
     answer =
       with {:ok, batch} <- MishkaCommerce.get_batch(id, opts),
@@ -367,7 +377,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
   end
 
   defp undo(%{assigns: %{current_user: user}} = socket, {:place_back, place}),
-    do: undone(socket, [MishkaCommerce.bring_place_back(place, Acting.opts(user, place.site_id))])
+    do:
+      undone(socket, [MishkaCommerce.bring_place_back(place, Reader.acting(user, place.site_id))])
 
   defp undone(socket, answers) do
     case Enum.find(answers, &match?({:error, _error}, &1)) do

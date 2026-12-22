@@ -20,10 +20,9 @@ defmodule MishkaCommerceWeb.Templates.Gate.Hooks do
 
   @impl true
   def run_hook(hooks, {:on_event, event} = hook, [payload, state] = args) do
-    case event in @by_type or row_event?(event, payload, state) do
-      true -> super(hooks, hook, args)
-      false -> {:error, :refused}
-    end
+    if event in @by_type or row_event?(event, payload, state),
+      do: super(hooks, hook, args),
+      else: {:error, :refused}
   end
 
   def run_hook(hooks, {:on_bulk_action, name} = hook, [_ids, state] = args),
@@ -33,10 +32,7 @@ defmodule MishkaCommerceWeb.Templates.Gate.Hooks do
     do: bulk(name, state, fn -> super(hooks, hook, args) end)
 
   def run_hook(hooks, {:before_row_action, name} = hook, [record, state | _more] = args) do
-    case typed?(name, record, state) do
-      true -> super(hooks, hook, args)
-      false -> {:halt, :refused}
-    end
+    if typed?(name, record, state), do: super(hooks, hook, args), else: {:halt, :refused}
   end
 
   def run_hook(hooks, :on_expand, [id, %{assigns: %{table_state: state}} = socket] = args) do
@@ -53,13 +49,10 @@ defmodule MishkaCommerceWeb.Templates.Gate.Hooks do
   def run_hook(hooks, hook, args), do: super(hooks, hook, args)
 
   defp bulk(name, state, run) do
-    case Enum.any?(
-           Gate.bulk_actions(state.static, state),
-           &(to_string(&1.name) == to_string(name))
-         ) do
-      true -> run.()
-      false -> {:halt, :refused}
-    end
+    if Enum.any?(
+         Gate.bulk_actions(state.static, state),
+         &(to_string(&1.name) == to_string(name))
+       ), do: run.(), else: {:halt, :refused}
   end
 
   defp row_event?(event, payload, state) do

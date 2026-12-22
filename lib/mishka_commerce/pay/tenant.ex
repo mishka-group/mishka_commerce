@@ -17,6 +17,8 @@ defmodule MishkaCommerce.Pay.Tenant do
 
   A payment's row is kept by `site_id`, and mishka_pay runs its actions in the tenant it knows.
   `site_id/1` brings the two together, as the `parse_attribute` of those resources.
+
+  Only the written form of an id is one: 16 raw bytes are a uuid to Ecto too.
   """
 
   @prefix "commerce:"
@@ -52,7 +54,6 @@ defmodule MishkaCommerce.Pay.Tenant do
   defp key_set("live"), do: {:ok, :live}
   defp key_set(_other), do: :error
 
-  # Only the written form: 16 raw bytes are a uuid to Ecto too.
   defp uuid(id) when byte_size(id) == 36, do: Ecto.UUID.cast(id)
   defp uuid(_other), do: :error
 

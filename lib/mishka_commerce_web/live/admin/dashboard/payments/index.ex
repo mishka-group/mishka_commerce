@@ -34,6 +34,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Payments.Index do
   alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, Windows}
+  alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerce.{Money, Pay, Settings, Topics}
   alias MishkaCommerce.Pay.{Connection, Payment, ProviderRow, Report, Tax, WayRow}
   alias MishkaCommerceWeb.{Components, Design, UIAdapter}
@@ -94,7 +95,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Payments.Index do
   end
 
   defp read(socket, site_id, currency) do
-    scope = scope(socket)
+    scope = Reader.opts(socket.assigns.current_user)
     providers = MishkaCommerce.pay_provider_rows!(scope)
     report = MishkaCommerce.payment_report!(scope)
     by_hand = for %{by_hand: true, id: id} <- providers, do: id
@@ -224,8 +225,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Payments.Index do
   defp connect(socket, nil), do: refresh(socket)
 
   defp move(socket, id, to) do
-    with {:ok, way} <- MishkaCommerce.pay_way(id, scope(socket)),
-         {:ok, _moved} <- MishkaCommerce.move_pay_way(way, to, scope(socket)) do
+    with {:ok, way} <- MishkaCommerce.pay_way(id, Reader.opts(socket.assigns.current_user)),
+         {:ok, _moved} <-
+           MishkaCommerce.move_pay_way(way, to, Reader.opts(socket.assigns.current_user)) do
       new_socket = read(socket)
       Table.reorder(@tables.ways, new_socket.assigns.ways)
       new_socket
@@ -235,8 +237,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Payments.Index do
   end
 
   defp with_payment(socket, id, fun, said) do
-    with {:ok, payment} <- MishkaCommerce.payment(id, scope(socket)),
-         {:ok, _done} <- fun.(payment, scope(socket)) do
+    with {:ok, payment} <- MishkaCommerce.payment(id, Reader.opts(socket.assigns.current_user)),
+         {:ok, _done} <- fun.(payment, Reader.opts(socket.assigns.current_user)) do
       socket |> refresh() |> Toast.push(:ok, said)
     else
       {:error, sentence} when is_binary(sentence) ->
@@ -246,9 +248,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Payments.Index do
         socket |> refresh() |> Toast.push(:error, Refusal.sentence(error))
     end
   end
-
-  defp scope(%{assigns: %{site_id: site_id, current_user: actor}}),
-    do: [tenant: site_id, actor: actor]
 
   defp refresh(socket) do
     case read(socket) do

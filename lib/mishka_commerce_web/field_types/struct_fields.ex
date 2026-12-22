@@ -346,12 +346,14 @@ defmodule MishkaCommerceWeb.FieldTypes.StructFields do
     do: {:ok, Enum.filter(values, &is_binary/1)}
 
   defp read(%{kind: :lines}, value) do
-    {:ok,
-     value
-     |> typed_text()
-     |> to_string()
-     |> String.split(["\r\n", "\n"], trim: true)
-     |> Enum.map(&String.trim/1)}
+    lines =
+      value
+      |> typed_text()
+      |> to_string()
+      |> String.split(["\r\n", "\n"], trim: true)
+      |> Enum.map(&String.trim/1)
+
+    {:ok, lines}
   end
 
   defp read(%{kind: kind}, value) when kind in [:whole, :number] and is_number(value),
@@ -460,10 +462,9 @@ defmodule MishkaCommerceWeb.FieldTypes.StructFields do
 
   # A plugin's own validator writes for people. guarded_struct's own words name the field in code.
   defp sentence(action, key, message) when is_binary(message) do
-    case action != :validator and String.contains?(message, "#{key.name} field") do
-      true -> gettext("This does not look right. Check it and try again.")
-      false -> message
-    end
+    if action != :validator and String.contains?(message, "#{key.name} field"),
+      do: gettext("This does not look right. Check it and try again."),
+      else: message
   end
 
   defp sentence(_action, _key, _message),

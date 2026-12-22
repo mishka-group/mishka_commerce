@@ -7,6 +7,9 @@ defmodule MishkaCommerce.Pay.Changes.AtTaxService do
   Starts (`call: :collect`) or ends (`call: :stop`) a place of `MishkaCommerce.Pay.TaxRegistration` at the
   store's tax service, never inside a transaction. A place it refuses to start leaves no row, one it refuses to
   end stays, and the person reads why.
+
+  Some countries ask which place of supply the seller goes by, and the others take none: mishka_pay knows which, and
+  says so before it asks the provider. A place the service never answered for has nothing to end there.
   """
 
   use Ash.Resource.Change
@@ -50,8 +53,6 @@ defmodule MishkaCommerce.Pay.Changes.AtTaxService do
 
   defp collect(_changeset, failed), do: failed
 
-  # Some countries ask which place of supply the seller goes by and the others take none. mishka_pay knows
-  # which, and says so before it asks the provider.
   defp register(%{country: country} = place) do
     attrs = %{
       provider: place.provider,
@@ -75,7 +76,6 @@ defmodule MishkaCommerce.Pay.Changes.AtTaxService do
     end
   end
 
-  # One the service never answered for has nothing to end there.
   defp stop(%{data: %{provider_ref: nil}} = changeset), do: stopped(changeset)
 
   defp stop(%{data: place} = changeset) do

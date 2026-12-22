@@ -59,10 +59,9 @@ defmodule MishkaCommerce.Helpers.TypedNumber do
   end
 
   defp plain(text, signs) do
-    case byte_size(text) <= @longest and String.valid?(text) do
-      true -> text |> latin_digits() |> without(signs) |> signed()
-      false -> {:error, :not_a_number}
-    end
+    if byte_size(text) <= @longest and String.valid?(text),
+      do: text |> latin_digits() |> without(signs) |> signed(),
+      else: {:error, :not_a_number}
   end
 
   defp latin_digits(text), do: Regex.replace(~r/(?![0-9])\p{Nd}/u, text, &latin_digit/1)
@@ -117,11 +116,10 @@ defmodule MishkaCommerce.Helpers.TypedNumber do
   end
 
   defp grouped([first | groups], part) do
-    case first != "" and Enum.all?(groups, &(byte_size(&1) in 2..3)) and
-           byte_size(List.last(groups)) == 3 do
-      true -> {:ok, Enum.join([first | groups]), part}
-      false -> {:error, :not_a_number}
-    end
+    if first != "" and Enum.all?(groups, &(byte_size(&1) in 2..3)) and
+         byte_size(List.last(groups)) == 3,
+       do: {:ok, Enum.join([first | groups]), part},
+       else: {:error, :not_a_number}
   end
 
   defp number(_whole, part, decimals) when byte_size(part) > decimals,
@@ -130,9 +128,8 @@ defmodule MishkaCommerce.Helpers.TypedNumber do
   defp number(whole, part, _decimals) do
     number = Decimal.new("0" <> whole <> "." <> part <> "0")
 
-    case Decimal.gt?(number, @most) do
-      true -> {:error, :too_large}
-      false -> {:ok, Decimal.normalize(number)}
-    end
+    if Decimal.gt?(number, @most),
+      do: {:error, :too_large},
+      else: {:ok, Decimal.normalize(number)}
   end
 end

@@ -74,6 +74,8 @@ defmodule MishkaCommerce.Buyers.Customer do
 
   alias MishkaCommerce.Buyers.Changes.{FirstFacts, Happened, StillHere, Tagged}
   alias MishkaCommerce.Buyers.Validations.EmailIsTheirs
+  alias MishkaCommerce.Events
+  alias MishkaCommerce.Resources.Changes.Ask
 
   @names ["admin:dashboard:commerce:customer", "admin:api:commerce:customer"]
   @contact [:name, :local_name, :email, :phone, :language]
@@ -312,6 +314,7 @@ defmodule MishkaCommerce.Buyers.Customer do
       argument :name_of, :atom, default: :kept, constraints: [one_of: [:kept, :other]]
       validate {TenantContext, require_master: false}
       change optimistic_lock(:version)
+      change {Ask, question: Events.customer_before_merge(), payload: &Merge.asked/2, on: :id}
       change Merge
 
       emit Signals, :customer_merged,

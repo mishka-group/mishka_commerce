@@ -33,7 +33,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
 
   defp new(conn) do
     {:ok, view, _html} = live(conn, @products <> "/new")
-    settled(view)
+    ready(view)
   end
 
   defp edit(conn, world, name) do
@@ -42,19 +42,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
   end
 
   defp ready(view) do
-    settled(view)
-    render_async(view, 5_000)
-    settled(view)
-  end
-
-  defp settled(view) do
-    Enum.each(1..4, fn _hop -> render(view) end)
+    at_rest(view)
     view
   end
 
   defp type(view, params) do
     view |> element(@form) |> render_change(%{"form" => params})
-    settled(view)
+    ready(view)
   end
 
   defp texts(words, language \\ "en"), do: %{"texts" => %{language => words}}
@@ -63,12 +57,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
 
   defp save(view) do
     view |> form(@form) |> render_submit()
-    settled(view)
+    ready(view)
   end
 
   defp press(view, selector) do
     view |> element(selector) |> render_click()
-    settled(view)
+    ready(view)
   end
 
   defp op(view, op, params \\ %{}) do
@@ -76,7 +70,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
     |> element("#commerce-product-editor-apply")
     |> render_submit(Map.merge(%{"op" => op}, params))
 
-    settled(view)
+    ready(view)
   end
 
   defp pick(view, field, text) do
@@ -84,12 +78,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
     render_hook(box, "relation_focus", %{"filter" => field})
     render_hook(box, "relation_search", %{"filter" => field, "_search_#{field}" => text})
     render_hook(box, "relation_close_dropdown", %{"filter" => field})
-    settled(view)
+    ready(view)
   end
 
   defp answer(view, params \\ %{}) do
     view |> element("[data-role=gervaz-question] form") |> render_submit(params)
-    settled(view)
+    ready(view)
   end
 
   defp saved(site),
@@ -137,7 +131,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
       assert words(view, "commerce-editor-problems") =~ "One thing needs a look"
 
       view |> element("[data-testid=commerce-editor-problems] button") |> render_click()
-      assert render(settled(view)) =~ "commerce-product-editor-form_draft-en-name"
+      assert render(ready(view)) =~ "commerce-product-editor-form_draft-en-name"
     end
 
     test "three options make their variants, each keeping what is typed", %{site: site} do
@@ -297,7 +291,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
       {:ok, view, _html} = live(admin_conn(site, @keeper), path)
 
       assert has_element?(
-               settled(view),
+               ready(view),
                "[data-testid=commerce-editor-show-fa][aria-pressed=true]"
              )
     end
@@ -373,7 +367,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
           |> cells("n1", %{"price" => "50", "kind" => of_variant})
 
           send(view.pid, :editor_keep)
-          settled(view)
+          ready(view)
           refute render(view) =~ "_9431"
 
           # Only the browser holds a secret, so the save posts it again.
@@ -383,7 +377,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
           |> element(@form)
           |> render_submit(%{"form" => %{"kind_data" => typed, "draft" => rows}})
 
-          assert words(settled(view), "commerce-editor-problems") =~
+          assert words(ready(view), "commerce-editor-problems") =~
                    "cannot hold a key or a password"
 
           assert saved(site) == []
@@ -447,7 +441,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
         authorize?: false
       )
 
-      settled(view)
+      ready(view)
       assert has_element?(view, "[data-testid=commerce-editor-newer]")
 
       save(view)
@@ -457,6 +451,24 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
       assert [%{type: "Theirs", texts: texts}] = saved(site)
       assert Enum.any?(texts, &(&1.tagline == "Mine"))
     end
+  end
+
+  test "a price two people changed says what the other one saved, before it is written over", %{
+    site: site,
+    world: world
+  } do
+    world = selling(world, :mug, price: 1200)
+    [ana, ben] = for _person <- 1..2, do: site |> admin_conn(@keeper) |> edit(world, :mug)
+    [%{variants: [%{id: key}]}] = saved(site)
+
+    cells(ben, key, %{"price" => "10.00"})
+    ana |> cells(key, %{"price" => "15.00"}) |> save()
+    said = ben |> save() |> render() |> unmarked()
+    assert said =~ "Somebody changed this to “15.00” meanwhile. Save again to keep yours."
+    assert [%{variants: [%{price_minor: 1500}]}] = saved(site)
+
+    save(ben)
+    assert [%{variants: [%{price_minor: 1000}]}] = saved(site)
   end
 
   describe "for each store, person and plugin" do

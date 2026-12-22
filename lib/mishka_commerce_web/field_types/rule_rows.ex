@@ -320,10 +320,7 @@ defmodule MishkaCommerceWeb.FieldTypes.RuleRows do
   defp typed(value) when is_binary(value) do
     {decimal, _group} = TypedNumber.marks()
 
-    case value =~ ~r/\A\d+\.\d{1,2}\z/ do
-      true -> String.replace(value, ".", decimal)
-      false -> value
-    end
+    if value =~ ~r/\A\d+\.\d{1,2}\z/, do: String.replace(value, ".", decimal), else: value
   end
 
   defp typed(value) when is_integer(value), do: to_string(value)

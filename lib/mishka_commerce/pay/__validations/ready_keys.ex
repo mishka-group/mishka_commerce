@@ -7,6 +7,8 @@ defmodule MishkaCommerce.Pay.Validations.ReadyKeys do
   A connection takes payments only with a set of keys it holds: turning it on, or going from test to live, asks
   for the secret key of that set, saved already or in the same save, and readable. A provider that needs no
   keys (`MishkaCommerce.Pay.Keys.needed?/1`) has no test set, so it is always live.
+
+  In the same save an empty box keeps the saved key, and nil takes it away.
   """
 
   use Ash.Resource.Validation
@@ -42,7 +44,6 @@ defmodule MishkaCommerce.Pay.Validations.ReadyKeys do
   defp attribute(:live), do: :live_keys
   defp attribute(_test), do: :test_keys
 
-  # An empty box keeps the saved key, and nil takes it away.
   defp secret(%{} = keys) do
     case Map.get(keys, "secret_key", Map.get(keys, :secret_key, "")) do
       "" -> :untouched

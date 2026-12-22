@@ -48,7 +48,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
 
   defp open(conn, path \\ @path) do
     {:ok, view, _html} = live(conn, path)
-    render_async(view, 2_000)
+    at_rest(view)
     view
   end
 
@@ -63,7 +63,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
   end
 
   defp fill(view, window, values, how \\ :submit) do
-    render_async(view, 2_000)
+    at_rest(view)
     form = element(view, "##{window} form")
 
     case how do
