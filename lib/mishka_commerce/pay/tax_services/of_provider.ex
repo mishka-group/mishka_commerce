@@ -33,9 +33,9 @@ defmodule MishkaCommerce.Pay.TaxServices.OfProvider do
       %{id: id, updated_at: changed} = MishkaCommerce.pay_connection!(provider, scope)
 
       places =
-        for %{state: :collecting, provider: ^provider, key_set: ^key_set} = place <-
-              MishkaCommerce.tax_registrations!(scope),
-            do: {place.country, place.region}
+        for %{provider: ^provider, state: state} = place when state != :stopped <-
+              MishkaCommerce.tax_places!(key_set, scope),
+            do: {place.country, place.region, state}
 
       {provider, key_set, id, DateTime.to_iso8601(changed), Enum.sort(places)}
     end

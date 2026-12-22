@@ -14,6 +14,7 @@ defmodule MishkaCommerce.ConnCase do
   use ExUnit.CaseTemplate
 
   alias MishkaCmsCore.Test.{Admin, Text}
+  alias MishkaCommerceWeb.Shared.Paced
   alias Phoenix.LiveViewTest
 
   @looks 200
@@ -53,6 +54,8 @@ defmodule MishkaCommerce.ConnCase do
 
   It looks from inside the page, between two of its messages: read from the test, the two numbers would race.
 
+  A change that a page holds back for a second (`MishkaCommerceWeb.Shared.Paced`) is shown at once.
+
   Another page that this one hears from comes to rest first: its work runs in its own process.
   """
   @spec at_rest(struct()) :: String.t()
@@ -80,6 +83,7 @@ defmodule MishkaCommerce.ConnCase do
     test = self()
 
     :sys.replace_state(pid, fn %{socket: socket, components: {components, _ids, _uuids}} = state ->
+      if Paced.waiting?(socket.private), do: send(self(), Paced.tick())
       {:message_queue_len, messages} = Process.info(self(), :message_queue_len)
       parts = for {_cid, {_module, _id, _assigns, private, _prints}} <- components, do: private
       tasks = Enum.sum_by([socket.private | parts], &map_size(Map.get(&1, :live_async, %{})))

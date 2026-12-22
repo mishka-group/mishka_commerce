@@ -88,6 +88,14 @@ defmodule MishkaCommerce.Test.Shop do
   def drive(%Payment{} = payment),
     do: Ash.update!(payment, %{}, action: :drive, authorize?: false)
 
+  @doc "Gives a payment back as `opts` say, has the job send it, and answers its row."
+  def sent_back(world, %Payment{} = payment, opts) do
+    with {:ok, _decided} <- Pay.give_back(payment, opts) do
+      world |> row(payment.provider_id) |> drive()
+      {:ok, row(world, payment.provider_id)}
+    end
+  end
+
   @doc "The payments `Needs you` shows once the two minutes of a new one are over."
   def needs_you(world) do
     long_ago = DateTime.add(DateTime.utc_now(), -3, :minute)

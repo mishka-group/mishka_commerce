@@ -5,7 +5,8 @@
 defmodule MishkaCommerce.Pay.Fragments.TaxPlaces do
   @moduledoc """
   "Where the store collects tax" of the Tax page: its table, "Collect in a new place" and the tax number of a place
-  (`MishkaCommerce.Pay.TaxRegistration`).
+  (`MishkaCommerce.Pay.TaxRegistration`). A place the tax service was not heard from about is in the list too, with what
+  is in the way, and can be asked again, stopped or taken off the list.
   """
 
   use Spark.Dsl.Fragment, of: Ash.Resource, extensions: [MishkaGervaz.Resource]
@@ -58,7 +59,7 @@ defmodule MishkaCommerce.Pay.Fragments.TaxPlaces do
 
         column :state do
           static true
-          requires [:state, :started_at]
+          requires [:state, :started_at, :trouble]
           label fn -> dgettext("mishka_gervaz", "State") end
           render &TaxPlace.state/1
 
@@ -71,7 +72,7 @@ defmodule MishkaCommerce.Pay.Fragments.TaxPlaces do
 
       row_actions do
         actions_layout do
-          inline [:try]
+          inline [:try, :again]
           dropdown [:more]
           width "160px"
         end
@@ -84,6 +85,17 @@ defmodule MishkaCommerce.Pay.Fragments.TaxPlaces do
           ui do
             label fn -> dgettext("mishka_gervaz", "Try a cart") end
             icon "cart"
+          end
+        end
+
+        action :again do
+          type :event
+          event "tax_again"
+          visible fn place, _state -> place.trouble != nil end
+
+          ui do
+            label fn -> dgettext("mishka_gervaz", "Try again") end
+            icon "refresh"
           end
         end
 
@@ -108,10 +120,21 @@ defmodule MishkaCommerce.Pay.Fragments.TaxPlaces do
           action :stop do
             type :event
             event "tax_stop"
-            visible fn place, _state -> place.state == :collecting end
+            visible fn place, _state -> place.state in [:starting, :collecting] end
 
             ui do
               label fn -> dgettext("mishka_gervaz", "Stop") end
+              icon "x"
+            end
+          end
+
+          action :forget do
+            type :event
+            event "tax_forget"
+            visible fn place, _state -> place.state == :stopping and place.trouble != nil end
+
+            ui do
+              label fn -> dgettext("mishka_gervaz", "Take it off the list") end
               icon "x"
             end
           end

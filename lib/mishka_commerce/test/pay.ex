@@ -28,7 +28,7 @@ defmodule MishkaCommerce.Test.Pay do
   import MishkaCommerce.Test.World
 
   alias MishkaCommerce.Carts.Snapshot
-  alias MishkaCommerce.Pay.{InboxEvent, Payment, Tenant}
+  alias MishkaCommerce.Pay.{InboxEvent, Payment, TaxRegistration, Tenant}
   alias MishkaCommerce.Test.World
   alias MishkaPay.Test, as: PayTest
 
@@ -202,6 +202,16 @@ defmodule MishkaCommerce.Test.Pay do
 
   defp payment(id, said),
     do: Map.merge(%{"id" => id, "created" => System.system_time(:second)}, said)
+
+  @doc "The job comes to every tax place that waits for it, however long it was to wait, in the store `site_id`."
+  @spec tax_tended(String.t()) :: :ok
+  def tax_tended(site_id) do
+    for %{tend_at: %DateTime{}} = place <-
+          Ash.read!(TaxRegistration, tenant: site_id, authorize?: false),
+        do: Ash.update!(place, %{}, action: :tend, authorize?: false)
+
+    :ok
+  end
 
   @doc """
   The provider sends the current store a message about the payment `id`, and the answer's status is kept as the

@@ -9,6 +9,7 @@ defmodule MishkaCommerceWeb.Parts.Pay.TaxPlace do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Localized
+  alias MishkaCommerce.Pay.Trouble
   alias MishkaCommerceWeb.{Components, Design}
   alias MishkaCommerceWeb.FieldTypes.Countries
   alias Phoenix.HTML.Form
@@ -55,20 +56,37 @@ defmodule MishkaCommerceWeb.Parts.Pay.TaxPlace do
     """
   end
 
-  @doc "How far the store is there."
+  @doc "How far the store is there, and what is in the way."
   @spec state(map()) :: Phoenix.LiveView.Rendered.t()
   def state(place) do
-    assigns = %{__changed__: nil, pill: pill(place)}
+    assigns = %{__changed__: nil, pill: pill(place), why: why(place)}
 
     ~H"""
-    <Components.pill entry={@pill} />
+    <span class="flex min-w-0 flex-col items-start gap-1">
+      <Components.pill entry={@pill} />
+      <span :if={@why} class="text-[11px] font-medium text-[#6f6d68]">{@why}</span>
+    </span>
     """
   end
 
-  defp pill(%{state: :starting}), do: Design.pill(:warn, gettext("Being asked for"))
-
-  defp pill(%{started_at: at}),
+  defp pill(%{state: :collecting, started_at: at}),
     do: Design.pill(:ok, gettext("Since {$date}", date: Localized.date(at)))
+
+  defp pill(%{state: state, trouble: trouble}) do
+    cond do
+      trouble && not Trouble.passes?(trouble) -> Design.pill(:bad, gettext("Could not"))
+      state == :starting -> Design.pill(:warn, gettext("Being asked for"))
+      true -> Design.pill(:warn, gettext("Being stopped"))
+    end
+  end
+
+  defp why(%{trouble: nil}), do: nil
+
+  defp why(%{trouble: trouble}) do
+    if Trouble.passes?(trouble),
+      do: gettext("The tax service has not answered yet. It is asked again by itself."),
+      else: Trouble.sentence(trouble)
+  end
 
   @doc "Every country to pick from, by its name."
   @spec countries() :: [{String.t(), String.t()}]

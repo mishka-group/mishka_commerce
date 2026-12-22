@@ -26,7 +26,6 @@
 1 lib/mishka_commerce/store/__helpers/changes.ex
 1 lib/mishka_commerce/test/kinds/voucher.ex
 1 lib/mishka_commerce/test/plugin_case.ex
-4 lib/mishka_commerce/test/provider.ex
 1 lib/mishka_commerce/test/tenant_case.ex
 1 lib/mishka_commerce/test/test.ex
 1 lib/mishka_commerce/test/world.ex
