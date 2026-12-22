@@ -19,6 +19,7 @@ defmodule MishkaCommerce.Stock.MoveForm do
 
   alias MishkaCommerce.Helpers.StoreField
   alias MishkaCommerce.Stock.Actions.FromForm
+  alias MishkaCommerceWeb.FieldTypes.Whole
   alias MishkaCommerceWeb.FormTemplates.TypedPick
   alias MishkaCommerceWeb.Parts.Stock.Change
 
@@ -103,7 +104,7 @@ defmodule MishkaCommerce.Stock.MoveForm do
           end
         end
 
-        field :units, :number do
+        field :units, Whole do
           required true
           min 1
           max 99_999
