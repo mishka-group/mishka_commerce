@@ -10,3 +10,8 @@ amount is allocated by largest remainder so parts add up to the whole.
 
 - `AshMoney` or Decimal columns everywhere. Refused: grouped sums, atomic increments of the day
   totals and check constraints are simpler and exact on integers, and the plan fixed the shape.
+
+  Asked again on 2026-12-22 for `ash_money` 0.2.8. It is good work and fits our `ex_money` 6, but it would put a
+  second shape of money beside the integers, and a Postgres extension in the host's repo, for sums we already do.
+  mishka_pay stays the one that takes and sends money. The question returns with a ledger: `ash_double_entry`
+  is built on `ash_money`, and has a research issue of its own.

@@ -389,9 +389,9 @@ defmodule MishkaCommerceWeb.UIAdapter do
   defp saving(assigns, _extra), do: assigns
 
   @doc """
-  One choice as the design's cards: a ring, the label and its note, three to a row and one on a phone. The
-  radios are the stock ones, so a form reads them as it reads the stock cards. `extra: %{look: :track}` draws
-  the short words of a small choice on one grey track instead.
+  One choice as the design's cards: a ring, the label and its note, three to a row and one on a phone; two
+  choices share the row. The radios are the stock ones, so a form reads them as it reads the stock cards.
+  `extra: %{look: :track}` draws the short words of a small choice on one grey track instead.
   """
   def choice_cards(%{extra: %{look: :track}} = assigns), do: track(assigns)
 
@@ -399,7 +399,7 @@ defmodule MishkaCommerceWeb.UIAdapter do
     assigns =
       assigns
       |> choices()
-      |> defaults(class: "grid grid-cols-1 gap-[9px] sm:grid-cols-3")
+      |> then(&defaults(&1, class: ["grid grid-cols-1 gap-[9px]", cards_across(&1.options)]))
 
     ~H"""
     <div
@@ -425,6 +425,9 @@ defmodule MishkaCommerceWeb.UIAdapter do
     </div>
     """
   end
+
+  defp cards_across([_one, _two]), do: "sm:grid-cols-2"
+  defp cards_across(_options), do: "sm:grid-cols-3"
 
   @doc "One choice of a few short words, on one grey track with the chosen one raised."
   def segmented_control(assigns), do: track(assigns)
@@ -518,7 +521,9 @@ defmodule MishkaCommerceWeb.UIAdapter do
   def step_indicator(assigns), do: super(assigns)
 
   @doc "A `:neutral` notice is the design's grey line of help. Other notices are the stock ones."
-  def alert(%{type: :neutral} = assigns), do: Pieces.info(assigns)
+  def alert(%{type: :neutral} = assigns),
+    do: assigns |> assign(:class, "not-first:mt-3.5") |> Pieces.info()
+
   def alert(assigns), do: super(assigns)
 
   @doc "A table that shows nothing, with a design icon in its tile. A heroicon goes to the stock piece."

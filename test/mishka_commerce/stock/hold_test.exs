@@ -268,4 +268,21 @@ defmodule MishkaCommerce.Stock.HoldTest do
     |> act("sends it", &ship(&1, :ana, :box, lesson: 50))
     |> assert_ok()
   end
+
+  test "what is held, refused and given back by the clock is told to whoever measures, with no buyer in it" do
+    world = shop() |> stocked(:mug, 2)
+    site_id = site_id(world)
+
+    moments =
+      for name <- [:held, :hold_refused, :hold_expired], do: [:mishka_cms, :commerce_stock, name]
+
+    MishkaCommerce.Test.watch_telemetry(moments, site_id)
+
+    world |> starts(:ana, mug: 2) |> starts(:ben, mug: 1) |> wait_out()
+
+    assert_receive {:telemetry, [_, _, :held], %{units: 2}, _facts}
+    assert_receive {:telemetry, [_, _, :hold_refused], %{variants: 1}, facts}
+    assert_receive {:telemetry, [_, _, :hold_expired], %{variants: 1}, _facts}
+    refute Map.has_key?(facts, :cart_id)
+  end
 end

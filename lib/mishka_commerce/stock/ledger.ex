@@ -101,6 +101,7 @@ defmodule MishkaCommerce.Stock.Ledger do
     shelf = Enum.sum_by(levels, & &1.on_shelf)
 
     with :ok <- unseen(asked[:seen], free),
+         :ok <- place(asked[:location_id], site_id),
          {:ok, by} <- by(way, units, free),
          :ok <- fits(shelf + by) do
       levels
@@ -113,6 +114,13 @@ defmodule MishkaCommerce.Stock.Ledger do
         {:ok, moves} -> {:ok, moves}
         {:short, _variant_id} -> {:error, :units, gettext("This place does not hold that many.")}
       end
+    end
+  end
+
+  defp place(id, site_id) do
+    case Places.of_store?(id, site_id) do
+      true -> :ok
+      false -> {:error, :location_id, gettext("This is no place of the store.")}
     end
   end
 
@@ -172,21 +180,18 @@ defmodule MishkaCommerce.Stock.Ledger do
     levels = [variant_id] |> Levels.read(site_id, true) |> Map.get(variant_id, [])
     there = Enum.find_value(levels, 0, &(&1.location_id == from && &1.on_shelf - &1.held))
 
-    case units <= there do
-      true ->
-        write(
-          [
-            %{variant_id: variant_id, location_id: from, kind: :moved_out, quantity: -units},
-            %{variant_id: variant_id, location_id: to, kind: :moved_in, quantity: units}
-          ],
-          facts,
-          site_id
-        )
+    out = %{variant_id: variant_id, location_id: from, kind: :moved_out, quantity: -units}
+    into = %{variant_id: variant_id, location_id: to, kind: :moved_in, quantity: units}
 
-      false ->
-        {:error, :units, gettext("This place holds {$units} of it that can go.", units: there)}
-    end
+    with :ok <- holds(there, units),
+         :ok <- place(to, site_id),
+         do: write([out, into], facts, site_id)
   end
+
+  defp holds(there, units) when units <= there, do: :ok
+
+  defp holds(there, _units),
+    do: {:error, :units, gettext("This place holds {$units} of it that can go.", units: there)}
 
   @doc """
   Writes the opposite of every move of the group, once. Refused when units it would take are sold or held by
@@ -218,6 +223,28 @@ defmodule MishkaCommerce.Stock.Ledger do
             {:error, :base,
              gettext("Some of these units are sold or held by now, so this can't be undone.")}
         end
+    end
+  end
+
+  @doc """
+  `undo/3` of what a person did by hand. What an order, a parcel, a return, a batch or the doctor wrote is
+  undone where it was made, and an undo is not undone.
+  """
+  @spec undo_by_hand(String.t(), facts(), String.t()) ::
+          {:ok, [StockMove.t()]} | {:error, atom(), String.t()}
+  def undo_by_hand(group_id, facts, site_id) do
+    others? =
+      StockMove
+      |> Ash.Query.filter(group_id == ^group_id)
+      |> Ash.Query.filter(
+        not is_nil(source_type) or not is_nil(undoes_id) or
+          kind not in ^StockMove.by_a_person()
+      )
+      |> Ash.exists?(tenant: site_id, authorize?: false)
+
+    case others? do
+      false -> undo(group_id, facts, site_id)
+      true -> {:error, :base, gettext("This is undone where it was made.")}
     end
   end
 

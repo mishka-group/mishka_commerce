@@ -35,6 +35,11 @@ defmodule MishkaCommerce.Store.Domain do
       define :record_setting_change, action: :record
     end
 
+    resource MishkaCommerce.Store.Mailbox do
+      define :stop_emails, action: :public_stop, args: [:key]
+      define :allow_emails, action: :public_allow, args: [:key]
+    end
+
     resource MishkaCommerce.Store.NumbersForm
     resource MishkaCommerce.Store.CurrencyForm
     resource MishkaCommerce.Store.Rule

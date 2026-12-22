@@ -13,7 +13,7 @@ defmodule MishkaCommerce.Stock.Changes.BatchLines do
 
   alias Ash.Changeset
   alias Ash.Error.Changes.InvalidArgument
-  alias MishkaCommerce.Stock.{BatchLine, Shelf}
+  alias MishkaCommerce.Stock.{BatchLine, Places, Shelf}
 
   require Ash.Query
 
@@ -63,6 +63,9 @@ defmodule MishkaCommerce.Stock.Changes.BatchLines do
           :variant_id,
           dgettext_noop("errors", "is a set, or is not counted in this store")
         )
+
+      not Places.of_store?(Changeset.get_attribute(changeset, :location_id), changeset.tenant) ->
+        refuse(changeset, :location_id, dgettext_noop("errors", "is no place of this store"))
 
       true ->
         changeset

@@ -164,6 +164,17 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.LanguagesTest do
     refute words(view, "commerce-languages-missing") =~ "Mug card"
   end
 
+  test "the tile of what is written follows the texts, though nothing else changed", %{
+    site: site,
+    store: store
+  } do
+    view = opened(site)
+    refute has_element?(view, "[data-testid=commerce-languages-stat-written]")
+    Test.plug_in(store, Hooks.CardTexts)
+    settled(view)
+    assert words(view, "commerce-languages-stat-written") =~ "1 of 3"
+  end
+
   test "a master on All stores picks one first, and a packer never opens it", %{
     conn: conn,
     site: site

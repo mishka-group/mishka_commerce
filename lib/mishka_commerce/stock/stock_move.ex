@@ -30,6 +30,7 @@ defmodule MishkaCommerce.Stock.StockMove do
     notifiers: [Ash.Notifier.PubSub, MishkaCommerce.Stock.Notifiers.Tell],
     fragments: [
       MishkaCommerce.Stock.Fragments.Kept,
+      MishkaCommerce.Stock.Fragments.AtPlace,
       MishkaCommerce.Resources.Fragments.StockPolicies
     ]
 
@@ -60,11 +61,6 @@ defmodule MishkaCommerce.Stock.StockMove do
 
     identity_wheres_to_sql one_source: "source_id IS NOT NULL",
                            undone_once: "undoes_id IS NOT NULL"
-
-    references do
-      reference :variant, on_delete: :delete, match_with: [site_id: :site_id], match_type: :full
-      reference :location, on_delete: :nothing, match_with: [site_id: :site_id], match_type: :full
-    end
 
     custom_indexes do
       index [:inserted_at]
@@ -155,16 +151,6 @@ defmodule MishkaCommerce.Stock.StockMove do
   end
 
   relationships do
-    belongs_to :variant, MishkaCommerce.Catalogue.Variant do
-      allow_nil? false
-      attribute_public? true
-    end
-
-    belongs_to :location, MishkaCommerce.Stock.Location do
-      allow_nil? false
-      attribute_public? true
-    end
-
     has_many :undoing, __MODULE__ do
       source_attribute :group_id
       destination_attribute :undoes_id
@@ -195,4 +181,8 @@ defmodule MishkaCommerce.Stock.StockMove do
   @doc "The kinds a person writes."
   @spec by_hand() :: [atom()]
   def by_hand, do: @by_hand
+
+  @doc "The kinds of a change a person makes: those they write, and a move between places."
+  @spec by_a_person() :: [atom()]
+  def by_a_person, do: @by_hand ++ [:moved_out, :moved_in]
 end

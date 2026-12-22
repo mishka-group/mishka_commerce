@@ -14,6 +14,9 @@ defmodule MishkaCommerce.Stock.Shelf do
     * `coming`: the units of batches on their way; `waiting`: the buyers who asked to be told;
     * `sold_lately`: the units shipped in 30 days, and `lasts`, the days `to_sell` lasts at that pace.
 
+  What a variant costs is guarded as in the catalogue: it is for who keeps the products, and nobody filters or
+  sorts by it.
+
   Everything is counted in the database in one query, whatever the number of rows, so a list sorts and
   filters by it. The one thing changed here is `low_from`; units move through
   `MishkaCommerce.Stock.StockMove`. A product whose stock nobody counts is not in it.
@@ -29,10 +32,13 @@ defmodule MishkaCommerce.Stock.Shelf do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
+  alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
   alias MishkaCommerce.Stock.Changes.AskMove
   alias MishkaCommerce.Stock.Manual.{ByHand, LowFrom}
   alias MishkaCommerce.Stock.Preparations.ShelfList
+
+  @catalogue ["admin:dashboard:commerce:catalogue", "admin:api:commerce:catalogue"]
 
   postgres do
     table "mishka_commerce_variants"
@@ -85,7 +91,6 @@ defmodule MishkaCommerce.Stock.Shelf do
         argument :note, :string, constraints: [max_length: 120]
         argument :location_id, :uuid
         argument :seen, :integer
-        argument :group_id, :uuid
         validate {TenantContext, require_master: master?}
         change AskMove
         manual {ByHand, does: :change}
@@ -101,7 +106,6 @@ defmodule MishkaCommerce.Stock.Shelf do
         argument :from_id, :uuid, allow_nil?: false
         argument :to_id, :uuid, allow_nil?: false
         argument :units, :integer, allow_nil?: false, constraints: [min: 1, max: 99_999]
-        argument :group_id, :uuid
         validate {TenantContext, require_master: master?}
         change AskMove
         manual {ByHand, does: :move}
@@ -125,12 +129,29 @@ defmodule MishkaCommerce.Stock.Shelf do
     end
   end
 
+  field_policies do
+    field_policy :cost_minor do
+      authorize_if {AccessPermissions, permissions: @catalogue}
+    end
+
+    field_policy :* do
+      authorize_if always()
+    end
+  end
+
   attributes do
     attribute :sku, :string, public?: true
     attribute :option_values, :map, public?: true
     attribute :barcode, :string, public?: true
     attribute :price_minor, :integer, public?: true
-    attribute :cost_minor, :integer, public?: true
+
+    attribute :cost_minor, :integer do
+      public? true
+      filterable? false
+      sortable? false
+      description "What it costs the store, for who keeps the products alone."
+    end
+
     attribute :position, :integer, public?: true
     attribute :active, :boolean, public?: true
     attribute :version, :integer, public?: true
@@ -160,7 +181,7 @@ defmodule MishkaCommerce.Stock.Shelf do
 
     has_many :requests, MishkaCommerce.Stock.BackInStockRequest do
       destination_attribute :variant_id
-      filter expr(state == :waiting)
+      filter expr(state == :waiting and is_nil(mailbox.stopped_at))
     end
 
     has_many :late_sales, MishkaCommerce.Stock.StockMove do

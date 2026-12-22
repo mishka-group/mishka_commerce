@@ -13,18 +13,18 @@ defmodule MishkaCommerce.Stock.Validations.Empty do
   require Ash.Query
 
   alias Ash.Error.Changes.InvalidChanges
-  alias MishkaCommerce.Stock.{Batch, StockLevel}
+  alias MishkaCommerce.Stock.Batch
 
   @impl true
   def validate(%{data: %{main: true}}, _opts, _context),
     do: refuse(dgettext_noop("errors", "The Shop stays: an order takes from it first."))
 
-  def validate(%{data: %{id: id, site_id: site_id, name: name}}, _opts, _context) do
+  def validate(%{data: %{id: id, site_id: site_id, name: name} = place}, _opts, _context) do
     opts = [tenant: site_id, authorize?: false]
-    units = StockLevel |> Ash.Query.filter(location_id == ^id) |> Ash.sum!(:on_shelf, opts)
+    %{units: units} = Ash.load!(place, :units, opts)
 
     cond do
-      (units || 0) > 0 ->
+      units > 0 ->
         refuse(dgettext_noop("errors", "Move the {$units} units out of {$name} first."),
           units: units,
           name: name

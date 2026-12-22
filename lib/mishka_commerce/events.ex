@@ -70,8 +70,11 @@ defmodule MishkaCommerce.Events do
     {"commerce:cart:actions", "commerce.cart", :header_action, nil},
     {"commerce:cart:side", "commerce.cart", :panel, "side"},
     # Buyers
+    {"commerce:customers:tiles", "commerce.customers", :panel, "tiles"},
     {"commerce:customers:groups", "commerce.customers", :tab, "groups"},
     {"commerce:customer:actions", "commerce.customer", :header_action, nil},
+    {"commerce:customer:tiles", "commerce.customer", :panel, "tiles"},
+    {"commerce:customer:main", "commerce.customer", :panel, "main"},
     {"commerce:customer:credit", "commerce.customer", :panel, "credit"},
     {"commerce:customer:timeline", "commerce.customer", :panel, "timeline"},
     {"commerce:customer:side", "commerce.customer", :panel, "side"},
@@ -219,6 +222,7 @@ defmodule MishkaCommerce.Events do
     "commerce:stock:ran_low",
     "commerce:stock:came_back",
     "commerce:stock:back_for_buyer",
+    "commerce:stock:confirm_buyer",
     # Carts and checkout
     "commerce:cart:left",
     "commerce:checkout:paid",

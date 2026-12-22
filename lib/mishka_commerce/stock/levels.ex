@@ -40,6 +40,15 @@ defmodule MishkaCommerce.Stock.Levels do
     |> Enum.group_by(& &1.variant_id)
   end
 
+  @doc "The level as it is now, with its row, and no other of the variant, locked until the transaction ends."
+  @spec lock(StockLevel.t(), String.t()) :: StockLevel.t()
+  def lock(%StockLevel{id: id}, site_id) do
+    StockLevel
+    |> Ash.Query.filter(id == ^id)
+    |> Ash.Query.lock(:for_update)
+    |> Ash.read_one!(tenant: site_id, authorize?: false)
+  end
+
   defp locked(query, true), do: Ash.Query.lock(query, :for_update)
   defp locked(query, false), do: query
 

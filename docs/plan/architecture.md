@@ -209,12 +209,17 @@ needs them; add one only with that read.
 
 | Resource | Attributes | Identities and indexes | Notes |
 |---|---|---|---|
-| `Location` | `name`, `kind` (`shop`, `store_room`), `address`, `active`, `default` | unique `[:site_id, :name]`; partial unique `[:site_id] where default` | install makes one |
-| `StockLevel` | `on_shelf`, `held`, `pre_ordered` | unique `[:variant_id, :location_id]`; index `[:site_id, :variant_id]` | check constraints `on_shelf >= 0`, `held >= 0`, `held <= on_shelf`. `to_sell` is a calculation `on_shelf - held`. Never written by a form: only by the changes of `StockMove` and `Hold` |
-| `StockMove` | `kind` (`received`, `counted`, `moved_out`, `moved_in`, `sold`, `returned`, `written_off`, `adjusted`, `start`), `quantity` (signed), `on_shelf_after`, `reason`, `actor_id`, `source_type`, `source_id` | index `[:variant_id, :inserted_at]` | Log by itself: it is the log. Insert only, no update, no destroy. A move between places is two rows written in one transaction |
-| `Hold` | `quantity`, `state` (`held`, `taken`, `released`), `expires_at`, `cart_id`, `order_line_id` | unique `[:cart_id, :variant_id, :location_id] where state == :held`; index `[:state, :expires_at]` | section 6 |
-| `Batch` | `state` SM (`expected`, `received`, `cancelled`), `expected_on`, `supplier`, `note`, `location_id` | index `[:site_id, :state]` | has_many `BatchLine` (`variant_id`, `quantity`, `received`) |
-| `BackInStockRequest` | `email` (sensitive), `language`, `state` (`waiting`, `told`, `stopped`), `told_at` | unique `[:variant_id, :email]` | told once when a batch is received; erased with the buyer |
+| `Location` | `name`, `note`, `main`, `active` | unique `[:site_id, lower(name)] where active`; partial unique `[:site_id] where main` | the Shop is made with the store; at most 6 places. Removing one makes it inactive, as its moves name it |
+| `StockLevel` | `on_shelf`, `held`, `pre_ordered` | unique `[:variant_id, :location_id]` | check constraints `on_shelf >= 0`, `held >= 0`, `held <= on_shelf`. Changed by `Stock.Levels.shift/5` alone |
+| `StockMove` | `kind` (`start`, `received`, `counted`, `damaged`, `gift`, `correction`, `sold`, `returned`, `moved_out`, `moved_in`), `quantity` (signed), `before`, `after`, `note`, `actor_id`, `group_id`, `undoes_id`, `source_type`, `source_id` | index `[:variant_id, :inserted_at]`; unique per source and per undone group | It is the log: written to alone. What was done in one go shares a `group_id`, and an undo writes the opposite |
+| `Hold` | `state` (`held`, `taken`, `released`), `expires_at`, `cart_id`, `order_id` | one living hold a cart, one an order | one row a checkout, so it ends once (ADR 0024). Has many `HoldLine` (`variant_id`, `location_id`, `ahead`, `quantity`) |
+| `StockMark` | `state`, the state a variant was last told in | unique `[:variant_id]` | what makes `ran_low` and `came_back` once a crossing |
+| `Batch` | `state` SM (`expected`, `received`, `cancelled`), `name`, `supplier`, `note`, `expected_on`, `location_id`, `group_id` | index `[:site_id, :state, :expected_on]` | has_many `BatchLine` (`variant_id`, `quantity`) |
+| `BackInStockRequest` | `email` (sensitive), `language`, `state` (`asked`, `waiting`, `told`), `key`, `mailbox_id`, `asked_at`, `consented_at`, `told_at` | unique `[:variant_id, :mailbox_id]` | ADR 0025. Told once when units can be sold again |
+| `Shelf` | reads the variants' table | none of its own | a variant with its numbers, under the stock's permission: the list of the Stock page |
+
+`Store.Mailbox` (`address_hash`, `key`, `stopped_at`, `asks`, `asks_since`; unique `[:site_id, :address_hash]`) says whether a
+store may write to an address (ADR 0025). Every email that is not about an order asks `Store.Mailboxes.quiet?/2`.
 
 ### pay
 
@@ -268,14 +273,14 @@ needs them; add one only with that read.
 
 | Resource | Attributes | Identities and indexes | Notes |
 |---|---|---|---|
-| `Customer` | `user_id` (the CMS user, optional for a guest), `email`, `name`, `local_name`, `phone`, `tags`, `blocked`, `block_reason`, `no_tax`, `tax_number`, `language`, `erased_at`, `merged_into_id`, `custom`; aggregates `orders_count`, `spent_minor`, `last_order_at` | unique `[:site_id, :email] where is_nil(erased_at)`; unique `[:site_id, :user_id]` | not in the AshEvents log; its story is `CustomerEvent` (ADR 0012) |
+| `Customer` | `user_id` (the CMS user, optional for a guest), `email`, `name`, `local_name`, `phone`, `tags`, `blocked`, `block_reason`, `no_tax`, `tax_number`, `language`, `erased_at`, `merged_into_id`, `custom`; aggregates `orders_count`, `spent_minor`, `last_order_at` | unique `[:site_id, :email] where is_nil(erased_at)`; unique `[:site_id, :user_id]` | not in the AshEvents log; its story is `CustomerEvent` (ADR 0012). An account claims a guest's row by a proven email only (ADR 0021); a merge moves everything (ADR 0022). The aggregates over orders come with lane 4.1 |
 | `Address` | guarded: `name`, `line1`, `line2`, `city`, `region`, `postcode`, `country`, `phone`; `default_ship`, `default_bill` | index `[:customer_id]` | removed on erase |
 | `CustomerNote` | `text`, `author_id` | | staff only |
-| `CustomerEvent` | `kind`, `words`, `actor_id` | index `[:customer_id, :inserted_at]` | insert only; never holds a value of the buyer |
-| `Consent` | `kind` (`email`, `sms`), `agreed`, `source`, `at`, `text_shown` | unique `[:customer_id, :kind]` | the only thing a reminder or a campaign asks |
+| `CustomerEvent` | `kind`, `facts` (ids, counts and amounts, never a word of the buyer), `actor_id` | index `[:customer_id, :inserted_at]` | insert only; never holds a value of the buyer |
+| `Consent` | `kind` (`email`, `sms`), `agreed`, `source`, `at`, `text_shown`, `withdrawn_at`, `withdrawn_source` | unique `[:customer_id, :kind]` | the only thing a reminder or a campaign asks |
 | `Segment` | `name`, `note`, `conditions` (guarded list: `field`, `op`, `value`), `match` | unique `[:site_id, :name]` | Log. Conditions compile to an Ash filter over `Customer` and its aggregates; fields of a plugin join on `commerce:segments:fields` |
 | `SegmentMember` | `segment_id`, `customer_id`, `since` | unique pair | kept by a job so `commerce:segment:joined` and `left` can fire; the live count on the page is the filter itself |
-| `StoreCredit` | `amount_minor` (signed), `currency`, `kind` (`refund`, `by_hand`, `spent`, `expired`, `moved`), `reason`, `order_id`, `refund_id`, `actor_id`, `balance_after_minor` | index `[:customer_id, :inserted_at]`; unique `[:order_id, :kind] where kind == :spent`; unique `[:refund_id]` | a ledger: insert only. The balance is the sum, and a spend checks it under a row lock on the customer |
+| `StoreCredit` | `amount_minor` (signed), `currency`, `kind` (`refund`, `by_hand`, `spent`, `expired`, `moved`), `source`, `reason`, `order_id`, `refund_id`, `actor_id`, `balance_after_minor` | index `[:customer_id, :inserted_at]`; unique `[:order_id] where kind == :spent`; unique `[:refund_id]` | a ledger: insert only. The balance is the sum, and a spend checks it under a row lock on the customer (ADR 0023) |
 | `PrivacyRequest` | `kind` (`send_data`, `erase`), `state` SM (`asked`, `running`, `done`, `failed`), `asked_by`, `done_at`, `file_key` | index `[:site_id, :inserted_at]` | section 16 |
 | `Discount` | `name`, `kind` (text: `percent`, `amount`, `free_delivery`, `buy_x_get_y`, or a plugin's), `settings` (guarded conditional by kind), `automatic`, `cart_from_minor`, `limit_total`, `once_per_customer`, `first_order_only`, `together` (list of kinds it stacks with), `segment_id`, `product_ids`, `collection_ids`, `starts_at`, `ends_at`, `state` (`on`, `off`, `scheduled`, `ended`), `uses_count` | index `[:site_id, :state]` | Log |
 | `DiscountCode` | `code` (stored upper case), `batch`, `uses_count`, `limit`, `state` | unique `[:site_id, :code]` | 500 codes are one bulk create |
@@ -341,19 +346,17 @@ points at a `FlowStep` row, and `:move_step` checks the move against the store's
 ## 6. Concurrency and exactly-once rules
 
 **The last unit (ADR 0006).** Stock is held only when a checkout starts.
-1. `Carts.Cart.:start_checkout` runs in one transaction: for each line, in the order of `variant_id`,
-   it writes a `Hold` and an atomic update of the `StockLevel`: `held = held + q` with
-   `on_shelf - held >= q` in the filter. The row that loses updates nothing; the database check
-   `held <= on_shelf` is the second fence. The loser's action fails with one sentence ("Only 1 left").
-2. A pre-order line raises `pre_ordered` up to the cap instead of `held`. A "tell me" variant cannot
-   be added.
-3. A hold expires after the store's setting (15 minutes by default, and never before the provider's
-   session does: `expires_at` is passed to the checkout where the provider takes it). The AshOban
-   trigger `:release_expired` on `Hold` gives the units back; `where expr(state == :held)` makes a
-   taken hold skip its job.
-4. Placing the order turns each hold into `taken` and links it to its order line. Shipping writes the
-   `sold` stock move: `on_shelf - q`, `held - q` in one atomic update.
-5. A set holds its parts. A test order holds nothing.
+1. `Carts.Cart.:start_checkout` calls `Stock.hold/3` in its transaction: one `Hold` for the cart and, for each
+   line in the order of `variant_id`, an atomic update of a `StockLevel` whose filter is "there is enough". The one
+   who loses gets `Stock.Short` with the variants and no number, and nothing is held.
+2. What the shelf does not have and the product sells ahead raises `pre_ordered` of the Shop up to the cap. To sell
+   is on the shelf minus held minus pre-ordered, so what comes in next is theirs first.
+3. A hold expires after the store's setting (15 minutes by default; `Stock.extend/3` keeps it while the provider's
+   session lives). The trigger `:release_expired` ends it with one compare and set on the hold's row.
+4. Placing the order calls `Stock.take/3`, the same compare and set. Payment or clock, whoever changes the row first
+   wins; when the clock did, `take/3` holds the units again and fails only if others took the last one. Shipping
+   calls `Stock.ship/3`: the `sold` move, `on_shelf - q` and `held - q`, in one atomic update.
+5. A set holds its parts, all or none. A test order holds nothing.
 6. The test: two processes start a checkout for the last unit at the same instant; exactly one
    passes. It runs with `--repeat-until-failure` in the hardening wave.
 
@@ -558,8 +561,8 @@ system-only read action (`multitenancy :allow_global`, keyset) with `use_tenant_
 | `:remind` | `Carts.Cart` | writes a `CartReminder` and sends it, only with `Consent` for email, at most two |
 | `:send` | `Pay.Refund` | the provider call of section 6 |
 | `:fulfil` | `Orders.OrderLine` | `ProductKind.fulfil/2` for a paid non-physical line |
-| `:tell_back_in_stock` | `Stock.BackInStockRequest` | queued when a batch is received |
-| `:low_stock` | `Stock.StockLevel` | tells `commerce:stock:ran_low` once per crossing, not once per sale |
+| `:tell_back_in_stock`, `:forget` | `Stock.BackInStockRequest` | tells a buyer once when units can be sold again; deletes what is over |
+| `:look` | `Stock.StockMark` | tells `commerce:stock:ran_low` and `came_back` once per crossing, not once per sale |
 | `:poll` | `Delivery.Shipment` | asks the carrier plugin for tracking; no carrier, no job |
 | `:rebuild` | `Numbers.DayTotal` | nightly, recomputes yesterday and today from the orders and fixes drift; logs a drift as telemetry |
 | `:send` | `Numbers.ReportSchedule` | draws the report file and mails it |
@@ -614,7 +617,7 @@ core's `LivePage.follow/3`, holds with `hold/1` when "Paused", and reads a burst
 test attached to each. Spans: `[:commerce_checkout, :start]`, `[:commerce_order, :place]`,
 `[:commerce_pay, :refund]`, `[:commerce_plugin, :run]`, `[:commerce_io, :run]`,
 `[:commerce_numbers, :rebuild]`, `[:commerce_hooks, :deliver]`, `[:commerce_pricing, :price]`.
-Moments: `[:commerce_stock, :sold_out]`, `[:commerce_stock, :hold_refused]`,
+Moments: `[:commerce_stock, :held]`, `:hold_refused`, `:hold_expired`, `:crossed`,
 `[:commerce_order, :held]`, `[:commerce_pay, :amount_mismatch]`, `[:commerce_pay, :foreign_event]`
 (an event of another tenant was ignored), `[:commerce_plugin, :refused]`,
 `[:commerce_numbers, :drift]`, `[:commerce_cart, :left]`, `[:commerce_limits, :reached]`.
@@ -873,7 +876,7 @@ CSRF; each checks `Install.Extensions.active?/2` itself, because the gate plug d
 | `GET /commerce/checkout/cancel` | back to the cart, the holds given back |
 | `GET /commerce/cart/recover/:token` | a signed, single-purpose, 30-day token from a reminder email; ties the cart to this visitor's key and opens the cart page |
 | `GET /commerce/documents/:token` | a signed link to an invoice or credit note file, for emails until the core's mailer takes attachments |
-| `GET /commerce/back-in-stock/stop/:token`, `GET /commerce/consent/stop/:token` | one-click stop, no sign-in |
+| `/commerce/emails/stop/:key`, `/commerce/back-in-stock/confirm/:key`, `/commerce/consent/stop/:token` | no sign-in. The page of a link has one button; the press is what stops or confirms, since mail scanners open links |
 | `GET /commerce/feed/:format` | the product feed; cached; no personal data |
 
 `routes(:api)`: `POST /commerce/webhooks/:provider/:tenant`, behind the extension gate, no session,
@@ -983,7 +986,7 @@ stand-ins); `mix test --slowest 10` in every report; a test over a second is a f
   each `ProductKind.export/2` returns, and tells the asker through a notice with a download.
 - **Erase** (final, permission `admin:dashboard:commerce:erase`, a reason asked): in one job, the
   customer's name, email, phone, tags and tax number are emptied and `erased_at` set; addresses, open
-  carts, back-in-stock requests and notes are deleted; on the orders the buyer fields become
+  carts, back-in-stock requests (`Stock.forget_buyer/2`) and notes are deleted; an address that was stopped is kept as its hash; on the orders the buyer fields become
   "Erased buyer" and the place is cut to country and region; documents keep their snapshot, because
   the books need it, and the page says so. Each `ProductKind.erase/2` runs. Activity gets one line
   with no erased value. `commerce:customer:erased` is told with the customer id only.

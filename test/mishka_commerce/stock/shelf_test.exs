@@ -8,7 +8,10 @@ defmodule MishkaCommerce.Stock.ShelfTest do
   import MishkaCommerce.Test.Catalogue
   import MishkaCommerce.Test.Stock
 
-  alias MishkaCommerce.{Events, Stock}
+  @numbers [:on_shelf, :held, :to_sell, :state, :coming, :waiting, :lasts, :is_set]
+
+  alias MishkaCommerce.{Events, Stock, Test}
+  alias MishkaCommerce.Stock.{Batch, Location, Shelf, StockMove}
 
   defp shop,
     do: world() |> store(:kiln) |> live(:mug) |> live(:whisk) |> person(:keeper, :packer)
@@ -25,6 +28,9 @@ defmodule MishkaCommerce.Stock.ShelfTest do
     |> then(&MishkaCommerce.list_stock_moves!(args, &1))
     |> Enum.map(&{&1.kind, &1.quantity, &1.before, &1.after, &1.note})
   end
+
+  defp moves(world, wanted?),
+    do: world |> as() |> MishkaCommerce.list_stock_moves!() |> Enum.filter(wanted?)
 
   defp group(world), do: elem(world.last, 1).__metadata__.group_id
 
@@ -358,80 +364,126 @@ defmodule MishkaCommerce.Stock.ShelfTest do
     end
   end
 
-  describe "a buyer who wants to know when it is back" do
-    defp asks(world, product, email, facts \\ %{consent: true}) do
-      act(world, "asks", fn world ->
-        MishkaCommerce.tell_me_when_back(variant(world, product).id, email, facts, as(world))
-      end)
-    end
+  describe "a hand-made request" do
+    test "names no group, so it can't join one of a sale and undo that" do
+      world = shop() |> stocked(:mug, 5) |> tap(&hold(&1, :ana, mug: 2))
+      take(world, :ana, mug: 2)
+      {:ok, [%{group_id: sale} = sold]} = ship(world, :ana, :box, mug: 2)
 
-    defp requests(world) do
-      Ash.read!(MishkaCommerce.Stock.BackInStockRequest,
-        tenant: site_id(world),
-        authorize?: false
-      )
-    end
+      asked = %{"units" => 1, "group_id" => sale, "stock_group_id" => sale}
 
-    test "agrees, is told once whatever comes in after, and is counted for the seller" do
-      back = Events.stock_back_for_buyer()
+      changeset =
+        Ash.Changeset.for_update(shelf(world, :mug), :change_stock, asked, as(world))
+
+      refute changeset.valid?
 
       world =
-        shop()
-        |> live(:pot, sold_out_way: :tell_me)
-        |> person(:visitor)
-        |> asks(:pot, "ana@example.com", %{consent: false})
-        |> assert_refused()
-        |> asks(:pot, "ana@example.com")
-        |> assert_ok()
-        |> asks(:pot, "Ana@Example.com")
-        |> asks(:pot, "ben@example.com")
-        |> asks(:pot, "no address")
-        |> assert_refused()
-        |> assert_stock(:pot, waiting: 2)
-        |> run_jobs()
-        |> refute_told(back)
-        |> person(:keeper, :packer)
+        world
+        |> changes(:mug, units: 1)
+        |> act("undoes the sale", &MishkaCommerce.undo_stock_move(sold, as(&1)))
+        |> assert_refused("undone where it was made")
+        |> assert_stock(:mug, on_shelf: 4)
 
-      world = changes(world, :pot, units: 3)
-
-      world = act(world, "the clock", &run_jobs/1)
-
-      told = for %{kind: :told, event: ^back} = told <- world.news, do: told
-      assert length(told) == 2
-      refute inspect(told) =~ "example.com"
-
-      assert Enum.all?(requests(world), &(&1.state == :told))
-
-      world
-      |> act("the clock again", &run_jobs/1)
-      |> refute_told(back)
+      assert [_the_sale] = moves(world, &(&1.group_id == sale))
+      assert_adds_up(world)
     end
 
-    test "goes with the key of the email, and nobody learns whose key it is" do
+    test "undoes no batch, no return, no undo and nothing of a mended number" do
+      world = shop() |> stocked(:mug, 5)
+
+      {:ok, [returned]} =
+        Stock.put_back(lines(world, mug: 1), site_id(world), source: {"return", "r"})
+
+      line = %{variant_id: variant(world, :mug).id, quantity: 2}
+      batch = MishkaCommerce.expect_batch!(%{name: "Firing", lines: [line]}, as(world))
+      MishkaCommerce.receive_batch!(batch, as(world))
+
+      world = changes(world, :mug, units: 1)
+      world = undoes(world, group(world))
+
+      for move <- [returned | moves(world, &(&1.source_type == "batch" or &1.undoes_id))] do
+        world
+        |> act("undoes", &MishkaCommerce.undo_stock_move(move, as(&1)))
+        |> assert_refused("undone where it was made")
+      end
+
+      world |> assert_stock(:mug, on_shelf: 8) |> assert_adds_up()
+    end
+
+    test "names no place of another store, and none that was taken away" do
+      world = shop() |> stocked(:mug, 5)
+      other = shop(store(world, :tea))
+      closed = world |> place(:old) |> thing(:old)
+      MishkaCommerce.remove_place!(closed, tenant: site_id(world), authorize?: false)
+      %{id: here} = shop(world)
+      line = %{variant_id: variant(world, :mug).id, quantity: 2}
+
+      for %{id: id} <- [other, closed] do
+        world
+        |> changes(:mug, units: 1, location_id: id)
+        |> assert_refused("no place of the store")
+        |> act("moves", &MishkaCommerce.move_stock(shelf(&1, :mug), here, id, 1, as(&1)))
+        |> assert_refused("no place of the store")
+        |> act("expects", fn world ->
+          facts = %{name: "Firing", lines: [line], location_id: id}
+          MishkaCommerce.expect_batch(facts, as(world))
+        end)
+        |> assert_refused("no place of this store")
+      end
+    end
+
+    test "has nothing of a store to choose that is not theirs" do
+      for {resource, action} <- [
+            {Shelf, :change_stock},
+            {StockMove, :undo},
+            {Batch, :receive},
+            {Location, :create}
+          ] do
+        action = Ash.Resource.Info.action(resource, action)
+        given = action.accept ++ Enum.map(action.arguments, & &1.name)
+
+        assert given --
+                 (given -- [:site_id, :group_id, :state, :actor_id, :source_id, :main, :active]) ==
+                 []
+      end
+    end
+  end
+
+  test "the list costs as many queries for eight variants as for one" do
+    read =
+      &act(&1, "reads", fn w -> {:ok, MishkaCommerce.list_stock!(as(w) ++ [load: @numbers])} end)
+
+    cost = fn world ->
+      world |> person(:keeper, :packer) |> then(&Test.queries(fn -> read.(&1) end))
+    end
+
+    one = world() |> store(:kiln) |> live(:mug)
+    assert {%{last: {:ok, [_only]}}, queries} = cost.(one)
+
+    many = Enum.reduce([:a, :b, :c, :d, :e, :f, :g], one, &live(&2, &1))
+    assert {%{last: {:ok, eight}}, ^queries} = cost.(many)
+    assert length(eight) == 8
+  end
+
+  describe "what a variant costs" do
+    test "is read, filtered and sorted by nobody who keeps the shelf alone" do
       world =
-        shop()
-        |> live(:pot, sold_out_way: :tell_me)
-        |> person(:visitor)
-        |> asks(:pot, "ana@example.com")
+        world() |> store(:kiln) |> live(:mug, variants: [%{price_minor: 2000, cost_minor: 700}])
 
-      [%{stop_key: key}] = requests(world)
-      stop = fn key -> &MishkaCommerce.stop_telling_me(key, as(&1)) end
+      read = &MishkaCommerce.list_stock!(as(person(world, :who, &1)))
 
-      world = world |> act("a wrong key", stop.("nobody")) |> assert_ok()
-      assert [_still] = requests(world)
-      world = world |> act("stops", stop.(key)) |> assert_ok()
-      assert requests(world) == []
-    end
+      assert [%{cost_minor: %Ash.ForbiddenField{}}] = read.(["admin:dashboard:commerce:stock"])
 
-    test "only of what is sold out and offers it" do
-      shop()
-      |> live(:pot, sold_out_way: :tell_me)
-      |> stocked(:pot, 1)
-      |> person(:visitor)
-      |> asks(:pot, "ana@example.com")
-      |> assert_refused("is not sold out")
-      |> asks(:mug, "ana@example.com")
-      |> assert_refused("is not sold out")
+      assert [%{cost_minor: 700}] =
+               read.(["admin:dashboard:commerce:stock", "admin:dashboard:commerce:catalogue"])
+
+      keeper = person(world, :keeper, :packer)
+      query = Ash.Query.for_read(Shelf, :list, %{}, as(keeper))
+
+      assert {:error, _refused} =
+               query |> Ash.Query.filter_input(%{cost_minor: 700}) |> Ash.read()
+
+      assert {:error, _refused} = query |> Ash.Query.sort_input("cost_minor") |> Ash.read()
     end
   end
 

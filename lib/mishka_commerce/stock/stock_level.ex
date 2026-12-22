@@ -24,16 +24,12 @@ defmodule MishkaCommerce.Stock.StockLevel do
     notifiers: [Ash.Notifier.PubSub],
     fragments: [
       MishkaCommerce.Stock.Fragments.Kept,
+      MishkaCommerce.Stock.Fragments.AtPlace,
       MishkaCommerce.Resources.Fragments.StockPolicies
     ]
 
   postgres do
     table "mishka_commerce_stock_levels"
-
-    references do
-      reference :variant, on_delete: :delete, match_with: [site_id: :site_id], match_type: :full
-      reference :location, on_delete: :nothing, match_with: [site_id: :site_id], match_type: :full
-    end
 
     check_constraints do
       check_constraint :on_shelf, "stock_level_on_shelf",
@@ -97,16 +93,6 @@ defmodule MishkaCommerce.Stock.StockLevel do
   end
 
   relationships do
-    belongs_to :variant, MishkaCommerce.Catalogue.Variant do
-      allow_nil? false
-      attribute_public? true
-    end
-
-    belongs_to :location, MishkaCommerce.Stock.Location do
-      allow_nil? false
-      attribute_public? true
-    end
-
     has_many :moves, MishkaCommerce.Stock.StockMove do
       source_attribute :variant_id
       destination_attribute :variant_id

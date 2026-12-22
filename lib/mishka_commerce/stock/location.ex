@@ -32,7 +32,7 @@ defmodule MishkaCommerce.Stock.Location do
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
   alias MishkaCommerce.Stock.Validations.{Empty, RoomForPlace}
 
-  @fields [:name, :note, :kind]
+  @fields [:name, :note]
 
   postgres do
     table "mishka_commerce_locations"
@@ -178,14 +178,6 @@ defmodule MishkaCommerce.Stock.Location do
       public? true
       constraints max_length: 60
       description "What it is, in the store's own words."
-    end
-
-    attribute :kind, :string do
-      allow_nil? false
-      default "place"
-      public? true
-      constraints max_length: 80
-      description "`place`, or the key of a plugin's kind (`commerce:stock:locations`)."
     end
 
     attribute :main, :boolean do
