@@ -10,6 +10,7 @@ defmodule MishkaCommerceWeb.Parts.Offers.Fields do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
+  alias Ash.Changeset
   alias MishkaCommerce.Buyers.Segments
   alias MishkaCommerce.Helpers.FormStore
   alias MishkaCommerce.Offers.Kinds
