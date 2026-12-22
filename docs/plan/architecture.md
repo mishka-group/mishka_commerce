@@ -334,8 +334,8 @@ points at a `FlowStep` row, and `:move_step` checks the move against the store's
   or offline only) has tax off and the Tax page says why in plain words. Commerce computes no rate
   itself.
 - The amount a provider is asked for is always the snapshot's total, computed on the server. When a
-  payment comes back with another amount or currency, the order is placed with
-  `hold_reason: :amount_mismatch` and is on "Needs you".
+  payment comes back with another amount or currency, no order is placed: the payment is on "Needs you",
+  to give back (ADR 0020).
 
 ## 6. Concurrency and exactly-once rules
 
@@ -357,8 +357,9 @@ points at a `FlowStep` row, and `:move_step` checks the move against the store's
    passes. It runs with `--repeat-until-failure` in the hardening wave.
 
 **A paid checkout is one order (ADR 0007).**
-- The provider's session carries `reference = "<cart.id>:<checkout_attempt>"` and metadata
-  `cart_id`, `site_id`, `key_set`.
+- The provider's session carries `reference = Pay.Checkout.id`, the row of the attempt written before the
+  provider is asked, and metadata `cart_id`, `site_id`, `key_set`. The order is settled in the same transaction by
+  `Pay.settle/3` alone (ADR 0020).
 - Two things can say "paid": the listener on `mishka_pay:payment:changed` and the buyer's return
   (`/commerce/checkout/return`, which reads `MishkaPay.fetch_checkout/3`). Both call the one action
   `Orders.Order.:place_from_cart` with the cart id.

@@ -4,7 +4,8 @@
 
 defmodule MishkaCommerce.Pay.Changes.MoveWay do
   @moduledoc """
-  Moves a way to pay past its neighbour (`to: :up | :down`). The store's ways are read again and locked in the
+  Moves a way to pay past its neighbour (`to: :up | :down`), or to the place its argument `to` says
+  (`to: :place`, counted from 0, and the last one when it is past the end). The store's ways are read again and locked in the
   transaction of the save, and counted from 0, so two moves at once leave one order with no gap. At the end of
   the list it is refused with a sentence.
   """
@@ -30,10 +31,14 @@ defmodule MishkaCommerce.Pay.Changes.MoveWay do
     case {to, from} do
       {:up, 0} -> refused(changeset, dgettext("errors", "It is the first way to pay already."))
       {:down, at} when at == length(ways) - 1 -> refused(changeset, last())
+      {:place, at} -> placed(changeset, ways, at, place(changeset, ways), scope)
       {:up, at} -> placed(changeset, ways, at, at - 1, scope)
       {:down, at} -> placed(changeset, ways, at, at + 1, scope)
     end
   end
+
+  defp place(changeset, ways),
+    do: min(Changeset.get_argument(changeset, :to), length(ways) - 1)
 
   defp placed(changeset, ways, from, to, scope) do
     ways

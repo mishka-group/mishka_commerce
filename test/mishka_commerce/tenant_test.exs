@@ -60,6 +60,7 @@ defmodule MishkaCommerce.TenantTest do
   defp seeded(Pay.Checkout, _now) do
     %{
       cart_id: Ecto.UUID.generate(),
+      cart_version: "v1",
       attempt: 1,
       way: "stripe:card",
       provider: "stripe",

@@ -8,6 +8,7 @@ defmodule MishkaCommerce.Pay.ConnectionTest do
   import MishkaCommerce.Test.Pay
 
   alias MishkaCommerce.Helpers.Secret
+  alias MishkaCommerce.Pay
   alias MishkaCommerce.Pay.{Keys, Tenant}
   alias MishkaPay.Credentials
 
@@ -200,6 +201,62 @@ defmodule MishkaCommerce.Pay.ConnectionTest do
       assert {:ok, %{state: :on}} = MishkaCommerce.reconnect_provider(off, as(world))
       assert [%{key: "stripe:card"}] = MishkaCommerce.Pay.ways(site_id(world))
     end
+  end
+
+  test "a provider with no keys is live by itself, with a text for each of its ways" do
+    if :offline_payment in MishkaPay.Ash.Resource.Kinds.kinds() do
+      world = world() |> store(:kiln) |> person(:owner)
+      connection = MishkaCommerce.connect_provider!(%{provider: "offline"}, as(world))
+      assert %{mode: :live, state: :on} = connection
+      [first | _others] = Pay.ways(site_id(world))
+
+      row =
+        MishkaCommerce.pay_ways!(as(world)) |> Enum.find(&("offline:" <> &1.method == first.key))
+
+      MishkaCommerce.write_buyer_text!(row, "Our own words.", as(world))
+      texts = world |> site_id() |> Pay.ways() |> Enum.map(& &1.buyer_text)
+      assert Enum.count(texts, &(&1 == "Our own words.")) == 1
+    end
+  end
+
+  test "a way is put at a place, and the figures of a provider are live money of 30 days" do
+    world = world() |> store(:kiln) |> person(:owner) |> connected() |> connected("paypal")
+    [card, paypal] = MishkaCommerce.pay_ways!([query: [sort: :position]] ++ as(world))
+    MishkaCommerce.move_pay_way!(paypal, 0, as(world))
+    assert ["paypal", "stripe"] = world |> site_id() |> Pay.ways() |> Enum.map(& &1.provider)
+    MishkaCommerce.move_pay_way!(paypal, 99, as(world))
+    assert ["stripe", "paypal"] = world |> site_id() |> Pay.ways() |> Enum.map(& &1.provider)
+
+    now = DateTime.utc_now()
+
+    for {id, more} <- %{
+          "pi_1" => %{},
+          "pi_2" => %{status: :failed},
+          "pi_test" => %{key_set: :test},
+          "pi_old" => %{provider_created_at: DateTime.add(now, -31, :day)},
+          "pi_wallet" => %{way: "link"}
+        } do
+      row = %{
+        site_id: site_id(world),
+        provider: "stripe",
+        provider_id: id,
+        key_set: :live,
+        way: "card",
+        status: :paid,
+        amount: Decimal.new(1),
+        currency: "USD",
+        provider_created_at: now,
+        synced_at: now
+      }
+
+      Ash.Seed.seed!(Pay.Payment, Map.merge(row, more), tenant: site_id(world))
+    end
+
+    counted = [load: [:gone_through, :failed]] ++ as(world)
+    assert %{gone_through: 1, failed: 1} = Ash.load!(card, [:gone_through, :failed], as(world))
+
+    assert [%{gone_through: 2, failed: 1}] =
+             MishkaCommerce.pay_connections!(counted) |> Enum.filter(&(&1.provider == "stripe"))
   end
 
   test "what a person reads at a key is the provider's own, and never empty" do

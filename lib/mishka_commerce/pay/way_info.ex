@@ -19,7 +19,7 @@ defmodule MishkaCommerce.Pay.WayInfo do
     field :method, String.t()
     field :label, String.t(), enforce: true
     field :summary, String.t()
-    field :icon, String.t(), default: "hero-credit-card"
+    field :icon, String.t(), default: "card"
     field :by_hand, boolean(), default: false, doc: "Whether a person of the store marks it paid."
     field :key_set, atom(), doc: "The set of keys its next checkout uses."
     field :buyer_text, String.t(), doc: "What the buyer is told."
@@ -47,7 +47,7 @@ defmodule MishkaCommerce.Pay.WayInfo do
     %{
       label: Provider.label_of(provider),
       summary: nil,
-      icon: "hero-credit-card",
+      icon: "card",
       by_hand: false,
       buyer_text: nil
     }
@@ -63,7 +63,7 @@ defmodule MishkaCommerce.Pay.WayInfo do
         provider: row.provider,
         method: row.method,
         key_set: connection && connection.mode,
-        buyer_text: (connection && connection.buyer_text) || way.buyer_text
+        buyer_text: row.buyer_text || way.buyer_text
       })
       |> builder()
 

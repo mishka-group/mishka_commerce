@@ -21,6 +21,13 @@ defmodule MishkaCommerce.Pay.Payment do
   The buyer's email and name and the card are `sensitive?`, and the resource joins no event log (ADR 0012).
   The amounts are mishka_pay's; `MishkaCommerce.Money.from_pay/1` of `:money` is what an order counts in.
 
+  ## Money with no order
+
+  Every row is born with a reason to look at it (`needs`), and loses it when an order takes the payment
+  (`MishkaCommerce.Pay.settle/3`). The database holds that. `:needs_you` lists what a person has to decide:
+  `:accept` lets the order of an older attempt be placed, `:give_back` keeps every order away from it, and
+  `MishkaCommerce.Pay.give_back/3` then sends it.
+
   ## Real time
 
   A write is announced as `commerce:payment:created|updated`, for one site too, and on the `payments` topic.
@@ -43,6 +50,11 @@ defmodule MishkaCommerce.Pay.Payment do
   @synced for {name, _type, _opts} <- Kinds.attributes(:payment), name not in @kept, do: name
   @facts [:way, :fee_minor, :risk_level]
 
+  @acceptable [:no_order, :superseded, :closed]
+  @reasons @acceptable ++
+             [:paid_twice, :another_amount, :another_currency, :another_key_set] ++
+             [:another_provider, :unknown_checkout, :not_from_shop, :money_gone]
+
   # The two a person settles a payment with are newer than mishka_pay 0.0.4.
   @actions Enum.filter(
              [:sync, :resync, :mark_paid, :cancel],
@@ -60,6 +72,14 @@ defmodule MishkaCommerce.Pay.Payment do
     custom_indexes do
       index [:site_id, :provider_created_at]
       index [:site_id, :order_id]
+      index [:site_id, :needs]
+      index [:site_id, :reference]
+    end
+
+    check_constraints do
+      check_constraint :needs, "money_has_an_order_or_a_notice",
+        check: "needs IS NOT NULL OR order_id IS NOT NULL",
+        message: "a payment with no order has a reason to look at it"
     end
   end
 
@@ -91,14 +111,72 @@ defmodule MishkaCommerce.Pay.Payment do
       change ProviderFacts
     end
 
+    read :needs_you do
+      description "Money that came and no order has, and orders whose money is gone. Newest first."
+      pagination offset?: true, keyset?: true, required?: false, countable: true
+      prepare build(sort: [needs_since: :desc, id: :desc])
+
+      filter expr(
+               key_set == :live and
+                 (needs == :money_gone or
+                    (not is_nil(needs) and needs != :not_from_shop and
+                       status in [:paid, :authorized, :partially_refunded] and
+                       (needs != :no_order or needs_since < ago(2, :minute))))
+             )
+    end
+
+    update :accept do
+      description "Lets the order of this payment be placed, though its attempt was replaced or ended."
+      accept []
+
+      change filter(
+               expr(
+                 needs in ^@acceptable and status in [:paid, :authorized] and is_nil(order_id) and
+                   is_nil(given_back_at)
+               )
+             )
+
+      change atomic_update(:accepted_at, expr(accepted_at || now()))
+      change set_attribute(:accepted_by_id, actor(:id))
+    end
+
+    update :give_back do
+      description "Keeps every order away from the payment, so it can be sent back. Final."
+      accept []
+
+      change filter(
+               expr(
+                 needs not in [:not_from_shop, :money_gone] and is_nil(order_id) and
+                   status in [:paid, :authorized, :partially_refunded]
+               )
+             )
+
+      change atomic_update(:given_back_at, expr(given_back_at || now()))
+      change set_attribute(:given_back_by_id, actor(:id))
+    end
+
+    update :put_away do
+      description "The person has seen that the money of the order is gone."
+      accept []
+      change filter(expr(needs == :money_gone and not is_nil(order_id)))
+      change set_attribute(:needs, nil)
+    end
+
     update :system_link_order do
       description "Says which order the payment is for, as `MishkaCommerce.Pay.settle/3` decided."
       accept [:order_id]
+      change set_attribute(:needs, nil)
+    end
+
+    update :system_needs do
+      description "Says why a person should look at it."
+      accept [:needs]
+      change set_attribute(:needs_since, &DateTime.utc_now/0)
     end
   end
 
   policies do
-    policy action([:sync, :system_link_order]) do
+    policy action([:sync, :system_link_order, :system_needs]) do
       forbid_if always()
     end
   end
@@ -124,6 +202,24 @@ defmodule MishkaCommerce.Pay.Payment do
       public? true
       description "The order it pays for, once the order is placed."
     end
+
+    attribute :needs, :atom do
+      public? true
+      default :no_order
+      constraints one_of: @reasons
+      description "Why a person should look at it. Nothing once an order has it."
+    end
+
+    attribute :needs_since, :utc_datetime_usec do
+      allow_nil? false
+      public? true
+      default &DateTime.utc_now/0
+    end
+
+    attribute :accepted_at, :utc_datetime_usec, public?: true
+    attribute :accepted_by_id, :uuid, public?: true
+    attribute :given_back_at, :utc_datetime_usec, public?: true
+    attribute :given_back_by_id, :uuid, public?: true
 
     attribute :key_set, :atom do
       allow_nil? false
@@ -151,5 +247,12 @@ defmodule MishkaCommerce.Pay.Payment do
 
     attribute :customer_email, :string, public?: true, writable?: false, sensitive?: true
     attribute :customer_name, :string, public?: true, writable?: false, sensitive?: true
+  end
+
+  calculations do
+    calculate :sale?, :boolean, expr(key_set == :live and provider_created_at > ago(30, :day)) do
+      public? true
+      description "Whether it counts in the figures of a page: real money, of the last 30 days."
+    end
   end
 end

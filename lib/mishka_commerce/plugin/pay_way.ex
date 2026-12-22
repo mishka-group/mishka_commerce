@@ -38,7 +38,7 @@ defmodule MishkaCommerce.Plugin.PayWay do
       doc:
         "The provider's own name of the way. Without it the provider's page offers what it has."
 
-    field :icon, String.t(), default: "hero-credit-card", doc: "The icon beside its name."
+    field :icon, String.t(), default: "card", doc: "The icon beside its name."
 
     field :by_hand, boolean(),
       default: false,

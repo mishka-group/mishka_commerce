@@ -7,7 +7,7 @@ defmodule MishkaCommerce.Pay.Changes.OwnTenant do
   A sync writes only into the store its provider keys belong to: the `:tenant` it is given has to be a name of
   the same store as the Ash tenant (`MishkaCommerce.Pay.Tenant`). Anything else is refused before the provider
   is asked, so no action copies one store's payment into another's. It also writes `key_set`, where the
-  resource has one.
+  resource has one, and notes when the provider was asked (`ProviderFacts`).
   """
 
   use Ash.Resource.Change
@@ -24,7 +24,7 @@ defmodule MishkaCommerce.Pay.Changes.OwnTenant do
 
     with {:ok, %{site_id: site_id, key_set: key_set}} <- Tenant.parse(named),
          ^site_id <- Tenant.site_id(changeset.tenant) do
-      key_set(changeset, key_set)
+      changeset |> Changeset.put_context(:asked_at, DateTime.utc_now()) |> key_set(key_set)
     else
       _another_store -> Changeset.add_error(changeset, refused())
     end

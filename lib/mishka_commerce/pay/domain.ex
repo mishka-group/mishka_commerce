@@ -19,7 +19,6 @@ defmodule MishkaCommerce.Pay.Domain do
       define :set_provider_mode, action: :set_mode, args: [:mode]
       define :reconnect_provider, action: :reconnect
       define :disconnect_provider, action: :disconnect
-      define :write_buyer_text, action: :write_buyer_text, args: [:buyer_text]
     end
 
     resource MishkaCommerce.Pay.Way do
@@ -28,6 +27,8 @@ defmodule MishkaCommerce.Pay.Domain do
       define :withhold_pay_way, action: :withhold
       define :move_pay_way_up, action: :move_up
       define :move_pay_way_down, action: :move_down
+      define :move_pay_way, action: :move_to, args: [:to]
+      define :write_buyer_text, action: :write_buyer_text, args: [:buyer_text]
     end
 
     resource MishkaCommerce.Pay.Checkout do
@@ -38,6 +39,8 @@ defmodule MishkaCommerce.Pay.Domain do
     resource MishkaCommerce.Pay.Payment do
       define :payments, action: :read
       define :payment, action: :read, get_by: [:id]
+      define :payments_that_need_you, action: :needs_you
+      define :put_payment_away, action: :put_away
     end
 
     resource MishkaCommerce.Pay.Dispute do

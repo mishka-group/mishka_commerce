@@ -23,6 +23,7 @@ defmodule MishkaCommerce.Pay.SettlingTest do
       |> Pay.checkout(%{
         way: "stripe:card",
         cart_id: Ecto.UUID.generate(),
+        cart_version: "v1",
         attempt: 1,
         total: money(minor),
         tax: nil,
@@ -60,6 +61,18 @@ defmodule MishkaCommerce.Pay.SettlingTest do
     world
   end
 
+  # The order of a checkout as it was asked for, and what a caller says otherwise.
+  defp settle(checkout, payment, id, other \\ %{}) do
+    order = %{
+      id: id,
+      cart_id: checkout.cart_id,
+      cart_version: checkout.cart_version,
+      total: Pay.Checkout.total(checkout)
+    }
+
+    Pay.settle(checkout, payment, Map.merge(order, other))
+  end
+
   defp stored(checkout) do
     MishkaCommerce.pay_checkout!(checkout.id, tenant: checkout.site_id, authorize?: false)
   end
@@ -80,12 +93,12 @@ defmodule MishkaCommerce.Pay.SettlingTest do
     order = id()
 
     assert {:ok, %{state: :settled, order_id: ^order, key_set: :test}} =
-             Pay.settle(checkout, payment, order)
+             settle(checkout, payment, order)
 
     assert_received {:telemetry, ^settle, %{count: 1}, %{outcome: :ok} = said}
     refute inspect(said) =~ "5000"
-    assert {:already, %{order_id: ^order}} = Pay.settle(checkout, payment, order)
-    assert {:error, :another_order} = Pay.settle(checkout, payment, id())
+    assert {:already, %{order_id: ^order}} = settle(checkout, payment, order)
+    assert {:error, :another_order} = settle(checkout, payment, id())
     assert [%{order_id: ^order}] = payments(world)
     assert Pay.paid_in_full?(checkout)
   end
@@ -97,16 +110,16 @@ defmodule MishkaCommerce.Pay.SettlingTest do
     assert {test.key_set, live.key_set} == {:test, :live}
 
     # The payment names the other checkout, as somebody who reaches the provider's test account could write.
-    assert {:error, :another_key_set} = Pay.settle(live, paid(world, "pi_test", live), id())
+    assert {:error, :another_key_set} = settle(live, paid(world, "pi_test", live), id())
 
     crossed = paid(world, "pi_live", test, %{}, set: :live)
     assert crossed.key_set == :live
-    assert {:error, :another_key_set} = Pay.settle(test, crossed, id())
+    assert {:error, :another_key_set} = settle(test, crossed, id())
 
     # What was opened in test and is paid after the store went live is still a test order.
     late = paid(world, "pi_late", test)
-    assert {:error, :another_checkout} = Pay.settle(live, late, id())
-    assert {:ok, %{key_set: :test}} = Pay.settle(test, late, id())
+    assert {:error, :another_checkout} = settle(live, late, id())
+    assert {:ok, %{key_set: :test}} = settle(test, late, id())
     assert stored(live).state == :open
   end
 
@@ -116,15 +129,15 @@ defmodule MishkaCommerce.Pay.SettlingTest do
     kiln = world |> store(:kiln) |> opened()
 
     theirs = paid(world, "pi_theirs", matcha)
-    assert {:error, :another_store} = Pay.settle(kiln, theirs, id())
+    assert {:error, :another_store} = settle(kiln, theirs, id())
 
     # Even one that names this store's checkout.
     named = paid(world, "pi_named", kiln)
     assert named.site_id == matcha.site_id
-    assert {:error, :another_store} = Pay.settle(kiln, named, id())
+    assert {:error, :another_store} = settle(kiln, named, id())
 
     # And a struct with the store's id written over is read again as what it is.
-    assert {:error, :gone} = Pay.settle(kiln, %{named | site_id: kiln.site_id}, id())
+    assert {:error, :gone} = settle(kiln, %{named | site_id: kiln.site_id}, id())
     assert stored(kiln).state == :open
   end
 
@@ -132,19 +145,39 @@ defmodule MishkaCommerce.Pay.SettlingTest do
     world = shop()
     [one, two] = [opened(world), opened(world)]
     payment = paid(world, "pi_1", one)
-    assert {:error, :another_checkout} = Pay.settle(two, payment, id())
+    assert {:error, :another_checkout} = settle(two, payment, id())
 
     # The caller's own idea of the terms counts for nothing: the stored ones do.
     assert {:error, :another_amount} =
-             Pay.settle(%{two | total_minor: 1}, paid(world, "pi_2", two, %{"amount" => 1}), id())
+             settle(%{two | total_minor: 1}, paid(world, "pi_2", two, %{"amount" => 1}), id())
 
     three = opened(world)
 
     assert {:error, :another_currency} =
-             Pay.settle(three, paid(world, "pi_3", three, %{"currency" => "eur"}), id())
+             settle(three, paid(world, "pi_3", three, %{"currency" => "eur"}), id())
 
     nameless = paid(world, "pi_4", three, %{"metadata" => %{}})
-    assert {:error, :another_checkout} = Pay.settle(three, nameless, id())
+    assert {:error, :another_checkout} = settle(three, nameless, id())
+  end
+
+  test "an order that is not the cart that was paid is refused, dearer or cheaper" do
+    world = shop()
+    checkout = opened(world)
+    payment = paid(world, "pi_1", checkout)
+
+    for {other, reason} <- [
+          {%{total: money(9000)}, :another_total},
+          {%{total: money(5000, "EUR")}, :another_total},
+          {%{cart_version: "v2"}, :cart_changed},
+          {%{cart_id: id()}, :another_cart}
+        ] do
+      assert {:error, ^reason} = settle(checkout, payment, id(), other)
+    end
+
+    # The payment is good, so it still waits for its own order.
+    assert [%{needs: :no_order, order_id: nil}] = payments(world)
+    assert {:ok, _settled} = settle(checkout, payment, id())
+    assert [%{needs: nil}] = payments(world)
   end
 
   test "one payment for two orders at once settles one" do
@@ -154,7 +187,7 @@ defmodule MishkaCommerce.Pay.SettlingTest do
 
     answers =
       1..6
-      |> Task.async_stream(fn _order -> Pay.settle(checkout, payment, id()) end)
+      |> Task.async_stream(fn _order -> settle(checkout, payment, id()) end)
       |> Enum.map(fn {:ok, answer} -> answer end)
 
     assert [{:ok, %{order_id: order}}] = Enum.filter(answers, &match?({:ok, _checkout}, &1))
@@ -168,18 +201,18 @@ defmodule MishkaCommerce.Pay.SettlingTest do
     payment = paid(world, "pi_1", one)
 
     assert {:ok, {:kept, {:error, :another_checkout}}} =
-             Ash.transaction(Pay.Checkout, fn -> {:kept, Pay.settle(two, payment, id())} end)
+             Ash.transaction(Pay.Checkout, fn -> {:kept, settle(two, payment, id())} end)
 
     assert {:ok, {:kept, {:ok, _settled}}} =
-             Ash.transaction(Pay.Checkout, fn -> {:kept, Pay.settle(one, payment, id())} end)
+             Ash.transaction(Pay.Checkout, fn -> {:kept, settle(one, payment, id())} end)
   end
 
   test "one order paid twice keeps the first payment, and names the second" do
     world = shop()
     checkout = opened(world)
     order = id()
-    assert {:ok, _settled} = Pay.settle(checkout, paid(world, "pi_1", checkout), order)
-    assert {:error, :paid_twice} = Pay.settle(checkout, paid(world, "pi_2", checkout), order)
+    assert {:ok, _settled} = settle(checkout, paid(world, "pi_1", checkout), order)
+    assert {:error, :paid_twice} = settle(checkout, paid(world, "pi_2", checkout), order)
   end
 
   test "money that was given back, partly taken, disputed or never came is not paid in full" do
@@ -199,7 +232,7 @@ defmodule MishkaCommerce.Pay.SettlingTest do
       rewrite(payment, changes)
       # The struct still says paid: it is read again.
       assert payment.status == :paid
-      assert Pay.settle(checkout, payment, id()) == {:error, reason}
+      assert settle(checkout, payment, id()) == {:error, reason}
     end
   end
 
@@ -208,7 +241,7 @@ defmodule MishkaCommerce.Pay.SettlingTest do
     checkout = opened(world)
     payment = paid(world, "pi_1", checkout)
     order = id()
-    assert {:ok, _settled} = Pay.settle(checkout, payment, order)
+    assert {:ok, _settled} = settle(checkout, payment, order)
     assert Pay.paid_in_full?(checkout)
 
     dispute = %{
@@ -238,12 +271,12 @@ defmodule MishkaCommerce.Pay.SettlingTest do
     payment = paid(world, "pi_1", checkout)
     order = id()
     rewrite(payment, status: "authorized")
-    assert {:held, %{state: :held}} = Pay.settle(checkout, payment, order)
-    assert {:held, %{state: :held}} = Pay.settle(checkout, payment, order)
+    assert {:held, %{state: :held}} = settle(checkout, payment, order)
+    assert {:held, %{state: :held}} = settle(checkout, payment, order)
     refute Pay.paid_in_full?(checkout)
     rewrite(payment, status: "paid")
-    assert {:error, :another_order} = Pay.settle(checkout, payment, id())
-    assert {:ok, %{state: :settled}} = Pay.settle(checkout, payment, order)
+    assert {:error, :another_order} = settle(checkout, payment, id())
+    assert {:ok, %{state: :settled}} = settle(checkout, payment, order)
   end
 
   test "it takes a stored checkout and nothing looser, and no person writes one" do
@@ -252,12 +285,23 @@ defmodule MishkaCommerce.Pay.SettlingTest do
     payment = paid(world, "pi_1", checkout)
 
     assert_raise FunctionClauseError, fn ->
-      Pay.settle(Map.delete(checkout, :__struct__), payment, id())
+      loose = Function.identity(%{total: money(5000)})
+
+      Pay.settle(loose, payment, %{
+        id: id(),
+        cart_id: id(),
+        cart_version: "v1",
+        total: money(5000)
+      })
     end
 
-    for action <- [:system_opened, :system_settle] do
+    for action <- [:system_move, :system_to_close] do
       assert {:error, %Ash.Error.Forbidden{}} =
-               Ash.update(checkout, %{}, [action: action] ++ as(world))
+               Ash.update(
+                 checkout,
+                 %{page: "cs_1"} |> Map.reject(fn _page -> action == :system_move end),
+                 [action: action] ++ as(world)
+               )
     end
   end
 

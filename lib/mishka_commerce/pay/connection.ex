@@ -25,7 +25,8 @@ defmodule MishkaCommerce.Pay.Connection do
       and a refund still works. There is no destroy, for the same reason. `:connect` on a provider that was
       connected before turns it on again.
 
-  A new connection starts in test mode. Each of these is in the event log with who did it.
+  A new connection starts in test mode, but for a provider that has none (`MishkaCommerce.Pay.Changes.OwnMode`).
+  Each of these is in the event log with who did it.
 
   A write is announced as `commerce:connection:created|updated`, for one site too, and on the `payments` topic.
   """
@@ -40,8 +41,8 @@ defmodule MishkaCommerce.Pay.Connection do
 
   alias MishkaCmsCore.Runtime.Resources.Changes.TenantFromSite
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
-  alias MishkaCommerce.Pay.Changes.KeepWays
-  alias MishkaCommerce.Pay.Keys
+  alias MishkaCommerce.Pay.Changes.{KeepWays, OwnMode}
+  alias MishkaCommerce.Pay.{Keys, Payment}
   alias MishkaCommerce.Pay.Validations.{FittingKeys, InstalledProvider, ReadyKeys}
   alias MishkaCommerce.Resources.Changes.SealSecrets
 
@@ -66,8 +67,7 @@ defmodule MishkaCommerce.Pay.Connection do
       :save_keys,
       :set_mode,
       :reconnect,
-      :disconnect,
-      :write_buyer_text
+      :disconnect
     ]
   end
 
@@ -89,6 +89,7 @@ defmodule MishkaCommerce.Pay.Connection do
       description "Connects a provider for the store, in test mode unless told."
       primary? true
       accept @connect
+      change OwnMode
       validate InstalledProvider
       validate FittingKeys
       validate ReadyKeys
@@ -103,6 +104,7 @@ defmodule MishkaCommerce.Pay.Connection do
       multitenancy :bypass
       accept [:site_id | @connect]
       validate {TenantContext, require_master: true}
+      change OwnMode
       validate InstalledProvider
       validate FittingKeys
       validate ReadyKeys
@@ -147,12 +149,6 @@ defmodule MishkaCommerce.Pay.Connection do
       accept []
       change set_attribute(:state, :off)
     end
-
-    update :write_buyer_text do
-      description "What a buyer who pays this way is told, at the checkout and in the order email."
-      accept [:buyer_text]
-      validate present(:buyer_text)
-    end
   end
 
   pub_sub do
@@ -194,16 +190,30 @@ defmodule MishkaCommerce.Pay.Connection do
     attribute :test_keys, :map, allow_nil?: false, default: %{}, sensitive?: true
     attribute :live_keys, :map, allow_nil?: false, default: %{}, sensitive?: true
 
-    attribute :buyer_text, :string do
-      public? true
-      constraints max_length: 400
-      description "What the buyer is told, when the store wrote its own."
-    end
-
     attribute :connected_at, :utc_datetime_usec, public?: true
 
     create_timestamp :inserted_at, public?: true
     update_timestamp :updated_at, public?: true
+  end
+
+  relationships do
+    has_many :payments, Payment do
+      source_attribute :provider
+      destination_attribute :provider
+      filter expr(site_id == parent(site_id) and sale?)
+    end
+  end
+
+  aggregates do
+    count :gone_through, :payments do
+      public? true
+      filter expr(status in [:paid, :partially_refunded, :refunded, :authorized])
+    end
+
+    count :failed, :payments do
+      public? true
+      filter expr(status == :failed)
+    end
   end
 
   identities do

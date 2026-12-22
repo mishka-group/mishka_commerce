@@ -24,6 +24,7 @@ defmodule MishkaCommerce.Pay.Way do
     fragments: [MishkaCommerce.Resources.Fragments.PaymentPolicies]
 
   alias MishkaCommerce.Pay.Changes.MoveWay
+  alias MishkaCommerce.Pay.Payment
   alias MishkaCommerce.Pay.Validations.OpenProvider
   alias MishkaCommerce.Plugin.PayWay
 
@@ -42,7 +43,7 @@ defmodule MishkaCommerce.Pay.Way do
 
   events do
     event_log MishkaCommerce.EventLog
-    only_actions [:offer, :withhold, :move_up, :move_down]
+    only_actions [:offer, :withhold, :move_up, :move_down, :move_to, :write_buyer_text]
   end
 
   actions do
@@ -93,6 +94,19 @@ defmodule MishkaCommerce.Pay.Way do
       change {MoveWay, to: :down}
     end
 
+    update :move_to do
+      description "Puts it at a place in the order, counted from 0. The ones between move by one."
+      require_atomic? false
+      accept []
+      argument :to, :integer, allow_nil?: false, constraints: [min: 0]
+      change {MoveWay, to: :place}
+    end
+
+    update :write_buyer_text do
+      description "What a buyer who pays this way is told, at the checkout and in the order email. Nothing brings Commerce's own words back."
+      accept [:buyer_text]
+    end
+
     update :system_place do
       description "Writes the place of a way another one moved past."
       accept [:position]
@@ -129,8 +143,38 @@ defmodule MishkaCommerce.Pay.Way do
     attribute :position, :integer, allow_nil?: false, public?: true, constraints: [min: 0]
     attribute :offered, :boolean, allow_nil?: false, public?: true, default: true
 
+    attribute :buyer_text, :string do
+      public? true
+      constraints max_length: 400
+      description "What the buyer is told, when the store wrote its own."
+    end
+
     create_timestamp :inserted_at, public?: true
     update_timestamp :updated_at, public?: true
+  end
+
+  relationships do
+    has_many :payments, Payment do
+      source_attribute :provider
+      destination_attribute :provider
+
+      filter expr(
+               site_id == parent(site_id) and sale? and
+                 (is_nil(parent(method)) or way == parent(method))
+             )
+    end
+  end
+
+  aggregates do
+    count :gone_through, :payments do
+      public? true
+      filter expr(status in [:paid, :partially_refunded, :refunded, :authorized])
+    end
+
+    count :failed, :payments do
+      public? true
+      filter expr(status == :failed)
+    end
   end
 
   identities do

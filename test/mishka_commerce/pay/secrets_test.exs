@@ -86,6 +86,7 @@ defmodule MishkaCommerce.Pay.SecretsTest do
                    way: "stripe:card",
                    tax: nil,
                    cart_id: Ecto.UUID.generate(),
+                   cart_version: "v1",
                    attempt: 1,
                    total: MishkaCommerce.Money.new(100, "USD") |> elem(1),
                    success_url: "https://shop.test/a",

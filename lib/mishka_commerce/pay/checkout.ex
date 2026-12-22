@@ -4,13 +4,12 @@
 
 defmodule MishkaCommerce.Pay.Checkout do
   @moduledoc """
-  What a buyer was asked to pay, kept before the provider is asked: which store, which cart and attempt, which
-  way, with which set of keys, how much and in which currency. A payment settles an order only against this row
-  (`MishkaCommerce.Pay.settle/3`), never against what a caller says.
+  One attempt of a buyer to pay a cart, written before the provider is asked: which store, which cart as it was
+  (`cart_version`), which way, with which set of keys, how much and in which currency. A payment settles an order
+  only against this row (`MishkaCommerce.Pay.settle/3`), never against what a caller says.
 
-  Its `id` is the reference the provider keeps and gives back on the payment, so a payment names the one checkout
-  it is for. The terms are written once; no action changes them. An attempt asked again gets the same row, and
-  one asked with other terms is refused.
+  Its `id` is the reference the provider keeps and gives back on the payment, so a payment names the one attempt it
+  is for. The terms are written once; no action changes them.
 
   | `state` | means |
   |---|---|
@@ -19,8 +18,12 @@ defmodule MishkaCommerce.Pay.Checkout do
   | `:waiting` | an order was placed on it, and a person of the store marks the money received |
   | `:held` | an order was placed on it, and the money is held on the card, not taken |
   | `:settled` | paid in full, for the one order in `order_id` |
+  | `:superseded` | the cart changed or a newer attempt was made. Paying it settles nothing by itself |
+  | `:closed` | it ended with no payment |
 
-  Every write is the system's. A write is announced on the `payments` topic.
+  Only `MishkaCommerce.Pay.Moves` changes a state. Every write is the system's, and is announced on the `payments`
+  topic. A job (`:tend`) ends at the provider what must not be paid any more and looks at the open ones no message
+  came for.
   """
 
   use Ash.Resource,
@@ -28,13 +31,16 @@ defmodule MishkaCommerce.Pay.Checkout do
     domain: MishkaCommerce,
     data_layer: AshPostgres.DataLayer,
     notifiers: [Ash.Notifier.PubSub],
+    extensions: [AshOban],
     fragments: [MishkaCommerce.Resources.Fragments.PaymentPolicies]
 
-  @terms [:cart_id, :attempt, :way, :provider, :key_set, :total_minor, :currency, :by_hand, :hold]
+  @terms [:cart_id, :cart_version, :attempt, :way, :provider, :key_set, :total_minor] ++
+           [:currency, :by_hand, :hold]
 
   postgres do
     table "mishka_commerce_pay_checkouts"
     repo Application.compile_env!(:mishka_cms_core, :repo)
+    identity_wheres_to_sql one_payable: "state IN ('opening', 'open')"
 
     references do
       reference :site, on_delete: :delete
@@ -45,6 +51,31 @@ defmodule MishkaCommerce.Pay.Checkout do
     end
   end
 
+  oban do
+    triggers do
+      trigger :tend do
+        action :tend
+
+        where expr(
+                fragment("cardinality(?) > 0", to_close) or
+                  (is_nil(ended_at) and not is_nil(checkout_id) and by_hand == false and
+                     inserted_at > ago(3, :day) and
+                     (is_nil(looked_at) or looked_at < ago(15, :minute)) and
+                     inserted_at < ago(15, :minute))
+              )
+
+        queue :commerce_pay
+        scheduler_cron "*/5 * * * *"
+        max_attempts 1
+        lock_for_update? false
+        read_action :to_tend
+        use_tenant_from_record? true
+        worker_module_name __MODULE__.TendWorker
+        scheduler_module_name __MODULE__.TendScheduler
+      end
+    end
+  end
+
   actions do
     read :read do
       description "What the store's buyers were asked to pay."
@@ -52,28 +83,76 @@ defmodule MishkaCommerce.Pay.Checkout do
       pagination offset?: true, keyset?: true, required?: false, countable: true
     end
 
+    read :to_tend do
+      description "The attempts of every store, for the job."
+      multitenancy :allow_global
+      pagination keyset?: true, required?: false
+    end
+
     create :system_write do
-      description "Writes the terms of an attempt, or leaves the ones there are."
+      description "Writes the terms of an attempt."
       accept @terms
-      upsert? true
-      upsert_identity :one_per_attempt
-      upsert_fields []
     end
 
-    update :system_opened do
-      description "The provider opened it."
-      accept [:checkout_id]
-      change set_attribute(:state, :open)
+    update :system_move do
+      description "Changes the state, where `MishkaCommerce.Pay.Moves` allows it."
+      accept [:state, :checkout_id, :payment_id, :order_id]
     end
 
-    update :system_settle do
-      description "An order is placed on it, with the payment that is for it."
-      accept [:state, :payment_id, :order_id]
+    update :system_to_close do
+      description "Notes a page of the provider that must not be paid any more."
+      argument :page, :string, allow_nil?: false
+
+      change atomic_update(
+               :to_close,
+               expr(
+                 fragment(
+                   "array_append(array_remove(?, ?), ?)",
+                   to_close,
+                   ^arg(:page),
+                   ^arg(:page)
+                 )
+               ),
+               cast_atomic?: false
+             )
+    end
+
+    update :system_closed do
+      description "The provider ended the page, or cannot."
+      argument :page, :string, allow_nil?: false
+
+      change atomic_update(
+               :to_close,
+               expr(fragment("array_remove(?, ?)", to_close, ^arg(:page))),
+               cast_atomic?: false
+             )
+    end
+
+    update :system_looked do
+      description "It was read at the provider."
+      accept [:ended_at]
+      change atomic_update(:looked_at, expr(now()))
+    end
+
+    update :tend do
+      description "Ends at the provider what must not be paid any more, and looks at one no message came for."
+      accept []
+      require_atomic? false
+      transaction? false
+      change MishkaCommerce.Pay.Changes.TendCheckout
     end
   end
 
   policies do
-    policy action([:system_write, :system_opened, :system_settle]) do
+    bypass AshOban.Checks.AshObanInteraction do
+      authorize_if always()
+    end
+
+    policy action([:to_tend, :system_write, :system_move, :system_to_close]) do
+      forbid_if always()
+    end
+
+    policy action([:system_closed, :system_looked, :tend]) do
       forbid_if always()
     end
   end
@@ -83,13 +162,22 @@ defmodule MishkaCommerce.Pay.Checkout do
     prefix "commerce"
 
     publish_all :create, ["area", "payments", "changed"]
-    publish_all :update, ["area", "payments", "changed"]
+    publish :system_move, ["area", "payments", "changed"]
   end
 
   attributes do
     uuid_v7_primary_key :id
 
     attribute :cart_id, :uuid, allow_nil?: false, public?: true
+
+    attribute :cart_version, :string do
+      allow_nil? false
+      public? true
+      constraints max_length: 100
+
+      description "Names the cart as it was asked for: another one for every change of what it costs or holds."
+    end
+
     attribute :attempt, :integer, allow_nil?: false, public?: true, constraints: [min: 0]
 
     attribute :way, :string do
@@ -123,12 +211,23 @@ defmodule MishkaCommerce.Pay.Checkout do
       allow_nil? false
       public? true
       default :opening
-      constraints one_of: [:opening, :open, :waiting, :held, :settled]
+      constraints one_of: [:opening, :open, :waiting, :held, :settled, :superseded, :closed]
     end
 
     attribute :checkout_id, :string, public?: true, description: "What the provider calls it."
     attribute :payment_id, :uuid, public?: true, description: "The payment that is for it."
     attribute :order_id, :uuid, public?: true, description: "The one order it pays."
+
+    attribute :to_close, {:array, :string} do
+      allow_nil? false
+      default []
+      description "The provider's pages that are still to be ended there."
+    end
+
+    attribute :looked_at, :utc_datetime_usec,
+      description: "When it was last read at the provider."
+
+    attribute :ended_at, :utc_datetime_usec, description: "When the provider said it is over."
 
     create_timestamp :inserted_at, public?: true
     update_timestamp :updated_at, public?: true
@@ -136,6 +235,7 @@ defmodule MishkaCommerce.Pay.Checkout do
 
   identities do
     identity :one_per_attempt, [:site_id, :cart_id, :attempt]
+    identity :one_payable, [:site_id, :cart_id], where: expr(state in [:opening, :open])
     identity :one_per_payment, [:payment_id]
     identity :one_per_order, [:order_id]
   end

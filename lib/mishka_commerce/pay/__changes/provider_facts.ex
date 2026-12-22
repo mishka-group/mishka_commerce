@@ -7,6 +7,9 @@ defmodule MishkaCommerce.Pay.Changes.ProviderFacts do
   What a payment's row keeps of the provider's answer beside what mishka_pay's own kind writes: the way it was
   paid, the provider's fee and how risky the provider found it.
 
+  `synced_at` is when the provider was asked, not when it answered: of two answers the one asked for later is kept,
+  so a slow old one never takes a payment a step back.
+
   It runs after mishka_pay read the payment, which happens before the transaction.
   """
 
@@ -19,7 +22,9 @@ defmodule MishkaCommerce.Pay.Changes.ProviderFacts do
   def change(changeset, _opts, _context), do: Changeset.before_action(changeset, &write/1)
 
   defp write(%{context: %{mishka_pay_payment: %MishkaPay.Payment{} = payment}} = changeset) do
-    Changeset.force_change_attributes(changeset, facts(payment))
+    asked_at = changeset.context[:asked_at] || DateTime.utc_now()
+    facts = payment |> facts() |> Map.put(:synced_at, asked_at)
+    Changeset.force_change_attributes(changeset, facts)
   end
 
   defp write(changeset), do: changeset

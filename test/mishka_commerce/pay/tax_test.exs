@@ -2,6 +2,23 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+defmodule MishkaCommerce.Pay.TaxTest.Broken do
+  use MishkaCommerce.Plugin.TaxService,
+    key: "broken_tax",
+    label: "Broken tax",
+    summary: "Fails whatever it is asked.",
+    priority: 1
+
+  @impl true
+  def state(_site_id), do: raise("broken")
+
+  @impl true
+  def calculate(_request), do: raise("broken")
+
+  @impl true
+  def record(_answer, _reference), do: raise("broken")
+end
+
 defmodule MishkaCommerce.Pay.TaxTest do
   use MishkaCommerce.Test.Case, async: true
 
@@ -151,6 +168,7 @@ defmodule MishkaCommerce.Pay.TaxTest do
         Pay.checkout(site_id(world), %{
           way: "stripe:card",
           cart_id: @cart,
+          cart_version: "v1",
           attempt: System.unique_integer([:positive, :monotonic]),
           total: usd(4500),
           tax: tax,
@@ -178,6 +196,37 @@ defmodule MishkaCommerce.Pay.TaxTest do
       )
 
       world |> act("pays live with a test tax", &pay.(&1, answer)) |> assert_refused(again)
+    end
+
+    test "one that is on but broken sells nothing, and is never taken for none" do
+      world = ready() |> plug_in(__MODULE__.Broken)
+      id = site_id(world)
+      buyer = "The tax of your order cannot be worked out right now. Try again in a few minutes."
+
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert {:broken, seller} = Tax.service(id)
+        assert seller =~ "Broken tax"
+        assert seller =~ "is on but does not work"
+        assert {:error, ^buyer} = count(world)
+
+        asked = %{
+          way: "stripe:card",
+          cart_id: @cart,
+          cart_version: "v1",
+          attempt: 1,
+          total: usd(4500),
+          tax: nil,
+          success_url: "https://shop.test/a",
+          cancel_url: "https://shop.test/b"
+        }
+
+        assert {:error, ^buyer} = Pay.checkout(id, asked)
+        refute_received {:asked, "POST", "/v1/checkout/sessions", _key, _params}
+
+        # Turned off, it is no service: the next one counts.
+        world = switch(world, "broken_tax", false)
+        assert {:ok, %{service: "provider_tax"}} = count(world)
+      end)
     end
 
     test "one that is down is an error and never no tax" do

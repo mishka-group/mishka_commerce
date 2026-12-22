@@ -18,7 +18,7 @@ defmodule MishkaCommerce.Pay.Tax do
     * `{:ok, answer}` - counted, a `MishkaCommerce.Pay.TaxAnswer`. It may be zero;
     * `{:off, sentence}` - the store has no tax service, so it collects none. The Tax page shows the sentence;
     * `{:error, sentence}` - it has one and it could not count. **The sale waits**: it never goes on with no
-      tax, which the store would owe.
+      tax, which the store would owe. A service that is on but broken is this answer too (`service/1`).
 
   Before the service is asked, the plugins of `commerce:tax:before_calculate` may change the lines or refuse.
   What they answer is checked again like a form's.
@@ -75,6 +75,9 @@ defmodule MishkaCommerce.Pay.Tax do
         same?(last, request, hash) -> {:ok, last}
         true -> service |> count(request, basis, hash) |> of_cart(asked.cart_id)
       end
+    else
+      {:broken, _for_the_seller} -> {:error, not_now()}
+      off_or_error -> off_or_error
     end
   end
 
@@ -119,16 +122,20 @@ defmodule MishkaCommerce.Pay.Tax do
     |> Base.url_encode64(padding: false)
   end
 
-  @doc "The store's tax service now, or why it has none."
-  @spec service(String.t()) :: {:ok, module()} | {:off, String.t()}
+  @doc """
+  The store's tax service now: `{:ok, service}`; `{:off, sentence}` when it has none, so it collects no tax; or
+  `{:broken, sentence}` when it has one that does not work, so nothing can be sold until it does. The sentence is for
+  the seller. A broken one is never taken for none, and never passed over for the next one.
+  """
+  @spec service(String.t()) :: {:ok, module()} | {:off, String.t()} | {:broken, String.t()}
   def service(site_id) do
     TaxService
     |> Plugins.all(site_id)
-    |> Enum.reduce_while({:off, none()}, fn service, off ->
+    |> Enum.reduce_while({:off, none()}, fn service, _off ->
       case state(service, site_id) do
         :on -> {:halt, {:ok, service}}
         {:off, sentence} when is_binary(sentence) -> {:cont, {:off, sentence}}
-        _broken -> {:cont, off}
+        _broken -> {:halt, {:broken, broken(service)}}
       end
     end)
   end
@@ -142,6 +149,19 @@ defmodule MishkaCommerce.Pay.Tax do
   end
 
   defp none, do: gettext("No tax service is on, so no tax is added to any order.")
+
+  defp broken(service) do
+    gettext(
+      "{$service} is on but does not work, so nobody can pay. Repair it, or turn it off to sell with no tax.",
+      service: service.info().label
+    )
+  end
+
+  @doc "What a buyer reads while the store's tax cannot be worked out."
+  @spec not_now() :: String.t()
+  def not_now,
+    do:
+      gettext("The tax of your order cannot be worked out right now. Try again in a few minutes.")
 
   @doc """
   The payment provider whose tax service the store uses, and with which keys: the first one connected that has

@@ -1,0 +1,145 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerce.Pay.Opening do
+  @moduledoc """
+  Opens an attempt to pay for `MishkaCommerce.Pay.checkout/2`: its terms are written, then the provider is asked
+  outside a transaction, then the state moves. Whatever happened meanwhile (the cart changed, the payment came
+  before the answer, another press) is found by the move, and what was opened too late is closed at the provider.
+  """
+
+  use Gettext, backend: MishkaCmsCore.Gettext
+
+  alias MishkaCommerce.Pay
+  alias MishkaCommerce.Pay.{Checkout, Moves, Settling, Tenant, Tending}
+
+  @doc """
+  Writes the terms of an attempt. The older ones of its cart that can still be paid are ended. The same attempt with
+  the same terms is the row there is.
+  """
+  @spec terms(String.t(), map()) :: {:ok, Checkout.t()} | {:error, String.t()}
+  def terms(site_id, terms) do
+    case Moves.cart(site_id, terms.cart_id, &attempted(site_id, terms, &1)) do
+      {:ok, {:new, checkout, ended}} ->
+        Enum.each(ended, &Tending.close/1)
+        {:ok, checkout}
+
+      {:ok, kept_or_refused} ->
+        kept_or_refused
+
+      :not_written ->
+        {:error, changed()}
+    end
+  end
+
+  defp attempted(site_id, terms, attempts) do
+    same = Enum.find(attempts, &(&1.attempt == terms.attempt))
+
+    cond do
+      Enum.any?(attempts, & &1.order_id) -> {:error, ordered()}
+      same != nil -> again(same, terms)
+      Enum.any?(attempts, &(&1.attempt > terms.attempt)) -> {:error, changed()}
+      Enum.any?(attempts, &paid?/1) -> {:error, on_its_way()}
+      true -> {:new, written(site_id, terms, attempts), attempts}
+    end
+  end
+
+  defp paid?(attempt), do: Moves.payable?(attempt) and Settling.money_on?(attempt)
+
+  defp written(site_id, terms, attempts) do
+    :ok = Settling.supersede(attempts)
+    Ash.create!(Checkout, terms, action: :system_write, tenant: site_id, authorize?: false)
+  end
+
+  defp again(same, terms) do
+    # A switch of the store that turned meanwhile does not change what was asked.
+    asked = Map.delete(terms, :hold)
+
+    case Moves.payable?(same) and Map.take(same, Map.keys(asked)) == asked do
+      true -> {:ok, same}
+      false -> {:error, changed()}
+    end
+  end
+
+  @doc "The cart is not what it was: ends the attempts of another version, but for one that has its money."
+  @spec cart_changed(String.t(), String.t(), String.t()) :: :ok
+  def cart_changed(site_id, cart_id, version) do
+    {:ok, ended} =
+      Moves.cart(site_id, cart_id, fn attempts ->
+        old =
+          Enum.filter(attempts, fn attempt ->
+            Moves.payable?(attempt) and attempt.cart_version != version and
+              not Settling.money_on?(attempt)
+          end)
+
+        :ok = Settling.supersede(old)
+        old
+      end)
+
+    Enum.each(ended, &Tending.close/1)
+  end
+
+  @doc "Asks the provider for the page of `checkout` with `attrs`, or reads the one it has."
+  @spec open(Checkout.t(), map()) ::
+          {:ok, %{url: String.t(), checkout: Checkout.t()}} | {:error, String.t()}
+  def open(%Checkout{checkout_id: "" <> _} = checkout, _attrs), do: reopen(checkout)
+
+  def open(%Checkout{} = checkout, attrs) do
+    asked = Pay.span(:checkout, checkout, fn -> MishkaPay.checkout(attrs) end)
+
+    with {:ok, %{id: page, url: url}} <- asked do
+      case Moves.move(checkout, :open, %{checkout_id: page}) do
+        {:ok, open} -> {:ok, %{url: url, checkout: open}}
+        {:lost, now} -> late(now, page, url)
+      end
+    end
+  end
+
+  # Two presses of one attempt at once, answered with the same page.
+  defp late(%{state: :open, checkout_id: page} = now, page, url),
+    do: {:ok, %{url: url, checkout: now}}
+
+  # The page this one opened is one too many, unless it is the page that was paid.
+  defp late(%{checkout_id: kept} = now, page, _url) do
+    if page != kept, do: :ok = Moves.close_later(now, page)
+    :ok = Tending.close(now)
+
+    case now do
+      %{state: :open} -> reopen(now)
+      %{order_id: "" <> _} -> {:error, ordered()}
+      _ended -> {:error, changed()}
+    end
+  end
+
+  defp reopen(checkout) do
+    tenant = Tenant.name(checkout.site_id, checkout.key_set)
+
+    case checkout.provider
+         |> MishkaPay.fetch_checkout(checkout.checkout_id, tenant)
+         |> Pay.worded() do
+      {:ok, %{status: :complete, payment_id: "" <> _}} when not checkout.by_hand ->
+        {:ok, _now} = Tending.refresh(checkout)
+        {:error, on_its_way()}
+
+      {:ok, %{status: :expired}} ->
+        {:ok, _now} = Tending.refresh(checkout)
+        {:error, changed()}
+
+      {:ok, %{url: "" <> _ = url}} ->
+        {:ok, %{url: url, checkout: checkout}}
+
+      {:ok, _no_page} ->
+        {:error, changed()}
+
+      {:error, sentence} ->
+        {:error, sentence}
+    end
+  end
+
+  defp ordered, do: gettext("This cart is ordered already.")
+  defp on_its_way, do: gettext("Your payment is on its way to the store. Wait a moment.")
+
+  defp changed,
+    do: gettext("This checkout has changed. Go back to your cart and try again.")
+end

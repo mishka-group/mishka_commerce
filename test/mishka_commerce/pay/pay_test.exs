@@ -19,6 +19,7 @@ defmodule MishkaCommerce.PayTest do
       %{
         way: "stripe:card",
         cart_id: Ecto.UUID.generate(),
+        cart_version: "v1",
         attempt: 1,
         total: usd(5000),
         tax: nil,
@@ -29,6 +30,15 @@ defmodule MishkaCommerce.PayTest do
       },
       more
     )
+  end
+
+  defp order(checkout, id) do
+    %{
+      id: id,
+      cart_id: checkout.cart_id,
+      cart_version: checkout.cart_version,
+      total: Pay.Checkout.total(checkout)
+    }
   end
 
   # With no tax service, so that these sales have no tax to say.
@@ -140,7 +150,8 @@ defmodule MishkaCommerce.PayTest do
     end
 
     test "asked twice is one checkout, and other terms need another attempt" do
-      world = world() |> store(:kiln) |> connected() |> bank() |> person(:owner)
+      world = world() |> store(:kiln) |> connected() |> person(:owner)
+      MishkaCommerce.Test.Provider.start()
       same = %{cart_id: Ecto.UUID.generate()}
 
       assert {:ok, %{checkout: %{id: id}}} = checkout(world, same)
@@ -347,7 +358,7 @@ defmodule MishkaCommerce.PayTest do
         assert [%{status: :pending, way: "bank_transfer"} = waits] = payments(world)
 
         order = Ecto.UUID.generate()
-        assert {:waiting, %{state: :waiting}} = Pay.settle(asked, waits, order)
+        assert {:waiting, %{state: :waiting}} = Pay.settle(asked, waits, order(asked, order))
         refute Pay.paid_in_full?(asked)
 
         packer = person(world, :packer)
@@ -359,7 +370,10 @@ defmodule MishkaCommerce.PayTest do
         assert {:ok, %{status: :paid}} = Ash.update(waits, %{}, [action: :mark_paid] ++ as(world))
         worked(world)
         assert [payment] = payments(world)
-        assert {:ok, %{state: :settled, order_id: ^order}} = Pay.settle(asked, payment, order)
+
+        assert {:ok, %{state: :settled, order_id: ^order}} =
+                 Pay.settle(asked, payment, order(asked, order))
+
         assert Pay.paid_in_full?(asked)
 
         assert {:ok, _given} = Pay.refund(payment, usd(500), reference: "r-1", by: by)
@@ -376,7 +390,7 @@ defmodule MishkaCommerce.PayTest do
 
         world
         |> act("connects it in test mode", fn world ->
-          MishkaCommerce.connect_provider(%{provider: "offline"}, as(world))
+          MishkaCommerce.connect_provider(%{provider: "offline", mode: :test}, as(world))
         end)
         |> assert_refused("This provider has no test mode.")
         |> connected("offline", mode: :live)
