@@ -6,6 +6,7 @@ defmodule MishkaCommerce.Stock.Ledger do
   @moduledoc """
   Everything that changes what is on a shelf goes through here: the level moves and its line is written,
   in one transaction, so the number shown is always the sum of its moves (`MishkaCommerce.Stock.Check`).
+  Only what comes in opens a level, so nothing is written for a variant that never was at the place.
   Each function runs in the transaction of its caller and answers with the moves it wrote, or with a
   sentence, which rolls the caller back.
   """
@@ -56,7 +57,6 @@ defmodule MishkaCommerce.Stock.Ledger do
     end
   end
 
-  # Only what comes in opens a level, so nothing is written for a variant that never was at the place.
   defp shift(site_id, variant_id, location_id, by) do
     with :short <- Levels.shift(site_id, variant_id, location_id, by),
          true <- by.on_shelf > 0 and not level?(site_id, variant_id, location_id) do
@@ -89,7 +89,8 @@ defmodule MishkaCommerce.Stock.Ledger do
 
   @doc """
   Changes how many units of a variant can be sold: `:add` some, `:take` some away, or `:set` the number that
-  was counted. What comes goes to the Shop, or to `location_id`; what goes is taken from the Shop first. What a
+  was counted. What comes goes to the Shop, or to `location_id`; what goes is taken from the Shop first. A count that
+  names a `location_id` is of that place alone, and one that names none is of every place together. What a
   buyer holds stays. `seen` is the number the person counted from: when it is another by now, nothing is
   written.
   """
@@ -102,8 +103,9 @@ defmodule MishkaCommerce.Stock.Ledger do
 
     with :ok <- unseen(asked[:seen], free),
          :ok <- place(asked[:location_id], site_id),
-         {:ok, by} <- by(way, units, free),
-         :ok <- fits(shelf + by) do
+         {:ok, by} <- by(way, units, counted(way, levels, asked[:location_id]), shelf),
+         :ok <- fits(shelf + by),
+         :ok <- there(levels, asked[:location_id], by) do
       levels
       |> spread(by, asked[:location_id], site_id)
       |> Enum.map(fn {place, some} ->
@@ -133,17 +135,40 @@ defmodule MishkaCommerce.Stock.Ledger do
      )}
   end
 
-  defp by(:add, units, _free) when units > 0, do: {:ok, units}
-  defp by(:take, units, free) when units > 0 and units <= free, do: {:ok, -units}
+  defp counted(:set, levels, place) when is_binary(place), do: free_at(levels, place)
+  defp counted(_way, levels, _place), do: Levels.free(levels)
 
-  defp by(:take, units, free) when units > 0,
-    do: {:error, :units, gettext("Only {$units} can go. The rest is held.", units: max(free, 0))}
+  defp by(:add, units, _free, _shelf) when units > 0, do: {:ok, units}
+  defp by(:take, units, free, _shelf) when units > 0 and units <= free, do: {:ok, -units}
 
-  defp by(:set, units, free) when units == free,
+  defp by(:take, units, free, shelf) when units > 0,
+    do: {:error, :units, too_many(max(free, 0), shelf - max(free, 0))}
+
+  defp by(:set, units, free, _shelf) when units == free or (units == 0 and free < 0),
     do: {:error, :units, gettext("That is the number it has.")}
 
-  defp by(:set, units, free), do: {:ok, units - free}
-  defp by(_way, _none, _free), do: {:error, :units, gettext("Write at least 1.")}
+  defp by(:set, units, free, _shelf), do: {:ok, units - free}
+  defp by(_way, _none, _free, _shelf), do: {:error, :units, gettext("Write at least 1.")}
+
+  defp too_many(0, 0), do: gettext("Nothing is on the shelf, so nothing can go.")
+
+  defp too_many(0, _held),
+    do: gettext("Open orders hold all that is on the shelf, so nothing can go.")
+
+  defp too_many(free, 0),
+    do: gettext("Only {$units} on the shelf, so no more can go.", units: free)
+
+  defp too_many(free, held) do
+    gettext("Only {$units} can go: open orders hold {$held} more.", units: free, held: held)
+  end
+
+  defp there(levels, place, by) when is_binary(place) and by < 0,
+    do: levels |> free_at(place) |> holds(-by)
+
+  defp there(_levels, _place, _by), do: :ok
+
+  defp free_at(levels, place),
+    do: Enum.find_value(levels, 0, &(&1.location_id == place && &1.on_shelf - &1.held))
 
   defp fits(units) do
     if units <= Levels.most(),
@@ -176,12 +201,11 @@ defmodule MishkaCommerce.Stock.Ledger do
 
   def move(variant_id, %{from_id: from, to_id: to, units: units}, facts, site_id) do
     levels = [variant_id] |> Levels.read(site_id, true) |> Map.get(variant_id, [])
-    there = Enum.find_value(levels, 0, &(&1.location_id == from && &1.on_shelf - &1.held))
 
     out = %{variant_id: variant_id, location_id: from, kind: :moved_out, quantity: -units}
     into = %{variant_id: variant_id, location_id: to, kind: :moved_in, quantity: units}
 
-    with :ok <- holds(there, units),
+    with :ok <- levels |> free_at(from) |> holds(units),
          :ok <- place(to, site_id),
          do: write([out, into], facts, site_id)
   end

@@ -41,8 +41,8 @@ defmodule MishkaCommerce.Stock.Preparations.ShelfList do
   def mark(query, :reorder),
     do: Query.filter(query, live and not is_set and state != :in_stock and coming == 0)
 
-  @doc "The variants of products whose name, option or SKU holds the text."
+  @doc "The variants whose product's name or whose own option, SKU or barcode holds the text."
   @spec text(Query.t(), String.t() | nil) :: Query.t()
   def text(query, none) when none in [nil, ""], do: query
-  def text(query, text), do: Query.filter(query, product.found_by(text: ^text))
+  def text(query, text), do: Query.filter(query, found_by(text: ^text))
 end

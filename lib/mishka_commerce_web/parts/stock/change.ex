@@ -13,9 +13,8 @@ defmodule MishkaCommerceWeb.Parts.Stock.Change do
   require Ash.Query
 
   alias MishkaCmsCore.Localized
-  alias MishkaCommerce.Helpers.Bidi
-  alias MishkaCommerce.Helpers.Reader
-  alias MishkaCommerce.Stock.Shelf
+  alias MishkaCommerce.Helpers.{Bidi, Reader}
+  alias MishkaCommerce.Stock.{Levels, Shelf}
   alias MishkaCommerceWeb.Parts.Stock.Words
 
   ## One variant
@@ -34,7 +33,7 @@ defmodule MishkaCommerceWeb.Parts.Stock.Change do
   @spec reasons() :: [{String.t(), atom()}]
   def reasons, do: Words.reasons()
 
-  @doc "Whether the number that comes out can be said by now."
+  @doc "Whether the number that comes out can be said by now: not for a change that would be refused."
   @spec after?(map()) :: boolean()
   def after?(state), do: is_integer(after_units(state))
 
@@ -43,24 +42,33 @@ defmodule MishkaCommerceWeb.Parts.Stock.Change do
   def after_words(state),
     do: gettext("After this: {$count} to sell.", count: Localized.number(after_units(state) || 0))
 
-  defp after_units(%{form: %{source: %AshPhoenix.Form{data: %{to_sell: free}} = form}})
-       when is_integer(free) do
-    case {to_string(AshPhoenix.Form.value(form, :way)), typed(form, :units)} do
-      {_way, nil} -> nil
-      {"take", units} -> max(free - units, 0)
-      {"set", units} -> units
-      {_add, units} -> free + units
+  defp after_units(%{form: %{source: %AshPhoenix.Form{data: %{levels: levels}} = form}})
+       when is_list(levels) do
+    way = to_string(AshPhoenix.Form.value(form, :way))
+    place = picked(AshPhoenix.Form.value(form, :location_id))
+
+    with units when is_integer(units) <- AshPhoenix.Form.value(form, :units),
+         by when is_integer(by) <- moves(way, units, levels, place),
+         true <- Enum.sum_by(levels, & &1.on_shelf) + by <= Levels.most() do
+      max(Levels.free(levels) + by, 0)
+    else
+      _refused -> nil
     end
   end
 
   defp after_units(_state), do: nil
 
-  defp typed(form, field) do
-    case Integer.parse(to_string(AshPhoenix.Form.value(form, field))) do
-      {units, ""} when units >= 0 -> units
-      _nothing -> nil
-    end
+  defp moves("take", units, levels, place) do
+    if units <= min(Levels.free(levels), here(levels, place)), do: -units
   end
+
+  defp moves("set", units, levels, place), do: units - here(levels, place)
+  defp moves(_add, units, _levels, _place), do: units
+
+  defp here(levels, nil), do: Levels.free(levels)
+
+  defp here(levels, place),
+    do: Enum.sum_by(levels, &if(&1.location_id == place, do: &1.on_shelf - &1.held, else: 0))
 
   @doc "The form's `before_save`: a counted number is compared with the one the person saw as they counted."
   @spec seen(map(), map()) :: map()
@@ -85,8 +93,20 @@ defmodule MishkaCommerceWeb.Parts.Stock.Change do
   @spec places(map()) :: [{String.t(), String.t()}]
   def places(state) do
     for %{id: id, name: name, units: units} <- of_store(state),
-        do: {name <> " · " <> Words.units(units), id}
+        do: {Bidi.dotted([name, Words.units(units)]), id}
   end
+
+  @doc "The places of the store of the variant that is changed, each with what of it can be sold from there."
+  @spec places_of(map()) :: [{String.t(), String.t()}]
+  def places_of(%{form: %{source: %AshPhoenix.Form{data: %{levels: levels}}}} = state)
+      when is_list(levels) do
+    for %{id: id, name: name} <- of_store(state) do
+      count = levels |> here(id) |> Localized.number()
+      {gettext("{$place} · {$count} of it here", place: name, count: count), id}
+    end
+  end
+
+  def places_of(state), do: places(state)
 
   @doc "Whether the form's store has more than one place to choose from."
   @spec places?(map()) :: boolean()
@@ -186,11 +206,8 @@ defmodule MishkaCommerceWeb.Parts.Stock.Change do
   @doc "How a variant reads in a picker."
   @spec variant_label(map()) :: String.t()
   def variant_label(%{sku: sku, to_sell: units} = shelf) when is_integer(units) do
-    gettext("{$variant} · {$sku} · {$count} to sell",
-      variant: Words.variant(shelf),
-      sku: sku,
-      count: Localized.number(units)
-    )
+    to_sell = gettext("{$count} to sell", count: Localized.number(units))
+    Bidi.dotted([Words.variant(shelf), sku, to_sell])
   end
 
   def variant_label(%{sku: sku} = shelf), do: Bidi.dotted([Words.variant(shelf), sku])

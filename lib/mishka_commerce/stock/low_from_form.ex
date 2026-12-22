@@ -18,6 +18,7 @@ defmodule MishkaCommerce.Stock.LowFromForm do
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerce.Stock.Actions.FromForm
+  alias MishkaCommerceWeb.FieldTypes.Whole
 
   mishka_gervaz do
     form do
@@ -35,7 +36,7 @@ defmodule MishkaCommerce.Stock.LowFromForm do
       end
 
       fields do
-        field :low_from, :number do
+        field :low_from, Whole do
           required true
           min 0
           max 999

@@ -31,7 +31,7 @@ defmodule MishkaCommerceWeb.FieldTypes.Money do
   use Phoenix.Component
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  alias MishkaCommerce.Helpers.FormStore
+  alias MishkaCommerce.Helpers.{FormStore, TypedNumber}
   alias MishkaCommerce.Money
   alias MishkaCommerceWeb.FieldTypes.Options
 
@@ -70,7 +70,7 @@ defmodule MishkaCommerceWeb.FieldTypes.Money do
   def parse_params(value, %{options: options}) do
     case read(value, options) do
       {:ok, minor} -> minor
-      {:error, sentence} -> %{"typed" => typed(value), "problem" => sentence}
+      {:error, sentence} -> %{"typed" => TypedNumber.typed(value), "problem" => sentence}
     end
   end
 
@@ -177,9 +177,4 @@ defmodule MishkaCommerceWeb.FieldTypes.Money do
 
   def text(value, _currency) when is_binary(value), do: value
   def text(_none, _currency), do: nil
-
-  defp typed(value) when is_binary(value), do: value
-  defp typed(%{"typed" => typed}) when is_binary(typed), do: typed
-  defp typed(minor) when is_integer(minor), do: to_string(minor)
-  defp typed(_hostile), do: ""
 end
