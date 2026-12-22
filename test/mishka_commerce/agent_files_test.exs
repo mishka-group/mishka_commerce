@@ -56,7 +56,13 @@ defmodule MishkaCommerce.AgentFilesTest do
   end
 
   test "a link or a path in the files for agents points at something" do
-    pages = files(["*.md", "docs/**/*.md", "usage-rules/*.md", ".claude/skills/{mishka-*,verify}/**/*.md"])
+    pages =
+      files([
+        "*.md",
+        "docs/**/*.md",
+        "usage-rules/*.md",
+        ".claude/skills/{mishka-*,verify}/**/*.md"
+      ])
 
     assert for(page <- pages, link <- links(page), not there?(page, link), do: {page, link}) == []
 
@@ -144,29 +150,26 @@ defmodule MishkaCommerce.AgentFilesTest do
   end
 
   test "every agent is led to AGENTS.md, and it stays short with each hard rule in its place" do
-    for file <- ~w(CLAUDE.md GEMINI.md .cursorrules .github/copilot-instructions.md),
-        do: assert(File.read!(file) =~ "AGENTS.md", file)
+    led = ~w(CLAUDE.md GEMINI.md .cursorrules .github/copilot-instructions.md)
 
-    rules = File.read!("AGENTS.md")
-    [_before, hard] = String.split(rules, "\n## Hard rules\n")
-    numbers = for [_all, number] <- Regex.scan(~r/^(\d+)\. \*\*/m, hard), do: String.to_integer(number)
-
-    assert numbers == Enum.to_list(1..30) ++ Enum.drop(numbers, 30)
-    assert length(String.split(rules, "\n")) <= 300
+    assert Enum.reject(led, &says?(&1, "AGENTS.md")) == []
+    assert Enum.take(hard_rules(), 30) == Enum.to_list(1..30)
+    assert lines("AGENTS.md") <= 300
   end
 
   test "the usage rules of the dependencies are a list of their own, each once" do
-    [_before, list] = "dependency-rules.md" |> File.read!() |> String.split("<!-- usage-rules-start -->")
-    names = for [_all, name] <- Regex.scan(~r/^<!-- (\S+)-start -->$/m, list), do: name
+    names = listed("dependency-rules.md")
 
     assert names != []
     assert twice(names) == []
-    refute File.read!("AGENTS.md") =~ "usage-rules-start"
+    assert listed("AGENTS.md") == []
   end
 
   test "who reviews and who tries a change has a page" do
-    for file <- ~w(REVIEW.md .claude/skills/verify/SKILL.md),
-        do: assert(File.read!("AGENTS.md") =~ file and File.regular?(file), file)
+    pages = ~w(REVIEW.md .claude/skills/verify/SKILL.md)
+
+    assert Enum.reject(pages, &there?("AGENTS.md", &1)) == []
+    assert Enum.reject(pages, &says?("AGENTS.md", &1)) == []
   end
 
   test "the hook refuses the git commands that lose work, and leaves the others" do
@@ -183,7 +186,15 @@ defmodule MishkaCommerce.AgentFilesTest do
     ]
 
     assert Enum.map(lost, &hook/1) == Enum.map(lost, fn _command -> 2 end)
-    kept = ["git status", "git commit -m done", "git fetch origin", "git switch -c topic", "mix test"]
+
+    kept = [
+      "git status",
+      "git commit -m done",
+      "git fetch origin",
+      "git switch -c topic",
+      "mix test"
+    ]
+
     assert Enum.map(kept, &hook/1) == Enum.map(kept, fn _command -> 0 end)
   end
 
@@ -211,8 +222,27 @@ defmodule MishkaCommerce.AgentFilesTest do
     assert Enum.join(["the File", "Seller"], "-") =~ @private
   end
 
+  defp says?(file, words), do: file |> File.read!() |> String.contains?(words)
+  defp lines(file), do: file |> File.stream!() |> Enum.count()
+
+  defp hard_rules do
+    [_before, rules] = "AGENTS.md" |> File.read!() |> String.split("\n## Hard rules\n")
+    for [_all, number] <- Regex.scan(~r/^(\d+)\. \*\*/m, rules), do: String.to_integer(number)
+  end
+
+  # What `mix usage_rules.sync` wrote in a file, by package.
+  defp listed(file),
+    do:
+      for(
+        [_all, name] <- Regex.scan(~r/^<!-- (\S+)-start -->$/m, File.read!(file)),
+        name != "usage-rules",
+        do: name
+      )
+
   defp hook(command) do
-    script = ~S(jq -n --arg command "$1" '{tool_input: {command: $command}}' | .claude/hooks/block-dangerous-git.sh)
+    script =
+      ~S(jq -n --arg command "$1" '{tool_input: {command: $command}}' | .claude/hooks/block-dangerous-git.sh)
+
     {_said, status} = System.cmd("bash", ["-c", script, "hook", command], stderr_to_stdout: true)
     status
   end
