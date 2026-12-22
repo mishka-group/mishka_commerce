@@ -60,7 +60,7 @@ defmodule MishkaCommerce.ConnCase do
   Sends the gervaz component that holds `selector`, a table or a form, an event a browser sends from JavaScript or
   from a press beside a list, which no element of the page can be clicked for.
   """
-  @spec tell(Phoenix.LiveViewTest.View.t(), String.t(), String.t(), map()) :: String.t()
+  @spec tell(struct(), String.t(), String.t(), map()) :: String.t()
   def tell(view, selector, event, values \\ %{}) do
     [target | _others] =
       view

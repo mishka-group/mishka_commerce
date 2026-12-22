@@ -118,7 +118,7 @@ defmodule MishkaCommerceWeb.FormTemplates.TypedPick do
   @spec refuse(State.t()) :: State.t()
   def refuse(state) do
     refusals = Map.new(untaken(state), fn {name, typed} -> {name, [said(typed)]} end)
-    State.update(state, errors: Map.merge(state.errors || %{}, refusals))
+    State.update(state, errors: Map.merge(state.errors, refusals))
   end
 
   defp said(typed),
@@ -141,35 +141,36 @@ defmodule MishkaCommerceWeb.FormTemplates.TypedPick do
   defmodule Validation do
     @moduledoc "A change of another field keeps the refusal of a picker."
 
-    use MishkaGervaz.Form.Web.Events.ValidationHandler
-
     alias MishkaCommerceWeb.FormTemplates.TypedPick
+    alias MishkaGervaz.Form.Web.Events.ValidationHandler.Default
+    alias Phoenix.LiveView.Socket
 
-    def validate(state, params, socket, errors, target) do
-      case super(state, params, socket, errors, target) do
-        %{assigns: %{form_state: %State{} = now}} = checked ->
-          Phoenix.Component.assign(checked, :form_state, TypedPick.refuse(now))
+    defdelegate build_errors(form), to: Default
 
-        unchanged ->
-          unchanged
-      end
+    @doc "The form's own check, and then the refusals of its pickers on top."
+    @spec validate(State.t(), map(), Socket.t(), map() | nil, list() | nil) :: Socket.t()
+    def validate(state, params, socket, errors \\ nil, target \\ nil) do
+      checked = Default.validate(state, params, socket, errors, target)
+      Phoenix.Component.update(checked, :form_state, &TypedPick.refuse/1)
     end
   end
 
   defmodule Submit do
     @moduledoc "A save with a text in a picker that is no choice is refused, and nothing is written."
 
-    use MishkaGervaz.Form.Web.Events.SubmitHandler
-
     alias MishkaCommerceWeb.FormTemplates.TypedPick
+    alias MishkaGervaz.Form.Web.Events.SubmitHandler.Default
+    alias Phoenix.LiveView.Socket
 
+    @doc "The form's own save, once every picker still open is settled."
+    @spec submit(State.t(), map(), Socket.t()) :: Socket.t()
     def submit(state, params, socket) do
       settled = TypedPick.settle(state, socket)
       now = settled.assigns.form_state
 
       case TypedPick.untaken(now) do
         none when none == %{} ->
-          super(now, params, settled)
+          Default.submit(now, params, settled)
 
         _typed ->
           refused = %{TypedPick.refuse(now) | failed_saves: now.failed_saves + 1}
