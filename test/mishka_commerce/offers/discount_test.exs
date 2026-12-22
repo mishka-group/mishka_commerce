@@ -10,8 +10,12 @@ defmodule MishkaCommerce.Offers.DiscountTest do
   import MishkaCommerce.Test.Buyers
   import MishkaCommerce.Test.Offers
 
+  require Ash.Query
+
+  alias MishkaCmsCore.Notify.Notification
   alias MishkaCommerce.EventLog
-  alias MishkaCommerce.Offers.{CodeFile, Codes, Days, DiscountCode}
+  alias MishkaCommerce.Offers.{CodeFile, Codes, Days, Discount, DiscountCode}
+  alias MishkaCommerce.Test
 
   @base %{name: "Spring", kind: "percent", percent: 10}
 
@@ -347,6 +351,67 @@ defmodule MishkaCommerce.Offers.DiscountTest do
         :autumn
       )
       |> assert_refused("another discount")
+    end
+
+    defp made_by_the_job(world) do
+      AshOban.Test.schedule_and_run_triggers({Discount, :make_rest}, actor: nil)
+      again(world, :spring)
+    end
+
+    defp codes_of(world) do
+      %{codes_waiting: waiting, batch_count: made} = thing(again(world, :spring), :spring)
+      {made, waiting}
+    end
+
+    defp file(world) do
+      CodeFile
+      |> Ash.get!(thing(world, :spring).id, tenant: site_id(world), actor: person(world))
+      |> CodeFile.file()
+    end
+
+    test "above 500, a job makes the others and tells who asked", %{world: world} do
+      Test.watch_telemetry([[:mishka_cms, :commerce_offers, :codes]], site_id(world))
+      world = world |> discount(:spring) |> many(1_200, "MAKERS") |> assert_ok()
+
+      assert codes_of(world) == {500, 700}
+      assert file(world) == :none
+      world |> many(3_801) |> assert_refused("5,000")
+
+      world = made_by_the_job(world)
+      assert codes_of(world) == {1_200, 0}
+      assert {:ok, %{body: body}} = file(world)
+      assert length(String.split(body, "\r\n", trim: true)) == 1_201
+
+      for count <- [500, 500, 200],
+          do: assert_received({:telemetry, _codes, %{count: ^count}, _store})
+
+      me = person(world).id
+      told = Ash.Query.filter(Notification, type == "commerce:discount:codes_ready")
+      assert [%{user_id: ^me}] = Ash.read!(told, authorize?: false)
+    end
+
+    test "the job stops when the codes are deleted, or the discount is", %{world: world} do
+      dropped =
+        world
+        |> discount(:spring)
+        |> many(600, "MAKERS")
+        |> does("drops them", &MishkaCommerce.drop_discount_codes/2)
+        |> assert_ok()
+        |> made_by_the_job()
+
+      assert codes_of(dropped) == {0, 0}
+
+      world
+      |> discount(:spring)
+      |> many(600, "OTHERS")
+      |> does("pauses", &MishkaCommerce.pause_discount/2)
+      |> does("deletes", &MishkaCommerce.remove_discount/2)
+      |> assert_ok()
+      |> made_by_the_job()
+      |> tap(&assert(codes_of(&1) == {0, 100}))
+      |> does("undoes", &MishkaCommerce.restore_discount/2)
+      |> made_by_the_job()
+      |> tap(&assert(codes_of(&1) == {600, 0}))
     end
 
     test "deleted, they stop working, and the main code stays", %{world: world} do

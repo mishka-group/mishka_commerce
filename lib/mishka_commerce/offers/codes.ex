@@ -25,10 +25,15 @@ defmodule MishkaCommerce.Offers.Codes do
   @letters ~c"ABCDEFGHJKMNPQRSTUVWXYZ23456789"
   @long 10
   @most 5_000
+  @at_once 500
 
   @doc "The most of the many one discount can carry."
   @spec most() :: pos_integer()
   def most, do: @most
+
+  @doc "The most of the many that are written in one transaction, while an order of the discount waits."
+  @spec at_once() :: pos_integer()
+  def at_once, do: @at_once
 
   @doc "A code as it is kept and compared: in capitals, with no blanks around it."
   @spec read(term()) :: String.t() | nil

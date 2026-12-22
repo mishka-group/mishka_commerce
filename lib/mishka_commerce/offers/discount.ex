@@ -35,7 +35,7 @@ defmodule MishkaCommerce.Offers.Discount do
     domain: MishkaCommerce,
     data_layer: AshPostgres.DataLayer,
     notifiers: [Ash.Notifier.PubSub],
-    extensions: [AshEvents.Events, GuardedStruct.AshResource],
+    extensions: [AshEvents.Events, AshOban, GuardedStruct.AshResource],
     fragments: [
       MishkaCommerce.Resources.Fragments.DiscountPolicies,
       MishkaCommerce.Resources.Fragments.EditedByPeople,
@@ -54,6 +54,7 @@ defmodule MishkaCommerce.Offers.Discount do
     DropCodes,
     FirstCode,
     MakeCodes,
+    MakeRest,
     Runs,
     TakenBack,
     WhatChanged
@@ -129,6 +130,23 @@ defmodule MishkaCommerce.Offers.Discount do
     ]
   end
 
+  oban do
+    triggers do
+      trigger :make_rest do
+        action :system_make_rest
+        read_action :system_waiting
+        where expr(codes_waiting > 0 and is_nil(removed_at))
+        use_tenant_from_record? true
+        lock_for_update? false
+        queue :commerce
+        scheduler_cron "*/5 * * * *"
+        max_attempts 3
+        worker_module_name MishkaCommerce.Offers.Workers.MakeRest
+        scheduler_module_name MishkaCommerce.Offers.Schedulers.MakeRest
+      end
+    end
+  end
+
   guardedstruct do
     auto_wire true
     field :name, :string, derives: "sanitize(trim, squish)"
@@ -165,6 +183,12 @@ defmodule MishkaCommerce.Offers.Discount do
       description "The discount as it is now, with its `state`, held until the transaction ends."
       get_by :id
       prepare build(load: [:state], lock: :for_update)
+    end
+
+    read :system_waiting do
+      description "The discounts of every store, for the job that makes the codes they wait for."
+      multitenancy :allow_global
+      pagination keyset?: true, required?: false
     end
 
     create :create do
@@ -256,7 +280,7 @@ defmodule MishkaCommerce.Offers.Discount do
     end
 
     update :make_codes do
-      description "Makes many codes at once, each for one order: `PREFIX-` and ten characters nobody can guess."
+      description "Makes many codes at once, each for one order: `PREFIX-` and ten characters nobody can guess. The first 500 now, the others by a job."
       require_atomic? false
       accept []
       argument :prefix, :string, constraints: [max_length: 10]
@@ -295,10 +319,37 @@ defmodule MishkaCommerce.Offers.Discount do
       argument :by, :integer, allow_nil?: false, constraints: [min: -1, max: 1]
       change atomic_update(:uses_count, expr(uses_count + ^arg(:by)))
     end
+
+    update :system_make_rest do
+      description "Makes the codes it still waits for, batch by batch."
+      accept []
+      argument :asked_by, :uuid
+      require_atomic? false
+      transaction? false
+      change MakeRest
+    end
+
+    update :system_wait do
+      description "Adds to the codes it waits for, or takes the ones off that are made, with the row locked."
+      accept []
+      argument :by, :integer, allow_nil?: false
+      change atomic_update(:codes_waiting, expr(codes_waiting + ^arg(:by)))
+    end
   end
 
   policies do
-    policy action([:system_automatic, :system_lock, :system_count]) do
+    bypass AshOban.Checks.AshObanInteraction do
+      authorize_if always()
+    end
+
+    policy action([
+             :system_automatic,
+             :system_lock,
+             :system_count,
+             :system_waiting,
+             :system_make_rest,
+             :system_wait
+           ]) do
       forbid_if always()
     end
   end
@@ -421,6 +472,16 @@ defmodule MishkaCommerce.Offers.Discount do
       writable? false
       public? true
       constraints min: 0
+    end
+
+    attribute :codes_waiting, :integer do
+      allow_nil? false
+      default 0
+      writable? false
+      public? true
+      constraints min: 0
+
+      description "How many of the many codes a job still has to make (`MishkaCommerce.Offers.MoreCodes`)."
     end
 
     attribute :removed_at, :utc_datetime_usec, writable?: false

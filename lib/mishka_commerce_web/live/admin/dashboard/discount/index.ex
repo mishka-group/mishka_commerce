@@ -243,7 +243,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
   end
 
   def handle_info({:form_saved, :create, %CodesForm{count: count}}, socket),
-    do: {:noreply, told(socket, :ok, made(count))}
+    do: {:noreply, codes_made(found(socket), count)}
 
   def handle_info({:toast_undo, {_what, _id, _how} = undo}, socket) do
     case Moves.take_back(undo, socket.assigns.current_user) do
@@ -253,6 +253,18 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
   end
 
   def handle_info(_message, socket), do: {:noreply, socket}
+
+  defp codes_made(%{assigns: %{discount: %{codes_waiting: waiting}}} = socket, count)
+       when waiting > 0 do
+    words =
+      gettext("{$count} codes are being made. The bell tells you when the file is ready.",
+        count: Localized.number(count)
+      )
+
+    Toast.push(socket, :info, words)
+  end
+
+  defp codes_made(socket, count), do: Toast.push(socket, :ok, made(count))
 
   defp about_this?("discounts", id, %{id: id}), do: true
   defp about_this?("segments", id, %{discount: %{segment_id: id}}), do: true
@@ -396,6 +408,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
 
   defp more_codes(%{batch_count: count}, shown),
     do: gettext("and {$count} more", count: Localized.number(count - length(shown)))
+
+  defp still_made(%{codes_waiting: waiting}),
+    do: gettext("{$count} more are being made.", count: Localized.number(waiting))
 
   defp copy(text, what) do
     "mishka:copy"

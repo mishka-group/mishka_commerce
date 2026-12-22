@@ -526,6 +526,25 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
       refute has_element?(view, "[data-testid=commerce-discount-codes]")
     end
 
+    test "that waits for a job to make its codes says so, and has no file yet", %{
+      seller: seller,
+      store: store
+    } do
+      spring = discount(store, "Spring")
+      view = open(seller, "#{@path}/#{spring.id}")
+      press(view, "commerce-discount-make-codes")
+      html = fill(view, "commerce-discount-many", %{"count" => "501", "prefix" => "MAKERS"})
+      assert unmarked(html) =~ "501 codes are being made"
+      assert words(view, "commerce-discount-codes-waiting") == "1 more are being made."
+      refute has_element?(view, "[data-testid=commerce-discount-export-codes]")
+      assert_raise NotFoundError, fn -> get(seller, "#{@path}/#{spring.id}/codes") end
+
+      AshOban.Test.schedule_and_run_triggers({Offers.Discount, :make_rest}, actor: nil)
+      at_rest(view)
+      refute has_element?(view, "[data-testid=commerce-discount-codes-waiting]")
+      assert has_element?(view, "[data-testid=commerce-discount-export-codes]")
+    end
+
     test "of another store, deleted or made up is not here", %{seller: seller} do
       theirs = discount(Test.store(), "Elsewhere")
 

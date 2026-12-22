@@ -11,7 +11,7 @@ every option are in the moduledoc of `MishkaCommerce.Offers`; why it is so is in
 | the count itself, pure | `offers/apply.ex`; its shapes beside it: `Cart` with its `Cart.Lines`, `Offered`, `Offer`, `Applied` with its `Applied.Parts`, `WhyNot` |
 | a row and a buyer made into an `Offer` | `offers/facts.ex`, the only one who asks who the buyer is |
 | the rows | `offers/discount.ex`, `discount_code.ex`, `discount_use.ex`; the list and the form in `__fragments/discount_list.ex` |
-| codes: made, written, given back, looked up | `offers/codes.ex` |
+| codes: made, written, given back, looked up | `offers/codes.ex`; above 500 asked for at once, the job `:make_rest` of the discount: `offers/more_codes.ex` |
 | wrong tries and who is told | `offers/guesses.ex` |
 | what a kind gives, and plugins' kinds | `offers/kinds.ex`, `plugin/discount_kind.ex` |
 | the numbers of the pages | `offers/figures.ex`: the database adds up, and no read answers more than a few rows |
@@ -56,6 +56,7 @@ Locks, in this order: the order's own rows, **customer, discounts by id, code**,
   plain map in the row. What a segment's condition may be is judged by `Condition.builder/1`, for the form and for every other way in.
 - Which numbers a kind needs is checked on the row as it will be, so in an Ash validation (`Gives`): a guarded_struct of the resource sees only
   what was sent.
+- An action in the event log (`only_actions`) takes no atomic change: `codes_waiting` moves by `:system_wait`, with the row locked.
 - `FOR UPDATE` and an aggregate do not go together: hold the row with `MishkaCommerce.system_lock_discount/2`, then read.
 - On All stores the actor has no store. An action takes `Moves.as/2`, a table inside a page `AdminSite.acting/2`.
 - Money of a store with no rate is named (`unrated`), and never drawn as zero.

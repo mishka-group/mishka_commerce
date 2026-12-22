@@ -72,7 +72,7 @@ defmodule MishkaCommerce.Offers do
     * `[:mishka_cms, :commerce_offers, :wrong_code]`: a code that says nothing, `%{site_id:}`;
     * `[:mishka_cms, :commerce_offers, :slowed_down]`: a code that was not looked up, `%{site_id:, by: :visitor | :account | :network}`;
     * `[:mishka_cms, :commerce_offers, :many_tries]`: a store had 200 wrong tries in ten minutes, `%{site_id:}`, once for them;
-    * `[:mishka_cms, :commerce_offers, :codes]`: how many codes were made at once, `%{site_id:}`.
+    * `[:mishka_cms, :commerce_offers, :codes]`: how many codes one batch made, `%{site_id:}`.
   """
 
   require Ash.Query
