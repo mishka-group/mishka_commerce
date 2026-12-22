@@ -87,7 +87,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.TaxTest do
   } do
     provider = Provider.start()
     Provider.set(provider, down: true)
-    %{id: id} = place!(store)
+    %{id: id} = place = place!(store)
     view = opened(site)
     assert words(view, "commerce-tax-places-card") =~ "has not answered yet"
 
@@ -99,8 +99,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.TaxTest do
 
     tax_tended(site.id)
     at_rest(view)
-    assert words(view, "commerce-tax-places-card") =~ "Could not"
+    assert words(view, "commerce-tax-places-card") =~ "Could not start"
     assert words(view, "commerce-tax-places-card") =~ "Try again"
+
+    MishkaCommerce.stop_collecting_tax!(place, scope(store))
+
+    tax_tended(site.id)
+    at_rest(view)
+    assert words(view, "commerce-tax-places-card") =~ "Could not stop"
   end
 
   test "what a cart is charged stays while the store goes on, and is asked once", %{

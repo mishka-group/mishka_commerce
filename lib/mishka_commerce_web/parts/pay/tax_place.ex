@@ -73,10 +73,11 @@ defmodule MishkaCommerceWeb.Parts.Pay.TaxPlace do
     do: Design.pill(:ok, gettext("Since {$date}", date: Localized.date(at)))
 
   defp pill(%{state: state, trouble: trouble}) do
-    cond do
-      trouble && not Trouble.passes?(trouble) -> Design.pill(:bad, gettext("Could not"))
-      state == :starting -> Design.pill(:warn, gettext("Being asked for"))
-      true -> Design.pill(:warn, gettext("Being stopped"))
+    case {state, trouble != nil and not Trouble.passes?(trouble)} do
+      {:starting, true} -> Design.pill(:bad, gettext("Could not start"))
+      {:starting, false} -> Design.pill(:warn, gettext("Being asked for"))
+      {_state, true} -> Design.pill(:bad, gettext("Could not stop"))
+      {_state, false} -> Design.pill(:warn, gettext("Being stopped"))
     end
   end
 
