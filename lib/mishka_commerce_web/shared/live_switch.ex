@@ -14,7 +14,12 @@ defmodule MishkaCommerceWeb.Shared.LiveSwitch do
   still while the page is held.
 
       socket
-      |> LiveSwitch.tables(&Topics.topic("orders", &1), &refresh/1)
+      |> LiveSwitch.tables("orders", &refresh/1)
+
+  A row changes at once. The page's own read, its numbers, runs at most once in five seconds, however busy the shop is:
+  the first change is read at once, and the later ones together at the end of them. That needs the `every:` of the core's
+  `LivePage.follow/3`; a core without it reads once for each burst. `config :mishka_commerce, live_every: 1_000` sets
+  another time, in milliseconds.
   """
 
   use Phoenix.Component
@@ -28,10 +33,12 @@ defmodule MishkaCommerceWeb.Shared.LiveSwitch do
   alias MishkaGervaz.Table.Web.Live
   alias Phoenix.LiveView.JS
 
+  @every :timer.seconds(5)
+
   @doc """
   Follows the `areas` of the store's news (`MishkaCommerce.Topics`), hands the page's tables their
   own broadcasts and holds both while the page is paused. `refresh` is the page's own read, given the
-  socket, run once for a burst.
+  socket, run once for a burst and at most once in five seconds.
   """
   @spec tables(Phoenix.LiveView.Socket.t(), String.t() | [String.t()], LivePage.refresh()) ::
           Phoenix.LiveView.Socket.t()
@@ -41,8 +48,10 @@ defmodule MishkaCommerceWeb.Shared.LiveSwitch do
     socket
     |> attach_hook(:commerce_live_hold, :handle_info, &hold_row(&1, &2, refresh))
     |> Realtime.attach()
-    |> LivePage.follow(topics)
+    |> LivePage.follow(topics, every: every())
   end
+
+  defp every, do: Application.get_env(:mishka_commerce, :live_every, @every)
 
   defp hold_row(%Phoenix.Socket.Broadcast{} = message, socket, refresh) do
     case LivePage.held(socket) do

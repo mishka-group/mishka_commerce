@@ -6,8 +6,12 @@ defmodule MishkaCommerce.Offers.Figures do
   @moduledoc """
   The numbers the pages show about discounts: the tiles and the chart above the list, and the uses of one discount day by
   day. Each is read as the person who looks, so nobody counts what they may not see.
+
+  The database counts and sums, and answers a few rows however many uses there are. A sum is of one store in one currency,
+  and is turned into the money of the page after it.
   """
 
+  import Ash.Expr
   require Ash.Query
 
   alias MishkaCommerce.Money
@@ -16,6 +20,9 @@ defmodule MishkaCommerce.Offers.Figures do
 
   @month 30
   @best 6
+  @days Enum.map(1..@month, &:"day_#{&1}")
+  @at_once 20
+  @names for i <- 1..@at_once, do: {:"count_#{i}", :"sum_#{i}"}
 
   @doc """
   The numbers above the discounts, of the store `actor` looks at or, for a master on All stores, of every store: how
@@ -24,104 +31,31 @@ defmodule MishkaCommerce.Offers.Figures do
   """
   @spec numbers(map()) :: map()
   def numbers(actor) do
-    uses = month(actor)
     currency = currency(actor)
-    {rated, others} = Enum.split_with(uses, &rated?(&1, currency))
+    uses = month(actor)
+    tills = tills(uses, currency)
+    used = counted(uses, :given_minor, tills)
+    orders = uses |> Ash.Query.distinct(:order_id) |> counted(:sales_minor, tills)
+    {rated, others} = Enum.split_with(tills, &rated?(&1, currency))
 
-    %{
-      states: states(actor),
-      together: together(actor),
-      uses: length(uses),
-      orders: uses |> Enum.uniq_by(& &1.order_id) |> length(),
-      sales: uses |> Enum.uniq_by(& &1.order_id) |> summed(& &1.sales_minor, currency),
-      given: summed(uses, &given/1, currency),
+    Map.merge(standing(actor), %{
+      uses: Enum.sum_by(used, & &1.count),
+      orders: Enum.sum_by(orders, & &1.count),
+      sales: summed(orders, currency),
+      given: summed(used, currency),
       best: best(rated, currency, actor),
       unrated: others |> Enum.map(& &1.currency) |> Enum.uniq() |> Enum.sort()
-    }
-  end
-
-  # A bit of its money has an amount in the currency of the page.
-  defp rated?(%{currency: same}, same), do: true
-
-  defp rated?(%{currency: from, site_id: site_id}, currency) do
-    with %{} = rates <- Rates.of(site_id),
-         {:ok, _money} <- Rates.convert(rates, money(1, from), currency) do
-      true
-    else
-      _no_rate -> false
-    end
-  end
-
-  defp given(use), do: use.amount_minor + use.delivery_minor
-
-  # The six that brought the most, in the currency of the page.
-  defp best(uses, currency, actor) do
-    rows =
-      uses
-      |> Enum.group_by(& &1.discount_id)
-      |> Enum.map(fn {id, uses} ->
-        %{
-          id: id,
-          sales: summed(uses, & &1.sales_minor, currency).minor,
-          given: summed(uses, &given/1, currency).minor
-        }
-      end)
-      |> Enum.sort_by(& &1.sales, :desc)
-      |> Enum.take(@best)
-
-    ids = Enum.map(rows, & &1.id)
-
-    discounts =
-      Discount
-      |> Ash.Query.for_read(read_action(actor, :master_list, :list), %{}, as(actor))
-      |> Ash.Query.filter(id in ^ids)
-      |> Ash.Query.load(:code)
-      |> Ash.read!()
-      |> Map.new(&{&1.id, &1})
-
-    for %{id: id} = row <- rows, discount = discounts[id], do: Map.put(row, :discount, discount)
-  end
-
-  defp read_action(%{site_id: nil}, all, _own), do: all
-  defp read_action(_actor, _all, own), do: own
-
-  defp states(actor) do
-    query =
-      Ash.Query.for_read(Discount, read_action(actor, :master_list, :list), %{}, as(actor))
-
-    counts =
-      for state <- [:draft, :on, :off, :scheduled, :used_up, :ended],
-          do: {state, :count, query: Ash.Query.filter(Discount, state == ^state)}
-
-    Ash.aggregate!(query, counts)
-  end
-
-  defp together(actor) do
-    query =
-      Ash.Query.for_read(Discount, read_action(actor, :master_list, :list), %{}, as(actor))
-
-    counts =
-      for way <- [:none, :delivery, :any],
-          do: {way, :count, query: Ash.Query.filter(Discount, together == ^way)}
-
-    Ash.aggregate!(query, counts)
+    })
   end
 
   defp month(actor) do
     DiscountUse
     |> Ash.Query.for_read(read_action(actor, :master_read, :read), %{}, as(actor))
     |> Ash.Query.filter(is_nil(returned_at) and inserted_at >= ago(^@month, :day))
-    |> Ash.Query.select([
-      :order_id,
-      :discount_id,
-      :currency,
-      :sales_minor,
-      :amount_minor,
-      :delivery_minor,
-      :site_id
-    ])
-    |> Ash.read!()
   end
+
+  defp read_action(%{site_id: nil}, all, _own), do: all
+  defp read_action(_actor, _all, own), do: own
 
   defp as(%{site_id: site_id} = actor), do: [actor: actor, tenant: site_id]
 
@@ -130,30 +64,126 @@ defmodule MishkaCommerce.Offers.Figures do
   defp currency(%{site_id: site_id}),
     do: MishkaCommerce.public_store_profile!(tenant: site_id, authorize?: false).currency
 
-  defp summed(uses, amount, currency) do
+  # Each store and currency something was sold in, with the store's rates when that is not the money of the page.
+  defp tills(uses, currency) do
     uses
-    |> Enum.group_by(&{&1.site_id, &1.currency}, amount)
-    |> Enum.reduce(0, fn {{site_id, from}, minors}, sum ->
-      sum + shown(Enum.sum(minors), from, currency, site_id)
+    |> Ash.Query.distinct([:site_id, :currency])
+    |> Ash.Query.select([:site_id, :currency])
+    |> Ash.read!()
+    |> Enum.map(fn %{site_id: site_id, currency: sold_in} ->
+      rates = if sold_in != currency, do: Rates.of(site_id)
+      %{site_id: site_id, currency: sold_in, rates: rates}
     end)
-    |> money(currency)
   end
 
-  # In the smallest unit, at the store's rate of today. Nothing when nobody has given a rate.
-  defp shown(minor, same, same, _site_id), do: minor
+  # How many of the uses are of each till, and what `field` comes to in them.
+  defp counted(uses, field, tills) do
+    tills
+    |> Enum.chunk_every(@at_once)
+    |> Enum.flat_map(fn tills ->
+      named = Enum.zip(tills, @names)
+      found = Ash.aggregate!(uses, Enum.flat_map(named, &aggregates(&1, field)))
 
-  defp shown(minor, from, currency, site_id) do
-    with %{} = rates <- Rates.of(site_id),
-         {:ok, money} <- Rates.convert(rates, money(minor, from), currency) do
-      money.minor
-    else
+      for {till, {count, sum}} <- named,
+          do: Map.merge(till, %{count: found[count], minor: found[sum] || 0})
+    end)
+  end
+
+  defp aggregates({%{site_id: site_id, currency: currency}, {count, sum}}, field) do
+    own = Ash.Query.filter(DiscountUse, site_id == ^site_id and currency == ^currency)
+    [{count, :count, query: own}, {sum, :sum, field: field, query: own}]
+  end
+
+  defp summed(tills, currency),
+    do: tills |> Enum.sum_by(&shown(&1.minor, &1, currency)) |> money(currency)
+
+  defp rated?(till, currency), do: match?({:ok, _money}, converted(1, till, currency))
+
+  # In the smallest unit, at the store's rate of today. Nothing when nobody has given a rate.
+  defp shown(minor, till, currency) do
+    case converted(minor, till, currency) do
+      {:ok, money} -> money.minor
       _no_rate -> 0
     end
   end
 
+  defp converted(minor, %{currency: currency}, currency), do: Money.new(minor, currency)
+  defp converted(_minor, %{rates: nil}, _currency), do: :error
+
+  defp converted(minor, %{rates: rates, currency: from}, currency),
+    do: Rates.convert(rates, money(minor, from), currency)
+
   defp money(minor, currency) do
     {:ok, money} = Money.new(minor, currency)
     money
+  end
+
+  # The six that brought the most, in the currency of the page.
+  defp best([], _currency, _actor), do: []
+
+  defp best(tills, currency, actor) do
+    Discount
+    |> Ash.Query.for_read(read_action(actor, :master_list, :list), %{}, as(actor))
+    |> Ash.Query.filter(month_uses > 0)
+    |> Ash.Query.filter(^of_tills(tills))
+    |> Ash.Query.sort([{calc(^worth(tills, currency), type: :float), :desc}, id: :asc])
+    |> Ash.Query.limit(@best)
+    |> Ash.Query.load([:code, :month_sales, :month_given])
+    |> Ash.read!()
+    |> Enum.map(fn %{site_id: site_id, currency: sold_in} = discount ->
+      till = Enum.find(tills, &match?(%{site_id: ^site_id, currency: ^sold_in}, &1))
+
+      %{
+        id: discount.id,
+        discount: discount,
+        sales: shown(discount.month_sales, till, currency),
+        given: shown(discount.month_given, till, currency)
+      }
+    end)
+  end
+
+  defp of_tills(tills) do
+    tills
+    |> Enum.group_by(& &1.currency, & &1.site_id)
+    |> Enum.reduce(expr(false), fn {sold_in, sites}, any ->
+      expr(^any or (currency == ^sold_in and site_id in ^sites))
+    end)
+  end
+
+  # What the sales of a discount are in the money of the page, to sort by alone.
+  defp worth(tills, currency) do
+    tills
+    |> Enum.group_by(&{&1.currency, shown(1_000_000, &1, currency) / 1_000_000}, & &1.site_id)
+    |> Enum.reduce(expr(0.0), fn {{sold_in, rate}, sites}, other ->
+      expr(
+        if currency == ^sold_in and site_id in ^sites,
+          do: type(month_sales, :float) * type(^rate, :float),
+          else: ^other
+      )
+    end)
+  end
+
+  @states [:draft, :on, :off, :scheduled, :used_up, :ended]
+  @together [none: :with_none, delivery: :with_delivery, any: :with_any]
+
+  defp standing(actor) do
+    states =
+      for state <- @states,
+          do: {state, :count, query: Ash.Query.filter(Discount, state == ^state)}
+
+    together =
+      for {way, name} <- @together,
+          do: {name, :count, query: Ash.Query.filter(Discount, together == ^way)}
+
+    found =
+      Discount
+      |> Ash.Query.for_read(read_action(actor, :master_list, :list), %{}, as(actor))
+      |> Ash.aggregate!(states ++ together)
+
+    %{
+      states: Map.take(found, @states),
+      together: Map.new(@together, fn {way, name} -> {way, found[name]} end)
+    }
   end
 
   @doc """
@@ -162,16 +192,18 @@ defmodule MishkaCommerce.Offers.Figures do
   @spec by_day(struct(), keyword()) :: [{Date.t(), non_neg_integer()}]
   def by_day(%Discount{id: id, site_id: site_id}, opts) do
     today = Days.today(site_id)
-    first = Date.add(today, 1 - @month)
+    days = today |> Date.add(1 - @month) |> Date.range(today) |> Enum.zip(@days)
 
     counts =
+      for {day, name} <- days,
+          do: {name, :count, query: Ash.Query.filter(DiscountUse, day == ^day)}
+
+    found =
       DiscountUse
       |> Ash.Query.for_read(:of_discount, %{discount_id: id}, [tenant: site_id] ++ opts)
-      |> Ash.Query.filter(day >= ^first)
-      |> Ash.Query.select([:day])
-      |> Ash.read!()
-      |> Enum.frequencies_by(& &1.day)
+      |> Ash.Query.filter(inserted_at >= ago(^(@month + 1), :day))
+      |> Ash.aggregate!(counts)
 
-    for day <- Date.range(first, today), do: {day, Map.get(counts, day, 0)}
+    for {day, name} <- days, do: {day, found[name]}
   end
 end

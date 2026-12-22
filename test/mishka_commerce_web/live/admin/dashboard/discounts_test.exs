@@ -162,6 +162,26 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
                "many discount codes"
     end
 
+    test "reads its numbers once for a rush of uses", %{
+      seller: seller,
+      store: store
+    } do
+      spring = discount(store, "Spring")
+      view = open(seller)
+      settled = [:mishka_cms, :live_page, :settled]
+      :telemetry.attach(settled, settled, &Test.heard/4, {self(), nil})
+      on_exit(fn -> :telemetry.detach(settled) end)
+
+      told = {:commerce, "discounts", :changed, %{id: spring.id, site_id: store.site.id}}
+      :sys.suspend(view.pid)
+      for _use <- 1..50, do: send(view.pid, told)
+      :sys.resume(view.pid)
+      at_rest(view)
+
+      assert_received {:telemetry, ^settled, %{changes: 50, reads: 1}, _page}
+      refute_received {:telemetry, ^settled, _again, _page}
+    end
+
     test "is not for who holds only orders", %{site: site, store: store} do
       %{id: id} = discount(store, "Spring")
       orders = admin_conn(site, ["admin:dashboard:commerce:order"])

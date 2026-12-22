@@ -28,6 +28,12 @@ grep -rn "# TODO" lib
   the page opens by its address. The core's next release moves it up (mishka_cms_core #235): then raise the
   requirement in `mix.exs` and take the other branch out of `areas_test.exs`.
 
+## Every page
+
+- With the core of Hex (0.0.10) a busy shop's page reads its numbers once for each burst. The core's next release keeps
+  two reads five seconds apart (`every:` of `LivePage.follow/3`, mishka_cms_core #235), which `LiveSwitch.tables/3` asks
+  for already: then raise the requirement in `mix.exs`.
+
 ## Overview
 
 - "Check and repair" opens the core's modal, which draws with a kit's modal: the button comes with the

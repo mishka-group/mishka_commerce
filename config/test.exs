@@ -126,3 +126,6 @@ config :mishka_installer, MishkaInstaller.MnesiaRepo,
 
 # Who writes orders in the tests about money.
 config :mishka_commerce, placing: [MishkaCommerce.Test.Orders]
+
+# A page reads its numbers for every burst, with no wait between two reads (`MishkaCommerceWeb.Shared.LiveSwitch`).
+config :mishka_commerce, live_every: 0

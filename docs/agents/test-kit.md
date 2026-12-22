@@ -136,7 +136,7 @@ password of the core's development accounts.
 ```
 lib/mishka_commerce/test/test.ex         MishkaCommerce.Test: setup!/1 for test_helper.exs, and the parts
                                          the world is made of (store/1, actor/2, plug_in/2, answer/3,
-                                         hear/2, switch!/3, put!/3, stub_pay/4, watch_telemetry/2, queries/1)
+                                         hear/2, switch!/3, put!/3, stub_pay/4, watch_telemetry/2, queries/1, most_rows/1)
 lib/mishka_commerce/test/case.ex         MishkaCommerce.Test.Case: the sandbox and the imports
 lib/mishka_commerce/test/world.ex        stores, people, things, steps, story/1
 lib/mishka_commerce/test/assertions.ex   assertions that take the world and answer it
