@@ -2,7 +2,7 @@
 
 Every Commerce admin page follows one shape, the one the Mishka extensions share. Read this before
 building a page. The page's own issue (#23 to #69) says what is on it, and #3 says what all pages share
-and which gervaz shape each one has. `Products`, `Product`, `Customers`, `Customer`, `Stock`, `Settings` and `Languages` are built: copy
+and which gervaz shape each one has. `Products`, `Product`, `ProductEdit`, `Customers`, `Customer`, `Stock`, `Settings` and `Languages` are built: copy
 the nearest. The pieces they are made of: [tables-and-forms.md](tables-and-forms.md).
 
 Read first, in the `__extensions/` folder of the CMS checkout:

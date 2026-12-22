@@ -53,13 +53,17 @@ grep -rn "# TODO" lib
   with it" (#30). Until then the list counts the units sent.
 - With Collections (lane 3.3): their filter, tile, bulk action and chips, and "same collection" of the related ones.
 - With the Io lane (8.1): Import, and an export as Excel or JSON that runs in the background.
-- With the product editor (lane 3.2): "Add product", "Edit" and "Translate" draw once its routes are there
-  (`MishkaCommerceWeb.Shared.Pages`).
 - With the storefront: "View on the site" and the whole address. Now the card shows the last part of it.
 - The queue `mishka_pay_inbox` of mishka_pay's own retry job has to be named in the host's Oban config, beside
   `commerce_pay`. Without it a message that failed once is not tried again by mishka_pay; our own jobs still find the money.
 - With the storefront: "View on the site" and the whole address. Now the card shows, and copies, the last part of it.
-- With the product editor (lane 3.2): the colour of an option value, so a card and a variant show their swatches (#29, #30).
+- The colour of an option value, so a card, a variant and the editor show their swatches (#29, #30, #31). The editor shows a
+  variant's photo until then.
+- The editor has no box for a variant's barcode or its low mark (both are kept, and Stock sets the low mark), and an option
+  value cannot be renamed: it is removed and added (#31).
+- Draw when their lanes land, in the editor: collections, custom fields, "Ask Automation" (#31).
+- A plugin's kind cannot keep a key on a product: `kind_data` is not sealed, so the save refuses it. Sealing it needs
+  `SealSecrets` for the product and for its variants, inside the save of `content:`.
 - With their lanes: the custom fields' card, the payment fee of "Money on one unit", "Ask Automation".
 - The phone board (#64) has a live switch and one sheet for price and stock. Here the phone has the page in one column.
 
@@ -76,8 +80,6 @@ grep -rn "# TODO" lib
 
 ## Languages and currencies
 
-- A row of "Texts that are missing" opens One product; with lane 3.2 it opens the editor with that language on: `path` in
-  `Catalogue.Hooks.ProductTexts`.
 - "Who sees what" (which language and currency a visitor gets, and where they change it) says what the shop does, so
   it comes with the shop's pages (lane 4.3), and so does the page "Storefront" its trail names (#39).
 - "Say which currency is charged" is kept, and nothing reads it yet: the cart and the checkout do
