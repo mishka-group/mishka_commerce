@@ -25,8 +25,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Submit do
   alias MishkaGervaz.Form.Web.Events.SubmitHandler
   alias Phoenix.Component
 
-  def submit(%{form: nil}, _params, socket), do: socket
-
   def submit(state, params, socket) do
     %{assigns: %{form_state: checked}} =
       validated = Validation.validate(state, params, socket, nil, nil)

@@ -109,7 +109,7 @@ defmodule MishkaCommerce.Catalogue.Fragments.ProductForm do
       fields do
         field :draft, ProductDraft.Words do
           virtual true
-          derive_value fn product -> Draft.from(product) end
+          derive_value &Draft.from/1
 
           ui do
             label fn -> dgettext("mishka_gervaz", "Name and text") end

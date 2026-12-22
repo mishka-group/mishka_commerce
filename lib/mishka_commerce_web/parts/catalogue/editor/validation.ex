@@ -14,22 +14,23 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Validation do
   can keep a copy (`MishkaCommerce.Catalogue.KeptEdit`).
   """
 
-  use MishkaGervaz.Form.Web.Events.ValidationHandler
-
   alias MishkaCommerceWeb.FormTemplates.TypedPick
   alias MishkaCommerceWeb.Parts.Catalogue.Editor.{Check, Draft, Held}
+  alias MishkaGervaz.Form.Web.Events.ValidationHandler.Default
   alias MishkaGervaz.Form.Web.State
+  alias Phoenix.LiveView.Socket
 
-  def validate(%{form: nil} = state, params, socket, forced, target),
-    do: super(state, params, socket, forced, target)
+  defdelegate build_errors(form), to: Default
 
-  def validate(state, params, socket, forced, target) do
+  @doc "The form's own check of what was posted, with the rows of the draft and what is wrong in them."
+  @spec validate(State.t(), map(), Socket.t(), map() | nil, list() | nil) :: Socket.t()
+  def validate(state, params, socket, forced \\ nil, target \\ nil) do
     typed = Map.get(params, "form", params)
     draft = put(typed["draft"], Draft.held(state))
     given = Map.merge(typed, %{"draft" => draft, "content" => nil, "goes_to" => nil})
 
     state
-    |> super(%{"form" => given}, socket, forced, target)
+    |> Default.validate(%{"form" => given}, socket, forced, target)
     |> checked(draft)
     |> told()
   end

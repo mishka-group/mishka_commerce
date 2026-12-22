@@ -463,5 +463,5 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
   defp way(label, to, socket, _clean), do: %{label: label, navigate: path(socket, to)}
 
   defp held(nil), do: 0
-  defp held(%{variants: variants}), do: variants |> Enum.map(&(&1.listed.held || 0)) |> Enum.sum()
+  defp held(%{variants: variants}), do: Enum.sum_by(variants, &(&1.listed.held || 0))
 end

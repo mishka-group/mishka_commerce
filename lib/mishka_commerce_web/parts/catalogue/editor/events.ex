@@ -53,7 +53,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Events do
         # The fields of a kind are read by the kind that is picked, so it comes first.
         %{assigns: %{form_state: of_kind}} =
           picked =
-          Validation.validate(state, %{"form" => Map.take(given, ["kind"])}, socket, nil, nil)
+          Validation.validate(state, %{"form" => Map.take(given, ["kind"])}, socket)
 
         {:noreply, Validation.validate(of_kind, %{"form" => given}, picked, nil, nil)}
 

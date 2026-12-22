@@ -53,7 +53,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.SetWords do
   def price(state) do
     %{"parts" => parts, "variants" => [variant | _more]} = Draft.held(state)
     currency = Held.about(state).currency
-    sum = parts |> Enum.map(&(cost(&1) || 0)) |> Enum.sum()
+    sum = Enum.sum_by(parts, &(cost(&1) || 0))
     said = money(sum, currency)
 
     if Held.follows_parts?(state),

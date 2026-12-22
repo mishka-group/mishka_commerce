@@ -398,7 +398,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
 
       assert [[0]] =
                Repo.query!(
-                 "SELECT count(*) FROM mishka_commerce_event_logs e WHERE e::text LIKE '%_9431%'",
+                 "SELECT count(*) FROM mishka_commerce_event_logs e WHERE strpos(e::text, '_9431') > 0",
                  []
                ).rows
 
