@@ -91,7 +91,7 @@ defmodule MishkaCommerceWeb.Parts.Stock.Rules do
         title={gettext("Hide a product that is sold out")}
         help={
           gettext(
-            "When every variant is at 0 the site hides the product and shows it again when stock arrives. Its status stays Live."
+            "When every variant is at 0 the site hides the product and shows it again when stock arrives. Its status stays Live, and the list here says \"off the site: sold out\"."
           )
         }
         locked={is_binary(@rules.locked)}

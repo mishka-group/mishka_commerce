@@ -21,19 +21,23 @@ defmodule MishkaCommerceWeb.Parts.Stock.BatchCard do
   @doc "What the card draws."
   @spec entry(map(), map()) :: map()
   def entry(batch, %{current_user: user}) do
-    days = Date.diff(batch.expected_on, Date.utc_today())
+    days = batch.due_in
     store = if is_nil(user.site_id), do: SiteCell.name(batch)
 
     %{
       name: batch.name,
       from: Bidi.dotted([batch.supplier, batch.note, store]),
       when: comes(batch.expected_on, days),
-      tone: if(days <= 2, do: :ok, else: :mute),
+      tone: tone(days),
       lines: batch.first_lines,
       more: batch.line_count - length(batch.first_lines),
       sum: sum(batch)
     }
   end
+
+  defp tone(days) when days < 0, do: :warn
+  defp tone(days) when days <= 2, do: :ok
+  defp tone(_days), do: :mute
 
   defp comes(_day, 0), do: gettext("today")
 
@@ -44,14 +48,11 @@ defmodule MishkaCommerceWeb.Parts.Stock.BatchCard do
     do: gettext("{$day}, in {$days}", day: Localized.date(day, :MMMd), days: Words.days(days))
 
   defp sum(batch) do
-    join(
-      [
-        Words.units(batch.units),
-        batch.brings_back > 0 && brings_back(batch.brings_back),
-        batch.waiting > 0 && Words.waits(batch.waiting)
-      ],
-      ", "
-    )
+    Bidi.listed([
+      Words.units(batch.units),
+      if(batch.brings_back > 0, do: brings_back(batch.brings_back)),
+      if(batch.waiting > 0, do: Words.waits(batch.waiting))
+    ])
   end
 
   defp brings_back(count) do
@@ -60,8 +61,6 @@ defmodule MishkaCommerceWeb.Parts.Stock.BatchCard do
       count: count
     )
   end
-
-  defp join(parts, by), do: parts |> Enum.filter(&(is_binary(&1) and &1 != "")) |> Enum.join(by)
 
   @doc "Whether the reader receives a batch."
   @spec keeps?(map() | nil, map()) :: boolean()
@@ -87,7 +86,7 @@ defmodule MishkaCommerceWeb.Parts.Stock.BatchCard do
           class="flex items-center gap-2 text-xs font-semibold text-[#3a382f]"
         >
           <Components.swatch icon="box" size={18} class="rounded-[5px]!" />
-          <span class="min-w-0 flex-1 truncate"><bdi>{Words.variant(line.shelf)}</bdi></span>
+          <span class="min-w-0 flex-1 truncate">{Words.variant(line.shelf)}</span>
           <span class="font-extrabold text-[#177a53]">{Words.signed(line.quantity)}</span>
         </div>
         <div :if={@entry.more > 0} class="text-[11.5px] font-medium text-[#6f6d68]">
@@ -114,21 +113,20 @@ defmodule MishkaCommerceWeb.Parts.Stock.BatchCard do
   @doc "What receiving it does."
   @spec receive_body(map()) :: String.t()
   def receive_body(batch) do
-    join(
-      [
-        gettext("{$units} go on the shelf now: {$lines}.",
-          units: Words.units(batch.units),
-          lines: lines(batch)
-        ),
-        batch.brings_back > 0 && gettext("Buyers can order what was sold out again."),
-        batch.waiting > 0 && gettext("Whoever waits for one of them is told that it is back.")
-      ],
-      " "
-    )
+    [
+      gettext("{$units} go on the shelf now: {$lines}.",
+        units: Words.units(batch.units),
+        lines: lines(batch)
+      ),
+      batch.brings_back > 0 && gettext("Buyers can order what was sold out again."),
+      batch.waiting > 0 && gettext("Whoever waits for one of them is told that it is back.")
+    ]
+    |> Enum.filter(&is_binary/1)
+    |> Enum.join(" ")
   end
 
   defp lines(%{first_lines: lines, line_count: count}) do
-    named = Enum.map_join(lines, "; ", &"#{&1.quantity} × #{Words.variant(&1.shelf)}")
+    named = Enum.map_join(lines, "; ", &Words.times(&1.quantity, &1.shelf))
     if count > length(lines), do: named <> "; …", else: named
   end
 

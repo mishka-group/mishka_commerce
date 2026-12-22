@@ -9,7 +9,7 @@ defmodule MishkaCommerce.Stock.Fragments.BatchTable do
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerce.Helpers.StoreField
-  alias MishkaCommerceWeb.FieldTypes.UnitsEach
+  alias MishkaCommerceWeb.FieldTypes.{UnitsEach, Whole}
   alias MishkaCommerceWeb.FormTemplates.TypedPick
   alias MishkaCommerceWeb.Parts.Stock.{BatchCard, Change}
 
@@ -31,6 +31,7 @@ defmodule MishkaCommerce.Stock.Fragments.BatchTable do
         preload do
           always [
             :units,
+            :due_in,
             :line_count,
             :brings_back,
             :waiting
@@ -169,7 +170,7 @@ defmodule MishkaCommerce.Stock.Fragments.BatchTable do
           end
         end
 
-        field :arrives_in, :number do
+        field :arrives_in, Whole do
           virtual true
           required true
           default 7

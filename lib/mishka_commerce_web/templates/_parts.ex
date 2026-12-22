@@ -615,7 +615,7 @@ defmodule MishkaCommerceWeb.Templates.Parts do
       <div
         role="table"
         aria-label={words(@table.options[:label]) || gettext("The list")}
-        class="min-w-(--commerce-sheet) max-[980px]:min-w-0"
+        class="relative min-w-(--commerce-sheet) max-[980px]:min-w-0"
         style={"--commerce-sheet: #{@table.options[:min_width] || 860}px"}
       >
         {render_slot(@inner_block)}

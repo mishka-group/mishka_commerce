@@ -6,7 +6,8 @@ defmodule MishkaCommerce.Stock.Actions.FromForm do
   @moduledoc """
   What a form of the Stock page with no table of its own does (`does: :low_from` or `:move`): the action of the
   shelf, as the person who sent it, on the variant as that person may read it. Its `called` is the variant's
-  name for the page's words, and `group_id` what an undo names.
+  name for the page's words, and `group_id` what an undo names. What the shelf's action refuses in an argument is said at
+  the form's field of that name.
   """
 
   use Ash.Resource.ManualCreate
@@ -65,7 +66,6 @@ defmodule MishkaCommerce.Stock.Actions.FromForm do
     end
   end
 
-  # An argument of the shelf's action is a field of this form.
   defp on_field(%InvalidArgument{field: field, message: message, vars: vars}),
     do: InvalidAttribute.exception(field: field, message: message, vars: vars)
 
