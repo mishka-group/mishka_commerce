@@ -68,8 +68,8 @@ grep -rn "# TODO" lib
   that release cannot say which set a key is of. Raise the requirement in `mix.exs` with mishka_pay's next release.
 - Drawn when their lane lands, and by nothing until then. Payouts (7.1): "Ready for the bank", "To the bank". Orders (4.4):
   the order of a payment, "Lines to watch", the tax collected, "For the tax office". Import / Export (6.1).
-- `LIFE_RUNS` random runs do not see the refund cap, the driver or the cap of what an order owes taken away; `owed_test.exs` and
-  `driving_test.exs` do.
+- The random runs of `life_test.exs` do not notice when the refund cap, the driver, the cap of what an order owes or the mark of
+  an attempt given back is taken away. Direct tests do (`owed_test.exs`, `driving_test.exs`, `opening_test.exs`).
 
 ## Settings
 
