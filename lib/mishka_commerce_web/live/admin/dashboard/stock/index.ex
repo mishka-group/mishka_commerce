@@ -1,0 +1,487 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
+  @moduledoc """
+  What a store has on the shelf, variant by variant, `/admin/dashboard/commerce/stock` (#34): the batches on their way,
+  the list and its count, the log, the rules and the places.
+
+  Whoever keeps the stock changes it here; whoever keeps the catalogue alone sees the same page without its buttons.
+  A master on All stores sees every store's, and picks the store as they add a batch or a place.
+
+  ## Places
+
+    * `commerce:stock:filters` - a filter of the list, such as a supplier
+    * `commerce:stock:locations` - under the places, such as a warehouse with bins
+  """
+
+  use MishkaCmsCore.ExtensionLiveView
+
+  on_mount(
+    {MishkaCmsCore.LiveUserAuth,
+     {:require_permission, MishkaCommerceWeb.SidebarMenu.permissions("commerce.stock")}}
+  )
+
+  on_mount(MishkaCmsCore.Accounts.AdminSite)
+
+  alias MishkaCmsCore.Localized
+  alias MishkaCmsCoreWeb.Live.Admin.{Ask, LivePage, Windows}
+  alias MishkaCommerce.{Events, Failure, Money, Stock}
+  alias MishkaCommerce.Stock.{Batch, Figures, Location, LowFromForm, MoveForm, Shelf, StockMove}
+  alias MishkaCommerce.Stock.Helpers.Acting
+  alias MishkaCommerceWeb.{Components, Slots, UIAdapter}
+  alias MishkaCommerceWeb.Parts.Stock.{Drawer, List, Rules, Words}
+  alias MishkaCommerceWeb.Shared.{FormWindow, LiveSwitch, Refusal, SavedViews, StoreName}
+  alias MishkaGervaz.Table.Web.Live
+  alias MishkaGervaz.Toast
+  alias Phoenix.LiveView.JS
+
+  @list "commerce-stock"
+  @batches "commerce-batches"
+  @moves "commerce-stock-moves"
+  @places "commerce-places"
+  @windows %{
+    change: "commerce-stock-change",
+    low: "commerce-stock-low-from",
+    batch: "commerce-stock-batch",
+    move: "commerce-stock-move",
+    place: "commerce-stock-place-form",
+    variant_drawer: "commerce-stock-variant",
+    place_drawer: "commerce-stock-place"
+  }
+
+  @impl true
+  def mount(_params, _session, %{assigns: %{current_user: user}} = socket) do
+    new_socket =
+      socket
+      |> assign(
+        page_title: gettext("Stock"),
+        store: StoreName.of(user.site_id),
+        keeper?: List.keeper?(user),
+        windows: @windows,
+        list: @list,
+        batches: @batches,
+        moves: @moves,
+        places: @places,
+        way: "all",
+        rules: Rules.read(user),
+        variant: nil,
+        place: nil,
+        low: nil,
+        changing: nil,
+        moving: %{site_id: user.site_id}
+      )
+      |> Ask.attach()
+      |> Windows.attach()
+      |> FormWindow.attach()
+      |> Toast.attach()
+      |> SavedViews.attach(page: "stock", all: gettext("Every variant"), ready: ready())
+      |> LiveSwitch.tables("stock", &all_again/1)
+      |> figures()
+
+    {:ok, new_socket}
+  end
+
+  defp ready do
+    [
+      %{
+        name: gettext("Low or sold out, nothing on its way"),
+        filters: %{"mark" => "reorder", "order" => "soonest"},
+        note: gettext("Variants of live products that run out and have no batch expected.")
+      },
+      %{
+        name: gettext("Buyers wait for it"),
+        filters: %{"mark" => "waiting"},
+        note: gettext("Sold out variants that buyers left their email for.")
+      },
+      %{
+        name: gettext("Held by orders, runs out soonest"),
+        filters: %{"tab" => "held", "order" => "soonest"},
+        note: gettext("What open orders hold, with the shortest cover first.")
+      }
+    ]
+  end
+
+  defp figures(%{assigns: %{current_user: user}} = socket),
+    do: assign(socket, :figures, Figures.of(user))
+
+  defp all_again(%{assigns: %{variant: variant, place: place, current_user: user}} = socket) do
+    for id <- [@list, @batches, @moves, @places],
+        do: send_update(Live, id: id, gervaz_refresh: true)
+
+    socket
+    |> assign(
+      variant: variant && Drawer.variant(variant.shelf.id, user),
+      place: place && Drawer.place(place.place.id, user)
+    )
+    |> figures()
+  end
+
+  ## What is pressed
+
+  @impl true
+  def handle_event("stock_open", %{"id" => id}, socket) do
+    case Drawer.variant(id, socket.assigns.current_user) do
+      nil ->
+        {:noreply, gone(socket)}
+
+      variant ->
+        {:noreply,
+         socket |> assign(:variant, variant) |> Windows.open(@windows.variant_drawer, :drawer)}
+    end
+  end
+
+  def handle_event("stock_place", %{"id" => id}, socket) do
+    case Drawer.place(id, socket.assigns.current_user) do
+      nil ->
+        {:noreply, gone(socket)}
+
+      place ->
+        {:noreply,
+         socket |> assign(:place, place) |> Windows.open(@windows.place_drawer, :drawer)}
+    end
+  end
+
+  def handle_event("stock_low", %{"id" => id}, %{assigns: %{keeper?: true}} = socket) do
+    case Drawer.variant(id, socket.assigns.current_user) do
+      nil ->
+        {:noreply, gone(socket)}
+
+      %{shelf: shelf} ->
+        low = %{name: Words.variant(shelf), given: %{variant_id: id, low_from: shelf.low_from}}
+        {:noreply, socket |> assign(:low, low) |> FormWindow.show(@windows.low)}
+    end
+  end
+
+  def handle_event("stock_change", %{"id" => id}, %{assigns: %{keeper?: true}} = socket),
+    do: {:noreply, change(socket, id)}
+
+  def handle_event("stock_move", params, %{assigns: %{keeper?: true}} = socket) do
+    %{current_user: user, place: place} = socket.assigns
+
+    given =
+      case {params["from"], place} do
+        {id, %{place: %{id: id, site_id: site_id}}} -> %{site_id: site_id, from_id: id}
+        _anywhere -> %{site_id: user.site_id}
+      end
+
+    {:noreply, socket |> assign(:moving, given) |> FormWindow.show(@windows.move)}
+  end
+
+  def handle_event("stock_log", %{"option" => way}, socket) when way in ["all", "hand", "orders"],
+    do: {:noreply, assign(socket, :way, way)}
+
+  def handle_event("stock_rule", %{"rule" => rule}, %{assigns: %{current_user: user}} = socket) do
+    case Rules.turn(user, rule) do
+      {:ok, words} ->
+        {:noreply, socket |> assign(:rules, Rules.read(user)) |> Toast.push(:info, words)}
+
+      :error ->
+        {:noreply, Toast.push(socket, :error, gettext("This could not be saved. Try again."))}
+    end
+  end
+
+  def handle_event("place_remove", _params, %{assigns: %{place: %{place: place}}} = socket) do
+    %{current_user: user} = socket.assigns
+
+    case MishkaCommerce.remove_place(place, Acting.opts(user, place.site_id)) do
+      {:ok, _removed} ->
+        words = gettext("{$place} is no longer a place of the store.", place: place.name)
+
+        new_socket =
+          socket
+          |> Windows.close(@windows.place_drawer)
+          |> assign(:place, nil)
+          |> Toast.push(:info, words, undo: {:place_back, place})
+
+        {:noreply, new_socket}
+
+      {:error, error} ->
+        {:noreply, Toast.push(socket, :warn, Refusal.sentence(error))}
+    end
+  end
+
+  def handle_event(_event, _params, socket), do: {:noreply, socket}
+
+  defp gone(socket), do: Toast.push(socket, :info, gettext("It is not here any more."))
+
+  ## What the lists and the forms tell the page
+
+  @impl true
+  def handle_info({:commerce, "stock", _moment, _about} = message, socket) do
+    case LivePage.held(socket) do
+      nil -> {:noreply, LivePage.soon(socket, &all_again/1)}
+      _waiting -> {:noreply, LivePage.heard_row(socket, message, %{}, &all_again/1)}
+    end
+  end
+
+  def handle_info({:row_action, "stock_change", %{"id" => id}}, socket),
+    do: {:noreply, change(socket, id)}
+
+  def handle_info({:row_action, "batch_receive", %{"id" => id}}, socket),
+    do: {:noreply, batch(socket, id, &MishkaCommerce.receive_batch/2, &received/2)}
+
+  def handle_info({:row_action, "batch_cancel", %{"id" => id}}, socket),
+    do: {:noreply, batch(socket, id, &MishkaCommerce.cancel_batch/2, &cancelled/2)}
+
+  def handle_info({:stock_counted, groups, count}, socket) do
+    words =
+      gettext("The count is saved: {$variants} changed. Each one has a line in the log.",
+        variants: Words.variants(count)
+      )
+
+    {:noreply, Toast.push(socket, :ok, words, undo: {:groups, groups})}
+  end
+
+  def handle_info({:form_saved, :update, %Shelf{} = shelf}, socket) do
+    %{current_user: user} = socket.assigns
+    group_id = Ash.Resource.get_metadata(shelf, :group_id)
+    now = Drawer.variant(shelf.id, user)
+
+    words =
+      gettext("{$variant}: now {$count} to sell.",
+        variant: Words.variant(now.shelf),
+        count: Localized.number(now.shelf.to_sell)
+      )
+
+    {:noreply, Toast.push(socket, :ok, words, undo: {:groups, [{shelf.site_id, group_id}]})}
+  end
+
+  def handle_info({:form_saved, :create, %LowFromForm{} = form}, socket) do
+    words =
+      gettext("{$variant} counts as low from {$count} now.",
+        variant: form.called,
+        count: Localized.number(form.low_from)
+      )
+
+    {:noreply, socket |> all_again() |> Toast.push(:ok, words)}
+  end
+
+  def handle_info({:form_saved, :create, %MoveForm{} = form}, socket) do
+    %{current_user: user, moving: moving} = socket.assigns
+    site_id = form.site_id || moving.site_id || user.site_id
+
+    words =
+      gettext("{$units} of {$variant} moved. What the store can sell stays the same.",
+        units: Words.units(form.units),
+        variant: form.called
+      )
+
+    {:noreply, Toast.push(socket, :ok, words, undo: {:groups, [{site_id, form.group_id}]})}
+  end
+
+  def handle_info({:form_saved, :create, %Batch{} = batch}, socket) do
+    words =
+      gettext("{$batch} is expected {$day}.",
+        batch: batch.name,
+        day: Localized.date(batch.expected_on, :MMMd)
+      )
+
+    {:noreply, Toast.push(socket, :ok, words)}
+  end
+
+  def handle_info({:form_saved, :create, %Location{} = place}, socket) do
+    words =
+      gettext("{$place} is a place of the store now. It is empty: fill it with Move stock.",
+        place: place.name
+      )
+
+    {:noreply, Toast.push(socket, :ok, words)}
+  end
+
+  def handle_info({:form_saved, :update, %Location{name: name}}, socket),
+    do:
+      {:noreply,
+       Toast.push(socket, :ok, gettext("The place is called {$place} now.", place: name))}
+
+  def handle_info({:toast_undo, undo}, socket), do: {:noreply, undo(socket, undo)}
+  def handle_info(_message, socket), do: {:noreply, socket}
+
+  # The window says which variant it is about, as it stands now.
+  defp change(%{assigns: %{current_user: user}} = socket, id) do
+    case Drawer.variant(id, user) do
+      nil ->
+        gone(socket)
+
+      %{shelf: shelf} ->
+        socket
+        |> assign(:changing, Drawer.change_sub(shelf))
+        |> FormWindow.show(@windows.change, id)
+    end
+  end
+
+  # A row is read again as the person, so an id that was sent by hand is one they may change.
+  defp batch(%{assigns: %{current_user: user}} = socket, id, run, done) do
+    with {:ok, %Batch{} = batch} <- expected(id, user),
+         {:ok, %Batch{} = changed} <- run.(batch, Acting.opts(user, batch.site_id)) do
+      done.(socket, %{batch | group_id: changed.group_id})
+    else
+      {:ok, nil} -> gone(socket)
+      {:error, error} -> Toast.push(socket, :warn, Refusal.sentence(error))
+    end
+  end
+
+  defp expected(id, %{site_id: site_id} = user) do
+    action = if site_id, do: :on_the_way, else: :master_on_the_way
+
+    Batch
+    |> Ash.Query.for_read(action, %{}, actor: user, tenant: site_id)
+    |> Ash.Query.do_filter(id: id)
+    |> Ash.read_one()
+  end
+
+  defp received(socket, batch) do
+    words =
+      gettext("{$batch} is on the shelf: {$units}.",
+        batch: batch.name,
+        units: Words.units(batch.units)
+      )
+
+    Toast.push(socket, :ok, words, undo: {:batch, batch})
+  end
+
+  defp cancelled(socket, batch),
+    do:
+      Toast.push(socket, :info, gettext("{$batch} is not expected any more.", batch: batch.name))
+
+  ## Undo
+
+  defp undo(%{assigns: %{current_user: user}} = socket, {:groups, groups}) do
+    answers =
+      for {site_id, group_id} <- groups, do: Stock.undo(group_id, Acting.opts(user, site_id))
+
+    undone(socket, answers)
+  end
+
+  defp undo(%{assigns: %{current_user: user}} = socket, {:batch, %{id: id, site_id: site_id}}) do
+    opts = Acting.opts(user, site_id)
+
+    answer =
+      with {:ok, batch} <- MishkaCommerce.get_batch(id, opts),
+           do: MishkaCommerce.undo_receive_batch(batch, opts)
+
+    undone(socket, [answer])
+  end
+
+  defp undo(%{assigns: %{current_user: user}} = socket, {:place_back, place}),
+    do: undone(socket, [MishkaCommerce.bring_place_back(place, Acting.opts(user, place.site_id))])
+
+  defp undone(socket, answers) do
+    case Enum.find(answers, &match?({:error, _error}, &1)) do
+      nil ->
+        Toast.push(socket, :info, gettext("It is as it was before."))
+
+      {:error, error} ->
+        Failure.log("a change of the stock was not undone", :error, error, [])
+        Toast.push(socket, :warn, Refusal.sentence(error))
+    end
+  end
+
+  ## The tiles
+
+  defp tiles(figures, all?) do
+    [
+      %{
+        label: gettext("Units to sell"),
+        value: Localized.number(figures.to_sell),
+        note: gettext("in {$variants}", variants: Words.variants(figures.variants)),
+        icon: "box",
+        tone: :info,
+        testid: "commerce-stock-tile-to-sell"
+      },
+      %{
+        label: gettext("Held by open orders"),
+        value: Localized.number(figures.held),
+        note: gettext("paid or awaited, not shipped yet"),
+        icon: "clock",
+        tone: :warn,
+        testid: "commerce-stock-tile-held"
+      },
+      %{
+        label: gettext("Sold out"),
+        value: Localized.number(figures.sold_out),
+        note: low(figures),
+        icon: "warn",
+        tone: if(figures.sold_out > 0, do: :bad, else: :ok),
+        testid: "commerce-stock-tile-sold-out"
+      },
+      %{
+        label: gettext("On its way"),
+        value: Localized.number(figures.coming),
+        note: next(figures),
+        icon: "truck",
+        tone: :ok,
+        testid: "commerce-stock-tile-coming"
+      }
+    ] ++ worth(figures.worth, all?)
+  end
+
+  defp low(%{sold_out: 0, low: 0}), do: gettext("nothing is low")
+  defp low(%{low: 0}), do: gettext("nothing else is low")
+
+  defp low(%{low: count}) do
+    gettext(
+      ".input {$count :number}\n.match $count\none {{{$count} more variant low}}\n* {{{$count} more variants low}}",
+      count: count
+    )
+  end
+
+  defp next(%{batches: 0}), do: gettext("no batch is expected")
+
+  defp next(%{batches: count, next_on: day}) do
+    gettext(
+      ".input {$count :number}\n.match $count\none {{{$count} batch, on {$day}}}\n* {{{$count} batches, the next on {$day}}}",
+      count: count,
+      day: Localized.date(day, :MMMd)
+    )
+  end
+
+  defp worth(nil, _all?), do: []
+
+  defp worth(%{money: money, without_rate: without}, all?) do
+    [
+      %{
+        label: gettext("Stock at cost"),
+        value: Money.format(money),
+        note: worth_note(without, all?),
+        icon: "coin",
+        tone: :mute,
+        testid: "commerce-stock-tile-worth"
+      }
+    ]
+  end
+
+  defp worth_note(_none, false), do: gettext("what the shelf holds")
+  defp worth_note(0, true), do: gettext("in USD, what the shelves hold")
+
+  defp worth_note(count, true) do
+    gettext(
+      ".input {$count :number}\n.match $count\none {{in USD, without {$count} store that has no rate to it}}\n* {{in USD, without {$count} stores that have no rate to it}}",
+      count: count
+    )
+  end
+
+  defp mark_words("waiting") do
+    gettext(
+      "Only sold out variants that buyers left their email for. Receiving a batch tells them that it is back."
+    )
+  end
+
+  defp mark_words(_reorder) do
+    gettext(
+      "Only variants of live products that are low or sold out with no batch on its way. Expect a batch for them, or let them run out."
+    )
+  end
+
+  defp ways do
+    [
+      %{value: "all", label: gettext("All")},
+      %{value: "hand", label: gettext("By hand")},
+      %{value: "orders", label: gettext("Orders")}
+    ]
+  end
+
+  defp count(list),
+    do: JS.push("switch_template", value: %{template: "commerce_edit_grid"}, target: "#" <> list)
+end

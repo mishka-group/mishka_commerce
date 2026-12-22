@@ -1,0 +1,364 @@
+<%!--
+SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+
+SPDX-License-Identifier: Apache-2.0
+--%>
+
+<div class="mk-page group/stock flex flex-col gap-4" data-testid="commerce-stock-page">
+  <Components.design_styles
+    nonce={assigns[:csp_nonce]}
+    page={__MODULE__}
+    user={@current_user}
+    counts={assigns[:sidebar_counts]}
+  />
+  <Components.page_head
+    title={gettext("Stock")}
+    crumbs={[
+      %{label: gettext("Commerce"), navigate: path(@socket, "/admin/dashboard/commerce")},
+      %{label: gettext("Products")},
+      %{label: gettext("Stock")}
+    ]}
+    live_held={@live_held}
+    testid="commerce-stock-head"
+  >
+    <:sub>
+      {(@store && gettext("What {$store} has on the shelf, variant by variant.", store: @store)) ||
+        gettext("What every store has on the shelf, variant by variant.")}
+      <span :if={@keeper?}>
+        {gettext("Change a number by hand, count the shelf, or receive a batch.")}
+      </span>
+    </:sub>
+    <:actions>
+      <Components.action_button
+        :if={@keeper?}
+        variant={:primary}
+        icon="list"
+        phx-click={count(@list)}
+        class="group-has-[[data-testid=commerce-stock-grid]]/stock:hidden"
+        data-testid="commerce-stock-count"
+      >
+        {gettext("Count the shelf")}
+      </Components.action_button>
+    </:actions>
+  </Components.page_head>
+
+  <Components.banner
+    :if={is_nil(@store)}
+    icon="globe"
+    title={
+      gettext("All stores. Each store keeps its own stock; the value at cost is summed in USD.")
+    }
+    testid="commerce-stock-all"
+  />
+
+  <div class="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3.5 max-[640px]:grid-cols-2 max-[640px]:gap-2.5 max-[640px]:[&>:last-child:nth-child(odd)]:col-span-2">
+    <Components.stat_tile
+      :for={tile <- tiles(@figures, is_nil(@store))}
+      label={tile.label}
+      value={tile.value}
+      note={tile.note}
+      icon={tile.icon}
+      tone={tile.tone}
+      testid={tile.testid}
+    />
+  </div>
+
+  <Components.card testid="commerce-stock-coming">
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-2.5">
+      <Components.card_head
+        title={gettext("On its way")}
+        sub={
+          gettext(
+            "Stock you expect. Press Receive when it is on the shelf and every variant in it goes up."
+          )
+        }
+        class=""
+      />
+      <Components.action_button
+        :if={@keeper?}
+        variant={:small}
+        icon="plus"
+        phx-click={FormWindow.open(@windows.batch)}
+        aria-haspopup="dialog"
+        data-testid="commerce-stock-expect"
+      >
+        {gettext("Expect a batch")}
+      </Components.action_button>
+    </div>
+    <.live_component module={Live} id={@batches} resource={Batch} current_user={@current_user} />
+  </Components.card>
+
+  <.live_component module={Live} id={@list} resource={Shelf} current_user={@current_user}>
+    <:before_table :let={table}>
+      <SavedViews.row views={@saved_views} state={table.state} myself={table.myself} />
+      <div
+        :if={mark = table.state.filter_values[:mark]}
+        class="mx-5 mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-xl border border-dashed border-[#ecebe6] bg-[#faf9f6] py-2 ps-3 pe-2.5 max-[980px]:mx-0"
+        data-testid="commerce-stock-mark"
+      >
+        <Components.tile
+          icon={(mark == "waiting" && "bell") || "warn"}
+          tone={(mark == "waiting" && :info) || :warn}
+          size={26}
+        />
+        <span class="min-w-0 flex-[1_1_320px] text-xs font-semibold text-[#3a382f]">
+          {mark_words(mark)}
+        </span>
+        <Components.action_button
+          variant={:small}
+          phx-click={
+            JS.push("set_filter", value: %{name: "mark", value: ""}, target: table.myself)
+          }
+          data-testid="commerce-stock-mark-clear"
+        >
+          {gettext("Show every variant")}
+        </Components.action_button>
+      </div>
+    </:before_table>
+    <:table_footer>
+      <p class="m-0 border-t border-[#f0efea] px-5 py-3 text-[11.5px] font-medium text-[#6f6d68] max-[980px]:px-0">
+        {gettext(
+          "To sell is what a buyer can order now; on the shelf is that plus what open orders hold."
+        )}
+        <span :if={@figures.sets > 0}>
+          {gettext("A set counts through its parts, so it adds no units of its own.")}
+        </span>
+      </p>
+    </:table_footer>
+  </.live_component>
+
+  <div class="grid grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] items-start gap-4 max-[980px]:grid-cols-1">
+    <Components.card body_class="p-5" testid="commerce-stock-log">
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-2.5">
+        <Components.card_head
+          title={gettext("What moved")}
+          sub={
+            gettext(
+              "Every change of stock, newest first. An order writes its line as it is sent."
+            )
+          }
+          class=""
+        />
+        <Components.segmented
+          options={ways()}
+          value={@way}
+          event="stock_log"
+          label={gettext("Which changes")}
+          testid="commerce-stock-log-way"
+        />
+      </div>
+      <.live_component
+        module={Live}
+        id={@moves}
+        resource={StockMove}
+        current_user={@current_user}
+        fixed_filters={%{way: @way}}
+      />
+    </Components.card>
+
+    <div class="flex min-w-0 flex-col gap-4">
+      <Rules.card rules={@rules} />
+      <Components.card
+        title={gettext("Where the stock is")}
+        sub={
+          (@store && gettext("Every place counts as stock to sell.")) ||
+            gettext("Each store keeps its stock in its own places.")
+        }
+        testid="commerce-stock-places"
+      >
+        <.live_component
+          module={Live}
+          id={@places}
+          resource={Location}
+          current_user={@current_user}
+        />
+        <div :if={@keeper?} class="mt-2.5 flex flex-wrap gap-2">
+          <Components.action_button
+            variant={:small}
+            icon="swap"
+            phx-click="stock_move"
+            aria-haspopup="dialog"
+            data-testid="commerce-stock-move-open"
+          >
+            {gettext("Move stock")}
+          </Components.action_button>
+          <Components.action_button
+            variant={:small}
+            icon="plus"
+            phx-click={FormWindow.open(@windows.place)}
+            aria-haspopup="dialog"
+            data-testid="commerce-stock-place-add"
+          >
+            {gettext("Add a place")}
+          </Components.action_button>
+        </div>
+        <div class="mt-2.5 empty:hidden">
+          <Slots.place name={Events.stock_locations()} user={@current_user} />
+        </div>
+        <p class="mt-2 mb-0 text-[11px] font-medium text-[#6f6d68]">
+          {gettext(
+            "Add a place, such as a storeroom, when you keep stock somewhere else. A warehouse system with bins, scanners and pick walks is a plugin."
+          )}
+        </p>
+      </Components.card>
+    </div>
+  </div>
+
+  <Windows.drawer
+    id={@windows.variant_drawer}
+    ui={UIAdapter}
+    show={false}
+    title={(@variant && Words.variant(@variant.shelf)) || gettext("One variant")}
+    sub={@variant && Drawer.variant_sub(@variant, @current_user)}
+    icon="box"
+    tone={(@variant && Drawer.tone(@variant)) || :info}
+    chips={(@variant && Drawer.variant_chips(@variant)) || []}
+  >
+    <div :if={@variant}><Drawer.variant_body variant={@variant} user={@current_user} /></div>
+    <:footer>
+      <div :if={@variant} class="flex flex-wrap justify-end gap-2">
+        <Components.action_button
+          :if={link = Drawer.product_path(@variant)}
+          navigate={path(@socket, link)}
+          data-testid="commerce-stock-variant-product"
+        >
+          {gettext("Open the product")}
+        </Components.action_button>
+        <Components.action_button
+          :if={@keeper? and !@variant.shelf.is_set}
+          variant={:primary}
+          phx-click="stock_change"
+          phx-value-id={@variant.shelf.id}
+          aria-haspopup="dialog"
+          data-testid="commerce-stock-variant-change"
+        >
+          {gettext("Change the stock")}
+        </Components.action_button>
+      </div>
+    </:footer>
+  </Windows.drawer>
+
+  <Windows.drawer
+    id={@windows.place_drawer}
+    ui={UIAdapter}
+    show={false}
+    title={(@place && @place.place.name) || gettext("One place")}
+    sub={@place && Drawer.place_sub(@place)}
+    icon="store"
+    tone={:info}
+    chips={(@place && Drawer.place_chips(@place)) || []}
+  >
+    <div :if={@place}><Drawer.place_body place={@place} /></div>
+    <:footer>
+      <div :if={@place && @keeper?} class="flex flex-wrap justify-end gap-2">
+        <Components.action_button
+          :if={!@place.place.main}
+          phx-click="place_remove"
+          data-testid="commerce-stock-place-remove"
+        >
+          {gettext("Remove this place")}
+        </Components.action_button>
+        <Components.action_button
+          phx-click={FormWindow.open(@windows.place, record_id: @place.place.id)}
+          aria-haspopup="dialog"
+          data-testid="commerce-stock-place-rename"
+        >
+          {gettext("Rename")}
+        </Components.action_button>
+        <Components.action_button
+          :if={!@place.alone?}
+          variant={:primary}
+          phx-click="stock_move"
+          phx-value-from={@place.place.id}
+          aria-haspopup="dialog"
+          data-testid="commerce-stock-place-move"
+        >
+          {gettext("Move stock")}
+        </Components.action_button>
+      </div>
+    </:footer>
+  </Windows.drawer>
+
+  <div :if={@keeper?}>
+    <.live_component
+      module={FormWindow}
+      id={@windows.change}
+      resource={Shelf}
+      current_user={@current_user}
+      title={gettext("Change the stock")}
+      sub={@changing}
+      icon="box"
+      width={620}
+      save={gettext("Save the stock")}
+    />
+    <.live_component
+      module={FormWindow}
+      id={@windows.low}
+      resource={LowFromForm}
+      current_user={@current_user}
+      title={gettext("Low from")}
+      sub={
+        @low &&
+          gettext(
+            "{$variant}. From this number down the variant shows as low here and on the overview.",
+            variant: @low.name
+          )
+      }
+      icon="bell"
+      width={480}
+      defaults={(@low && @low.given) || %{}}
+    />
+    <.live_component
+      module={FormWindow}
+      id={@windows.batch}
+      resource={Batch}
+      current_user={@current_user}
+      title={gettext("Expect a batch")}
+      sub={
+        gettext(
+          "Stock you ordered or are making. It shows as \"On its way\" until you receive it. One variant in each."
+        )
+      }
+      icon="truck"
+      width={620}
+      save={gettext("Add the batch")}
+      defaults={%{site_id: @current_user.site_id}}
+    />
+    <.live_component
+      module={FormWindow}
+      id={@windows.move}
+      resource={MoveForm}
+      current_user={@current_user}
+      title={gettext("Move stock")}
+      sub={
+        gettext(
+          "From one place of a store to another. What the store can sell stays the same; only where the units are changes."
+        )
+      }
+      icon="swap"
+      width={620}
+      save={gettext("Move the units")}
+      defaults={@moving}
+    />
+    <.live_component
+      module={FormWindow}
+      id={@windows.place}
+      resource={Location}
+      current_user={@current_user}
+      title={gettext("A place of the store")}
+      sub={
+        gettext(
+          "Where the store keeps stock, such as a storeroom or a stall. A new one starts empty: fill it with Move stock."
+        )
+      }
+      icon="store"
+      width={520}
+      save={gettext("Save the place")}
+      defaults={%{site_id: @current_user.site_id}}
+    />
+  </div>
+
+  <SavedViews.window views={@saved_views} user={@current_user} />
+  <Ask.window question={@question} />
+  <Toast.toasts toasts={@gervaz_toasts} ui={UIAdapter} />
+</div>

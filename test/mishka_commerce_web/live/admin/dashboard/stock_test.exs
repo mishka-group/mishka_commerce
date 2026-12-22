@@ -1,0 +1,459 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
+  # Not async: `localhost` is served from the node's site cache (`MishkaCommerce.ConnCase`).
+  use MishkaCommerce.ConnCase, async: false
+
+  import MishkaCommerce.Test.Stock
+
+  alias MishkaCommerce.{Settings, Test}
+  alias MishkaCommerce.Test.{Catalogue, World}
+  alias MishkaCommerce.Test.Hooks.{StockFilter, StockPlaces}
+
+  @moduletag :store
+  @path "/admin/dashboard/commerce/stock"
+  @keeper ["admin:dashboard:commerce:stock"]
+  @catalogue ["admin:dashboard:commerce:catalogue"]
+
+  setup %{store: store}, do: %{world: %{World.world() | here: :here, stores: %{here: store}}}
+
+  defp list(conn) do
+    {:ok, view, _html} = live(conn, @path)
+    render_async(view, 2_000)
+    view
+  end
+
+  defp settled(view) do
+    Enum.each(1..6, fn _hop -> render(view) end)
+    render_async(view, 2_000)
+  end
+
+  defp filter(view, values) do
+    view |> element("#commerce-stock form[phx-change=filter]") |> render_change(values)
+    settled(view)
+  end
+
+  defp click(view, testid) do
+    view |> element("[data-testid=#{testid}]") |> render_click()
+    settled(view)
+  end
+
+  defp submit(view, window, values) do
+    settled(view)
+    view |> element("##{window} form") |> render_change(%{"form" => values})
+    view |> element("##{window} form") |> render_submit(%{"form" => values})
+    settled(view)
+  end
+
+  defp open(view, id) do
+    send(view.pid, {:row_action, "stock_change", %{"id" => id}})
+    settled(view)
+  end
+
+  defp undo(view) do
+    view |> element("[phx-click=gervaz_toast_undo]") |> render_click()
+    settled(view)
+  end
+
+  defp sells(world, name, called, facts \\ []) do
+    texts = [%{language: Catalogue.main(world), name: called}]
+    Catalogue.live(world, name, [{:texts, texts} | facts])
+  end
+
+  defp mugs(world, units \\ 12) do
+    world |> sells(:mug, "Moss Mug") |> stocked(:mug, units)
+  end
+
+  describe "who sees what" do
+    test "the keeper of a store sees its own variants, and no store column", %{
+      site: site,
+      world: world
+    } do
+      world = mugs(world)
+      World.world() |> World.store(:other) |> sells(:bowl, "Foreign Bowl")
+      view = list(admin_conn(site, @keeper))
+      html = render(view)
+
+      assert html =~ "Moss Mug"
+      refute html =~ "Foreign Bowl"
+      refute has_element?(view, "[data-role=column-title]", "Store")
+      assert words(view, "commerce-stock-tile-to-sell") =~ "12"
+      assert words(view, "commerce-stock-tile-sold-out") =~ "0"
+    end
+
+    test "a master on All stores sees every store's", %{conn: conn, world: world} do
+      world = mugs(world)
+      World.world() |> World.store(:other) |> sells(:bowl, "Foreign Bowl")
+      view = list(conn)
+      html = render(view)
+
+      assert html =~ "Moss Mug"
+      assert html =~ "Foreign Bowl"
+      assert has_element?(view, "[data-testid=commerce-stock-all]")
+      assert has_element?(view, "[data-testid=commerce-stock-rule-low]")
+      assert html =~ "Each store has its own. Open one store to change it."
+    end
+
+    test "whoever keeps the catalogue alone sees the numbers and changes none", %{
+      site: site,
+      world: world
+    } do
+      world = mugs(world)
+      %{id: id} = shelf(world, :mug)
+      view = list(admin_conn(site, @catalogue))
+      assert render(view) =~ "Moss Mug"
+
+      for testid <- ~w(count expect low move-open place-add) do
+        refute has_element?(view, "[data-testid=commerce-stock-#{testid}]"), testid
+      end
+
+      refute has_element?(view, "#commerce-stock-change")
+      render_hook(view, "stock_low", %{"id" => id})
+      render_hook(view, "stock_move", %{})
+      send(view.pid, {:row_action, "batch_receive", %{"id" => id}})
+      render_hook(view, "stock_rule", %{"rule" => "low"})
+      settled(view)
+
+      assert_stock(world, :mug, to_sell: 12)
+      assert Settings.get("commerce.stock.low_email", site.id)
+    end
+
+    test "somebody with neither cannot open it", %{site: site} do
+      assert {:error, {kind, %{to: to}}} =
+               live(admin_conn(site, ["admin:dashboard:commerce:order"]), @path)
+
+      assert kind in [:redirect, :live_redirect]
+      refute to =~ "stock"
+    end
+
+    test "only whoever keeps the catalogue sees what the stock cost", %{site: site, world: world} do
+      world =
+        world
+        |> sells(:mug, "Moss Mug", variants: [%{price_minor: 2000, cost_minor: 777}])
+        |> stocked(:mug, 2)
+
+      %{id: id} = shelf(world, :mug)
+
+      keeper = list(admin_conn(site, @keeper))
+      html = render_hook(keeper, "stock_open", %{"id" => id})
+      refute has_element?(keeper, "[data-testid=commerce-stock-tile-worth]")
+      refute html =~ "7.77"
+
+      both = list(admin_conn(site, @keeper ++ @catalogue))
+      assert words(both, "commerce-stock-tile-worth") =~ "15.54"
+      assert render_hook(both, "stock_open", %{"id" => id}) =~ "7.77"
+    end
+  end
+
+  describe "a variant" do
+    test "its stock is changed in the window, and one press takes it back", %{
+      site: site,
+      world: world
+    } do
+      world = mugs(world)
+      view = list(admin_conn(site, @keeper))
+      open(view, shelf(world, :mug).id)
+
+      assert has_element?(view, "#commerce-stock-change input[name='form[units]']")
+      assert has_element?(view, "#commerce-stock-change", "to sell now")
+
+      html =
+        submit(view, "commerce-stock-change", %{
+          "way" => "take",
+          "units" => "2",
+          "kind" => "damaged",
+          "note" => "Cracked"
+        })
+
+      assert unmarked(html) =~ "Moss Mug: now 10 to sell."
+      assert_stock(world, :mug, to_sell: 10)
+      assert html =~ "Cracked"
+
+      undo(view)
+      assert_stock(world, :mug, to_sell: 12)
+      assert_adds_up(world)
+    end
+
+    test "a counted number that is no longer the one seen is refused", %{site: site, world: world} do
+      world = mugs(world)
+      view = list(admin_conn(site, @keeper))
+      open(view, shelf(world, :mug).id)
+      {:ok, _hold} = hold(world, :ana, mug: 1)
+
+      html =
+        submit(view, "commerce-stock-change", %{
+          "way" => "set",
+          "units" => "5",
+          "kind" => "counted"
+        })
+
+      assert unmarked(html) =~ "it is 11 now. Count it again."
+      assert_stock(world, :mug, on_shelf: 12, held: 1)
+    end
+
+    test "the number it is low from is set from its row", %{site: site, world: world} do
+      world = mugs(world, 5)
+      view = list(admin_conn(site, @keeper))
+      click(view, "commerce-stock-low")
+      html = submit(view, "commerce-stock-low-from", %{"low_from" => "9"})
+
+      assert unmarked(html) =~ "Moss Mug counts as low from 9 now."
+      assert %{low_from: 9, state: :low} = shelf(world, :mug)
+    end
+
+    test "a master changes any store's from All stores, in the store it belongs to", %{conn: conn} do
+      world = World.world() |> World.store(:other) |> sells(:bowl, "Foreign Bowl")
+      %{id: id} = shelf(world, :bowl)
+      view = list(conn)
+      open(view, id)
+
+      submit(view, "commerce-stock-change", %{"way" => "add", "units" => "6", "kind" => "counted"})
+
+      assert_stock(world, :bowl, to_sell: 6)
+
+      render_hook(view, "stock_low", %{"id" => id})
+      submit(view, "commerce-stock-low-from", %{"low_from" => "9"})
+      assert %{low_from: 9} = shelf(world, :bowl)
+
+      click(view, "commerce-stock-expect")
+
+      submit(view, "commerce-stock-batch", %{
+        "name" => "Firing",
+        "site_id" => World.site_id(world),
+        "arrives_in" => "3",
+        "variant_id" => id,
+        "units" => "12"
+      })
+
+      assert_stock(world, :bowl, coming: 12)
+    end
+
+    test "a variant of another store is not opened", %{site: site} do
+      other = World.world() |> World.store(:other) |> sells(:bowl, "Foreign Bowl")
+      %{id: id} = shelf(other, :bowl)
+      view = list(admin_conn(site, @keeper))
+
+      refute render_hook(view, "stock_open", %{"id" => id}) =~ "Foreign Bowl"
+      refute render_hook(view, "stock_open", %{"id" => "no id"}) =~ "Foreign Bowl"
+      refute render_hook(view, "stock_low", %{"id" => id}) =~ "Foreign Bowl"
+      assert settled(view) =~ "It is not here any more."
+    end
+  end
+
+  describe "counting the shelf" do
+    defp counting(view, typed) do
+      click(view, "commerce-stock-count")
+
+      rows = Map.new(typed, fn {id, units} -> {id, %{"to_sell" => units}} end)
+      form = element(view, "[data-testid=commerce-stock-grid]")
+      render_change(form, %{"rows" => rows})
+      {form, rows}
+    end
+
+    test "several numbers are saved together, each a line, and undone together", %{
+      site: site,
+      world: world
+    } do
+      world = world |> mugs() |> sells(:bowl, "Bowl") |> stocked(:bowl, 4)
+      [mug, bowl] = for name <- [:mug, :bowl], do: shelf(world, name).id
+      view = list(admin_conn(site, @keeper))
+      {form, rows} = counting(view, %{mug => "11", bowl => "0"})
+      render_submit(form, %{"rows" => rows})
+      html = settled(view)
+
+      assert unmarked(html) =~ "The count is saved: 2 variants changed."
+      world |> assert_stock(:mug, to_sell: 11) |> assert_stock(:bowl, state: :sold_out)
+
+      undo(view)
+      world |> assert_stock(:mug, to_sell: 12) |> assert_stock(:bowl, to_sell: 4)
+    end
+
+    test "a wrong number stops the count and is named", %{site: site, world: world} do
+      world = world |> mugs() |> sells(:bowl, "Bowl") |> stocked(:bowl, 4)
+      [mug, bowl] = for name <- [:mug, :bowl], do: shelf(world, name).id
+      view = list(admin_conn(site, @keeper))
+      {form, rows} = counting(view, %{mug => "11", bowl => "-3"})
+      render_submit(form, %{"rows" => rows})
+
+      assert unmarked(settled(view)) =~ "A whole number from 0 to 99,999"
+      world |> assert_stock(:mug, to_sell: 12) |> assert_stock(:bowl, to_sell: 4)
+    end
+
+    test "a number counted before a sale does not write over it", %{site: site, world: world} do
+      world = mugs(world)
+      %{id: id} = shelf(world, :mug)
+      view = list(admin_conn(site, @keeper))
+      {form, rows} = counting(view, %{id => "11"})
+      {:ok, _hold} = hold(world, :ana, mug: 3)
+      settled(view)
+      render_submit(form, %{"rows" => rows})
+      html = unmarked(settled(view))
+      assert html =~ "it is 9 now. Count it again."
+
+      assert_stock(world, :mug, on_shelf: 12, held: 3)
+    end
+  end
+
+  describe "the list" do
+    test "tabs, search and views narrow it", %{site: site, world: world} do
+      world
+      |> mugs()
+      |> sells(:bowl, "Ash Bowl")
+      |> Catalogue.draft(:vase)
+
+      view = list(admin_conn(site, @keeper))
+      html = filter(view, %{"tab" => "sold_out"})
+      assert html =~ "Ash Bowl"
+      refute has_element?(view, "#commerce-stock", "Moss Mug")
+
+      filter(view, %{"tab" => "", "q" => "moss"})
+      assert has_element?(view, "#commerce-stock", "Moss Mug")
+      refute has_element?(view, "#commerce-stock", "Ash Bowl")
+
+      filter(view, %{"q" => ""})
+      view |> element("#commerce-stock button", "Low or sold out, nothing") |> render_click()
+      settled(view)
+      assert has_element?(view, "[data-testid=commerce-stock-mark]")
+      refute has_element?(view, "#commerce-stock", "Moss Mug")
+
+      click(view, "commerce-stock-mark-clear")
+      refute has_element?(view, "[data-testid=commerce-stock-mark]")
+      assert has_element?(view, "#commerce-stock", "Moss Mug")
+    end
+
+    test "hostile text is text, in a name and in the search", %{site: site, world: world} do
+      world = world |> sells(:mug, "<script>alert(1)</script>") |> stocked(:mug, 1)
+      view = list(admin_conn(site, @keeper))
+      refute render(view) =~ "<script>alert(1)"
+      assert filter(view, %{"q" => "'; drop table x; --"}) =~ "No variant matches"
+      assert filter(view, %{"q" => "", "tab" => "' or 1=1"}) =~ "alert(1)"
+    end
+
+    test "what another person changes shows without a reload", %{site: site, world: world} do
+      world = mugs(world)
+      view = list(admin_conn(site, @keeper))
+      stocked(world, :mug, 30)
+      send(view.pid, {:commerce, "stock", "changed", %{id: nil, site_id: site.id}})
+      settled(view)
+      assert words(view, "commerce-stock-tile-to-sell") =~ "42"
+    end
+  end
+
+  describe "batches" do
+    test "one is expected, received and taken back", %{site: site, world: world} do
+      world = mugs(world, 1)
+      view = list(admin_conn(site, @keeper))
+      click(view, "commerce-stock-expect")
+
+      submit(view, "commerce-stock-batch", %{
+        "name" => "Kiln firing 49",
+        "arrives_in" => "3",
+        "variant_id" => shelf(world, :mug).id,
+        "units" => "12",
+        "supplier" => "Our studio"
+      })
+
+      assert [%{id: id}] = MishkaCommerce.list_batches!(tenant: site.id, authorize?: false)
+      assert words(view, "commerce-batches") =~ "Kiln firing 49"
+      assert_stock(world, :mug, coming: 12, to_sell: 1)
+
+      send(view.pid, {:row_action, "batch_receive", %{"id" => id}})
+      assert unmarked(settled(view)) =~ "Kiln firing 49 is on the shelf: 12 units."
+      assert_stock(world, :mug, coming: 0, to_sell: 13)
+
+      send(view.pid, {:row_action, "batch_receive", %{"id" => id}})
+      settled(view)
+      assert_stock(world, :mug, to_sell: 13)
+      assert_adds_up(world)
+    end
+  end
+
+  describe "places" do
+    test "one is added, filled, and removed only while it is empty", %{site: site, world: world} do
+      world = mugs(world)
+      view = list(admin_conn(site, @keeper))
+      click(view, "commerce-stock-place-add")
+      submit(view, "commerce-stock-place-form", %{"name" => "Storeroom", "note" => "Behind"})
+
+      places = MishkaCommerce.list_places!(tenant: site.id, authorize?: false)
+      assert %{id: room} = Enum.find(places, &(&1.name == "Storeroom"))
+      assert %{id: shop} = Enum.find(places, & &1.main)
+
+      click(view, "commerce-stock-move-open")
+
+      html =
+        submit(view, "commerce-stock-move", %{
+          "from_id" => shop,
+          "to_id" => room,
+          "variant_id" => shelf(world, :mug).id,
+          "units" => "5"
+        })
+
+      assert unmarked(html) =~ "5 units of Moss Mug moved."
+      assert_stock(world, :mug, to_sell: 12, on_shelf: 12)
+
+      assert unmarked(render_hook(view, "stock_place", %{"id" => room})) =~ "5 units"
+      render_hook(view, "place_remove", %{})
+      settled(view)
+      assert length(MishkaCommerce.list_places!(tenant: site.id, authorize?: false)) == 2
+    end
+  end
+
+  test "a rule is turned by whoever may change the settings", %{site: site} do
+    view = list(admin_conn(site, @keeper ++ ["admin:dashboard:commerce:settings"]))
+    render_hook(view, "stock_rule", %{"rule" => "hide"})
+    assert Settings.get("commerce.stock.hide_sold_out", site.id)
+  end
+
+  test "a longer list costs the page no query per row", %{site: site, world: world} do
+    world = mugs(world)
+    conn = admin_conn(site, @keeper)
+    asked(conn)
+    few = asked(conn)
+
+    for n <- 1..9, reduce: world do
+      world -> world |> Catalogue.live(:"pot#{n}") |> stocked(:"pot#{n}", n)
+    end
+
+    assert few > 0
+    assert asked(conn) - few < 5
+  end
+
+  # A page reads in processes of its own, so every query of the node counts: nothing else runs beside this module.
+  defp asked(conn) do
+    counter = :counters.new(1, [])
+    id = make_ref()
+
+    :telemetry.attach(id, [:mishka_commerce, :repo, :query], &__MODULE__.count/4, counter)
+    view = list(conn)
+    settled(view)
+    :telemetry.detach(id)
+    GenServer.stop(view.pid)
+    :counters.get(counter, 1)
+  end
+
+  @doc false
+  def count(_event, _measurements, _metadata, counter), do: :counters.add(counter, 1, 1)
+
+  test "a plugin's part shows in each place, for whoever may see it", %{
+    site: site,
+    store: store,
+    world: world
+  } do
+    world = mugs(world)
+    Enum.each([StockFilter, StockPlaces], &Test.plug_in(store, &1))
+    view = list(admin_conn(site, @keeper))
+    assert has_element?(view, "#commerce-stock [data-testid=test-stock-filter]")
+
+    assert has_element?(
+             view,
+             "[data-testid=commerce-stock-places] [data-testid=test-stock-places]"
+           )
+
+    reader = list(admin_conn(site, @catalogue))
+    refute has_element?(reader, "[data-testid=test-stock-filter]")
+    refute has_element?(reader, "[data-testid=test-stock-places]")
+  end
+end
