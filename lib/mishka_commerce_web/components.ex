@@ -739,7 +739,7 @@ defmodule MishkaCommerceWeb.Components do
       class="flex w-fit max-w-full gap-[3px] overflow-x-auto rounded-[10px] border border-[#ecebe6] bg-[#f6f5f2] p-[3px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       data-testid={@testid}
     >
-      <%= for option <- @options, on? = to_string(option.value) == to_string(@value) do %>
+      <%= for option <- @options, on? <- [to_string(option.value) == to_string(@value)] do %>
         <.link
           :if={option[:patch]}
           patch={option.patch}
