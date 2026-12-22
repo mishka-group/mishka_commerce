@@ -202,6 +202,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
     end
   end
 
+  def handle_event(
+        "commerce_part",
+        %{"key" => key} = params,
+        %{assigns: %{discount: %{}}} = socket
+      ),
+      do: {:noreply, Slots.handle(Events.discount_actions(), key, socket, params)}
+
   # A button of a page whose discount went away meanwhile.
   def handle_event(_event, _params, socket), do: {:noreply, found(socket)}
 
