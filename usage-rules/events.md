@@ -26,6 +26,7 @@ A module that is a plain mishka_installer hook on the event runs too, for every 
 |---|---|---|---|---|
 | `commerce:product:before_publish` | now | `product`: the `MishkaCommerce.Catalogue.Product`, still as it was | nothing | the save is refused with the sentence on `status`; the product stays as it was |
 | `commerce:product:before_delete` | now | `product` | nothing | the same, on `status` |
+| `commerce:collection:before_delete` | now | `collection`: the `MishkaCommerce.Catalogue.Collection` | nothing | refused; the collection stays, and the person reads the sentence |
 | `commerce:stock:before_move` | now | `move`: a map, below | nothing | the change is refused with the sentence on `units`, whole |
 | `commerce:store:before_create` | now | `store`: a map of `site_id` and `order_prefix`, as there is no profile yet | nothing | the site is made no store, and the installer shows the sentence |
 | `commerce:store:before_pause` | now | `store`: the `MishkaCommerce.Store.StoreProfile` | nothing | refused on `state`; the store stays open |
@@ -120,6 +121,9 @@ Commerce's own for this.
 | `commerce:store:created` | now | `store` | a site was made a store |
 | `commerce:store:paused` | now | `store` | the store stopped selling |
 | `commerce:store:opened` | now | `store` | it sells |
+| `commerce:collection:created` | now | `collection`: the `MishkaCommerce.Catalogue.Collection` | a collection was made |
+| `commerce:collection:updated` | now | `collection` | its words, rules, order, products or place in the menu changed, or it was brought back. A product that begins or ends to fit a rule is not told |
+| `commerce:collection:deleted` | now | `collection`, as it was | it is gone from the site. It can still be brought back |
 | `commerce:segment:joined` | now | `segment`: its `id` and `name`; `customer_id` | a buyer fits a segment that did not hold them, seen when the segment is refreshed |
 | `commerce:segment:left` | now | the same | a buyer of the segment does not fit any more |
 | `commerce:payment:accepted` | now | `payment`: the `MishkaCommerce.Pay.Payment` | a person of the store had the order placed for money that came after its attempt had ended or was replaced |
@@ -131,9 +135,6 @@ Commerce's own for this.
 
 | Notice | Status | Comes with lane |
 |---|---|---|
-| `commerce:collection:created` | not yet | 3.3 collections |
-| `commerce:collection:updated` | not yet | 3.3 collections |
-| `commerce:collection:deleted` | not yet | 3.3 collections |
 | `commerce:cart:left` | not yet | 6.3 abandoned carts |
 | `commerce:checkout:paid` | not yet | 5.1 cart and checkout |
 | `commerce:order:placed` | not yet | 5.1 cart and checkout |

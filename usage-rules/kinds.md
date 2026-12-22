@@ -8,7 +8,7 @@ store's switch, the event and the checks come with it.
 | `commerce:order:steps` | not yet | - |
 | `commerce:order:documents` | not yet | - |
 | `commerce:product_edit:kinds` | now | `MishkaCommerce.Plugin.ProductKind` |
-| `commerce:collections:rules` | not yet | - |
+| `commerce:collections:rules` | now | `MishkaCommerce.Plugin.CollectionRule` |
 | `commerce:shipping:rates` | not yet | - |
 | `commerce:shipping:carriers` | not yet | - |
 | `commerce:returns:reasons` | not yet | - |
@@ -214,6 +214,45 @@ defmodule MishkaCommerce.Test.Kinds.EmailAtTest do
     plugin: MishkaCommerce.Test.Kinds.EmailAt,
     op: "at",
     value: "example.com",
+    async: true
+```
+
+## A rule of a collection
+
+```elixir
+defmodule MishkaCommerce.Test.Kinds.Begins do
+  @moduledoc """
+  A rule of a collection to test and to copy from: how the name begins, in any language. It is the smallest whole
+  `MishkaCommerce.Plugin.CollectionRule`.
+  """
+
+  use MishkaCommerce.Plugin.CollectionRule,
+    key: "test.begins",
+    label: "Begins",
+    summary: "Products whose name begins with some letters."
+
+  import Ash.Expr
+
+  @impl true
+  def asks(_site_id), do: %{kind: :text, ops: [{"with", "with"}]}
+
+  @impl true
+  def holds("with", letters, _site_id),
+    do: expr(exists(texts, string_starts_with(name, ^letters)))
+end
+```
+
+- `asks/1` is the one of a field of a segment. It may add an `icon` and a `note`, the sentence that explains it to the seller.
+- `holds/3` is an Ash expression over `MishkaCommerce.Catalogue.Product`. The database asks it each time somebody looks, over every
+  product of the store, so it should be one an index can answer. Live products alone are shown, so it need not ask for that.
+- One that raises, or is switched off, fits no product, and the page of the collection says so.
+
+```elixir
+defmodule MishkaCommerce.Test.Kinds.BeginsTest do
+  use MishkaCommerce.Test.CollectionRuleCase,
+    plugin: MishkaCommerce.Test.Kinds.Begins,
+    op: "with",
+    value: "Mu",
     async: true
 ```
 

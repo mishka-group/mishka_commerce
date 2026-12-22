@@ -19,6 +19,9 @@ every option are in the moduledoc of `MishkaCommerce.Offers`; why it is so is in
 | the pages | `live/admin/dashboard/discounts/`, `discount/`, `segments/`; their words and cells in `parts/offers/`, `parts/buyers/segment_*.ex` |
 | test verbs | `MishkaCommerce.Test.Offers`: `discount`, `segment`, `price`, `buys`, `cancels` |
 
+A line of a cart needs its `product_id` alone. `Facts.gathered/2` reads which collections the product is in, at the price, in "Try
+it on a cart" and again as the order is placed, so a product that left the discount's collection between the two is refused.
+
 ## The calls, and what they promise
 
 | Call | Promise |
