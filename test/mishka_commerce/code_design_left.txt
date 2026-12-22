@@ -73,7 +73,6 @@
 1 test/mishka_commerce/stock/back_in_stock_test.exs
 3 test/mishka_commerce/stock/race_test.exs
 1 test/mishka_commerce/tenant_test.exs
-1 test/mishka_commerce/visitor_leaks_test.exs
 1 test/mishka_commerce_web/form_templates/gates_test.exs
 1 test/mishka_commerce_web/live/admin/dashboard/customers_test.exs
 1 test/mishka_commerce_web/live/admin/dashboard/settings_test.exs
