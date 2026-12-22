@@ -133,6 +133,10 @@ defmodule MishkaCommerce.Buyers.Fragments.CreditBook do
 
           ui do
             label fn -> dgettext("mishka_gervaz", "Amount") end
+
+            description fn ->
+              dgettext("mishka_gervaz", "To correct it, change the credit again.")
+            end
           end
         end
 
