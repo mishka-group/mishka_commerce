@@ -33,14 +33,19 @@ defmodule MishkaCommerce.Store.StoreProfile do
     data_layer: AshPostgres.DataLayer,
     notifiers: [Ash.Notifier.PubSub],
     extensions: [AshEvents.Events, GuardedStruct.AshResource, MishkaGervaz.Resource],
-    fragments: [MishkaCommerce.Resources.Fragments.SettingsPolicies]
+    fragments: [
+      MishkaCommerce.Resources.Fragments.SettingsPolicies,
+      MishkaCommerce.Resources.Fragments.EditedByPeople
+    ]
 
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Runtime.Resources.Changes.TenantFromSite
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
+  alias MishkaCommerce.Helpers.TimeZones
 
   @details [:legal_name, :address, :phone, :weight_unit, :time_zone]
+  @needed dgettext_noop("errors", "is required")
   @public [:id, :site_id, :currency, :time_zone, :weight_unit, :state]
 
   postgres do
@@ -129,6 +134,7 @@ defmodule MishkaCommerce.Store.StoreProfile do
         end
 
         field :weight_unit, :select do
+          required true
           options &MishkaCommerce.Store.StoreProfile.weight_options/0
 
           ui do
@@ -137,9 +143,10 @@ defmodule MishkaCommerce.Store.StoreProfile do
         end
 
         field :time_zone, :select do
+          required true
           mode :search
           page_size 20
-          options &MishkaCommerce.Store.StoreProfile.time_zone_options/0
+          options &TimeZones.options/0
 
           ui do
             span 2
@@ -162,8 +169,13 @@ defmodule MishkaCommerce.Store.StoreProfile do
         end
       end
 
+      hooks do
+        on_error &MishkaCommerceWeb.FormTemplates.Meanwhile.on_error/2
+      end
+
       presentation do
-        ui_adapter MishkaCmsCoreWeb.UIAdapters.Admin
+        ui_adapter MishkaCommerceWeb.UIAdapter
+        template MishkaCommerceWeb.FormTemplates.Cards
       end
     end
   end
@@ -200,7 +212,8 @@ defmodule MishkaCommerce.Store.StoreProfile do
       primary? true
       require_atomic? false
       accept @details
-      validate present([:legal_name, :address])
+      validate present(:legal_name), message: @needed
+      validate present(:address), message: @needed
       validate {TenantContext, require_master: false}
     end
 
@@ -209,7 +222,8 @@ defmodule MishkaCommerce.Store.StoreProfile do
       require_atomic? false
       multitenancy :bypass
       accept @details
-      validate present([:legal_name, :address])
+      validate present(:legal_name), message: @needed
+      validate present(:address), message: @needed
       validate {TenantContext, require_master: true}
       change TenantFromSite
     end
@@ -334,8 +348,4 @@ defmodule MishkaCommerce.Store.StoreProfile do
       {dgettext("mishka_gervaz", "Ounces and pounds"), "imperial"}
     ]
   end
-
-  @doc "Every IANA time zone, by name."
-  @spec time_zone_options() :: [{String.t(), String.t()}]
-  def time_zone_options, do: Enum.map(Localize.known_timezones(), &{&1, &1})
 end

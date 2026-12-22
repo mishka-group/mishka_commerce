@@ -5,7 +5,7 @@
 defmodule MishkaCommerce.Store.StorePick do
   @moduledoc """
   "Which store?", asked of a master who looks at All stores on a page that is one store's, such as
-  Settings: a mishka_gervaz form of one picker that searches the active sites by name. It is never
+  Settings: a mishka_gervaz form of one picker that searches the stores by name. It is never
   saved. A pick is sent to the page as `{:store_picked, site_id}`, and the page keeps it as the
   master's pick (`MishkaCmsCore.Accounts.AdminSite.keep/2`), so every admin page follows.
   """
@@ -13,7 +13,7 @@ defmodule MishkaCommerce.Store.StorePick do
   use Ash.Resource, domain: MishkaCommerce, extensions: [MishkaGervaz.Resource]
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
-  require Ash.Query
+  alias MishkaCommerce.Helpers.StoreField
 
   mishka_gervaz do
     form do
@@ -36,10 +36,10 @@ defmodule MishkaCommerce.Store.StorePick do
           display_field :name
           search_field :name
           mode :search
-          load &MishkaCommerce.Store.StorePick.sites/2
+          load &StoreField.stores/2
 
           ui do
-            label fn -> dgettext("mishka_gervaz", "Store") end
+            label &StoreField.label/0
             placeholder fn -> dgettext("mishka_gervaz", "Search the stores by name") end
             empty_text fn -> dgettext("mishka_gervaz", "No store matches") end
           end
@@ -51,7 +51,7 @@ defmodule MishkaCommerce.Store.StorePick do
       end
 
       presentation do
-        ui_adapter MishkaCmsCoreWeb.UIAdapters.Admin
+        ui_adapter MishkaCommerceWeb.UIAdapter
       end
     end
   end
@@ -70,11 +70,6 @@ defmodule MishkaCommerce.Store.StorePick do
     uuid_primary_key :id
     attribute :site_id, :uuid, public?: true
   end
-
-  @doc "The sites the picker offers: the active ones, by name."
-  @spec sites(Ash.Query.t(), map()) :: Ash.Query.t()
-  def sites(query, _state),
-    do: query |> Ash.Query.filter(active == true) |> Ash.Query.sort(name: :asc, id: :asc)
 
   @doc "The form's `on_validate` hook: tells the page which store was picked. The params stay as they are."
   @spec picked(map(), map()) :: map()
