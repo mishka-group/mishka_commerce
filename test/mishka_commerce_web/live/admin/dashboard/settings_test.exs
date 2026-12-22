@@ -64,14 +64,18 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SettingsTest do
     |> opened()
     |> form()
     |> render_submit(%{
-      "form" => %{"legal_name" => "Kiln and Co. Ltd", "address" => "14 Clay Street"}
+      "form" => %{
+        "legal_name" => "Kiln and Co. Ltd",
+        "address" => "14 Clay Street",
+        "home_country" => "US"
+      }
     })
 
     at_rest(view)
 
     assert words(view, "commerce-settings-details-legal-name") == "Kiln and Co. Ltd"
     assert render(view) =~ "are saved."
-    assert %{legal_name: "Kiln and Co. Ltd", version: 2} = saved(store)
+    assert %{legal_name: "Kiln and Co. Ltd", home_country: "US", version: 2} = saved(store)
   end
 
   test "each empty field is asked for in its own plain sentence", %{site: site} do
