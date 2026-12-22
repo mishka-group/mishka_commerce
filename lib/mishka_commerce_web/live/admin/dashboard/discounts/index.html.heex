@@ -1,0 +1,206 @@
+<%!--
+SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+
+SPDX-License-Identifier: Apache-2.0
+--%>
+
+<div id={@page_id} class="mk-page flex flex-col gap-4" data-testid="commerce-discounts-page">
+  <Components.design_styles
+    nonce={assigns[:csp_nonce]}
+    page={__MODULE__}
+    user={@current_user}
+    counts={assigns[:sidebar_counts]}
+  />
+  <Components.page_head
+    title={gettext("Discounts")}
+    crumbs={[
+      %{label: gettext("Commerce"), navigate: path(@socket, "/admin/dashboard/commerce")},
+      %{label: gettext("Discounts")}
+    ]}
+    live_held={@live_held}
+    testid="commerce-discounts-head"
+  >
+    <:sub>
+      <span :if={is_nil(@store)}>{gettext("All your stores, money in USD.")}</span>
+      {runs_now(@numbers)}
+      {gettext("A code is typed by the buyer, an automatic one counts by itself.")}
+    </:sub>
+    <:actions>
+      <Components.action_button
+        variant={:primary}
+        icon="plus"
+        phx-click={FormWindow.open(@new)}
+        aria-haspopup="dialog"
+        data-testid="commerce-discounts-new"
+      >
+        {gettext("New discount")}
+      </Components.action_button>
+    </:actions>
+  </Components.page_head>
+
+  <Components.banner
+    :if={@guessed_at}
+    tone={:warn}
+    icon="shield"
+    title={gettext("Someone is trying many discount codes")}
+    testid="commerce-discounts-guesses"
+  >
+    {gettext(
+      "Seen on {$day}. Buyers can still use theirs. A code that is easy to guess may be found: pause it, or make single codes instead.",
+      day: Localized.date(@guessed_at)
+    )}
+  </Components.banner>
+
+  <Components.head_cards cards={tiles(@numbers)} testid="commerce-discounts-tiles" />
+
+  <Components.card
+    title={gettext("What each one brought, and what it cost")}
+    sub={gettext("The last 30 days, the most sales first.")}
+    icon="trend"
+    testid="commerce-discounts-brought"
+  >
+    <:tools>
+      <Components.pill
+        :if={back_entry(@numbers)}
+        entry={back_entry(@numbers)}
+        testid="commerce-discounts-back"
+      />
+    </:tools>
+    <Cards.brought
+      :if={@numbers.best != []}
+      rows={@numbers.best}
+      currency={@numbers.sales.currency}
+      stores?={is_nil(@current_user.site_id)}
+    />
+    <p
+      :if={@numbers.best == [] and @numbers.unrated == []}
+      class="m-0 text-[12.5px] font-medium text-[#6f6d68]"
+      data-testid="commerce-discounts-brought-empty"
+    >
+      {gettext("No discount was used in the last 30 days.")}
+    </p>
+    <p
+      :if={@numbers.unrated != []}
+      class="mb-0 mt-4 text-[12px] font-medium text-[#6f6d68]"
+      data-testid="commerce-discounts-unrated"
+    >
+      {gettext(
+        "Money in {$currencies} is not counted here: its store has no rate to {$currency} yet.",
+        currencies: Localized.list(@numbers.unrated),
+        currency: @numbers.sales.currency
+      )}
+    </p>
+  </Components.card>
+
+  <div>
+    <.live_component module={Live} id={@list} resource={Discount} current_user={@current_user}>
+      <:before_table :let={table}>
+        <SavedViews.row views={@saved_views} state={table.state} myself={table.myself} />
+      </:before_table>
+    </.live_component>
+    <p class="mt-2.5 mb-0 text-[11.5px] font-medium text-[#6f6d68]">
+      {gettext(
+        "The sales are of the last 30 days. \"Given away\" is what buyers did not pay because of the discount, and × is the sales for each 1 given away."
+      )}
+    </p>
+  </div>
+
+  <div class="grid grid-cols-2 items-start gap-4 max-[980px]:grid-cols-1">
+    <Components.card
+      title={gettext("When two discounts meet")}
+      sub={gettext("The same for every order, so a buyer is never surprised.")}
+      icon="split"
+      testid="commerce-discounts-meet"
+    >
+      <ul class="m-0 flex list-none flex-col gap-3 p-0">
+        <li :for={{icon, title, text} <- meets()} class="flex items-start gap-2.5">
+          <Components.tile icon={icon} size={28} />
+          <div class="min-w-0">
+            <div class="text-[12.5px] font-bold text-[#17161a]">{title}</div>
+            <div class="mt-0.5 text-[11.5px] font-medium text-[#6f6d68]">{text}</div>
+          </div>
+        </li>
+      </ul>
+      <div class="mt-3 border-t border-[#f0efea] pt-1">
+        <Components.toggle_row
+          :if={is_boolean(@with_free_delivery)}
+          on={@with_free_delivery}
+          title={gettext("A code counts on top of free delivery")}
+          help={gettext("Off: a cart that gets free delivery takes no code.")}
+          testid="commerce-discounts-free-delivery"
+          phx-click="free_delivery"
+        />
+        <p
+          :if={is_nil(@with_free_delivery)}
+          class="mt-3 mb-0 text-[12px] font-medium text-[#6f6d68]"
+          data-testid="commerce-discounts-free-delivery-each"
+        >
+          {gettext(
+            "Whether a code counts on top of free delivery is set in each store. Pick one store above to change it."
+          )}
+        </p>
+      </div>
+      <p
+        class="mt-2 mb-0 text-[11.5px] font-semibold text-[#5c5a54]"
+        data-testid="commerce-discounts-together"
+      >
+        {together(@numbers)}
+      </p>
+    </Components.card>
+
+    <Components.card
+      title={gettext("Where a code can come from")}
+      sub={gettext("A buyer may get one in more ways than by reading it on your page.")}
+      icon="send"
+      testid="commerce-discounts-from"
+    >
+      <ul class="m-0 flex list-none flex-col gap-3 p-0">
+        <li :for={{icon, title, text} <- from_where()} class="flex items-start gap-2.5">
+          <Components.tile icon={icon} size={28} />
+          <div class="min-w-0">
+            <div class="text-[12.5px] font-bold text-[#17161a]">{title}</div>
+            <div class="mt-0.5 text-[11.5px] font-medium text-[#6f6d68]">{text}</div>
+          </div>
+        </li>
+        <li
+          :for={kind <- @plugin_kinds}
+          class="flex items-start gap-2.5"
+          data-testid={"commerce-discounts-kind-#{kind.key}"}
+        >
+          <Components.tile icon="puzzle" size={28} />
+          <div class="min-w-0">
+            <div class="text-[12.5px] font-bold text-[#17161a]">{kind.label}</div>
+            <div class="mt-0.5 text-[11.5px] font-medium text-[#6f6d68]">{kind.summary}</div>
+          </div>
+        </li>
+      </ul>
+      <p
+        :if={@plugin_kinds == []}
+        class="mt-3 mb-0 border-t border-[#f0efea] pt-3 text-[11.5px] font-medium text-[#6f6d68]"
+      >
+        {gettext("A plugin can add a kind of its own, such as points or a gift card.")}
+      </p>
+    </Components.card>
+  </div>
+
+  <.live_component
+    module={FormWindow}
+    id={@new}
+    resource={Discount}
+    current_user={@current_user}
+    title={gettext("New discount")}
+    sub={
+      ((@store && gettext("For {$store}.", store: @store)) ||
+         gettext("A discount belongs to one store.")) <>
+        " " <> gettext("You can change its rules later, also while it runs.")
+    }
+    icon="tag"
+    width={640}
+    save={gettext("Create")}
+    defaults={@defaults}
+  />
+
+  <SavedViews.window views={@saved_views} user={@current_user} />
+  <Ask.window question={@question} />
+  <Toast.toasts toasts={@gervaz_toasts} ui={UIAdapter} />
+</div>

@@ -14,7 +14,8 @@ config :mishka_commerce, MishkaCommerce.Repo,
   port: "POSTGRES_PORT" |> System.get_env("5432") |> String.to_integer(),
   database: "mishka_commerce_test#{System.get_env("MIX_TEST_PARTITION")}",
   pool: Ecto.Adapters.SQL.Sandbox,
-  pool_size: System.schedulers_online() * 2,
+  # Twelve at least: eight people at once (`MishkaCommerce.Test.AtOnce`) and the test itself each hold one.
+  pool_size: max(System.schedulers_online() * 2, 12),
   ownership_timeout: :infinity
 
 # A store is a site of the CMS and its people are users, so the schema this extension tests against

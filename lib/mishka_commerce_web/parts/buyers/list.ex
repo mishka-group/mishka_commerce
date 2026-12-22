@@ -116,17 +116,6 @@ defmodule MishkaCommerceWeb.Parts.Buyers.List do
 
   ## Filters
 
-  @doc "The search: a name, an email, a tag or a city that holds the text."
-  @spec search(Ash.Query.t(), term(), map()) :: Ash.Query.t()
-  def search(query, text, _state) when is_binary(text) do
-    case text |> String.trim() |> String.slice(0, 200) do
-      "" -> query
-      text -> Ash.Query.filter(query, found_by(text: ^text))
-    end
-  end
-
-  def search(query, _none, _state), do: query
-
   @doc "The choices of the Emails filter."
   @spec mail_options() :: [{String.t(), String.t()}]
   def mail_options, do: [{gettext("Takes emails"), "yes"}, {gettext("No emails"), "no"}]

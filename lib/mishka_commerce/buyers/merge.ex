@@ -41,6 +41,7 @@ defmodule MishkaCommerce.Buyers.Merge do
   alias MishkaCommerce.Buyers.{Address, Customer, CustomerNote, Helpers, Signals}
   alias MishkaCommerce.Buyers.Changes.StillHere
   alias MishkaCommerce.{Events, Money, PluginRun}
+  alias MishkaCommerce.Offers.DiscountUse
 
   @most_tags 20
   @itself dgettext_noop("errors", "A customer cannot be merged with themself.")
@@ -67,12 +68,20 @@ defmodule MishkaCommerce.Buyers.Merge do
       %{key: :addresses, count: count(Address, id, opts), amount: nil},
       %{key: :notes, count: count(CustomerNote, id, opts), amount: nil},
       %{key: :tags, count: length(tags), amount: nil},
-      credit(id, opts)
+      credit(id, opts),
+      %{key: :discounts, count: used(id, site_id), amount: nil}
     ]
   end
 
   defp count(resource, id, opts),
     do: resource |> Ash.Query.filter(customer_id == ^id) |> Ash.count!(opts)
+
+  # Who merges two buyers may not see discounts, and is told how many uses move all the same.
+  defp used(id, site_id) do
+    DiscountUse
+    |> Ash.Query.filter(customer_id == ^id and is_nil(returned_at))
+    |> Ash.count!(tenant: site_id, authorize?: false)
+  end
 
   defp credit(id, opts) do
     case Helpers.balance(id, opts[:tenant]) do

@@ -20,11 +20,12 @@ defmodule MishkaCommerceWeb.Shared.LiveSwitch do
   use Phoenix.Component
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  import Phoenix.LiveView, only: [attach_hook: 4]
+  import Phoenix.LiveView, only: [attach_hook: 4, send_update: 2]
 
   alias MishkaCmsCoreWeb.Live.Admin.LivePage
   alias MishkaCommerce.Topics
   alias MishkaGervaz.Table.Realtime
+  alias MishkaGervaz.Table.Web.Live
   alias Phoenix.LiveView.JS
 
   @doc """
@@ -51,6 +52,26 @@ defmodule MishkaCommerceWeb.Shared.LiveSwitch do
   end
 
   defp hold_row(_message, socket, _refresh), do: {:cont, socket}
+
+  @doc """
+  The news of one row for a page with a `list` and numbers above it: the line changes at once, and `numbers`, the page's
+  own read, runs once for a burst. While the page is held the row waits with the others, and the whole list is read as it goes on.
+  """
+  @spec heard_line(Phoenix.LiveView.Socket.t(), tuple(), String.t(), LivePage.refresh()) ::
+          Phoenix.LiveView.Socket.t()
+  def heard_line(socket, {:commerce, _area, moment, %{id: id}} = message, list, numbers) do
+    case LivePage.held(socket) do
+      nil ->
+        Live.touch(list, [id], slide_in: moment == :created)
+        LivePage.soon(socket, numbers)
+
+      _waiting ->
+        LivePage.heard_row(socket, message, %{}, fn socket ->
+          send_update(Live, id: list, gervaz_refresh: true)
+          numbers.(socket)
+        end)
+    end
+  end
 
   @doc "The Live button. `held` is the page's `@live_held`."
   attr(:held, :any, default: nil)

@@ -67,6 +67,7 @@ defmodule MishkaCommerce.Buyers.Customer do
     CustomerNote,
     Helpers,
     Merge,
+    SegmentMember,
     Signals,
     StoreCredit
   }
@@ -521,6 +522,7 @@ defmodule MishkaCommerce.Buyers.Customer do
     has_many :consents, Consent
     has_many :credits, StoreCredit
     has_many :history, CustomerEvent
+    has_many :memberships, SegmentMember
   end
 
   calculations do
@@ -562,6 +564,19 @@ defmodule MishkaCommerce.Buyers.Customer do
 
     calculate :has_credit, :boolean, expr(credit_minor > 0) do
       description "What a list is put in the order of the credit by first, before the currency and the sum."
+    end
+
+    calculate :is_tagged, :boolean do
+      description "Whether they have the tag, however its letters are written."
+      argument :tag, :string, allow_nil?: false, constraints: [max_length: 200]
+
+      calculation expr(
+                    fragment(
+                      "EXISTS (SELECT 1 FROM unnest(?) AS t(tag) WHERE lower(t.tag) = lower(?))",
+                      tags,
+                      ^arg(:tag)
+                    )
+                  )
     end
 
     calculate :is_blocked, :boolean, expr(blocked)

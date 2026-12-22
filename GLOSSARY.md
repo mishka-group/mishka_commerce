@@ -281,6 +281,18 @@ A group of customers saved as conditions, not as names: who fits is in, who stop
 
 **Discount**:
 An offer of a store: a **code** a buyer types, or an **automatic** one every cart that fits gets (#51).
+_Avoid_: coupon, voucher, promotion
+
+**Single codes**:
+Many codes of one discount, made at once, each for one order. They share a prefix, and count as that one discount.
+_Avoid_: batch, bulk codes
+
+**Use**:
+One discount on one order. It is taken when the order is placed and given back when the order is cancelled.
+_Avoid_: redemption
+
+**Given away**:
+What buyers did not pay because of a discount, the free delivery with it.
 
 **Merge**:
 Two customer records of one store made into one, with everything of both. It is final. The other record stays
