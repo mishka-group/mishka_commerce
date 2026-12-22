@@ -80,3 +80,8 @@ extension; their date is the day they were first seen.
 | 2026-12-22 | `ms-*` on a `<bdi>` follows the direction of the name in it and not of the page, so two names touched | css | skill rule (the margin goes on a `span` round the `bdi`: `Columns.Person`) |
 | 2026-12-22 | A tile worked out in the template from the store's rows went stale, since no assign had changed | `languages/index.ex` | check:`languages_test.exs` "the tile of what is written follows the texts" |
 | 2026-12-22 | AshPhoenix logs a save over a newer row as an unhandled error, with the site's id | ash_phoenix `FormData.Error` | decided (`EditedByPeople` says it in words; the line has no word of the buyer; open upstream) |
+| 2026-12-22 | A form's virtual field named like a relation or an aggregate of the record was not drawn, with no word: the record holds `Ash.NotLoaded` under that name | `form_templates/gates.ex` | helper:`FormTemplates.Gates` draws a `virtual` field; check:`stock_test.exs` looks for the box |
+| 2026-12-22 | `Refusal.sentence/1` had no words for an action's argument, so a refused count said "Try again" | `shared/refusal.ex` | check:`stock_test.exs` "a number counted before a sale" |
+| 2026-12-22 | gervaz's `preload` takes names only, so a load of a load cannot be written there | gervaz table DSL | decided (it goes in the action: `prepare build(load: ...)`) |
+| 2026-12-22 | An `EditGrid` whose table does not keep its records opens empty | gervaz streams | skill rule (`docs/handoffs/2026-12-22-tables.md`: `keep_loaded_records true`) |
+| 2026-12-22 | A test that counts one process's queries misses a page's: its tables read in processes of their own | `Test.queries/1` | decided (`stock_test.exs` counts the node's, in a module that is not async) |
