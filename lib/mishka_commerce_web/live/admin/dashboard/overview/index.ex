@@ -43,7 +43,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Overview.Index do
         site_name: site_name(user.site_id),
         settings?: settings?(user)
       )
-      |> ExtensionInstallerPanel.setup(app: :mishka_commerce, noun: gettext("shop"))
+      |> ExtensionInstallerPanel.setup(
+        app: :mishka_commerce,
+        noun: gettext("shop"),
+        manifest: Provision.manifest()
+      )
       |> offer(user)
       |> gate()
 
