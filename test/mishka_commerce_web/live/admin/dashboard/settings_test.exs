@@ -12,7 +12,15 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SettingsTest do
   @path "/admin/dashboard/commerce/settings"
   @keeper ["admin:dashboard:commerce:settings"]
 
-  defp form(view), do: element(view, "#commerce-settings-details form")
+  # A gervaz form reads its record in a task, and is drawn when that is done.
+  defp form(view) do
+    render_async(view, 2_000)
+    element(view, "#commerce-settings-details form")
+  end
+
+  # A saved form tells the page, the page its section, and the section the toasts: each is a message
+  # the page sends itself, and a render is answered after those sent before it.
+  defp settled(view), do: Enum.each(1..3, fn _hop -> render(view) end)
 
   test "a store's keeper changes its legal name in the drawer, and the card says so", %{
     site: site,
@@ -32,6 +40,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SettingsTest do
       "form" => %{"legal_name" => "Kiln and Co. Ltd", "address" => "14 Clay Street"}
     })
 
+    settled(view)
+
     assert words(view, "commerce-settings-details-legal-name") == "Kiln and Co. Ltd"
     assert render(view) =~ "are saved."
 
@@ -42,6 +52,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SettingsTest do
   test "a form with no address is refused and says so", %{site: site} do
     {:ok, view, _html} = live(admin_conn(site, @keeper), @path)
     view |> form() |> render_submit(%{"form" => %{"legal_name" => "Kiln", "address" => ""}})
+    settled(view)
     assert words(view, "commerce-settings-details-legal-name") == "Not set"
   end
 
@@ -53,6 +64,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SettingsTest do
       %{legal_name: "New Ltd", address: "2 Side St"},
       actor: Test.actor(store, @keeper)
     )
+
+    settled(view)
 
     assert words(view, "commerce-settings-details-legal-name") == "New Ltd"
   end
@@ -74,6 +87,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SettingsTest do
     view
     |> form()
     |> render_submit(%{"form" => %{"legal_name" => "By the master", "address" => "1 Main St"}})
+
+    settled(view)
 
     assert words(view, "commerce-settings-details-legal-name") == "By the master"
   end
