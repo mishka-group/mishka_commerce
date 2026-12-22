@@ -20,6 +20,7 @@ defmodule MishkaCommerce.MixProject do
       consolidate_protocols: Mix.env() != :dev,
       aliases: aliases(),
       elixirc_paths: elixirc_paths(Mix.env()),
+      test_ignore_filters: [&String.starts_with?(&1, ["test/support/", "test/credo/"])],
       description: description(),
       usage_rules: usage_rules(),
       package: package(),
