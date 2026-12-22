@@ -41,6 +41,11 @@ defmodule MishkaCommerce.Plugin.TaxService do
     callback :calculate, [request :: TaxRequest.t()], {:ok, TaxAnswer.t()} | {:error, String.t()},
       doc: "The tax of each line."
 
+    callback :basis, [site_id :: String.t()], term(),
+      doc:
+        "Everything it counts with now beside the cart: the account, its keys, the places. A kept answer is asked again when it changes. A service whose rates can change gives it.",
+      optional: true
+
     callback :record,
              [answer :: TaxAnswer.t(), reference :: String.t()],
              :ok | {:error, String.t()},

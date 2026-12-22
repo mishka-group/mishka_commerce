@@ -75,14 +75,33 @@ defmodule MishkaCommerce.Plugin.PayWay do
   end
 
   @doc """
-  Whether the way `method` of `provider` can pay `sale`. A plugin that fails is written down and its way is not
-  offered: a way nobody can vouch for takes no money.
+  Finds the plugin of the way `method` of `provider` for the store: `{:ok, plugin}`; `:off` when it is installed and
+  this store turned it off, which is not offered; `:unknown` when nobody described the way.
+  """
+  @spec find(String.t(), String.t() | nil, String.t() | nil) :: {:ok, module()} | :off | :unknown
+  def find(provider, method, site_id) do
+    case Enum.find(Plugins.installed(__MODULE__), &way?(&1, provider, method)) do
+      nil -> :unknown
+      plugin -> if Plugins.on?(plugin, site_id), do: {:ok, plugin}, else: :off
+    end
+  end
+
+  @doc "Whether an installed plugin describes a way of `provider`, whatever a store's switch says."
+  @spec described?(String.t()) :: boolean()
+  def described?(provider) do
+    Enum.any?(Plugins.installed(__MODULE__), &(&1.__contract_values__().provider == provider))
+  end
+
+  @doc """
+  Whether the way `method` of `provider` can pay `sale` in the store. One its store turned off cannot. A plugin
+  that fails is written down and its way is not offered: a way nobody can vouch for takes no money.
   """
   @spec fits?(String.t(), String.t() | nil, map(), String.t()) :: boolean()
   def fits?(provider, method, sale, site_id) do
-    case Enum.find(Plugins.all(__MODULE__, site_id), &way?(&1, provider, method)) do
-      nil -> true
-      plugin -> not function_exported?(plugin, :fits?, 2) or asked(plugin, sale, site_id)
+    case find(provider, method, site_id) do
+      {:ok, plugin} -> not function_exported?(plugin, :fits?, 2) or asked(plugin, sale, site_id)
+      :off -> false
+      :unknown -> method == nil and not described?(provider)
     end
   end
 

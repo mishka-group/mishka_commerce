@@ -159,7 +159,7 @@ defmodule MishkaCommerce.Pay.Way do
 
   defp methods(provider, site_id) do
     case PayWay.of(provider, site_id) do
-      [] -> [nil]
+      [] -> if PayWay.described?(provider), do: [], else: [nil]
       ways -> Enum.map(ways, & &1.method)
     end
   end

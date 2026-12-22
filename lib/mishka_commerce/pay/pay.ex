@@ -9,22 +9,29 @@ defmodule MishkaCommerce.Pay do
 
       [way | _others] = Pay.ways(site_id)
 
-      {:ok, %{url: url}} =
+      {:ok, %{url: url, checkout: checkout}} =
         Pay.checkout(site_id, %{
-          way: way.key, cart_id: cart.id, attempt: cart.checkout_attempt,
-          total: total, lines: lines, success_url: thanks, cancel_url: checkout, email: cart.email
+          way: way.key, cart_id: cart.id, attempt: cart.checkout_attempt, total: total, tax: tax,
+          lines: lines, success_url: thanks, cancel_url: checkout_page, email: cart.email
         })
 
   ## What a checkout keeps to
 
-    * It uses the set of keys the connection is in at that moment, and says which in its answer (`key_set`). A
-      payment made with test keys is no sale.
+    * The way is looked up again at that moment. One that was turned off since the page was drawn is refused.
+    * What is asked is written first (`MishkaCommerce.Pay.Checkout`): the store, the way, the set of keys the
+      connection is in, the total and its currency. A payment made with test keys is no sale.
     * The provider is asked for `total`, the sum of the snapshot. When `lines` add up to anything else, one line
       with the total is sent instead, so a rounding or a discount never changes what the buyer pays.
-    * Its `reference` is `"<cart_id>:<attempt>"`: the same attempt asked twice opens one checkout.
+    * Its `reference` is the id of that row: the same attempt asked twice opens one checkout, and one asked with
+      another total or way is refused. Give it the next `attempt`.
+    * The tax in the total was counted for this store and currency, with this set of keys, and not too long ago
+      (`MishkaCommerce.Pay.Tax.holds?/3`).
 
-  When the money arrives, the payment's row (`MishkaCommerce.Pay.Payment`) is written and mishka_pay's
-  `mishka_pay:payment:changed` tells it. **Ask `settles?/2` before an order counts as paid.**
+  ## When the money arrives
+
+  The payment's row (`MishkaCommerce.Pay.Payment`) is written and mishka_pay's `mishka_pay:payment:changed` tells
+  it. **An order counts as paid only by `settle/3`**, given the stored checkout. `paid_in_full?/1` asks later,
+  whether that is still so.
 
   ## Money given back
 
@@ -40,14 +47,26 @@ defmodule MishkaCommerce.Pay do
 
     * `[:mishka_cms, :commerce_pay, :checkout | :capture | :refund, :start | :stop | :exception]`, spans with `%{site_id:, provider:,
       key_set:}`, and on `:stop` an `outcome:`, `:ok` or the name of the error;
-    * `[:mishka_cms, :commerce_pay, :amount_mismatch]`, `%{count: 1}`, `%{site_id:, provider:, payment_id:}`: a
-      payment is not the amount it was asked for. No amount is in it.
+    * `[:mishka_cms, :commerce_pay, :settle]`, `%{count: 1}`, `%{site_id:, provider:, checkout_id:, payment_id:,
+      outcome:}`: the answer of the gate, `:ok` or the reason it refused. No amount is in it.
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerce.{Money, Settings}
-  alias MishkaCommerce.Pay.{Connection, Payment, Tenant, Way, WayInfo}
+
+  alias MishkaCommerce.Pay.{
+    Checkout,
+    Connection,
+    Payment,
+    Settling,
+    Tax,
+    TaxAnswer,
+    Tenant,
+    Way,
+    WayInfo
+  }
+
   alias MishkaCommerce.Plugin.PayWay
   alias MishkaPay.Provider
 
@@ -82,52 +101,98 @@ defmodule MishkaCommerce.Pay do
     * `:way` - the key of one of `ways/1`
     * `:cart_id`, `:attempt` - which cart, and how many times it was tried
     * `:total` - a `MishkaCommerce.Money`, what the buyer pays
+    * `:tax` - the `MishkaCommerce.Pay.TaxAnswer` that is in the total, or `nil` when
+      `MishkaCommerce.Pay.Tax.calculate/3` said the store collects none. It has to be said
     * `:lines` - `%{name:, quantity:, unit: Money}` each, shown on the provider's page (optional)
     * `:success_url`, `:cancel_url` - where the buyer comes back
     * `:delivery` - what the buyer chose, for a way that asks (`c:MishkaCommerce.Plugin.PayWay.fits?/2`)
     * `:email`, `:language`, `:expires_at`, `:customer_name` - when they are known
 
-  It answers the `:url` to send the buyer to, the `:checkout_id`, the `:provider`, the `:key_set` and whether a
-  person settles it (`:by_hand`).
+  It answers the `:url` to send the buyer to and the stored `:checkout`, which `settle/3` takes. Call it outside
+  a transaction.
   """
   @spec checkout(String.t(), map()) :: {:ok, map()} | {:error, String.t()}
-  def checkout(site_id, %{way: key, total: %Money{minor: minor}} = asked) when minor > 0 do
-    case Enum.find(ways(site_id, sale(asked)), &(&1.key == key)) do
-      nil -> {:error, gettext("This way to pay is not offered now. Pick another one.")}
-      way -> open(way, site_id, asked)
+  def checkout(site_id, %{way: key, total: %Money{minor: minor}, tax: tax} = asked)
+      when minor > 0 do
+    with %WayInfo{} = way <- Enum.find(ways(site_id, sale(asked)), gone(), &(&1.key == key)),
+         :ok <- taxed(tax, site_id, asked, way.key_set),
+         {:ok, checkout} <- terms(way, site_id, asked) do
+      open(checkout, way, asked)
     end
   end
 
-  def checkout(_site_id, _asked), do: {:error, gettext("There is nothing to pay.")}
+  def checkout(_site_id, %{total: _total, tax: _tax}),
+    do: {:error, gettext("There is nothing to pay.")}
+
+  defp gone, do: {:error, gettext("This way to pay is not offered now. Pick another one.")}
 
   defp sale(asked), do: %{total: asked.total, delivery: asked[:delivery]}
 
-  defp open(way, site_id, asked) do
-    attrs = way |> attrs(site_id, asked) |> Map.reject(fn {_name, value} -> value == nil end)
-
-    with {:ok, opened} <- span(:checkout, way, site_id, fn -> MishkaPay.checkout(attrs) end) do
-      {:ok,
-       %{
-         url: opened.url,
-         checkout_id: opened.id,
-         provider: way.provider,
-         key_set: way.key_set,
-         by_hand: way.by_hand
-       }}
+  # No tax is an answer only while the store has no tax service.
+  defp taxed(nil, site_id, _asked, _key_set) do
+    case Tax.service(site_id) do
+      {:off, _sentence} -> :ok
+      {:ok, _service} -> count_again()
     end
   end
 
-  defp attrs(way, site_id, asked) do
-    %{
+  defp taxed(%TaxAnswer{} = tax, site_id, asked, key_set) do
+    sale = %{cart_id: asked.cart_id, currency: asked.total.currency, key_set: key_set}
+    if Tax.holds?(tax, site_id, sale), do: :ok, else: count_again()
+  end
+
+  defp count_again, do: {:error, gettext("The tax of this cart has to be worked out again.")}
+
+  # Written before the provider is asked, and read back: an attempt that is there keeps its own terms.
+  defp terms(way, site_id, asked) do
+    scope = [tenant: site_id, authorize?: false]
+
+    terms = %{
+      way: way.key,
       provider: way.provider,
-      tenant: Tenant.name(site_id, way.key_set),
+      key_set: way.key_set,
+      total_minor: asked.total.minor,
+      currency: asked.total.currency,
+      by_hand: way.by_hand
+    }
+
+    attempt = %{cart_id: asked.cart_id, attempt: asked.attempt}
+    more = Map.put(attempt, :hold, hold?(way, site_id))
+    Ash.create!(Checkout, Map.merge(terms, more), [action: :system_write] ++ scope)
+    kept = Ash.get!(Checkout, Map.put(attempt, :site_id, site_id), scope)
+
+    case Map.take(kept, Map.keys(terms)) == terms and kept.order_id == nil do
+      true -> {:ok, kept}
+      false -> {:error, gettext("This checkout has changed. Go back to your cart and try again.")}
+    end
+  end
+
+  defp open(checkout, way, asked) do
+    attrs = checkout |> attrs(way, asked) |> Map.reject(fn {_name, value} -> value == nil end)
+
+    with {:ok, opened} <- span(:checkout, checkout, fn -> MishkaPay.checkout(attrs) end) do
+      kept =
+        Ash.update!(checkout, %{checkout_id: opened.id},
+          action: :system_opened,
+          tenant: checkout.site_id,
+          authorize?: false
+        )
+
+      {:ok, %{url: opened.url, checkout: kept}}
+    end
+  end
+
+  defp attrs(checkout, way, asked) do
+    %{
+      provider: checkout.provider,
+      tenant: Tenant.name(checkout.site_id, checkout.key_set),
       mode: :payment,
       items: items(asked),
-      reference: "#{asked.cart_id}:#{asked.attempt}",
+      reference: checkout.id,
       metadata: %{
-        "cart_id" => asked.cart_id,
-        "site_id" => site_id,
-        "key_set" => to_string(way.key_set)
+        "cart_id" => checkout.cart_id,
+        "site_id" => checkout.site_id,
+        "key_set" => to_string(checkout.key_set)
       },
       success_url: asked.success_url,
       cancel_url: asked[:cancel_url],
@@ -135,18 +200,14 @@ defmodule MishkaCommerce.Pay do
       locale: asked[:language],
       expires_at: asked[:expires_at],
       payment_methods: way.method && [way.method],
-      capture: capture(way, site_id)
+      capture: if(checkout.hold, do: :manual)
     }
   end
 
   # Held on the card until the order ships, where the store asked for it and the provider can.
-  defp capture(way, site_id) do
-    with true <- Settings.get("commerce.pay.capture_when_sent", site_id),
-         {:ok, _provider} <- Provider.capable(way.provider, :capture) do
-      :manual
-    else
-      _at_once -> nil
-    end
+  defp hold?(way, site_id) do
+    Settings.get("commerce.pay.capture_when_sent", site_id) == true and
+      match?({:ok, _provider}, Provider.capable(way.provider, :capture))
   end
 
   defp customer(%{email: email} = asked) when is_binary(email) do
@@ -180,35 +241,68 @@ defmodule MishkaCommerce.Pay do
   end
 
   @doc """
-  Reads a checkout again, for the page a buyer comes back to. `key_set` is what `checkout/2` answered. Whoever
-  has its id may be anybody: compare its `:reference` with the cart of the visitor before showing a thing.
+  Reads a stored checkout at its provider, for the page a buyer comes back to. The provider's answer has to name
+  this checkout. Whoever has its id may be anybody: compare its `cart_id` with the visitor's before showing a
+  thing.
   """
-  @spec fetch_checkout(String.t(), :test | :live, String.t(), String.t()) ::
-          {:ok, MishkaPay.Checkout.t()} | {:error, String.t()}
-  def fetch_checkout(site_id, key_set, provider, checkout_id) do
-    provider
-    |> MishkaPay.fetch_checkout(checkout_id, Tenant.name(site_id, key_set))
-    |> worded()
-  end
+  @spec fetch_checkout(Checkout.t()) :: {:ok, MishkaPay.Checkout.t()} | {:error, String.t()}
+  def fetch_checkout(%Checkout{id: id, checkout_id: "" <> named} = checkout) do
+    tenant = Tenant.name(checkout.site_id, checkout.key_set)
 
-  @doc """
-  Whether a payment is exactly what was asked for: paid, and the same amount in the same currency. An order
-  whose payment is not has to be held for a person to look at.
-  """
-  @spec settles?(Payment.t(), Money.t()) :: boolean()
-  def settles?(%Payment{status: :paid} = payment, %Money{} = asked) do
-    case amount(payment) == asked do
-      true ->
-        true
-
-      false ->
-        meta = %{site_id: payment.site_id, provider: payment.provider, payment_id: payment.id}
-        :telemetry.execute(@event ++ [:amount_mismatch], %{count: 1}, meta)
-        false
+    case checkout.provider |> MishkaPay.fetch_checkout(named, tenant) |> worded() do
+      {:ok, %{reference: ^id}} = ok -> ok
+      {:ok, _of_another} -> {:error, not_open()}
+      {:error, sentence} -> {:error, sentence}
     end
   end
 
-  def settles?(%Payment{}, %Money{}), do: false
+  def fetch_checkout(%Checkout{}), do: {:error, not_open()}
+
+  defp not_open, do: gettext("This checkout is not open.")
+
+  @doc """
+  Decides whether `payment` pays the order `order_id`, against the checkout as it was stored. It is the only way
+  an order counts as paid.
+
+    * `{:ok, checkout}` - paid in full, now, and for this order. It says so once: ship it, count it;
+    * `{:already, checkout}` - it said so before, for the same payment and order. Do nothing again;
+    * `{:held, checkout}` - the money is held on the card and not taken. Place the order, and ask again after
+      `capture/1`;
+    * `{:waiting, checkout}` - a person of the store marks it paid later. Place the order, unpaid;
+    * `{:error, reason}` - it does not. `:another_store`, `:another_checkout`, `:another_provider`,
+      `:another_key_set`, `:another_currency`, `:another_amount`, `:another_order` (this payment settled another
+      one), `:paid_twice` (the order has another payment: give this one back), `:refunded`, `:partly_taken`,
+      `:disputed`, `:not_paid`, `:gone`.
+
+  Both rows are read again and locked, so two callers at once get one `:ok`. Call it in the transaction that
+  writes the order: both are written or neither is. The order is a test order when `checkout.key_set` is `:test`.
+  """
+  @spec settle(Checkout.t(), Payment.t(), String.t()) ::
+          {:ok | :held | :waiting | :already, Checkout.t()} | {:error, atom()}
+  def settle(%Checkout{} = checkout, %Payment{} = payment, "" <> _uuid = order_id) do
+    answer = Settling.settle(checkout, payment, order_id)
+
+    meta = %{
+      site_id: checkout.site_id,
+      provider: checkout.provider,
+      checkout_id: checkout.id,
+      payment_id: payment.id,
+      outcome: said(answer)
+    }
+
+    :telemetry.execute(@event ++ [:settle], %{count: 1}, meta)
+    answer
+  end
+
+  defp said({:error, reason}), do: reason
+  defp said({state, _checkout}), do: state
+
+  @doc """
+  Whether the order of a stored checkout is paid in full at this moment: settled, and nothing of it given back or
+  disputed since. Ask it before what cannot be taken back, such as a download or a parcel.
+  """
+  @spec paid_in_full?(Checkout.t()) :: boolean()
+  defdelegate paid_in_full?(checkout), to: Settling
 
   @doc """
   Takes the money of a payment that is held on the card (`status: :authorized`), all of it. The row is written
@@ -216,7 +310,7 @@ defmodule MishkaCommerce.Pay do
   """
   @spec capture(Payment.t()) :: {:ok, MishkaPay.Payment.t()} | {:error, String.t()}
   def capture(%Payment{} = payment) do
-    span(:capture, payment, payment.site_id, fn ->
+    span(:capture, payment, fn ->
       MishkaPay.capture_payment(payment.provider, payment.provider_id, payment.tenant)
     end)
   end
@@ -251,7 +345,10 @@ defmodule MishkaCommerce.Pay do
       }
       |> Map.merge(by_hand(payment, opts))
 
-    span(:refund, payment, payment.site_id, fn -> MishkaPay.refund(attrs) end)
+    case money.minor > 0 and money.currency == payment.currency do
+      true -> span(:refund, payment, fn -> MishkaPay.refund(attrs) end)
+      false -> {:error, gettext("Money goes back in the currency it was paid in.")}
+    end
   end
 
   # Only a payment settled by hand says who gave the money back, and only a mishka_pay that has such
@@ -261,7 +358,7 @@ defmodule MishkaCommerce.Pay do
 
   defp by_hand(_payment, _opts), do: %{}
 
-  defp span(name, %{provider: provider, key_set: key_set}, site_id, fun) do
+  defp span(name, %{site_id: site_id, provider: provider, key_set: key_set}, fun) do
     meta = %{site_id: site_id, provider: provider, key_set: key_set}
 
     :telemetry.span(@event ++ [name], meta, fn ->

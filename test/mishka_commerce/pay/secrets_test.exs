@@ -53,7 +53,13 @@ defmodule MishkaCommerce.Pay.SecretsTest do
       [:mishka_cms, :commerce_pay, :refund, :stop]
     ])
 
-    world = world() |> store(:kiln) |> connected() |> bank() |> person(:owner)
+    world =
+      world()
+      |> store(:kiln)
+      |> connected()
+      |> bank()
+      |> person(:owner)
+      |> switch("provider_tax", false)
 
     said =
       capture_log(fn ->
@@ -78,6 +84,7 @@ defmodule MishkaCommerce.Pay.SecretsTest do
         assert {:error, sentence} =
                  MishkaCommerce.Pay.checkout(site_id(world), %{
                    way: "stripe:card",
+                   tax: nil,
                    cart_id: Ecto.UUID.generate(),
                    attempt: 1,
                    total: MishkaCommerce.Money.new(100, "USD") |> elem(1),

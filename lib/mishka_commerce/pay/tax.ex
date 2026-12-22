@@ -26,8 +26,16 @@ defmodule MishkaCommerce.Pay.Tax do
   A buyer marked "no tax" (`no_tax: true`) pays none while the store's switch says so. A delivery that is not
   taxed is not sent.
 
-  Hand the last answer in (`calculate/3`) and the same cart is not asked twice: the service counts once for each
-  thing it is asked.
+  ## An answer that is kept
+
+  Hand the last answer in (`calculate/3`) and the same cart is not asked twice. It is used again only while
+  everything it was decided by is the same: the store, the cart, the currency, the address, the lines and the delivery, the
+  store's own tax switches, and what the service counts with (`c:MishkaCommerce.Plugin.TaxService.basis/1`: the
+  account, its set of keys, the places it collects in). Whether the buyer pays no tax is decided anew each time,
+  before a kept answer is looked at. No answer is good for longer than an hour, a free one for 15 minutes.
+
+  `holds?/3` asks the same of the answer a checkout is opened with, all but the lines and the buyer: ask
+  `calculate/3` once more, with the last answer, as the buyer presses the button.
 
   ## Telemetry
 
@@ -38,14 +46,17 @@ defmodule MishkaCommerce.Pay.Tax do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerce.{Events, Failure, PluginRun, Plugins, Settings}
-  alias MishkaCommerce.Pay.{Connection, TaxAnswer, TaxRequest}
+  alias MishkaCommerce.Pay.{Checkout, Connection, TaxAnswer, TaxRequest}
   alias MishkaCommerce.Plugin.TaxService
   alias MishkaPay.Provider
 
   @event [:mishka_cms, :commerce_pay, :tax]
+  @switches ~w(commerce.tax.in_prices commerce.tax.on_delivery commerce.tax.free_for_marked)
+  @kept_seconds 3600
+  @free_seconds 900
 
   @doc """
-  Counts the tax of a cart. `asked` has the `:currency`, the `:address` the parcel goes to
+  Counts the tax of a cart. `asked` has the `:cart_id`, the `:currency`, the `:address` the parcel goes to
   (`%{country:, postal_code:, state:, city:, line1:}`), the `:lines` (`%{reference:, amount: Money,
   quantity:, tax_code:}`), the `:delivery` (a `Money` or nil) and `:no_tax`. `last` is an answer for the cart
   as it was, or nil.
@@ -56,14 +67,56 @@ defmodule MishkaCommerce.Pay.Tax do
     with {:ok, service} <- service(site_id),
          {:ok, lines} <- lines(site_id, asked),
          {:ok, request} <- request(site_id, asked, lines) do
-      hash = hash(request, service, asked[:no_tax])
+      basis = basis(site_id, service)
+      hash = digest({request, asked.cart_id, basis})
 
       cond do
-        same?(last, hash) -> {:ok, last}
-        free?(site_id, asked) -> free(request, hash)
-        true -> count(service, request, hash)
+        free?(site_id, asked) -> request |> free(basis) |> of_cart(asked.cart_id)
+        same?(last, request, hash) -> {:ok, last}
+        true -> service |> count(request, basis, hash) |> of_cart(asked.cart_id)
       end
     end
+  end
+
+  defp of_cart({:ok, answer}, cart_id), do: {:ok, %{answer | cart_id: cart_id}}
+  defp of_cart({:error, sentence}, _cart_id), do: {:error, sentence}
+
+  @doc """
+  Whether `answer` may be used now for `sale`, the `%{cart_id:, currency:, key_set:}` of a checkout of the store. It
+  may not when it is another store's, cart's or currency's, too old, counted with the other set of keys, or when the
+  store's tax changed since: a switch, the account, a new place.
+  """
+  @spec holds?(TaxAnswer.t(), String.t(), %{
+          cart_id: String.t(),
+          currency: String.t(),
+          key_set: :test | :live
+        }) :: boolean()
+  def holds?(%TaxAnswer{} = answer, site_id, %{
+        cart_id: cart_id,
+        currency: currency,
+        key_set: keys
+      }) do
+    with true <- answer.site_id == site_id and answer.cart_id == cart_id,
+         true <- answer.currency == currency and answer.key_set in [nil, keys],
+         true <- fresh?(answer),
+         {:ok, service} <- service(site_id) do
+      answer.basis == basis(site_id, service)
+    else
+      _another -> false
+    end
+  end
+
+  # What decides the tax beside the cart itself.
+  defp basis(site_id, service) do
+    own = if function_exported?(service, :basis, 1), do: service.basis(site_id)
+    switches = Enum.map(@switches, &Settings.get(&1, site_id))
+    digest({site_id, service.__contract_values__().key, switches, own})
+  end
+
+  defp digest(term) do
+    :sha256
+    |> :crypto.hash(:erlang.term_to_binary(term, [:deterministic]))
+    |> Base.url_encode64(padding: false)
   end
 
   @doc "The store's tax service now, or why it has none."
@@ -159,37 +212,40 @@ defmodule MishkaCommerce.Pay.Tax do
     |> Enum.all?(&(&1 == currency))
   end
 
-  defp hash(request, service, no_tax) do
-    asked = :erlang.term_to_binary({request, service, no_tax == true}, [:deterministic])
-    :sha256 |> :crypto.hash(asked) |> Base.url_encode64(padding: false)
+  defp same?(%TaxAnswer{free: false, hash: hash} = last, request, hash) do
+    fresh?(last) and last.site_id == request.site_id and last.currency == request.currency
   end
 
-  defp same?(%TaxAnswer{hash: hash, expires_at: nil}, hash), do: true
+  defp same?(_none_or_another, _request, _hash), do: false
 
-  defp same?(%TaxAnswer{hash: hash, expires_at: until}, hash),
-    do: DateTime.after?(until, DateTime.utc_now())
+  defp fresh?(%{expires_at: %DateTime{} = until}), do: DateTime.after?(until, DateTime.utc_now())
+  defp fresh?(_endless), do: false
 
-  defp same?(_none_or_another, _hash), do: false
+  defp until(seconds, said \\ nil) do
+    ours = DateTime.add(DateTime.utc_now(), seconds)
+    if said && DateTime.before?(said, ours), do: said, else: ours
+  end
 
   defp free?(site_id, asked),
     do: asked[:no_tax] == true and Settings.get("commerce.tax.free_for_marked", site_id) == true
 
-  defp free(request, hash) do
+  defp free(request, basis) do
     TaxAnswer.builder(%{
       site_id: request.site_id,
       currency: request.currency,
       in_prices: request.in_prices,
       tax_minor: 0,
       free: true,
-      hash: hash
+      basis: basis,
+      expires_at: until(@free_seconds)
     })
   end
 
-  defp count(service, request, hash) do
+  defp count(service, request, basis, hash) do
     meta = %{site_id: request.site_id, service: service.__contract_values__().key}
 
     :telemetry.span(@event, meta, fn ->
-      answer = service |> counted(request) |> checked(request, hash)
+      answer = service |> counted(request) |> checked(request) |> kept(service, basis, hash)
       {answer, Map.put(meta, :outcome, elem(answer, 0))}
     end)
   end
@@ -203,34 +259,61 @@ defmodule MishkaCommerce.Pay.Tax do
   end
 
   # Another package's answer: of this store, in this currency, and no tax below zero.
-  defp checked({:ok, %TaxAnswer{} = answer}, request, hash) do
+  defp checked({:ok, %TaxAnswer{} = answer}, request) do
     ours? = answer.site_id == request.site_id and answer.currency == request.currency
     amounts = [answer.tax_minor, answer.delivery_minor | Enum.map(answer.lines, & &1.tax_minor)]
 
     case ours? and Enum.all?(amounts, &(is_integer(&1) and &1 >= 0)) do
-      true -> {:ok, %{answer | hash: hash}}
+      true -> {:ok, answer}
       false -> {:error, failed()}
     end
   end
 
-  defp checked({:error, sentence}, _request, _hash) when is_binary(sentence),
+  defp checked({:error, sentence}, _request) when is_binary(sentence),
     do: {:error, sentence}
 
-  defp checked(_wrong, _request, _hash), do: {:error, failed()}
+  defp checked(_wrong, _request), do: {:error, failed()}
+
+  # A store that changed its keys or a place while the service counted has an answer to something else.
+  defp kept({:ok, %{site_id: site_id} = answer}, service, basis, hash) do
+    case basis(site_id, service) do
+      ^basis ->
+        until = until(@kept_seconds, answer.expires_at)
+        {:ok, %{answer | free: false, basis: basis, hash: hash, expires_at: until}}
+
+      _changed ->
+        {:error, failed()}
+    end
+  end
+
+  defp kept({:error, sentence}, _service, _basis, _hash), do: {:error, sentence}
 
   defp failed, do: gettext("The tax service did not answer. Try again in a minute.")
 
   @doc """
-  Tells the service of a paid sale, for its reports. `reference` is the order's id. An answer nobody counted (a
-  buyer who pays no tax) has nothing to tell, and one counted with test keys goes to the test account.
+  Tells the service of a sale that is settled, for its reports, by the id of its order. The answer has to be of the
+  checkout's own store, cart, currency and set of keys, so nothing paid for a test is in the live reports. An answer
+  nobody counted (a buyer who pays no tax) has nothing to tell. The service that counted is told even when the store
+  turned it off since.
   """
-  @spec record(TaxAnswer.t(), String.t()) :: :ok | {:error, String.t()}
-  def record(%TaxAnswer{service: nil}, _reference), do: :ok
+  @spec record(TaxAnswer.t(), Checkout.t()) :: :ok | {:error, String.t()}
+  def record(%TaxAnswer{site_id: id, currency: currency} = answer, %Checkout{} = checkout)
+      when id == checkout.site_id and currency == checkout.currency and
+             answer.cart_id == checkout.cart_id and
+             checkout.state == :settled and answer.key_set in [nil, checkout.key_set],
+      do: told(answer, checkout.order_id)
 
-  def record(%TaxAnswer{service: key, site_id: site_id} = answer, reference) do
-    case Plugins.fetch(TaxService, key, site_id) do
-      {:ok, service} -> service.record(answer, reference)
-      :error -> {:error, none()}
+  def record(%TaxAnswer{}, %Checkout{}),
+    do: {:error, gettext("This tax is not of this sale.")}
+
+  defp told(%{service: nil}, _order_id), do: :ok
+
+  defp told(%{service: key} = answer, order_id) do
+    services = Plugins.installed(TaxService)
+
+    case Enum.find(services, &(&1.__contract_values__().key == key)) do
+      nil -> {:error, none()}
+      service -> service.record(answer, order_id)
     end
   end
 end

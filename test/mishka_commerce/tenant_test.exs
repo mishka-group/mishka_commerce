@@ -57,6 +57,18 @@ defmodule MishkaCommerce.TenantTest do
     }
   end
 
+  defp seeded(Pay.Checkout, _now) do
+    %{
+      cart_id: Ecto.UUID.generate(),
+      attempt: 1,
+      way: "stripe:card",
+      provider: "stripe",
+      key_set: :test,
+      total_minor: 1,
+      currency: "USD"
+    }
+  end
+
   defp seeded(Pay.Dispute, now) do
     %{
       provider: "stripe",

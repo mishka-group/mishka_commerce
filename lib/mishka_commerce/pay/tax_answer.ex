@@ -4,7 +4,7 @@
 
 defmodule MishkaCommerce.Pay.TaxAnswer do
   @moduledoc """
-  The tax of a cart (`MishkaCommerce.Pay.Tax.calculate/2`), kept in its snapshot and copied to the order. The
+  The tax of a cart (`MishkaCommerce.Pay.Tax.calculate/3`), kept in its snapshot and copied to the order. The
   amounts are whole numbers of the currency's smallest unit. `lines` has the tax of each line,
   under the reference it was asked with (`of_line/2`).
   With `in_prices` the tax is part of what the lines cost already; without it, it is added.
@@ -14,6 +14,10 @@ defmodule MishkaCommerce.Pay.TaxAnswer do
 
   guardedstruct authorized_fields: true do
     field :site_id, String.t(), enforce: true, derives: "validate(not_nil_value, string)"
+
+    field :cart_id, String.t(),
+      doc: "The cart it was counted for. Only a checkout of that cart takes it."
+
     field :service, String.t(), doc: "The key of the plugin that counted, nil when nobody did."
     field :ref, String.t(), doc: "What the service calls it."
     field :provider, String.t(), doc: "Whose tax service, when a payment provider's."
@@ -39,7 +43,12 @@ defmodule MishkaCommerce.Pay.TaxAnswer do
 
     field :free, boolean(), default: false, doc: "Whether the buyer pays no tax at all."
     field :hash, String.t(), doc: "What it was asked, so the same cart asks once."
-    field :expires_at, DateTime.t()
+
+    field :basis, String.t(),
+      doc: "What decided it beside the cart (`MishkaCommerce.Pay.Tax.holds?/3`)."
+
+    field :expires_at, DateTime.t(),
+      doc: "Until when it may be used. One with no end is never used again."
   end
 
   @doc "The tax of the line `reference`, 0 for one the answer does not have."

@@ -30,10 +30,14 @@ defmodule MishkaCommerce.Pay.Domain do
       define :move_pay_way_down, action: :move_down
     end
 
+    resource MishkaCommerce.Pay.Checkout do
+      define :pay_checkouts, action: :read
+      define :pay_checkout, action: :read, get_by: [:id]
+    end
+
     resource MishkaCommerce.Pay.Payment do
       define :payments, action: :read
       define :payment, action: :read, get_by: [:id]
-      define :link_payment_order, action: :system_link_order, args: [:order_id]
     end
 
     resource MishkaCommerce.Pay.Dispute do

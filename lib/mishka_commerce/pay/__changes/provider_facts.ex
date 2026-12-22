@@ -5,8 +5,7 @@
 defmodule MishkaCommerce.Pay.Changes.ProviderFacts do
   @moduledoc """
   What a payment's row keeps of the provider's answer beside what mishka_pay's own kind writes: the way it was
-  paid, the provider's fee, how risky the provider found it, and the cart it is for, read from the reference
-  Commerce gave the checkout (`"<cart id>:<attempt>"`).
+  paid, the provider's fee and how risky the provider found it.
 
   It runs after mishka_pay read the payment, which happens before the transaction.
   """
@@ -31,8 +30,7 @@ defmodule MishkaCommerce.Pay.Changes.ProviderFacts do
     %{
       way: way(payment),
       fee_minor: minor(payment.fee),
-      risk_level: payment.risk_level,
-      cart_id: cart_id(payment.reference)
+      risk_level: payment.risk_level
     }
   end
 
@@ -42,16 +40,4 @@ defmodule MishkaCommerce.Pay.Changes.ProviderFacts do
 
   defp minor(nil), do: nil
   defp minor(money), do: Money.from_pay(money).minor
-
-  defp cart_id(reference) when is_binary(reference) do
-    with [id, _attempt] <- String.split(reference, ":"),
-         36 <- byte_size(id),
-         {:ok, cart_id} <- Ecto.UUID.cast(id) do
-      cart_id
-    else
-      _another_reference -> nil
-    end
-  end
-
-  defp cart_id(_none), do: nil
 end

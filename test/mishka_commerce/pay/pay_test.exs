@@ -21,6 +21,7 @@ defmodule MishkaCommerce.PayTest do
         cart_id: Ecto.UUID.generate(),
         attempt: 1,
         total: usd(5000),
+        tax: nil,
         lines: [%{name: "Mug", quantity: 2, unit: usd(2500)}],
         success_url: "https://shop.test/thanks",
         cancel_url: "https://shop.test/checkout",
@@ -30,7 +31,10 @@ defmodule MishkaCommerce.PayTest do
     )
   end
 
-  defp checkout(world, more \\ %{}), do: Pay.checkout(site_id(world), asked(more))
+  # With no tax service, so that these sales have no tax to say.
+  defp checkout(world, more \\ %{}) do
+    world |> switch("provider_tax", false) |> site_id() |> Pay.checkout(asked(more))
+  end
 
   defp keys_of(world), do: Enum.map(Pay.ways(site_id(world)), & &1.key)
 
@@ -60,12 +64,12 @@ defmodule MishkaCommerce.PayTest do
         |> act("pays", &checkout(&1, %{cart_id: cart, attempt: 3}))
         |> assert_ok()
 
-      assert {:ok, %{key_set: :test, provider: "stripe", by_hand: false, url: "https://" <> _}} =
-               world.last
+      assert {:ok, %{url: "https://" <> _, checkout: %{id: id} = kept}} = world.last
+      assert %{key_set: :test, provider: "stripe", by_hand: false, state: :open} = kept
 
       key = key(world, :test, "secret_key")
       assert_received {:asked, "POST", "/v1/checkout/sessions", ^key, params}
-      assert params["client_reference_id"] == "#{cart}:3"
+      assert params["client_reference_id"] == id
       assert params["metadata[key_set]"] == "test"
       assert params["line_items[0][price_data][unit_amount]"] == "2500"
       assert params["line_items[0][quantity]"] == "2"
@@ -73,7 +77,7 @@ defmodule MishkaCommerce.PayTest do
 
     test "uses the live keys once the store is live, never the other set" do
       world = world() |> store(:kiln) |> connected("stripe", mode: :live) |> bank()
-      assert {:ok, %{key_set: :live}} = checkout(world)
+      assert {:ok, %{checkout: %{key_set: :live}}} = checkout(world)
       live = key(world, :live, "secret_key")
       assert_received {:asked, "POST", "/v1/checkout/sessions", ^live, _params}
       refute_received {:asked, _method, _path, _other_key, _params}
@@ -110,9 +114,56 @@ defmodule MishkaCommerce.PayTest do
       refute_received {:asked, _method, _path, _key, _params}
     end
 
+    test "is refused when its way was turned off between the page and the press" do
+      world = world() |> store(:kiln) |> connected() |> connected("paypal") |> bank()
+      gone = "This way to pay is not offered now. Pick another one."
+      assert keys_of(world) == ["stripe:card", "paypal"]
+
+      # A provider with its plugin off has no way left, not even its own page.
+      world = world |> switch("card", false) |> switch("paypal", false)
+      assert keys_of(world) == []
+
+      for way <- ["stripe:card", "paypal", "stripe"] do
+        world |> act("pays", &checkout(&1, %{way: way})) |> assert_refused(gone)
+      end
+
+      sale = %{total: usd(5000), delivery: nil}
+      refute MishkaCommerce.Plugin.PayWay.fits?("paypal", nil, sale, site_id(world))
+      refute MishkaCommerce.Plugin.PayWay.fits?("stripe", "card", sale, site_id(world))
+      refute_received {:asked, _method, _path, _key, _params}
+    end
+
+    test "a provider connected while its plugin is off gets no way of its own" do
+      world = world() |> store(:kiln) |> switch("paypal", false) |> connected("paypal")
+      assert ways(world) == []
+      assert keys_of(world) == []
+    end
+
+    test "asked twice is one checkout, and other terms need another attempt" do
+      world = world() |> store(:kiln) |> connected() |> bank() |> person(:owner)
+      same = %{cart_id: Ecto.UUID.generate()}
+
+      assert {:ok, %{checkout: %{id: id}}} = checkout(world, same)
+      assert {:ok, %{checkout: %{id: ^id}}} = checkout(world, same)
+      changed = "This checkout has changed. Go back to your cart and try again."
+
+      world
+      |> act("pays less", &checkout(&1, Map.put(same, :total, usd(1))))
+      |> assert_refused(changed)
+      |> tap(&MishkaCommerce.set_provider_mode!(connection(&1), :live, as(&1)))
+      |> act("pays with the other keys", &checkout(&1, same))
+      |> assert_refused(changed)
+
+      assert {:ok, %{checkout: %{key_set: :live}}} = checkout(world, Map.put(same, :attempt, 2))
+    end
+
     test "says a plain sentence when the provider is down, and nothing of what it said" do
       world = world() |> store(:kiln) |> connected()
-      MishkaCommerce.Test.watch_telemetry([[:mishka_cms, :commerce_pay, :checkout, :stop]])
+
+      MishkaCommerce.Test.watch_telemetry(
+        [[:mishka_cms, :commerce_pay, :checkout, :stop]],
+        site_id(world)
+      )
 
       MishkaPay.Test.stub_http(fn conn ->
         conn
@@ -141,52 +192,6 @@ defmodule MishkaCommerce.PayTest do
   end
 
   describe "a payment" do
-    test "settles an order only when it is paid, and the same money" do
-      mismatch = [:mishka_cms, :commerce_pay, :amount_mismatch]
-      MishkaCommerce.Test.watch_telemetry([mismatch])
-
-      world =
-        world()
-        |> store(:kiln)
-        |> connected()
-        |> bank(%{"pi_1" => 5000, "pi_2" => %{"amount" => 5000, "status" => "processing"}})
-        |> message(@paid, "pi_1")
-        |> message(@paid, "pi_2")
-        |> worked()
-
-      paid = Enum.find(payments(world), &(&1.provider_id == "pi_1"))
-      waits = Enum.find(payments(world), &(&1.provider_id == "pi_2"))
-
-      assert Pay.settles?(paid, usd(5000))
-      refute Pay.settles?(waits, usd(5000))
-      refute_received {:telemetry, ^mismatch, _count, _said}
-
-      refute Pay.settles?(paid, usd(4999))
-      refute Pay.settles?(paid, Money.new(5000, "EUR") |> elem(1))
-      id = paid.id
-      assert_received {:telemetry, ^mismatch, %{count: 1}, %{payment_id: ^id} = said}
-      refute inspect(said) =~ "5000"
-    end
-
-    test "knows the cart it is for" do
-      cart = Ecto.UUID.generate()
-      said = %{"amount" => 100, "metadata" => %{"mishka_pay_reference" => "#{cart}:2"}}
-
-      world =
-        world()
-        |> store(:kiln)
-        |> connected()
-        |> bank(%{"pi_1" => said})
-        |> message(@paid, "pi_1")
-        |> worked()
-
-      assert [%{cart_id: ^cart, order_id: nil} = payment] = payments(world)
-      order = Ecto.UUID.generate()
-
-      assert {:ok, %{order_id: ^order}} =
-               MishkaCommerce.link_payment_order(payment, order, authorize?: false)
-    end
-
     test "cannot be written into another store by naming it" do
       world = world() |> store(:kiln) |> connected() |> store(:matcha) |> bank()
       kiln = world |> store(:kiln) |> site_id()
@@ -335,11 +340,15 @@ defmodule MishkaCommerce.PayTest do
                  "offline:pay_at_pickup"
                ]
 
-        assert {:ok, %{by_hand: true, key_set: :live}} =
+        assert {:ok, %{checkout: %{by_hand: true, key_set: :live} = asked}} =
                  checkout(world, %{way: "offline:bank_transfer"})
 
         worked(world)
         assert [%{status: :pending, way: "bank_transfer"} = waits] = payments(world)
+
+        order = Ecto.UUID.generate()
+        assert {:waiting, %{state: :waiting}} = Pay.settle(asked, waits, order)
+        refute Pay.paid_in_full?(asked)
 
         packer = person(world, :packer)
         by = person(world).id
@@ -350,12 +359,14 @@ defmodule MishkaCommerce.PayTest do
         assert {:ok, %{status: :paid}} = Ash.update(waits, %{}, [action: :mark_paid] ++ as(world))
         worked(world)
         assert [payment] = payments(world)
-        assert Pay.settles?(payment, usd(5000))
+        assert {:ok, %{state: :settled, order_id: ^order}} = Pay.settle(asked, payment, order)
+        assert Pay.paid_in_full?(asked)
 
         assert {:ok, _given} = Pay.refund(payment, usd(500), reference: "r-1", by: by)
         worked(world)
         assert [%{status: :partially_refunded} = payment] = payments(world)
         assert Pay.refunded(payment).minor == 500
+        refute Pay.paid_in_full?(asked)
       end
     end
 

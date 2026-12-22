@@ -25,12 +25,21 @@ defmodule MishkaCommerce.Pay.WayInfo do
     field :buyer_text, String.t(), doc: "What the buyer is told."
   end
 
-  @doc "The way of `row`, or nil when its plugin is off or gone."
+  @doc """
+  Describes `row` for the buyer, or answers nil when its plugin is off here or gone. A provider nobody described has its own page; one
+  whose plugin the store turned off has nothing.
+  """
   @spec of(struct(), struct() | nil) :: t() | nil
-  def of(row, connection) do
-    case PayWay.of(row.provider, row.site_id) do
-      [] when row.method == nil -> build(row, connection, own_page(row.provider))
-      ways -> build(row, connection, Enum.find(ways, &(&1.method == row.method)))
+  def of(%{provider: provider, method: method} = row, connection) do
+    case {PayWay.find(provider, method, row.site_id), method} do
+      {{:ok, plugin}, _method} ->
+        build(row, connection, plugin.info())
+
+      {:unknown, nil} ->
+        if !PayWay.described?(provider), do: build(row, connection, own_page(provider))
+
+      _off_or_gone ->
+        nil
     end
   end
 
@@ -43,8 +52,6 @@ defmodule MishkaCommerce.Pay.WayInfo do
       buyer_text: nil
     }
   end
-
-  defp build(_row, _connection, nil), do: nil
 
   defp build(row, connection, way) do
     said = Map.take(way, [:label, :summary, :icon, :by_hand])

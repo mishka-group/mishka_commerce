@@ -7,14 +7,17 @@ defmodule MishkaCommerce.Pay.TaxTest do
 
   import MishkaCommerce.Test.Pay
 
-  alias MishkaCommerce.{Events, Money}
+  alias MishkaCommerce.{Events, Money, Pay}
   alias MishkaCommerce.Pay.{Tax, TaxAnswer, TaxRegistration}
+
+  @cart "0193e1a0-0000-7000-8000-000000000001"
 
   defp usd(minor), do: Money.new(minor, "USD") |> elem(1)
 
   defp cart(more) do
     Map.merge(
       %{
+        cart_id: @cart,
         currency: "USD",
         address: %{country: "US", postal_code: "10001", state: "NY"},
         lines: [
@@ -28,6 +31,8 @@ defmodule MishkaCommerce.Pay.TaxTest do
   end
 
   defp count(world, more \\ %{}, last \\ nil), do: Tax.calculate(site_id(world), cart(more), last)
+
+  defp sale(currency, key_set), do: %{cart_id: @cart, currency: currency, key_set: key_set}
 
   defp ready, do: world() |> store(:kiln) |> connected() |> bank()
 
@@ -80,6 +85,99 @@ defmodule MishkaCommerce.Pay.TaxTest do
 
       world = setting(world, "commerce.tax.free_for_marked", false)
       assert {:ok, %{free: false, tax_minor: 350}} = count(world, %{no_tax: true})
+    end
+
+    test "an exemption that is withdrawn, or given, is seen at the next ask" do
+      world = ready()
+      soon = DateTime.add(DateTime.utc_now(), 3600)
+      assert {:ok, %{free: true, expires_at: until} = free} = count(world, %{no_tax: true})
+      assert DateTime.before?(until, soon)
+      id = site_id(world)
+      assert Tax.holds?(free, id, sale("USD", :live))
+
+      # The buyer is no longer marked.
+      assert {:ok, %{free: false, tax_minor: 350} = taxed} = count(world, %{}, free)
+      # Marked again: the kept answer that was taxed is not used.
+      assert {:ok, %{free: true, tax_minor: 0}} = count(world, %{no_tax: true}, taxed)
+
+      # The store stopped to free anybody.
+      world = setting(world, "commerce.tax.free_for_marked", false)
+      refute Tax.holds?(free, id, sale("USD", :live))
+      assert {:ok, %{free: false, tax_minor: 350}} = count(world, %{no_tax: true}, free)
+    end
+
+    test "an answer is of one store, one currency and one set of keys, for an hour at most" do
+      world = ready() |> store(:matcha) |> connected()
+      other = site_id(world)
+      world = store(world, :kiln)
+      id = site_id(world)
+      assert {:ok, answer} = count(world)
+
+      assert DateTime.diff(answer.expires_at, DateTime.utc_now()) <= 3600
+      assert Tax.holds?(answer, id, sale("USD", :test))
+      refute Tax.holds?(answer, id, sale("USD", :live))
+      refute Tax.holds?(answer, id, sale("EUR", :test))
+      refute Tax.holds?(answer, other, sale("USD", :test))
+      refute Tax.holds?(%{answer | site_id: other}, other, sale("USD", :test))
+      refute Tax.holds?(%{answer | expires_at: nil}, id, sale("USD", :test))
+
+      refute Tax.holds?(answer, id, %{sale("USD", :test) | cart_id: Ecto.UUID.generate()})
+      assert {:ok, %{cart_id: moved}} = count(world, %{cart_id: Ecto.UUID.generate()}, answer)
+      refute moved == @cart
+
+      assert {:ok, %{site_id: ^other, ref: ref}} = world |> store(:matcha) |> count(%{}, answer)
+      refute ref == answer.ref
+
+      MishkaCommerce.set_provider_mode!(connection(world), :live, tenant: id, authorize?: false)
+      refute Tax.holds?(answer, id, sale("USD", :test))
+      assert {:ok, %{key_set: :live}} = count(world, %{}, answer)
+    end
+
+    test "a new place to collect in makes a kept answer old" do
+      world = ready() |> person(:owner)
+      assert {:ok, answer} = count(world)
+      MishkaCommerce.collect_tax!(%{country: "DE"}, as(world))
+      refute Tax.holds?(answer, site_id(world), sale("USD", :test))
+      assert {:ok, %{ref: ref}} = count(world, %{}, answer)
+      refute ref == answer.ref
+    end
+
+    test "a checkout takes only a tax that holds, and says none only where none is collected" do
+      world = ready()
+      again = "The tax of this cart has to be worked out again."
+      assert {:ok, answer} = count(world)
+
+      pay = fn world, tax ->
+        Pay.checkout(site_id(world), %{
+          way: "stripe:card",
+          cart_id: @cart,
+          attempt: System.unique_integer([:positive, :monotonic]),
+          total: usd(4500),
+          tax: tax,
+          success_url: "https://shop.test/a",
+          cancel_url: "https://shop.test/b"
+        })
+      end
+
+      assert {:ok, %{checkout: checkout}} = pay.(world, answer)
+      world |> act("says no tax", &pay.(&1, nil)) |> assert_refused(again)
+
+      world
+      |> act("takes another cart's tax", &pay.(&1, %{answer | cart_id: Ecto.UUID.generate()}))
+      |> assert_refused(again)
+
+      assert {:error, _not_settled} = Tax.record(answer, checkout)
+      settled = %{checkout | state: :settled, order_id: Ecto.UUID.generate()}
+      assert :ok = Tax.record(answer, settled)
+      assert {:error, _live} = Tax.record(answer, %{settled | key_set: :live})
+      assert {:error, _store} = Tax.record(answer, %{settled | site_id: Ecto.UUID.generate()})
+
+      MishkaCommerce.set_provider_mode!(connection(world), :live,
+        tenant: site_id(world),
+        authorize?: false
+      )
+
+      world |> act("pays live with a test tax", &pay.(&1, answer)) |> assert_refused(again)
     end
 
     test "one that is down is an error and never no tax" do

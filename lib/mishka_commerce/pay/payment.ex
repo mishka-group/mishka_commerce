@@ -5,7 +5,7 @@
 defmodule MishkaCommerce.Pay.Payment do
   @moduledoc """
   A payment of a store, as its provider tells it: the `:payment` kind of `MishkaPay.Ash.Resource`, with the
-  order and the cart it is for, the `key_set` it was made with and what the provider took for it.
+  order it is for, the `key_set` it was made with and what the provider took for it.
 
   A row is written only from the provider's word. `:sync` reads the payment again and writes it, so an event
   that comes twice or late changes nothing; it is the system's, and `MishkaCommerce.Pay.Changes.OwnTenant`
@@ -41,7 +41,7 @@ defmodule MishkaCommerce.Pay.Payment do
 
   @kept [:provider, :provider_id, :tenant]
   @synced for {name, _type, _opts} <- Kinds.attributes(:payment), name not in @kept, do: name
-  @facts [:way, :fee_minor, :risk_level, :cart_id]
+  @facts [:way, :fee_minor, :risk_level]
 
   # The two a person settles a payment with are newer than mishka_pay 0.0.4.
   @actions Enum.filter(
@@ -60,7 +60,6 @@ defmodule MishkaCommerce.Pay.Payment do
     custom_indexes do
       index [:site_id, :provider_created_at]
       index [:site_id, :order_id]
-      index [:site_id, :cart_id]
     end
   end
 
@@ -93,7 +92,7 @@ defmodule MishkaCommerce.Pay.Payment do
     end
 
     update :system_link_order do
-      description "Says which order the payment is for, once the order is placed."
+      description "Says which order the payment is for, as `MishkaCommerce.Pay.settle/3` decided."
       accept [:order_id]
     end
   end
@@ -124,11 +123,6 @@ defmodule MishkaCommerce.Pay.Payment do
     attribute :order_id, :uuid do
       public? true
       description "The order it pays for, once the order is placed."
-    end
-
-    attribute :cart_id, :uuid do
-      public? true
-      description "The cart its checkout was started for."
     end
 
     attribute :key_set, :atom do

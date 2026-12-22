@@ -27,6 +27,21 @@ defmodule MishkaCommerce.Pay.TaxServices.OfProvider do
   end
 
   @impl true
+  def basis(site_id) do
+    with {:ok, %{provider: provider, key_set: key_set}} <- Tax.account(site_id) do
+      scope = [tenant: site_id, authorize?: false]
+      %{id: id, updated_at: changed} = MishkaCommerce.pay_connection!(provider, scope)
+
+      places =
+        for %{state: :collecting, provider: ^provider, key_set: ^key_set} = place <-
+              MishkaCommerce.tax_registrations!(scope),
+            do: {place.country, place.region}
+
+      {provider, key_set, id, DateTime.to_iso8601(changed), Enum.sort(places)}
+    end
+  end
+
+  @impl true
   def calculate(request) do
     with {:ok, account} <- Tax.account(request.site_id),
          {:ok, counted} <-
