@@ -15,6 +15,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
   alias MishkaCommerce.Catalogue.Product
   alias MishkaCommerce.Test
   alias MishkaCommerce.Test.{Hooks, World}
+  alias MishkaCommerceWeb.Design
+  alias MishkaGervaz.UIAdapters.Tailwind
 
   @moduletag :store
   @path "/admin/dashboard/commerce/products"
@@ -51,6 +53,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
     view
   end
 
+  defp choices(view, filter) do
+    view
+    |> render()
+    |> LazyHTML.from_document()
+    |> LazyHTML.query("select[name=#{filter}] option")
+    |> Enum.map(&(&1 |> LazyHTML.text() |> String.trim()))
+  end
+
   defp now(world, name),
     do: Ash.get!(Product, thing(world, name).id, tenant: site_id(world), authorize?: false)
 
@@ -76,6 +86,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
     |> render_click()
 
     settled(view)
+  end
+
+  defp rows(view) do
+    view
+    |> render()
+    |> LazyHTML.from_document()
+    |> LazyHTML.query("[data-testid=commerce-products] [phx-update=stream] > *")
+    |> LazyHTML.attribute("id")
   end
 
   defp undo(view) do
@@ -127,6 +145,83 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
       assert_patch(view)
     end
 
+    test "the types are those of the store, in the list and in the grid", %{
+      site: site,
+      world: world
+    } do
+      world |> selling(:mug, type: "Drinkware") |> draft(:vase, type: "Home")
+      World.world() |> World.store(:other) |> draft(:bowl, type: "Foreign")
+
+      for path <- [@path, @path <> "?grid=on"] do
+        said = site |> opened(path) |> choices("type")
+        assert said == ["Every type", "Drinkware", "Home"]
+      end
+    end
+
+    test "a mark in the address is kept, said, and taken off", %{site: site, world: world} do
+      world =
+        world
+        |> selling(:mug)
+        |> selling(:bowl)
+        |> selling(:box, parts: [mug: 1])
+        |> stocked(:mug, 5)
+
+      for path <- [@path, @path <> "?grid=on"] do
+        glue = if path =~ "?", do: "&", else: "?"
+        view = opened(site, path <> glue <> "products_filter_mark=sets")
+        assert words(view, "commerce-products-mark") =~ "a set of other products"
+        assert render(view) =~ name(world, :box)
+        refute render(view) =~ variant(world, :bowl).sku
+
+        view |> element("[data-testid=commerce-products-mark-clear]") |> render_click()
+        ready(view)
+        assert render(view) =~ name(world, :bowl)
+        refute has_element?(view, "[data-testid=commerce-products-mark]")
+      end
+
+      view = opened(site, @path <> "?products_filter_mark=waiting")
+      assert words(view, "commerce-products-mark") =~ "buyers left their email for"
+      refute has_element?(view, row(world, :mug))
+    end
+
+    test "the low tile is red once something is sold out", %{site: site, world: world} do
+      world = world |> selling(:mug) |> stocked(:mug, 2)
+      calm = site |> opened() |> element("[data-testid=commerce-products-stat-low]") |> render()
+      refute calm =~ Design.tone(:bad).fg
+
+      selling(world, :bowl)
+      loud = site |> opened() |> element("[data-testid=commerce-products-stat-low]") |> render()
+      assert loud =~ Design.tone(:bad).fg
+    end
+
+    test "the sets are a ready view once there is one", %{site: site, world: world} do
+      world = selling(world, :mug)
+      refute site |> opened() |> has_element?("[data-testid=commerce-products-view]", "Sets")
+      selling(world, :box, parts: [mug: 1])
+      assert site |> opened() |> has_element?("[data-testid=commerce-products-view]", "Sets")
+    end
+
+    test "a row's menu has the keys of the stock menu, where gervaz has them", %{
+      site: site,
+      world: world
+    } do
+      world = selling(world, :mug)
+      menu = site |> opened() |> element("#{row(world, :mug)} [popover]") |> render()
+
+      case Code.ensure_loaded?(Tailwind) and function_exported?(Tailwind, :menu_hook, 0) do
+        true -> assert menu =~ ~s(phx-hook="#{Function.capture(Tailwind, :menu_hook, 0).()}")
+        false -> refute menu =~ "phx-hook"
+      end
+    end
+
+    test "each move of the menu says what it does, in a line", %{site: site, world: world} do
+      world = selling(world, :mug)
+      menu = site |> opened() |> element("#{row(world, :mug)} [popover]") |> render()
+      assert menu =~ "Back to work on it"
+      assert menu =~ "Ready, but not shown"
+      assert menu =~ "Put away"
+    end
+
     test "a store with no product is told what to do", %{site: site} do
       view = opened(site)
       assert words(view, "commerce-products") =~ "No product yet"
@@ -172,12 +267,42 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
       world = selling(world, :mug)
       view = site |> opened() |> picked(world, [:mug]) |> press(:archive)
       assert %{status: :live} = now(world, :mug)
-      assert render(view) =~ "Archive the picked products?"
+      assert view |> render() |> unmarked() =~ "Archive 1 product?"
 
       view |> element("[data-role=gervaz-question] form") |> render_submit()
       settled(view)
       assert %{status: :archived} = now(world, :mug)
       refute has_element?(view, row(world, :mug))
+    end
+
+    test "an Undo puts the rows back in their place, with nothing ticked", %{
+      site: site,
+      world: world
+    } do
+      names = [:mug, :bowl, :vase]
+      world = Enum.reduce(names, world, &selling(&2, &1))
+      view = opened(site)
+      before = rows(view)
+      assert length(before) == 3
+
+      view |> picked(world, [:bowl]) |> press(:archive)
+      view |> element("[data-role=gervaz-question] form") |> render_submit()
+      settled(view)
+      assert length(rows(view)) == 2
+      refute has_element?(view, "[data-testid=commerce-products-picked]")
+
+      view |> undo() |> ready()
+      assert rows(view) == before
+      refute has_element?(view, "#{row(world, :bowl)} input[type=checkbox][checked]")
+      refute has_element?(view, "[data-testid=commerce-products-picked]")
+    end
+
+    test "a move leaves nothing ticked, what was refused either", %{site: site, world: world} do
+      world = draft(world, :bare, photos: [])
+      view = site |> opened() |> picked(world, [:bare])
+      assert has_element?(view, "#{row(world, :bare)} input[type=checkbox][checked]")
+      view |> press(:publish) |> ready()
+      refute has_element?(view, "#{row(world, :bare)} input[type=checkbox][checked]")
     end
 
     test "more than a hundred are refused in words", %{site: site} do

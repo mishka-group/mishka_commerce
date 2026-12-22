@@ -13,7 +13,7 @@ defmodule MishkaCommerce.Catalogue.ProductList do
   | `:state` | `live`, `draft`, `hidden`, `archived`; `low` and `sold_out` are live products with a variant that is low or sold out, and with nothing left |
   | `:type` | a type of the store |
   | `:q` | words in a name, a tagline, the type, a SKU or an option's value |
-  | `:mark` | `waiting`: buyers asked to be told when it is back |
+  | `:mark` | `waiting`: buyers asked to be told when it is back; `sets`: made of other products |
   | `:order` | `name`, `stock`, `price` |
 
   A query of variants is asked the same of the product of each. With no `:state` the archived are left out (`shown/2`).
@@ -51,6 +51,7 @@ defmodule MishkaCommerce.Catalogue.ProductList do
   defp asked(:q, text) when is_binary(text) and text != "",
     do: expr(found_by(text: ^String.slice(text, 0, 200)))
 
+  defp asked(:mark, "sets"), do: expr(is_set)
   defp asked(:mark, "waiting"), do: expr(status == :live and asked_for)
   defp asked(_filter, _unknown), do: nil
 

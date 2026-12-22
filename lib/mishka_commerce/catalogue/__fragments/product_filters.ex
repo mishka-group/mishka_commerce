@@ -8,6 +8,9 @@ defmodule MishkaCommerce.Catalogue.Fragments.ProductFilters do
   each of their variants. They have the same names and mean the same (`MishkaCommerce.Catalogue.ProductList`), so the address
   of the page keeps them when a person goes from one to the other.
 
+  `:mark` has no control: a ready view sets it, and the page says it over the list with a button that takes it off (the
+  tables name it `quiet` in their `template_options`).
+
   A mount on one product, `fixed_filters={%{product_id: id}}`, draws none of them.
   """
 
@@ -15,7 +18,7 @@ defmodule MishkaCommerce.Catalogue.Fragments.ProductFilters do
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerce.Catalogue
-  alias MishkaCommerce.Catalogue.{ProductList, ProductType}
+  alias MishkaCommerce.Catalogue.ProductList
 
   @every &__MODULE__.every_product?/1
 
@@ -58,10 +61,8 @@ defmodule MishkaCommerce.Catalogue.Fragments.ProductFilters do
           end
         end
 
-        filter :type, :relation do
-          virtual true
-          resource ProductType
-          display_field :id
+        filter :type, :select do
+          options fn %{current_user: user} -> Enum.map(Catalogue.types(user), &{&1, &1}) end
           visible @every
           apply fn query, value, _state -> ProductList.narrow(query, :type, value) end
 
@@ -93,8 +94,14 @@ defmodule MishkaCommerce.Catalogue.Fragments.ProductFilters do
         end
 
         filter :mark, :select do
-          options fn -> [{dgettext("mishka_gervaz", "Buyers wait for it"), "waiting"}] end
-          visible fn state -> state.filter_values[:mark] not in [nil, ""] end
+          options fn ->
+            [
+              {dgettext("mishka_gervaz", "Buyers wait for it"), "waiting"},
+              {dgettext("mishka_gervaz", "Sets"), "sets"}
+            ]
+          end
+
+          visible @every
           apply fn query, value, _state -> ProductList.narrow(query, :mark, value) end
 
           ui do

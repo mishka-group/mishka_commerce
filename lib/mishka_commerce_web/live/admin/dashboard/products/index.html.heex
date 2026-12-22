@@ -68,6 +68,15 @@ SPDX-License-Identifier: Apache-2.0
         state={table.state}
         myself={table.myself}
       />
+      <Components.mark_bar
+        :let={mark}
+        table={table}
+        icon={%{"waiting" => {"bell", :info}, "sets" => {"box", :info}}}
+        clear={gettext("Show every product")}
+        testid="commerce-products-mark"
+      >
+        {mark_words(mark)}
+      </Components.mark_bar>
     </:before_table>
     <:filter_actions :let={table}>
       <Components.action_button
@@ -101,7 +110,19 @@ SPDX-License-Identifier: Apache-2.0
     current_user={@current_user}
     url_state={@url_state}
     template={EditGrid}
-  />
+  >
+    <:before_table :let={table}>
+      <Components.mark_bar
+        :let={mark}
+        table={table}
+        icon={%{"waiting" => {"bell", :info}, "sets" => {"box", :info}}}
+        clear={gettext("Show every product")}
+        testid="commerce-products-mark"
+      >
+        {mark_words(mark)}
+      </Components.mark_bar>
+    </:before_table>
+  </.live_component>
 
   <IoForm.window
     what="products"

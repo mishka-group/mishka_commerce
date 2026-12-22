@@ -278,7 +278,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductWords do
       code: code,
       name: Languages.name(code),
       main?: false,
-      state: if(state == :live, do: :live, else: :draft),
+      state: if(can(state) == :translate, do: :untranslated, else: state),
       note: note(text, main),
       can: can(state)
     }
@@ -330,7 +330,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductWords do
     note = [data.variant, data.place, data.note] |> Enum.reject(&is_nil/1) |> Enum.join(" · ")
 
     %{
-      title: moved(kind, Localized.number(abs(data.units))),
+      title: moved(kind, abs(data.units)),
       icon: if(data.units < 0, do: "upload", else: "download"),
       tone: if(data.units < 0, do: :warn, else: :ok),
       note: note,
@@ -356,16 +356,66 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductWords do
 
   defp changed(_edit, _data), do: {gettext("Changed in the editor"), "edit", :info}
 
-  defp moved(:start, units), do: gettext("{$units} units counted at the start", units: units)
-  defp moved(:received, units), do: gettext("{$units} units received", units: units)
+  defp moved(:start, count) do
+    gettext(
+      ".input {$count :number}\n.match $count\none {{{$count} unit counted at the start}}\n* {{{$count} units counted at the start}}",
+      count: count
+    )
+  end
 
-  defp moved(:counted, units),
-    do: gettext("Shelf counted, {$units} units different", units: units)
+  defp moved(:received, count) do
+    gettext(
+      ".input {$count :number}\n.match $count\none {{{$count} unit received}}\n* {{{$count} units received}}",
+      count: count
+    )
+  end
 
-  defp moved(:damaged, units), do: gettext("{$units} units damaged or lost", units: units)
-  defp moved(:gift, units), do: gettext("{$units} units given away", units: units)
-  defp moved(:correction, units), do: gettext("Corrected by {$units} units", units: units)
-  defp moved(:sold, units), do: gettext("{$units} units sent to a buyer", units: units)
-  defp moved(:returned, units), do: gettext("{$units} units came back", units: units)
-  defp moved(_place, units), do: gettext("{$units} units moved between places", units: units)
+  defp moved(:counted, count) do
+    gettext(
+      ".input {$count :number}\n.match $count\none {{Shelf counted, {$count} unit different}}\n* {{Shelf counted, {$count} units different}}",
+      count: count
+    )
+  end
+
+  defp moved(:damaged, count) do
+    gettext(
+      ".input {$count :number}\n.match $count\none {{{$count} unit damaged or lost}}\n* {{{$count} units damaged or lost}}",
+      count: count
+    )
+  end
+
+  defp moved(:gift, count) do
+    gettext(
+      ".input {$count :number}\n.match $count\none {{{$count} unit given away}}\n* {{{$count} units given away}}",
+      count: count
+    )
+  end
+
+  defp moved(:correction, count) do
+    gettext(
+      ".input {$count :number}\n.match $count\none {{Corrected by {$count} unit}}\n* {{Corrected by {$count} units}}",
+      count: count
+    )
+  end
+
+  defp moved(:sold, count) do
+    gettext(
+      ".input {$count :number}\n.match $count\none {{{$count} unit sent to a buyer}}\n* {{{$count} units sent to a buyer}}",
+      count: count
+    )
+  end
+
+  defp moved(:returned, count) do
+    gettext(
+      ".input {$count :number}\n.match $count\none {{{$count} unit came back}}\n* {{{$count} units came back}}",
+      count: count
+    )
+  end
+
+  defp moved(_place, count) do
+    gettext(
+      ".input {$count :number}\n.match $count\none {{{$count} unit moved between places}}\n* {{{$count} units moved between places}}",
+      count: count
+    )
+  end
 end

@@ -89,6 +89,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Products.Index do
         note: gettext("Sold out, and buyers asked to be told when it is back."),
         filters: %{"mark" => "waiting"},
         counted: "waiting"
+      },
+      %{
+        name: gettext("Sets"),
+        note: gettext("Products made of other products."),
+        filters: %{"mark" => "sets"},
+        counted: "sets"
       }
     ]
   end
@@ -157,11 +163,17 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Products.Index do
     {:noreply, new_socket}
   end
 
-  def handle_info({:products_picked, move, ids}, socket),
-    do: {:noreply, Moves.run(socket, move, ids)}
+  def handle_info({:products_picked, move, ids}, socket) do
+    new_socket = Moves.run(socket, move, ids)
+    if is_list(ids), do: Table.touch(@table, ids)
+    {:noreply, new_socket}
+  end
 
-  def handle_info({:toast_undo, {:product_moves, moves}}, socket),
-    do: {:noreply, Moves.undo(socket, moves)}
+  def handle_info({:toast_undo, {:product_moves, moves}}, socket) do
+    new_socket = Moves.undo(socket, moves)
+    Table.reorder(@table, Moves.records(moves, socket.assigns.current_user))
+    {:noreply, new_socket}
+  end
 
   def handle_info({:commerce_grid, :saved, ids}, socket),
     do: {:noreply, Toast.push(socket, :ok, VariantCells.saved(length(ids)))}
@@ -188,6 +200,18 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Products.Index do
   defp views(views, state) do
     counts = ProductTiles.counts(state) || %{}
     %{views | ready: Enum.map(views.ready, &Map.put(&1, :count, counts[&1.counted]))}
+  end
+
+  defp mark_words("sets") do
+    gettext(
+      "Only products that are a set of other products. A set can sell what its parts allow, and an order takes the parts off the shelf."
+    )
+  end
+
+  defp mark_words(_waiting) do
+    gettext(
+      "Only products with a sold out variant that buyers left their email for. Receive a batch on the Stock page and they are told it is back."
+    )
   end
 
   defp exported(state) do
