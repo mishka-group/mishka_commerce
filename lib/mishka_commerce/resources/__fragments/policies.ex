@@ -82,7 +82,7 @@ for {fragment, area, dashboard, api} <- [
     actions do
       read :master_read do
         description "Every store's rows, for a master."
-        multitenancy :bypass
+        multitenancy :bypass_all
         pagination offset?: true, keyset?: true, required?: false, countable: true
         validate {TenantContext, require_master: true}
       end
@@ -90,7 +90,7 @@ for {fragment, area, dashboard, api} <- [
       read :master_get do
         description "One row of any store, for a master."
         get? true
-        multitenancy :bypass
+        multitenancy :bypass_all
         validate {TenantContext, require_master: true}
       end
     end
