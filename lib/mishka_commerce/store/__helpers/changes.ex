@@ -56,9 +56,11 @@ defmodule MishkaCommerce.Store.Helpers.Changes do
     Ash.Query.filter(query, resource in ^ours)
   end
 
-  defp by(%{name: name}) when is_binary(name) and name != "", do: name
-  defp by(%{email: email}), do: to_string(email)
-  defp by(_system), do: nil
+  @doc "What the person of an event is called: their name, else their email, and `nil` for the system."
+  @spec by(term()) :: String.t() | nil
+  def by(%{name: name}) when is_binary(name) and name != "", do: name
+  def by(%{email: email}), do: to_string(email)
+  def by(_system), do: nil
 
   defp text(%{resource: StoreProfile, action: action, data: data}), do: profile(action, data)
 

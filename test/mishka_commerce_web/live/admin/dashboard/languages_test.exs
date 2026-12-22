@@ -26,7 +26,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.LanguagesTest do
     view
   end
 
-  defp settled(view), do: Enum.each(1..4, fn _hop -> render(view) end)
+  # What the page hears it reads again beside itself, so each read is waited for.
+  defp settled(view) do
+    Enum.each(1..2, fn _read ->
+      Enum.each(1..4, fn _hop -> render(view) end)
+      render_async(view, 5_000)
+    end)
+  end
 
   defp euro!(store, rate \\ "0.92") do
     MishkaCommerce.show_currency!(%{code: "EUR", rate: rate},

@@ -42,7 +42,7 @@ defmodule MishkaCommerce.Catalogue do
   @doc """
   How many products there are in each state, and how many variants are on sale, in two queries whatever
   the number. `all` leaves out the archived. `low` are the live products with a variant that is low or sold
-  out, `sold_out` those with nothing left, and `low_variants` and `sold_out_variants` their variants. With no
+  out, `sold_out` those with nothing left, `waiting` those buyers asked to be told of, and `low_variants` and `sold_out_variants` their variants. With no
   tenant it counts every store, for a master.
   """
   @spec counts(keyword()) :: %{atom() => non_neg_integer()}
@@ -52,7 +52,8 @@ defmodule MishkaCommerce.Catalogue do
 
     left = [
       {:low, :count, query: [filter: [status: :live, runs_low: true]]},
-      {:sold_out, :count, query: [filter: [status: :live, sold_out: true]]}
+      {:sold_out, :count, query: [filter: [status: :live, sold_out: true]]},
+      {:waiting, :count, query: [filter: [status: :live, asked_for: true]]}
     ]
 
     products = Product |> read(opts) |> Ash.aggregate!(counted ++ left, opts)

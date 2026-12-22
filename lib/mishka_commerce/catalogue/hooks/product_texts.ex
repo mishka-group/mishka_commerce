@@ -47,7 +47,6 @@ defmodule MishkaCommerce.Catalogue.Hooks.ProductTexts do
     )
   end
 
-  # TODO: `path` is the product's page with this language open, once lane 3.2 has it.
   @impl true
   def missing(site_id, language, limit) do
     main = Languages.primary(site_id)
@@ -64,7 +63,8 @@ defmodule MishkaCommerce.Catalogue.Hooks.ProductTexts do
   defp gap(%{id: id, texts: texts}, language, main) do
     words = Map.new(texts, &{&1.language, &1})
     {what, state} = lacks(words[language], words[main])
-    %{id: id, name: words[main].name, what: what, state: state, path: nil}
+    path = "/admin/dashboard/commerce/products/" <> id
+    %{id: id, name: words[main].name, what: what, state: state, path: path}
   end
 
   defp lacks(%{name: name}, _main) when is_binary(name),
