@@ -91,8 +91,19 @@ The plan's names sit on `PageParts` through `MishkaCommerce.Events.place/1` (ADR
 
 Each hook is one line in the area's `plugins/0`. A card is given `context`
 (`site_id`, `site_name`, `actor`), and hears the store's news as `update(%{heard: message}, socket)`: the moduledoc of
-the page has the whole of it. A page's own form in a window is opened from a row
-of a table with `FormWindow.show/3`; a refused button says why with `Shared.Refusal.sentence/1`.
+the page has the whole of it. A list defined with `items: true` tells in "Last changes" what was added and what was
+taken off; a resource that joins `MishkaCommerce.EventLog` gets its sentences and its area in
+`Store.Helpers.ChangeWords`. A refused button says why with `Shared.Refusal.sentence/1`.
+
+## The keyboard stays where the person is
+
+- A row's button that opens a form of the page is `type Actions.Opens`: the window opens in the browser, from the
+  button, and closing gives the keyboard back to it. `FormWindow.show/3` opens from the server, for a bulk action,
+  and has no button to go back to.
+- A change to rows a table shows is `Table.touch(id, ids)`. `gervaz_refresh: true` draws all rows anew and takes the
+  keyboard away; keep it for a new row or another order.
+- A card's root takes the `id` its template gives it, and a button of a row has one, or a row drawn again is another
+  element to the browser.
 
 ## A record page
 
