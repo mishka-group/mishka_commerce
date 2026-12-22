@@ -82,7 +82,7 @@ defmodule MishkaCommerce.Offers.MoreCodes do
       )
 
     with {:error, error} <- told,
-         do: Failure.log("nobody was told that the single codes are ready", :error, error, [])
+         do: Failure.log("telling that the single codes are ready", :error, error, [])
 
     :ok
   end

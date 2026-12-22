@@ -457,7 +457,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Cards do
       title={gettext("You have changes from before that are not saved")}
       testid="commerce-editor-kept"
     >
-      {kept_words(@about, @product)}
+      {kept_words(@about, @product)} {gettext("What you type now takes their place.")}
       <:action>
         <Components.action_button
           variant={:small}
