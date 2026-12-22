@@ -1,0 +1,156 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerceWeb.Parts.Pay.Asked do
+  @moduledoc """
+  What a person presses on more than one of the pages of money: a switch of the settings, a way to pay offered or not, a
+  provider connected again, a payment accepted or given back. Each runs as the person who pressed, says in a toast what
+  happened, and ends in the page's own `refresh`.
+  """
+
+  use Gettext, backend: MishkaCmsCore.Gettext
+
+  alias MishkaCmsCore.Settings, as: Definitions
+  alias MishkaCmsCoreWeb.Live.Admin.Ask
+  alias MishkaCommerce.Pay.{Area, WayInfo, WayRow}
+  alias MishkaCommerce.Settings
+  alias MishkaCommerceWeb.Parts.Pay.Words
+  alias MishkaCommerceWeb.Shared.Refusal
+  alias MishkaGervaz.Toast
+  alias MishkaPay.Provider
+  alias Phoenix.LiveView.Socket
+
+  @typedoc "The page's own read."
+  @type refresh :: (Socket.t() -> Socket.t())
+
+  @doc "The words of the settings of money, by their keys: `%{title:, help:}`."
+  @spec rules() :: %{String.t() => %{title: String.t(), help: String.t()}}
+  def rules do
+    Map.new(Area.settings(), fn %{key: key} = setting ->
+      {key,
+       %{title: Definitions.text(setting.label), help: Definitions.text(setting.description)}}
+    end)
+  end
+
+  @doc "Turns the setting `key` over."
+  @spec flip(Socket.t(), String.t(), refresh()) :: Socket.t()
+  def flip(%{assigns: %{site_id: site_id, current_user: actor}} = socket, key, refresh) do
+    on? = not Settings.get(key, site_id)
+
+    case Settings.put(actor, key, on?, site_id) do
+      {:ok, _saved} ->
+        said = [what: rules()[key].title]
+
+        sentence =
+          if on?,
+            do: gettext("{$what}: on now.", said),
+            else: gettext("{$what}: off now.", said)
+
+        socket |> refresh.() |> Toast.push(:ok, sentence)
+
+      {:error, error} ->
+        Toast.push(socket, :error, Refusal.sentence(error))
+    end
+  end
+
+  @doc "Offers the way `id` at the checkout, or no longer does."
+  @spec offer(Socket.t(), String.t(), boolean(), refresh()) :: Socket.t()
+  def offer(socket, id, on?, refresh) do
+    scope = scope(socket)
+
+    with {:ok, way} <- MishkaCommerce.pay_way(id, scope),
+         {:ok, way} <- offered(way, on?, scope) do
+      socket |> refresh.() |> Toast.push(:ok, offered_said(name(way), on?))
+    else
+      {:error, error} -> socket |> refresh.() |> Toast.push(:error, Refusal.sentence(error))
+    end
+  end
+
+  defp offered(way, true, scope), do: MishkaCommerce.offer_pay_way(way, scope)
+  defp offered(way, _off, scope), do: MishkaCommerce.withhold_pay_way(way, scope)
+
+  defp name(way) do
+    case WayInfo.of(way, nil) do
+      %{label: label} -> label
+      nil -> Provider.label_of(way.provider)
+    end
+  end
+
+  defp offered_said(name, true), do: gettext("{$way} is offered at the checkout.", way: name)
+
+  defp offered_said(name, _off),
+    do: gettext("{$way} is no longer offered at the checkout.", way: name)
+
+  @doc "Takes new payments through a provider the store was connected with before."
+  @spec reconnect(Socket.t(), String.t(), refresh()) :: Socket.t()
+  def reconnect(socket, provider, refresh) do
+    scope = scope(socket)
+
+    with {:ok, %{} = connection} <- MishkaCommerce.pay_connection(provider, scope),
+         {:ok, connection} <- MishkaCommerce.reconnect_provider(connection, scope) do
+      said = connected(connection, socket.assigns.site_name)
+      socket |> refresh.() |> Toast.push(:ok, said)
+    else
+      {:ok, nil} -> refresh.(socket)
+      {:error, error} -> socket |> refresh.() |> Toast.push(:error, Refusal.sentence(error))
+    end
+  end
+
+  @doc "What is said once a provider is connected. The mode is in it, so nobody takes a test for the real thing."
+  @spec connected(struct(), String.t()) :: String.t()
+  def connected(%{provider: provider, mode: :test}, store),
+    do:
+      gettext("{$provider} is connected for {$store} in test mode.",
+        provider: Provider.label_of(provider),
+        store: store
+      )
+
+  def connected(%{provider: provider}, store),
+    do:
+      gettext("{$provider} is connected for {$store}.",
+        provider: Provider.label_of(provider),
+        store: store
+      )
+
+  @doc "Asks before a payment is accepted or given back. `run` is the page's event for the yes."
+  @spec payment(Socket.t(), String.t(), String.t(), :accept | :give_back) :: Socket.t()
+  def payment(socket, id, run, what) do
+    case MishkaCommerce.payment(id, scope(socket)) do
+      {:ok, payment} -> Ask.ask(socket, question(what, payment), nil, run, %{"id" => id})
+      {:error, error} -> Toast.push(socket, :error, Refusal.sentence(error))
+    end
+  end
+
+  defp question(:accept, payment) do
+    [
+      title: gettext("Accept {$amount}?", amount: Words.amount(payment)),
+      body:
+        gettext(
+          "{$why} An order is made of exactly what the buyer paid for, as if it had come in the usual way.",
+          why: Words.needs(payment.needs)
+        ),
+      confirm_label: gettext("Accept and make the order")
+    ]
+  end
+
+  defp question(:give_back, payment) do
+    [
+      title: gettext("Give {$amount} back?", amount: Words.amount(payment)),
+      body:
+        gettext(
+          "{$why} All of it goes back the way the buyer paid, and no order is made of it. This cannot be taken back.",
+          why: Words.needs(payment.needs)
+        ),
+      tone: :danger,
+      confirm_label: gettext("Give it back")
+    ]
+  end
+
+  @doc "How many of the ways of `rows` a buyer sees now."
+  @spec offered_count([WayRow.t()]) :: non_neg_integer()
+  def offered_count(rows), do: Enum.count(rows, &(&1.offered and &1.open))
+
+  defp scope(%{assigns: %{site_id: site_id, current_user: actor}}),
+    do: [tenant: site_id, actor: actor]
+end

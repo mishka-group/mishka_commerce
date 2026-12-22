@@ -36,17 +36,18 @@ defmodule MishkaCommerce.Pay.Connection do
     domain: MishkaCommerce,
     data_layer: AshPostgres.DataLayer,
     notifiers: [Ash.Notifier.PubSub],
-    extensions: [AshEvents.Events],
+    extensions: [AshEvents.Events, GuardedStruct.AshResource],
     fragments: [
       MishkaCommerce.Resources.Fragments.PaymentPolicies,
-      MishkaCommerce.Resources.Fragments.HowItGoes
+      MishkaCommerce.Resources.Fragments.HowItGoes,
+      MishkaCommerce.Pay.Fragments.ConnectionForm
     ]
 
   alias MishkaCmsCore.Runtime.Resources.Changes.TenantFromSite
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
   alias MishkaCommerce.Pay.Changes.{KeepWays, OwnMode}
   alias MishkaCommerce.Pay.{Keys, Payment}
-  alias MishkaCommerce.Pay.Validations.{FittingKeys, InstalledProvider, ReadyKeys}
+  alias MishkaCommerce.Pay.Validations.{FittingKeys, ReadyKeys}
   alias MishkaCommerce.Resources.Changes.SealSecrets
 
   @connect [:provider, :mode, :test_keys, :live_keys]
@@ -74,6 +75,11 @@ defmodule MishkaCommerce.Pay.Connection do
     ]
   end
 
+  guardedstruct do
+    auto_wire true
+    field :provider, :string, validator: {Keys, :installed}
+  end
+
   actions do
     read :read do
       description "The store's connections."
@@ -93,7 +99,6 @@ defmodule MishkaCommerce.Pay.Connection do
       primary? true
       accept @connect
       change OwnMode
-      validate InstalledProvider
       validate FittingKeys
       validate ReadyKeys
       change {SealSecrets, attribute: :test_keys, struct: &__MODULE__.keys_struct/1}
@@ -108,7 +113,6 @@ defmodule MishkaCommerce.Pay.Connection do
       accept [:site_id | @connect]
       validate {TenantContext, require_master: true}
       change OwnMode
-      validate InstalledProvider
       validate FittingKeys
       validate ReadyKeys
       change TenantFromSite
@@ -140,7 +144,6 @@ defmodule MishkaCommerce.Pay.Connection do
       description "Takes new payments again."
       require_atomic? false
       accept []
-      validate InstalledProvider
       validate ReadyKeys
       change set_attribute(:state, :on)
       change set_attribute(:connected_at, &DateTime.utc_now/0)

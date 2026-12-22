@@ -15,6 +15,14 @@ defmodule MishkaCommerce.Test.OpenResource do
     defaults [:read, :destroy, create: []]
 
     read :public_list
+
+    action :count_all, :integer do
+      run fn _input, _context -> {:ok, 0} end
+    end
+
+    action :count_own, :integer do
+      run fn _input, _context -> {:ok, 0} end
+    end
   end
 
   policies do
@@ -24,6 +32,14 @@ defmodule MishkaCommerce.Test.OpenResource do
 
     policy action([:read, :destroy]) do
       authorize_if always()
+    end
+
+    policy action(:count_all) do
+      authorize_if always()
+    end
+
+    policy action(:count_own) do
+      authorize_if MishkaCommerce.Resources.Checks.OwnStore
     end
 
     policy action(:create) do

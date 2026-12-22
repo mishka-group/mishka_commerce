@@ -18,7 +18,7 @@ defmodule MishkaCommerce.Pay.Figures do
 
   alias MishkaCommerce.Money
   alias MishkaCommerce.Pay
-  alias MishkaCommerce.Pay.{Checkout, Payment, Settling}
+  alias MishkaCommerce.Pay.{Checkout, GoingBack, Payment, Settling}
 
   guardedstruct enforce: true do
     field :paid, struct(), doc: "Taken, whatever went back since."
@@ -56,7 +56,7 @@ defmodule MishkaCommerce.Pay.Figures do
   defp count(payments, waits, total) do
     paid = Enum.sum_by(payments, &taken/1)
     refunded = Enum.sum_by(payments, &Pay.refunded(&1).minor)
-    going_back = Enum.sum_by(payments, &going_back/1)
+    going_back = Enum.sum_by(payments, &GoingBack.minor/1)
     coming = Enum.sum_by(payments, &max(Map.get(waits, &1.id, 0) - taken(&1), 0))
     owed = max(total.minor - paid + refunded + going_back, 0)
 
@@ -85,18 +85,8 @@ defmodule MishkaCommerce.Pay.Figures do
 
   def taken(_no_money_yet), do: 0
 
-  @doc "What is asked to be given back of a payment and is not in the provider's sum."
-  @spec going_back(Payment.t()) :: non_neg_integer()
-  def going_back(%{going_back: asked}) do
-    for {_reference, %{"minor" => minor, "state" => state}} <- asked,
-        state != "seen",
-        reduce: 0 do
-      sum -> sum + minor
-    end
-  end
-
   @doc "What can still be given back of a payment."
   @spec left(Payment.t()) :: non_neg_integer()
   def left(payment),
-    do: max(taken(payment) - Pay.refunded(payment).minor - going_back(payment), 0)
+    do: max(taken(payment) - Pay.refunded(payment).minor - GoingBack.minor(payment), 0)
 end

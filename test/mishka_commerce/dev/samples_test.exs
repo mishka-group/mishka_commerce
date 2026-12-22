@@ -12,7 +12,9 @@ defmodule MishkaCommerce.Dev.SamplesTest do
   alias MishkaCmsCore.Runtime.States.SettingsState
   alias MishkaCommerce.Dev.Samples
   alias MishkaCommerce.Hooks.Seed
+  alias MishkaCommerce.Pay.Payment
   alias MishkaCommerce.Test
+  alias MishkaCommerce.Test.Bank
 
   setup do
     settings = SettingsState.snapshot()
@@ -93,6 +95,31 @@ defmodule MishkaCommerce.Dev.SamplesTest do
     assert profile(id) == store
     assert Languages.site(id) == ["en"]
     assert Enum.sort(Enum.map(people(id), & &1.id)) == Enum.sort(Enum.map(people, & &1.id))
+  end
+
+  test "each store is paid as its design says, with no key that could be one" do
+    sites = sites()
+
+    paid =
+      for name <- ["localhost", "site-a", "site-b"], id = sites[name] do
+        seed(id)
+        scope = [tenant: id, authorize?: false]
+        connections = MishkaCommerce.pay_connections!(scope)
+        assert Enum.all?(connections, &(&1.provider == "offline" or &1.mode == :test))
+        payments = Ash.read!(Payment, scope)
+        assert Enum.all?(payments, &(&1.currency == profile(id).currency))
+
+        {connections |> Enum.map(& &1.provider) |> Enum.sort(), payments != [],
+         :test |> MishkaCommerce.tax_places!(scope) |> Enum.map(& &1.country)}
+      end
+
+    by_hand = if Code.ensure_loaded?(Bank), do: ["offline"], else: []
+
+    assert paid == [
+             {by_hand ++ ["stripe"], true, []},
+             {["stripe"], true, ["JP"]},
+             {by_hand ++ ["paypal", "stripe"], true, ["AE"]}
+           ]
   end
 
   test "a site of no sample store, a site that is no store and a stress run are left alone" do

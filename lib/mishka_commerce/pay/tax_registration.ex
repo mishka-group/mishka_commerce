@@ -25,7 +25,10 @@ defmodule MishkaCommerce.Pay.TaxRegistration do
     data_layer: AshPostgres.DataLayer,
     notifiers: [Ash.Notifier.PubSub],
     extensions: [AshEvents.Events],
-    fragments: [MishkaCommerce.Resources.Fragments.PaymentPolicies]
+    fragments: [
+      MishkaCommerce.Resources.Fragments.PaymentPolicies,
+      MishkaCommerce.Pay.Fragments.TaxPlaces
+    ]
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
@@ -56,6 +59,13 @@ defmodule MishkaCommerce.Pay.TaxRegistration do
       description "The places the store collects tax in, and those it stopped."
       primary? true
       pagination offset?: true, keyset?: true, required?: false, countable: true
+    end
+
+    read :of_mode do
+      description "The places the store collects tax in now, with one set of keys."
+      argument :key_set, :atom, constraints: [one_of: [:test, :live]]
+      pagination offset?: true, keyset?: true, required?: false, countable: true
+      filter expr(state != :stopped and key_set == ^arg(:key_set))
     end
 
     create :collect do

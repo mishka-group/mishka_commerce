@@ -361,11 +361,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
       assert %{status: :archived} = now(world, :mug)
     end
 
-    test "the editor has no button while its page is not there", %{site: site, world: world} do
+    test "the editor opens from a row and from the head", %{site: site, world: world} do
       world = selling(world, :mug)
       view = opened(site)
-      refute has_element?(view, ~s(#{row(world, :mug)} [phx-value-event="product_edit"]))
-      refute has_element?(view, "[data-testid=commerce-products-new]")
+      assert has_element?(view, ~s(#{row(world, :mug)} [phx-value-event="product_edit"]))
+      assert has_element?(view, "[data-testid=commerce-products-new]")
     end
   end
 

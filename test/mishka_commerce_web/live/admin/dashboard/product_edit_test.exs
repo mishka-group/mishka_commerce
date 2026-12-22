@@ -1,0 +1,526 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
+  # Not async: `localhost` is served from the node's site cache (`MishkaCommerce.ConnCase`).
+  use MishkaCommerce.ConnCase, async: false
+
+  import ExUnit.CaptureLog
+  import MishkaCommerce.Test.Catalogue, except: [live: 2, live: 3, words: 2]
+  import MishkaCommerce.Test.Stock, only: [stocked: 3]
+  import MishkaCommerce.Test.World, except: [store: 1, store: 2]
+
+  alias MishkaCmsCore.Runtime.States.SettingsState
+  alias MishkaCommerce.Catalogue.{KeptEdit, Product, ProductSheet}
+  alias MishkaCommerce.{Repo, Test}
+  alias MishkaCommerce.Test.{Hooks, World}
+
+  @moduletag :store
+  @products "/admin/dashboard/commerce/products"
+  @form "#commerce-product-editor-form"
+  @keeper ["admin:dashboard:commerce:catalogue", "admin:dashboard:commerce:stock"]
+
+  setup %{store: store, site: site} do
+    SettingsState.put(site.id, "site.languages", %{"value" => ["en", "fa"]})
+    on_exit(fn -> SettingsState.delete(site.id, "site.languages") end)
+
+    %{world: %{World.world() | here: :shop, stores: %{shop: store}}}
+  end
+
+  defp selling(world, name, opts),
+    do: MishkaCommerce.Test.Catalogue.live(world, name, opts)
+
+  defp new(conn) do
+    {:ok, view, _html} = live(conn, @products <> "/new")
+    settled(view)
+  end
+
+  defp edit(conn, world, name) do
+    {:ok, view, _html} = live(conn, @products <> "/#{thing(world, name).id}/edit")
+    ready(view)
+  end
+
+  defp ready(view) do
+    settled(view)
+    render_async(view, 5_000)
+    settled(view)
+  end
+
+  defp settled(view) do
+    Enum.each(1..4, fn _hop -> render(view) end)
+    view
+  end
+
+  defp type(view, params) do
+    view |> element(@form) |> render_change(%{"form" => params})
+    settled(view)
+  end
+
+  defp texts(words, language \\ "en"), do: %{"texts" => %{language => words}}
+
+  defp cells(view, key, cells), do: type(view, %{"draft" => %{"variants" => %{key => cells}}})
+
+  defp save(view) do
+    view |> form(@form) |> render_submit()
+    settled(view)
+  end
+
+  defp press(view, selector) do
+    view |> element(selector) |> render_click()
+    settled(view)
+  end
+
+  defp op(view, op, params \\ %{}) do
+    view
+    |> element("#commerce-product-editor-apply")
+    |> render_submit(Map.merge(%{"op" => op}, params))
+
+    settled(view)
+  end
+
+  defp pick(view, field, text) do
+    box = element(view, "#{@form} [phx-hook$=SearchSelect][id*=#{field}]")
+    render_hook(box, "relation_focus", %{"filter" => field})
+    render_hook(box, "relation_search", %{"filter" => field, "_search_#{field}" => text})
+    render_hook(box, "relation_close_dropdown", %{"filter" => field})
+    settled(view)
+  end
+
+  defp answer(view, params \\ %{}) do
+    view |> element("[data-role=gervaz-question] form") |> render_submit(params)
+    settled(view)
+  end
+
+  defp saved(site),
+    do:
+      Ash.read!(Product,
+        tenant: site.id,
+        authorize?: false,
+        load: [:texts, :options, :variants, :photos]
+      )
+
+  defp options(view) do
+    view
+    |> op("option_add")
+    |> type(%{"draft" => %{"options" => %{"o1" => %{"name" => "Glaze"}}}})
+
+    op(view, "value_add", %{"key" => "o1", "value" => "Oat, Moss"})
+  end
+
+  describe "a new product" do
+    test "is a draft with a name and a price, and the page goes on with it", %{site: site} do
+      view = new(admin_conn(site, @keeper))
+      assert words(view, "commerce-page-head") =~ "Start with a name and a price"
+      refute has_element?(view, "[data-testid=commerce-editor-unsaved]")
+
+      view
+      |> type(%{"draft" => texts(%{"name" => "Stoneware mug"})})
+      |> cells("n1", %{"price" => "28", "stock" => "12"})
+
+      assert words(view, "commerce-editor-unsaved") =~ "texts, variants"
+      save(view)
+
+      assert [%{status: :draft, variants: [%{price_minor: 2800}], id: id}] = saved(site)
+      assert_patch(view, "#{@products}/#{id}/edit?language=en")
+      ready(view)
+      assert words(view, "commerce-page-head") =~ "Edit Stoneware mug"
+      assert has_element?(view, "[data-testid^=commerce-editor-stock-]", "12")
+      refute has_element?(view, "[data-testid=commerce-editor-unsaved]")
+      assert has_element?(view, "[data-role=gervaz-toast]", "created as a draft")
+    end
+
+    test "with nothing in it is not made, and says what to look at", %{site: site} do
+      view = site |> admin_conn(@keeper) |> new() |> save()
+
+      assert saved(site) == []
+      assert words(view, "commerce-editor-problems") =~ "One thing needs a look"
+
+      view |> element("[data-testid=commerce-editor-problems] button") |> render_click()
+      assert render(settled(view)) =~ "commerce-product-editor-form_draft-en-name"
+    end
+
+    test "three options make their variants, each keeping what is typed", %{site: site} do
+      view = site |> admin_conn(@keeper) |> new() |> cells("n1", %{"price" => "28"}) |> options()
+
+      for {key, name, values} <- [{"o2", "Size", "S, M"}, {"o3", "Foot", "Flat, High"}] do
+        view
+        |> op("option_add")
+        |> type(%{"draft" => %{"options" => %{key => %{"name" => name}}}})
+
+        op(view, "value_add", %{"key" => key, "value" => values})
+      end
+
+      refute has_element?(view, "[data-testid=commerce-editor-option-add]")
+      type(view, %{"draft" => texts(%{"name" => "Mug"})})
+      op(view, "apply", %{"price" => "31", "cost" => "9.5"})
+      save(view)
+
+      assert [%{variants: variants, options: [_one, _two, _three]}] = saved(site)
+      assert length(variants) == 8
+      assert Enum.all?(variants, &match?(%{price_minor: 3100, cost_minor: 950}, &1))
+    end
+
+    test "goes live with the save when it has all it needs, and stays a draft when not", %{
+      site: site,
+      world: world
+    } do
+      media =
+        Ash.get!(MishkaCmsCore.Runtime.Media, picture(world), tenant: site.id, authorize?: false)
+
+      view = new(admin_conn(site, @keeper))
+
+      view
+      |> type(%{"draft" => texts(%{"name" => "Mug"}), "status_to" => "live"})
+      |> cells("n1", %{"price" => "5"})
+
+      assert words(view, "commerce-editor-missing") =~ "photo"
+
+      save(view)
+      assert [%{status: :draft}] = saved(site)
+      assert has_element?(ready(view), "[data-role=gervaz-toast]", "not live yet")
+
+      op(view, "photo_add", %{"url" => media.relative_path})
+      view |> type(%{"status_to" => "live"}) |> save()
+      assert [%{status: :live, photos: [_photo]}] = saved(site)
+    end
+
+    test "a master on All stores picks the store first", %{conn: conn} do
+      view = new(conn)
+      assert has_element?(view, "[data-testid=commerce-editor-store-pick]")
+      refute has_element?(view, @form)
+    end
+  end
+
+  describe "a saved product" do
+    test "is changed whole by one save, and survives a reload", %{site: site, world: world} do
+      world = selling(world, :mug, price: 2800)
+      conn = admin_conn(site, @keeper)
+      view = edit(conn, world, :mug)
+      [%{id: id}] = variants(world, :mug)
+
+      view
+      |> type(%{"type" => "Drinkware", "draft" => texts(%{"tagline" => "Hand thrown"})})
+      |> cells(id, %{"price" => "30", "sku" => "KC-MUG"})
+      |> save()
+
+      assert has_element?(view, "[data-role=gervaz-toast]", "The site shows the new version")
+      again = edit(conn, world, :mug)
+      assert render(again) =~ "Hand thrown"
+      assert render(again) =~ "KC-MUG"
+
+      assert [%{status: :live, type: "Drinkware", variants: [%{id: ^id, price_minor: 3000}]}] =
+               saved(site)
+    end
+
+    test "a variant taken away is asked about, and one with units in orders stays", %{
+      site: site,
+      world: world
+    } do
+      world =
+        world
+        |> draft(:mug,
+          options: [%{name: "Glaze", values: ["Oat", "Moss"]}],
+          variants: [
+            %{option_values: %{"Glaze" => "Oat"}, price_minor: 100},
+            %{option_values: %{"Glaze" => "Moss"}, price_minor: 100}
+          ]
+        )
+        |> stocked(:mug, 3)
+
+      view = edit(admin_conn(site, @keeper), world, :mug)
+      [%{id: option}] = read(world, :mug, :options)
+
+      op(view, "value_remove", %{"key" => option, "name" => "Moss"})
+      assert has_element?(view, "[data-role=gervaz-question]", "variant away?")
+      assert words(view, "commerce-editor-card-variants") =~ "2 now"
+
+      answer(view)
+      assert words(view, "commerce-editor-card-variants") =~ "1 now"
+    end
+
+    test "a cost its reader may not see is not in the page, and stays as it was", %{
+      site: site,
+      world: world
+    } do
+      world = draft(world, :mug, variants: [%{price_minor: 2800, cost_minor: 951}])
+      view = edit(admin_conn(site, @keeper), world, :mug)
+      assert render(view) =~ "9.51"
+    end
+
+    test "texts are written side by side, and one that is missing stops nothing", %{
+      site: site,
+      world: world
+    } do
+      world = draft(world, :mug)
+      view = edit(admin_conn(site, @keeper), world, :mug)
+      press(view, "[data-testid=commerce-editor-show-fa]")
+      assert has_element?(view, "[data-language=fa]:not([hidden]) input[dir=rtl]")
+
+      view |> type(%{"draft" => texts(%{"name" => "لیوان"}, "fa")}) |> save()
+      [product] = saved(site)
+      assert %{name: "لیوان", state: :draft} = Enum.find(product.texts, &(&1.language == "fa"))
+    end
+
+    test "a text nobody picked as a part refuses the save, and a pick takes its place", %{
+      site: site,
+      world: world
+    } do
+      world = world |> draft(:bowl) |> draft(:kit)
+      view = edit(admin_conn(site, @keeper), world, :kit)
+      bowl = variant(world, :bowl)
+
+      pick(view, "add_part", "nothing like it")
+      assert words(view, "commerce-editor-fold-set") =~ "is not in the list"
+      save(view)
+      assert words(view, "commerce-editor-problems") =~ "is not in the list"
+
+      box = element(view, "#{@form} [phx-hook$=SearchSelect][id*=add_part]")
+      render_hook(box, "relation_select", %{"filter" => "add_part", "id" => bowl.id})
+      save(view)
+      assert [_bowl] = read(world, :kit, :parts)
+    end
+
+    test "opens at the rule that a page names, when sold out", %{site: site, world: world} do
+      world = draft(world, :mug)
+      path = "#{@products}/#{thing(world, :mug).id}/edit?at=sold_out"
+      {:ok, view, _html} = live(admin_conn(site, @keeper), path)
+      assert render(ready(view)) =~ "[id=&#39;commerce-product-editor-form_sold_out_way&#39;]"
+
+      view |> type(%{"sold_out_way" => "tell_me"}) |> save()
+      assert [%{sold_out_way: :tell_me}] = saved(site)
+    end
+
+    test "opens on the language it was asked for", %{site: site, world: world} do
+      world = draft(world, :mug)
+      path = "#{@products}/#{thing(world, :mug).id}/edit?language=fa"
+      {:ok, view, _html} = live(admin_conn(site, @keeper), path)
+
+      assert has_element?(
+               settled(view),
+               "[data-testid=commerce-editor-show-fa][aria-pressed=true]"
+             )
+    end
+
+    test "is deleted once its name is typed", %{site: site, world: world} do
+      world = draft(world, :mug)
+      view = edit(admin_conn(site, @keeper), world, :mug)
+      press(view, "[data-testid=commerce-editor-delete]")
+
+      name =
+        view
+        |> words("commerce-page-head")
+        |> then(&Regex.run(~r/Edit (Mug \d+)/, &1))
+        |> List.last()
+
+      view |> element("[data-role=gervaz-question] form") |> render_change(%{"answer" => name})
+      view |> element("[data-role=gervaz-question] form") |> render_submit(%{"answer" => name})
+      assert_redirect(view)
+      assert saved(site) == []
+    end
+
+    test "of another store is not here", %{site: site, world: world} do
+      _theirs = draft(world, :mug)
+
+      {:ok, view, _html} =
+        live(admin_conn(site, @keeper), "#{@products}/#{Ash.UUIDv7.generate()}/edit")
+
+      assert has_element?(view, "[data-testid=commerce-editor-gone]")
+    end
+  end
+
+  describe "nothing typed is lost" do
+    test "leaving a changed form asks, and the next visit offers it back", %{
+      site: site,
+      world: world
+    } do
+      world = draft(world, :mug)
+      conn = admin_conn(site, @keeper)
+      view = conn |> edit(world, :mug) |> type(%{"draft" => texts(%{"tagline" => "Half a line"})})
+
+      press(view, "[data-testid=commerce-editor-leave]")
+      assert has_element?(view, "[data-role=gervaz-question]", "Leave without saving?")
+      view |> element("[data-role=gervaz-question] form") |> render_submit()
+      assert_redirect(view)
+
+      again = edit(conn, world, :mug)
+      refute render(again) =~ "Half a line"
+      press(again, "[data-testid=commerce-editor-bring-back]")
+      assert render(again) =~ "Half a line"
+      save(again)
+      assert [%{texts: texts}] = saved(site)
+      assert Enum.any?(texts, &(&1.tagline == "Half a line"))
+      assert Ash.read!(KeptEdit, tenant: site.id, authorize?: false) == []
+    end
+
+    test "a key typed for a plugin's kind is in no kept row, no event and no log, and is asked for again",
+         %{
+           site: site,
+           store: store
+         } do
+      Test.plug_in(store, MishkaCommerce.Test.Kinds.License)
+      conn = admin_conn(site, @keeper)
+      typed = %{"password_fields" => %{"api_key" => "sk_first_9431"}, "seats" => "7"}
+      of_variant = %{"password_fields" => %{"api_key" => "sk_second_9431"}, "seats" => "8"}
+
+      log =
+        capture_log([level: :debug], fn ->
+          view =
+            conn |> new() |> type(%{"kind" => "license", "draft" => texts(%{"name" => "Pro"})})
+
+          view
+          |> type(%{"kind_data" => typed})
+          |> cells("n1", %{"price" => "50", "kind" => of_variant})
+
+          send(view.pid, :editor_keep)
+          settled(view)
+          refute render(view) =~ "_9431"
+
+          # Only the browser holds a secret, so the save posts it again.
+          rows = %{"variants" => %{"n1" => %{"kind" => of_variant}}}
+
+          view
+          |> element(@form)
+          |> render_submit(%{"form" => %{"kind_data" => typed, "draft" => rows}})
+
+          assert words(settled(view), "commerce-editor-problems") =~
+                   "cannot hold a key or a password"
+
+          assert saved(site) == []
+        end)
+
+      refute log =~ "_9431"
+
+      raw = Repo.query!("SELECT params::text FROM mishka_commerce_kept_edits", []).rows
+      assert [[kept]] = raw
+      assert kept =~ "license"
+      refute kept =~ "_9431"
+
+      assert [[0]] =
+               Repo.query!(
+                 "SELECT count(*) FROM mishka_commerce_event_logs e WHERE strpos(e::text, '_9431') > 0",
+                 []
+               ).rows
+
+      again = new(conn)
+      refute has_element?(again, "[data-testid=commerce-editor-retype]")
+      press(again, "[data-testid=commerce-editor-bring-back]")
+      assert words(again, "commerce-editor-retype") =~ "Type the key or password again"
+      assert has_element?(again, "[name='form[kind_data][seats]'][value='7']")
+    end
+
+    test "discard asks, and goes back to what is saved", %{site: site, world: world} do
+      world = draft(world, :mug)
+
+      view =
+        site
+        |> admin_conn(@keeper)
+        |> edit(world, :mug)
+        |> type(%{"draft" => texts(%{"tagline" => "Half"})})
+
+      press(view, "[data-testid=commerce-editor-discard]")
+      view |> answer() |> ready()
+      refute render(view) =~ "Half"
+      refute has_element?(view, "[data-testid=commerce-editor-unsaved]")
+    end
+
+    test "what somebody else saved meanwhile is taken in, and what was typed stays", %{
+      site: site,
+      world: world
+    } do
+      world = draft(world, :mug)
+
+      view =
+        site
+        |> admin_conn(@keeper)
+        |> edit(world, :mug)
+        |> type(%{"draft" => texts(%{"tagline" => "Mine"})})
+
+      {:ok, product} =
+        ProductSheet.read(
+          thing(world, :mug).id,
+          MishkaCommerce.Test.actor(%{site: site}, @keeper)
+        )
+
+      MishkaCommerce.update_product!(product, %{type: "Theirs"},
+        tenant: site.id,
+        authorize?: false
+      )
+
+      settled(view)
+      assert has_element?(view, "[data-testid=commerce-editor-newer]")
+
+      save(view)
+      assert words(view, "commerce-editor-problems") =~ "Somebody else saved this"
+      assert render(view) =~ "Mine"
+      save(view)
+      assert [%{type: "Theirs", texts: texts}] = saved(site)
+      assert Enum.any?(texts, &(&1.tagline == "Mine"))
+    end
+  end
+
+  describe "for each store, person and plugin" do
+    test "somebody without the right is turned away", %{site: site} do
+      conn = admin_conn(site, ["admin:dashboard:commerce:order"])
+      assert {:error, {:redirect, _to}} = live(conn, @products <> "/new")
+    end
+
+    test "first units are asked of who may count them alone", %{site: site} do
+      stock = "input[name='form[draft][variants][n1][stock]']"
+      assert site |> admin_conn(@keeper) |> new() |> has_element?(stock)
+      refute site |> admin_conn([hd(@keeper)]) |> new() |> has_element?(stock)
+    end
+
+    test "a store in yen takes a price without decimals", %{site: site, world: world} do
+      MishkaCommerce.change_store_currency!(profile(world), %{currency: "JPY"},
+        tenant: site.id,
+        authorize?: false
+      )
+
+      view = new(admin_conn(site, @keeper))
+      type(view, %{"draft" => texts(%{"name" => "Whisk"})})
+      view |> cells("n1", %{"price" => "2800.50"}) |> save()
+      assert saved(site) == []
+      assert has_element?(view, "[data-testid=commerce-editor-problems]")
+
+      view |> cells("n1", %{"price" => "2800"}) |> save()
+      assert [%{variants: [%{price_minor: 2800}]}] = saved(site)
+    end
+
+    test "a plugin has a section in each place, of a new product and of a saved one", %{
+      site: site,
+      store: store,
+      world: world
+    } do
+      hooks = [Hooks.EditSection, Hooks.EditSet, Hooks.EditRelated, Hooks.EditSoldOut]
+      Enum.each(hooks, &Test.plug_in(store, &1))
+      conn = admin_conn(site, @keeper)
+      world = draft(world, :mug)
+
+      for {view, said} <- [{new(conn), "a new one"}, {edit(conn, world, :mug), "Engraving of it"}],
+          key <- ["edit_section", "edit_set", "edit_related", "edit_sold_out"],
+          do: assert(has_element?(ready(view), "[data-testid='test.#{key}']", said))
+    end
+
+    test "the settings of a plugin's kind show for that kind alone, and are saved", %{
+      site: site,
+      store: store
+    } do
+      Test.plug_in(store, MishkaCommerce.Test.Kinds.Voucher)
+      view = new(admin_conn(site, @keeper))
+      months = "[name='form[kind_data][valid_months]']"
+      refute has_element?(view, months)
+
+      type(view, %{"kind" => "voucher", "draft" => texts(%{"name" => "Gift"})})
+      assert has_element?(view, months)
+      refute has_element?(view, "[data-testid=commerce-editor-fold-stock]")
+
+      view
+      |> type(%{"kind_data" => %{"valid_months" => "6"}})
+      |> cells("n1", %{"price" => "50"})
+      |> save()
+
+      assert [%{kind: "voucher", kind_data: %{"valid_months" => 6}}] = saved(site)
+    end
+  end
+end

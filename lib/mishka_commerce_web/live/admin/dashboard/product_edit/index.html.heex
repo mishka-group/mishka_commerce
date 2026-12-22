@@ -1,0 +1,163 @@
+<%!--
+SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+
+SPDX-License-Identifier: Apache-2.0
+--%>
+
+<div class="mk-page flex flex-col gap-4" data-testid="commerce-product-editor-page">
+  <Components.design_styles
+    nonce={assigns[:csp_nonce]}
+    page={@socket.view}
+    user={@current_user}
+    counts={assigns[:sidebar_counts]}
+  />
+
+  <RecordPage.not_here
+    :if={@live_action == :edit and !@product}
+    title={gettext("This product is not here")}
+    text={
+      gettext(
+        "It may have been deleted, or it belongs to another store. The list has every product of the store you are on."
+      )
+    }
+    back={gettext("Back to products")}
+    navigate={path(@socket, @products)}
+    testid="commerce-editor-gone"
+  />
+
+  <Components.page_head
+    :if={@live_action == :new or @product}
+    title={@page_title}
+    crumbs={crumbs(@socket, assigns)}
+  >
+    <:pill>
+      <Components.state_pill
+        :if={@editor}
+        kind={:product}
+        state={if @product, do: @product.status, else: :draft}
+        testid="commerce-editor-status"
+      />
+      <Components.store_label :if={@editor && is_nil(@current_user.site_id)} name={@about.store} />
+      <span
+        :if={@dirty?}
+        class="text-[12px] font-bold text-[#8a5a00]"
+        data-testid="commerce-editor-not-saved"
+      >
+        {gettext("Not saved yet")}
+      </span>
+    </:pill>
+    <:sub>
+      <%= if @product do %>
+        {gettext(
+          "What buyers read, the options that build its variants, and where it shows. Nothing changes on the site before you save."
+        )}
+      <% else %>
+        {if @editor,
+          do:
+            gettext(
+              "A product of {$store}. Start with a name and a price; it stays a draft until you set it live.",
+              store: @about.store
+            ),
+          else: gettext("A product belongs to one store. Pick it once; it cannot move later.")}
+      <% end %>
+    </:sub>
+    <:actions>
+      <Components.action_button
+        :if={@dirty?}
+        phx-click="discard"
+        data-testid="commerce-editor-discard-head"
+      >
+        {gettext("Discard changes")}
+      </Components.action_button>
+      <Components.action_button
+        :if={@editor}
+        icon={if @product, do: "eye", else: "back"}
+        phx-click="leave"
+        phx-value-to={if @product, do: "#{@products}/#{@product.id}", else: @products}
+        data-testid="commerce-editor-leave"
+      >
+        {if @product, do: gettext("Open the product"), else: gettext("Back to products")}
+      </Components.action_button>
+      <Components.action_button
+        :if={@editor}
+        variant={:primary}
+        icon="check"
+        type="submit"
+        form={@form <> "-form"}
+        data-testid="commerce-editor-save"
+      >
+        {if @product, do: gettext("Save"), else: gettext("Create product")}
+      </Components.action_button>
+    </:actions>
+  </Components.page_head>
+
+  <StorePick.card
+    :if={@live_action == :new and !@editor}
+    id="commerce-editor-store-pick"
+    current_user={@current_user}
+  />
+
+  <Components.banner
+    :if={@editor && !@product && !@room?}
+    tone={:warn}
+    icon="cloud"
+    title={gettext("The plan of {$store} has no room for one more product", store: @about.store)}
+    testid="commerce-editor-full"
+  >
+    {gettext(
+      "You can fill this in, but it cannot be created before a place is free. Archive a product to make room."
+    )}
+  </Components.banner>
+
+  <Components.banner
+    :if={@newer?}
+    tone={:warn}
+    icon="users"
+    title={gettext("Somebody else saved this product while you were typing")}
+    testid="commerce-editor-newer"
+  >
+    {gettext(
+      "What you typed is still here. Your save takes in what they changed, and shows you what you both did before it writes."
+    )}
+    <:action>
+      <Components.action_button variant={:small} phx-click="newer">
+        {gettext("Show theirs instead")}
+      </Components.action_button>
+    </:action>
+  </Components.banner>
+
+  <.live_component
+    :if={@editor}
+    module={Form}
+    id={@form}
+    resource={Product}
+    current_user={@editor}
+    record_id={@product && @product.id}
+    defaults={@defaults}
+    submit={:external}
+    notify_dirty
+  >
+    <:body :let={form}>
+      <Cards.cards
+        form={form}
+        product={@product}
+        about={@about}
+        user={@editor}
+        held={held(@product)}
+      />
+    </:body>
+  </.live_component>
+
+  <span
+    :if={@look_at}
+    id={"commerce-editor-look-#{@looks}"}
+    hidden
+    phx-mounted={
+      JS.dispatch("click", to: "details:not([open]):has([id='#{@look_at}']) > summary")
+      |> JS.focus(to: "[id='#{@look_at}']")
+    }
+  ></span>
+
+  <Ask.window question={@question} />
+  <Toast.toasts toasts={@gervaz_toasts} ui={UIAdapter} />
+</div>

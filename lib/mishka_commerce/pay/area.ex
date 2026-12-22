@@ -13,7 +13,9 @@ defmodule MishkaCommerce.Pay.Area do
 
   alias MishkaCommerce.Pay.{Hooks, TaxServices, Ways}
   alias MishkaCommerce.Settings
+  alias MishkaCommerceWeb.Live.Admin.Dashboard.{PaymentProvider, Payments, Tax}
 
+  @names ["admin:dashboard:commerce:payment"]
   @writers ["admin:dashboard:commerce:payment", "admin:api:commerce:payment"]
 
   @impl true
@@ -24,6 +26,7 @@ defmodule MishkaCommerce.Pay.Area do
       Hooks.WebhookAnswered,
       Hooks.EventProcess,
       Hooks.PaymentChanged,
+      Hooks.PaymentsTile,
       Ways.Card,
       Ways.PayPal,
       Ways.CashOnDelivery,
@@ -34,6 +37,14 @@ defmodule MishkaCommerce.Pay.Area do
   end
 
   @impl true
+  def routes(:admin) do
+    [
+      {:live, "/commerce/payments", Payments.Index, :index},
+      {:live, "/commerce/payments/:id", PaymentProvider.Index, :index},
+      {:live, "/commerce/tax", Tax.Index, :index}
+    ]
+  end
+
   def routes(:api) do
     [
       {:post, "/webhooks/commerce/:provider/:tenant", MishkaCommerceWeb.WebhookController,
@@ -42,6 +53,43 @@ defmodule MishkaCommerce.Pay.Area do
   end
 
   def routes(_type), do: []
+
+  @impl true
+  def samples, do: [MishkaCommerce.Pay.Samples]
+
+  @impl true
+  def menu do
+    [
+      %{
+        key: "commerce.payments",
+        label: gettext_noop("Payments"),
+        path: "/admin/dashboard/commerce/payments",
+        module: Payments.Index,
+        parent: "commerce",
+        order: 110,
+        permissions: @names
+      },
+      %{
+        key: "commerce.payment_provider",
+        label: gettext_noop("One provider"),
+        path: "/admin/dashboard/commerce/payments/:id",
+        module: PaymentProvider.Index,
+        parent: "commerce",
+        nav: false,
+        mark: "commerce.payments",
+        permissions: @names
+      },
+      %{
+        key: "commerce.tax",
+        label: gettext_noop("Tax"),
+        path: "/admin/dashboard/commerce/tax",
+        module: Tax.Index,
+        parent: "commerce.payments",
+        order: 115,
+        permissions: @names
+      }
+    ]
+  end
 
   @impl true
   def settings do

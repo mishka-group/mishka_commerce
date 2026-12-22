@@ -11,6 +11,8 @@ defmodule MishkaCommerce.Pay.Keys do
   A provider that asks for more brings a struct of its own (`:keys` of `MishkaCommerce.Plugin.PayWay`). What it
   has beyond these three goes to the provider under `:extra`.
 
+  Each is one line, with no space in it. No field of such a struct is enforced: an empty box keeps the saved key.
+
   The publishable key is made to be seen in a browser, so it is no secret.
   """
 
@@ -23,10 +25,30 @@ defmodule MishkaCommerce.Pay.Keys do
   @names [:secret_key, :publishable_key, :webhook_secret]
 
   guardedstruct do
-    field :secret_key, String.t(), derives: "sanitize(trim) validate(string, max_len=500)"
-    field :publishable_key, String.t(), derives: "sanitize(trim) validate(string, max_len=500)"
-    field :webhook_secret, String.t(), derives: "sanitize(trim) validate(string, max_len=500)"
+    field :secret_key, String.t(),
+      derives: "sanitize(trim) validate(string, max_len=500, regex=^\\S*$)"
+
+    field :publishable_key, String.t(),
+      derives: "sanitize(trim) validate(string, max_len=200, regex=^\\S*$)"
+
+    field :webhook_secret, String.t(),
+      derives: "sanitize(trim) validate(string, max_len=500, regex=^\\S*$)"
   end
+
+  @doc "The rule of a connection's `provider`: one mishka_pay has installed."
+  @spec installed(atom(), term()) :: {:ok, atom(), String.t()} | {:error, atom(), String.t()}
+  def installed(field, provider) do
+    if module_of(provider),
+      do: {:ok, field, provider},
+      else: {:error, field, dgettext("errors", "This provider is not installed.")}
+  end
+
+  @doc """
+  Who is behind the provider `id`, offered or not, or nil when nobody installed it. Looked for in
+  `MishkaPay.Provider.all/0`, since mishka_pay 0.0.4 cannot be asked for one.
+  """
+  @spec module_of(term()) :: module() | nil
+  def module_of(id), do: Enum.find(Provider.all(), &(&1.id() == id))
 
   @doc "The field that is no secret (`MishkaCommerce.Helpers.Secret.names/1`)."
   @spec not_secret() :: [atom()]
@@ -64,10 +86,8 @@ defmodule MishkaCommerce.Pay.Keys do
   @doc "Whether `provider` needs keys at all: a payment made by hand has none."
   @spec needed?(String.t()) :: boolean()
   def needed?(provider) do
-    case Provider.installed(provider) do
-      {:ok, module} -> not says_fields?(module) or module.credential_fields() != []
-      {:error, _not_here} -> true
-    end
+    module = module_of(provider)
+    not says_fields?(module) or module.credential_fields() != []
   end
 
   @doc "Whether a person of the store settles what `provider` opens, as the provider itself says."
@@ -94,16 +114,12 @@ defmodule MishkaCommerce.Pay.Keys do
     if extra == %{}, do: keys, else: Map.put(keys, :extra, extra)
   end
 
-  defp asked(provider) when is_binary(provider) do
-    with {:ok, module} <- Provider.installed(provider),
-         true <- says_fields?(module) do
-      module.credential_fields()
-    else
-      _does_not_say -> []
-    end
+  defp asked(provider) do
+    module = module_of(provider)
+    if says_fields?(module), do: module.credential_fields(), else: []
   end
 
-  defp asked(_none), do: []
+  defp says_fields?(nil), do: false
 
   defp says_fields?(module),
     do: Code.ensure_loaded?(module) and function_exported?(module, :credential_fields, 0)

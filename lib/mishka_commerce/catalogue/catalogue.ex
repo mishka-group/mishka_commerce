@@ -17,21 +17,27 @@ defmodule MishkaCommerce.Catalogue do
   other, and the person is told which and why. At most 100 rows go at once; more raises, since no page
   asks for them.
 
+  `finish/3` is what follows the save of one product in the editor.
+
   ## Telemetry
 
-  `[:mishka_cms, :commerce_catalogue, :many]`, once for each such run: `%{done:, refused:}` and
-  `%{action:, site_id:}`.
+    * `[:mishka_cms, :commerce_catalogue, :many]`, once for each run over many: `%{done:, refused:}` and
+      `%{action:, site_id:}`;
+    * `[:mishka_cms, :commerce_catalogue, :finished]`, once a saved product went through `finish/3`: `%{counted:}`, the
+      variants whose first stock was counted, and `%{live:, site_id:}`, `live` one of `:done`, `:refused`, `:not_asked`.
   """
 
   require Ash.Query
 
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCommerce.Catalogue.{Product, ProductType, Variant}
+  alias MishkaCommerce.Stock
   alias MishkaCommerce.Stock.Shelf
 
   @most 100
   @moves [:publish, :unpublish, :hide, :archive, :restore, :destroy]
   @many [:mishka_cms, :commerce_catalogue, :many]
+  @finished [:mishka_cms, :commerce_catalogue, :finished]
 
   @typedoc "What was done, and what was not, by the product's name."
   @type outcome :: %{
@@ -135,6 +141,61 @@ defmodule MishkaCommerce.Catalogue do
       {id, variant.product.name_in, Ash.update(seen, given, Keyword.put(opts, :action, :reprice))}
     end
     |> outcome(:reprice, opts)
+  end
+
+  @doc """
+  What follows the save of a product: the units on the shelf of its new variants are counted, `stock:` by their option
+  values, then it is set live when `live?:`. The save stands whatever these answer, so a product a plugin keeps off the
+  site is still saved, as the draft it is.
+
+      Catalogue.finish(product, %{stock: %{%{"Size" => "S"} => 12}, live?: true}, tenant: site_id, actor: admin)
+      #=> %{product: %Product{status: :live}, stock: :done, live: :done}
+
+  `stock` and `live` are `:done`, `:not_asked` or `{:refused, error}`.
+  """
+  @spec finish(Product.t(), %{stock: %{map() => non_neg_integer()}, live?: boolean()}, keyword()) ::
+          %{product: Product.t(), stock: step, live: step}
+        when step: :done | :not_asked | {:refused, term()}
+  def finish(product, %{stock: stock, live?: live?}, opts) do
+    counted = count_first(product, stock, opts)
+    {product, live} = set_live(product, live?, opts)
+
+    :telemetry.execute(
+      @finished,
+      %{counted: if(counted == :done, do: map_size(stock), else: 0)},
+      %{
+        live: if(is_atom(live), do: live, else: :refused),
+        site_id: opts[:tenant]
+      }
+    )
+
+    %{product: product, stock: counted, live: live}
+  end
+
+  defp count_first(_product, stock, _opts) when stock == %{}, do: :not_asked
+
+  defp count_first(%{id: product_id}, stock, opts) do
+    rows =
+      for %{id: id, option_values: values} <- of_product(product_id, opts),
+          units = stock[values],
+          do: %{id: id, units: units, seen: 0}
+
+    case Stock.count(rows, opts) do
+      {:ok, _group_id} -> :done
+      {:error, error} -> {:refused, error}
+    end
+  end
+
+  defp of_product(product_id, opts),
+    do: Variant |> Ash.Query.filter(product_id == ^product_id) |> Ash.read!(opts)
+
+  defp set_live(product, false, _opts), do: {product, :not_asked}
+
+  defp set_live(product, true, opts) do
+    case Ash.update(product, %{}, Keyword.put(opts, :action, :publish)) do
+      {:ok, live} -> {live, :done}
+      {:error, error} -> {product, {:refused, error}}
+    end
   end
 
   defp few!(ids) when length(ids) <= @most, do: Enum.uniq(ids)

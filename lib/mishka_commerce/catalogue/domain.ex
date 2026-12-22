@@ -50,5 +50,16 @@ defmodule MishkaCommerce.Catalogue.Domain do
     resource MishkaCommerce.Catalogue.Photo
     resource MishkaCommerce.Catalogue.Bundle
     resource MishkaCommerce.Catalogue.RelatedProduct
+
+    resource MishkaCommerce.Catalogue.KeptEdit do
+      define :kept_edit,
+        action: :of_product,
+        args: [{:optional, :product_id}],
+        get?: true,
+        not_found_error?: false
+
+      define :keep_edit, action: :keep
+      define :throw_edit_away, action: :throw_away
+    end
   end
 end

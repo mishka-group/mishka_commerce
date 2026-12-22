@@ -14,19 +14,8 @@ defmodule MishkaCommerce.Catalogue.ProductSheet do
 
   require Ash.Query
 
+  alias MishkaCommerce.Catalogue.Preparations.WholeProduct
   alias MishkaCommerce.Catalogue.{Product, ProductList}
-
-  @load [
-    :listed,
-    :is_set,
-    :language_states,
-    :texts,
-    :options,
-    photos: [:picture],
-    variants: [:listed],
-    parts: [:makes, part_variant: [:listed]],
-    related: [related_product: [:listed]]
-  ]
 
   @doc "The product `id` for `user`, or `:none` when there is none they may see."
   @spec read(term(), map()) :: {:ok, Product.t()} | :none
@@ -42,7 +31,7 @@ defmodule MishkaCommerce.Catalogue.ProductSheet do
   defp one(id, user) do
     Product
     |> Ash.Query.filter(id == ^id)
-    |> Ash.Query.load(@load)
+    |> Ash.Query.load(WholeProduct.loads())
     |> ProductList.of(user)
     |> Ash.Query.for_read(action(user), %{}, ProductList.scope(user))
     |> Ash.read_one()

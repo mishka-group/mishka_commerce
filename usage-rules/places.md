@@ -56,18 +56,24 @@ end
 | `commerce:product:main` | now | the wide column | the product | - |
 | `commerce:product:timeline` | now | under "What happened" | the product | - |
 | `commerce:product:side` | now | the narrow column | the product | - |
+| `commerce:product_edit:set` | now | in the card of a set, under its parts | the saved product, `nil` while it is new | - |
+| `commerce:product_edit:sections` | now | the end of the wide column of the editor | the same | - |
+| `commerce:product_edit:related` | now | under the products shown beside it | the same | - |
+| `commerce:product_edit:sold_out` | now | under "When sold out" | the same | - |
 | `commerce:stock:filters` | now | beside the filters of Stock | none | it draws; the list is not narrowed by it |
 | `commerce:stock:locations` | now | under the places | none | - |
 | `commerce:customers:tiles` | now | the tiles over the list | none | - |
 | `commerce:customers:groups` | now | the groups over the list | none | - |
-| `commerce:customer:actions` | now | the head of One customer | the customer | give it a `render` or a `component`: the page runs no `handle` yet |
+| `commerce:customer:actions` | now | the head of One customer | the customer | a button; with no look of its own its press runs `handle` |
 | `commerce:customer:tiles` | now | the tiles over one customer | the customer | - |
 | `commerce:customer:main` | now | the wide column | the customer | - |
 | `commerce:customer:credit` | now | under the store credit | the customer | - |
 | `commerce:customer:timeline` | now | under what happened | the customer | - |
 | `commerce:customer:side` | now | the narrow column | the customer | - |
-| `commerce:discount:actions` | now | the head of One discount | the discount | give it a `render` or a `component`: the page runs no `handle` yet |
+| `commerce:discount:actions` | now | the head of One discount | the discount | a button; with no look of its own its press runs `handle` |
 | `commerce:discount:side` | now | the narrow column | the discount | - |
+| `commerce:provider:side` | now | the narrow column of One provider | a `MishkaCommerce.Pay.ProviderRow`: its `id` is the provider's | - |
+| `commerce:tax:buyers` | now | under the business buyers of Tax | none | - |
 | `commerce:settings:sections` | now | a card of Settings | none | say `area:`: `"main"`, `"side"` or `"setup"` |
 | `commerce:mobile:product` | now | One product on a phone | the product | - |
 
@@ -87,10 +93,6 @@ The page, or the spot on it, is not built. The names are fixed.
 | `commerce:order:timeline` | not yet |
 | `commerce:order:side` | not yet |
 | `commerce:order:risk` | not yet |
-| `commerce:product_edit:set` | not yet |
-| `commerce:product_edit:sections` | not yet |
-| `commerce:product_edit:related` | not yet |
-| `commerce:product_edit:sold_out` | not yet |
 | `commerce:collection:side` | not yet |
 | `commerce:shipment:actions` | not yet |
 | `commerce:shipment:side` | not yet |
@@ -104,8 +106,6 @@ The page, or the spot on it, is not built. The names are fixed.
 | `commerce:carts:recovery` | not yet |
 | `commerce:cart:actions` | not yet |
 | `commerce:cart:side` | not yet |
-| `commerce:provider:side` | not yet |
-| `commerce:tax:buyers` | not yet |
 | `commerce:storefront:blocks` | not yet |
 | `commerce:emails:campaigns` | not yet |
 | `commerce:stores:columns` | not yet |
