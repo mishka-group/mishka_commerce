@@ -20,14 +20,12 @@ defmodule MishkaCommerceWeb.FormTemplates.Shown do
   @chosen [:select, :choice_cards, :segmented, :combobox, :multi_select]
 
   @doc """
-  The fields a reader of the form `state` sees, as the rows of `MishkaCommerceWeb.UIAdapter.facts/1`: the
+  The drawn fields of a form (`MishkaCommerceWeb.FormTemplates.Gates.groups/3`) as the rows of `MishkaCommerceWeb.UIAdapter.facts/1`: the
   label and the words for what the form holds, "Not set" for nothing.
   """
   @spec rows([map()], map()) :: [map()]
   def rows(fields, %{form: form} = state) do
-    for %{type: type} = field <- fields,
-        type != :hidden and Map.get(field, :virtual) != true,
-        Helpers.accessible?(field, state) do
+    for field <- fields, Map.get(field, :virtual) != true do
       text = text(field, Phoenix.HTML.Form.input_value(form, field.name), state)
 
       %{
@@ -41,9 +39,6 @@ defmodule MishkaCommerceWeb.FormTemplates.Shown do
 
   @doc "The words for `value` of `field` in the form `state`, or `nil` when it holds nothing."
   @spec text(map(), term(), map()) :: String.t() | nil
-  def text(%{type: :password}, value, _state) when value in [nil, ""], do: nil
-  def text(%{type: :password}, _secret, _state), do: gettext("Set, not shown")
-
   def text(%{type: type}, value, _state) when type in [:toggle, :checkbox],
     do: if(value in [true, "true"], do: gettext("On"), else: gettext("Off"))
 
@@ -52,11 +47,20 @@ defmodule MishkaCommerceWeb.FormTemplates.Shown do
   def text(%{type: type} = field, value, state) do
     cond do
       Helpers.exports?(type, :shown, 3) -> type.shown(value, field, state)
+      secret?(field, state) -> gettext("Set, not shown")
       type in @chosen -> chosen(field, value, state)
       type == :relation -> picked(field, value, state)
       true -> written(value)
     end
   end
+
+  # A password, and every attribute its resource calls `sensitive? true`, whatever the field is.
+  defp secret?(%{type: :password}, _state), do: true
+
+  defp secret?(%{name: name}, %{static: %{resource: resource}}),
+    do: match?(%{sensitive?: true}, Ash.Resource.Info.attribute(resource, name))
+
+  defp secret?(_field, _state), do: false
 
   defp chosen(field, values, state) when is_list(values),
     do: values |> Enum.map(&chosen(field, &1, state)) |> Localized.list()

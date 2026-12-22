@@ -68,6 +68,15 @@ defmodule MishkaCommerce.Samples.FormsPage do
       />
 
       <.live_component
+        :if={@show in [nil, "connection"]}
+        module={MishkaGervaz.Form.Web.Live}
+        id="sample-connection"
+        resource={Samples.Connection}
+        current_user={@current_user}
+        record_id={@ids["connection"]}
+      />
+
+      <.live_component
         :if={@show in [nil, "rule"]}
         module={MishkaGervaz.Form.Web.Live}
         id="sample-rule"

@@ -21,7 +21,11 @@ defmodule MishkaCommerce.Samples do
     end
   end
 
+  alias MishkaCommerceWeb.FieldTypes.StructFields
+
   resources do
+    resource MishkaCommerce.Samples.Connection
+    resource MishkaCommerce.Samples.Gated
     resource MishkaCommerce.Samples.Order
     resource MishkaCommerce.Samples.Policy
     resource MishkaCommerce.Samples.Rate
@@ -61,9 +65,7 @@ defmodule MishkaCommerce.Samples do
     ]
   end
 
-  @doc "The options of the sample settings: the key counts as kept once the record holds one."
-  def settings(%{form: %{data: %{settings: %{"api_key" => _kept}}}}),
-    do: [struct: MishkaCommerce.Samples.Settings, saved: [:api_key]]
-
-  def settings(_state), do: [struct: MishkaCommerce.Samples.Settings]
+  @doc "The options of the sample settings, as a plugin's page writes them."
+  def settings(state),
+    do: StructFields.options(state, :settings, struct: MishkaCommerce.Samples.Settings)
 end

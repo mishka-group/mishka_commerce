@@ -8,10 +8,11 @@ defmodule MishkaCommerceWeb.FieldTypes.StructFields do
   each field of the struct, its kind and limits read from the struct itself, so a plugin writes no form.
 
       field :settings, MishkaCommerceWeb.FieldTypes.StructFields do
-        options fn state -> [struct: MyPlugin.Settings, saved: MyPlugin.saved_secrets(state)] end
+        options fn state -> StructFields.options(state, :settings, struct: MyPlugin.Settings) end
       end
 
-  The field is a map attribute with text keys. `options` is a keyword list:
+  The field is a map attribute with text keys, `sensitive? true` when it holds a secret. `options/3` reads
+  from the record which secrets are kept, and takes:
 
     * `:struct` - the guarded_struct module, needed
     * `:words` - what to call each field, `%{url: %{label: "Address", help: "...", unit: "days"}}`. Without
@@ -19,10 +20,16 @@ defmodule MishkaCommerceWeb.FieldTypes.StructFields do
       choice's labels are its `:choices`, `%{"daily" => "Every day"}`
     * `:secrets` - the fields that are secret. One whose name ends in `key`, `secret`, `token` or `password`
       always is
-    * `:saved` - the secrets that are kept already
+    * `:hints` - for secrets kept elsewhere than in the record, such as a provider's keys in the settings:
+      what is safe to show of each, `%{api_key: Settings.secret_hint(key, site_id)}`
 
-  A secret is never put in the page once it is kept: its box says "Saved, not shown", and left empty it is
-  not in the value at all, so the action keeps the old one.
+  ## Secrets
+
+  A secret never goes back to the browser, not the kept one and not one just typed: its box is drawn empty and
+  the browser alone holds what is typed in it. In the value it is a `MishkaCommerce.Helpers.Secret`, which no
+  log can read, and the action's `MishkaCommerce.Resources.Changes.SealSecrets` seals it. A box left empty is
+  not in the value, so the old one stays. "Remove the saved one", under a kept secret the struct can do
+  without, puts `nil` in the value, which takes it away.
 
   | The struct says | The person sees |
   |---|---|
@@ -43,35 +50,66 @@ defmodule MishkaCommerceWeb.FieldTypes.StructFields do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Localized
-  alias MishkaCommerce.Helpers.TypedNumber
+  alias MishkaCommerce.Helpers.{Secret, TypedNumber}
   alias MishkaCommerceWeb.FieldTypes.Options
   alias MishkaCommerceWeb.UIAdapter
+  alias MishkaCommerceWeb.UIAdapter.Pieces
   alias MishkaGervaz.Helpers
 
   @problems "problems"
+  @sealed "password_fields"
+  @forget "forget"
+
+  @doc "The options of the field `name` of the form in `state`: `opts`, and which secrets are kept already."
+  @spec options(map(), atom(), keyword()) :: keyword()
+  def options(state, name, opts) do
+    held = state |> record() |> Map.get(name) |> texts()
+
+    in_record =
+      for secret <- secrets(opts), held[secret] not in [nil, ""], into: %{}, do: {secret, true}
+
+    hinted =
+      for {secret, hint} <- opts[:hints] || %{},
+          is_binary(hint),
+          into: %{},
+          do: {to_string(secret), hint}
+
+    Keyword.put(opts, :kept, Map.merge(in_record, hinted))
+  end
+
+  defp record(%{form: %{data: %_resource{} = record}}), do: record
+  defp record(_no_record), do: %{}
+
+  @doc "The names of the secrets of a settings struct, or of the `options` of a field over one."
+  @spec secrets(module() | keyword()) :: [String.t()]
+  def secrets(struct) when is_atom(struct), do: secrets(struct: struct)
+  def secrets(options), do: for(%{kind: :secret, name: name} <- keys(options), do: name)
 
   @impl true
   def render(assigns, field) do
     options = Options.read(field, assigns.state)
     held = texts(assigns.value)
 
-    typed =
-      assigns.state.form.params |> Kernel.||(%{}) |> Map.get(to_string(field.name)) |> texts()
-
     problems = texts(held[@problems])
 
     keys =
-      for key <- keys(options) do
+      for %{name: name} = key <- keys(options) do
         Map.merge(key, %{
           id: "#{assigns.id}-#{key.name}",
-          input: "#{assigns.name}[#{key.name}]",
-          value: shown_value(key, held, typed),
-          saved: key.name in saved(options),
+          input: input(assigns.name, key),
+          value: shown_value(key, held),
+          kept: Map.get(options[:kept] || %{}, key.name, false),
+          forgotten: match?(%{^name => nil}, held),
           problem: problems[key.name]
         })
       end
 
-    assigns = assign(assigns, :keys, keys)
+    assigns =
+      assign(assigns,
+        keys: keys,
+        round: Pieces.round(assigns.state),
+        forget: "#{assigns.name}[#{@forget}][]"
+      )
 
     ~H"""
     <div
@@ -99,11 +137,20 @@ defmodule MishkaCommerceWeb.FieldTypes.StructFields do
           :if={key.kind != :switch}
           for={key.id}
           label={key.label}
-          required={key.required and not key.saved}
+          required={key.required and key.kept == false}
           description={key.help}
         >
-          <.control key={key} disabled={@disabled} />
+          <.control key={key} disabled={@disabled} round={@round} />
         </UIAdapter.field_wrapper>
+        <UIAdapter.checkbox
+          :if={key.kind == :secret and key.kept != false and not key.required}
+          id={key.id <> "-forget"}
+          name={@forget}
+          value={key.name}
+          checked={key.forgotten}
+          label={gettext("Remove the saved one")}
+          disabled={@disabled}
+        />
         <UIAdapter.field_error :if={key.problem} id={key.id <> "-problem"} errors={[key.problem]} />
       </div>
     </div>
@@ -115,8 +162,8 @@ defmodule MishkaCommerceWeb.FieldTypes.StructFields do
     <UIAdapter.secret_input
       id={@key.id}
       name={@key.input}
-      value={@key.value}
-      saved={@key.saved}
+      kept={@key.kept}
+      round={@round}
       disabled={@disabled}
       described_by={@key.problem && @key.id <> "-problem"}
     />
@@ -169,17 +216,16 @@ defmodule MishkaCommerceWeb.FieldTypes.StructFields do
   defp lines(value) when is_list(value), do: Enum.join(value, "\n")
   defp lines(value), do: value
 
-  # A kept secret is in the record and stays there: only one typed just now is drawn again.
-  defp shown_value(%{kind: :secret, name: name}, _held, typed), do: typed[name]
+  # What Phoenix leaves out of its log by name (`:filter_parameters`) covers every secret here.
+  defp input(name, %{kind: :secret} = key), do: "#{name}[#{@sealed}][#{key.name}]"
+  defp input(name, key), do: "#{name}[#{key.name}]"
 
-  defp shown_value(%{name: name, default: default}, held, _typed),
-    do: Map.get(held, name, default)
+  defp shown_value(%{kind: :secret}, _held), do: nil
+  defp shown_value(%{name: name, default: default}, held), do: Map.get(held, name, default)
 
   defp texts(%_struct{} = struct), do: struct |> Map.from_struct() |> texts()
   defp texts(%{} = map), do: Map.new(map, fn {key, value} -> {to_string(key), value} end)
   defp texts(_none), do: %{}
-
-  defp saved(options), do: Enum.map(options[:saved] || [], &to_string/1)
 
   @doc "The controls the struct of `options` makes, in its order."
   @spec keys(keyword()) :: [map()]
@@ -244,36 +290,48 @@ defmodule MishkaCommerceWeb.FieldTypes.StructFields do
 
   @impl true
   def parse_params(value, %{options: options} = config) do
-    typed = texts(value)
-    read = for key <- keys(options), do: {key, key |> read(typed[key.name])}
-    values = for {key, {:ok, value}} <- read, not is_nil(value), do: {key.atom, value}
-    kept = saved(options)
+    posted = texts(value)
+    typed = Map.merge(posted, texts(posted[@sealed]))
+    read = for key <- keys(options), do: {key, read(key, typed[key.name])}
+    values = for {key, {:ok, value}} <- read, not is_nil(value), do: {key, value}
+    removed = removed(read, typed, List.wrap(posted[@forget]))
 
-    unread = for {key, {:error, sentence}} <- read, into: %{}, do: {key.name, sentence}
-
-    problems =
-      options
-      |> Keyword.fetch!(:struct)
-      |> refused(Map.new(values), Enum.map(read, &elem(&1, 0)))
-      |> Map.drop(
-        for {%{kind: :secret} = key, _value} <- read,
-            key.name in kept,
-            is_nil(typed_text(typed[key.name])),
-            do: key.name
-      )
-      |> Map.merge(unread)
-      |> open(read, config[:keep_blank] == true)
-
-    case problems do
-      none when none == %{} ->
-        Map.new(values, fn {name, value} -> {to_string(name), value} end)
-
-      problems ->
-        typed
-        |> Map.take(Enum.map(read, fn {key, _value} -> key.name end))
-        |> Map.put(@problems, problems)
-    end
+    options
+    |> problems(read, values, removed)
+    |> open(read, config[:keep_blank] == true)
+    |> held(typed, read, values)
+    |> Map.merge(Map.new(removed, &{&1, nil}))
   end
+
+  defp removed(read, typed, forget) do
+    for {%{kind: :secret, name: name}, {:ok, nil}} <- read,
+        name in forget or match?(%{^name => nil}, typed),
+        do: name
+  end
+
+  defp problems(options, read, values, removed) do
+    unread = for {key, {:error, sentence}} <- read, into: %{}, do: {key.name, sentence}
+    empty = for {%{kind: :secret, name: name}, {:ok, nil}} <- read, do: name
+    kept = Enum.filter(empty -- removed, &is_map_key(options[:kept] || %{}, &1))
+
+    options
+    |> Keyword.fetch!(:struct)
+    |> refused(values, Enum.map(read, &elem(&1, 0)))
+    |> Map.drop(kept)
+    |> Map.merge(unread)
+  end
+
+  defp held(problems, _typed, _read, values) when problems == %{},
+    do: Map.new(values, fn {key, value} -> {key.name, value} end)
+
+  defp held(problems, typed, read, values) do
+    secrets = for {%{kind: :secret} = key, value} <- values, into: %{}, do: {key.name, value}
+    typed |> raw(read) |> Map.merge(secrets) |> Map.put(@problems, problems)
+  end
+
+  # What was typed, for its box, but no secret.
+  defp raw(typed, read),
+    do: Map.take(typed, for({key, _value} <- read, key.kind != :secret, do: key.name))
 
   # While the form is filled in, a box nobody has come to yet is not a mistake.
   defp open(problems, _read, false), do: problems
@@ -309,6 +367,15 @@ defmodule MishkaCommerceWeb.FieldTypes.StructFields do
     end
   end
 
+  defp read(%{kind: :secret}, %Secret{} = secret), do: {:ok, secret}
+
+  defp read(%{kind: :secret}, value) do
+    case typed_text(value) do
+      nil -> {:ok, nil}
+      text -> {:ok, Secret.new(text)}
+    end
+  end
+
   defp read(_key, value), do: {:ok, typed_text(value)}
 
   defp number({:ok, number}, cast), do: {:ok, cast.(number)}
@@ -332,8 +399,9 @@ defmodule MishkaCommerceWeb.FieldTypes.StructFields do
   # The struct answers only with what is missing while something is. A blank stands in for it, so the
   # other mistakes are said in the same go.
   defp refused(struct, values, keys) do
-    missing = Enum.filter(keys, &(&1.required and not is_map_key(values, &1.atom)))
-    asked = Map.merge(values, Map.new(missing, &{&1.atom, blank(&1)}))
+    given = Map.new(values, fn {key, value} -> {key.atom, plain(value)} end)
+    missing = Enum.filter(keys, &(&1.required and not is_map_key(given, &1.atom)))
+    asked = Map.merge(given, Map.new(missing, &{&1.atom, blank(&1)}))
 
     errors =
       case struct.builder(asked) do
@@ -346,6 +414,9 @@ defmodule MishkaCommerceWeb.FieldTypes.StructFields do
     |> Map.new()
     |> Map.merge(Map.new(missing, &{&1.name, gettext("Fill this in.")}))
   end
+
+  defp plain(%Secret{} = secret), do: Secret.reveal(secret)
+  defp plain(value), do: value
 
   defp blank(%{kind: :choice, values: [first | _values]}), do: first
   defp blank(%{kind: kind, least: least}) when kind in [:whole, :number], do: least || 0
@@ -384,6 +455,10 @@ defmodule MishkaCommerceWeb.FieldTypes.StructFields do
     do: gettext("An email address, such as name@example.com.")
 
   defp sentence(:enum, _key, _message), do: gettext("Pick one of the list.")
+
+  # Words of others could repeat the secret.
+  defp sentence(_action, %{kind: :secret}, _message),
+    do: gettext("This does not look right. Check it and try again.")
 
   # A plugin's own validator writes for people. guarded_struct's own words name the field in code.
   defp sentence(action, key, message) when is_binary(message) do

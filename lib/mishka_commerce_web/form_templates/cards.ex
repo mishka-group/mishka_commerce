@@ -35,7 +35,7 @@ defmodule MishkaCommerceWeb.FormTemplates.Cards do
   use MishkaGervaz.Form.Behaviours.Template
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  alias MishkaGervaz.Form.Templates.Standard
+  alias MishkaCommerceWeb.FormTemplates.Gates
   alias MishkaGervaz.Form.Web.Live
 
   @impl true
@@ -61,7 +61,7 @@ defmodule MishkaCommerceWeb.FormTemplates.Cards do
           "[&:not([data-role=gervaz-panel-body]_*)_[data-group]]:rounded-[16px] [&:not([data-role=gervaz-panel-body]_*)_[data-group]]:border [&:not([data-role=gervaz-panel-body]_*)_[data-group]]:border-[#ecebe6] [&:not([data-role=gervaz-panel-body]_*)_[data-group]]:bg-white [&:not([data-role=gervaz-panel-body]_*)_[data-group]]:p-5 [&:not([data-role=gervaz-panel-body]_*)_[data-group]]:shadow-[0_1px_2px_rgba(30,28,24,0.04)]"
       ]}
     >
-      {Standard.render(assigns)}
+      {Gates.standard(assigns)}
     </div>
     """
   end

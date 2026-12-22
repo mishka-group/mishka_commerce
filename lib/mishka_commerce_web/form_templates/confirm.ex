@@ -20,8 +20,8 @@ defmodule MishkaCommerceWeb.FormTemplates.Confirm do
   use MishkaGervaz.Form.Behaviours.Template
   use Gettext, backend: MishkaCmsCore.Gettext
 
+  alias MishkaCommerceWeb.FormTemplates.Gates
   alias MishkaCommerceWeb.UIAdapter.Pieces
-  alias MishkaGervaz.Form.Templates.Standard
 
   @impl true
   def name, do: :commerce_confirm
@@ -36,7 +36,7 @@ defmodule MishkaCommerceWeb.FormTemplates.Confirm do
   def render(assigns) do
     ~H"""
     <div data-role="commerce-form-confirm" class="[&_[data-role=gervaz-form-groups]]:space-y-3">
-      {Standard.render(assigns)}
+      {Gates.standard(assigns)}
     </div>
     """
   end

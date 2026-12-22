@@ -19,16 +19,15 @@ defmodule MishkaCommerceWeb.FieldTypes.Review do
   use Phoenix.Component
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  alias MishkaCommerceWeb.FormTemplates.Shown
+  alias MishkaCommerceWeb.FormTemplates.{Gates, Shown}
   alias MishkaCommerceWeb.UIAdapter
-  alias MishkaGervaz.Form.Web.State.Helpers, as: StateHelpers
   alias MishkaGervaz.Helpers
 
   @impl true
-  def render(%{static: %{steps: steps, groups: groups}, state: state} = assigns, field) do
+  def render(%{static: static, state: state} = assigns, field) do
     parts =
-      steps
-      |> Enum.map(&{&1, fields(&1, steps, groups)})
+      static.steps
+      |> Enum.map(&{&1, fields(static, state, &1.name)})
       |> Enum.take_while(fn {_step, fields} ->
         not Enum.any?(fields, &(&1.name == field.name))
       end)
@@ -62,11 +61,8 @@ defmodule MishkaCommerceWeb.FieldTypes.Review do
     """
   end
 
-  defp fields(step, steps, groups) do
-    groups
-    |> StateHelpers.groups_for_step(steps, step.name)
-    |> Enum.flat_map(&Map.get(&1, :resolved_fields, []))
-  end
+  defp fields(static, state, step),
+    do: static |> Gates.groups(state, step) |> Enum.flat_map(& &1.resolved_fields)
 
   @impl true
   def parse_params(_value, _config), do: nil

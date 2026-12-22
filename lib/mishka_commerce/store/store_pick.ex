@@ -52,6 +52,7 @@ defmodule MishkaCommerce.Store.StorePick do
 
       presentation do
         ui_adapter MishkaCommerceWeb.UIAdapter
+        template MishkaCommerceWeb.FormTemplates.Cards
       end
     end
   end

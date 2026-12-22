@@ -365,16 +365,19 @@ defmodule MishkaCommerceWeb.UIAdapter.Pieces do
   end
 
   @doc """
-  A key or a password: never shown again once it is saved. `saved` says one is kept already: the box is
-  then empty with dots as its hint, and leaving it empty keeps the one that is there. The chip at its end
-  says so ("Saved", or "Sealed when saved").
+  A key or a password, which this draws and never writes. Whatever `value` a caller hands is not looked at: a
+  stored secret, or one just typed, is in no part of the page the server sends.
+
+  What is typed stays in the box in the browser alone, through an error or a change elsewhere in the form
+  (`phx-update="ignore"`), and a new `round` draws the box anew and empty. `kept` says the record holds one
+  already: `true`, or up to four last characters its owner calls safe to show. An empty box then keeps it.
   """
   def secret_input(assigns) do
     assigns =
       defaults(assigns,
         id: nil,
-        saved: false,
-        value: nil,
+        kept: false,
+        round: 0,
         disabled: false,
         required: false,
         placeholder: nil,
@@ -384,33 +387,49 @@ defmodule MishkaCommerceWeb.UIAdapter.Pieces do
 
     ~H"""
     <span class="relative block" data-role="commerce-secret-input">
-      <input
-        type="password"
-        id={@id}
-        name={@name}
-        value={@value}
-        placeholder={(@saved && "••••••••••••") || @placeholder}
-        disabled={@disabled}
-        required={@required}
-        autocomplete="new-password"
-        spellcheck="false"
-        dir="ltr"
-        aria-describedby={
-          [@id && @id <> "-kept", @described_by] |> Enum.filter(& &1) |> Enum.join(" ")
-        }
-        phx-debounce={@phx_debounce}
-        class={[field_class(), "h-[42px] ps-[13px] pe-[136px]", mono_font()]}
-      />
+      <span id={@id && "#{@id}-box-#{@round}"} phx-update={@id && "ignore"} class="block">
+        <input
+          type="password"
+          id={@id}
+          name={@name}
+          placeholder={(@kept && "••••••••••••") || @placeholder}
+          disabled={@disabled}
+          required={@required and !@kept}
+          autocomplete="new-password"
+          spellcheck="false"
+          dir="ltr"
+          aria-describedby={
+            [@id && @id <> "-kept", @described_by] |> Enum.filter(& &1) |> Enum.join(" ")
+          }
+          phx-debounce={@phx_debounce}
+          class={[field_class(), "h-[42px] ps-[13px] pe-[150px]", mono_font()]}
+        />
+      </span>
       <span
         id={@id && @id <> "-kept"}
         class="pointer-events-none absolute end-[9px] top-[11px] inline-flex items-center gap-1 rounded-[7px] bg-[#f2f1ec] px-2 py-[3px] text-[10.5px] leading-[1.35] font-bold text-[#5c5a54]"
       >
         <.glyph name="lock" size={11} />
-        {(@saved && gettext("Saved, not shown")) || gettext("Sealed when saved")}
+        {kept_words(@kept)}
       </span>
     </span>
     """
   end
+
+  @doc "What makes the box of a secret a new one: the form started over, or its record was saved."
+  @spec round(map()) :: String.t()
+  def round(%{form: %{data: %_resource{} = record}} = state) do
+    saved = Map.get(record, :updated_at) || Map.get(record, :version)
+    "#{Map.get(state, :opened) || 0}-#{:erlang.phash2(saved)}"
+  end
+
+  def round(state), do: to_string(Map.get(state, :opened) || 0)
+
+  defp kept_words(hint) when is_binary(hint) and hint != "",
+    do: gettext("Saved, ends in {$last}", last: String.slice(hint, -4, 4))
+
+  defp kept_words(true), do: gettext("Saved, not shown")
+  defp kept_words(_none), do: gettext("Sealed when saved")
 
   @doc "A value a form posts that nobody sees, such as the empty one that lets a list be emptied."
   def hidden_input(assigns) do

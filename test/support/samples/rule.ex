@@ -12,6 +12,9 @@ defmodule MishkaCommerce.Samples.Rule do
 
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
+  alias MishkaCommerce.Resources.Changes.SealSecrets
+  alias MishkaCommerce.Samples.Settings
+
   mishka_gervaz do
     form do
       fields do
@@ -88,23 +91,29 @@ defmodule MishkaCommerce.Samples.Rule do
 
       presentation do
         ui_adapter MishkaCommerceWeb.UIAdapter
+        template MishkaCommerceWeb.FormTemplates.Cards
       end
     end
   end
 
   actions do
-    defaults [
-      :read,
-      :destroy,
-      create: [:look, :conditions, :settings],
-      update: [:look, :conditions, :settings]
-    ]
+    defaults [:read, :destroy, create: [:look, :conditions, :settings]]
+
+    update :update do
+      primary? true
+      accept [:look, :conditions, :settings]
+      require_atomic? false
+    end
+  end
+
+  changes do
+    change {SealSecrets, attribute: :settings, struct: Settings}
   end
 
   attributes do
     uuid_primary_key :id, writable?: true
     attribute :look, :string, public?: true
     attribute :conditions, {:array, :map}, public?: true, default: []
-    attribute :settings, :map, public?: true, default: %{}
+    attribute :settings, :map, public?: true, default: %{}, sensitive?: true
   end
 end

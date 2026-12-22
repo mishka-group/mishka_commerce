@@ -18,7 +18,7 @@ defmodule MishkaCommerceWeb.FormTemplates.Meanwhile do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias Ash.Error.Changes.StaleRecord
-  alias MishkaCommerceWeb.FormTemplates.Shown
+  alias MishkaCommerceWeb.FormTemplates.{Gates, Shown}
   alias MishkaGervaz.Form.Web.DataLoader.RecordLoader
   alias MishkaGervaz.Form.Web.State
 
@@ -47,7 +47,7 @@ defmodule MishkaCommerceWeb.FormTemplates.Meanwhile do
       end
 
     theirs = for {%{name: name}, :theirs} <- changes, do: name
-    both = for {field, :both} <- changes, do: field
+    both = for {field, :both} <- changes, Gates.drawn?(field, state), do: field
 
     params =
       source |> AshPhoenix.Form.params() |> Map.drop(Enum.map(theirs, &to_string/1))

@@ -20,7 +20,7 @@ defmodule MishkaCommerceWeb.FormTemplates.Read do
   use MishkaGervaz.Form.Behaviours.Template
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  alias MishkaCommerceWeb.FormTemplates.Shown
+  alias MishkaCommerceWeb.FormTemplates.{Gates, Shown}
   alias MishkaCommerceWeb.UIAdapter
   alias MishkaGervaz.Form.Templates.Standard
   alias MishkaGervaz.Helpers
@@ -40,14 +40,12 @@ defmodule MishkaCommerceWeb.FormTemplates.Read do
 
   def render(%{static: static, state: state} = assigns) do
     groups =
-      for group <- static.groups,
-          rows = group |> Map.get(:resolved_fields, []) |> Shown.rows(state),
-          rows != [] do
+      for group <- Gates.groups(static, state) do
         %{
           name: group.name,
           label: Helpers.translate_text(Map.get(group, :resolved_label)),
           note: Helpers.translate_text(get_in(group, [:ui, :description])),
-          rows: rows
+          rows: Shown.rows(group.resolved_fields, state)
         }
       end
 

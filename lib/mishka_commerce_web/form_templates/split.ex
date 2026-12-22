@@ -26,7 +26,7 @@ defmodule MishkaCommerceWeb.FormTemplates.Split do
   use MishkaGervaz.Form.Behaviours.Template
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  alias MishkaGervaz.Form.Templates.Standard
+  alias MishkaCommerceWeb.FormTemplates.Gates
 
   @impl true
   def name, do: :commerce_split
@@ -38,7 +38,7 @@ defmodule MishkaCommerceWeb.FormTemplates.Split do
   def icon, do: "eye"
 
   @impl true
-  def render(%{state: %{loading: :denied}} = assigns), do: Standard.render(assigns)
+  def render(%{state: %{loading: :denied}} = assigns), do: Gates.standard(assigns)
 
   def render(assigns) do
     assigns =
@@ -54,7 +54,7 @@ defmodule MishkaCommerceWeb.FormTemplates.Split do
         "grid grid-cols-1 items-start gap-5",
         @beside != [] && "@min-[720px]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]"
       ]}>
-        <div class="min-w-0">{Standard.render(@alone)}</div>
+        <div class="min-w-0">{Gates.standard(@alone)}</div>
         <aside
           :if={@beside != [] and @state.form}
           aria-label={gettext("Preview")}

@@ -13,6 +13,7 @@ defmodule MishkaCommerce.Samples.Settings do
       derives: "sanitize(trim) validate(string, not_empty, max_len=120, regex=^https://)"
 
     field :api_key, String.t(), enforce: true, derives: "validate(string, not_empty)"
+    field :signing_secret, String.t(), derives: "validate(string, max_len=40)"
     field :days, integer(), default: 3, derives: "validate(integer, min_len=1, max_len=60)"
     field :loud, boolean(), default: false, derives: "validate(boolean)"
     field :every, String.t(), default: "day", derives: "validate(enum=String[day::week])"
