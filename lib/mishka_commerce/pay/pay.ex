@@ -12,7 +12,7 @@ defmodule MishkaCommerce.Pay do
       {:ok, %{url: url, checkout: checkout}} =
         Pay.checkout(site_id, %{
           way: way.key, cart_id: cart.id, cart_version: cart.version, attempt: cart.checkout_attempt,
-          total: total, tax: tax, lines: lines, success_url: thanks, cancel_url: checkout_page, email: cart.email
+          snapshot: snapshot, total: total, tax: tax, lines: lines, success_url: thanks, cancel_url: checkout_page, email: cart.email
         })
 
   ## What a checkout keeps to
@@ -30,13 +30,19 @@ defmodule MishkaCommerce.Pay do
   ## When the money arrives
 
   The payment's row (`MishkaCommerce.Pay.Payment`) is written and mishka_pay's `mishka_pay:payment:changed` tells
-  it (or `refresh/1`, as the buyer comes back). **An order counts as paid only by `settle/3`**, given the stored checkout. `paid_in_full?/1` asks later,
-  whether that is still so.
+  it, or `refresh/1` as the buyer comes back. `MishkaCommerce.Pay.Driving` then gives it to the module that writes
+  orders (`MishkaCommerce.Pay.Placing`), again and again until the money has its order. **An order counts as paid only by
+  `settle/3`**, given the stored checkout. `figures/3` says later what of it is paid, given back and owed.
 
   ## Money given back
 
   `refund/3` uses the keys the payment was made with, whatever the store changed since. Its `reference` is the id
-  of the refund's own row, so a job that runs twice gives the money back once. Call it outside a transaction.
+  of the refund's own row, so a job that runs twice gives the money back once. It never gives back more than was taken,
+  whoever else gives back at the same moment (`MishkaCommerce.Pay.Refunding`).
+
+  What asks a provider raises inside a transaction of the caller: `checkout/2`, `checkout_order/3`, `cart_changed/3`,
+  `order_changed/2`, `refresh/1`, `place_order/1`, `capture/1`, `refund/3`, `accept/2` and `give_back/2`. Only `settle/3`
+  belongs in one.
 
   ## What goes wrong
 
@@ -53,6 +59,8 @@ defmodule MishkaCommerce.Pay do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
+  require Ash.Query
+
   alias MishkaCommerce.{Events, Money, PluginRun, Settings}
 
   alias MishkaCommerce.Pay.{
@@ -66,13 +74,14 @@ defmodule MishkaCommerce.Pay do
     Tenant
   }
 
-  alias MishkaCommerce.Pay.{Tending, Way, WayInfo}
+  alias MishkaCommerce.Pay.{Driving, Figures, Keys, Moves, Refunding, Tending, Way, WayInfo}
+  alias MishkaCommerce.Pay.Validations.ThroughPay
 
   alias MishkaCommerce.Plugin.PayWay
   alias MishkaPay.Provider
 
   @event [:mishka_cms, :commerce_pay]
-  @by_hand "offline"
+  @free "free"
 
   @doc """
   The ways to pay the store's checkout offers now, in the order the store gave them. With the sale
@@ -102,6 +111,8 @@ defmodule MishkaCommerce.Pay do
     * `:way` - the key of one of `ways/1`
     * `:cart_id`, `:cart_version`, `:attempt` - which cart, a name for what is in it now (another one for each
       change of what it holds or costs), and how many times it was tried
+    * `:snapshot` - what is being bought, as a map: the order of this attempt is written from it, whatever the cart
+      becomes meanwhile. It is kept as JSON, so it comes back with names that are text
     * `:total` - a `MishkaCommerce.Money`, what the buyer pays
     * `:tax` - the `MishkaCommerce.Pay.TaxAnswer` that is in the total, or `nil` when
       `MishkaCommerce.Pay.Tax.calculate/3` said the store collects none. It has to be said
@@ -112,13 +123,18 @@ defmodule MishkaCommerce.Pay do
 
   It answers the `:url` to send the buyer to and the stored `:checkout`, which `settle/3` takes. Call it outside
   a transaction.
+
+  A cart that costs nothing needs no `:way` and asks no provider: the `:url` is nil, and `place_order/1` has its order
+  written at once.
   """
   @spec checkout(String.t(), map()) :: {:ok, map()} | {:error, String.t()}
   def checkout(
         site_id,
-        %{way: key, cart_version: _, total: %Money{minor: minor}, tax: tax} = asked
+        %{way: key, cart_version: _, snapshot: %{}, total: %Money{minor: minor}, tax: tax} = asked
       )
       when minor > 0 do
+    :ok = Moves.outside!("checkout/2")
+
     with %WayInfo{} = way <- Enum.find(ways(site_id, sale(asked)), gone(), &(&1.key == key)),
          :ok <- taxed(tax, site_id, asked, way.key_set),
          {:ok, checkout} <- terms(way, site_id, asked) do
@@ -126,8 +142,69 @@ defmodule MishkaCommerce.Pay do
     end
   end
 
-  def checkout(_site_id, %{cart_version: _version, total: _total, tax: _tax}),
+  def checkout(
+        site_id,
+        %{cart_version: _, snapshot: %{}, total: %Money{minor: 0}, tax: tax} = asked
+      ) do
+    :ok = Moves.outside!("checkout/2")
+    way = %{key: @free, provider: @free, by_hand: false, key_set: free_key_set(site_id)}
+
+    with :ok <- taxed(tax, site_id, asked, way.key_set),
+         {:ok, checkout} <- Opening.terms(site_id, cart_terms(way, false, asked)) do
+      Opening.open(checkout, %{})
+    end
+  end
+
+  def checkout(_site_id, %{cart_version: _version, snapshot: %{}, total: _total, tax: _tax}),
     do: {:error, gettext("There is nothing to pay.")}
+
+  # While every provider of the store is still tried out, an order that costs nothing is a trial too.
+  defp free_key_set(site_id) do
+    modes = for %{state: :on, mode: mode} <- connections(site_id), do: mode
+    if modes != [] and Enum.all?(modes, &(&1 == :test)), do: :test, else: :live
+  end
+
+  @doc """
+  Opens a checkout that pays an order there already is, for what is still owed on it: one whose money was let go, one
+  that was made dearer, one of which only a part was taken. `order` says its `:id` and its `:total` now, without what
+  the buyer sent back.
+
+  `asked` has the `:way`, `:success_url`, `:cancel_url` and what else `checkout/2` shows the provider. Asked twice it is
+  one checkout, and another way ends the one before. What is still held or waited for is not asked for again.
+  """
+  @spec checkout_order(String.t(), %{id: String.t(), total: Money.t()}, map()) ::
+          {:ok, map()} | {:error, String.t()}
+  def checkout_order(site_id, %{id: _id, total: %Money{} = total} = order, %{way: key} = asked) do
+    :ok = Moves.outside!("checkout_order/3")
+    figures = figures(site_id, order.id, total)
+    asked = Map.merge(asked, %{total: figures.to_ask, lines: nil})
+
+    with true <- figures.to_ask.minor > 0 || nothing(),
+         %WayInfo{} = way <- Enum.find(ways(site_id, sale(asked)), gone(), &(&1.key == key)),
+         terms = way_terms(way, hold?(way, site_id), total.currency),
+         {:ok, checkout} <- Opening.order_terms(site_id, order, terms) do
+      open(checkout, way, %{asked | total: Checkout.total(checkout)})
+    end
+  end
+
+  defp nothing, do: {:error, gettext("There is nothing to pay.")}
+
+  @doc """
+  The order `order` costs something else now, or was cancelled (a total of nothing): what was opened to pay it is ended
+  when it asks for another sum than is owed. Call it after commit.
+  """
+  @spec order_changed(String.t(), %{id: String.t(), total: Money.t()}) :: :ok
+  def order_changed(site_id, order) do
+    :ok = Moves.outside!("order_changed/2")
+    Opening.order_changed(site_id, order)
+  end
+
+  @doc """
+  What of the order `order_id`, which costs `total` now, is paid, given back, on its way and owed
+  (`MishkaCommerce.Pay.Figures`).
+  """
+  @spec figures(String.t(), String.t(), Money.t()) :: Figures.t()
+  defdelegate figures(site_id, order_id, total), to: Figures, as: :of
 
   defp gone, do: {:error, gettext("This way to pay is not offered now. Pick another one.")}
 
@@ -149,19 +226,25 @@ defmodule MishkaCommerce.Pay do
 
   defp count_again, do: {:error, gettext("The tax of this cart has to be worked out again.")}
 
-  defp terms(way, site_id, asked) do
-    Opening.terms(site_id, %{
-      cart_id: asked.cart_id,
-      cart_version: asked.cart_version,
-      attempt: asked.attempt,
+  defp terms(way, site_id, asked),
+    do: Opening.terms(site_id, cart_terms(way, hold?(way, site_id), asked))
+
+  defp cart_terms(way, hold, asked) do
+    asked
+    |> Map.take([:cart_id, :cart_version, :attempt, :snapshot])
+    |> Map.put(:total_minor, asked.total.minor)
+    |> Map.merge(way_terms(way, hold, asked.total.currency))
+  end
+
+  defp way_terms(way, hold, currency) do
+    %{
       way: way.key,
       provider: way.provider,
       key_set: way.key_set,
-      total_minor: asked.total.minor,
-      currency: asked.total.currency,
+      currency: currency,
       by_hand: way.by_hand,
-      hold: hold?(way, site_id)
-    })
+      hold: hold
+    }
   end
 
   defp open(checkout, way, asked) do
@@ -175,7 +258,10 @@ defmodule MishkaCommerce.Pay do
   An attempt that has its money is left alone, since the buyer paid what was asked.
   """
   @spec cart_changed(String.t(), String.t(), String.t()) :: :ok
-  defdelegate cart_changed(site_id, cart_id, version), to: Opening
+  def cart_changed(site_id, cart_id, version) do
+    :ok = Moves.outside!("cart_changed/3")
+    Opening.cart_changed(site_id, cart_id, version)
+  end
 
   defp attrs(checkout, way, asked) do
     %{
@@ -243,6 +329,37 @@ defmodule MishkaCommerce.Pay do
   @spec refresh(Checkout.t()) :: {:ok, Checkout.t()} | {:error, String.t()}
   defdelegate refresh(checkout), to: Tending
 
+  @doc """
+  Has the order of an attempt written now, for the page a buyer comes back to: after `refresh/1`, or at once for one that
+  costs nothing. The job does the same later, so nothing is lost when it is not called or answers `:later`.
+  """
+  @spec place_order(Checkout.t()) :: :done | :later | {:refused, String.t()}
+  def place_order(%Checkout{} = checkout) do
+    :ok = Moves.outside!("place_order/1")
+    now = Moves.now(checkout)
+
+    case {now, money_of(now)} do
+      {%{total_minor: 0}, _none} -> placed_free(now)
+      {_checkout, nil} -> :later
+      {_checkout, payment} -> Driving.drive(payment)
+    end
+  end
+
+  defp placed_free(checkout) do
+    case Driving.place(checkout, nil) do
+      :not_owed -> :later
+      outcome -> outcome
+    end
+  end
+
+  defp money_of(%{id: id, site_id: site_id}) do
+    Payment
+    |> Ash.Query.filter(reference == ^id)
+    |> Ash.Query.sort(provider_created_at: :desc, id: :desc)
+    |> Ash.read!(tenant: site_id, authorize?: false)
+    |> Enum.find(&(Driving.todo(&1) != nil))
+  end
+
   @doc false
   def not_open, do: gettext("This checkout is not open.")
 
@@ -251,34 +368,43 @@ defmodule MishkaCommerce.Pay do
   paid. `order` says what the order is: its `:id`, `:cart_id`, `:cart_version` and `:total`.
 
     * `{:ok, checkout}` - paid in full, now, and for this order. It says so once: ship it, count it;
+    * `{:part, checkout}` - its money was taken, but not all of it is there: a part was captured, or some went back
+      before. It says so once too. `figures/3` says what is owed, and `checkout_order/3` asks for it;
     * `{:already, checkout}` - it said so before, for the same payment and order. Do nothing again;
     * `{:held, checkout}` - the money is held on the card and not taken. Place the order, and ask again after
       `capture/1`;
     * `{:waiting, checkout}` - a person of the store marks it paid later. Place the order, unpaid;
     * `{:error, reason}` - it does not, and there must be no order by it. About the payment: `:another_store`,
       `:another_checkout`, `:another_provider`, `:another_key_set`, `:another_currency`, `:another_amount`,
-      `:another_order` (it paid another one), `:paid_twice` (the cart has an order with another payment),
+      `:another_order` (it paid another one), `:paid_twice` (the cart has an order with another payment, or the order
+      owes nothing any more),
       `:superseded`, `:closed`, `:given_back`, `:refunded`, `:partly_taken`, `:disputed`, `:not_paid`, `:gone`.
       About the order: `:another_cart`, `:cart_changed`, `:another_total`.
 
   Everything is read again and locked, so two callers at once get one `:ok`. Call it in the transaction that writes
   the order: both are written or neither is, and until then the payment has its notice. The order is a test order when
   `checkout.key_set` is `:test`.
+
+  The payment is nil for an attempt that costs nothing. For one that pays an order there already is, only the `:id` and
+  the `:total` of the order are compared.
+
+  A row of the cart or the order is locked before this is called, never after: the order of the locks is the cart, its
+  attempts, then the payments (`MishkaCommerce.Pay.Moves`).
   """
-  @spec settle(Checkout.t(), Payment.t(), Settling.order()) ::
-          {:ok | :held | :waiting | :already, Checkout.t()} | {:error, atom()}
+  @spec settle(Checkout.t(), Payment.t() | nil, Settling.order()) :: Settling.answer()
   def settle(
         %Checkout{} = checkout,
-        %Payment{} = payment,
+        payment,
         %{id: _id, cart_id: _cart_id, cart_version: _version, total: %Money{}} = order
-      ) do
+      )
+      when is_struct(payment, Payment) or payment == nil do
     answer = Settling.settle(checkout, payment, order)
 
     meta = %{
       site_id: checkout.site_id,
       provider: checkout.provider,
       checkout_id: checkout.id,
-      payment_id: payment.id,
+      payment_id: payment && payment.id,
       outcome: said(answer)
     }
 
@@ -290,21 +416,35 @@ defmodule MishkaCommerce.Pay do
   defp said({state, _checkout}), do: state
 
   @doc """
-  Whether the order of a stored checkout is paid in full at this moment: settled, and nothing of it given back or
-  disputed since. Ask it before what cannot be taken back, such as a download or a parcel.
+  Whether the order of a stored checkout is paid in full at this moment, for what it cost when it was placed: settled,
+  by one payment or by several, and nothing of it given back or disputed since. Ask it before what cannot be taken
+  back, such as a download or a parcel. An order that costs something else now asks `figures/3`.
   """
   @spec paid_in_full?(Checkout.t()) :: boolean()
   defdelegate paid_in_full?(checkout), to: Settling
 
   @doc """
-  Takes the money of a payment that is held on the card (`status: :authorized`), all of it. The row is written
-  when the provider tells.
+  Takes the money of a payment that is held on the card (`status: :authorized`), all of it, and tells its order. Money
+  with no order, or that somebody gives back, is not taken.
   """
   @spec capture(Payment.t()) :: {:ok, MishkaPay.Payment.t()} | {:error, String.t()}
   def capture(%Payment{} = payment) do
-    span(:capture, payment, fn ->
-      MishkaPay.capture_payment(payment.provider, payment.provider_id, payment.tenant)
-    end)
+    :ok = Moves.outside!("capture/1")
+
+    case Settling.payment(payment.id, payment.site_id) do
+      %{order_id: "" <> _, given_back_at: nil} = now -> take(now)
+      _no_order -> {:error, gettext("This money has no order, so it is not taken.")}
+    end
+  end
+
+  defp take(payment) do
+    with {:ok, _taken} = taken <-
+           span(:capture, payment, fn ->
+             MishkaPay.capture_payment(payment.provider, payment.provider_id, payment.tenant)
+           end) do
+      _or_by_the_job = with {:ok, now} <- Tending.read(payment), do: Driving.drive(now)
+      taken
+    end
   end
 
   @doc "What a payment is for, as the shop counts money."
@@ -324,34 +464,70 @@ defmodule MishkaCommerce.Pay do
   Gives `money` of a payment back, all or a part. `reference:` is the id of the refund's row and is needed;
   `by:` is the id of the person who does it, needed for a payment settled by hand, and `note:` why.
   """
-  @spec refund(Payment.t(), Money.t(), keyword()) ::
+  @spec refund(Payment.t(), Money.t() | :all, keyword()) ::
           {:ok, MishkaPay.Refund.t()} | {:error, String.t()}
-  def refund(%Payment{} = payment, %Money{} = money, opts) do
-    attrs =
-      %{
-        provider: payment.provider,
-        tenant: payment.tenant,
-        payment_id: payment.provider_id,
-        amount: to_pay(money),
-        reference: Keyword.fetch!(opts, :reference)
-      }
-      |> Map.merge(by_hand(payment, opts))
+  def refund(%Payment{} = payment, money, opts) when is_struct(money, Money) or money == :all do
+    :ok = Moves.outside!("refund/3")
+    reference = Keyword.fetch!(opts, :reference)
 
-    case money.minor > 0 and money.currency == payment.currency do
-      true -> span(:refund, payment, fn -> MishkaPay.refund(attrs) end)
-      false -> {:error, gettext("Money goes back in the currency it was paid in.")}
+    case Refunding.ask(payment, money, reference) do
+      {:ask, minor} -> sent(payment, minor, reference, opts)
+      {:done, refund} -> {:ok, refund}
+      {:error, sentence} -> {:error, sentence}
     end
   end
 
+  defp sent(payment, minor, reference, opts) do
+    {:ok, money} = Money.new(minor, payment.currency)
+
+    attrs =
+      Map.merge(
+        %{
+          provider: payment.provider,
+          tenant: payment.tenant,
+          payment_id: payment.provider_id,
+          amount: to_pay(money),
+          reference: reference
+        },
+        by_hand(payment, opts)
+      )
+
+    span(:refund, payment, fn ->
+      answer = MishkaPay.refund(attrs)
+      :ok = Refunding.answered(payment, reference, answer)
+      answer
+    end)
+  end
+
   @doc """
-  Lets the order of a payment be placed, though its attempt was replaced or ended, as the person in `opts`
-  (`actor:`). `commerce:payment:accepted` then tells whoever places orders.
+  Has the order of a payment placed, though its attempt was replaced or ended, as the person in `opts` (`actor:`): the
+  order of exactly what the buyer paid for. When a thing in it cannot be sold any more the answer is the sentence that
+  says so, nothing is accepted, and the money can still be given back.
   """
   @spec accept(Payment.t(), keyword()) :: {:ok, Payment.t()} | {:error, term()}
   def accept(%Payment{} = payment, opts) do
-    with {:ok, accepted} <- decided(payment, :accept, opts) do
+    :ok = Moves.outside!("accept/2")
+
+    with {:ok, accepted} <- decided(payment, :accept, opts),
+         :ok <- ordered(accepted) do
       :ok = PluginRun.tell(Events.payment_accepted(), %{payment: accepted}, accepted.site_id)
-      {:ok, accepted}
+      {:ok, Settling.payment(accepted.id, accepted.site_id)}
+    end
+  end
+
+  # What is not placed yet for any other reason is tried again by the job.
+  defp ordered(payment) do
+    case {Driving.drive(payment), Settling.payment(payment.id, payment.site_id)} do
+      {{:refused, sentence}, now} ->
+        :ok = now |> Settling.write(:system_unaccept, %{}) |> Settling.arrived()
+        {:error, sentence}
+
+      {_no_order, %{needs: :paid_twice} = now} ->
+        _not_accepted = Settling.write(now, :system_unaccept, %{})
+        {:error, gettext("Its order is paid by another payment. Give the money back.")}
+
+      _placed_or_later ->
+        :ok
     end
   end
 
@@ -361,6 +537,8 @@ defmodule MishkaCommerce.Pay do
   """
   @spec give_back(Payment.t(), keyword()) :: {:ok, Payment.t()} | {:error, term()}
   def give_back(%Payment{} = payment, opts) do
+    :ok = Moves.outside!("give_back/2")
+
     with {:ok, kept} <- decided(payment, :give_back, opts) do
       sent = send_back(kept)
 
@@ -382,7 +560,9 @@ defmodule MishkaCommerce.Pay do
   end
 
   defp decided(payment, action, opts) do
-    case Ash.update(payment, %{}, [action: action, tenant: payment.site_id] ++ opts) do
+    how = [action: action, tenant: payment.site_id, context: ThroughPay.context()]
+
+    case Ash.update(payment, %{}, how ++ opts) do
       {:ok, payment} ->
         {:ok, payment}
 
@@ -401,17 +581,17 @@ defmodule MishkaCommerce.Pay do
     end)
   end
 
-  defp send_back(payment) do
-    left = payment |> amount() |> Money.subtract(refunded(payment))
-    refund(payment, left, reference: payment.id, by: payment.given_back_by_id)
-  end
+  defp send_back(payment),
+    do: refund(payment, :all, reference: payment.id, by: payment.given_back_by_id)
 
   # Only a payment settled by hand says who gave the money back, and only a mishka_pay that has such
   # payments takes it.
-  defp by_hand(%{provider: @by_hand}, opts),
-    do: opts |> Keyword.take([:by, :note]) |> Map.new()
-
-  defp by_hand(_payment, _opts), do: %{}
+  defp by_hand(%{provider: provider}, opts) do
+    case Keys.by_hand?(provider) do
+      true -> opts |> Keyword.take([:by, :note]) |> Map.new()
+      false -> %{}
+    end
+  end
 
   @doc false
   def span(name, %{site_id: site_id, provider: provider, key_set: key_set}, fun) do

@@ -10,6 +10,7 @@ defmodule MishkaCommerce.Pay.WayInfo do
 
   use GuardedStruct
 
+  alias MishkaCommerce.Pay.Keys
   alias MishkaCommerce.Plugin.PayWay
   alias MishkaPay.Provider
 
@@ -48,7 +49,7 @@ defmodule MishkaCommerce.Pay.WayInfo do
       label: Provider.label_of(provider),
       summary: nil,
       icon: "card",
-      by_hand: false,
+      by_hand: Keys.by_hand?(provider),
       buyer_text: nil
     }
   end

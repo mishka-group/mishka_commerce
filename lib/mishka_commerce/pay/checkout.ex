@@ -17,9 +17,13 @@ defmodule MishkaCommerce.Pay.Checkout do
   | `:open` | the buyer can pay |
   | `:waiting` | an order was placed on it, and a person of the store marks the money received |
   | `:held` | an order was placed on it, and the money is held on the card, not taken |
-  | `:settled` | paid in full, for the one order in `order_id` |
+  | `:settled` | its money was taken, for the one order in `order_id` |
   | `:superseded` | the cart changed or a newer attempt was made. Paying it settles nothing by itself |
   | `:closed` | it ended with no payment |
+
+  It keeps its own `snapshot` of what was being bought, so the order of an attempt is always the one the buyer paid
+  for, whatever the cart became. An attempt with `for_order_id` pays an order there already is, for what is still owed
+  on it (`MishkaCommerce.Pay.checkout_order/3`). A cart has one order, and the database holds that.
 
   Only `MishkaCommerce.Pay.Moves` changes a state. Every write is the system's, and is announced on the `payments`
   topic. A job (`:tend`) ends at the provider what must not be paid any more and looks at the open ones no message
@@ -35,12 +39,15 @@ defmodule MishkaCommerce.Pay.Checkout do
     fragments: [MishkaCommerce.Resources.Fragments.PaymentPolicies]
 
   @terms [:cart_id, :cart_version, :attempt, :way, :provider, :key_set, :total_minor] ++
-           [:currency, :by_hand, :hold]
+           [:currency, :by_hand, :hold, :snapshot, :for_order_id]
 
   postgres do
     table "mishka_commerce_pay_checkouts"
     repo Application.compile_env!(:mishka_cms_core, :repo)
-    identity_wheres_to_sql one_payable: "state IN ('opening', 'open')"
+
+    identity_wheres_to_sql one_payable: "state IN ('opening', 'open')",
+                           one_cart_per_order: "for_order_id IS NULL",
+                           one_order_per_cart: "order_id IS NOT NULL AND for_order_id IS NULL"
 
     references do
       reference :site, on_delete: :delete
@@ -59,9 +66,10 @@ defmodule MishkaCommerce.Pay.Checkout do
         where expr(
                 fragment("cardinality(?) > 0", to_close) or
                   (is_nil(ended_at) and not is_nil(checkout_id) and by_hand == false and
-                     inserted_at > ago(3, :day) and
-                     (is_nil(looked_at) or looked_at < ago(15, :minute)) and
-                     inserted_at < ago(15, :minute))
+                     inserted_at < ago(15, :minute) and
+                     ((inserted_at > ago(3, :day) and
+                         (is_nil(looked_at) or looked_at < ago(15, :minute))) or
+                        (state == :held and (is_nil(looked_at) or looked_at < ago(6, :hour)))))
               )
 
         queue :commerce_pay
@@ -196,7 +204,7 @@ defmodule MishkaCommerce.Pay.Checkout do
       description "The set of keys it was opened with. An order of a `:test` one is no sale."
     end
 
-    attribute :total_minor, :integer, allow_nil?: false, public?: true, constraints: [min: 1]
+    attribute :total_minor, :integer, allow_nil?: false, public?: true, constraints: [min: 0]
     attribute :currency, :string, allow_nil?: false, public?: true, constraints: [max_length: 3]
     attribute :by_hand, :boolean, allow_nil?: false, public?: true, default: false
 
@@ -215,6 +223,19 @@ defmodule MishkaCommerce.Pay.Checkout do
     end
 
     attribute :checkout_id, :string, public?: true, description: "What the provider calls it."
+
+    attribute :snapshot, :map do
+      allow_nil? false
+      default %{}
+      sensitive? true
+
+      description "What was being bought, as the cart was. The order of this attempt is written from it."
+    end
+
+    attribute :for_order_id, :uuid,
+      public?: true,
+      description: "The order it was opened to pay, when there was one already."
+
     attribute :payment_id, :uuid, public?: true, description: "The payment that is for it."
     attribute :order_id, :uuid, public?: true, description: "The one order it pays."
 
@@ -237,7 +258,10 @@ defmodule MishkaCommerce.Pay.Checkout do
     identity :one_per_attempt, [:site_id, :cart_id, :attempt]
     identity :one_payable, [:site_id, :cart_id], where: expr(state in [:opening, :open])
     identity :one_per_payment, [:payment_id]
-    identity :one_per_order, [:order_id]
+    identity :one_cart_per_order, [:order_id], where: expr(is_nil(for_order_id))
+
+    identity :one_order_per_cart, [:site_id, :cart_id],
+      where: expr(not is_nil(order_id) and is_nil(for_order_id))
   end
 
   @doc "What the buyer was asked for."

@@ -121,3 +121,6 @@ config :mishka_installer, project_env: :dev
 config :mishka_installer, MishkaInstaller.MnesiaRepo,
   mnesia_dir: Path.expand(".mnesia/test"),
   essential: [MishkaInstaller.Event.Event, MishkaInstaller.Installer.Installer]
+
+# Who writes orders in the tests about money.
+config :mishka_commerce, placing: [MishkaCommerce.Test.Orders]

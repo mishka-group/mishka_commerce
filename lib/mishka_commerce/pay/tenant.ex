@@ -67,4 +67,8 @@ defmodule MishkaCommerce.Pay.Tenant do
   end
 
   def site_id(_other), do: nil
+
+  @doc "The Ash tenant of a row a store's id is kept on, for a job that finds it: the id itself."
+  @spec of_site(String.t()) :: String.t()
+  def of_site(site_id), do: site_id
 end

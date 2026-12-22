@@ -10,8 +10,12 @@ defmodule MishkaCommerce.Pay.Moves do
   A move is a compare and set in the database: it happens only from a state it may leave, so a late writer changes
   nothing. `move/3` then answers `{:lost, checkout}` with the row as it is now, and the caller says what is true.
 
-  `cart/3` locks every attempt of a cart, always in the order of their ids. A decision that reads more than one row
-  is made in it. Whoever locks a payment too does it after.
+  ## The order of the locks
+
+  **The cart, its attempts by id, then the payments by id.** Everybody who locks two of them keeps to it, orders and
+  carts too: a row of the cart or of the order is locked before `MishkaCommerce.Pay.settle/3` is called, never after.
+  `cart/3` takes the first two: an advisory lock on the cart's id, since a cart with no attempt has no row to lock,
+  then every attempt. A decision that reads more than one row is made in it.
   """
 
   require Ash.Query
@@ -29,19 +33,30 @@ defmodule MishkaCommerce.Pay.Moves do
   }
 
   @payable [:opening, :open]
+  @repo Application.compile_env!(:mishka_cms_core, :repo)
 
   @doc "The states each state may become."
   @spec paths() :: %{atom() => [atom()]}
   def paths, do: @paths
 
+  @doc "The states an attempt can be paid in."
+  @spec payable() :: [atom()]
+  def payable, do: @payable
+
   @doc "Whether a buyer can still pay the attempt and have an order by it."
   @spec payable?(Checkout.t()) :: boolean()
   def payable?(%Checkout{state: state}), do: state in @payable
 
-  @doc "Moves `checkout` to the state `to`, and writes `attrs` with it. Nothing is written when it is too late."
-  @spec move(Checkout.t(), atom(), map()) :: {:ok, Checkout.t()} | {:lost, Checkout.t()}
-  def move(%Checkout{} = checkout, to, attrs \\ %{}) do
-    from = for {state, next} <- @paths, to in next, do: state
+  @doc """
+  Moves `checkout` to the state `to`, and writes `attrs` with it. Nothing is written when it is too late. `from:` names
+  the states it may leave, when they are fewer than the paths say.
+  """
+  @spec move(Checkout.t(), atom(), map(), keyword()) ::
+          {:ok, Checkout.t()} | {:lost, Checkout.t()}
+  def move(%Checkout{} = checkout, to, attrs \\ %{}, opts \\ []) do
+    paths = for {state, next} <- @paths, to in next, do: state
+    from = Keyword.get(opts, :from, paths)
+    [] = from -- paths
 
     moved =
       checkout
@@ -79,12 +94,32 @@ defmodule MishkaCommerce.Pay.Moves do
   @spec cart(String.t(), String.t(), ([Checkout.t()] -> answer)) :: {:ok, answer} | :not_written
         when answer: term()
   def cart(site_id, cart_id, fun) do
-    decided = Ash.transaction(Checkout, fn -> {:said, site_id |> locked(cart_id) |> fun.()} end)
+    decided =
+      Ash.transaction(Checkout, fn ->
+        @repo.query!("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", ["pay:" <> cart_id])
+        {:said, site_id |> locked(cart_id) |> fun.()}
+      end)
 
     case decided do
       {:ok, {:said, answer}} -> {:ok, answer}
       {:error, _database} -> :not_written
     end
+  end
+
+  @doc """
+  Stops a caller that holds a transaction open: what comes next asks a provider, which can take seconds, and money that
+  moved there would not be undone with it. It is a mistake in the code, so it raises.
+  """
+  @spec outside!(String.t()) :: :ok
+  def outside!(what) do
+    if @repo.in_transaction?(),
+      do:
+        raise(
+          ArgumentError,
+          "MishkaCommerce.Pay.#{what} asks a provider: call it after the commit"
+        )
+
+    :ok
   end
 
   defp locked(site_id, cart_id) do

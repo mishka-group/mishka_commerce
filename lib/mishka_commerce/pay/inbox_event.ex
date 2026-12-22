@@ -12,7 +12,8 @@ defmodule MishkaCommerce.Pay.InboxEvent do
   `site_id` says which store it is about (`MishkaCommerce.Pay.Tenant`), and only a message for a store of
   Commerce is ever kept (`MishkaCommerce.Pay.Hooks.WebhookReceived`).
 
-  A store's admin reads the store's own with `:latest` and nothing else. The rest is the jobs' and a
+  A store's admin reads the store's own with `:latest` and nothing else, without `last_error`: what a listener or a
+  provider said when a message failed is text for the log, and can name what is not the store's. The rest is the jobs' and a
   master's, who may run a failed one again (`:process`), skip it and bring it back.
 
   Its two jobs run in Commerce's own queue, `commerce_pay`, not in the `mishka_pay_inbox` mishka_pay names:
@@ -29,6 +30,7 @@ defmodule MishkaCommerce.Pay.InboxEvent do
 
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCommerce.Pay.Changes.OfTenant
+  alias MishkaCommerce.Pay.Preparations.NoErrorText
   alias MishkaCommerce.Resources.Checks.Master
 
   @names ["admin:dashboard:commerce:payment", "admin:api:commerce:payment"]
@@ -87,7 +89,14 @@ defmodule MishkaCommerce.Pay.InboxEvent do
       description "The latest messages of one provider for one store, the newest first."
       argument :site_id, :uuid, allow_nil?: false
       argument :provider, :string, allow_nil?: false
-      prepare build(sort: [inserted_at: :desc], limit: 6)
+
+      prepare build(
+                sort: [inserted_at: :desc],
+                limit: 6,
+                select: [:id, :site_id, :provider, :type, :status, :processed_at, :inserted_at]
+              )
+
+      prepare NoErrorText
       filter expr(site_id == ^arg(:site_id) and provider == ^arg(:provider))
     end
   end

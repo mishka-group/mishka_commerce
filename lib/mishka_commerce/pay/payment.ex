@@ -28,6 +28,17 @@ defmodule MishkaCommerce.Pay.Payment do
   `:accept` lets the order of an older attempt be placed, `:give_back` keeps every order away from it, and
   `MishkaCommerce.Pay.give_back/3` then sends it.
 
+  A payment that names no attempt of this store is `:not_from_shop`: it was made elsewhere with the same keys, by
+  another store or another copy of this one. Nobody here can accept it or give it back.
+
+  ## Nothing is forgotten
+
+  Every write of the provider's word sets `drive_at`, and the job `:drive` comes back to the row until its money has an
+  order that knows of it (`MishkaCommerce.Pay.Driving`). What hears `mishka_pay:payment:changed` only makes it faster.
+
+  `going_back` is what was asked to be given back and by which reference, written before the provider is asked
+  (`MishkaCommerce.Pay.Refunding`).
+
   ## Real time
 
   A write is announced as `commerce:payment:created|updated`, for one site too, and on the `payments` topic.
@@ -38,22 +49,23 @@ defmodule MishkaCommerce.Pay.Payment do
     domain: MishkaCommerce,
     data_layer: AshPostgres.DataLayer,
     notifiers: [Ash.Notifier.PubSub],
-    extensions: [MishkaPay.Ash.Resource],
+    extensions: [MishkaPay.Ash.Resource, AshOban],
     fragments: [MishkaCommerce.Resources.Fragments.PaymentPolicies]
 
   alias MishkaCommerce.Pay.Changes.{OwnTenant, ProviderFacts}
   alias MishkaCommerce.Pay.Tenant
+  alias MishkaCommerce.Pay.Validations.ThroughPay
   alias MishkaPay.Ash.Payment.Sync
   alias MishkaPay.Ash.Resource.Kinds
 
   @kept [:provider, :provider_id, :tenant]
   @synced for {name, _type, _opts} <- Kinds.attributes(:payment), name not in @kept, do: name
-  @facts [:way, :fee_minor, :risk_level]
+  @facts [:way, :fee_minor, :risk_level, :drive_at]
 
   @acceptable [:no_order, :superseded, :closed]
   @reasons @acceptable ++
              [:paid_twice, :another_amount, :another_currency, :another_key_set] ++
-             [:another_provider, :unknown_checkout, :not_from_shop, :money_gone]
+             [:another_provider, :not_from_shop, :money_gone]
 
   # The two a person settles a payment with are newer than mishka_pay 0.0.4.
   @actions Enum.filter(
@@ -89,7 +101,64 @@ defmodule MishkaCommerce.Pay.Payment do
     code_interface?(false)
   end
 
+  oban do
+    triggers do
+      trigger :drive do
+        action :drive
+        where expr(not is_nil(drive_at) and drive_at <= now())
+        queue :commerce_pay
+        scheduler_cron "* * * * *"
+        max_attempts 1
+        lock_for_update? false
+        read_action :to_drive
+        use_tenant_from_record? true
+        worker_module_name __MODULE__.DriveWorker
+        scheduler_module_name __MODULE__.DriveScheduler
+      end
+    end
+  end
+
   actions do
+    read :to_drive do
+      description "The payments of every store the job comes back to."
+      multitenancy :allow_global
+      pagination keyset?: true, required?: false
+    end
+
+    update :drive do
+      description "Has the order of this payment written or settled, when it has to be."
+      accept []
+      require_atomic? false
+      transaction? false
+      change MishkaCommerce.Pay.Changes.DrivePayment
+    end
+
+    update :system_driven do
+      description "Says when the job comes back to it, or that it need not."
+      accept [:drive_at, :drive_tries]
+    end
+
+    update :system_going_back do
+      description "Notes what is asked to be given back, before the provider is asked."
+      accept [:going_back, :drive_at]
+    end
+
+    update :system_unaccept do
+      description "Its order could not be placed, so nobody accepted it."
+      accept []
+      change filter(expr(is_nil(order_id)))
+      change set_attribute(:accepted_at, nil)
+      change set_attribute(:accepted_by_id, nil)
+    end
+
+    update :system_unlink_order do
+      description "The order is paid by another payment, so this one is money with no order."
+      accept []
+      change set_attribute(:order_id, nil)
+      change set_attribute(:needs, :paid_twice)
+      change set_attribute(:needs_since, &DateTime.utc_now/0)
+    end
+
     read :read do
       description "The store's payments."
       primary? true
@@ -109,6 +178,7 @@ defmodule MishkaCommerce.Pay.Payment do
       change OwnTenant
       change {Sync, announce?: true}
       change ProviderFacts
+      change MishkaCommerce.Pay.Changes.RefundsSeen
     end
 
     read :needs_you do
@@ -136,6 +206,7 @@ defmodule MishkaCommerce.Pay.Payment do
                )
              )
 
+      validate ThroughPay
       change atomic_update(:accepted_at, expr(accepted_at || now()))
       change set_attribute(:accepted_by_id, actor(:id))
     end
@@ -151,6 +222,7 @@ defmodule MishkaCommerce.Pay.Payment do
                )
              )
 
+      validate ThroughPay
       change atomic_update(:given_back_at, expr(given_back_at || now()))
       change set_attribute(:given_back_by_id, actor(:id))
     end
@@ -176,7 +248,15 @@ defmodule MishkaCommerce.Pay.Payment do
   end
 
   policies do
-    policy action([:sync, :system_link_order, :system_needs]) do
+    bypass AshOban.Checks.AshObanInteraction do
+      authorize_if always()
+    end
+
+    policy action([:to_drive, :drive, :system_driven, :system_going_back, :system_unaccept]) do
+      forbid_if always()
+    end
+
+    policy action([:sync, :system_link_order, :system_unlink_order, :system_needs]) do
       forbid_if always()
     end
   end
@@ -191,8 +271,16 @@ defmodule MishkaCommerce.Pay.Payment do
     publish_all :update, ["area", "payments", "changed"]
   end
 
+  # A payment a person marks paid or cancels moves without its provider's message.
+  changes do
+    change set_attribute(:drive_at, &DateTime.utc_now/0),
+      on: [:update],
+      where: [action_is([:mark_paid, :cancel, :accept])]
+  end
+
   multitenancy do
     parse_attribute {Tenant, :site_id, []}
+    tenant_from_attribute {Tenant, :of_site, []}
   end
 
   attributes do
@@ -220,6 +308,20 @@ defmodule MishkaCommerce.Pay.Payment do
     attribute :accepted_by_id, :uuid, public?: true
     attribute :given_back_at, :utc_datetime_usec, public?: true
     attribute :given_back_by_id, :uuid, public?: true
+
+    attribute :going_back, :map do
+      allow_nil? false
+      default %{}
+
+      description "What was asked to be given back, by its reference: how much, and how far it is."
+    end
+
+    attribute :drive_at, :utc_datetime_usec do
+      default &DateTime.utc_now/0
+      description "When the job looks at it again. Nothing when it need not."
+    end
+
+    attribute :drive_tries, :integer, allow_nil?: false, default: 0
 
     attribute :key_set, :atom do
       allow_nil? false

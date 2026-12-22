@@ -19,6 +19,8 @@ defmodule MishkaCommerce.Test.Provider do
     * `during: fun` - runs once, with the page's id, while the store still waits for the answer to its opening. A
       race is one line then, and the same each time.
 
+  It gives back no more than it took, and counts in `over` how often it was asked to.
+
   `MishkaCommerce.Test.Pay` is the simpler one, for a test about one call.
   """
 
@@ -31,7 +33,15 @@ defmodule MishkaCommerce.Test.Provider do
   def start do
     {:ok, provider} =
       Agent.start_link(fn ->
-        %{pages: %{}, payments: %{}, answered: %{}, down: false, closes: true, during: nil}
+        %{
+          pages: %{},
+          payments: %{},
+          answered: %{},
+          down: false,
+          closes: true,
+          during: nil,
+          over: 0
+        }
       end)
 
     PayTest.stub_http(&answer(&1, provider))
@@ -116,13 +126,17 @@ defmodule MishkaCommerce.Test.Provider do
     |> Req.Test.json(%{"error" => %{"type" => "api_error", "message" => "down"}})
   end
 
-  # The same request twice is done once.
+  # The same request twice is done once, at the same moment too.
+  defp once(nil, conn, params, provider), do: reply(conn.method, conn.path_info, params, provider)
+
   defp once(key, conn, params, provider) do
-    with nil <- now(provider).answered[key] do
-      reply = reply(conn.method, conn.path_info, params, provider)
-      if key, do: Agent.update(provider, &put_in(&1, [:answered, key], reply))
-      reply
-    end
+    :global.trans({{provider, key}, self()}, fn ->
+      with nil <- now(provider).answered[key] do
+        reply = reply(conn.method, conn.path_info, params, provider)
+        Agent.update(provider, &put_in(&1, [:answered, key], reply))
+        reply
+      end
+    end)
   end
 
   defp reply("POST", ["v1", "checkout", "sessions"], params, provider) do
@@ -160,15 +174,61 @@ defmodule MishkaCommerce.Test.Provider do
   defp reply("GET", ["v1", "payment_intents", id], _params, provider),
     do: {200, payment(id, now(provider))}
 
-  defp reply("POST", ["v1", "payment_intents", id, "cancel"], _params, provider) do
-    put(provider, :payments, id, %{"status" => "canceled"})
-    {200, payment(id, now(provider))}
-  end
+  defp reply("POST", ["v1", "payment_intents", id, "cancel"], _params, provider),
+    do: held(provider, id, "canceled")
+
+  defp reply("POST", ["v1", "payment_intents", id, "capture"], _params, provider),
+    do: held(provider, id, "succeeded")
 
   defp reply("POST", ["v1", "refunds"], %{"payment_intent" => id} = params, provider) do
     minor = String.to_integer(params["amount"])
-    had = now(provider).payments[id][:refunded] || 0
-    charge = %{"object" => "charge", "id" => "ch_" <> id, "amount_refunded" => had + minor}
+    payment = now(provider).payments[id]
+    had = payment[:refunded] || 0
+
+    if had + minor > taken(payment) do
+      Agent.update(provider, &%{&1 | over: &1.over + 1})
+      {400, %{"error" => %{"type" => "invalid_request_error", "message" => "too much"}}}
+    else
+      given_back(provider, id, had, minor)
+    end
+  end
+
+  defp reply(_method, _path, _params, _provider), do: {200, %{"object" => "list", "data" => []}}
+
+  # Held money is taken or let go once, whoever is first.
+  defp held(provider, id, status) do
+    done =
+      Agent.get_and_update(provider, fn now ->
+        case now.payments[id]["status"] do
+          "requires_capture" -> {:ok, put_in(now, [:payments, id, "status"], status)}
+          _over -> {:over, now}
+        end
+      end)
+
+    case done do
+      :ok ->
+        {200, payment(id, now(provider))}
+
+      :over ->
+        {400, %{"error" => %{"type" => "invalid_request_error", "message" => "not held"}}}
+    end
+  end
+
+  @doc "What it took of a payment it knows, in the smallest unit."
+  @spec taken(map()) :: non_neg_integer()
+  def taken(%{"status" => "succeeded"} = payment),
+    do: payment["amount_received"] || payment["amount"]
+
+  def taken(_not_taken), do: 0
+
+  defp given_back(provider, id, had, minor) do
+    charge =
+      Map.merge(now(provider).payments[id]["latest_charge"] || %{}, %{
+        "object" => "charge",
+        "id" => "ch_" <> id,
+        "amount_refunded" => had + minor
+      })
+
     put(provider, :payments, id, %{:refunded => had + minor, "latest_charge" => charge})
 
     {200,
@@ -182,8 +242,6 @@ defmodule MishkaCommerce.Test.Provider do
        "created" => System.system_time(:second)
      }}
   end
-
-  defp reply(_method, _path, _params, _provider), do: {200, %{"object" => "list", "data" => []}}
 
   defp payment(id, %{payments: payments}),
     do: PayTest.stripe_object(:payment_intent, Map.drop(payments[id], [:set, :refunded]))

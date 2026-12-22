@@ -70,6 +70,10 @@ defmodule MishkaCommerce.Pay.Keys do
     end
   end
 
+  @doc "Whether a person of the store settles what `provider` opens, as the provider itself says."
+  @spec by_hand?(String.t()) :: boolean()
+  def by_hand?(provider), do: match?({:ok, _provider}, Provider.capable(provider, :by_hand))
+
   @doc """
   The set a value of field `name` belongs to by the way it is written, or nil when it does not say
   (`MishkaPay.Credentials.Field.mode_of/2`, which mishka_pay 0.0.4 does not have).

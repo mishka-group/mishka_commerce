@@ -5,7 +5,8 @@
 defmodule MishkaCommerce.Pay.Hooks.PaymentChanged do
   @moduledoc """
   Says what a payment that was just written is for (`MishkaCommerce.Pay.Settling.arrived/1`), before anybody
-  else hears of it.
+  else hears of it, and starts the job that brings it to its order. No order is placed here: mishka_pay stops who takes
+  longer than some seconds and tells nobody. Without this the job finds the payment by itself, a minute later.
   """
 
   use MishkaInstaller.Event.Hook,
@@ -17,6 +18,7 @@ defmodule MishkaCommerce.Pay.Hooks.PaymentChanged do
   @impl true
   def call(%{record: %Payment{} = payment} = state) do
     :ok = Settling.arrived(payment)
+    AshOban.run_trigger(payment, :drive)
     {:reply, state}
   end
 

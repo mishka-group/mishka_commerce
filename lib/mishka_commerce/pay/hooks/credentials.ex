@@ -62,10 +62,11 @@ defmodule MishkaCommerce.Pay.Hooks.Credentials do
   end
 
   if @by_hand do
-    defp by_hand("offline"), do: %{extra: %{store: @store}}
+    defp by_hand(provider),
+      do: if(Keys.by_hand?(provider), do: %{extra: %{store: @store}}, else: %{})
+  else
+    defp by_hand(_needs_nothing), do: %{}
   end
-
-  defp by_hand(_needs_nothing), do: %{}
 
   # One secret that cannot be opened makes the whole set unusable. A half set would sell and never hear
   # that it was paid.

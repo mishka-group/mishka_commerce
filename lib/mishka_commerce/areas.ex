@@ -74,6 +74,13 @@ defmodule MishkaCommerce.Areas do
   @spec listeners() :: [module()]
   def listeners, do: fold(:listeners)
 
+  @doc """
+  The modules that write the order of a payment: the areas' and those of `config :mishka_commerce, placing: [...]`, for a
+  host or a test that keeps orders of its own.
+  """
+  @spec placing() :: [module()]
+  def placing, do: fold(:placing) ++ Application.get_env(:mishka_commerce, :placing, [])
+
   defp fold(callback, args \\ []),
     do: @having |> Map.fetch!(callback) |> Enum.flat_map(&apply(&1, callback, args))
 end
