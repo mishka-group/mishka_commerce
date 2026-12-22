@@ -371,11 +371,11 @@ defmodule MishkaCommerce.Offers.DiscountTest do
       assert {:error, _} = Ash.get(CodeFile, id, tenant: site_id(world), actor: person(packer))
     end
 
+    # 30,000 letters over 31 are 968 each, and five deviations of a fair draw are 153.
     test "a drawn code is even over its letters" do
       drawn = "AB" |> Codes.made(3_000) |> Enum.map_join(&String.slice(&1, 3..-1//1))
       counts = drawn |> String.graphemes() |> Enum.frequencies()
       assert map_size(counts) == 31
-      # 18,000 letters over 31: 581 each. Six deviations of a fair draw is 143.
       assert Enum.all?(counts, fn {_letter, count} -> count in 815..1_121 end)
     end
   end

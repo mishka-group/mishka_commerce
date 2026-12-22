@@ -112,7 +112,6 @@ defmodule MishkaCommerce.Buyers.SegmentTest do
       id = thing(world, :studios).id
       assert {:error, _} = Ash.get(SegmentFile, id, tenant: site_id(world), actor: person(seller))
 
-      # What a discount's form offers is what it is called.
       assert Segments.names(site_id(world)) == [{"Studios", id}]
     end
 
