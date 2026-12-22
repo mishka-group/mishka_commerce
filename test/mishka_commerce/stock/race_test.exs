@@ -71,8 +71,10 @@ defmodule MishkaCommerce.Stock.RaceTest do
   defp answers(timed), do: Enum.map(timed, &elem(&1, 1))
   defp won(answers), do: Enum.count(answers, &match?({:ok, _done}, &1))
 
+  # Anything else that is no answer of the stock, such as a deadlock, is a failure of its own.
   defp refused?({:error, %Short{}}), do: true
-  defp refused?(_answer), do: false
+  defp refused?({:error, error}), do: flunk(inspect(error))
+  defp refused?({:ok, _done}), do: false
 
   test "one of two gets the last unit", %{world: world} do
     world = stocked(world, :mug, 1)

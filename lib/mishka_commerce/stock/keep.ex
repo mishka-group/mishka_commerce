@@ -92,14 +92,14 @@ defmodule MishkaCommerce.Stock.Keep do
   end
 
   # The one atomic update settles it. Who comes second at the last units looks again at what is left of the
-  # place, now with its row locked, so the second answer is final.
+  # place, now with its row locked, so the second answer is final. Only that row: this one may already hold a
+  # later place than another it would lock, and the two would wait for each other.
   defp hold_at(level, wanted, id, site_id) do
     some = min(wanted, level.on_shelf - level.held)
 
     with true <- some > 0,
          :short <- Levels.shift(site_id, id, level.location_id, %{held: some}) do
-      %{^id => now} = Levels.read([id], site_id, true)
-      left = Enum.find(now, &(&1.id == level.id))
+      left = Levels.lock(level, site_id)
       again(min(wanted, left.on_shelf - left.held), level, id, site_id)
     else
       false -> 0
