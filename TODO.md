@@ -35,6 +35,18 @@ grep -rn "# TODO" lib
 - An import takes a link to a file. Choosing a file on this computer comes with the Io lane, and so does the
   run itself: the form hands over an `IoRequest` and nothing reads it yet.
 
+## Products and One product
+
+- With the orders lane: "Units sold, 30 days", the sales in money, "Best selling first" (#29); "Sales" and "Latest orders
+  with it" (#30). Until then the list counts the units sent.
+- With Collections (lane 3.3): their filter, tile, bulk action and chips, and "same collection" of the related ones.
+- With the Io lane (8.1): Import, and an export as Excel or JSON that runs in the background.
+- With the product editor (lane 3.2): "Add product", "Edit" and "Translate" draw once its routes are there
+  (`MishkaCommerceWeb.Shared.Pages`), and so does "Open in Stock" with lane 3.4.
+- With the storefront: "View on the site" and the whole address. Now the card shows the last part of it.
+- With their lanes: the custom fields' card, the payment fee of "Money on one unit", "Ask Automation".
+- The phone board (#64) has a live switch and one sheet for price and stock. Here the phone has the page in one column.
+
 ## Settings
 
 - The card's picture is the shop icon for every store. The design has a mark of the store's own, which no

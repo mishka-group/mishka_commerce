@@ -359,6 +359,14 @@ in development so a page can be compared with its board.
 What a test goes through as one pipe: its stores, the people in them and the things it made
 (`MishkaCommerce.Test.World`).
 
+**Price grid**:
+The variants as a sheet to type prices, the shelf and the status in, saved together.
+_Avoid_: bulk editor, spreadsheet
+
+**Move** (of a product):
+A change of its status that a press does, with an Undo that takes back only that change.
+_Avoid_: transition
+
 **Stand-in**:
 A test's own function in the place of something outside: a plugin's answer, a payment provider.
 _Avoid_: mock, fake
