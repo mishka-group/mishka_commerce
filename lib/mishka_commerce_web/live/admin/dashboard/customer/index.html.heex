@@ -1,0 +1,531 @@
+<%!--
+SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+
+SPDX-License-Identifier: Apache-2.0
+--%>
+
+<RecordPage.not_here
+  :if={is_nil(@customer)}
+  title={gettext("This customer is not here")}
+  text={gettext("The link may be old, or the customer belongs to another store.")}
+  back={gettext("All customers")}
+  navigate={path(@socket, "/admin/dashboard/commerce/customers")}
+  testid="commerce-customer-not-here"
+/>
+
+<div :if={@customer} class="mk-page flex flex-col gap-4" data-testid="commerce-customer-page">
+  <Components.design_styles
+    nonce={assigns[:csp_nonce]}
+    page={__MODULE__}
+    user={@current_user}
+    counts={assigns[:sidebar_counts]}
+  />
+  <Components.page_head
+    title={called(@customer)}
+    crumbs={[
+      %{label: gettext("Commerce"), navigate: path(@socket, "/admin/dashboard/commerce")},
+      %{
+        label: gettext("Customers"),
+        navigate: path(@socket, "/admin/dashboard/commerce/customers")
+      },
+      %{label: called(@customer)}
+    ]}
+    live_held={@live_held}
+    testid="commerce-customer-head"
+  >
+    <:pill>
+      <Components.chip testid="commerce-customer-since">{since(@customer)}</Components.chip>
+      <Components.store_label :if={@store} name={@store} />
+      <Components.pill
+        :if={@customer.blocked}
+        entry={Design.pill(:bad, gettext("Blocked"))}
+        testid="commerce-customer-blocked-pill"
+      />
+      <Components.pill
+        :if={@customer.no_tax and not @customer.is_erased}
+        entry={Design.pill(:info, gettext("No tax"))}
+        testid="commerce-customer-no-tax-pill"
+      />
+      <Components.pill
+        :if={@customer.is_erased}
+        entry={Design.pill(:mute, gettext("Erased"))}
+        testid="commerce-customer-erased-pill"
+      />
+    </:pill>
+    <:sub>{under(@customer)}</:sub>
+    <:actions>
+      <Slots.place name={Events.customer_actions()} user={@user} record={@customer} />
+    </:actions>
+  </Components.page_head>
+
+  <Components.banner
+    :if={@customer.blocked and not @customer.is_erased}
+    tone={:bad}
+    icon="lock"
+    title={
+      gettext(
+        "This buyer is blocked: the checkout does not take an order from this email or address."
+      )
+    }
+    testid="commerce-customer-blocked"
+  >
+    {@customer.block_reason}
+    <:action>
+      <Components.action_button
+        variant={:small}
+        phx-click="lift_block"
+        data-testid="commerce-customer-lift-block"
+      >
+        {gettext("Lift the block")}
+      </Components.action_button>
+    </:action>
+  </Components.banner>
+
+  <Components.banner
+    :if={@customer.is_erased}
+    tone={:mute}
+    icon="trash"
+    title={
+      gettext(
+        "This person was erased on {$day}: the name, the email and the addresses are removed.",
+        day: Localized.date(@customer.erased_at)
+      )
+    }
+    testid="commerce-customer-erased"
+  >
+    {gettext("Nothing is left to change here.")}
+  </Components.banner>
+
+  <div
+    :if={Slots.parts(Events.customer_tiles(), @user, %{record: @customer}) != []}
+    class="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3.5 max-[640px]:grid-cols-2"
+  >
+    <Slots.place name={Events.customer_tiles()} user={@user} record={@customer} />
+  </div>
+
+  <div class="grid grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] items-start gap-4 max-[1100px]:grid-cols-1">
+    <div class="flex min-w-0 flex-col gap-4">
+      <Slots.place name={Events.customer_main()} user={@user} record={@customer} />
+
+      <Components.card
+        title={gettext("Store credit")}
+        sub={
+          gettext("A balance they spend at the checkout, before the card is asked for the rest.")
+        }
+        testid="commerce-customer-credit-card"
+      >
+        <:tools>
+          <Components.action_button
+            :if={not @customer.is_erased}
+            variant={:small}
+            icon="coin"
+            phx-click={FormWindow.open(@windows.credit)}
+            aria-haspopup="dialog"
+            data-testid="commerce-customer-credit-change"
+          >
+            {gettext("Add or take away")}
+          </Components.action_button>
+        </:tools>
+        <div class="flex flex-wrap items-baseline gap-2.5 pb-3">
+          <span
+            class={[
+              "text-[26px] font-semibold",
+              (@balance.minor > 0 && "text-[#17161a]") || "text-[#8a877f]",
+              Components.space_font()
+            ]}
+            data-testid="commerce-customer-balance"
+          >
+            {Money.format(@balance)}
+          </span>
+          <span class="text-[12px] font-semibold text-[#6f6d68]">
+            {(@balance.minor > 0 && gettext("comes off their next order")) ||
+              gettext("Nothing to spend. You can give some as a gesture or a gift.")}
+          </span>
+        </div>
+        <.live_component
+          :if={@customer.credit_currency}
+          module={Live}
+          id={@tables[StoreCredit]}
+          resource={StoreCredit}
+          current_user={@user}
+          fixed_filters={%{customer: @customer.id}}
+        />
+        <Slots.place name={Events.customer_credit()} user={@user} record={@customer} />
+      </Components.card>
+
+      <Components.card
+        title={gettext("Addresses")}
+        sub={
+          gettext(
+            "Where their parcels and invoices go. The first one is used unless they pick another."
+          )
+        }
+        testid="commerce-customer-addresses-card"
+      >
+        <:tools>
+          <Components.action_button
+            :if={not @customer.is_erased}
+            variant={:small}
+            icon="plus"
+            phx-click={FormWindow.open(@windows.address)}
+            aria-haspopup="dialog"
+            data-testid="commerce-customer-address-add"
+          >
+            {gettext("Address")}
+          </Components.action_button>
+        </:tools>
+        <.live_component
+          module={Live}
+          id={@tables[Address]}
+          resource={Address}
+          current_user={@user}
+          fixed_filters={%{customer: @customer.id}}
+        />
+      </Components.card>
+
+      <Components.card
+        title={gettext("What happened")}
+        testid="commerce-customer-history-card"
+      >
+        <.live_component
+          module={Live}
+          id={@tables[CustomerEvent]}
+          resource={CustomerEvent}
+          current_user={@user}
+          fixed_filters={%{customer: @customer.id}}
+        />
+        <Slots.place name={Events.customer_timeline()} user={@user} record={@customer} />
+      </Components.card>
+    </div>
+
+    <div class="flex min-w-0 flex-col gap-4">
+      <Components.card testid="commerce-customer-contact">
+        <div class="flex items-center gap-3">
+          <Components.avatar name={called(@customer)} size={48} />
+          <div class="min-w-0 flex-1">
+            <div class="truncate text-[15px] font-bold text-[#17161a]">
+              <bdi>{called(@customer)}</bdi>
+            </div>
+            <div class="truncate text-[12px] font-semibold text-[#6f6d68]">
+              <bdi>
+                {(@customer.is_erased && gettext("No name, email or address is kept")) ||
+                  @customer.local_name || @customer.email}
+              </bdi>
+            </div>
+          </div>
+          <Components.action_button
+            :if={not @customer.is_erased}
+            variant={:icon}
+            icon="edit"
+            label={gettext("Change their details")}
+            phx-click={FormWindow.open(@windows.edit, record_id: @customer.id)}
+            aria-haspopup="dialog"
+            data-testid="commerce-customer-edit"
+          />
+        </div>
+        <div :if={not @customer.is_erased} class="pt-3.5">
+          <Components.facts lines testid="commerce-customer-facts">
+            <:fact label={gettext("Email")}><bdi>{@customer.email}</bdi></:fact>
+            <:fact :if={@customer.phone} label={gettext("Phone")}>
+              <bdi>{@customer.phone}</bdi>
+            </:fact>
+            <:fact :if={lives(@customer)} label={gettext("Lives in")}>
+              <bdi>{lives(@customer)}</bdi>
+            </:fact>
+            <:fact label={gettext("Written to in")}>{language(@customer)}</:fact>
+          </Components.facts>
+          <div class="border-t border-[#f0efea] pt-1">
+            <Components.toggle_row
+              first
+              on={@customer.takes_emails == true}
+              title={gettext("Takes emails")}
+              help={emails(@consent)}
+              testid="commerce-customer-emails"
+              phx-click="emails"
+            />
+          </div>
+        </div>
+      </Components.card>
+
+      <Components.card
+        :if={not @customer.is_erased}
+        title={gettext("Tags")}
+        testid="commerce-customer-tags-card"
+      >
+        <:tools>
+          <Components.action_button
+            variant={:small}
+            icon="plus"
+            phx-click={FormWindow.open(@windows.tag)}
+            aria-haspopup="dialog"
+            data-testid="commerce-customer-tag-add"
+          >
+            {gettext("Tag")}
+          </Components.action_button>
+        </:tools>
+        <div class="flex flex-wrap items-center gap-1.5" data-testid="commerce-customer-tags">
+          <Components.chip :for={tag <- @customer.tags} class="gap-1.5">
+            <bdi class="truncate">{tag}</bdi>
+            <button
+              type="button"
+              phx-click="untag"
+              phx-value-tag={tag}
+              aria-label={gettext("Remove the tag {$tag}", tag: tag)}
+              data-testid="commerce-customer-untag"
+              class="inline-flex size-4 cursor-pointer items-center justify-center rounded border-0 bg-transparent p-0 text-[#6f6d68] hover:text-[#a23a52] max-[640px]:size-9"
+            >
+              <Components.glyph name="x" size={10} stroke="2.4" />
+            </button>
+          </Components.chip>
+          <span :if={@customer.tags == []} class="text-[12px] font-semibold text-[#6f6d68]">
+            {gettext("No tag. A tag can open a discount for this buyer.")}
+          </span>
+        </div>
+      </Components.card>
+
+      <Components.card
+        :if={not @customer.is_erased}
+        title={gettext("Notes")}
+        sub={gettext("Only your team sees them.")}
+        testid="commerce-customer-notes-card"
+      >
+        <:tools>
+          <Components.action_button
+            variant={:small}
+            icon="plus"
+            phx-click={FormWindow.open(@windows.note)}
+            aria-haspopup="dialog"
+            data-testid="commerce-customer-note-add"
+          >
+            {gettext("Note")}
+          </Components.action_button>
+        </:tools>
+        <.live_component
+          module={Live}
+          id={@tables[CustomerNote]}
+          resource={CustomerNote}
+          current_user={@user}
+          fixed_filters={%{customer: @customer.id}}
+        />
+      </Components.card>
+
+      <Components.card
+        :if={not @customer.is_erased}
+        title={gettext("Tax")}
+        sub={gettext("For a business buyer, or one who pays no tax.")}
+        testid="commerce-customer-tax-card"
+      >
+        <:tools>
+          <Components.action_button
+            variant={:small}
+            icon="edit"
+            phx-click={FormWindow.open(@windows.tax)}
+            aria-haspopup="dialog"
+            data-testid="commerce-customer-tax-edit"
+          >
+            {(@customer.tax_number && gettext("Change")) || gettext("Add a number")}
+          </Components.action_button>
+        </:tools>
+        <Components.facts lines testid="commerce-customer-tax-facts">
+          <:fact label={gettext("Tax number")}>
+            <bdi>{@customer.tax_number || gettext("None")}</bdi>
+          </:fact>
+          <:fact :if={fit(@customer)} label={gettext("Format")}>
+            <Components.pill
+              entry={Design.pill(elem(fit(@customer), 0), elem(fit(@customer), 1))}
+              testid="commerce-customer-tax-fit"
+            />
+          </:fact>
+        </Components.facts>
+        <div class="border-t border-[#f0efea] pt-1">
+          <Components.toggle_row
+            first
+            on={@customer.no_tax}
+            title={gettext("No tax on their orders")}
+            help={
+              (@customer.no_tax && @customer.no_tax_reason) ||
+                gettext("Off: tax is counted as for everybody.")
+            }
+            testid="commerce-customer-no-tax"
+            phx-click="tax"
+          />
+        </div>
+      </Components.card>
+
+      <Components.card
+        :if={not @customer.is_erased}
+        title={gettext("On this site")}
+        sub={gettext("The same person as a user of the CMS.")}
+        testid="commerce-customer-site-card"
+      >
+        <Components.facts lines testid="commerce-customer-site-facts">
+          <:fact label={gettext("Account")}>
+            {(@customer.has_account && gettext("Yes")) ||
+              gettext("None yet")}
+          </:fact>
+        </Components.facts>
+        <div
+          :for={merged <- @merged}
+          class="mt-3 flex items-center gap-2 text-[12px] font-semibold text-[#5c5a54]"
+          data-testid="commerce-customer-merged"
+        >
+          <Components.glyph name="link" size={13} />
+          <span class="min-w-0 truncate">
+            {gettext("Merged with {$who}", who: merged.email || gettext("an erased customer"))}
+          </span>
+        </div>
+        <Components.action_button
+          class="mt-3.5 w-full"
+          variant={:secondary}
+          icon="link"
+          phx-click={FormWindow.open(MergeWindow.id())}
+          aria-haspopup="dialog"
+          data-testid="commerce-customer-merge"
+        >
+          {gettext("Merge with…")}
+        </Components.action_button>
+        <p class="mt-2 mb-0 text-[11.5px] font-medium text-[#6f6d68]">
+          {gettext("For the same person twice: once as a guest, once with an account.")}
+        </p>
+      </Components.card>
+
+      <Slots.place name={Events.customer_side()} user={@user} record={@customer} />
+
+      <Components.card
+        :if={not @customer.is_erased}
+        title={gettext("Their data")}
+        sub={gettext("What they agreed to, and whether they may order.")}
+        testid="commerce-customer-data-card"
+      >
+        <Components.facts lines testid="commerce-customer-data-facts">
+          <:fact label={gettext("News by email")}>{emails(@consent)}</:fact>
+          <:fact :if={proof(@consent)} label={gettext("Where they said yes")}>
+            {proof(@consent)}
+          </:fact>
+          <:fact :if={@consent && @consent.agreed && @consent.actor} label={gettext("Written by")}>
+            {@consent.actor.name}
+          </:fact>
+          <:fact
+            :if={@consent && @consent.agreed && @consent.text_shown}
+            label={gettext("The words")}
+          >
+            <bdi>{@consent.text_shown}</bdi>
+          </:fact>
+        </Components.facts>
+        <Components.action_button
+          :if={not @customer.blocked}
+          class="mt-3.5 w-full"
+          variant={:secondary}
+          icon="lock"
+          phx-click="ask_block"
+          data-testid="commerce-customer-block"
+        >
+          {gettext("Block this buyer")}
+        </Components.action_button>
+        <Components.action_button
+          :if={@customer.blocked}
+          class="mt-3.5 w-full"
+          variant={:secondary}
+          icon="lock"
+          phx-click="lift_block"
+          data-testid="commerce-customer-unblock"
+        >
+          {gettext("Lift the block")}
+        </Components.action_button>
+      </Components.card>
+    </div>
+  </div>
+
+  <.live_component
+    module={FormWindow}
+    id={@windows.edit}
+    resource={Customer}
+    current_user={@user}
+    title={gettext("Change their details")}
+    sub={gettext("How you call them and how you reach them.")}
+    icon="user"
+    width={600}
+    save={gettext("Save")}
+  />
+
+  <.live_component
+    module={FormWindow}
+    id={@windows.credit}
+    resource={StoreCredit}
+    current_user={@user}
+    title={gettext("Store credit of {$name}", name: called(@customer))}
+    sub={
+      gettext(
+        "The balance is {$balance} now. They spend it at the checkout before the card. This cannot be taken back.",
+        balance: Money.format(@balance)
+      )
+    }
+    icon="coin"
+    width={560}
+    save={gettext("Save")}
+    defaults={%{customer_id: @customer.id, currency: @balance.currency}}
+  />
+
+  <.live_component
+    module={FormWindow}
+    id={@windows.address}
+    resource={Address}
+    current_user={@user}
+    title={gettext("Address of {$name}", name: called(@customer))}
+    icon="home"
+    width={600}
+    save={gettext("Save the address")}
+    defaults={%{customer_id: @customer.id}}
+  />
+
+  <.live_component
+    module={FormWindow}
+    id={@windows.note}
+    resource={CustomerNote}
+    current_user={@user}
+    title={gettext("Note on {$name}", name: called(@customer))}
+    sub={gettext("Only your team sees it.")}
+    icon="edit"
+    width={520}
+    save={gettext("Save the note")}
+    defaults={%{customer_id: @customer.id}}
+  />
+
+  <.live_component
+    module={FormWindow}
+    id={@windows.tag}
+    resource={TagForm}
+    current_user={@user}
+    title={gettext("Add a tag")}
+    sub={gettext("A discount can be only for buyers with a tag.")}
+    icon="tag"
+    width={460}
+    save={gettext("Add the tag")}
+    defaults={%{customer_ids: [@customer.id]}}
+  />
+
+  <.live_component
+    module={FormWindow}
+    id={@windows.tax}
+    resource={TaxForm}
+    current_user={@user}
+    title={gettext("Tax number of {$name}", name: called(@customer))}
+    sub={tax_help(@customer)}
+    icon="percent"
+    width={520}
+    save={gettext("Save the number")}
+    defaults={
+      %{
+        customer_id: @customer.id,
+        version: @customer.version,
+        country: @customer.country,
+        tax_number: @customer.tax_number
+      }
+    }
+  />
+
+  <MergeWindow.window merge={@buyers_merge} />
+</div>
+
+<Ask.window question={@question} />
+<Toast.toasts toasts={@gervaz_toasts} ui={UIAdapter} />
