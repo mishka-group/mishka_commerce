@@ -5,8 +5,8 @@
 defmodule MishkaCommerce.TestRouter do
   @moduledoc """
   The routes this extension's suite drives: its admin pages behind the CMS's own entry gate (anything
-  held under `admin:dashboard`), mirroring the scope the CMS mounts them in
-  (`docs/agents/extension-wiring.md`).
+  held under `admin:dashboard`), and its webhooks with no sign-in and no CSRF check,
+  mirroring the scopes the CMS mounts them in (`docs/agents/extension-wiring.md`).
   """
 
   use Phoenix.Router
@@ -41,5 +41,16 @@ defmodule MishkaCommerce.TestRouter do
       extension_routes(:admin)
       live("/commerce-samples/forms", MishkaCommerce.Samples.FormsPage)
     end
+  end
+
+  pipeline :extension_api do
+    plug(:fetch_session)
+    plug(MishkaCmsCore.Runtime.Plugs.SiteLookupPlug)
+  end
+
+  scope "/" do
+    pipe_through [:extension_api]
+
+    extension_routes(:api)
   end
 end
