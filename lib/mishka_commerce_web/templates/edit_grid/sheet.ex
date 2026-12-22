@@ -561,13 +561,7 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
     do: Map.merge(wrong, errors, fn _id, one, two -> Map.merge(one, two) end)
 
   # The first cell that needs a look, in the order of the screen, and then those out of sight.
-  defp first(%{
-         wrong: wrong,
-         errors: errors,
-         rows: rows,
-         names: names,
-         table: %{columns: columns}
-       }) do
+  defp first(%{wrong: wrong, errors: errors, rows: rows, table: %{columns: columns}}, names) do
     words = over(wrong, errors)
     ids = Enum.map(rows, & &1.id)
 
