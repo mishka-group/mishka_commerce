@@ -44,6 +44,9 @@ Read first, in the `__extensions/` folder of the CMS checkout:
   id comes back with another one.
 - **A page with an `EditGrid` attaches `Templates.EditGrid.Leaving`** after `Ask`, and draws its `guard/1` and `window/1`, so
   leaving asks while something is typed. What a cell must be goes in the grid's `check:` option.
+- **LiveView does not patch the value of the box the cursor is in, nor right after it left.** The server cannot say what such a box
+  shows. So a grid never changes a box by itself: the cell says "Now it is 13.00." with "Show it", and a save compares with what
+  the box showed. A box that must say something else gets a new `id`.
 - **A filter no control shows is `visible` for everybody and named in `quiet:`**, with `Components.mark_bar/1` over the list:
   gervaz drops a filter that is not visible from the address.
 - **Every table names the gate**: `events do hooks MishkaCommerceWeb.Templates.Gate.Hooks end`. A template
@@ -142,6 +145,12 @@ moves is read once for the page, its blocks are worked out from that read, and a
 | A button to a page of a later lane | `Shared.Pages.path/2`, `nil` until its route is there |
 | The number in the menu | a notifier and an `@reboot` action (`Catalogue.Notifiers.CountProducts`); a plain tone is no badge on a phone |
 | A menu at the end of a row | `actions_layout do dropdown [:more] end` |
+
+## A day and a time
+
+A moment is kept in UTC and told on the clock of its store: `TimeZones.at(moment, site_id)` before `Localized.date/1`, and "today" is
+`TimeZones.today(site_id)`. A table loads `calculate :store_time, :term, {StoreTime, of: :inserted_at}`, one read for each store.
+A `Date` is written as it is, and "3 minutes ago" needs neither.
 
 ## A resource with many pages
 
