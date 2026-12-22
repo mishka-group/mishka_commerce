@@ -13,7 +13,13 @@ SPDX-License-Identifier: Apache-2.0
   testid="commerce-customer-not-here"
 />
 
-<div :if={@customer} class="flex flex-col gap-4" data-testid="commerce-customer-page">
+<div :if={@customer} class="mk-page flex flex-col gap-4" data-testid="commerce-customer-page">
+  <Components.design_styles
+    nonce={assigns[:csp_nonce]}
+    page={__MODULE__}
+    user={@current_user}
+    counts={assigns[:sidebar_counts]}
+  />
   <Components.page_head
     title={called(@customer)}
     crumbs={[
@@ -97,14 +103,12 @@ SPDX-License-Identifier: Apache-2.0
     <Slots.place name={Events.customer_tiles()} user={@user} record={@customer} />
   </div>
 
-  <div class="grid grid-cols-[minmax(0,1fr)_340px] items-start gap-4 max-[1100px]:grid-cols-1">
+  <div class="grid grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] items-start gap-4 max-[1100px]:grid-cols-1">
     <div class="flex min-w-0 flex-col gap-4">
       <Slots.place name={Events.customer_main()} user={@user} record={@customer} />
 
       <Components.card
         title={gettext("Store credit")}
-        icon="coin"
-        tone={:ok}
         sub={
           gettext("A balance they spend at the checkout, before the card is asked for the rest.")
         }
@@ -124,17 +128,22 @@ SPDX-License-Identifier: Apache-2.0
         </:tools>
         <div class="flex flex-wrap items-baseline gap-2.5 pb-3">
           <span
-            class={["text-[26px] font-semibold text-[#17161a]", Components.space_font()]}
+            class={[
+              "text-[26px] font-semibold",
+              (@balance.minor > 0 && "text-[#17161a]") || "text-[#8a877f]",
+              Components.space_font()
+            ]}
             data-testid="commerce-customer-balance"
           >
             {Money.format(@balance)}
           </span>
           <span class="text-[12px] font-semibold text-[#6f6d68]">
             {(@balance.minor > 0 && gettext("comes off their next order")) ||
-              gettext("nothing to spend now")}
+              gettext("Nothing to spend. You can give some as a gesture or a gift.")}
           </span>
         </div>
         <.live_component
+          :if={@customer.credit_currency}
           module={Live}
           id={@tables[StoreCredit]}
           resource={StoreCredit}
@@ -146,7 +155,6 @@ SPDX-License-Identifier: Apache-2.0
 
       <Components.card
         title={gettext("Addresses")}
-        icon="home"
         sub={
           gettext(
             "Where their parcels and invoices go. The first one is used unless they pick another."
@@ -177,7 +185,6 @@ SPDX-License-Identifier: Apache-2.0
 
       <Components.card
         title={gettext("What happened")}
-        icon="history"
         testid="commerce-customer-history-card"
       >
         <.live_component
@@ -192,7 +199,7 @@ SPDX-License-Identifier: Apache-2.0
     </div>
 
     <div class="flex min-w-0 flex-col gap-4">
-      <Components.block testid="commerce-customer-contact">
+      <Components.card testid="commerce-customer-contact">
         <div class="flex items-center gap-3">
           <Components.avatar name={called(@customer)} size={48} />
           <div class="min-w-0 flex-1">
@@ -217,7 +224,7 @@ SPDX-License-Identifier: Apache-2.0
           />
         </div>
         <div :if={not @customer.is_erased} class="pt-3.5">
-          <Components.facts columns={1} testid="commerce-customer-facts">
+          <Components.facts lines testid="commerce-customer-facts">
             <:fact label={gettext("Email")}><bdi>{@customer.email}</bdi></:fact>
             <:fact :if={@customer.phone} label={gettext("Phone")}>
               <bdi>{@customer.phone}</bdi>
@@ -227,8 +234,9 @@ SPDX-License-Identifier: Apache-2.0
             </:fact>
             <:fact label={gettext("Written to in")}>{language(@customer)}</:fact>
           </Components.facts>
-          <div class="mt-3.5 border-t border-[#f0efea] pt-3.5">
+          <div class="border-t border-[#f0efea] pt-1">
             <Components.toggle_row
+              first
               on={@customer.takes_emails == true}
               title={gettext("Takes emails")}
               help={emails(@consent)}
@@ -237,33 +245,14 @@ SPDX-License-Identifier: Apache-2.0
             />
           </div>
         </div>
-      </Components.block>
+      </Components.card>
 
-      <Components.block
+      <Components.card
         :if={not @customer.is_erased}
         title={gettext("Tags")}
         testid="commerce-customer-tags-card"
       >
-        <div class="flex flex-wrap items-center gap-1.5" data-testid="commerce-customer-tags">
-          <span
-            :for={tag <- @customer.tags}
-            class="inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border border-[#e5e3dc] bg-white px-2.5 text-[11.5px] font-bold text-[#5c5a54]"
-          >
-            <bdi class="truncate">{tag}</bdi>
-            <button
-              type="button"
-              phx-click="untag"
-              phx-value-tag={tag}
-              aria-label={gettext("Remove the tag {$tag}", tag: tag)}
-              data-testid="commerce-customer-untag"
-              class="inline-flex size-5 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-[#6f6d68] hover:text-[#a23a52] max-[640px]:size-7"
-            >
-              <Components.glyph name="x" size={10} stroke="2.4" />
-            </button>
-          </span>
-          <span :if={@customer.tags == []} class="text-[12px] font-semibold text-[#6f6d68]">
-            {gettext("No tag. A tag can open a discount for this buyer.")}
-          </span>
+        <:tools>
           <Components.action_button
             variant={:small}
             icon="plus"
@@ -273,8 +262,26 @@ SPDX-License-Identifier: Apache-2.0
           >
             {gettext("Tag")}
           </Components.action_button>
+        </:tools>
+        <div class="flex flex-wrap items-center gap-1.5" data-testid="commerce-customer-tags">
+          <Components.chip :for={tag <- @customer.tags} class="gap-1.5">
+            <bdi class="truncate">{tag}</bdi>
+            <button
+              type="button"
+              phx-click="untag"
+              phx-value-tag={tag}
+              aria-label={gettext("Remove the tag {$tag}", tag: tag)}
+              data-testid="commerce-customer-untag"
+              class="inline-flex size-4 cursor-pointer items-center justify-center rounded border-0 bg-transparent p-0 text-[#6f6d68] hover:text-[#a23a52] max-[640px]:size-9"
+            >
+              <Components.glyph name="x" size={10} stroke="2.4" />
+            </button>
+          </Components.chip>
+          <span :if={@customer.tags == []} class="text-[12px] font-semibold text-[#6f6d68]">
+            {gettext("No tag. A tag can open a discount for this buyer.")}
+          </span>
         </div>
-      </Components.block>
+      </Components.card>
 
       <Components.card
         :if={not @customer.is_erased}
@@ -319,7 +326,7 @@ SPDX-License-Identifier: Apache-2.0
             {(@customer.tax_number && gettext("Change")) || gettext("Add a number")}
           </Components.action_button>
         </:tools>
-        <Components.facts columns={1} testid="commerce-customer-tax-facts">
+        <Components.facts lines testid="commerce-customer-tax-facts">
           <:fact label={gettext("Tax number")}>
             <bdi>{@customer.tax_number || gettext("None")}</bdi>
           </:fact>
@@ -330,8 +337,9 @@ SPDX-License-Identifier: Apache-2.0
             />
           </:fact>
         </Components.facts>
-        <div class="mt-3.5 border-t border-[#f0efea] pt-3.5">
+        <div class="border-t border-[#f0efea] pt-1">
           <Components.toggle_row
+            first
             on={@customer.no_tax}
             title={gettext("No tax on their orders")}
             help={
@@ -350,10 +358,10 @@ SPDX-License-Identifier: Apache-2.0
         sub={gettext("The same person as a user of the CMS.")}
         testid="commerce-customer-site-card"
       >
-        <Components.facts columns={1} testid="commerce-customer-site-facts">
+        <Components.facts lines testid="commerce-customer-site-facts">
           <:fact label={gettext("Account")}>
-            {(@customer.has_account && gettext("Yes, they sign in with this email")) ||
-              gettext("None yet. They can make one with the same email.")}
+            {(@customer.has_account && gettext("Yes")) ||
+              gettext("None yet")}
           </:fact>
         </Components.facts>
         <div
@@ -367,7 +375,7 @@ SPDX-License-Identifier: Apache-2.0
           </span>
         </div>
         <Components.action_button
-          class="mt-3.5"
+          class="mt-3.5 w-full"
           variant={:secondary}
           icon="link"
           phx-click={FormWindow.open(MergeWindow.id())}
@@ -389,7 +397,7 @@ SPDX-License-Identifier: Apache-2.0
         sub={gettext("What they agreed to, and whether they may order.")}
         testid="commerce-customer-data-card"
       >
-        <Components.facts columns={1} testid="commerce-customer-data-facts">
+        <Components.facts lines testid="commerce-customer-data-facts">
           <:fact label={gettext("News by email")}>{emails(@consent)}</:fact>
           <:fact :if={proof(@consent)} label={gettext("Where they said yes")}>
             {proof(@consent)}
@@ -406,7 +414,7 @@ SPDX-License-Identifier: Apache-2.0
         </Components.facts>
         <Components.action_button
           :if={not @customer.blocked}
-          class="mt-3.5"
+          class="mt-3.5 w-full"
           variant={:secondary}
           icon="lock"
           phx-click="ask_block"
@@ -416,7 +424,7 @@ SPDX-License-Identifier: Apache-2.0
         </Components.action_button>
         <Components.action_button
           :if={@customer.blocked}
-          class="mt-3.5"
+          class="mt-3.5 w-full"
           variant={:secondary}
           icon="lock"
           phx-click="lift_block"

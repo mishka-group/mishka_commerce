@@ -4,7 +4,13 @@ SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishk
 SPDX-License-Identifier: Apache-2.0
 --%>
 
-<div class="flex flex-col gap-4" data-testid="commerce-customers-page">
+<div class="mk-page flex flex-col gap-4" data-testid="commerce-customers-page">
+  <Components.design_styles
+    nonce={assigns[:csp_nonce]}
+    page={__MODULE__}
+    user={@current_user}
+    counts={assigns[:sidebar_counts]}
+  />
   <Components.page_head
     title={gettext("Customers")}
     crumbs={[
@@ -62,7 +68,6 @@ SPDX-License-Identifier: Apache-2.0
 
   <Components.card
     title={gettext("A buyer is a user of the site")}
-    icon="user"
     sub={gettext("The shop does not keep a second list of people.")}
     testid="commerce-customers-about"
   >

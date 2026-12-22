@@ -80,7 +80,7 @@ defmodule MishkaCommerceWeb.Parts.Buyers.MergeWords do
     do: %{label: person.name, value: value, description: "#{person.email} · #{account(person)}"}
 
   defp account(%{account?: true}), do: gettext("has an account")
-  defp account(_guest), do: gettext("bought as a guest")
+  defp account(_guest), do: gettext("no account")
 
   @doc "The cards of the email that is kept."
   @spec email_options(map()) :: [map()]

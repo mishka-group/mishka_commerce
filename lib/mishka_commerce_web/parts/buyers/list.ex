@@ -77,9 +77,9 @@ defmodule MishkaCommerceWeb.Parts.Buyers.List do
   defp money(_none), do: nil
 
   @doc "The first tag, and how many more."
-  @spec tags(term(), map()) :: Phoenix.LiveView.Rendered.t()
-  def tags(tags, _record) do
-    {shown, more} = tags |> List.wrap() |> Enum.split(1)
+  @spec tags(map()) :: Phoenix.LiveView.Rendered.t()
+  def tags(%{tags: tags}) do
+    {shown, more} = Enum.split(tags, 1)
     assigns = %{__changed__: nil, shown: shown, more: more}
 
     ~H"""
@@ -136,11 +136,10 @@ defmodule MishkaCommerceWeb.Parts.Buyers.List do
   def by_mail(query, "no", _state), do: Ash.Query.filter(query, not takes_emails)
   def by_mail(query, _any, _state), do: query
 
-  @doc "The orders the list can be put in, beside the newest buyer first."
+  @doc "The orders the list can be put in, beside its own: the newest buyer first."
   @spec order_options() :: [{String.t(), String.t()}]
   def order_options do
     [
-      {gettext("Newest buyer first"), "new"},
       {gettext("Name, A to Z"), "name"},
       {gettext("Most store credit first"), "credit"}
     ]

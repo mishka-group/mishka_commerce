@@ -29,13 +29,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customers.Index do
 
   alias MishkaCmsCore.Accounts.AdminSite
   alias MishkaCmsCore.Localized
-  alias MishkaCmsCore.Runtime.States.SiteState
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, LivePage, Windows}
   alias MishkaCommerce.{Buyers, Events, Failure}
   alias MishkaCommerce.Buyers.{Customer, MergeForm, TagForm}
   alias MishkaCommerceWeb.{Components, Slots, UIAdapter}
   alias MishkaCommerceWeb.Parts.Buyers.{List, MergeWindow}
-  alias MishkaCommerceWeb.Shared.{FormWindow, LiveSwitch, SavedViews}
+  alias MishkaCommerceWeb.Shared.{FormWindow, LiveSwitch, SavedViews, StoreName}
   alias MishkaGervaz.Table.Web.Live
   alias MishkaGervaz.Toast
 
@@ -49,7 +48,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customers.Index do
       socket
       |> assign(
         page_title: gettext("Customers"),
-        store: store(user.site_id),
+        store: StoreName.of(user.site_id),
         list: @list,
         add: @add,
         tag: @tag,
@@ -81,15 +80,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customers.Index do
       |> numbers()
 
     {:ok, new_socket}
-  end
-
-  defp store(nil), do: nil
-
-  defp store(site_id) do
-    case SiteState.get(site_id) do
-      {:ok, %{name: name}} -> name
-      {:error, :not_found} -> gettext("this store")
-    end
   end
 
   defp numbers(%{assigns: %{current_user: user}} = socket),

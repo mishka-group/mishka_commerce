@@ -58,6 +58,10 @@ defmodule MishkaCommerce.Buyers.Fragments.NoteList do
       end
 
       row_actions do
+        actions_layout do
+          width "104px"
+        end
+
         action :remove do
           type :destroy
 
@@ -68,7 +72,7 @@ defmodule MishkaCommerce.Buyers.Fragments.NoteList do
 
           ui do
             label fn -> dgettext("mishka_gervaz", "Remove") end
-            icon "hero-trash"
+            icon "trash"
           end
         end
       end

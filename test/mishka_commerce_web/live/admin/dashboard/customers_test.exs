@@ -89,6 +89,27 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomersTest do
     assert html =~ other.site.name
   end
 
+  test "a master who picked one store sees that store's alone, and works in it", %{
+    conn: conn,
+    store: store
+  } do
+    mara = customer(store, "Mara Voss")
+    foreign = customer(Test.store(), "Someone Else")
+
+    {:ok, picker, _html} = live(conn, "/admin/dashboard/commerce/languages")
+    send(picker.pid, {:store_picked, store.site.id})
+    assert_redirect(picker, "/admin/dashboard/commerce/languages")
+
+    html = conn |> list() |> render()
+    assert html =~ "Mara Voss"
+    refute html =~ "Someone Else"
+
+    {:ok, _view, html} = live(conn, "#{@path}/#{mara.id}")
+    assert html =~ "mara.voss@example.com"
+    {:ok, _view, html} = live(conn, "#{@path}/#{foreign.id}")
+    refute html =~ "Someone Else"
+  end
+
   test "somebody who holds only orders cannot open customers", %{site: site, store: store} do
     %{id: id} = customer(store, "Mara Voss")
     orders = admin_conn(site, ["admin:dashboard:commerce:order"])
@@ -115,6 +136,18 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomersTest do
     end
 
     assert filter(view, %{"q" => "%"}) =~ "No customer matches"
+  end
+
+  test "a saved view keeps the filters and never what was searched", %{site: site, store: store} do
+    customer(store, "Mara Voss")
+    view = list(admin_conn(site, @keeper))
+    filter(view, %{"q" => "mara", "order" => "name"})
+    view |> element("[data-testid=commerce-customers-view-save]") |> render_click()
+    submit(view, "commerce-saved-view", %{"name" => "In order", "scope" => "store"})
+
+    assert [kept] = MishkaCommerce.saved_views!("customers", by(store))
+    refute inspect(kept.filters) =~ "mara"
+    assert inspect(kept.filters) =~ "name"
   end
 
   test "hostile text in the search and the name is text", %{site: site, store: store} do

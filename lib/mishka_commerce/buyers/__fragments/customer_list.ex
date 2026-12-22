@@ -116,9 +116,11 @@ defmodule MishkaCommerce.Buyers.Fragments.CustomerList do
           end
         end
 
-        column :tags do
+        column :tagged do
+          static true
+          requires [:tags]
           label fn -> dgettext("mishka_gervaz", "Tags") end
-          render &List.tags/2
+          render &List.tags/1
 
           ui do
             width "minmax(130px,1fr)"
@@ -159,6 +161,7 @@ defmodule MishkaCommerce.Buyers.Fragments.CustomerList do
 
           ui do
             label fn -> dgettext("mishka_gervaz", "Emails") end
+            prompt dgettext_noop("mishka_gervaz", "Everyone")
           end
         end
 
@@ -167,7 +170,8 @@ defmodule MishkaCommerce.Buyers.Fragments.CustomerList do
           apply &List.ordered/3
 
           ui do
-            label fn -> dgettext("mishka_gervaz", "Order") end
+            label fn -> dgettext("mishka_gervaz", "In order of") end
+            prompt dgettext_noop("mishka_gervaz", "Newest first")
           end
         end
       end

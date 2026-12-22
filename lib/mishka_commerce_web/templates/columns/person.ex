@@ -36,7 +36,7 @@ defmodule MishkaCommerceWeb.Templates.Columns.Person do
       <Components.avatar name={@name} tone={(@faded && :mute) || @tone} size={32} />
       <span class="min-w-0">
         <span class="block truncate text-[12.5px] font-bold text-[#17161a]">
-          <bdi>{@name}</bdi><bdi :if={@also} class="ms-1.5 font-medium text-[#6f6d68]">{@also}</bdi>
+          <bdi>{@name}</bdi><span :if={@also} class="ms-1.5 font-medium text-[#6f6d68]"><bdi>{@also}</bdi></span>
         </span>
         <span :if={@sub} class="block truncate text-[11px] font-medium text-[#6f6d68]">
           <bdi>{@sub}</bdi>

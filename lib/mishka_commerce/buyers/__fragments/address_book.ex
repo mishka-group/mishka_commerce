@@ -63,6 +63,10 @@ defmodule MishkaCommerce.Buyers.Fragments.AddressBook do
       end
 
       row_actions do
+        actions_layout do
+          width "206px"
+        end
+
         action :change do
           type :event
           event "address_change"
@@ -70,7 +74,7 @@ defmodule MishkaCommerce.Buyers.Fragments.AddressBook do
 
           ui do
             label fn -> dgettext("mishka_gervaz", "Change") end
-            icon "hero-pencil"
+            icon "edit"
           end
         end
 
@@ -89,7 +93,7 @@ defmodule MishkaCommerce.Buyers.Fragments.AddressBook do
 
           ui do
             label fn -> dgettext("mishka_gervaz", "Remove") end
-            icon "hero-trash"
+            icon "trash"
           end
         end
       end

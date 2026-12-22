@@ -35,7 +35,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
   alias Ash.Error.Query.NotFound
   alias MishkaCmsCore.Accounts.AdminSite
   alias MishkaCmsCore.Localized
-  alias MishkaCmsCore.Runtime.States.SiteState
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, LivePage, RecordPage, Windows}
   alias MishkaCommerce.{Buyers, Events, Failure, Money}
 
@@ -54,7 +53,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
   alias MishkaCommerceWeb.{Components, Design, Slots, UIAdapter}
   alias MishkaCommerceWeb.FieldTypes.Countries
   alias MishkaCommerceWeb.Parts.Buyers.{List, MergeWindow}
-  alias MishkaCommerceWeb.Shared.{FormWindow, LiveSwitch}
+  alias MishkaCommerceWeb.Shared.{FormWindow, LiveSwitch, StoreName}
   alias MishkaGervaz.Table.Web.Live
   alias MishkaGervaz.Toast
 
@@ -144,23 +143,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
     |> assign(
       customer: customer,
       user: user,
-      store: store(socket.assigns.all_sites, site_id),
+      store: socket.assigns.all_sites && StoreName.of(site_id),
       balance: Buyers.credit(customer),
       consent: consent(customer, opts),
       merged: MishkaCommerce.customers_merged_with!(customer.id, opts)
     )
     |> MergeWindow.about(customer, user)
   end
-
-  # Named only for a master who looks at every store.
-  defp store(true, site_id) do
-    case SiteState.get(site_id) do
-      {:ok, %{name: name}} -> name
-      {:error, :not_found} -> nil
-    end
-  end
-
-  defp store(_one, _site_id), do: nil
 
   defp consent(%{id: id}, opts),
     do: MishkaCommerce.customer_consent!(id, :email, opts ++ [not_found_error?: false])
@@ -276,7 +265,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
       do: {:noreply, LivePage.heard_row(socket, message, %{}, &heard/1)}
 
   def handle_info({:row_action, "address_change", %{"id" => id}}, socket),
-    do: {:noreply, FormWindow.show(socket, @windows.address, record_id: id)}
+    do: {:noreply, FormWindow.show(socket, @windows.address, id)}
 
   def handle_info({:form_saved, _mode, record}, socket),
     do: {:noreply, saved(record, again(socket))}
@@ -385,12 +374,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
   defp language(%{language: nil}), do: gettext("The store's own")
   defp language(%{language: language}), do: Localized.language(language)
 
-  defp emails(%{agreed: true} = consent), do: gettext("Yes, since {$day}.", day: said_on(consent))
+  defp emails(%{agreed: true} = consent), do: gettext("Yes, since {$day}", day: said_on(consent))
 
   defp emails(%{agreed: false} = consent),
-    do: gettext("Taken back on {$day}.", day: said_on(consent))
+    do: gettext("Taken back on {$day}", day: said_on(consent))
 
-  defp emails(nil), do: gettext("They never said yes, so no news goes to them.")
+  defp emails(nil), do: gettext("Never said yes, so no news goes to them")
 
   defp said_on(%{agreed: true, at: at}), do: Localized.date(at)
   defp said_on(%{withdrawn_at: at}), do: Localized.date(at)

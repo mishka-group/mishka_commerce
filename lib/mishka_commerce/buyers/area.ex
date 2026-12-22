@@ -54,6 +54,7 @@ defmodule MishkaCommerce.Buyers.Area do
         module: Customer.Index,
         parent: "commerce",
         nav: false,
+        mark: "commerce.customers",
         permissions: @names
       }
     ]
