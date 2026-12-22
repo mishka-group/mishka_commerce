@@ -47,11 +47,15 @@ defmodule MishkaCommerce.Pay.LifeTest do
     do: Ash.get(Checkout, id, tenant: site_id(world), authorize?: false, not_found_error?: false)
 
   # What lane 5.1 does when a payment is told: the order of the version that was asked for, once for a cart, in one
-  # transaction with the settling. `crash` breaks it after the settling, before the commit.
-  defp place(world, payment, orders, crash \\ false) do
+  # transaction with the settling. `:crash` breaks it after the settling, before the commit. `:another` is a shop that
+  # forgets the order the cart has and writes one more.
+  defp place(world, payment, orders, how \\ :once) do
     with {:ok, %Checkout{cart_id: cart} = checkout} <- attempt(world, payment.reference),
-         id = Agent.get(orders, &Map.get(&1, cart)) || Ecto.UUID.generate(),
-         {:ok, id} <- Ash.transaction(Checkout, fn -> write(checkout, payment, id, crash) end) do
+         had = Agent.get(orders, &Map.get(&1, cart)),
+         id = if(how == :another, do: nil, else: had) || Ecto.UUID.generate(),
+         {:ok, id} <-
+           Ash.transaction(Checkout, fn -> write(checkout, payment, id, how == :crash) end) do
+      assert had in [nil, id], "the cart has two orders"
       Agent.update(orders, &Map.put(&1, cart, id))
     end
   end
@@ -83,6 +87,10 @@ defmodule MishkaCommerce.Pay.LifeTest do
     # Never two orders for one payment, nor two payments for one order.
     taken = for %{order_id: "" <> id} <- payments, do: id
     assert taken == Enum.uniq(taken)
+
+    # Never two orders for one cart, whichever attempt each was paid on.
+    ordered = for %{order_id: "" <> _} = attempt <- attempts, do: attempt.cart_id
+    assert ordered == Enum.uniq(ordered)
 
     # One attempt of a cart can be paid at a time.
     payable = attempts |> Enum.filter(&Moves.payable?/1) |> Enum.map(& &1.cart_id)
@@ -142,12 +150,13 @@ defmodule MishkaCommerce.Pay.LifeTest do
       {2, tuple({constant(:change), member_of(Map.keys(@versions))})},
       {8, tuple({constant(:pay), nth()})},
       {7, tuple({constant(:tell), nth(), boolean()})},
-      {5,
-       tuple({constant(:place), nth(), frequency([{4, constant(false)}, {1, constant(true)}])})},
+      {2, constant({:two_tabs})},
+      {5, tuple({constant(:place), nth(), member_of([:once, :once, :once, :crash, :another])})},
       {2, tuple({constant(:return), nth()})},
       {1, tuple({constant(:line), member_of([false, false, true, :lost])})},
       {1, tuple({constant(:expire), nth()})},
-      {2, tuple({constant(:person), member_of([:accept, :accept, :give_back]), nth()})},
+      {3, tuple({constant(:accept), nth(), member_of([:once, :another])})},
+      {1, tuple({constant(:give_back), nth()})},
       {1, tuple({constant(:mode), member_of([:test, :live])})},
       {2, tuple({constant(:hold), boolean()})},
       {4, tuple({constant(:later), member_of(["succeeded", "canceled"]), nth()})},
@@ -190,6 +199,15 @@ defmodule MishkaCommerce.Pay.LifeTest do
 
   defp step({:pay, nth}, run), do: with_nth(run, :pages, nth, &Provider.pay(run.agent, &1))
 
+  # The buyer pays, and before the shop hears of it pays the next attempt in another tab.
+  defp step({:two_tabs}, run) do
+    Enum.reduce(
+      [{:pay, 0}, {:press, :next, nil}, {:pay, 0}, {:tell, 0, false}, {:tell, 1, false}],
+      run,
+      &step/2
+    )
+  end
+
   defp step({:tell, nth, twice?}, run) do
     times = if twice?, do: 2, else: 1
 
@@ -198,8 +216,8 @@ defmodule MishkaCommerce.Pay.LifeTest do
     end)
   end
 
-  defp step({:place, nth, crash?}, run) do
-    with_payment(run, nth, &place(run.world, &1, run.orders, crash?))
+  defp step({:place, nth, how}, run) do
+    with_payment(run, nth, &place(run.world, &1, run.orders, how))
   end
 
   defp step({:return, nth}, run) do
@@ -227,8 +245,15 @@ defmodule MishkaCommerce.Pay.LifeTest do
     end)
   end
 
-  defp step({:person, does, nth}, run) do
-    with_payment(run, nth, &apply(Pay, does, [&1, [authorize?: false]]))
+  defp step({:give_back, nth}, run),
+    do: with_payment(run, nth, &Pay.give_back(&1, authorize?: false))
+
+  # An accepted payment is told to whoever places orders, who does.
+  defp step({:accept, nth, how}, run) do
+    with_payment(run, nth, fn payment ->
+      with {:ok, accepted} <- Pay.accept(payment, authorize?: false),
+           do: place(run.world, accepted, run.orders, how)
+    end)
   end
 
   defp step({:mode, mode}, run) do
