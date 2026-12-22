@@ -18,11 +18,13 @@ defmodule MishkaCommerce.Store.Helpers.ChangeWords do
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCmsCore.Settings
   alias MishkaCommerce.Catalogue.Product
+  alias MishkaCommerce.Delivery.{Box, LocalDelivery, PickupPoint, ShippingRate, ShippingZone}
   alias MishkaCommerce.Money
   alias MishkaCommerce.Stock.Location
   alias MishkaCommerce.Store.{SettingChange, ShownCurrency, StoreProfile}
 
   @hidden "commerce.languages.hidden"
+  @delivery [Box, LocalDelivery, PickupPoint, ShippingRate, ShippingZone]
 
   @doc "The area of the shop the row is about."
   @spec area(struct()) :: String.t()
@@ -30,6 +32,7 @@ defmodule MishkaCommerce.Store.Helpers.ChangeWords do
   def area(%{resource: ShownCurrency}), do: gettext("Languages and currencies")
   def area(%{resource: Product}), do: gettext("Products")
   def area(%{resource: Location}), do: gettext("Stock")
+  def area(%{resource: resource}) when resource in @delivery, do: gettext("Shipping")
 
   def area(%{resource: SettingChange, data: %{"key" => key}}) do
     case String.split(key, ".") do
@@ -37,6 +40,7 @@ defmodule MishkaCommerce.Store.Helpers.ChangeWords do
       ["commerce", "stock" | _key] -> gettext("Stock")
       ["commerce", "orders" | _key] -> gettext("Orders")
       ["commerce", "buyers" | _key] -> gettext("Customers")
+      ["commerce", "delivery" | _key] -> gettext("Shipping")
       _rule -> gettext("Settings")
     end
   end
@@ -61,9 +65,45 @@ defmodule MishkaCommerce.Store.Helpers.ChangeWords do
   def text(%{resource: Location, action: action} = event, name),
     do: place(action, name || gettext("A place")) || activity(event)
 
+  def text(%{resource: ShippingZone, action: action} = event, name),
+    do: zone(action, name || gettext("A zone")) || activity(event)
+
+  def text(%{resource: LocalDelivery, action: action}, _name), do: local_delivery(action)
+
+  def text(%{resource: resource, action: action} = event, name) when resource in @delivery,
+    do: delivery(action, name || event.data["name"] || gettext("A rate")) || activity(event)
+
   def text(event, _name), do: activity(event)
 
   defp activity(event), do: Activity.entry_from_record(event).message
+
+  defp zone(action, name) when action in [:take_in, :let_out],
+    do: gettext("The countries of {$name} were changed", name: name)
+
+  defp zone(:pause, name), do: gettext("{$name} was paused", name: name)
+  defp zone(:resume, name), do: gettext("{$name} delivers again", name: name)
+  defp zone(action, name), do: delivery(action, name)
+
+  defp delivery(action, name) when action in [:create, :master_create],
+    do: gettext("{$name} was made", name: name)
+
+  defp delivery(:update, name), do: gettext("{$name} was changed", name: name)
+  defp delivery(:remove, name), do: gettext("{$name} was deleted", name: name)
+  defp delivery(:restore, name), do: gettext("{$name} was brought back", name: name)
+  defp delivery(:offer, name), do: gettext("{$name} is offered at the checkout", name: name)
+  defp delivery(:make_usual, name), do: gettext("{$name} is the usual box", name: name)
+
+  defp delivery(:withhold, name),
+    do: gettext("{$name} is no longer offered at the checkout", name: name)
+
+  defp delivery(action, name) when action in [:put_first, :put_back],
+    do: gettext("{$name} was moved in its zone", name: name)
+
+  defp delivery(_other, _name), do: nil
+
+  defp local_delivery(:offer), do: gettext("The local delivery is offered")
+  defp local_delivery(:withhold), do: gettext("The local delivery is no longer offered")
+  defp local_delivery(_saved), do: gettext("The local delivery was changed")
 
   defp profile(:install, _data), do: gettext("The store was made")
   defp profile(:system_set_up, _data), do: gettext("The store was set up and opened")
