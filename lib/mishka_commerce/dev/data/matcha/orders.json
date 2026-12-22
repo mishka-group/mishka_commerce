@@ -2,7 +2,7 @@
   {
     "number": "MD-3127",
     "test": false,
-    "buyer": "haruka.sato@example.jp",
+    "buyer": "haruka.sato@jp.example",
     "placed_minutes_ago": 22,
     "payment": "paid",
     "fulfilment": "new",
@@ -75,7 +75,7 @@
   {
     "number": "MD-3125",
     "test": false,
-    "buyer": "ren.t@example.jp",
+    "buyer": "ren.t@jp.example",
     "placed_minutes_ago": 130,
     "payment": "pending",
     "fulfilment": "none",
@@ -105,7 +105,7 @@
   {
     "number": "MD-3124",
     "test": false,
-    "buyer": "yui.nakamura@example.jp",
+    "buyer": "yui.nakamura@jp.example",
     "placed_minutes_ago": 400,
     "payment": "paid",
     "fulfilment": "shipped",
@@ -135,7 +135,7 @@
   {
     "number": "MD-3123",
     "test": false,
-    "buyer": "sota.k@example.jp",
+    "buyer": "sota.k@jp.example",
     "placed_minutes_ago": 900,
     "payment": "paid",
     "fulfilment": "shipped",
@@ -172,7 +172,7 @@
   {
     "number": "MD-3122",
     "test": false,
-    "buyer": "mina.park@example.kr",
+    "buyer": "mina.park@kr.example",
     "placed_minutes_ago": 2000,
     "payment": "paid",
     "fulfilment": "delivered",
@@ -202,7 +202,7 @@
   {
     "number": "MD-3121",
     "test": false,
-    "buyer": "haruka.sato@example.jp",
+    "buyer": "haruka.sato@jp.example",
     "placed_minutes_ago": 4100,
     "payment": "paid",
     "fulfilment": "delivered",
@@ -239,7 +239,7 @@
   {
     "number": "MD-3120",
     "test": false,
-    "buyer": "ren.t@example.jp",
+    "buyer": "ren.t@jp.example",
     "placed_minutes_ago": 8000,
     "payment": "paid",
     "fulfilment": "delivered",
@@ -269,7 +269,7 @@
   {
     "number": "MD-3119",
     "test": false,
-    "buyer": "yui.nakamura@example.jp",
+    "buyer": "yui.nakamura@jp.example",
     "placed_minutes_ago": 12000,
     "payment": "refunded",
     "fulfilment": "returned",

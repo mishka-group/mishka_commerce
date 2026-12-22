@@ -29,7 +29,7 @@
     "key": "omar",
     "name": "Omar Haddad",
     "local_name": "عمر حداد",
-    "email": "omar.haddad@example.ae",
+    "email": "omar.haddad@ae.example",
     "since_days": 120,
     "tags": [],
     "address": {
@@ -46,7 +46,7 @@
     "key": "fatima",
     "name": "Fatima Al-Zahrani",
     "local_name": "فاطمة الزهراني",
-    "email": "fatima.z@example.sa",
+    "email": "fatima.z@sa.example",
     "since_days": 64,
     "tags": [],
     "address": {
@@ -80,7 +80,7 @@
     "key": "noura",
     "name": "Noura Saleh",
     "local_name": "نورة صالح",
-    "email": "noura.saleh@example.ae",
+    "email": "noura.saleh@ae.example",
     "since_days": 19,
     "tags": [],
     "address": {
@@ -116,7 +116,7 @@
     "key": "salma",
     "name": "Salma Idris",
     "local_name": "سلمى إدريس",
-    "email": "salma.idris@example.ae",
+    "email": "salma.idris@ae.example",
     "since_days": 260,
     "tags": [],
     "address": {

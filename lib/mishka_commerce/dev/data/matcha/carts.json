@@ -1,6 +1,6 @@
 [
   {
-    "buyer": "yui.nakamura@example.jp",
+    "buyer": "yui.nakamura@jp.example",
     "value_minor": 14500,
     "left_minutes_ago": 120,
     "stage": "payment",

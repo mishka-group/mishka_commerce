@@ -3,7 +3,7 @@
     "key": "haruka",
     "name": "Haruka Sato",
     "local_name": "佐藤 遥",
-    "email": "haruka.sato@example.jp",
+    "email": "haruka.sato@jp.example",
     "since_days": 290,
     "tags": [
       "Tea club"
@@ -29,7 +29,7 @@
     "key": "ren",
     "name": "Ren Takahashi",
     "local_name": "高橋 蓮",
-    "email": "ren.t@example.jp",
+    "email": "ren.t@jp.example",
     "since_days": 140,
     "tags": [],
     "address": {
@@ -46,7 +46,7 @@
     "key": "yui",
     "name": "Yui Nakamura",
     "local_name": "中村 結衣",
-    "email": "yui.nakamura@example.jp",
+    "email": "yui.nakamura@jp.example",
     "since_days": 88,
     "tags": [],
     "address": {
@@ -63,7 +63,7 @@
     "key": "sota",
     "name": "Sota Kobayashi",
     "local_name": "小林 颯太",
-    "email": "sota.k@example.jp",
+    "email": "sota.k@jp.example",
     "since_days": 51,
     "tags": [],
     "address": {
@@ -97,7 +97,7 @@
     "key": "mina",
     "name": "Mina Park",
     "local_name": "박민아",
-    "email": "mina.park@example.kr",
+    "email": "mina.park@kr.example",
     "since_days": 201,
     "tags": [],
     "address": {
@@ -114,7 +114,7 @@
     "key": "aoi",
     "name": "Aoi Fujita",
     "local_name": "藤田 葵",
-    "email": "aoi.fujita@example.jp",
+    "email": "aoi.fujita@jp.example",
     "since_days": 5,
     "tags": [],
     "address": {

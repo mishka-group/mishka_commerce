@@ -20,6 +20,9 @@ const SITE = { kiln: 'localhost', matcha: 'site-a', dar: 'site-b' };
 const ROLE = { Owner: 'owner', 'Shop manager': 'shop_manager', Packer: 'packer', Support: 'support' };
 const none = (v) => (v === undefined || v === '' ? null : v);
 
+// `example.jp` and its like can be registered by anybody, `.example` never: jp.example stands for it.
+const safe = (json) => json.replace(/@example\.(?!com\b)([a-z]{2})\b/g, '@$1.example');
+
 const topics = (s) => {
   const minor = (n) => Math.round(n * 10 ** D.CUR[s.cur].dec);
   const mine = (list) => list.filter((x) => x.store === s.id);
@@ -81,5 +84,5 @@ const topics = (s) => {
 for (const s of D.STORES) {
   const folder = path.join(out, s.id);
   fs.mkdirSync(folder, { recursive: true });
-  for (const [topic, rows] of Object.entries(topics(s))) fs.writeFileSync(path.join(folder, `${topic}.json`), JSON.stringify(rows, null, 2) + '\n');
+  for (const [topic, rows] of Object.entries(topics(s))) fs.writeFileSync(path.join(folder, `${topic}.json`), safe(JSON.stringify(rows, null, 2)) + '\n');
 }

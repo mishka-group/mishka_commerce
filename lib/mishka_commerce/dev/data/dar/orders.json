@@ -39,7 +39,7 @@
   {
     "number": "DB-5563",
     "test": false,
-    "buyer": "omar.haddad@example.ae",
+    "buyer": "omar.haddad@ae.example",
     "placed_minutes_ago": 27,
     "payment": "cod",
     "fulfilment": "new",
@@ -69,7 +69,7 @@
   {
     "number": "DB-5562",
     "test": false,
-    "buyer": "fatima.z@example.sa",
+    "buyer": "fatima.z@sa.example",
     "placed_minutes_ago": 44,
     "payment": "paid",
     "fulfilment": "new",
@@ -142,7 +142,7 @@
   {
     "number": "DB-5560",
     "test": false,
-    "buyer": "noura.saleh@example.ae",
+    "buyer": "noura.saleh@ae.example",
     "placed_minutes_ago": 190,
     "payment": "cod",
     "fulfilment": "shipped",
@@ -239,7 +239,7 @@
   {
     "number": "DB-5557",
     "test": false,
-    "buyer": "omar.haddad@example.ae",
+    "buyer": "omar.haddad@ae.example",
     "placed_minutes_ago": 2600,
     "payment": "paid",
     "fulfilment": "delivered",
@@ -305,7 +305,7 @@
   {
     "number": "DB-5555",
     "test": false,
-    "buyer": "noura.saleh@example.ae",
+    "buyer": "noura.saleh@ae.example",
     "placed_minutes_ago": 5200,
     "payment": "paid",
     "fulfilment": "delivered",
