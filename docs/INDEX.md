@@ -23,7 +23,7 @@ whether it is current.
 | [plan/architecture.md](plan/architecture.md) | the design every builder works from: areas, resources, money, concurrency, events and plugin contracts, jobs, the gervaz adapter and templates, the public shop, payments, privacy | the shape to build |
 | [plan/build-order.md](plan/build-order.md) | the waves and lanes: who owns which files, tests, done-when, the browser walk, the work in other repos | the plan to build from |
 | [plan/risks.md](plan/risks.md) | the ten most likely ways this ends half done or unsafe, each with its check | current |
-| [adr/](adr/README.md) | one decision per file | 0001 to 0022 |
+| [adr/](adr/README.md) | one decision per file | 0001 to 0023 |
 | [handoffs/](handoffs/) | one file per finished task; the newest is the handoff | current |
 | [artifacts/](artifacts/README.md) | illustrated guides, one folder per slug; optional reading | none yet |
 | [../develop/mishka_commerce_design/README.md](../develop/mishka_commerce_design/README.md) | the design: how to open, build and check it | current |

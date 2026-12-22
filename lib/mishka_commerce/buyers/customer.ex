@@ -11,7 +11,7 @@ defmodule MishkaCommerce.Buyers.Customer do
 
   A guest is a customer with no `user_id`. An account of the site takes its customer over only once its
   email is proven, through `MishkaCommerce.Buyers.open_account/2`; typing the address at checkout never does
-  (ADR 0020). One email is one customer of a store, and one account too. An erased customer and one that was
+  (ADR 0021). One email is one customer of a store, and one account too. An erased customer and one that was
   merged into another no longer hold theirs.
 
   ## Who may see what
