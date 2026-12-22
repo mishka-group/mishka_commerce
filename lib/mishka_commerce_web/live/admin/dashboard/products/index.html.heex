@@ -5,7 +5,12 @@ SPDX-License-Identifier: Apache-2.0
 --%>
 
 <div class="mk-page flex flex-col gap-4" data-testid="commerce-products-page">
-  <Components.design_styles nonce={assigns[:csp_nonce]} user={@current_user} />
+  <Components.design_styles
+    nonce={assigns[:csp_nonce]}
+    page={@socket.view}
+    user={@current_user}
+    counts={assigns[:sidebar_counts]}
+  />
   <Components.page_head
     title={gettext("Products")}
     live_held={@live_held}

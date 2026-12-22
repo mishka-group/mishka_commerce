@@ -747,19 +747,33 @@ defmodule MishkaCommerceWeb.Templates.Parts do
     """
   end
 
+  @in_row "justify-end max-[980px]:order-5 max-[980px]:empty:hidden max-[640px]:[&_button:not([role=switch])]:min-h-11 max-[640px]:[&_a]:min-h-11"
+  @buttons "max-[980px]:basis-full max-[980px]:justify-stretch"
+  @menu "max-[980px]:ms-auto max-[640px]:[&_button]:min-w-11"
+
   @doc "The buttons of a record, over the link that opens it."
   attr(:table, :map, required: true)
   attr(:record, :any, required: true)
 
   attr(:class, :any,
-    default:
-      "justify-end max-[980px]:order-5 max-[980px]:basis-full max-[980px]:justify-stretch max-[980px]:empty:hidden max-[640px]:[&_button:not([role=switch])]:min-h-11 max-[640px]:[&_a]:min-h-11"
+    default: nil,
+    doc:
+      "in place of the look in a row: a line of its own under 980px, or the end of the last line for a menu alone"
   )
 
   @spec row_buttons(map()) :: Phoenix.LiveView.Rendered.t()
   def row_buttons(assigns) do
+    place = if menu_only?(assigns.table.static), do: @menu, else: @buttons
+    assigns = assign(assigns, :look, [@in_row, place])
+
     ~H"""
-    <div role="cell" class={["relative z-[1] flex min-w-0 items-center gap-1.5", @class]}>
+    <div
+      role="cell"
+      class={[
+        "relative z-[1] flex min-w-0 items-center gap-1.5",
+        @class || @look
+      ]}
+    >
       <Shared.render_row_actions
         row_actions={Gate.buttons(@table.static)}
         record={@record}
@@ -770,6 +784,10 @@ defmodule MishkaCommerceWeb.Templates.Parts do
     </div>
     """
   end
+
+  defp menu_only?(%{row_actions_layout: %{inline: [_first | _more]}}), do: false
+  defp menu_only?(%{row_actions_layout: %{dropdown: [_menu]}}), do: true
+  defp menu_only?(_buttons), do: false
 
   @doc "The whole row or card as one link, when the resource's `row` block opens something."
   attr(:table, :map, required: true)

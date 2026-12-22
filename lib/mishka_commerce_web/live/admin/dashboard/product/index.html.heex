@@ -5,7 +5,12 @@ SPDX-License-Identifier: Apache-2.0
 --%>
 
 <div class="mk-page flex flex-col gap-4" data-testid="commerce-product-page">
-  <Components.design_styles nonce={assigns[:csp_nonce]} user={@current_user} />
+  <Components.design_styles
+    nonce={assigns[:csp_nonce]}
+    page={@socket.view}
+    user={@current_user}
+    counts={assigns[:sidebar_counts]}
+  />
 
   <RecordPage.not_here
     :if={!@product}
@@ -163,14 +168,16 @@ SPDX-License-Identifier: Apache-2.0
             {gettext("Open in Stock")}
           </Components.action_button>
         </:tools>
-        <.live_component
-          module={Table}
-          id="commerce-product-variants-table"
-          resource={Variant}
-          current_user={@current_user}
-          fixed_filters={%{product_id: @product.id}}
-          url_sync={false}
-        />
+        <div class="max-[980px]:px-3.5">
+          <.live_component
+            module={Table}
+            id="commerce-product-variants-table"
+            resource={Variant}
+            current_user={@current_user}
+            fixed_filters={%{product_id: @product.id}}
+            url_sync={false}
+          />
+        </div>
         <div
           class="flex flex-wrap justify-between gap-x-5 gap-y-1 px-5 py-3.5 text-[11.5px] font-medium text-[#6f6d68]"
           data-testid="commerce-product-sums"

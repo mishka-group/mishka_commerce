@@ -74,7 +74,7 @@ defmodule MishkaCommerce.Catalogue.Fragments.VariantAdmin do
             width "minmax(130px,1.2fr)"
 
             extra %{
-              phone: :line,
+              phone: :title,
               plain: true,
               sub: {VariantRow, :sub},
               mark: {VariantRow, :mark}
