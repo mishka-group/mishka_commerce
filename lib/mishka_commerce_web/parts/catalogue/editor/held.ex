@@ -241,7 +241,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Held do
 
   defp place(_field, key), do: {nil, key}
 
-  # Which language it is when it is not the store's main one, or which variant.
   defp where(field, language, _cell, state) when field in [:draft, :listing] do
     if language != hd(about(state).languages), do: Languages.name(language)
   end

@@ -3,7 +3,11 @@
 # SPDX-License-Identifier: Apache-2.0
 
 defmodule MishkaCommerceWeb.Parts.Offers.Cards do
-  @moduledoc "What the pages of the discounts draw of their own: what each one brought, the days, and a cart at the checkout."
+  @moduledoc """
+  What the pages of the discounts draw of their own: what each one brought, the days, and a cart at the checkout.
+
+  "This code" are no words for a discount that has none.
+  """
 
   use Phoenix.Component
   use Gettext, backend: MishkaCmsCore.Gettext
@@ -211,7 +215,6 @@ defmodule MishkaCommerceWeb.Parts.Offers.Cards do
     """
   end
 
-  # "This code" are no words for one that has none.
   defp said(%{why_not: %{reason: reason}}, _counts?, %{automatic: true} = discount)
        when reason in [:draft, :off, :scheduled, :ended, :used_up],
        do: {:warn, Moves.stands(discount)}

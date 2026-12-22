@@ -25,6 +25,9 @@ defmodule MishkaCommerce.Offers do
 
   A customer comes with how many orders they placed, so nobody who knows them forgets to say it.
 
+  The answer remembers its cart, and what the discounts come to without the plugins, so that `take/3` can compare.
+  The id of a code is in it only once the code is known to be one, and never beside the answer to a wrong one.
+
   ## Who guesses
 
   Wrong codes are counted for a visitor, an account and a network, and never against anybody else
@@ -54,6 +57,8 @@ defmodule MishkaCommerce.Offers do
     * A second `take/3` or `give_back/2` for the same order changes nothing.
     * What it refuses comes back as `{:refuse, sentence}`. The caller rolls back, prices the cart again and shows the
       new total: an order is never placed at a price nobody saw.
+    * The names of the discounts are not compared, so one that was renamed costs the same.
+    * `give_back/2` holds the discount first too, and then reads the use as it is by then.
 
   **The place of these locks:** after the cart, the payment attempts, the payment and the order, and before the stock's
   hold and levels: customer, discounts by id, code. A customer is held in a way that does not wait for a row that
@@ -80,12 +85,12 @@ defmodule MishkaCommerce.Offers do
   alias Ash.Changeset
   alias MishkaCommerce.{Buyers, Events, PluginRun, Settings}
   alias MishkaCommerce.Buyers.Customer
+  alias MishkaCommerce.Helpers.TimeZones
 
   alias MishkaCommerce.Offers.{
     Applied,
     Apply,
     Cart,
-    Days,
     Discount,
     DiscountCode,
     DiscountUse,
@@ -214,7 +219,6 @@ defmodule MishkaCommerce.Offers do
     }
   end
 
-  # The code is kept by its id once it is said to be one, and not while the answer is that of a wrong one.
   defp with_code(cart, offered, offer, site_id) do
     applied = asked(cart, %{offered | code: offer}, site_id)
 
@@ -226,7 +230,6 @@ defmodule MishkaCommerce.Offers do
 
   ## The plugins' question: each discount that counts is asked about once
 
-  # The answer remembers the cart and what its discounts come to without the plugins, for `take/3`.
   defp asked(cart, offered, site_id) do
     applied = asked(cart, offered, site_id, [])
     %{applied | cart: cart, plain: Apply.apply(cart, counting(offered, applied))}
@@ -245,7 +248,6 @@ defmodule MishkaCommerce.Offers do
     end
   end
 
-  # Only the offers that count, with no word of a plugin.
   defp counting(%Offered{automatic: automatic, code: code} = offered, %{parts: parts}) do
     ids = Enum.map(parts, & &1.discount_id)
     counts = for %Offer{id: id} = offer <- [code | automatic], id in ids, do: offer
@@ -346,7 +348,6 @@ defmodule MishkaCommerce.Offers do
     end
   end
 
-  # As they are now, and who they were merged into meanwhile. A row that points at them does not have to wait.
   defp held_customer(%{id: id}, site_id) do
     Customer
     |> Ash.Query.filter(id == ^id)
@@ -372,8 +373,6 @@ defmodule MishkaCommerce.Offers do
     end)
   end
 
-  # What the order costs by the rows that are held and its own cart, beside what the buyer saw. The plugins' amounts are
-  # used again only when they were asked about this very cart and this very discount.
   defp same_price(applied, offers, cart, site_id) do
     {:ok, offered} =
       Offered.builder(%{with_free_delivery: Settings.get(@with_free_delivery, site_id)})
@@ -390,13 +389,11 @@ defmodule MishkaCommerce.Offers do
       else: {:refused, nil, WhyNot.new(:price_changed)}
   end
 
-  # All of an answer but its words, so a discount with another name costs the same.
   defp price_of(%Applied{parts: parts} = applied) do
     parts = parts |> Enum.map(&Map.delete(&1, :name)) |> Enum.sort_by(& &1.discount_id)
     applied |> Map.drop(@shown_only) |> Map.put(:parts, parts)
   end
 
-  # Each discount as it is now, judged for this buyer, and held until the transaction ends.
   defp held(parts, customer, before, site_id) do
     Enum.reduce_while(parts, {:ok, []}, fn part, {:ok, held} ->
       with {:ok, %{removed_at: nil} = discount} <- now(part.discount_id, site_id),
@@ -423,7 +420,6 @@ defmodule MishkaCommerce.Offers do
     end)
   end
 
-  # One update, that finds no row when the code is gone or its limit is reached.
   defp count_code(code_id, by, site_id) do
     %{status: :success, records: records} =
       DiscountCode
@@ -445,7 +441,6 @@ defmodule MishkaCommerce.Offers do
 
   defp usable(query, -1), do: query
 
-  # Its row is held by now, so the number is added to what is there.
   defp count_use(%{site_id: site_id} = discount, by) do
     discount
     |> Changeset.for_update(:system_count, %{by: by}, tenant: site_id, authorize?: false)
@@ -468,7 +463,7 @@ defmodule MishkaCommerce.Offers do
           amount_minor: part.amount_minor,
           delivery_minor: part.delivery_minor,
           sales_minor: order.sales_minor,
-          day: Days.today(site_id)
+          day: TimeZones.today(site_id)
         },
         tenant: site_id,
         authorize?: false
@@ -479,7 +474,6 @@ defmodule MishkaCommerce.Offers do
     use
   end
 
-  # "This code" are no words for a discount that came by itself: the buyer knows that one by its name.
   defp refused(offer, %WhyNot{reason: reason} = why_not, site_id) do
     Helpers.count(:refused, site_id, %{reason: reason})
 
@@ -507,7 +501,6 @@ defmodule MishkaCommerce.Offers do
     {:ok, given}
   end
 
-  # The discount first, as `take/3` does; then the use as it is by now.
   defp returned?(%{id: id, discount_id: discount_id, code_id: code_id, site_id: site_id}) do
     {:ok, discount} = now(discount_id, site_id)
 

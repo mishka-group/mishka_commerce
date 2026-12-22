@@ -32,7 +32,8 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.StockChanges do
         {:error, %Ash.Error.Forbidden{}} -> :closed
       end
 
-    {:ok, socket |> assign(assigns) |> assign(:moves, moves)}
+    new_socket = socket |> assign(assigns) |> assign(:moves, moves)
+    {:ok, new_socket}
   end
 
   @impl true

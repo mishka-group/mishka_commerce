@@ -19,6 +19,8 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Events do
   that is refused tells the page `{:editor_says, sentence}`.
 
   A pick of the two search boxes, `add_part` and `add_related`, becomes a row and leaves the box empty.
+
+  A row that moved keeps the focus on the button that moved it.
   """
 
   use MishkaGervaz.Form.Web.Events
@@ -26,9 +28,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Events do
 
   import Phoenix.Component, only: [assign: 3]
 
-  require Ash.Query
-
-  alias MishkaCmsCore.Runtime.Media
+  alias MishkaCommerce.Catalogue
   alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerceWeb.Parts.Catalogue.Editor.{Draft, Held, Validation}
   alias MishkaGervaz.Question
@@ -47,8 +47,8 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Events do
     case Held.about(state) do
       %{kept: %{"draft" => %{} = kept} = fields} ->
         send(self(), :editor_brought_back)
-        draft = {:whole, state |> Draft.held() |> Draft.again(kept)}
-        given = fields |> Map.delete("retype") |> Map.put("draft", draft)
+        draft = state |> Draft.held() |> Draft.again(kept)
+        given = fields |> Map.delete("retype") |> Map.put("draft", {:whole, draft})
 
         # The fields of a kind are read by the kind that is picked, so it comes first.
         %{assigns: %{form_state: of_kind}} =
@@ -73,11 +73,10 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Events do
         _params,
         %{assigns: %{question: %{event: @lost, params: %{"draft" => draft}}}} = socket
       ),
-      do: {:noreply, socket |> assign(:question, nil) |> put(draft)}
+      do: {:noreply, put(assign(socket, :question, nil), draft)}
 
   def handle(event, params, socket), do: super(event, params, socket)
 
-  # A row that moved keeps the focus on the button that moved it.
   defp stay_on("move", %{"list" => list, "key" => key, "way" => way}, %{static: %{id: id}})
        when is_map_key(@boxes, list),
        do: send(self(), {:editor_look, "#{id}-form_#{@boxes[list]}-#{key}-#{way}"})
@@ -163,22 +162,11 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Events do
     do: Draft.follow_name(draft, language)
 
   defp step("photo_add", %{"url" => url}, draft, state) when is_binary(url) do
-    case picture(url, Held.about(state).site_id) do
+    case Catalogue.picture(url, Held.about(state).site_id) do
       %{} = media -> Draft.add_photo(draft, media)
       nil -> {:refuse, gettext("That picture is not in this site's library.")}
     end
   end
 
   defp step(_unknown, _params, draft, _state), do: {:ok, draft}
-
-  defp picture(url, site_id) do
-    path = "/" <> String.trim_leading(url, "/")
-    paths = [path, String.trim_leading(path, "/")]
-
-    Media
-    |> Ash.Query.for_read(:read, %{}, tenant: site_id, authorize?: false)
-    |> Ash.Query.filter(relative_path in ^paths and type == :images)
-    |> Ash.Query.limit(1)
-    |> Ash.read_one!(page: false)
-  end
 end

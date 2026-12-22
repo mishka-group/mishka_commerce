@@ -58,8 +58,9 @@ defmodule MishkaCommerce.Stock do
 
   require Ash.Query
 
+  alias MishkaCommerce.Events
+  alias MishkaCommerce.Resources.Changes.Ask
   alias MishkaCommerce.Settings
-  alias MishkaCommerce.Stock.Changes.AskMove
 
   alias MishkaCommerce.Stock.{
     BackInStockRequest,
@@ -490,7 +491,11 @@ defmodule MishkaCommerce.Stock do
   @spec free([String.t()], String.t()) :: %{String.t() => non_neg_integer()}
   def free(variant_ids, site_id) do
     levels = Levels.read(variant_ids, site_id)
-    Map.new(variant_ids, &{&1, levels |> Map.get(&1, []) |> Levels.free() |> max(0)})
+
+    for id <- variant_ids, into: %{} do
+      free = levels |> Map.get(id, []) |> Levels.free() |> max(0)
+      {id, free}
+    end
   end
 
   @doc """
@@ -601,12 +606,21 @@ defmodule MishkaCommerce.Stock do
   def count(rows, opts) do
     ids = Enum.map(rows, & &1.id)
     {note, opts} = Keyword.pop_lazy(opts, :note, &count_note/0)
-    asked = %{kind: :counted, way: :set, variant_ids: ids, note: note}
+    actor = opts[:actor]
+
+    asked = %{
+      kind: :counted,
+      way: :set,
+      variant_ids: ids,
+      note: note,
+      actor_id: actor && actor.id
+    }
 
     group_id = Ash.UUIDv7.generate()
     given = %{way: :set, kind: :counted, note: note}
 
-    with {:ok, context} <- AskMove.asked(asked, opts),
+    with {:ok, context} <-
+           Ask.ask(Events.stock_before_move(), %{move: asked}, opts[:tenant], :units),
          opts = Keyword.put(opts, :context, Map.put(context, :stock_group_id, group_id)),
          {:ok, :ok} <- Ash.transact(@tables, fn -> count_all(rows, ids, given, opts) end) do
       {:ok, group_id}

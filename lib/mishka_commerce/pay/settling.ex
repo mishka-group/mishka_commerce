@@ -10,6 +10,19 @@ defmodule MishkaCommerce.Pay.Settling do
 
   A payment is born with a reason to look at it (`needs`), which only an order takes away. `arrived/1` makes the
   reason exact; a crash before it leaves `:no_order`, which is a notice too.
+
+  What the comparing keeps to:
+
+    * The attempts, and the payments of the order, are locked in the order of their ids. An order that costs nothing has no
+      payment, and is settled by the same rules but for those about one.
+    * An attempt that pays the rest of an order was asked for less than the order cost when it was placed.
+    * An attempt that was replaced or ended counts only when a person said so.
+    * The order has to be the one the buyer was asked to pay: the same cart, as it was, for the same sum. One that was
+      there already may cost something else by now, and takes the money only while it owes it. That it owes nothing any
+      more only its own total says (`:paid_twice`).
+    * A refusal that is about the payment itself is written on it too, when no order has it and it is of this attempt.
+    * Once the order is there its money counts for what came of it, and `figures/3` says what went back or is missing. A
+      store may take less than it held: the bank lets the rest go, and the order owes the rest.
   """
 
   require Ash.Query
@@ -70,7 +83,6 @@ defmodule MishkaCommerce.Pay.Settling do
     end
   end
 
-  # The payment and the others of the order it is for, in the order of their ids.
   defp locked(id, order_id, site_id) do
     {[payment], of_order} =
       Payment
@@ -87,7 +99,6 @@ defmodule MishkaCommerce.Pay.Settling do
     {payment, of_order}
   end
 
-  # An order that costs nothing has no payment, and is settled by the same rules but for those about one.
   defp free(%{state: :settled, order_id: id} = checkout, _others, %{id: id}),
     do: {:already, checkout}
 
@@ -119,7 +130,6 @@ defmodule MishkaCommerce.Pay.Settling do
 
   defp figures(checkout), do: Figures.of(checkout.site_id, checkout.order_id, asked(checkout))
 
-  # What the order cost when it was placed: an attempt that pays the rest of one was asked for less.
   defp asked(%{for_order_id: nil} = checkout), do: Checkout.total(checkout)
 
   defp asked(%{order_id: order_id, site_id: site_id} = checkout) do
@@ -203,7 +213,6 @@ defmodule MishkaCommerce.Pay.Settling do
 
   defp heard(_checkout, _others, %{order_id: "" <> _}), do: :ok
 
-  # The gate found that its order owes nothing any more, which only the order's own total says.
   defp heard(%{for_order_id: "" <> _}, _others, %{needs: :paid_twice}), do: :ok
 
   defp heard(checkout, others, payment) do
@@ -220,7 +229,6 @@ defmodule MishkaCommerce.Pay.Settling do
     :ok
   end
 
-  # A refusal that is about the payment itself is written on it too, when no order has it and it is of this attempt.
   defp noted({:error, _reason} = refused, %{id: id} = checkout, others, payment)
        when payment.order_id == nil and payment.reference == id do
     :ok = heard(checkout, others, payment)
@@ -252,7 +260,6 @@ defmodule MishkaCommerce.Pay.Settling do
   defp not_given_back(%{given_back_at: nil}), do: :ok
   defp not_given_back(_payment), do: {:error, :given_back}
 
-  # Whether this payment can be the money of this attempt, whoever asks.
   defp verdict(checkout, others, payment) do
     with :ok <- same_terms(checkout, payment) do
       cond do
@@ -265,7 +272,6 @@ defmodule MishkaCommerce.Pay.Settling do
     end
   end
 
-  # An attempt that was replaced or ended counts only when a person said so.
   defp by_right?(checkout, payment), do: Moves.payable?(checkout) or payment.accepted_at != nil
 
   defp same_terms(checkout, payment) do
@@ -296,8 +302,6 @@ defmodule MishkaCommerce.Pay.Settling do
     end
   end
 
-  # The order has to be the one the buyer was asked to pay: the same cart, as it was, for the same sum. One that is
-  # there already may cost something else by now.
   defp same_order(%{order_id: "" <> _}, _order), do: :ok
 
   defp same_order(%{for_order_id: "" <> _ = id}, order),
@@ -312,8 +316,6 @@ defmodule MishkaCommerce.Pay.Settling do
     end
   end
 
-  # The money of an order that is there is taken only while the order owes it. One that waits for this very payment
-  # does.
   defp owed(%{state: state, order_id: "" <> _}, _order, _of_order) when state in @waits, do: :ok
   defp owed(%{order_id: nil, for_order_id: nil}, _order, _of_order), do: :ok
 
@@ -340,7 +342,6 @@ defmodule MishkaCommerce.Pay.Settling do
   defp standing(%{hold: true} = checkout, %{status: :authorized} = payment),
     do: undisputed(checkout, payment, {:held, :held})
 
-  # The order is there, so its money counts for what came of it: the figures say what went back or is missing.
   defp standing(%{order_id: "" <> _}, payment) do
     case {Figures.taken(payment) > 0, whole(payment)} do
       {true, :ok} -> {:ok, {:settled, :ok}}
@@ -349,7 +350,6 @@ defmodule MishkaCommerce.Pay.Settling do
     end
   end
 
-  # The store may take less than it held, and the bank lets the rest go: the order is there, and owes the rest.
   defp standing(%{hold: true}, payment) do
     case whole(payment) do
       :ok -> {:ok, {:settled, :ok}}
@@ -367,7 +367,6 @@ defmodule MishkaCommerce.Pay.Settling do
       else: {:error, :partly_taken}
   end
 
-  # Paid, all of it taken, nothing given back and nobody disputing it.
   defp whole(%{status: :paid} = payment) do
     cond do
       not Decimal.eq?(payment.amount_refunded, 0) -> {:error, :refunded}

@@ -68,13 +68,11 @@ defmodule MishkaCommerce.Catalogue.Content.Texts do
         text -> Map.get(text, :name, Map.get(held(held, main), :name))
       end
 
-    case blank?(name) do
-      true ->
-        message = dgettext_noop("errors", "is needed in the store's main language")
-        {:error, [{Enum.find_index(texts, &(&1.language == main)), :name, message, []}]}
-
-      false ->
-        :ok
+    if blank?(name) do
+      message = dgettext_noop("errors", "is needed in the store's main language")
+      {:error, [{Enum.find_index(texts, &(&1.language == main)), :name, message, []}]}
+    else
+      :ok
     end
   end
 
@@ -90,7 +88,8 @@ defmodule MishkaCommerce.Catalogue.Content.Texts do
         _another -> words
       end
 
-    {row, attrs |> with_language(row, language) |> Map.put(:slug, asked(text, row))}
+    slugged = attrs |> with_language(row, language) |> Map.put(:slug, asked(text, row))
+    {row, slugged}
   end
 
   defp with_language(attrs, nil, language), do: Map.put(attrs, :language, language)
@@ -129,8 +128,12 @@ defmodule MishkaCommerce.Catalogue.Content.Texts do
       |> Enum.with_index()
       |> Enum.map(fn {{row, attrs, wanted}, index} ->
         case free(wanted, language(row, attrs), taken) do
-          {:ok, slug} -> {{row, attrs |> Map.put(:slug, slug) |> former(row, state)}, nil}
-          {:error, message} -> {nil, {index, :slug, message, []}}
+          {:ok, slug} ->
+            written = attrs |> Map.put(:slug, slug) |> former(row, state)
+            {{row, written}, nil}
+
+          {:error, message} ->
+            {nil, {index, :slug, message, []}}
         end
       end)
       |> Enum.unzip()
@@ -187,10 +190,9 @@ defmodule MishkaCommerce.Catalogue.Content.Texts do
   defp free({:error, message}, _language, _taken), do: {:error, message}
 
   defp free({:typed, slug}, language, taken) do
-    case {language, slug} in taken do
-      true -> {:error, dgettext_noop("errors", "another product has this address")}
-      false -> {:ok, slug}
-    end
+    if {language, slug} in taken,
+      do: {:error, dgettext_noop("errors", "another product has this address")},
+      else: {:ok, slug}
   end
 
   defp free({:named, slug}, language, taken) do

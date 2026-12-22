@@ -12,16 +12,14 @@ defmodule MishkaCommerce.Catalogue.Validations.PreOrder do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias Ash.Changeset
+  alias MishkaCommerce.Helpers.TimeZones
 
   @impl true
   def validate(changeset, _opts, _context) do
-    case Enum.any?(
-           [:sold_out_way, :pre_order_ship_by],
-           &Changeset.changing_attribute?(changeset, &1)
-         ) do
-      true -> shipped_by(changeset)
-      false -> :ok
-    end
+    if Enum.any?(
+         [:sold_out_way, :pre_order_ship_by],
+         &Changeset.changing_attribute?(changeset, &1)
+       ), do: shipped_by(changeset), else: :ok
   end
 
   defp shipped_by(changeset) do
@@ -36,17 +34,14 @@ defmodule MishkaCommerce.Catalogue.Validations.PreOrder do
   end
 
   defp ahead(by, today) do
-    case Date.before?(by, today) do
-      true -> refuse(dgettext_noop("errors", "is to be today or later"))
-      false -> :ok
-    end
+    if Date.before?(by, today),
+      do: refuse(dgettext_noop("errors", "is to be today or later")),
+      else: :ok
   end
 
   defp refuse(message), do: {:error, field: :pre_order_ship_by, message: message}
 
   defp today(changeset) do
-    site_id = changeset.tenant || Changeset.get_attribute(changeset, :site_id)
-    %{time_zone: zone} = MishkaCommerce.public_store_profile!(tenant: site_id)
-    zone |> DateTime.now!() |> DateTime.to_date()
+    TimeZones.today(changeset.tenant || Changeset.get_attribute(changeset, :site_id))
   end
 end

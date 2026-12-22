@@ -48,6 +48,8 @@ defmodule MishkaCommerce.Offers.Discount do
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
   alias MishkaCommerce.Buyers.{Helpers, Segment}
 
+  alias MishkaCommerce.Offers.Calculations.MonthInDollars
+
   alias MishkaCommerce.Offers.Changes.{
     AnotherCode,
     Copied,
@@ -533,6 +535,10 @@ defmodule MishkaCommerce.Offers.Discount do
                         is_nil(retired_at) and holds(text: string_downcase(^arg(:text)))
                       )
                   )
+    end
+
+    calculate :month_in_dollars, :term, MonthInDollars do
+      description "What it brought and gave away in 30 days, in US cents, for a master over all stores."
     end
 
     calculate :has_code, :boolean, expr(exists(codes, is_nil(retired_at) and is_nil(batch)))

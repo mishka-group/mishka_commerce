@@ -28,13 +28,11 @@ defmodule MishkaCommerce.Buyers.Validations.RoomForOne do
       |> Ash.Query.filter(customer_id == ^customer_id)
       |> Ash.count!(tenant: site_id, authorize?: false)
 
-    case held < @most do
-      true ->
-        :ok
-
-      false ->
-        {:error,
-         field: :line1, message: dgettext_noop("errors", "is one too many: there are 20 at most")}
+    if held < @most do
+      :ok
+    else
+      {:error,
+       field: :line1, message: dgettext_noop("errors", "is one too many: there are 20 at most")}
     end
   end
 end

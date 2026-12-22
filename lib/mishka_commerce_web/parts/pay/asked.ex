@@ -13,6 +13,7 @@ defmodule MishkaCommerceWeb.Parts.Pay.Asked do
 
   alias MishkaCmsCore.Settings, as: Definitions
   alias MishkaCmsCoreWeb.Live.Admin.Ask
+  alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerce.Pay.{Area, WayInfo, WayRow}
   alias MishkaCommerce.Settings
   alias MishkaCommerceWeb.Parts.Pay.Words
@@ -57,7 +58,7 @@ defmodule MishkaCommerceWeb.Parts.Pay.Asked do
   @doc "Offers the way `id` at the checkout, or no longer does."
   @spec offer(Socket.t(), String.t(), boolean(), refresh()) :: Socket.t()
   def offer(socket, id, on?, refresh) do
-    scope = scope(socket)
+    scope = Reader.opts(socket.assigns.current_user)
 
     with {:ok, way} <- MishkaCommerce.pay_way(id, scope),
          {:ok, way} <- offered(way, on?, scope) do
@@ -85,7 +86,7 @@ defmodule MishkaCommerceWeb.Parts.Pay.Asked do
   @doc "Takes new payments through a provider the store was connected with before."
   @spec reconnect(Socket.t(), String.t(), refresh()) :: Socket.t()
   def reconnect(socket, provider, refresh) do
-    scope = scope(socket)
+    scope = Reader.opts(socket.assigns.current_user)
 
     with {:ok, %{} = connection} <- MishkaCommerce.pay_connection(provider, scope),
          {:ok, connection} <- MishkaCommerce.reconnect_provider(connection, scope) do
@@ -116,7 +117,7 @@ defmodule MishkaCommerceWeb.Parts.Pay.Asked do
   @doc "Asks before a payment is accepted or given back. `run` is the page's event for the yes."
   @spec payment(Socket.t(), String.t(), String.t(), :accept | :give_back) :: Socket.t()
   def payment(socket, id, run, what) do
-    case MishkaCommerce.payment(id, scope(socket)) do
+    case MishkaCommerce.payment(id, Reader.opts(socket.assigns.current_user)) do
       {:ok, payment} -> Ask.ask(socket, question(what, payment), nil, run, %{"id" => id})
       {:error, error} -> Toast.push(socket, :error, Refusal.sentence(error))
     end
@@ -150,7 +151,4 @@ defmodule MishkaCommerceWeb.Parts.Pay.Asked do
   @doc "How many of the ways of `rows` a buyer sees now."
   @spec offered_count([WayRow.t()]) :: non_neg_integer()
   def offered_count(rows), do: Enum.count(rows, &(&1.offered and &1.open))
-
-  defp scope(%{assigns: %{site_id: site_id, current_user: actor}}),
-    do: [tenant: site_id, actor: actor]
 end

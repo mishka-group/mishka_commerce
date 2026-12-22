@@ -147,15 +147,13 @@ defmodule MishkaCommerce.Test do
   @spec plug_in(store(), module()) :: :ok
   @spec plug_in(module(), map()) :: :ok
   def plug_in(%{site: _site} = store, plugin) when is_atom(plugin) do
-    case Plugins.contract?(plugin) do
-      true ->
-        key = Plugins.plugin_key(plugin)
-        if plugin not in MishkaCommerce.Application.plugins(), do: join_off(plugin, key)
-        switch!(store, key, true)
-
-      false ->
-        raise ArgumentError,
-              "#{inspect(plugin)} has no switch of a store: use plug_in/1 in a test that is not async"
+    if Plugins.contract?(plugin) do
+      key = Plugins.plugin_key(plugin)
+      if plugin not in MishkaCommerce.Application.plugins(), do: join_off(plugin, key)
+      switch!(store, key, true)
+    else
+      raise ArgumentError,
+            "#{inspect(plugin)} has no switch of a store: use plug_in/1 in a test that is not async"
     end
   end
 
@@ -180,10 +178,9 @@ defmodule MishkaCommerce.Test do
   end
 
   defp priority(plugin) do
-    case Plugins.contract?(plugin) do
-      true -> %{priority: plugin.__contract_values__().priority}
-      false -> %{}
-    end
+    if Plugins.contract?(plugin),
+      do: %{priority: plugin.__contract_values__().priority},
+      else: %{}
   end
 
   @doc """

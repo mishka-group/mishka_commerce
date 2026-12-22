@@ -53,10 +53,9 @@ defmodule MishkaCommerce.Test.Assertions do
   defp refused(_sentences, nil, world), do: world
 
   defp refused(sentences, why, world) do
-    case Enum.any?(sentences, &(Text.unmarked(&1) =~ why)) do
-      true -> world
-      false -> fail(world, "The last step was refused, and not with #{inspect(why)}.")
-    end
+    if Enum.any?(sentences, &(Text.unmarked(&1) =~ why)),
+      do: world,
+      else: fail(world, "The last step was refused, and not with #{inspect(why)}.")
   end
 
   @doc "The last step was refused because the person may not do it."
@@ -118,10 +117,9 @@ defmodule MishkaCommerce.Test.Assertions do
     site_id = World.site_id(world)
     said = %{kind: :announced, area: area, moment: moment, site_id: site_id}
 
-    case Enum.any?(heard.news, &(Map.take(&1, Map.keys(said)) == said)) do
-      true -> heard
-      false -> fail(heard, "The pages were not told #{area} #{moment}.")
-    end
+    if Enum.any?(heard.news, &(Map.take(&1, Map.keys(said)) == said)),
+      do: heard,
+      else: fail(heard, "The pages were not told #{area} #{moment}.")
   end
 
   @doc "`step`, a function from the world to the world, leaves every row of every store as it was."
@@ -153,10 +151,9 @@ defmodule MishkaCommerce.Test.Assertions do
 
     counted = for {name, [_ | _] = diff} <- changed, into: %{}, do: {name, counts(diff)}
 
-    case counted == expected do
-      true -> stepped
-      false -> fail(stepped, unexpected(expected, counted, changed))
-    end
+    if counted == expected,
+      do: stepped,
+      else: fail(stepped, unexpected(expected, counted, changed))
   end
 
   defp kept(domain) do

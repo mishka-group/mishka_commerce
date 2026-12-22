@@ -18,10 +18,9 @@ defmodule MishkaCommerce.Hooks.SidebarStatus do
 
   @impl true
   def call(%{current_user: %{site_id: site_id} = user} = data) when is_binary(site_id) do
-    case Settings.permitted?(%{permission: Permissions.names(:settings)}, user) do
-      true -> {:reply, %{data | lines: data.lines ++ lines(site_id, user), checked: true}}
-      false -> {:reply, data}
-    end
+    if Settings.permitted?(%{permission: Permissions.names(:settings)}, user),
+      do: {:reply, %{data | lines: data.lines ++ lines(site_id, user), checked: true}},
+      else: {:reply, data}
   end
 
   def call(data), do: {:reply, data}

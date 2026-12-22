@@ -95,10 +95,9 @@ defmodule MishkaCommerce.Test.Buyers do
   """
   @spec account(World.t(), atom(), keyword()) :: World.t()
   def account(%World{people: people, here: here} = world, name, facts \\ []) do
-    case is_map_key(people, {here, name}) do
-      true -> %{world | me: name}
-      false -> %{world | me: name, people: Map.put(people, {here, name}, user(world, facts))}
-    end
+    if is_map_key(people, {here, name}),
+      do: %{world | me: name},
+      else: %{world | me: name, people: Map.put(people, {here, name}, user(world, facts))}
   end
 
   defp user(world, facts) do

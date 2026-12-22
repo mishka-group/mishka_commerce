@@ -10,13 +10,13 @@ defmodule MishkaCommerce.Offers.FiguresTest do
   import MishkaCommerce.Test.Buyers
   import MishkaCommerce.Test.Offers
 
-  alias MishkaCommerce.Offers.{Days, DiscountUse, Figures}
+  alias MishkaCommerce.Helpers.TimeZones
+  alias MishkaCommerce.Offers.{DiscountUse, Figures}
   alias MishkaCommerce.Test
 
-  # Uses of orders nobody placed, as rows: only their number matters.
   defp used(world, name, times) do
     %{id: id, site_id: site_id, currency: currency} = thing(world, name)
-    today = Days.today(site_id)
+    today = TimeZones.today(site_id)
 
     uses =
       for n <- 1..times do

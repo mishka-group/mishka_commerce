@@ -27,6 +27,7 @@ A module that is a plain mishka_installer hook on the event runs too, for every 
 | `commerce:product:before_publish` | now | `product`: the `MishkaCommerce.Catalogue.Product`, still as it was | nothing | the save is refused with the sentence on `status`; the product stays as it was |
 | `commerce:product:before_delete` | now | `product` | nothing | the same, on `status` |
 | `commerce:stock:before_move` | now | `move`: a map, below | nothing | the change is refused with the sentence on `units`, whole |
+| `commerce:store:before_create` | now | `store`: a map of `site_id` and `order_prefix`, as there is no profile yet | nothing | the site is made no store, and the installer shows the sentence |
 | `commerce:store:before_pause` | now | `store`: the `MishkaCommerce.Store.StoreProfile` | nothing | refused on `state`; the store stays open |
 | `commerce:customer:before_merge` | now | `customer`: who stays; `other`: who is merged into them | nothing | refused on `id`; both stay |
 | `commerce:discount:before_apply` | now | `discount`: its `id`, `name` and `kind`; `cart`; `amount_minor`: what it takes off | `amount_minor` | this discount takes nothing off, and the buyer reads the sentence |
@@ -63,7 +64,6 @@ What an order takes, ships or gives back is not asked here.
 | `commerce:io:before_import` | not yet | 8.1 import and export | `rows` |
 | `commerce:io:before_export` | not yet | 8.1 import and export | `rows` |
 | `commerce:extend:before_switch_off` | not yet | 7.3 extend | nothing |
-| `commerce:store:before_create` | not yet | 7.4 stores | nothing |
 | `commerce:store:before_close` | not yet | 7.4 stores | nothing |
 | `commerce:plan:before_change` | not yet | 7.4 plan | nothing |
 
@@ -117,6 +117,7 @@ Commerce's own for this.
 | `commerce:stock:came_back` | now | the same, `state` `:in_stock` or `:low` | it was sold out and is no more |
 | `commerce:stock:back_for_buyer` | now | `request_id`, `variant_id` | a buyer who asked is to be written to |
 | `commerce:stock:confirm_buyer` | now | `request_id`, `variant_id` | an address that was typed is to be asked if it is its owner's wish |
+| `commerce:store:created` | now | `store` | a site was made a store |
 | `commerce:store:paused` | now | `store` | the store stopped selling |
 | `commerce:store:opened` | now | `store` | it sells |
 | `commerce:segment:joined` | now | `segment`: its `id` and `name`; `customer_id` | a buyer fits a segment that did not hold them, seen when the segment is refreshed |
@@ -147,7 +148,6 @@ Commerce's own for this.
 | `commerce:return:received` | not yet | 6.2 returns |
 | `commerce:shipment:moved` | not yet | 6.1 shipments |
 | `commerce:customer:erased` | not yet | 6.4 privacy |
-| `commerce:store:created` | not yet | 7.4 stores |
 | `commerce:store:closed` | not yet | 7.4 stores |
 | `commerce:plan:changed` | not yet | 7.4 plan |
 

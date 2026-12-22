@@ -29,8 +29,9 @@ defmodule MishkaCommerce.Catalogue do
 
   require Ash.Query
 
-  alias MishkaCmsCore.Runtime.Languages
+  alias MishkaCmsCore.Runtime.{Languages, Media}
   alias MishkaCommerce.Catalogue.{Product, ProductType, Variant}
+  alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerce.Stock
   alias MishkaCommerce.Stock.Shelf
 
@@ -85,12 +86,12 @@ defmodule MishkaCommerce.Catalogue do
     |> Map.merge(variants)
   end
 
-  defp read(resource, opts) do
-    case opts[:tenant] do
-      nil -> Ash.Query.for_read(resource, :master_read, %{}, opts)
-      _site_id -> Ash.Query.for_read(resource, :read, %{}, opts)
-    end
-  end
+  defp read(resource, opts),
+    do: Ash.Query.for_read(resource, Reader.action(opts[:tenant], :read, :master_read), %{}, opts)
+
+  @doc "How many products `user` may read, the archived too: of their store, or of every store for a master on All stores."
+  @spec count(map()) :: non_neg_integer()
+  def count(user), do: Product |> read(Reader.opts(user)) |> Ash.count!()
 
   @doc "The types the products of a person's store have, or of every store for a master on All stores."
   @spec types(map() | nil) :: [String.t()]
@@ -225,5 +226,21 @@ defmodule MishkaCommerce.Catalogue do
     })
 
     %{done: done, refused: refused}
+  end
+
+  @doc """
+  The picture of the site's media library at `url`, or nil. Read by the system: who edits a product need not hold the
+  permission of the library to use a picture of it.
+  """
+  @spec picture(String.t(), String.t()) :: Media.t() | nil
+  def picture(url, site_id) do
+    path = "/" <> String.trim_leading(url, "/")
+    paths = [path, String.trim_leading(path, "/")]
+
+    Media
+    |> Ash.Query.for_read(:read, %{}, tenant: site_id, authorize?: false)
+    |> Ash.Query.filter(relative_path in ^paths and type == :images)
+    |> Ash.Query.limit(1)
+    |> Ash.read_one!(page: false)
   end
 end

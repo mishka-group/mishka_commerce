@@ -50,9 +50,14 @@ defmodule MishkaCommerceWeb.ProductExportController do
     }
 
     case may?(user) and site(user, params["site"]) do
-      false -> missing()
-      :error -> missing()
-      {:ok, site_id} -> send_file(conn, ProductExport.stream(wanted, scope(user, site_id)))
+      false ->
+        missing()
+
+      :error ->
+        missing()
+
+      {:ok, site_id} ->
+        send_file(conn, ProductExport.stream(wanted, actor: user, tenant: site_id))
     end
   end
 
@@ -67,9 +72,6 @@ defmodule MishkaCommerceWeb.ProductExportController do
   defp site(%{site_id: site_id}, _asked) when is_binary(site_id), do: {:ok, site_id}
   defp site(_master, nil), do: {:ok, nil}
   defp site(_master, asked), do: Ecto.UUID.cast(asked)
-
-  defp scope(user, nil), do: [actor: user]
-  defp scope(user, site_id), do: [actor: user, tenant: site_id]
 
   defp listed(text) when is_binary(text), do: String.split(text, ",", trim: true)
   defp listed(_none), do: nil

@@ -7,16 +7,19 @@ defmodule MishkaCommerce.Offers.Figures do
   The numbers the pages show about discounts: the tiles and the chart above the list, and the uses of one discount day by
   day. Each is read as the person who looks, so nobody counts what they may not see.
 
-  The database counts and sums, and answers a few rows however many uses there are. A sum is of one store in one currency,
-  and is turned into the money of the page after it.
+  The database counts and sums, and answers a few rows however many uses there are. A sum is of one till, a store and a
+  currency it sold in, and is turned into the money of the page at the store's rate of today. One in a currency with no rate
+  counts for nothing, and the currency is named. The discounts that brought the most are sorted by the same rates.
   """
 
   import Ash.Expr
   require Ash.Query
 
+  alias MishkaCommerce.Helpers.{Reader, TimeZones}
   alias MishkaCommerce.Money
-  alias MishkaCommerce.Offers.{Days, Discount, DiscountUse}
+  alias MishkaCommerce.Offers.{Discount, DiscountUse}
   alias MishkaCommerce.Store.Helpers.Rates
+  alias MishkaCommerce.Store.StoreProfile
 
   @month 30
   @best 6
@@ -27,7 +30,8 @@ defmodule MishkaCommerce.Offers.Figures do
   @doc """
   The numbers above the discounts, of the store `actor` looks at or, for a master on All stores, of every store: how
   many there are by state, and for the last 30 days the uses, the orders, what those came to and what was given away.
-  Money is in the store's currency, or in US dollars at today's rate over several stores.
+  Money is in the store's currency, or in US dollars at today's rate over several stores. `stores` says how many stores
+  that is, nil for one.
   """
   @spec numbers(map()) :: map()
   def numbers(actor) do
@@ -39,6 +43,7 @@ defmodule MishkaCommerce.Offers.Figures do
     {rated, others} = Enum.split_with(tills, &rated?(&1, currency))
 
     Map.merge(standing(actor), %{
+      stores: stores(actor),
       uses: Enum.sum_by(used, & &1.count),
       orders: Enum.sum_by(orders, & &1.count),
       sales: summed(orders, currency),
@@ -48,23 +53,34 @@ defmodule MishkaCommerce.Offers.Figures do
     })
   end
 
-  defp month(actor) do
-    DiscountUse
-    |> Ash.Query.for_read(read_action(actor, :master_read, :read), %{}, as(actor))
-    |> Ash.Query.filter(is_nil(returned_at) and inserted_at >= ago(^@month, :day))
+  defp stores(%{site_id: nil} = master) do
+    StoreProfile
+    |> Ash.Query.for_read(:master_read, %{}, Reader.opts(master))
+    |> Ash.count!()
   end
 
-  defp read_action(%{site_id: nil}, all, _own), do: all
-  defp read_action(_actor, _all, own), do: own
+  defp stores(_one_store), do: nil
 
-  defp as(%{site_id: site_id} = actor), do: [actor: actor, tenant: site_id]
+  defp discounts(actor) do
+    action = Reader.action(actor.site_id, :list, :master_list)
+    Ash.Query.for_read(Discount, action, %{}, Reader.opts(actor))
+  end
+
+  defp month(actor) do
+    DiscountUse
+    |> Ash.Query.for_read(
+      Reader.action(actor.site_id, :read, :master_read),
+      %{},
+      Reader.opts(actor)
+    )
+    |> Ash.Query.filter(is_nil(returned_at) and inserted_at >= ago(^@month, :day))
+  end
 
   defp currency(%{site_id: nil}), do: "USD"
 
   defp currency(%{site_id: site_id}),
     do: MishkaCommerce.public_store_profile!(tenant: site_id, authorize?: false).currency
 
-  # Each store and currency something was sold in, with the store's rates when that is not the money of the page.
   defp tills(uses, currency) do
     uses
     |> Ash.Query.distinct([:site_id, :currency])
@@ -76,7 +92,6 @@ defmodule MishkaCommerce.Offers.Figures do
     end)
   end
 
-  # How many of the uses are of each till, and what `field` comes to in them.
   defp counted(uses, field, tills) do
     tills
     |> Enum.chunk_every(@at_once)
@@ -99,7 +114,6 @@ defmodule MishkaCommerce.Offers.Figures do
 
   defp rated?(till, currency), do: match?({:ok, _money}, converted(1, till, currency))
 
-  # In the smallest unit, at the store's rate of today. Nothing when nobody has given a rate.
   defp shown(minor, till, currency) do
     case converted(minor, till, currency) do
       {:ok, money} -> money.minor
@@ -118,12 +132,11 @@ defmodule MishkaCommerce.Offers.Figures do
     money
   end
 
-  # The six that brought the most, in the currency of the page.
   defp best([], _currency, _actor), do: []
 
   defp best(tills, currency, actor) do
-    Discount
-    |> Ash.Query.for_read(read_action(actor, :master_list, :list), %{}, as(actor))
+    actor
+    |> discounts()
     |> Ash.Query.filter(month_uses > 0)
     |> Ash.Query.filter(^of_tills(tills))
     |> Ash.Query.sort([{calc(^worth(tills, currency), type: :float), :desc}, id: :asc])
@@ -150,7 +163,6 @@ defmodule MishkaCommerce.Offers.Figures do
     end)
   end
 
-  # What the sales of a discount are in the money of the page, to sort by alone.
   defp worth(tills, currency) do
     tills
     |> Enum.group_by(&{&1.currency, shown(1_000_000, &1, currency) / 1_000_000}, & &1.site_id)
@@ -175,10 +187,7 @@ defmodule MishkaCommerce.Offers.Figures do
       for {way, name} <- @together,
           do: {name, :count, query: Ash.Query.filter(Discount, together == ^way)}
 
-    found =
-      Discount
-      |> Ash.Query.for_read(read_action(actor, :master_list, :list), %{}, as(actor))
-      |> Ash.aggregate!(states ++ together)
+    found = actor |> discounts() |> Ash.aggregate!(states ++ together)
 
     %{
       states: Map.take(found, @states),
@@ -191,7 +200,7 @@ defmodule MishkaCommerce.Offers.Figures do
   """
   @spec by_day(struct(), keyword()) :: [{Date.t(), non_neg_integer()}]
   def by_day(%Discount{id: id, site_id: site_id}, opts) do
-    today = Days.today(site_id)
+    today = TimeZones.today(site_id)
     days = today |> Date.add(1 - @month) |> Date.range(today) |> Enum.zip(@days)
 
     counts =

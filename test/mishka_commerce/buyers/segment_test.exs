@@ -222,8 +222,7 @@ defmodule MishkaCommerce.Buyers.SegmentTest do
     end
   end
 
-  # Buyers with a yes to email, as rows: only their number matters.
-  defp many(world, count) do
+  defp many_who_agreed(world, count) do
     opts = [tenant: site_id(world)]
 
     buyers =
@@ -237,7 +236,7 @@ defmodule MishkaCommerce.Buyers.SegmentTest do
   end
 
   test "the file has everybody, read some at a time", %{world: world} do
-    world = world |> many(600) |> segment(:readers, [{"mail", "is", "yes"}])
+    world = world |> many_who_agreed(600) |> segment(:readers, [{"mail", "is", "yes"}])
     row = Ash.get!(SegmentFile, thing(world, :readers).id, as(world))
     {{:ok, file}, most} = Test.most_rows(fn -> SegmentFile.file(row) end)
 

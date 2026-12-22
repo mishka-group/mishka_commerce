@@ -41,15 +41,13 @@ defmodule MishkaCommerce.Catalogue.Changes.SaveContent do
   defp with_kind(changeset) do
     kind = Changeset.get_attribute(changeset, :kind)
 
-    case Enum.any?([:kind, :kind_data], &Changeset.changing_attribute?(changeset, &1)) do
-      false ->
-        {:ok, changeset}
-
-      true ->
-        case Kinds.cast(kind, :product, kind_data(changeset), site_id(changeset)) do
-          {:ok, data} -> {:ok, Changeset.force_change_attribute(changeset, :kind_data, data)}
-          {:error, message} -> {:error, field: :kind_data, message: message}
-        end
+    if Enum.any?([:kind, :kind_data], &Changeset.changing_attribute?(changeset, &1)) do
+      case Kinds.cast(kind, :product, kind_data(changeset), site_id(changeset)) do
+        {:ok, data} -> {:ok, Changeset.force_change_attribute(changeset, :kind_data, data)}
+        {:error, message} -> {:error, field: :kind_data, message: message}
+      end
+    else
+      {:ok, changeset}
     end
   end
 
@@ -84,8 +82,7 @@ defmodule MishkaCommerce.Catalogue.Changes.SaveContent do
     ]
 
     with {:ok, repriced} <- Content.write(state, opts),
-         {:ok, sets} <- SetPrice.follow(product, repriced, context.actor) do
-      {:ok, Ash.Resource.put_metadata(product, :followed, sets)}
-    end
+         :ok <- SetPrice.follow(product, repriced, context.actor),
+         do: {:ok, product}
   end
 end

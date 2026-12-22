@@ -45,7 +45,7 @@ defmodule MishkaCommerceWeb.FormTemplates.SecretsTest do
 
   defp page(conn, query) do
     {:ok, view, html} = live(conn, @path <> "?" <> URI.encode_query(query))
-    render_async(view, 2_000)
+    at_rest(view)
     {view, html}
   end
 

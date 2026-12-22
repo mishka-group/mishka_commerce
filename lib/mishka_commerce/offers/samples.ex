@@ -11,7 +11,8 @@ defmodule MishkaCommerce.Offers.Samples do
   """
 
   alias MishkaCommerce.Dev.{Sample, Samples}
-  alias MishkaCommerce.Offers.{Days, Discount}
+  alias MishkaCommerce.Helpers.TimeZones
+  alias MishkaCommerce.Offers.Discount
 
   @same [
     "name",
@@ -47,7 +48,7 @@ defmodule MishkaCommerce.Offers.Samples do
   defp dated(discount, %{"state" => "draft"}, _opts), do: discount
 
   defp dated(discount, row, opts) do
-    today = Days.today(discount.site_id)
+    today = TimeZones.today(discount.site_id)
     day = fn days -> days && Date.add(today, -days) end
 
     MishkaCommerce.update_discount!(

@@ -80,10 +80,9 @@ defmodule MishkaCommerce.Catalogue.Content.Photos do
   end
 
   defp shows(%{variant_id: id}, variants) when is_binary(id) do
-    case id in variants do
-      true -> nil
-      false -> {:variant_id, dgettext_noop("errors", "is not a variant of this product")}
-    end
+    if id in variants,
+      do: nil,
+      else: {:variant_id, dgettext_noop("errors", "is not a variant of this product")}
   end
 
   defp shows(_attrs, _variants), do: nil

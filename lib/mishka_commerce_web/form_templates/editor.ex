@@ -9,6 +9,8 @@ defmodule MishkaCommerceWeb.FormTemplates.Editor do
 
   After the form stand the small forms of the boxes that add something to it: the next value of an option, and the amounts to
   set for every variant. Enter in one of them does what its button does, and never saves the product.
+
+  Their boxes stand on the page with `form={id}`, and an unseen button empties them once they are sent.
   """
 
   use MishkaGervaz.Form.Behaviours.Template
@@ -46,7 +48,6 @@ defmodule MishkaCommerceWeb.FormTemplates.Editor do
     """
   end
 
-  # Its boxes are on the page with `form={id}`. The unseen button empties them once they are sent.
   defp beside(assigns) do
     ~H"""
     <form

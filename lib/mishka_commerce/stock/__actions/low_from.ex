@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-defmodule MishkaCommerce.Stock.Manual.LowFrom do
+defmodule MishkaCommerce.Stock.Actions.LowFrom do
   @moduledoc """
   Writes the number a variant is low from where it lives, on the variant
   (`MishkaCommerce.Catalogue.Variant`), as its own action does: in its history, and refused when somebody else

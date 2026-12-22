@@ -36,6 +36,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Tax.Index do
   alias MishkaCmsCore.Localized
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, Windows}
   alias MishkaCommerce.{Events, Money, Permissions, Settings, Topics}
+  alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerce.Pay.{Report, Tax, TaxRegistration, TaxTry}
   alias MishkaCommerce.Store.Helpers.Rates
   alias MishkaCommerceWeb.{Components, Design, Slots, UIAdapter}
@@ -84,8 +85,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Tax.Index do
 
   defp read(%{assigns: %{site_id: site_id}} = socket) do
     case MishkaCommerce.public_store_profile(tenant: site_id, not_found_error?: false) do
-      {:ok, %{currency: _currency}} -> read(socket, site_id, scope(socket))
-      _no_store -> assign(socket, :store?, false)
+      {:ok, %{currency: _currency}} ->
+        read(socket, site_id, Reader.opts(socket.assigns.current_user))
+
+      _no_store ->
+        assign(socket, :store?, false)
     end
   end
 
@@ -153,8 +157,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Tax.Index do
 
   def handle_event("tax_stop_now", %{"id" => id}, socket) do
     new_socket =
-      with {:ok, place} <- MishkaCommerce.tax_registration(id, scope(socket)),
-           {:ok, place} <- MishkaCommerce.stop_collecting_tax(place, scope(socket)) do
+      with {:ok, place} <-
+             MishkaCommerce.tax_registration(id, Reader.opts(socket.assigns.current_user)),
+           {:ok, place} <-
+             MishkaCommerce.stop_collecting_tax(place, Reader.opts(socket.assigns.current_user)) do
         said = gettext("Tax is no longer collected in {$place}.", place: TaxPlace.name(place))
         socket |> refresh() |> Toast.push(:ok, said)
       else
@@ -185,7 +191,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Tax.Index do
 
   def handle_info({:row_action, "tax_stop", %{"id" => id}}, socket) do
     new_socket =
-      case MishkaCommerce.tax_registration(id, scope(socket)) do
+      case MishkaCommerce.tax_registration(id, Reader.opts(socket.assigns.current_user)) do
         {:ok, place} -> Ask.ask(socket, stopping(place), nil, "tax_stop_now", %{"id" => id})
         {:error, error} -> socket |> refresh() |> Toast.push(:error, Refusal.sentence(error))
       end
@@ -197,11 +203,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Tax.Index do
     said =
       gettext("Carts sent to {$place} get its tax from now on.", place: TaxPlace.name(place))
 
-    {:noreply, socket |> refresh() |> Toast.push(:ok, said)}
+    new_socket = socket |> refresh() |> Toast.push(:ok, said)
+    {:noreply, new_socket}
   end
 
-  def handle_info({:form_saved, :update, %TaxRegistration{}}, socket),
-    do: {:noreply, socket |> refresh() |> Toast.push(:ok, gettext("The tax number is saved."))}
+  def handle_info({:form_saved, :update, %TaxRegistration{}}, socket) do
+    new_socket = socket |> refresh() |> Toast.push(:ok, gettext("The tax number is saved."))
+    {:noreply, new_socket}
+  end
 
   def handle_info({:commerce, _area, _moment, _about}, socket), do: {:noreply, refresh(socket)}
   def handle_info(_not_ours, socket), do: {:noreply, socket}
@@ -229,9 +238,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Tax.Index do
         |> start_async(:try, fn -> {id, TaxTry.ask(site_id, cart, place)} end)
     end
   end
-
-  defp scope(%{assigns: %{site_id: site_id, current_user: actor}}),
-    do: [tenant: site_id, actor: actor]
 
   defp refresh(socket) do
     new_socket = socket |> assign(tried: nil, answer: nil) |> read()

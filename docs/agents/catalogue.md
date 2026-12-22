@@ -36,8 +36,8 @@ their parts in `lib/mishka_commerce_web/parts/catalogue/`. Decisions: ADR 0004, 
 - **A product on sale can be sold**: `Sellable.missing/1` runs before it goes live and after each change to a live one.
 - **Cost, tags, the low mark, a kind's data and the draft's step are closed** to filters and sorts for everyone. A page
   that needs one asks a private calculation with an argument, as `found_by` does (AGENTS.md, rule 25).
-- **Plugins are asked before the transaction and told after commit** (`Changes.AskFirst`, `Changes.Tell`). These two are
-  being merged into the shared Ask and Tell: [events-and-plugins.md](events-and-plugins.md).
+- **Plugins are asked before the transaction and told after commit** (the shared `Ask` and `Tell`,
+  [events-and-plugins.md](events-and-plugins.md)). A set that follows a part's price is told by its own `:system_touch`.
 - **A set whose price follows its parts** changes in their transaction (`SetPrice`), and each is told.
 - **Limits**: 3 options, 24 variants, 8 photos, 12 parts, 8 related, 100 rows at once. More is refused, never cut off.
 - **A list costs the same number of queries for two rows and nine**; `products_test.exs` counts them.

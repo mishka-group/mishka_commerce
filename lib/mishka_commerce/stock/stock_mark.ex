@@ -20,13 +20,13 @@ defmodule MishkaCommerce.Stock.StockMark do
     otp_app: :mishka_commerce,
     domain: MishkaCommerce,
     extensions: [AshOban],
-    notifiers: [MishkaCommerce.Stock.Notifiers.Tell],
     fragments: [
       MishkaCommerce.Stock.Fragments.Kept,
       MishkaCommerce.Resources.Fragments.StockPolicies
     ]
 
   alias AshOban.Checks.AshObanInteraction
+  alias MishkaCommerce.Resources.Changes.Tell
   alias MishkaCommerce.Stock.Changes.Look
 
   postgres do
@@ -72,6 +72,7 @@ defmodule MishkaCommerce.Stock.StockMark do
       description "Writes down where the variant stands now."
       require_atomic? false
       change Look
+      change {Tell, news: &Look.news/1}
     end
   end
 

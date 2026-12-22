@@ -17,9 +17,8 @@ defmodule MishkaCommerce.Stock.Preparations.OnTheSite do
 
   @impl true
   def prepare(query, _opts, _context) do
-    case Settings.get("commerce.stock.hide_sold_out", query.tenant) do
-      true -> Ash.Query.filter(query, sold_out_way == :pre_order or not sold_out)
-      _shown -> query
-    end
+    if Settings.get("commerce.stock.hide_sold_out", query.tenant),
+      do: Ash.Query.filter(query, sold_out_way == :pre_order or not sold_out),
+      else: query
   end
 end

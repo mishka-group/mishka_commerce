@@ -19,6 +19,8 @@ defmodule MishkaCommerce.Provision do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
+  require Ash.Query
+
   alias MishkaCmsCore.Accounts.AdminSite
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Install
@@ -61,36 +63,58 @@ defmodule MishkaCommerce.Provision do
   end
 
   @doc """
+  The sites a master on All stores is asked to choose from, `{name, id}` each: every active one while no site is a
+  store, and none after that. It runs as the system, since no store is there yet to have permissions in.
+  """
+  @spec offered(map()) :: [{String.t(), String.t()}]
+  def offered(%{site_id: nil} = master) do
+    if Ash.exists?(StoreProfile, action: :master_read, authorize?: false, actor: master),
+      do: [],
+      else: active_sites()
+  end
+
+  defp active_sites do
+    Site
+    |> Ash.Query.for_read(:read_any, %{}, authorize?: false)
+    |> Ash.Query.filter(active == true)
+    |> Ash.Query.select([:id, :name])
+    |> Ash.Query.sort(name: :asc)
+    |> Ash.read!()
+    |> Enum.map(&{&1.name, &1.id})
+  end
+
+  @doc """
   Gives the site what it is missing, and answers what was written. `opts` takes `:actor`; `_answers`
-  is what the installer asked, nothing yet. Refused with a sentence for who may not.
+  is what the installer asked, nothing yet. Refused with a sentence for who may not, and with the plugin's
+  when one refuses the store (`commerce:store:before_create`).
   """
   @spec ensure!(String.t(), map(), keyword()) :: {:ok, report()} | {:error, String.t()}
   def ensure!(site_id, _answers \\ %{}, opts \\ []) when is_binary(site_id) do
     actor = opts[:actor]
 
-    case allowed?(actor, site_id) do
-      true ->
-        {:ok, written(site_id, actor)}
-
-      false ->
+    if allowed?(actor, site_id),
+      do: written(site_id, actor),
+      else:
         {:error, gettext("Setting the store up needs the permission {$name}.", name: @required)}
-    end
   end
 
   defp written(site_id, actor) do
     {:ok, %{created: created}} = Bootstrap.ensure_permissions(Permissions.all())
 
-    %{
-      version: version(),
-      permissions: Enum.map(created, & &1.name),
-      components: [],
-      pages: [],
-      snippets: [],
-      renamed_pages: [],
-      skipped_pages: [],
-      store: ensure_profile!(site_id, actor),
-      shop: Places.main(site_id).id
-    }
+    with {:ok, store} <- ensure_profile(site_id, actor) do
+      {:ok,
+       %{
+         version: version(),
+         permissions: Enum.map(created, & &1.name),
+         components: [],
+         pages: [],
+         snippets: [],
+         renamed_pages: [],
+         skipped_pages: [],
+         store: store,
+         shop: Places.main(site_id).id
+       }}
+    end
   end
 
   defp version do
@@ -100,25 +124,29 @@ defmodule MishkaCommerce.Provision do
     end
   end
 
-  defp ensure_profile!(site_id, actor) do
-    case Ash.exists?(StoreProfile, tenant: site_id, authorize?: false) do
-      true ->
-        :kept
+  defp ensure_profile(site_id, actor) do
+    if Ash.exists?(StoreProfile, tenant: site_id, authorize?: false) do
+      {:ok, :kept}
+    else
+      site = Ash.get!(Site, site_id, action: :master_get, authorize?: false)
 
-      false ->
-        site = Ash.get!(Site, site_id, action: :master_get, authorize?: false)
-
-        StoreProfile
-        |> Ash.Changeset.for_create(:install, %{order_prefix: prefix(site.name)},
-          tenant: site_id,
-          actor: actor,
-          authorize?: false
-        )
-        |> Ash.create!()
-
-        :created
+      StoreProfile
+      |> Ash.Changeset.for_create(:install, %{order_prefix: prefix(site.name)},
+        tenant: site_id,
+        actor: actor,
+        authorize?: false
+      )
+      |> Ash.create()
+      |> made()
     end
   end
+
+  defp made({:ok, _profile}), do: {:ok, :created}
+
+  defp made({:error, %Ash.Error.Invalid{errors: [%{fields: [:state], message: sentence}]}}),
+    do: {:error, sentence}
+
+  defp made({:error, error}), do: raise(Ash.Error.to_error_class(error))
 
   # The first letters and digits of the site's name, as its order numbers start: "KIL" of
   # "kiln-and-co". A site's name always has two (its own validation).

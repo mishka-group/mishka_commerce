@@ -52,7 +52,7 @@ SPDX-License-Identifier: Apache-2.0
       <bdi :if={(line = subtitle(@product)) != ""}>{line}.</bdi>
       {gettext("A product of {$store}, added {$date}.",
         store: @store,
-        date: Localized.date(@product.inserted_at)
+        date: Localized.date(@added_at)
       )}
     </:sub>
     <:actions>

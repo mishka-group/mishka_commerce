@@ -21,10 +21,14 @@ defmodule MishkaCommerce.Buyers do
   first `my_…` read. An unproven one gets `{:error, :email_not_confirmed}` and no more, whether or not the
   store knows the address.
 
+  When the account proves another address later, its customer's email follows, unless another customer has it.
+
   ## Whose rows
 
   After a merge the old row stays with the old email on it. Whoever erases a person, or gathers what the store
   has of them, takes every id of `ids/1`.
+
+  A checkout with that old email finds the customer who stayed.
 
   ## Telemetry
 
@@ -93,7 +97,6 @@ defmodule MishkaCommerce.Buyers do
     |> Ash.read_one!()
   end
 
-  # The email of a customer who was merged is the customer's who stayed.
   defp moved(nil, _site_id), do: nil
 
   defp moved(email, site_id) do
@@ -141,7 +144,6 @@ defmodule MishkaCommerce.Buyers do
     |> Ash.read_one!(tenant: site_id, authorize?: false)
   end
 
-  # The account proved another address since: the customer's follows it, when no other customer has it.
   defp followed(%{email: email} = customer, email, _site_id), do: {:ok, customer}
 
   defp followed(customer, email, site_id) do

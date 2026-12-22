@@ -8,6 +8,8 @@ defmodule MishkaCommerce.Buyers.Changes.FirstFacts do
   address, one tag, and whether the person said yes to news by email. All in the transaction of the customer.
 
   A country alone is no address, and a city alone needs its country.
+
+  The yes is written under the person who ticked it.
   """
 
   use Ash.Resource.Change
@@ -72,20 +74,17 @@ defmodule MishkaCommerce.Buyers.Changes.FirstFacts do
     end
   end
 
-  # The staff's own action, so the yes is written down under the person who ticked it.
   defp consent(changeset, %{site_id: site_id} = customer, actor) do
-    case Changeset.get_argument(changeset, :agreed) do
-      true ->
-        Consent
-        |> Changeset.for_create(:give, %{customer_id: customer.id, kind: :email},
-          tenant: site_id,
-          actor: actor,
-          authorize?: false
-        )
-        |> Ash.create()
-
-      _no ->
-        {:ok, nil}
+    if Changeset.get_argument(changeset, :agreed) do
+      Consent
+      |> Changeset.for_create(:give, %{customer_id: customer.id, kind: :email},
+        tenant: site_id,
+        actor: actor,
+        authorize?: false
+      )
+      |> Ash.create()
+    else
+      {:ok, nil}
     end
   end
 

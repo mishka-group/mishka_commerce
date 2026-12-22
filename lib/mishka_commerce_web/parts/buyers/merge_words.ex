@@ -5,6 +5,8 @@
 defmodule MishkaCommerceWeb.Parts.Buyers.MergeWords do
   @moduledoc """
   What the merge form says (`MishkaCommerce.Buyers.MergeForm`), from the two people the page handed it.
+
+  What another part of the shop or a plugin moves brings its own words.
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
@@ -193,6 +195,5 @@ defmodule MishkaCommerceWeb.Parts.Buyers.MergeWords do
     )
   end
 
-  # What another part of the shop or a plugin moves says itself in words.
   defp move(%{label: label}) when is_binary(label), do: label
 end

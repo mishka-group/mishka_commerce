@@ -110,7 +110,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
     AccessPermissions.match?(user, %{}, permissions: SidebarMenu.permissions("commerce.segments"))
   end
 
-  # As the checkout counts: the plugins are asked too, and nothing is written.
   defp tried(%{assigns: %{discount: nil}} = socket), do: socket
 
   defp tried(%{assigns: %{discount: discount, examples: examples, try: try}} = socket) do
@@ -205,7 +204,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
     end
   end
 
-  # The page as it is by now, and what happened.
   defp told(socket, tone, words, opts \\ []),
     do: socket |> found() |> Toast.push(tone, words, opts)
 

@@ -18,10 +18,9 @@ defmodule MishkaCommerce.Catalogue.Validations.Free do
 
   @impl true
   def init(opts) do
-    case opts[:from] in [:sets, :all] do
-      true -> {:ok, opts}
-      false -> {:error, "Free needs from: :sets or :all"}
-    end
+    if opts[:from] in [:sets, :all],
+      do: {:ok, opts},
+      else: {:error, "Free needs from: :sets or :all"}
   end
 
   @impl true

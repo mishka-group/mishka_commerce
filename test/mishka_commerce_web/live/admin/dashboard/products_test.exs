@@ -38,18 +38,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
     ready(view)
   end
 
-  # The rows and then their counts are read beside the page, the counts once the rows are there.
   defp ready(view) do
-    Enum.each(1..2, fn _read ->
-      settled(view)
-      render_async(view, 5_000)
-    end)
-
-    settled(view)
-  end
-
-  defp settled(view) do
-    Enum.each(1..4, fn _hop -> render(view) end)
+    at_rest(view)
     view
   end
 
@@ -77,7 +67,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
 
   defp press(view, action) do
     view |> element(~s([phx-value-action="#{action}"])) |> render_click()
-    settled(view)
+    at_rest(view)
+    view
   end
 
   defp menu(view, world, name, event) do
@@ -85,7 +76,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
     |> element(~s(#{row(world, name)} [phx-value-event="product_#{event}"]))
     |> render_click()
 
-    settled(view)
+    at_rest(view)
+    view
   end
 
   defp rows(view) do
@@ -98,7 +90,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
 
   defp undo(view) do
     view |> element("[data-role=gervaz-toast] button", "Undo") |> render_click()
-    settled(view)
+    at_rest(view)
+    view
   end
 
   describe "the list" do
@@ -208,10 +201,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
       world = selling(world, :mug)
       menu = site |> opened() |> element("#{row(world, :mug)} [popover]") |> render()
 
-      case Code.ensure_loaded?(Tailwind) and function_exported?(Tailwind, :menu_hook, 0) do
-        true -> assert menu =~ ~s(phx-hook="#{Function.capture(Tailwind, :menu_hook, 0).()}")
-        false -> refute menu =~ "phx-hook"
-      end
+      if Code.ensure_loaded?(Tailwind) and function_exported?(Tailwind, :menu_hook, 0),
+        do:
+          assert(menu =~ ~s(phx-hook="#{Function.capture(Tailwind, :menu_hook, 0).()}"),
+            else: refute(menu =~ "phx-hook")
+          )
     end
 
     test "each move of the menu says what it does, in a line", %{site: site, world: world} do
@@ -270,7 +264,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
       assert view |> render() |> unmarked() =~ "Archive 1 product?"
 
       view |> element("[data-role=gervaz-question] form") |> render_submit()
-      settled(view)
+      at_rest(view)
       assert %{status: :archived} = now(world, :mug)
       refute has_element?(view, row(world, :mug))
     end
@@ -287,7 +281,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
 
       view |> picked(world, [:bowl]) |> press(:archive)
       view |> element("[data-role=gervaz-question] form") |> render_submit()
-      settled(view)
+      at_rest(view)
       assert [_first, _second] = rows(view)
       refute has_element?(view, "[data-testid=commerce-products-picked]")
 
@@ -357,7 +351,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
       menu(view, world, :mug, "archive")
       assert unmarked(render(view)) =~ "Archive #{name(world, :mug)}?"
       view |> element("[data-role=gervaz-question] form") |> render_submit()
-      settled(view)
+      at_rest(view)
       assert %{status: :archived} = now(world, :mug)
     end
 
@@ -370,6 +364,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
   end
 
   describe "the price grid" do
+    @grid "[data-testid=commerce-variants-grid]"
+
     defp grid(site, names), do: opened(site, @path <> "?grid=on", names)
 
     defp typed(view, world, name, cells) do
@@ -383,7 +379,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
       |> element("[data-testid=commerce-variants-grid]")
       |> render_submit(%{"rows" => %{id => cells}})
 
-      settled(view)
+      at_rest(view)
     end
 
     test "opens from the list, keeps the filters and closes again", %{site: site, world: world} do
@@ -409,7 +405,37 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
       assert %{status: :hidden} = now(world, :mug)
     end
 
-    @grid "[data-testid=commerce-variants-grid]"
+    test "saves with Enter what stands in the box, though the browser told of nothing yet", %{
+      site: site,
+      world: world
+    } do
+      world = selling(world, :mug, price: 2800)
+      %{id: id} = variant(world, :mug)
+      view = grid(site, @keeper)
+      save = "[data-testid=commerce-variants-grid-save]"
+      refute has_element?(view, save <> "[disabled]")
+      assert has_element?(view, save <> "[aria-disabled=true]")
+
+      enter = fn typed ->
+        html =
+          view
+          |> element(@grid)
+          |> render_submit(%{"rows" => %{id => %{"price" => typed}}})
+
+        at_rest(view)
+        box = html |> LazyHTML.from_fragment() |> LazyHTML.query("[name='rows[#{id}][price]']")
+        [drawn] = LazyHTML.attribute(box, "value")
+        {drawn, variant(world, :mug).price_minor}
+      end
+
+      # The answer to the save itself draws what was typed: the browser takes that one into a box
+      # somebody stands in.
+      assert enter.("31.5") == {"31.5", 3150}
+      assert enter.("28.00") == {"28.00", 2800}
+      assert enter.("28.00") == {"28.00", 2800}
+      assert enter.("29") == {"29", 2900}
+    end
+
     @bar "commerce-variants-grid-count"
 
     defp types(view, world, name, cells) do
@@ -508,20 +534,65 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
       assert %{price_minor: 1100} = variant(world, :bowl)
     end
 
-    test "an old price left in the box is not taken for a change", %{site: site, world: world} do
-      world = selling(world, :mug, price: 2000)
+    test "a box keeps what it showed when somebody saves another price, and a save is held against that",
+         %{
+           site: site,
+           world: world
+         } do
+      world = world |> selling(:mug, price: 2000) |> selling(:bowl, price: 1000)
+      %{id: id} = variant(world, :mug)
       view = grid(site, @keeper)
+      heard = fn -> view |> tap(&send(&1.pid, changed(site))) |> ready() end
+      submit = &(view |> element(@grid) |> render_submit(%{"rows" => %{id => %{"price" => &1}}}))
+      box = "[data-testid=commerce-variants-cell-price] input"
+
       reprices(world, :mug, 1300)
-      send(view.pid, {:commerce, "products", "changed", %{id: nil, site_id: site.id}})
-      ready(view)
-      assert has_element?(view, "[data-testid=commerce-variants-cell-price] input[value='13.00']")
+      heard.()
+      assert has_element?(view, box <> "[value='20.00']")
 
-      view
-      |> element(@grid)
-      |> render_submit(%{"rows" => %{variant(world, :mug).id => %{"price" => "20.00"}}})
+      assert view |> words("commerce-variants-cell-price-newer") |> unmarked() =~
+               "Now it is 13.00."
 
+      # A save of the others sends the old price too: nobody typed it.
+      submit.("20.00")
       ready(view)
       assert %{price_minor: 1300} = variant(world, :mug)
+
+      submit.("14")
+      ready(view)
+      error = view |> words("commerce-variants-cell-price-error") |> unmarked()
+      assert error =~ "Somebody changed this to “13.00” meanwhile."
+      assert %{price_minor: 1300} = variant(world, :mug)
+      submit.("14")
+      ready(view)
+      assert %{price_minor: 1400} = variant(world, :mug)
+      refute has_element?(view, "[data-testid=commerce-variants-cell-price-newer]")
+
+      reprices(world, :mug, 1500)
+      reprices(world, :bowl, 1600)
+      heard.()
+      assert words(view, "commerce-variants-grid-show") =~ "Show the 2 that changed meanwhile"
+      old = view |> render() |> box_id(id)
+      view |> element("button[phx-value-id='#{id}'][phx-value-name=price]") |> render_click()
+      html = render(view)
+      assert has_element?(view, box <> "[value='15.00']")
+      refute box_id(html, id) == old
+
+      view |> element("[data-testid=commerce-variants-grid-show]") |> render_click()
+      assert has_element?(view, box <> "[value='16.00']")
+      refute has_element?(view, "[data-testid=commerce-variants-grid-show]")
+      submit.("17")
+      ready(view)
+      assert %{price_minor: 1700} = variant(world, :mug)
+    end
+
+    defp changed(site), do: {:commerce, "products", "changed", %{id: nil, site_id: site.id}}
+
+    defp box_id(html, id) do
+      html
+      |> LazyHTML.from_document()
+      |> LazyHTML.query("[name='rows[#{id}][price]']")
+      |> LazyHTML.attribute("id")
     end
 
     test "leaving with changes is asked first", %{site: site, world: world} do
@@ -608,10 +679,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
       selling(world, :mug)
       view = opened(site)
       view |> element("[data-testid=commerce-products-export]") |> render_click()
-      settled(view)
+      at_rest(view)
 
       view |> element("#commerce-products-io-form form") |> render_submit(%{})
-      settled(view)
+      at_rest(view)
       assert has_element?(view, "[data-testid=commerce-products-download]")
     end
   end
@@ -672,7 +743,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
     end
   end
 
-  # The numbers are written by a cast, which a call to the same process waits for.
   defp numbers(site) do
     :sys.get_state(Counts)
     Counts.for_viewer(site.id)

@@ -7,6 +7,10 @@ defmodule MishkaCommerce.Pay.Tending do
   What an attempt to pay needs from its provider after it was opened: the pages that must not be paid any more are
   ended there, and one nobody told us about is read. It is called at once where it is needed, and by the job of
   `MishkaCommerce.Pay.Checkout` until the provider answers. Never inside a transaction.
+
+  A provider that has no such call, or says the page is not open, has nothing more to end. Only what a buyer could
+  still pay ends with its page: an attempt whose order waits is kept. A payment somebody asked the provider about
+  later than this and wrote already is newer than what was read here, and stays.
   """
 
   require Ash.Query
@@ -25,7 +29,6 @@ defmodule MishkaCommerce.Pay.Tending do
 
   defp closed(checkout, page), do: Moves.note(checkout, :system_closed, %{page: page})
 
-  # A provider that has no such call, or says the page is not open, has nothing more to end.
   defp ended?(%{provider: provider} = checkout, page) do
     case MishkaPay.expire_checkout(provider, page, tenant(checkout)) do
       {:ok, _ended} -> true
@@ -62,7 +65,6 @@ defmodule MishkaCommerce.Pay.Tending do
     end
   end
 
-  # Only what a buyer could still pay ends with its page. An order that waits keeps its attempt.
   defp ended(checkout) do
     {:ok, _moved} =
       Moves.cart(checkout.site_id, checkout.cart_id, fn _attempts ->
@@ -89,7 +91,6 @@ defmodule MishkaCommerce.Pay.Tending do
     end
   end
 
-  # Somebody asked the provider later than this and wrote it already, so what is kept is newer than what was read.
   defp kept(true, %{provider: provider, site_id: site_id}, payment_id) do
     payment =
       Payment

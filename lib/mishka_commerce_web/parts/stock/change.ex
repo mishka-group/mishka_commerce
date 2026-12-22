@@ -14,7 +14,7 @@ defmodule MishkaCommerceWeb.Parts.Stock.Change do
 
   alias MishkaCmsCore.Localized
   alias MishkaCommerce.Helpers.Bidi
-  alias MishkaCommerce.Stock.Helpers.Acting
+  alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerce.Stock.Shelf
   alias MishkaCommerceWeb.Parts.Stock.Words
 
@@ -98,7 +98,7 @@ defmodule MishkaCommerceWeb.Parts.Stock.Change do
         []
 
       site_id ->
-        MishkaCommerce.list_places!(Acting.opts(user, site_id))
+        MishkaCommerce.list_places!(Reader.acting(user, site_id))
     end
   end
 
@@ -154,7 +154,7 @@ defmodule MishkaCommerceWeb.Parts.Stock.Change do
     Shelf
     |> Ash.Query.filter(id in ^ids)
     |> variants(state)
-    |> Ash.read!(Acting.opts(user, site_id))
+    |> Ash.read!(Reader.acting(user, site_id))
     |> Map.new(&{&1.id, variant_label(&1)})
   end
 

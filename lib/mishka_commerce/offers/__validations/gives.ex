@@ -6,6 +6,8 @@ defmodule MishkaCommerce.Offers.Validations.Gives do
   @moduledoc """
   What a discount needs for its kind: a percent, an amount the currency allows, how many to buy and to get, or what a
   plugin's kind asks for (`MishkaCommerce.Offers.Kinds`). A limit is never set below the uses there are.
+
+  What a plugin's kind keeps is checked as it was typed, before the save turns it into what the row holds.
   """
 
   use Ash.Resource.Validation
@@ -47,7 +49,6 @@ defmodule MishkaCommerce.Offers.Validations.Gives do
   defp gives("free_delivery", _changeset, _site_id), do: :ok
   defp gives(nil, _changeset, _site_id), do: {:error, field: :kind, message: @needed}
 
-  # What a plugin's kind keeps is checked as it was typed; the map stays as it is until then.
   defp gives(kind, changeset, site_id) do
     case Kinds.cast(kind, Changeset.get_attribute(changeset, :data), site_id) do
       {:ok, _kept} -> :ok

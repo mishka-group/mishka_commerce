@@ -13,6 +13,9 @@ defmodule MishkaCommerce.Buyers.Changes.Posted do
 
   A ledger has one currency, its store's. After a store changed its currency a line is refused while something
   is left in the old one: that is taken away or spent first.
+
+  A line that takes is in the ledger's own currency, whatever the store counts in now. A merge writes one line of its
+  own in the history, and none for the credit it moves.
   """
 
   use Ash.Resource.Change
@@ -68,7 +71,6 @@ defmodule MishkaCommerce.Buyers.Changes.Posted do
 
   defp way(changeset, opts), do: opts[:way] || Changeset.get_argument(changeset, :way) || :add
 
-  # A line that takes is in the ledger's own currency, whatever the store counts in now.
   defp same_currency(0, _currency, _way, _site_id), do: :ok
   defp same_currency(_left, _currency, :take, _site_id), do: :ok
 
@@ -103,14 +105,13 @@ defmodule MishkaCommerce.Buyers.Changes.Posted do
     )
   end
 
-  # A merge writes one line of its own in the history, not one for the credit too.
   defp written(_changeset, %{kind: :moved}, _context), do: {:ok, nil}
 
   defp written(changeset, line, context) do
     facts = %{
       "amount_minor" => abs(line.amount_minor),
       "currency" => line.currency,
-      "source" => line.source
+      "source" => line.source && to_string(line.source)
     }
 
     Happened.write(line, kind(line), facts, Happened.staff(changeset, context))

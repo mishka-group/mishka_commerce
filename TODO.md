@@ -59,9 +59,6 @@ grep -rn "# TODO" lib
   with it" (#30). Until then the list counts the units sent.
 - With Collections (lane 3.3): their filter, tile, bulk action and chips, and "same collection" of the related ones.
 - With the Io lane (8.1): Import, and an export as Excel or JSON that runs in the background.
-- With the product editor (lane 3.2): "Add product", "Edit" and "Translate" draw once its routes are there
-  (`MishkaCommerceWeb.Shared.Pages`).
-- With the storefront: "View on the site" and the whole address. Now the card shows the last part of it.
 - With the storefront: "View on the site" and the whole address. Now the card shows, and copies, the last part of it.
 - The colour of an option value, so a card, a variant and the editor show their swatches (#29, #30, #31). The editor shows a
   variant's photo until then.

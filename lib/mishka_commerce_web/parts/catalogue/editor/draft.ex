@@ -22,6 +22,9 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
 
   A variant keeps its price, its stock, its code and itself as options change around it. A value added to an option makes
   new ones that start with the price, the cost and the weight of the first.
+
+  A variant that has no value of an option yet takes the option's first. A cost the person may not see is `nil`, and
+  its cell is neither drawn nor saved.
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
@@ -34,10 +37,13 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
   @words ~w(name tagline description slug seo_title seo_description)
   @cells ~w(sku price before cost stock grams)
   @starts ~w(price before cost grams)
+  @money ~w(price before cost)
   @longest 20_000
   @longest_value 60
 
   @type t :: map()
+  @typedoc "A cell two people changed at once: its list, the key of its row, its name, and what the other one saved."
+  @type clash :: {String.t(), String.t(), String.t(), term()}
   @type step :: {:ok, t()} | {:refuse, String.t()} | {:ask, [map()], t()}
 
   @doc "The words a language of the product has."
@@ -103,10 +109,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
   defp text(nil), do: blank_words()
 
   defp text(text) do
-    Map.new(
-      ["state" | @words],
-      &{&1, text |> Map.get(String.to_existing_atom(&1)) |> to_string()}
-    )
+    Map.new(["state" | @words], &{&1, to_string(Map.get(text, String.to_existing_atom(&1)))})
   end
 
   defp option(%{id: id, name: name, values: values}),
@@ -131,7 +134,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
     })
   end
 
-  # A cost the person may not see is `nil` here, and its cell is neither drawn nor saved.
   defp money(%Ash.ForbiddenField{}, _currency), do: nil
   defp money(minor, currency), do: Money.text(minor, currency) || ""
 
@@ -351,7 +353,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
     end
   end
 
-  # The variants the options make now, each the one that is there or a new one like the first.
   defp refit(%{"options" => before, "variants" => held} = draft, options) do
     counted = if live(options) == live(before), do: held, else: made(live(options), held)
     keys = Enum.map(counted, & &1["key"])
@@ -387,7 +388,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
     rows
   end
 
-  # A variant that has no value of an option yet takes the option's first.
   defp same?(held, values, options) do
     Enum.all?(options, fn %{"key" => key, "values" => [first | _more]} ->
       Map.get(held, key, first) == values[key]
@@ -496,36 +496,95 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
 
   @doc """
   What a person has when somebody else saved in between: `base` is what both began with, `mine` what this one holds and
-  `theirs` what is saved now. What only the other changed is taken in; where both did, mine stays.
+  `theirs` what is saved now. What only the other changed is taken in, their new rows too. Where both did, mine stays, and
+  the cell comes back beside the draft with what they saved. A row they took away goes when it was left alone here.
   """
-  @spec meanwhile(t(), t(), t()) :: t()
-  def meanwhile(base, mine, theirs), do: both(base, mine, theirs)
+  @spec meanwhile(t(), t(), t()) :: {t(), [clash()]}
+  def meanwhile(base, mine, theirs) do
+    {texts, of_texts} =
+      together(mine["texts"], fn {language, words} ->
+        both({"texts", language}, base["texts"][language], words, theirs["texts"][language])
+      end)
 
-  defp both(same, same, theirs), do: theirs
-  defp both(same, mine, same), do: mine
-
-  defp both(%{} = base, %{} = mine, %{} = theirs) do
-    mine
-    |> Map.merge(theirs)
-    |> Map.new(fn {key, _value} ->
-      {key, both(base[key], Map.get(mine, key), Map.get(theirs, key))}
-    end)
+    {lists, of_lists} = together(Map.delete(mine, "texts"), &rows(&1, base, theirs))
+    draft = lists |> Map.new() |> Map.put("texts", Map.new(texts))
+    {draft, of_texts ++ of_lists}
   end
 
-  defp both(base, [%{"key" => _key} | _more] = mine, theirs) when is_list(theirs) do
-    base = Map.new(base || [], &{&1["key"], &1})
+  defp rows({list, mine}, base, theirs) do
+    base = base[list]
+    theirs = theirs[list]
+
+    cond do
+      mine == base -> {{list, theirs}, []}
+      theirs == base -> {{list, mine}, []}
+      true -> apart(list, base, mine, theirs)
+    end
+  end
+
+  defp apart(list, base, mine, theirs) do
+    base = Map.new(base, &{&1["key"], &1})
     now = Map.new(theirs, &{&1["key"], &1})
     here = Map.new(mine, &{&1["key"], &1})
+    left = Enum.filter(mine, &(is_map_key(now, &1["key"]) or base[&1["key"]] != &1))
 
-    kept =
-      for %{"key" => key} = row <- mine,
-          is_map_key(now, key) or base[key] != row,
-          do: if(now[key], do: both(base[key], row, now[key]), else: Map.replace(row, "id", nil))
+    {kept, clashes} =
+      together(left, fn %{"key" => key} = row ->
+        case now[key] do
+          nil -> {{key, Map.replace(row, "id", nil)}, []}
+          their_row -> both({list, key}, base[key], row, their_row)
+        end
+      end)
 
-    kept ++ for %{"key" => key} = row <- theirs, !base[key] and !here[key], do: row
+    new = for %{"key" => key} = row <- theirs, !base[key] and !here[key], do: row
+    {{list, Enum.map(kept, &elem(&1, 1)) ++ new}, clashes}
   end
 
-  defp both(_base, mine, _theirs), do: mine
+  defp both({list, key}, base, mine, theirs) do
+    names = mine |> Map.merge(theirs) |> Map.keys()
+
+    {cells, clashes} =
+      together(names, fn name ->
+        case cell(name, base && base[name], mine[name], theirs[name]) do
+          {:both, value} -> {{name, value}, [{list, key, name, theirs[name]}]}
+          {:one, value} -> {{name, value}, []}
+        end
+      end)
+
+    {{key, Map.new(cells)}, clashes}
+  end
+
+  defp cell(name, base, mine, theirs) do
+    cond do
+      mine == base or alike?(name, mine, theirs) -> {:one, theirs}
+      theirs == base -> {:one, mine}
+      is_map(mine) and is_map(theirs) -> inner(base || %{}, mine, theirs)
+      true -> {:both, mine}
+    end
+  end
+
+  defp inner(base, mine, theirs) do
+    names = mine |> Map.merge(theirs) |> Map.keys()
+    cells = Map.new(names, &{&1, cell(&1, base[&1], mine[&1], theirs[&1])})
+    who = if Enum.any?(cells, &match?({_name, {:both, _value}}, &1)), do: :both, else: :one
+    {who, Map.new(cells, fn {name, {_who, value}} -> {name, value} end)}
+  end
+
+  defp alike?(name, mine, theirs)
+       when name in @money and is_binary(mine) and is_binary(theirs) do
+    with {one, ""} <- Decimal.parse(mine), {other, ""} <- Decimal.parse(theirs) do
+      Decimal.equal?(one, other)
+    else
+      _words -> mine == theirs
+    end
+  end
+
+  defp alike?(_name, mine, theirs), do: mine == theirs
+
+  defp together(items, merge) do
+    {merged, clashes} = items |> Enum.map(merge) |> Enum.unzip()
+    {merged, Enum.concat(clashes)}
+  end
 
   ## Rows
 

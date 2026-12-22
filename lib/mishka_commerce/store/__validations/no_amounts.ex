@@ -10,6 +10,9 @@ defmodule MishkaCommerce.Store.Validations.NoAmounts do
   `any?/1` looks at every resource of the domain that keeps an amount (an attribute named `..._minor`), so a
   new area is asked without a line here. What the store wants to sell in a month is its own, on the profile,
   and is emptied by the change.
+
+  It asks the table with Ecto: a cost no visitor may see is `filterable? false`, and Ash refuses it in every filter, the
+  system's own too.
   """
 
   use Ash.Resource.Validation
@@ -23,20 +26,18 @@ defmodule MishkaCommerce.Store.Validations.NoAmounts do
 
   @impl true
   def validate(%{data: %{site_id: site_id}}, opts, _context) do
-    case any?(site_id, opts[:resources] || resources()) do
-      false ->
-        :ok
-
-      true ->
-        {:error,
-         InvalidAttribute.exception(
-           field: :currency,
-           message:
-             dgettext_noop(
-               "errors",
-               "The store has prices or orders in its currency, so it stays. Another currency needs a store of its own."
-             )
-         )}
+    if any?(site_id, opts[:resources] || resources()) do
+      {:error,
+       InvalidAttribute.exception(
+         field: :currency,
+         message:
+           dgettext_noop(
+             "errors",
+             "The store has prices or orders in its currency, so it stays. Another currency needs a store of its own."
+           )
+       )}
+    else
+      :ok
     end
   end
 
@@ -57,7 +58,6 @@ defmodule MishkaCommerce.Store.Validations.NoAmounts do
 
   defp holds?(_resource, [], _site_id), do: false
 
-  # On the table itself: an amount a visitor must not see, such as a cost, is in no filter of Ash.
   defp holds?(resource, names, site_id) do
     amount =
       Enum.reduce(names, dynamic(false), &dynamic([row], ^&2 or not is_nil(field(row, ^&1))))

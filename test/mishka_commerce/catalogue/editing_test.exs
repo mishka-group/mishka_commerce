@@ -52,6 +52,17 @@ defmodule MishkaCommerce.Catalogue.EditingTest do
       assert Ash.read!(KeptEdit, as(beside)) == []
     end
 
+    test "is of a product of the store, and of no other's" do
+      world = draft(shop(), :mug)
+      mug = thing(world, :mug).id
+      beside = world |> store(:paper) |> person(:owner)
+
+      for id <- [mug, Ash.UUIDv7.generate()] do
+        assert {:error, %Ash.Error.Invalid{}} =
+                 MishkaCommerce.keep_edit(%{product_id: id, params: %{}}, as(beside))
+      end
+    end
+
     test "goes after thirty days, and with its product" do
       world = shop() |> draft(:mug) |> draft(:bowl)
       keep(world, nil, "Old")

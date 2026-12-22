@@ -27,6 +27,13 @@ defmodule MishkaCommerceWeb.Parts.Offers.Fields do
 
   def value(_state, _field), do: nil
 
+  @doc "Whether what is typed into a field was refused, so `value/2` has nothing of it."
+  @spec refused?(map(), atom()) :: boolean()
+  def refused?(%{form: %{source: %AshPhoenix.Form{source: %Changeset{errors: errors}}}}, field),
+    do: Enum.any?(errors, &(Map.get(&1, :field) == field))
+
+  def refused?(_state, _field), do: false
+
   @doc "The two ways a buyer gets a discount."
   @spec how() :: [map()]
   def how do
@@ -111,6 +118,14 @@ defmodule MishkaCommerceWeb.Parts.Offers.Fields do
 
   @spec percent_label() :: String.t()
   def percent_label, do: gettext("Percent off")
+
+  @doc "What the percent is taken off, for a kind where that is not every item."
+  @spec percent_help(map()) :: String.t()
+  def percent_help(state) do
+    if buy_get?(state),
+      do: gettext("Off the cheaper items only, from 1 to 100. With 100 they are free."),
+      else: gettext("A whole number from 1 to 100.")
+  end
 
   @doc "The box of the amount, with the most the currency allows."
   @spec amount(map()) :: keyword()

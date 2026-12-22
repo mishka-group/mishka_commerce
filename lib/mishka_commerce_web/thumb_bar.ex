@@ -104,10 +104,7 @@ defmodule MishkaCommerceWeb.ThumbBar do
   end
 
   defp among(key, tabs) do
-    case Enum.any?(tabs, fn {item, _icon} -> item.key == key end) do
-      true -> key
-      false -> :more
-    end
+    if Enum.any?(tabs, fn {item, _icon} -> item.key == key end), do: key, else: :more
   end
 
   @doc "The tab the page `page` (a LiveView module) marks: an entry's key, or `:more`."

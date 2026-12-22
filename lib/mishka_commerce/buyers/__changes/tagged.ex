@@ -7,6 +7,9 @@ defmodule MishkaCommerce.Buyers.Changes.Tagged do
   Adds the argument `tag` to a customer's tags (`way: :add`), or takes it off (`way: :remove`), on the tags as
   they are now: it comes after `MishkaCommerce.Buyers.Changes.StillHere`, which holds the row. A tag that is
   there already, in whatever letters, is not added twice.
+
+  The row of the caller may be older than the held one, so the change starts from the tags of the held one: Ash
+  writes nothing for a value the row it was given has already.
   """
 
   use Ash.Resource.Change
@@ -20,10 +23,9 @@ defmodule MishkaCommerce.Buyers.Changes.Tagged do
 
   @impl true
   def init(opts) do
-    case opts[:way] in [:add, :remove] do
-      true -> {:ok, opts}
-      false -> {:error, "Tagged needs the :way, :add or :remove"}
-    end
+    if opts[:way] in [:add, :remove],
+      do: {:ok, opts},
+      else: {:error, "Tagged needs the :way, :add or :remove"}
   end
 
   @impl true
@@ -55,7 +57,6 @@ defmodule MishkaCommerce.Buyers.Changes.Tagged do
 
   defp tagged(%{valid?: false} = changeset, _tag, _way), do: changeset
 
-  # The caller's row may be older than the locked one, and what it already says would not be written.
   defp tagged(%{context: %{now: %{tags: tags}}, data: data} = changeset, tag, way) do
     rest = Enum.reject(tags, &Helpers.same_tag?(&1, tag))
     put(%{changeset | data: %{data | tags: tags}}, tags, rest, tag, way)

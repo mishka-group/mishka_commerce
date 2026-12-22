@@ -109,7 +109,8 @@ defmodule MishkaCommerceWeb.Parts.Offers.Moves do
   Takes a press back: its undo is `{what, id, how}`. The words of the toast, or why it could not be.
 
   A save and a start know what they changed (`%{was: facts, became: facts}`). They put that back alone, and are refused
-  once somebody changed the same since: a colleague's rule stands.
+  once somebody changed the same since: a colleague's rule stands. What a plugin's kind keeps is compared by its names as
+  texts, since a saved row and a read one spell them differently.
   """
   @spec take_back(tuple(), map()) :: :ok | {:error, String.t()}
   def take_back({:move, id, event}, user) do
@@ -145,7 +146,6 @@ defmodule MishkaCommerceWeb.Parts.Offers.Moves do
     end
   end
 
-  # What a plugin's kind keeps has names of either sort, by whether the row was read or saved.
   defp stands?({:data, saved}, %{data: now}), do: named(saved) == named(now)
   defp stands?({field, saved}, discount), do: Map.get(discount, field) == saved
 

@@ -48,14 +48,12 @@ defmodule MishkaCommerce.Store.Helpers.Team do
   @doc "The role of somebody who holds `names`."
   @spec role([String.t()]) :: role()
   def role(names) do
-    case Enum.any?(names, &(&1 in @everything)) do
-      true ->
-        :owner
-
-      false ->
-        Enum.find_value(Permissions.roles(), :others, fn {role, set} ->
-          set -- names == [] && role
-        end)
+    if Enum.any?(names, &(&1 in @everything)) do
+      :owner
+    else
+      Enum.find_value(Permissions.roles(), :others, fn {role, set} ->
+        set -- names == [] && role
+      end)
     end
   end
 end

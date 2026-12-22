@@ -85,10 +85,9 @@ defmodule MishkaCommerce.Test.World do
   """
   @spec store(t(), atom(), keyword()) :: t()
   def store(%__MODULE__{stores: stores} = world, name, facts \\ []) when is_atom(name) do
-    case is_map_key(stores, name) do
-      true -> %{world | here: name, me: nil}
-      false -> opened(world, name, Map.merge(start(name), Map.new(facts)))
-    end
+    if is_map_key(stores, name),
+      do: %{world | here: name, me: nil},
+      else: opened(world, name, Map.merge(start(name), Map.new(facts)))
   end
 
   defp start(name) when name in @samples do

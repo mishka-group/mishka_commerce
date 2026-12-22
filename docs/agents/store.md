@@ -32,7 +32,7 @@ and `provision.ex` beside it. Decisions: ADR 0004, 0009, 0010, 0025. Current.
 - **A form two people may have open** has the fragment `EditedByPeople` and `on_error &Meanwhile.on_error/2`.
 - **A secret** is named by its struct (`Helpers.Secret.names/1`), sealed by `Changes.SealSecrets` and never sent back to a
   browser. The contract is in the moduledoc of `FieldTypes.StructFields`.
-- **Pausing asks first and tells after**, and drops the sidebar's kept note (`Changes.TellStore`).
+- **Pausing asks first and tells after**, and drops the sidebar's kept note (`StoreProfile.sidebar/3`).
 - **A resource in `MishkaCommerce.EventLog`** has its sentence and its area in `Store.Helpers.ChangeWords`.
 
 A card, a tile, a rule or a bar of texts of your own area: [admin-pages.md](admin-pages.md), "Settings: a card, a tile, a

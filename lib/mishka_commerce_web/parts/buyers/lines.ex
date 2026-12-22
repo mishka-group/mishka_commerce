@@ -6,6 +6,10 @@ defmodule MishkaCommerceWeb.Parts.Buyers.Lines do
   @moduledoc """
   The words of a buyer's small lists, for their tables: a line of store credit, a note, an address, and what
   happened. A row keeps what it was and never a sentence, so each is worded here in the reader's language.
+
+  A refund on an order, and a balance whose time was over, are written by the shop itself. What a buyer does in the
+  shop is written by the system too, and is not the system's doing. A changed field is named, and what it held is on
+  no line.
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
@@ -46,7 +50,6 @@ defmodule MishkaCommerceWeb.Parts.Buyers.Lines do
   defp credit_words(:moved, _source, _minor),
     do: {gettext("Moved to a merged account"), "link", :mute}
 
-  # A refund on an order and a balance whose time was over are written by the shop itself.
   defp credited(%{done_by: nil, kind: kind}) when kind in [:refund, :expired], do: :system
   defp credited(%{done_by: person}), do: person
 
@@ -108,7 +111,6 @@ defmodule MishkaCommerceWeb.Parts.Buyers.Lines do
     }
   end
 
-  # What a buyer does in the shop is written by the system too, and is not the system's doing.
   defp by_itself(kind, %{"by" => "system"})
        when kind not in [:claimed, :credit_spent, :agreed, :withdrew],
        do: :system
@@ -126,10 +128,10 @@ defmodule MishkaCommerceWeb.Parts.Buyers.Lines do
   def event(:claimed, _facts), do: {gettext("Made an account"), "user", :ok}
   def event(:changed, _facts), do: {gettext("Their details were changed"), "edit", :mute}
 
-  def event(:tagged, %{"tag" => tag}),
+  def event(:tagged, %{"tag" => tag}) when is_binary(tag),
     do: {gettext("Got the tag \"{$tag}\"", tag: tag), "tag", :mute}
 
-  def event(:untagged, %{"tag" => tag}),
+  def event(:untagged, %{"tag" => tag}) when is_binary(tag),
     do: {gettext("The tag \"{$tag}\" was removed", tag: tag), "tag", :mute}
 
   def event(:tagged, _facts), do: {gettext("Got a tag"), "tag", :mute}
@@ -183,11 +185,12 @@ defmodule MishkaCommerceWeb.Parts.Buyers.Lines do
     Money.format(money)
   end
 
-  # How it came about, for the line under the title. What a field held is on no line.
-  defp how(:changed, %{"fields" => fields}),
+  defp how(:changed, %{"fields" => fields}) when is_list(fields),
     do: fields |> Enum.map(&field/1) |> Enum.reject(&is_nil/1) |> Localized.list()
 
-  defp how(kind, %{"source" => source}) when kind in [:agreed, :withdrew], do: source(source)
+  defp how(kind, %{"source" => source}) when kind in [:agreed, :withdrew] and is_binary(source),
+    do: source(source)
+
   defp how(:credit_given, %{"source" => "refund"}), do: gettext("A refund, kept as credit")
   defp how(:credit_given, %{"source" => "gesture"}), do: gettext("As a gesture")
   defp how(:credit_given, %{"source" => "gift"}), do: gettext("As a gift")

@@ -21,8 +21,8 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.PhotoPicker do
   def mount(socket), do: {:ok, assign(socket, open?: false, url: nil, picks: 0)}
 
   @impl true
-  def update(%{media: %{url: url}}, socket),
-    do: {:ok, socket |> assign(:url, url) |> update(:picks, &(&1 + 1))}
+  def update(%{media: %{url: url}}, %{assigns: %{picks: picks}} = socket),
+    do: {:ok, assign(socket, url: url, picks: picks + 1)}
 
   def update(%{media: _closed}, socket), do: {:ok, socket}
   def update(assigns, socket), do: {:ok, assign(socket, assigns)}

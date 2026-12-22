@@ -326,7 +326,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Cards do
   attr(:about, :map, required: true)
   attr(:texts, :map, required: true)
 
-  # The languages of the store, each with how it stands and what it lacks.
   defp languages(assigns) do
     ~H"""
     <div
@@ -372,7 +371,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Cards do
 
   attr(:problems, :list, required: true)
 
-  # Why the save did not go through, each with the way to its box.
   defp problems(assigns) do
     assigns =
       assign(assigns,
@@ -419,7 +417,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Cards do
 
   attr(:state, :map, required: true)
 
-  # What a buyer still needs, or that nothing is missing.
   defp missing(assigns) do
     assigns = assign(assigns, :missing, Held.missing(assigns.state))
 
@@ -448,7 +445,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Cards do
   attr(:product, :any, default: nil)
   attr(:myself, :any, required: true)
 
-  # What was typed on an earlier visit and never saved.
   defp kept(assigns) do
     ~H"""
     <Components.banner
@@ -490,7 +486,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Cards do
   attr(:state, :map, required: true)
   attr(:new?, :boolean, required: true)
 
-  # The bar at the foot while something is not saved.
   defp unsaved(assigns) do
     assigns = assign(assigns, :changed, Held.changed(assigns.state))
 

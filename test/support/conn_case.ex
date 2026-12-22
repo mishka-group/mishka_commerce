@@ -14,6 +14,9 @@ defmodule MishkaCommerce.ConnCase do
   use ExUnit.CaseTemplate
 
   alias MishkaCmsCore.Test.{Admin, Text}
+  alias Phoenix.LiveViewTest
+
+  @looks 200
 
   using do
     quote do
@@ -30,10 +33,9 @@ defmodule MishkaCommerce.ConnCase do
     MishkaCmsCore.DataCase.setup_sandbox(tags)
     served = Admin.serve_localhost!(%{})
 
-    case tags[:store] do
-      true -> Map.put(served, :store, MishkaCommerce.Test.open(served.site))
-      _not_yet -> served
-    end
+    if tags[:store],
+      do: Map.put(served, :store, MishkaCommerce.Test.open(served.site)),
+      else: served
   end
 
   @doc "A connection signed in as an admin of `site` who holds `permissions`."
@@ -45,25 +47,54 @@ defmodule MishkaCommerce.ConnCase do
   defdelegate unmarked(text), to: Text
 
   @doc """
-  Waits until the page has nothing left to do: no message in its box and no async that runs. A press that goes from a
-  form to the page and on to a table is one wait, however many messages it takes. Answers the page's HTML.
+  Waits until the page has nothing left to do: no message in its box and no async that runs, in the page and in every
+  component of it. A press that goes from a form to the page and on to a table is one wait, however many messages it
+  takes. Answers the page's HTML, and raises for a page that never rests.
+
+  It looks from inside the page, between two of its messages: read from the test, the two numbers would race.
+
+  Another page that this one hears from comes to rest first: its work runs in its own process.
   """
   @spec at_rest(struct()) :: String.t()
-  def at_rest(view) do
-    Phoenix.LiveViewTest.render(view)
-    html = Phoenix.LiveViewTest.render_async(view, 2_000)
+  def at_rest(view), do: at_rest(view, @looks)
 
-    case Process.info(view.pid, :message_queue_len) do
-      {:message_queue_len, waiting} when waiting > 0 -> at_rest(view)
-      _none_or_gone -> html
+  defp at_rest(_view, 0), do: raise("the page is still at work after #{@looks} looks")
+
+  defp at_rest(view, looks) do
+    LiveViewTest.render(view)
+
+    case at_work(view.pid) do
+      {0, 0} ->
+        LiveViewTest.render(view)
+
+      {_messages, 0} ->
+        at_rest(view, looks - 1)
+
+      {_messages, _tasks} ->
+        LiveViewTest.render_async(view)
+        at_rest(view, looks - 1)
     end
+  end
+
+  defp at_work(pid) do
+    test = self()
+
+    :sys.replace_state(pid, fn %{socket: socket, components: {components, _ids, _uuids}} = state ->
+      {:message_queue_len, messages} = Process.info(self(), :message_queue_len)
+      parts = for {_cid, {_module, _id, _assigns, private, _prints}} <- components, do: private
+      tasks = Enum.sum_by([socket.private | parts], &map_size(Map.get(&1, :live_async, %{})))
+      send(test, {:at_work, pid, {messages, tasks}})
+      state
+    end)
+
+    receive(do: ({:at_work, ^pid, work} -> work))
   end
 
   @doc "The words of the element `data-testid`, without the marks a formatted message carries. `nil` when it is not drawn."
   @spec words(struct(), String.t()) :: String.t() | nil
   def words(view, testid) do
     view
-    |> Phoenix.LiveViewTest.render()
+    |> LiveViewTest.render()
     |> LazyHTML.from_document()
     |> LazyHTML.query(~s([data-testid="#{testid}"]))
     |> Enum.map(&(&1 |> LazyHTML.text() |> String.replace(~r/\s+/u, " ") |> String.trim()))
@@ -79,13 +110,13 @@ defmodule MishkaCommerce.ConnCase do
   def tell(view, selector, event, values \\ %{}) do
     [target | _others] =
       view
-      |> Phoenix.LiveViewTest.render()
+      |> LiveViewTest.render()
       |> LazyHTML.from_document()
       |> LazyHTML.query("#{selector} [phx-target]")
       |> LazyHTML.attribute("phx-target")
 
     view
-    |> Phoenix.LiveViewTest.with_target("[data-phx-component='#{target}']")
-    |> Phoenix.LiveViewTest.render_click(event, values)
+    |> LiveViewTest.with_target("[data-phx-component='#{target}']")
+    |> LiveViewTest.render_click(event, values)
   end
 end

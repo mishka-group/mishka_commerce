@@ -21,6 +21,8 @@ defmodule MishkaCommerce.Offers.Guesses do
 
   The limits slow a guesser down; what keeps a code is the code. One the system made has ten characters of 31, which is
   49 bits (`MishkaCommerce.Offers.Codes`). One a seller typed, such as SUMMER10, is public.
+
+  Nothing of a person is kept as it is, only what it hashes to.
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
@@ -31,6 +33,7 @@ defmodule MishkaCommerce.Offers.Guesses do
   alias MishkaCmsCore.Notify.Notification
   alias MishkaCmsCore.Runtime.States.RateLimitState
   alias MishkaCommerce.Failure
+  alias MishkaCommerce.Helpers.TimeZones
   alias MishkaCommerce.Offers.Helpers
 
   @window :timer.minutes(10)
@@ -69,7 +72,6 @@ defmodule MishkaCommerce.Offers.Guesses do
     end
   end
 
-  # Nothing of a person is kept as it is, only what it hashes to.
   defp key(whose, site_id, of),
     do: "commerce_code_#{whose}:#{site_id}:" <> Base.encode16(:crypto.hash(:sha256, of))
 
@@ -149,7 +151,10 @@ defmodule MishkaCommerce.Offers.Guesses do
          do: Failure.log("the sellers were not told of many tries", :error, error, [])
   end
 
-  @doc "When this person was last told that many codes are tried, while they have not read it: a line of \"Needs you\"."
+  @doc """
+  When this person was last told that many codes are tried, on the clock of the store it was in, while they have not read
+  it: a line of "Needs you".
+  """
   @spec waiting(map()) :: DateTime.t() | nil
   def waiting(%{id: _id} = user) do
     Notification
@@ -160,7 +165,7 @@ defmodule MishkaCommerce.Offers.Guesses do
     |> Ash.read_one!()
     |> case do
       nil -> nil
-      %{inserted_at: at} -> at
+      %{inserted_at: at, site_id: site_id} -> TimeZones.at(at, site_id)
     end
   end
 end

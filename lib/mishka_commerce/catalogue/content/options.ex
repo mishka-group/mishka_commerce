@@ -29,10 +29,12 @@ defmodule MishkaCommerce.Catalogue.Content.Options do
       end)
 
     case refusals do
-      [] -> {:ok, options |> Enum.with_index() |> Enum.map(&row(&1, held))}
+      [] -> {:ok, placed(options, held)}
       _some -> {:error, refusals}
     end
   end
+
+  defp placed(options, held), do: options |> Enum.with_index() |> Enum.map(&row(&1, held))
 
   defp clean(text), do: (text || "") |> String.trim() |> String.replace(~r/\s+/u, " ")
 
@@ -43,10 +45,9 @@ defmodule MishkaCommerce.Catalogue.Content.Options do
   defp name("", _before), do: {:name, dgettext_noop("errors", "is needed")}
 
   defp name(name, before) do
-    case key(name) in Enum.map(before, &key/1) do
-      true -> {:name, dgettext_noop("errors", "is there twice")}
-      false -> nil
-    end
+    if key(name) in Enum.map(before, &key/1),
+      do: {:name, dgettext_noop("errors", "is there twice")},
+      else: nil
   end
 
   # A slash parts the values where a variant is written in one line: "Oat / 250 ml".
