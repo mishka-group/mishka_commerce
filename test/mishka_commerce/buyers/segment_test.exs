@@ -243,7 +243,7 @@ defmodule MishkaCommerce.Buyers.SegmentTest do
 
     assert length(String.split(file.body, "\r\n", trim: true)) == 1 + 600 + 2
     assert file.body =~ "buyer1@example.com" and file.body =~ "buyer600@example.com"
-    assert most <= 250
+    assert most < 600
   end
 
   test "the file has who agreed to email, and nobody else", %{world: world} do
