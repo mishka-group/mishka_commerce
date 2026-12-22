@@ -14,6 +14,7 @@ defmodule MishkaCommerce.Store.Domain do
       define :store_profile, action: :current
       define :public_store_profile, action: :public_current
       define :update_store_profile, action: :update
+      define :set_up_store, action: :system_set_up
     end
   end
 end

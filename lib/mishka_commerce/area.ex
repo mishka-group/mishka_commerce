@@ -42,7 +42,7 @@ defmodule MishkaCommerce.Area do
   @doc "Topic areas beyond the ten of `MishkaCommerce.Topics`."
   @callback topics() :: [String.t()]
 
-  @doc "The area's dev sample rows: modules with a `run/1`, given the seed's payload."
+  @doc "Fill the sample stores: modules with a `run/1`, given the store (`MishkaCommerce.Dev.Samples`)."
   @callback samples() :: [module()]
 
   @doc "Modules of Commerce that hear every notice of `MishkaCommerce.PluginRun.tell/3`."
