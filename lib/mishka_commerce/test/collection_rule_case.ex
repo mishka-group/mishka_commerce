@@ -37,15 +37,7 @@ defmodule MishkaCommerce.Test.CollectionRuleCase do
   end
 
   @impl MishkaCommerce.Test.PluginCase
-  def checks do
-    [
-      {"what it asks is something the form can draw", &asks/1},
-      {"its condition is a question the database answers", &answers/1},
-      {"a value written as SQL is a value", &no_sql/1}
-    ]
-  end
-
-  defp asks(checked), do: Conditions.drawn!(checked, CollectionFields)
+  def checks, do: Conditions.checks(CollectionFields, &answers/1, &no_sql/1)
 
   defp answers(%{store: %{site: %{id: site_id}} = store} = checked) do
     live(%{world() | stores: %{here: store}, here: :here}, :mug)

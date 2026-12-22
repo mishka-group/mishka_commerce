@@ -14,6 +14,18 @@ defmodule MishkaCommerce.Test.Conditions do
 
   @kinds [:number, :money, :text, :choice, :none]
 
+  @doc "What a case checks: `fields` is the group's module, `answers` and `no_sql` ask its own table."
+  @spec checks(module(), (map() -> term()), (map() -> term())) :: [
+          {String.t(), (map() -> term())}
+        ]
+  def checks(fields, answers, no_sql) do
+    [
+      {"what it asks is something the form can draw", &drawn!(&1, fields)},
+      {"its condition is a question the database answers", answers},
+      {"a value written as SQL is a value", no_sql}
+    ]
+  end
+
   @doc "The condition of the plugin with the `op` and `value` of the `use` line."
   @spec condition(map()) :: map()
   def condition(%{plugin: plugin} = checked) do
