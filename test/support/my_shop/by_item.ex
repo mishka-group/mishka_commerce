@@ -27,6 +27,9 @@ defmodule MyShop.ByItem do
         derives: "validate(integer, min_len=1, max_len=100)",
         hint: "The most items it takes"
     end
+
+    @doc "The names a seller reads; without them a field shows its own name."
+    def words, do: %{each_minor: %{label: "For each item"}, most: %{label: "Up to"}}
   end
 
   @impl true

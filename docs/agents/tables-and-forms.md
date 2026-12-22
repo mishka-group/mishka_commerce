@@ -20,6 +20,7 @@ nearest one there and copy its resource.
 | an amount, a rate, countries, conditions, a choice with pictures, a plugin's settings, a last look | `FieldTypes.Money`, `Rate`, `Countries`, `RuleRows`, `ChoiceCards`, `StructFields`, `Review` | each moduledoc |
 | a pill, a glyph, a fact, a switch row | `UIAdapter.<piece>` | `UIAdapter.Pieces` |
 | a state's colour and words | `Design` | its moduledoc |
+| a weight or a distance in the store's unit, postcodes, prices from an amount on | `FieldTypes.Measure`, `Postcodes`, `PriceSteps` | each moduledoc |
 | a number for each thing another field picked | `FieldTypes.UnitsEach` | its moduledoc |
 | a price in words, a refusal in words | `Shared.Money.words/1`, `Shared.Refusal.sentence/1` | each moduledoc |
 
