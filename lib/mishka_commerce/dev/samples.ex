@@ -161,7 +161,8 @@ defmodule MishkaCommerce.Dev.Samples do
 
     team
     |> Enum.zip_with(users, fn %{"key" => key, "name" => name}, user ->
-      {key, user |> named(name, site_id) |> Ash.load!(:permissions, authorize?: false)}
+      person = user |> named(name, site_id) |> Ash.load!(:permissions, authorize?: false)
+      {key, person}
     end)
     |> Map.new()
   end

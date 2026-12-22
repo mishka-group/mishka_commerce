@@ -48,12 +48,8 @@ defmodule MishkaCommerceWeb.FieldTypes.Countries do
              {"africa", :"002"}
            ]
            |> Map.new(fn {region, code} ->
-             {region,
-              leaves
-              |> then(& &1.(&1, code))
-              |> Enum.uniq()
-              |> Kernel.--(@not_countries)
-              |> Enum.map(&to_string/1)}
+             codes = leaves |> then(& &1.(&1, code)) |> Enum.uniq()
+             {region, Enum.map(codes -- @not_countries, &to_string/1)}
            end)
            |> Map.put("gulf", ~w(AE BH KW OM QA SA))
 

@@ -73,19 +73,17 @@ defmodule MishkaCommerce.Hooks.Doctor do
   # The window asks for the site's own permission, which its holder may have without the shop's, so
   # the check looks for the row itself.
   defp check(site_id, _actor) do
-    case Ash.exists?(StoreProfile, tenant: site_id, authorize?: false) do
-      true ->
-        :ok
-
-      false ->
-        {:problems,
-         [
-           %{
-             id: "missing",
-             text: gettext("This site has no store details, so it cannot sell."),
-             repair: gettext("Make them")
-           }
-         ]}
+    if Ash.exists?(StoreProfile, tenant: site_id, authorize?: false) do
+      :ok
+    else
+      {:problems,
+       [
+         %{
+           id: "missing",
+           text: gettext("This site has no store details, so it cannot sell."),
+           repair: gettext("Make them")
+         }
+       ]}
     end
   end
 

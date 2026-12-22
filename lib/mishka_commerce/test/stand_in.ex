@@ -34,21 +34,19 @@ defmodule MishkaCommerce.Test.StandIn do
   end
 
   defp defined(module, event) do
-    case :erlang.module_loaded(module) do
-      true ->
-        module
+    if :erlang.module_loaded(module) do
+      module
+    else
+      code =
+        quote do
+          @moduledoc false
+          def call(payload), do: unquote(__MODULE__).call(unquote(event), payload)
+        end
 
-      false ->
-        code =
-          quote do
-            @moduledoc false
-            def call(payload), do: unquote(__MODULE__).call(unquote(event), payload)
-          end
+      {:module, ^module, _code, _defined} =
+        Module.create(module, code, Macro.Env.location(__ENV__))
 
-        {:module, ^module, _code, _defined} =
-          Module.create(module, code, Macro.Env.location(__ENV__))
-
-        module
+      module
     end
   end
 

@@ -65,10 +65,9 @@ defmodule MishkaCommerce.Hooks.Seed do
   end
 
   defp run("samples", payload) do
-    case Seeds.production_build?() do
-      true -> %{error: :dev_in_production}
-      false -> payload |> opened() |> samples()
-    end
+    if Seeds.production_build?(),
+      do: %{error: :dev_in_production},
+      else: payload |> opened() |> samples()
   end
 
   defp run(part, _payload), do: %{error: {:unknown_part, part}}

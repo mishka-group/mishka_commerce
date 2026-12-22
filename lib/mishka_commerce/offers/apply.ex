@@ -249,7 +249,7 @@ defmodule MishkaCommerce.Offers.Apply do
   end
 
   defp held(off, left) do
-    for {id, minor} <- off, had = left[id], into: %{}, do: {id, minor |> max(0) |> min(had)}
+    for {id, minor} <- off, had = left[id], into: %{}, do: {id, min(max(minor, 0), had)}
   end
 
   defp money(minor, currency) do

@@ -8,6 +8,10 @@
 # If you find anything wrong or unclear in this file, please report an
 # issue on GitHub: https://github.com/rrrene/credo/issues
 #
+# `landing` are the files other lanes work on now. The four checks of the code design skill leave them out until those
+# lanes land: a lane that lands does what each finding says and takes its paths off this list.
+landing = [~r"/pay/", ~r"/payments?/"]
+
 %{
   #
   # You can have as many configs as you like in the `configs:` field.
@@ -33,7 +37,9 @@
           "apps/*/lib/",
           "apps/*/src/",
           "apps/*/test/",
-          "apps/*/web/"
+          "apps/*/web/",
+          "mix.exs",
+          ".formatter.exs"
         ],
         excluded: [~r"/_build/", ~r"/deps/", ~r"/node_modules/"]
       },
@@ -45,7 +51,7 @@
       # If you create your own checks, you must specify the source files for
       # them here, so they can be loaded by Credo before running the analysis.
       #
-      requires: [],
+      requires: ["test/credo/*.ex"],
       #
       # If you want to enforce a style guide and need a more traditional linting
       # experience, you can change `strict` to `true` below:
@@ -173,7 +179,17 @@
             {Credo.Check.Warning.UnusedRegexOperation, []},
             {Credo.Check.Warning.UnusedStringOperation, []},
             {Credo.Check.Warning.UnusedTupleOperation, []},
-            {Credo.Check.Warning.WrongTestFilename, []}
+            {Credo.Check.Warning.WrongTestFilename, []},
+
+            #
+            ## The code design skill
+            #
+            {MishkaCommerce.Credo.BooleanCase, [files: %{excluded: landing}]},
+            {MishkaCommerce.Credo.CommentInList,
+             [files: %{excluded: [~r"/\.credo\.exs$" | landing]}]},
+            {MishkaCommerce.Credo.PipeInTuple, [files: %{excluded: landing}]},
+            {MishkaCommerce.Credo.RenderAsync,
+             [files: %{included: ["test/"], excluded: ["test/support/conn_case.ex"]}]}
           ] ++
             Enum.map(ExSlop.recommended_checks(), fn
               # Lists in tests hold a few items, so comparing `length/1` costs nothing there.
