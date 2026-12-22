@@ -70,7 +70,7 @@ defmodule MishkaCommerceWeb.FormTemplates.Meanwhile do
   defp who(_before, _now, _mine), do: :both
 
   defp picks(picked, theirs, now) do
-    Map.new(picked || %{}, fn {name, value} ->
+    Map.new(picked, fn {name, value} ->
       {name, if(name in theirs, do: Map.get(now, name), else: value)}
     end)
   end
