@@ -85,5 +85,6 @@ line here, under its area.
 | stock | [data and page](handoffs/2026-12-22-stock.md) |
 | store, settings, languages | [settings](handoffs/2026-12-22-settings.md) |
 | tables and forms | [tables](handoffs/2026-12-22-tables.md), [forms](handoffs/2026-12-22-forms.md) |
+| the shape of the shared code | [shape](handoffs/2026-12-22-shape.md) |
 | test kit | [test kit and samples](handoffs/2026-12-22-test-kit.md) |
 | the files for agents | [agent files](handoffs/2026-12-22-agent-files.md) |

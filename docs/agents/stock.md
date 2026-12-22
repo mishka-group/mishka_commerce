@@ -29,7 +29,7 @@ all or nothing, never more than there is, no deadlock, safe to run again. To cal
   `assert_adds_up/1` (`MishkaCommerce.Test.Stock`).
 - **One row ends a hold** (ADR 0024): the sale, the buyer who leaves and the clock update it where it still is `held`.
 - **An atomic update whose filter says "there is enough"** is the check and the write in one. Never read, then write.
-- **Plugins are asked about what a person does, once** (`Changes.AskMove`), and never about what an order does.
+- **Plugins are asked about what a person does, once** (the shared `Ask`), and never about what an order does.
 - **`commerce:stock:ran_low` and `came_back` are told once a crossing**, by the mark (`StockMark`), and not from a number a
   page read.
 - **A buyer's address leaves through `Stock.letter/2` alone.** A notice carries the request's id. An address that said
