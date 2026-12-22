@@ -46,7 +46,7 @@ grep -rn "# TODO" lib
 
 ## Languages and currencies
 
-- A row of "Texts that are missing" leads nowhere until One product has its page (lane 3.2): `path` in
+- A row of "Texts that are missing" opens One product; with lane 3.2 it opens the editor with that language on: `path` in
   `Catalogue.Hooks.ProductTexts`.
 - "Shown to": the share of visitors who read each currency needs the counts of the storefront lane (#39).
 - A language is added, and the main one chosen, in the CMS's own settings: the button leads there (#39).

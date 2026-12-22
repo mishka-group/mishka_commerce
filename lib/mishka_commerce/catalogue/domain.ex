@@ -36,6 +36,7 @@ defmodule MishkaCommerce.Catalogue.Domain do
       define :former_product_text, action: :public_by_former_slug, args: [:language, :slug]
     end
 
+    resource MishkaCommerce.Catalogue.ProductType
     resource MishkaCommerce.Catalogue.OptionType
 
     resource MishkaCommerce.Catalogue.Variant do
