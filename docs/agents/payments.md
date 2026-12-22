@@ -82,4 +82,6 @@ Every one that asks a provider raises inside a transaction. Every `{:error, sent
   (`MishkaPay.Ash.Resource.Kinds.kinds/0`), so the package builds with both.
 - Dialyzer says functions of mishka_pay do not exist: the PLT is older than the sibling. Remove
   `_build/test/dialyxir_*.plt.hash` and run it once more.
+- A spec that reads a few fields of a row says so with an open map, `%{:going_back => map(), optional(atom()) => any()}`.
+  `%{going_back: map()}` is closed: no row fits it, and dialyzer calls every caller dead.
 - A test that commits for real uses `MishkaCommerce.Test.AtOnce` in a module with `async: false`.

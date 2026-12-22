@@ -102,3 +102,7 @@ extension; their date is the day they were first seen.
 | 2026-12-22 | A generic action under the area's policies raised "Cannot use filter checks with generic actions" | `resources/__fragments/policies.ex` | helper:`Checks.OwnStore` stands for the filter there |
 | 2026-12-22 | A guarded shape stored as a list changes the column's type, which no migration casts by itself | ash_postgres | decided (`going_back` stays a map with a list in it) |
 | 2026-12-22 | `sum/1` of a bigint is a Decimal, and `0 + Decimal` raises | ecto | decided (`type(sum(...), :integer)` in `Pay.Report`) |
+| 2026-12-22 | Two or three row buttons with words covered the column beside them: a table's button column is 130px unless it says its own | `templates/_parts.ex` (`actions_track/1`) | skill rule (docs/agents/admin-pages.md) |
+| 2026-12-22 | Dialyzer said thirty functions never return: `%{going_back: map()}` in a spec is a closed map, which no row fits | specs of `pay/`, `carts/snapshot.ex` | check:`mix dialyzer`; skill rule (docs/agents/payments.md) |
+| 2026-12-22 | A provider of a test answered `{:error, :atom}`; the contract wants an exception, and only the last step of the gate said so | `test/support/bank.ex` | check:`mix dialyzer` |
+| 2026-12-22 | The samples of getting paid crashed and no test ran them | `pay/samples.ex` | check:`samples_test.exs` (each store is paid as its design says) |

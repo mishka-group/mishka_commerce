@@ -179,3 +179,6 @@ store first. What the boards show and the pages do not have yet, each with its l
 | Rates by place | no service gives them; "Try a cart" asks for one sum |
 | Rolling a secret key | done at the provider; "Paste new keys" replaces it here |
 | "Used by" | for a master, the stores that have a connection |
+| "Export" | not there: the payments of a store have no list of their own yet, only what needs a person |
+| The ways to pay as a table with a head | `StepCards`, as every order a person sets by hand |
+| "Tax number" and "Stop" as buttons of a place | in the menu of its row: three buttons do not fit beside a long country |
