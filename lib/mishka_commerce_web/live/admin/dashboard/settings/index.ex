@@ -40,6 +40,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Settings.Index do
   on_mount(MishkaCmsCore.Accounts.AdminSite)
 
   alias MishkaCmsCore.Runtime.States.SiteState
+  alias MishkaCmsCore.Settings
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, PageParts, Windows}
   alias MishkaCommerce.{Events, Topics}
   alias MishkaCommerceWeb.{Components, UIAdapter}
@@ -52,7 +53,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Settings.Index do
 
     new_socket =
       socket
-      |> assign(page_title: gettext("Settings"), context: context(user))
+      |> assign(
+        page_title: gettext("Settings"),
+        context: context(user),
+        activity?: activity?(user)
+      )
       |> sections()
       |> state()
       |> Ask.attach()
@@ -62,6 +67,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Settings.Index do
 
     {:ok, new_socket}
   end
+
+  defp activity?(user),
+    do: Settings.permitted?(%{permission: ["admin:dashboard:runtime:activity"]}, user)
 
   defp context(%{site_id: nil} = master), do: %{site_id: nil, site_name: nil, actor: master}
 

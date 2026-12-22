@@ -14,7 +14,7 @@ defmodule MishkaCommerceWeb.Parts.Store.Roles do
 
   import MishkaCmsCore.Helpers, only: [path: 2]
 
-  alias MishkaCmsCore.{Localized, Settings}
+  alias MishkaCmsCore.Settings
   alias MishkaCommerce.Permissions
   alias MishkaCommerce.Store.Helpers.Team
   alias MishkaCommerceWeb.Components
@@ -161,7 +161,13 @@ defmodule MishkaCommerceWeb.Parts.Store.Roles do
   end
 
   defp people(0), do: gettext("nobody")
-  defp people(count), do: Localized.number(count)
+
+  defp people(count) do
+    gettext(
+      ".input {$count :number}\n.match $count\none {{{$count} person}}\n* {{{$count} people}}",
+      count: count
+    )
+  end
 
   defp others(count) do
     gettext(

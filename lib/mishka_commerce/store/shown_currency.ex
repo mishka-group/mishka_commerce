@@ -135,6 +135,8 @@ defmodule MishkaCommerce.Store.ShownCurrency do
         template_options card: CurrencyCard,
                          entry: {CurrencyCard, :entry},
                          columns: 1,
+                         plain: true,
+                         gap: 8,
                          row_label: :code,
                          empty_text: &CurrencyCard.empty/0
       end

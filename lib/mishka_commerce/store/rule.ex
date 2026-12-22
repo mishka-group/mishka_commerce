@@ -116,7 +116,7 @@ defmodule MishkaCommerce.Store.Rule do
       presentation do
         ui_adapter MishkaCommerceWeb.UIAdapter
         template Gallery
-        template_options card: RuleRow, columns: 1, row_label: :label
+        template_options card: RuleRow, columns: 1, plain: true, gap: 4, row_label: :label
       end
     end
 

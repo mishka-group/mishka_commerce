@@ -105,8 +105,9 @@ defmodule MishkaCommerceWeb.Parts.Store.Rules do
       <Components.card_head
         title={gettext("Rules of the store")}
         sub={gettext("What the shop does by itself.")}
-        class="items-start!"
-      >
+        class=""
+      />
+      <div class="mt-3">
         <Components.segmented
           :if={length(@groups) > 1}
           options={options(@groups)}
@@ -116,8 +117,8 @@ defmodule MishkaCommerceWeb.Parts.Store.Rules do
           label={gettext("Which rules")}
           testid="commerce-settings-rules-group"
         />
-      </Components.card_head>
-      <div class="mt-3.5">
+      </div>
+      <div class="mt-2.5">
         <.live_component
           module={Table}
           id={table(@group)}

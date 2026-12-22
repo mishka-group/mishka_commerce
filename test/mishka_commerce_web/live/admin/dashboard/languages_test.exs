@@ -54,6 +54,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.LanguagesTest do
     assert words(view, "commerce-language-ar") =~ "Not in the shop"
     assert words(view, "commerce-languages-stat-languages") =~ "1"
 
+    refute has_element?(view, "[data-testid=commerce-language-en] [role=switch]")
     row(view, "language_switch", %{"id" => "en", "on" => false})
     assert Settings.get("commerce.languages.hidden", store.site.id) == ["ar"]
 

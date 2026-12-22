@@ -274,7 +274,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
       %{
         label: gettext("Languages"),
         value: Localized.number(length(shown)),
-        note: Languages.names(shown),
+        note: Enum.map_join(shown, ", ", &Languages.name/1),
         icon: "lang",
         testid: "commerce-languages-stat-languages"
       }

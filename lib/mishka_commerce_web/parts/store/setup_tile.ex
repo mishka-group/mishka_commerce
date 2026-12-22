@@ -62,12 +62,12 @@ defmodule MishkaCommerceWeb.Parts.Store.SetupTile do
   @doc "Where the languages and the currencies stand."
   @spec languages(map()) :: Phoenix.LiveView.Rendered.t()
   def languages(%{context: %{site_id: site_id}} = assigns) do
-    languages = site_id |> ShopLanguages.shown() |> Languages.names()
+    languages = site_id |> ShopLanguages.shown() |> Enum.map_join(", ", &Languages.name/1)
     assigns = assign(assigns, sub: said(languages, Rates.of(site_id)))
 
     ~H"""
     <.tile
-      title={gettext("Languages and currencies")}
+      title={gettext("Languages")}
       sub={@sub}
       icon="lang"
       path="/admin/dashboard/commerce/languages"

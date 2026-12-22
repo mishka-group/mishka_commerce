@@ -22,6 +22,15 @@ SPDX-License-Identifier: Apache-2.0
             )) || gettext("Settings are of one store. Pick the store to see and change its own.")}
       </span>
     </:sub>
+    <:actions :if={@activity?}>
+      <Components.action_button
+        icon="history"
+        navigate={path(@socket, "/admin/dashboard/runtime/activity")}
+        data-testid="commerce-settings-activity"
+      >
+        {gettext("Activity")}
+      </Components.action_button>
+    </:actions>
   </Components.page_head>
 
   <Components.banner

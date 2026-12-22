@@ -66,7 +66,10 @@ defmodule MishkaCommerceWeb.Parts.Store.CurrencyCard do
   def card(assigns) do
     ~H"""
     <div
-      class={["flex flex-wrap items-center gap-3 px-3.5 py-2.5", !@entry.on && "bg-[#faf9f6]"]}
+      class={[
+        "flex items-center gap-3 rounded-xl border border-[#ecebe6] px-3.5 py-2.5",
+        (@entry.on && "bg-[#faf9f6]") || "bg-white"
+      ]}
       data-testid={"commerce-currency-#{@entry.code}"}
     >
       <span
@@ -78,7 +81,7 @@ defmodule MishkaCommerceWeb.Parts.Store.CurrencyCard do
       >
         {@entry.code}
       </span>
-      <div class="min-w-[130px] flex-1">
+      <div class="min-w-0 flex-1">
         <div class="text-[12.5px] font-bold text-[#17161a]">{@entry.price || @entry.name}</div>
         <div class="text-[11px] font-medium text-[#6f6d68]">
           <span :if={@entry.rate}><bdi dir="ltr">{@entry.rate}</bdi>, </span>
@@ -89,7 +92,7 @@ defmodule MishkaCommerceWeb.Parts.Store.CurrencyCard do
         :if={@table.actions?}
         table={@table}
         record={@record}
-        class="justify-end max-[640px]:[&_button:not([role=switch])]:min-h-11"
+        class="flex-none justify-end [&_.lbl]:sr-only [&_button:not([role=switch])]:size-8 [&_button:not([role=switch])]:justify-center [&_button:not([role=switch])]:p-0 max-[640px]:[&_button:not([role=switch])]:size-11"
       />
     </div>
     """

@@ -52,6 +52,7 @@ defmodule MishkaCommerce.Store.ShopLanguage do
         action :switch do
           type Actions.Switch
           event "language_switch"
+          visible fn language, _state -> not language.main end
           payload &LanguageCard.switch/1
         end
       end

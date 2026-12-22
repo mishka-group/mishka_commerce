@@ -5,8 +5,8 @@
 defmodule MishkaCommerceWeb.Parts.Store.LanguageCard do
   @moduledoc """
   One language of the shop (`MishkaCommerce.Store.ShopLanguage` in `MishkaCommerceWeb.Templates.Gallery`): how it is read and
-  where its addresses start, how much of the store is written in it, and its switch. The main one has none: what is
-  missing in another is read in it.
+  where its addresses start, how much of the store is written in it, and its switch. The main one has none and is always
+  shown: what is missing in another is read in it.
   """
 
   use Phoenix.Component
@@ -18,14 +18,8 @@ defmodule MishkaCommerceWeb.Parts.Store.LanguageCard do
 
   @doc "The switch of a language."
   @spec switch(map()) :: map()
-  def switch(%{id: id, name: name, shown: shown, main: main}) do
-    switch = %{id: id, on: shown, label: gettext("Show the shop in {$language}", language: name)}
-
-    case main do
-      true -> Map.put(switch, :locked, gettext("The main language is always shown."))
-      false -> switch
-    end
-  end
+  def switch(%{id: id, name: name, shown: shown}),
+    do: %{id: id, on: shown, label: gettext("Show the shop in {$language}", language: name)}
 
   defp where(%{direction: direction, prefix: prefix}) do
     [
@@ -62,7 +56,6 @@ defmodule MishkaCommerceWeb.Parts.Store.LanguageCard do
         <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center gap-1.5">
             <span lang={@entry.id} class="text-sm font-bold text-[#17161a]">{@entry.name}</span>
-            <Components.pill :if={@entry.main} entry={Design.pill(:info, gettext("Main"))} />
             <Components.pill
               :if={!@entry.shown}
               entry={Design.pill(:mute, gettext("Not in the shop"))}
@@ -70,8 +63,9 @@ defmodule MishkaCommerceWeb.Parts.Store.LanguageCard do
           </div>
           <div class="mt-0.5 text-[11px] font-medium text-[#6f6d68]">{where(@entry)}</div>
         </div>
+        <Components.pill :if={@entry.main} entry={Design.pill(:info, gettext("Main"))} />
         <Parts.row_buttons
-          :if={@table.actions?}
+          :if={@table.actions? and not @entry.main}
           table={@table}
           record={@record}
           class="flex-none justify-end"
