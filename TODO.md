@@ -21,7 +21,19 @@ grep -rn "# TODO" lib
 - "Check and repair" opens the core's modal, which draws with a kit's modal: the button comes with the
   shop's kit (lane 4.3, #7). Until then the same checks are in the CMS's own "check and repair" window.
 
+- Against the design, for lane 5.4: the subtitle "All of {store} on one page..."; the header's "Store details"
+  button; the "Needs you" line and its "all clear" pill; the empty state in the middle with its 36 px tick; the
+  "Settings" button is 32 px high on a phone and should be 44.
+
+## Import and export
+
+- An import takes a link to a file. Choosing a file on this computer comes with the Io lane, and so does the
+  run itself: the form hands over an `IoRequest` and nothing reads it yet.
+
 ## Settings
+
+- The card's picture is the shop icon for every store. The design has a mark of the store's own, which no
+  store has yet.
 
 - The store's currency is shown and not changed: changing it with orders in the store needs the
   currency lane (2.4, #39).

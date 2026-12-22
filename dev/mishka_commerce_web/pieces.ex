@@ -9,7 +9,7 @@ defmodule MishkaCommerceWeb.Pieces do
   `mix.exs`), is in no menu, and is mounted by the test router and nothing else.
 
   Each half is a LiveView of its own around `shell/1`: the tables' (`MishkaCommerceWeb.Pieces.Tables`)
-  and the forms' (`MishkaCommerceWeb.Pieces.Forms`), each reached when its module is there.
+  and the forms' (`MishkaCommerce.Samples.FormsPage`), each reached when its module is there.
   """
 
   use Phoenix.Component
@@ -19,7 +19,7 @@ defmodule MishkaCommerceWeb.Pieces do
   @path "/admin/dashboard/commerce-pieces"
   @halves [
     {"tables", "Tables", MishkaCommerceWeb.Pieces.Tables},
-    {"forms", "Forms", MishkaCommerceWeb.Pieces.Forms}
+    {"forms", "Forms", MishkaCommerce.Samples.FormsPage}
   ]
 
   @doc "The page's head with the two halves, around the inner block."

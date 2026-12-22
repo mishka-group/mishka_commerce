@@ -222,7 +222,7 @@ defmodule MishkaCommerceWeb.Test.Gated do
       end
 
       presentation do
-        ui_adapter MishkaCmsCoreWeb.UIAdapters.Admin
+        ui_adapter MishkaCommerceWeb.UIAdapter
         template MishkaCommerceWeb.Templates.Rows
         keep_loaded_records true
 

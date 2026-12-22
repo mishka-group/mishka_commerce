@@ -175,7 +175,7 @@ defmodule MishkaCommerceWeb.Pieces.Product do
       end
 
       presentation do
-        ui_adapter MishkaCmsCoreWeb.UIAdapters.Admin
+        ui_adapter MishkaCommerceWeb.UIAdapter
         template Rows
         switchable_templates [Rows, Gallery, EditGrid]
         keep_loaded_records true

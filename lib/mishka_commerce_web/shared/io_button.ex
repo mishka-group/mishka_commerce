@@ -8,27 +8,25 @@ defmodule MishkaCommerceWeb.Shared.IoButton do
 
       <IoButton.button what="orders" />
 
-  A press sends the page `"commerce_io"` with `%{"what" => "orders"}`, for the form's own shell to open,
-  or runs `open` when the page gives a `Phoenix.LiveView.JS`. `only: :export` is for a list no row is
-  brought into.
+  A press opens the page's `MishkaCommerceWeb.Shared.IoForm.window/1` of the same `what`. `only: :export`
+  is for a list no row is brought into.
   """
 
   use Phoenix.Component
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerceWeb.Components
-  alias Phoenix.LiveView.JS
+  alias MishkaCommerceWeb.Shared.IoForm
 
   attr(:what, :string, required: true, doc: "the list, such as `orders`")
   attr(:only, :atom, default: nil, values: [nil, :export])
-  attr(:open, JS, default: nil)
 
   @spec button(map()) :: Phoenix.LiveView.Rendered.t()
   def button(assigns) do
     ~H"""
     <Components.action_button
       icon="swap"
-      phx-click={@open || JS.push("commerce_io", value: %{what: @what})}
+      phx-click={IoForm.open(@what)}
       aria-haspopup="dialog"
       data-testid={"commerce-#{@what}-io"}
     >

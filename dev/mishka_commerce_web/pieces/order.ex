@@ -127,7 +127,7 @@ defmodule MishkaCommerceWeb.Pieces.Order do
       end
 
       presentation do
-        ui_adapter MishkaCmsCoreWeb.UIAdapters.Admin
+        ui_adapter MishkaCommerceWeb.UIAdapter
         template Lanes
         switchable_templates [Lanes, MiniRows]
 

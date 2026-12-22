@@ -24,6 +24,7 @@ defmodule MishkaCommerce.Money do
   use GuardedStruct
 
   alias MishkaCmsCore.Localized
+  alias MishkaCommerce.Helpers.TypedNumber
   alias MishkaPay.Money, as: PayMoney
 
   guardedstruct enforce: true do
@@ -158,6 +159,38 @@ defmodule MishkaCommerce.Money do
   def format(%__MODULE__{} = money, opts \\ []),
     do: money |> amount() |> Localized.number(Keyword.put(opts, :currency, money.currency))
 
+  @doc """
+  The amount as it is typed in a box: the digits and the language's decimal mark, with no sign of the
+  currency and no grouping. `1234.50` for `$1,234.50`.
+  """
+  @spec typed(t()) :: String.t()
+  def typed(%__MODULE__{currency: currency} = money) do
+    {decimal, _group} = TypedNumber.marks()
+    text = money |> amount() |> Decimal.round(digits(currency)) |> Decimal.to_string(:normal)
+    String.replace(text, ".", decimal)
+  end
+
+  @doc """
+  The smallest units a person meant by `text`, typed as they write money, with or without the grouping, the
+  currency's sign or code and spaces (`MishkaCommerce.Helpers.TypedNumber.read/2`).
+
+      Money.parse("$1,234.50", "USD")   #=> {:ok, 123_450}
+      Money.parse("1234,5", "USD")      #=> {:ok, 123_450}
+      Money.parse("1.234", "USD")       #=> {:error, :too_many_decimals}
+      Money.parse("1.250", "KWD")       #=> {:ok, 1_250}
+  """
+  @spec parse(String.t(), String.t(), keyword()) ::
+          {:ok, non_neg_integer()} | {:error, TypedNumber.unreadable()}
+  def parse(text, currency, opts \\ []) when is_binary(text) do
+    {:ok, known} = Localize.Currency.currency_for_code(currency)
+    signs = Enum.filter([known.symbol, known.narrow_symbol, currency], &is_binary/1)
+    digits = digits(currency)
+
+    with {:ok, number} <- TypedNumber.read(text, [signs: signs, decimals: digits] ++ opts) do
+      {:ok, number |> Decimal.mult(Integer.pow(10, digits)) |> Decimal.to_integer()}
+    end
+  end
+
   @doc "The amount as a number of whole units: 19.99."
   @spec amount(t()) :: Decimal.t()
   def amount(%__MODULE__{minor: minor, currency: currency}) do
@@ -169,6 +202,16 @@ defmodule MishkaCommerce.Money do
   def digits(currency) do
     {:ok, one} = PayMoney.new(1, currency)
     one |> PayMoney.to_minor() |> Integer.digits() |> length() |> Kernel.-(1)
+  end
+
+  @doc "What people call `currency` in the reader's language: \"US dollar\" for USD."
+  @spec currency_name(String.t()) :: String.t()
+  def currency_name(currency) do
+    case Localize.Currency.currency_for_code(currency) do
+      {:ok, %{count: %{one: name}}} -> name
+      {:ok, %{name: name}} -> name
+      {:error, _unknown} -> currency
+    end
   end
 
   @doc "A guarded_struct validator: an ISO 4217 code, kept as text in capitals."

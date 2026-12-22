@@ -2,13 +2,14 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-defmodule MishkaCommerceWeb.Design.Icons do
+defmodule MishkaCommerceWeb.UIAdapter.Icons do
   @moduledoc """
-  The 108 icons of the Commerce design (`develop/mishka_commerce_design/kit2/icons.json`), as the
-  `d` of one 24 by 24 stroked path each. `MishkaCommerceWeb.Components.glyph/1` draws them.
+  The 108 icons of the Commerce design (`develop/mishka_commerce_design/kit2/icons.json`), as the `d` of
+  one 24 by 24 stroked path each. `MishkaCommerceWeb.UIAdapter.icon/1` draws them by name (`"cart"`,
+  `"receipt"`), so a gervaz table or form names a design icon wherever it takes a heroicon.
 
-  Copied from the design, never drawn by hand: when the design adds an icon, this map is made again
-  from `icons.json`.
+  Copied from the design, never drawn by hand: when the design adds an icon, write this map again from
+  `icons.json`.
   """
 
   @icons %{

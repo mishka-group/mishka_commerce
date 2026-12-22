@@ -72,7 +72,7 @@ defmodule MishkaCommerceWeb.Pieces.Card do
       end
 
       presentation do
-        ui_adapter MishkaCmsCoreWeb.UIAdapters.Admin
+        ui_adapter MishkaCommerceWeb.UIAdapter
         template Gallery
 
         template_options card: MishkaCommerceWeb.Pieces.AnyCard, card_width: 340

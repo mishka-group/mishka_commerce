@@ -72,7 +72,7 @@ defmodule MishkaCommerceWeb.Pieces.Line do
       end
 
       presentation do
-        ui_adapter MishkaCmsCoreWeb.UIAdapters.Admin
+        ui_adapter MishkaCommerceWeb.UIAdapter
         template StepCards
         keep_loaded_records true
         template_options entry: {MishkaCommerceWeb.Pieces.Step, :entry}

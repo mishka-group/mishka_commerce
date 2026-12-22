@@ -65,7 +65,7 @@ defmodule MishkaCommerceWeb.Pieces.History do
       end
 
       presentation do
-        ui_adapter MishkaCmsCoreWeb.UIAdapters.Admin
+        ui_adapter MishkaCommerceWeb.UIAdapter
         template Stream
 
         template_options entry: {MishkaCommerceWeb.Pieces.Event, :entry}

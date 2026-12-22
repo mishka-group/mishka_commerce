@@ -65,7 +65,7 @@ defmodule MishkaCommerceWeb.Pieces.Event do
       end
 
       presentation do
-        ui_adapter MishkaCmsCoreWeb.UIAdapters.Admin
+        ui_adapter MishkaCommerceWeb.UIAdapter
         template Stream
 
         template_options look: :feed, entry: {__MODULE__, :entry}

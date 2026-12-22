@@ -46,8 +46,8 @@ defmodule MishkaCommerceWeb.Templates.Parts do
 
   alias MishkaCmsCoreWeb.Live.Admin.PageParts
   alias MishkaCommerceWeb.{Components, Slots}
-  alias MishkaCommerceWeb.Design.Icons
   alias MishkaCommerceWeb.Templates.Gate
+  alias MishkaCommerceWeb.UIAdapter.Icons
   alias MishkaGervaz.Table.Templates.Shared
   alias MishkaGervaz.Table.Web.State
   alias Phoenix.LiveView.JS

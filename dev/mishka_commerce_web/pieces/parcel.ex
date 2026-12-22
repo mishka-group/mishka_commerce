@@ -65,7 +65,7 @@ defmodule MishkaCommerceWeb.Pieces.Parcel do
       end
 
       presentation do
-        ui_adapter MishkaCmsCoreWeb.UIAdapters.Admin
+        ui_adapter MishkaCommerceWeb.UIAdapter
         template Tracking
 
         template_options entry: {__MODULE__, :entry}

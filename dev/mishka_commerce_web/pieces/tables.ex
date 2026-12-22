@@ -29,7 +29,7 @@ defmodule MishkaCommerceWeb.Pieces.Tables do
     Step
   }
 
-  alias MishkaCommerceWeb.Shared.{AskButton, IoButton, LiveSwitch, SavedViews}
+  alias MishkaCommerceWeb.Shared.{AskButton, IoButton, IoForm, LiveSwitch, SavedViews}
   alias MishkaCommerceWeb.Templates.MiniRows
   alias MishkaGervaz.Table.Web.Live
   alias MishkaGervaz.Toast
@@ -162,6 +162,13 @@ defmodule MishkaCommerceWeb.Pieces.Tables do
       </.piece>
 
       <SavedViews.window views={@saved_views} user={@current_user} />
+      <IoForm.window
+        what="products"
+        title={gettext("Import and export products")}
+        current_user={@current_user}
+        columns={[{"Name", "name"}, {"SKU", "sku"}, {"Price", "price"}]}
+        counts={%{all: 12}}
+      />
     </.shell>
     """
   end

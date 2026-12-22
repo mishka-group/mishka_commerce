@@ -43,6 +43,25 @@ defmodule MishkaCommerce.Test.PluginCaseTest do
     use RateCase, plugin: MishkaCommerce.Test.Hooks.FlatRate, async: true
   end
 
+  defmodule Unmarked do
+    use GuardedStruct
+
+    guardedstruct do
+      field :url, String.t()
+      field :token_pair, list(integer())
+    end
+  end
+
+  defmodule Nested do
+    use GuardedStruct
+
+    guardedstruct do
+      sub_field :account, struct() do
+        field :password, String.t()
+      end
+    end
+  end
+
   use MishkaCommerce.Test.Case, async: true
 
   alias MishkaCommerce.Test
@@ -71,6 +90,12 @@ defmodule MishkaCommerce.Test.PluginCaseTest do
     assert_raise RuntimeError, fn -> check!(name, answers.(:raise)) end
     assert failed(fn -> check!(name, answers.({:answer, :yes})) end) =~ "answers neither"
     assert failed(fn -> check!(name, answers.({:answer, {:refuse, " "}})) end) =~ "no sentence"
+  end
+
+  test "settings that hide a secret, by a name nobody marked or in a nested struct, do not pass" do
+    assert PluginCase.settings!(Hooks.FlatRate, MishkaCommerce.Samples.Settings)
+    assert failed(fn -> PluginCase.settings!(Hooks.FlatRate, Unmarked) end) =~ "token_pair"
+    assert failed(fn -> PluginCase.settings!(Hooks.FlatRate, Nested) end) =~ "not flat"
   end
 
   test "what is no plugin of Commerce is refused by name" do

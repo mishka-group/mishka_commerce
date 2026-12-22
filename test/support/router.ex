@@ -40,6 +40,7 @@ defmodule MishkaCommerce.TestRouter do
       ] do
       extension_routes(:admin)
       live("/commerce-pieces/tables", MishkaCommerceWeb.Pieces.Tables)
+      live("/commerce-pieces/forms", MishkaCommerce.Samples.FormsPage)
     end
   end
 end

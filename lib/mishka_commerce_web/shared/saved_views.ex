@@ -29,7 +29,7 @@ defmodule MishkaCommerceWeb.Shared.SavedViews do
   is 0 is not shown. `filters` are what the list's filter form sends, all text. `ready/2` gives the
   page's ready views again, when its counts change.
 
-  The save window is a gervaz form in the core's window (`MishkaCmsCoreWeb.Live.Admin.Windows`), which
+  The save window is a gervaz form in `MishkaCommerceWeb.Shared.FormWindow`, which
   `attach/2` attaches when the page did not. A view another admin shares, or takes away, shows at once
   (the `views` topic).
   """
@@ -41,11 +41,11 @@ defmodule MishkaCommerceWeb.Shared.SavedViews do
 
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCoreWeb.Live.Admin.Windows
-  alias MishkaCmsCoreWeb.UIAdapters.Admin
   alias MishkaCommerce.Failure
   alias MishkaCommerce.Store.SavedView
   alias MishkaCommerce.Topics
   alias MishkaCommerceWeb.Components
+  alias MishkaCommerceWeb.Shared.FormWindow
   alias MishkaGervaz.Table.Web.State
   alias MishkaGervaz.Table.Web.State.Helpers, as: StateHelpers
   alias MishkaGervaz.Toast
@@ -127,12 +127,7 @@ defmodule MishkaCommerceWeb.Shared.SavedViews do
 
   defp event("commerce_view_keep", %{"filters" => filters, "sort" => sort}, socket)
        when is_map(filters) and is_map(sort) do
-    new_socket =
-      socket
-      |> update(:saved_views, &%{&1 | choice: %{filters: filters, sort: sort}})
-      |> Windows.open(@window)
-
-    {:halt, new_socket}
+    {:halt, update(socket, :saved_views, &%{&1 | choice: %{filters: filters, sort: sort}})}
   end
 
   defp event("commerce_view_remove", %{"id" => id}, socket) when is_binary(id) do
@@ -242,7 +237,7 @@ defmodule MishkaCommerceWeb.Shared.SavedViews do
       <button
         :if={is_nil(@on)}
         type="button"
-        phx-click={JS.push("commerce_view_keep", value: @now)}
+        phx-click={keep(@now)}
         title={gettext("Keep the filters set now under a name")}
         aria-haspopup="dialog"
         class="inline-flex h-7 cursor-pointer items-center gap-1 rounded-[9px] border border-dashed border-[#c9c6f2] bg-[#faf9ff] px-2.5 text-xs font-bold text-[#4f4bcc] max-[640px]:h-10"
@@ -253,6 +248,10 @@ defmodule MishkaCommerceWeb.Shared.SavedViews do
     </div>
     """
   end
+
+  # The choice first, so the form that the window makes starts with it.
+  defp keep(now),
+    do: JS.concat(JS.push("commerce_view_keep", value: now), FormWindow.open(@window))
 
   defp shown(%{all: all, ready: ready, kept: kept}) do
     ready =
@@ -335,27 +334,22 @@ defmodule MishkaCommerceWeb.Shared.SavedViews do
       )
 
     ~H"""
-    <Admin.window
+    <.live_component
+      module={FormWindow}
       id={@id}
+      resource={@resource}
+      current_user={@user}
+      defaults={@defaults}
       title={gettext("Save this view")}
       sub={
         gettext(
           "The filters set now become one press. It shows the rows that fit at that moment, not a copy of them."
         )
       }
-      icon="hero-funnel"
-      request_close={Windows.ask_close(@id)}
-      class="sm:w-[min(520px,calc(100vw-48px))]"
-    >
-      <.live_component
-        module={MishkaGervaz.Form.Web.Live}
-        id={@id <> "-form"}
-        resource={@resource}
-        current_user={@user}
-        defaults={@defaults}
-        notify_dirty
-      />
-    </Admin.window>
+      icon="filter"
+      width={520}
+      save={gettext("Save the view")}
+    />
     """
   end
 end

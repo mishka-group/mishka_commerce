@@ -110,15 +110,9 @@ defmodule MishkaCommerce.Store.SavedView do
         before_save &MishkaCommerce.Store.SavedView.with_choice/2
       end
 
-      submit do
-        create do
-          label fn -> dgettext("mishka_gervaz", "Save the view") end
-          loading_label fn -> dgettext("mishka_gervaz", "Saving…") end
-        end
-      end
-
       presentation do
-        ui_adapter MishkaCmsCoreWeb.UIAdapters.Admin
+        ui_adapter MishkaCommerceWeb.UIAdapter
+        template MishkaCommerceWeb.FormTemplates.Cards
       end
     end
   end

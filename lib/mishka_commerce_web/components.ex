@@ -29,7 +29,7 @@ defmodule MishkaCommerceWeb.Components do
   alias MishkaCmsCoreWeb.Live.Admin.LivePage
   alias MishkaCommerce.Money
   alias MishkaCommerceWeb.{Design, ThumbBar}
-  alias MishkaCommerceWeb.Design.Icons
+  alias MishkaCommerceWeb.UIAdapter.Icons
 
   @space "font-['Space_Grotesk',sans-serif]"
   @serif "font-['Newsreader',serif]"
@@ -114,7 +114,7 @@ defmodule MishkaCommerceWeb.Components do
 
   ## Icons
 
-  @doc "One design icon (`MishkaCommerceWeb.Design.Icons`), stroked in the current colour."
+  @doc "One design icon (`MishkaCommerceWeb.UIAdapter.Icons`), stroked in the current colour."
   attr(:name, :string, required: true)
   attr(:size, :integer, default: 16)
   attr(:stroke, :string, default: "1.7")
