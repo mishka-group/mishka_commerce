@@ -68,6 +68,8 @@ end
 | `commerce:customer:side` | now | the narrow column | the customer | - |
 | `commerce:discount:actions` | now | the head of One discount | the discount | give it a `render` or a `component`: the page runs no `handle` yet |
 | `commerce:discount:side` | now | the narrow column | the discount | - |
+| `commerce:provider:side` | now | the narrow column of One provider | a `MishkaCommerce.Pay.ProviderRow`: its `id` is the provider's | - |
+| `commerce:tax:buyers` | now | under the business buyers of Tax | none | - |
 | `commerce:settings:sections` | now | a card of Settings | none | say `area:`: `"main"`, `"side"` or `"setup"` |
 | `commerce:mobile:product` | now | One product on a phone | the product | - |
 
@@ -104,8 +106,6 @@ The page, or the spot on it, is not built. The names are fixed.
 | `commerce:carts:recovery` | not yet |
 | `commerce:cart:actions` | not yet |
 | `commerce:cart:side` | not yet |
-| `commerce:provider:side` | not yet |
-| `commerce:tax:buyers` | not yet |
 | `commerce:storefront:blocks` | not yet |
 | `commerce:emails:campaigns` | not yet |
 | `commerce:stores:columns` | not yet |

@@ -10,10 +10,13 @@ defmodule MishkaCommerce.Pay.LifeTest do
   use MishkaCommerce.Test.Case, async: true
   use ExUnitProperties
 
-  import MishkaCommerce.Test.Pay, only: [connected: 3, connection: 1, payments: 1, worked: 1]
+  import MishkaCommerce.Test.Pay,
+    only: [bought: 3, connected: 3, connection: 1, payments: 1, worked: 1]
+
   import MishkaCommerce.Test.Provider, only: [now: 1, put: 4, set: 2]
   import MishkaCommerce.Test.Shop
 
+  alias MishkaCommerce.Carts.Snapshot
   alias MishkaCommerce.Pay
   alias MishkaCommerce.Pay.{Checkout, Moves, Payment}
   alias MishkaCommerce.Test.{Orders, Provider}
@@ -72,7 +75,7 @@ defmodule MishkaCommerce.Pay.LifeTest do
            "an order of no attempt, or of two"
 
     assert first.cart_id == cart
-    assert first.total_minor == @prices[first.snapshot["cart"]]
+    assert first.total_minor == @prices[Snapshot.of(first).custom["cart"]]
 
     for %{state: :settled} = attempt <- attempts, attempt.order_id == order.id do
       payment = Enum.find(payments, &(&1.id == attempt.payment_id))
@@ -381,7 +384,7 @@ defmodule MishkaCommerce.Pay.LifeTest do
       cart_version: version,
       attempt: attempt + more,
       costs: @prices[version],
-      snapshot: %{"cart" => version}
+      snapshot: bought(@prices[version], "USD", %{custom: %{"cart" => version}})
     })
   end
 
@@ -492,7 +495,7 @@ defmodule MishkaCommerce.Pay.LifeTest do
       closed?: true,
       lost?: false,
       agent: Provider.start(),
-      orders: Orders.open(world, &usd(@prices[&1["cart"]])),
+      orders: Orders.open(world, &usd(@prices[&1.custom["cart"]])),
       meanwhile: Agent.start_link(fn -> %{} end) |> elem(1)
     }
   end

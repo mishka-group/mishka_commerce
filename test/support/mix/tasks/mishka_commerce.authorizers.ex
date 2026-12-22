@@ -15,7 +15,8 @@ defmodule Mix.Tasks.MishkaCommerce.Authorizers do
     * an action no policy is about: Ash refuses it to everybody, so either its policy was forgotten
       or its name says it is somebody else's (`MishkaCommerce.Resources.Checks.AdminAction`);
     * an admin's action without the store's fence, the rule on `site_id` a fragment of
-      `MishkaCommerce.Resources.Fragments` brings;
+      `MishkaCommerce.Resources.Fragments` brings. A generic action has no rows to filter, so there it is
+      `MishkaCommerce.Resources.Checks.OwnStore`, which counts for no other type;
     * a bypass for anything but AshOban's jobs, and the reads another area's permission opens with the
       store's fence on them, as the stock's are to who keeps the products.
 
@@ -29,7 +30,7 @@ defmodule Mix.Tasks.MishkaCommerce.Authorizers do
   alias Ash.Policy.Check
   alias Ash.Resource.Info
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
-  alias MishkaCommerce.Resources.Checks.AdminAction
+  alias MishkaCommerce.Resources.Checks.{AdminAction, OwnStore}
 
   @impl Mix.Task
   def run(_args) do
@@ -106,7 +107,7 @@ defmodule Mix.Tasks.MishkaCommerce.Authorizers do
         about == [] ->
           ["#{inspect(resource)}.#{action.name} is decided by no policy"]
 
-        fenced? and admins?(action) and not Enum.any?(about, &fence?/1) ->
+        fenced? and admins?(action) and not Enum.any?(about, &fence?(&1, action)) ->
           ["#{inspect(resource)}.#{action.name} is not kept to the actor's store"]
 
         true ->
@@ -125,6 +126,11 @@ defmodule Mix.Tasks.MishkaCommerce.Authorizers do
   defp holds?(_who_the_actor_is, _action), do: true
 
   defp admins?(action), do: AdminAction.match?(nil, %{subject: %{action: action}}, [])
+
+  defp fence?(%{policies: checks} = policy, %{type: :action}),
+    do: fence?(policy) or Enum.any?(checks, &(&1.check_module == OwnStore))
+
+  defp fence?(policy, _on_rows), do: fence?(policy)
 
   defp fence?(%{policies: checks}) do
     Enum.any?(checks, fn check ->

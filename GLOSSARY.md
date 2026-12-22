@@ -372,12 +372,24 @@ switches are core settings (ADR 0010).
 One of a store's two sets of provider keys, `test` or `live`.
 _Avoid_: slot (a slot is a place on a page), environment
 
+**Way to pay**:
+What a buyer picks at the checkout: a card, PayPal, cash. A provider can bring several. The store switches each and says
+the order (`Pay.Way`).
+_Avoid_: method, gateway (a page says "way to pay")
+
+**Check the connection**:
+Asks the provider whether the saved keys work and whether it knows the store's address. No money moves.
+_Avoid_: test event, ping
+
+**Place** (of tax):
+A country, or a region of it, the store collects tax in, told to the tax service (`Pay.TaxRegistration`).
+
 **Attempt**:
 One try of a buyer to pay a cart as it was, a row of `Pay.Checkout`. A changed cart or a newer attempt replaces it.
 _Avoid_: session, payment intent.
 
 **What was paid for**:
-The frozen copy of a cart on its attempt (`snapshot`). The order is written from it, never from the cart as it is later.
+The frozen copy of a cart on its attempt, a `MishkaCommerce.Carts.Snapshot`. The order is written from it, never from the cart as it is later.
 
 **To settle**:
 To decide that a payment is the money of an order (`Pay.settle/3`). Only a stored attempt can say so.

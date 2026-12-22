@@ -239,7 +239,7 @@ defmodule MishkaCommerce.Pay.Checkout do
       default %{}
       sensitive? true
 
-      description "What was being bought, as the cart was. The order of this attempt is written from it."
+      description "What was being bought (`MishkaCommerce.Carts.Snapshot`), as the cart was. The order of this attempt is written from it."
     end
 
     attribute :for_order_id, :uuid,

@@ -14,6 +14,7 @@ current. A page that is not reachable from here fails `test/mishka_commerce/agen
 | [../dependency-rules.md](../dependency-rules.md) | links to the usage rules of every dependency; made by a tool | current |
 | [contracts.md](contracts.md) | fixed shapes: when a landing is done, report, commit, PR, issue, handoff | current |
 | [guardrails.md](guardrails.md) | every check, the tool that runs it and what it catches | current |
+| [guides/payments-test-keys.md](guides/payments-test-keys.md) | for a seller: trying the shop with test keys, step by step | current |
 | [../GLOSSARY.md](../GLOSSARY.md) | the words this project uses | current |
 | [../FRICTION.md](../FRICTION.md) | the guesses log and what catches each one now | current |
 | [../TODO.md](../TODO.md) | placeholders and known gaps | current |
@@ -25,7 +26,8 @@ current. A page that is not reachable from here fails `test/mishka_commerce/agen
 | [agents/catalogue.md](agents/catalogue.md) | products, variants, sets, the pages Products and One product | current |
 | [agents/buyers.md](agents/buyers.md) | customers, consent, credit, merge | current |
 | [agents/stock.md](agents/stock.md) | what is held and on the shelf, and what carts and orders call | current |
-| [agents/pay.md](agents/pay.md) | getting paid: the calls the other lanes use, what must stay true, the traps | current; its pages come next |
+| [agents/carts.md](agents/carts.md) | the snapshot: what is being bought, frozen for each attempt to pay | current; the cart comes with lane 5.1 |
+| [agents/pay.md](agents/pay.md) | getting paid: the calls the other lanes use, what must stay true, the traps | current |
 | [agents/offers.md](agents/offers.md) | discounts and segments, and what carts and orders call | current |
 | [agents/store.md](agents/store.md) | the store, settings, languages, currencies | current |
 | [agents/tables-and-forms.md](agents/tables-and-forms.md) | our gervaz adapter, templates, field types, windows | current |

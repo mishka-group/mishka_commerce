@@ -11,7 +11,7 @@ the design in `develop/`, the code in `lib/`.
 1. **The `mishka-code-design` skill** (`.claude/skills/mishka-code-design/`), for every change, even a
    small one: `SKILL.md`, then the reference of what you touch.
 2. **The hard rules** below.
-3. **The guide of the area you change**, in `docs/agents/`: `catalogue.md`, `buyers.md`, `stock.md`, `offers.md`, `pay.md`,
+3. **The guide of the area you change**, in `docs/agents/`: `catalogue.md`, `buyers.md`, `stock.md`, `offers.md`, `carts.md`, `pay.md`,
    `store.md`, `tables-and-forms.md`, `test-kit.md`, `events-and-plugins.md`. `docs/INDEX.md` lists every
    page, with the decisions (`docs/adr/README.md`) and the handoffs by area.
 4. **The page's issue** (#23 to #69) and #3, what every page shares. The plan is #1, its stages #4 to #18, what

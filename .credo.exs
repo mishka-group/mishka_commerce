@@ -8,10 +8,6 @@
 # If you find anything wrong or unclear in this file, please report an
 # issue on GitHub: https://github.com/rrrene/credo/issues
 #
-# `landing` are the files other lanes work on now. The four checks of the code design skill leave them out until those
-# lanes land: a lane that lands does what each finding says and takes its paths off this list.
-landing = [~r"/pay/", ~r"/payments?/"]
-
 %{
   #
   # You can have as many configs as you like in the `configs:` field.
@@ -184,10 +180,9 @@ landing = [~r"/pay/", ~r"/payments?/"]
             #
             ## The code design skill
             #
-            {MishkaCommerce.Credo.BooleanCase, [files: %{excluded: landing}]},
-            {MishkaCommerce.Credo.CommentInList,
-             [files: %{excluded: [~r"/\.credo\.exs$" | landing]}]},
-            {MishkaCommerce.Credo.PipeInTuple, [files: %{excluded: landing}]},
+            {MishkaCommerce.Credo.BooleanCase, []},
+            {MishkaCommerce.Credo.CommentInList, [files: %{excluded: [~r"/\.credo\.exs$"]}]},
+            {MishkaCommerce.Credo.PipeInTuple, []},
             {MishkaCommerce.Credo.RenderAsync,
              [files: %{included: ["test/"], excluded: ["test/support/conn_case.ex"]}]}
           ] ++

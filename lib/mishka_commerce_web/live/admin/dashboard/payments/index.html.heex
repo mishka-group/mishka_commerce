@@ -1,0 +1,293 @@
+<%!--
+SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+
+SPDX-License-Identifier: Apache-2.0
+--%>
+
+<div class="mk-page flex flex-col gap-4" data-testid="commerce-payments">
+  <Components.design_styles nonce={assigns[:csp_nonce]} user={@current_user} />
+  <Components.page_head
+    title={gettext("Payments")}
+    crumbs={[
+      %{label: gettext("Commerce"), navigate: path(@socket, "/admin/dashboard/commerce")},
+      %{label: gettext("Payments")}
+    ]}
+  >
+    <:sub>
+      <span data-testid="commerce-payments-scope">{said_of(assigns)}</span>
+    </:sub>
+    <:actions :if={@store?}>
+      <Components.action_button
+        variant={:primary}
+        icon="plus"
+        phx-click={FormWindow.open(@connect)}
+        data-testid="commerce-payments-connect-open"
+      >
+        {gettext("Connect a provider")}
+      </Components.action_button>
+    </:actions>
+  </Components.page_head>
+
+  <StorePick.card :if={!@site_id} id="commerce-payments-store-pick" current_user={@current_user} />
+
+  <Components.banner
+    :if={@site_id && !@store?}
+    title={gettext("This site is not a store yet.")}
+    testid="commerce-payments-no-store"
+  >
+    <:action>
+      <Components.action_button
+        variant={:primary}
+        navigate={path(@socket, "/admin/dashboard/commerce")}
+      >
+        {gettext("Set it up")}
+      </Components.action_button>
+    </:action>
+  </Components.banner>
+
+  <Components.head_cards :if={@store?} cards={stats(assigns)} testid="commerce-payments-stats" />
+
+  <Components.card
+    :if={@store? && @waiting > 0}
+    title={gettext("Needs you")}
+    icon="warn"
+    tone={:warn}
+    sub={
+      gettext(
+        "Money that came and has no order. Accept it and an order is made, or give it back."
+      )
+    }
+    body_class="px-5 pt-3 pb-4"
+    testid="commerce-payments-needs-card"
+  >
+    <.live_component
+      module={Table}
+      id={@tables.needs}
+      resource={Payment}
+      current_user={@current_user}
+    />
+  </Components.card>
+
+  <div
+    :if={@store?}
+    class="grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] items-start gap-4 max-[980px]:grid-cols-1"
+  >
+    <div class="flex min-w-0 flex-col gap-4">
+      <Components.card
+        title={gettext("Providers of {$store}", store: @site_name)}
+        sub={
+          gettext(
+            "Each store has its own account and keys. The money goes from the buyer to the account of the store, never through another store."
+          )
+        }
+        testid="commerce-payments-providers-card"
+      >
+        <:tools>
+          <Components.chip plugin>Mishka Pay</Components.chip>
+        </:tools>
+        <.live_component
+          module={Table}
+          id={@tables.providers}
+          resource={ProviderRow}
+          current_user={@current_user}
+        />
+      </Components.card>
+
+      <Components.card
+        title={gettext("Ways to pay at the checkout")}
+        sub={
+          gettext(
+            "In the order buyers see them. The first one is picked already, so put the one that works best on top."
+          )
+        }
+        testid="commerce-payments-ways-card"
+      >
+        <.live_component
+          module={Table}
+          id={@tables.ways}
+          resource={WayRow}
+          current_user={@current_user}
+        />
+        <div class="mt-3 flex items-center gap-2.5" data-testid="commerce-payments-tip">
+          <Components.tile icon="spark" tone={:info} size={28} />
+          <span class="text-[12.5px] font-semibold text-[#3a382f]">{best_said(@ways)}</span>
+        </div>
+      </Components.card>
+
+      <Components.card
+        title={gettext("When a payment does not go through")}
+        sub={failed_said(@all.failed)}
+        more={gettext("The failed orders")}
+        more_navigate={Pages.path("/commerce/orders")}
+        testid="commerce-payments-failed"
+      >
+        <div :if={@all.failed > 0} class="mb-3.5 flex flex-col gap-2.5">
+          <div
+            :for={row <- failures(@reasons)}
+            class="grid grid-cols-[minmax(0,270px)_minmax(0,1fr)_50px] items-center gap-3 max-[640px]:grid-cols-[minmax(0,1fr)_50px]"
+            title={row.tip}
+            data-testid={"commerce-payments-failed-#{row.key}"}
+          >
+            <span class="text-[12.5px] font-bold text-[#17161a]">{row.label}</span>
+            <Components.meter
+              value={row.count}
+              max={row.most}
+              label={row.label}
+              shown={row.tip}
+              tone={:bad}
+              class="h-3 w-full max-[640px]:order-3 max-[640px]:col-span-2"
+            />
+            <span class={[
+              "text-end text-[12.5px] font-semibold text-[#17161a]",
+              Components.space_font()
+            ]}>
+              {Localized.number(row.count)}
+            </span>
+          </div>
+        </div>
+        <div class="divide-y divide-[#f0efea]">
+          <Components.toggle_row
+            :for={key <- after_failure()}
+            on={@settings[key]}
+            title={@rules[key].title}
+            help={@rules[key].help}
+            phx-click="setting"
+            phx-value-key={key}
+            testid={"commerce-payments-" <> last(key)}
+          />
+        </div>
+      </Components.card>
+    </div>
+
+    <div class="flex min-w-0 flex-col gap-4">
+      <Components.card
+        title={gettext("The payment step, as buyers see it")}
+        sub={step_said(@step, @site_name)}
+        testid="commerce-payments-step"
+      >
+        <div
+          dir={@step.direction}
+          lang={@step.language}
+          class="rounded-2xl border border-[#ecebe6] bg-[#faf9f6] p-3.5"
+        >
+          <div class="text-[11px] font-bold text-[#6f6d68]">3 · {@step.title}</div>
+          <div class="mt-2 flex flex-col gap-[7px]">
+            <div
+              :for={{way, place} <- Enum.with_index(@step.ways)}
+              class={[
+                "flex items-center gap-2.5 rounded-[11px] border bg-white px-3 py-2.5",
+                (place == 0 && "border-[#5b57d6]") || "border-[#ecebe6]"
+              ]}
+            >
+              <span
+                aria-hidden="true"
+                class={[
+                  "size-[15px] flex-none rounded-full",
+                  (place == 0 && "border-[5px] border-[#5b57d6]") ||
+                    "border-[1.5px] border-[#cfccc4]"
+                ]}
+              ></span>
+              <span class="flex-1 text-[12.5px] font-bold text-[#17161a]">{way.label}</span>
+              <Components.glyph name={way.icon} size={15} class="text-[#6f6d68]" />
+            </div>
+          </div>
+          <div
+            :if={@step.ways != []}
+            aria-hidden="true"
+            class="mt-2.5 flex h-10 items-center justify-center rounded-[11px] bg-[#17161a] text-[12.5px] font-bold text-white"
+          >
+            {@step.press}
+          </div>
+        </div>
+        <Components.banner
+          :if={@step.ways == []}
+          tone={:bad}
+          title={gettext("No way to pay is offered, so nobody can buy. Turn one on.")}
+          testid="commerce-payments-step-none"
+        />
+        <p class="mt-2.5 mb-0 text-[11.5px] font-medium text-[#6f6d68]">
+          {gettext(
+            "The card form is drawn by the provider inside the page, so card numbers never reach the store."
+          )}
+        </p>
+      </Components.card>
+
+      <Components.card
+        title={gettext("Rules of the money")}
+        sub={gettext("The same for every provider of this store.")}
+        body_class="px-5 pt-2 pb-4"
+        testid="commerce-payments-rules"
+      >
+        <div class="divide-y divide-[#f0efea]">
+          <Components.toggle_row
+            :for={key <- rules()}
+            on={@settings[key]}
+            title={@rules[key].title}
+            help={@rules[key].help}
+            phx-click="setting"
+            phx-value-key={key}
+            testid={"commerce-payments-" <> last(key)}
+          />
+        </div>
+      </Components.card>
+
+      <Components.card title={gettext("Disputes and risk")} testid="commerce-payments-risk">
+        <:tools>
+          <Components.pill entry={open_dispute(@disputes)} testid="commerce-payments-disputes" />
+        </:tools>
+        <Components.facts lines>
+          <:fact label={gettext("Checks before the money is taken")}>
+            {gettext("By the provider, for each payment")}
+          </:fact>
+          <:fact label={gettext("Blocked as risky, 30 days")}>{Words.payments(@blocked)}</:fact>
+          <:fact label={gettext("Answer a dispute")}>
+            {gettext("From the order, with the tracking as proof")}
+          </:fact>
+        </Components.facts>
+        <Components.action_button
+          :if={Pages.path("/commerce/orders")}
+          icon="gavel"
+          navigate={path(@socket, Pages.path("/commerce/orders"))}
+          class="mt-3 w-full"
+        >
+          {gettext("See the orders")}
+        </Components.action_button>
+      </Components.card>
+
+      <Components.card
+        title={gettext("Where the money goes next")}
+        testid="commerce-payments-next"
+      >
+        <.link
+          navigate={path(@socket, "/admin/dashboard/commerce/tax")}
+          class="mk-card flex items-center gap-[11px] rounded-xl border border-[#ecebe6] bg-[#faf9f6] px-3 py-2.5 no-underline"
+          data-testid="commerce-payments-tax"
+        >
+          <Components.tile icon="percent" tone={:mute} size={32} />
+          <span class="min-w-0 flex-1">
+            <span class="block text-[12.5px] font-bold text-[#17161a]">{gettext("Tax")}</span>
+            <span class="block text-[11px] font-medium text-[#6f6d68]">{tax_said(assigns)}</span>
+          </span>
+          <Components.glyph name="chevr" size={14} class="text-[#a8a5a0] rtl:rotate-180" />
+        </.link>
+      </Components.card>
+    </div>
+  </div>
+
+  <.live_component
+    :if={@store?}
+    module={FormWindow}
+    id={@connect}
+    resource={Connection}
+    current_user={@current_user}
+    title={gettext("Connect a provider")}
+    sub={gettext("For {$store}. Other stores keep their own accounts.", store: @site_name)}
+    icon="plug"
+    width={560}
+    save={gettext("Connect")}
+    defaults={%{free: free(@providers), picked: @picked, host: @host}}
+  />
+
+  <Ask.window question={@question} />
+  <Toast.toasts toasts={@gervaz_toasts} ui={UIAdapter} />
+</div>

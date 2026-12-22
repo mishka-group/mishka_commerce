@@ -224,6 +224,44 @@ defmodule MishkaCommerce.Test.Hooks.Buyers do
   end
 end
 
+for {name, place} <- [
+      ProviderSide: MishkaCommerce.Events.provider_side(),
+      TaxBuyers: MishkaCommerce.Events.tax_buyers()
+    ] do
+  defmodule Module.concat(MishkaCommerce.Test.Hooks, name) do
+    @moduledoc "A part of the pages of getting paid."
+
+    use MishkaCommerce.Slot,
+      place: place,
+      key: "test." <> (name |> Atom.to_string() |> Macro.underscore()),
+      label: "Accountant",
+      summary: "Says where it is.",
+      render: {__MODULE__, :part},
+      permissions: ["admin:dashboard:commerce:payment"]
+
+    import Phoenix.Component, only: [sigil_H: 2]
+
+    @doc false
+    def part(assigns) do
+      ~H"""
+      <div data-testid={@part.key}>about {(@record && @record.id) || "the store"}</div>
+      """
+    end
+  end
+end
+
+defmodule MishkaCommerce.Test.Hooks.PayByInvoice do
+  @moduledoc "A way to pay another package brings, for a provider that is here already."
+
+  use MishkaCommerce.Plugin.PayWay,
+    key: "test.invoice",
+    label: "Pay by invoice",
+    summary: "The buyer gets an invoice and pays it later.",
+    provider: "offline",
+    method: "invoice",
+    by_hand: true
+end
+
 defmodule MishkaCommerce.Test.Hooks.Offers do
   @moduledoc "A part in each place of the page of one discount."
 

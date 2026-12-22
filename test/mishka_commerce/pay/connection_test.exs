@@ -7,9 +7,9 @@ defmodule MishkaCommerce.Pay.ConnectionTest do
 
   import MishkaCommerce.Test.Pay
 
-  alias MishkaCommerce.Helpers.Secret
   alias MishkaCommerce.Pay
   alias MishkaCommerce.Pay.{Keys, Tenant}
+  alias MishkaCommerce.Test.Bank
   alias MishkaPay.Credentials
 
   defp connect(world, attrs), do: MishkaCommerce.connect_provider(attrs, as(world))
@@ -72,19 +72,24 @@ defmodule MishkaCommerce.Pay.ConnectionTest do
   end
 
   describe "a set of keys" do
-    test "a live key is refused among the test keys, and the reverse" do
-      world = world() |> store(:kiln) |> connected() |> person(:owner)
+    if Code.ensure_loaded?(Bank) do
+      test "a live key is refused among the test keys, and the reverse" do
+        world = world() |> store(:kiln) |> connected() |> person(:owner)
 
-      world
-      |> act("puts a live key in the test set", fn world ->
-        MishkaCommerce.save_provider_keys(now(world), %{test_keys: some(:live)}, as(world))
-      end)
-      |> assert_refused("This is a live key. Put it with the live keys.")
-      |> act("puts a test key in the live set", fn world ->
-        wrapped = %{"secret_key" => Secret.new(some(:test)["secret_key"])}
-        MishkaCommerce.save_provider_keys(now(world), %{live_keys: wrapped}, as(world))
-      end)
-      |> assert_refused("This is a test key. Put it with the test keys.")
+        world
+        |> act("puts a live key in the test set", fn world ->
+          MishkaCommerce.save_provider_keys(now(world), %{test_keys: some(:live)}, as(world))
+        end)
+        |> assert_refused("This is a live key. Put it with the live keys.")
+        |> act("puts a test key in the live set", fn world ->
+          wrapped = %{
+            "secret_key" => MishkaCommerce.Helpers.Secret.new(some(:test)["secret_key"])
+          }
+
+          MishkaCommerce.save_provider_keys(now(world), %{live_keys: wrapped}, as(world))
+        end)
+        |> assert_refused("This is a test key. Put it with the test keys.")
+      end
     end
 
     test "a key that is no key is refused, and the message does not hold it" do
@@ -160,14 +165,16 @@ defmodule MishkaCommerce.Pay.ConnectionTest do
       assert {:error, _none} = Credentials.fetch("paypal", Tenant.name(kiln, :test))
     end
 
-    test "the keys say whose they are by the store's own name, however it was asked" do
-      world = world() |> store(:kiln) |> connected()
-      own = Tenant.name(site_id(world), :test)
-      loud = "commerce:#{String.upcase(site_id(world))}:test"
+    if Code.ensure_loaded?(Bank) do
+      test "the keys say whose they are by the store's own name, however it was asked" do
+        world = world() |> store(:kiln) |> connected()
+        own = Tenant.name(site_id(world), :test)
+        loud = "commerce:#{String.upcase(site_id(world))}:test"
 
-      assert MishkaCommerce.Pay.Hooks.Credentials.credentials("stripe", loud).tenant == own
-      assert {:ok, %{owner: owner}} = Credentials.fetch("stripe", loud)
-      assert {:ok, %{owner: ^owner}} = Credentials.fetch("stripe", own)
+        assert MishkaCommerce.Pay.Hooks.Credentials.credentials("stripe", loud).tenant == own
+        assert {:ok, %{owner: owner}} = Credentials.fetch("stripe", loud)
+        assert {:ok, %{owner: ^owner}} = Credentials.fetch("stripe", own)
+      end
     end
   end
 

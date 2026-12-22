@@ -13,6 +13,9 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
         target: "Within 1 hour", waiting: "3 orders", waiting_path: "/…", source: "Core",
         plugin: false, share: 62}
 
+  A line may also say how well it does, `rate: %{text: "94.2%", tone: :ok, label: "94.2% go through"}`, and be drawn
+  quiet with `off?: true`.
+
   Only `name` is needed. `look: :flow` draws the cards beside each other with an arrow between; without it,
   one line each.
 
@@ -165,7 +168,12 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
         size={28}
       />
       <span class="min-w-0 flex-1">
-        <span class="block truncate text-[12.5px] font-bold text-[#17161a]">{@step.entry.name}</span>
+        <span class={[
+          "block truncate text-[12.5px] font-bold max-[640px]:whitespace-normal",
+          (@step.entry[:off?] && "text-[#6f6d68]") || "text-[#17161a]"
+        ]}>
+          {@step.entry.name}
+        </span>
         <span :if={@step.entry[:note]} class="block truncate text-[11px] font-medium text-[#6f6d68]">
           {@step.entry.note}
         </span>
@@ -184,6 +192,17 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
         <span class={["text-[11px] font-bold text-[#5c5a54]", Design.tone(:mute).fg]}>
           {@step.entry.share}%
         </span>
+      </span>
+      <span
+        :if={@step.entry[:rate]}
+        class={[
+          "flex-none text-[11px] font-bold max-[640px]:hidden",
+          Design.tone(@step.entry.rate.tone).fg
+        ]}
+        title={@step.entry.rate.label}
+      >
+        <span aria-hidden="true">{@step.entry.rate.text}</span>
+        <span class="sr-only">{@step.entry.rate.label}</span>
       </span>
       <.moves step={@step} table={@table} />
       <Parts.row_buttons :if={@table.actions?} table={@table} record={@step.record} class="" />

@@ -18,24 +18,35 @@ defmodule MishkaCommerce.Pay.TaxRequest do
     field :currency, String.t(), enforce: true, derives: "validate(not_nil_value, string)"
     field :in_prices, boolean(), enforce: true, doc: "Whether the amounts hold the tax already."
     field :address, map(), enforce: true, derives: "validate(not_nil_value, map)"
-    field :lines, list(), enforce: true, validator: {__MODULE__, :lines_field}
     field :delivery, struct(), struct: Money, doc: "What is taxed of the delivery, nil for none."
+
+    sub_field :lines, list(struct()), structs: true do
+      field :reference, String.t(), enforce: true, derives: "validate(string, not_empty)"
+      field :amount, struct(), enforce: true, struct: Money
+      field :quantity, integer(), enforce: true, derives: "validate(integer, min_len=1)"
+      field :tax_code, String.t(), derives: "validate(optional=[string])"
+    end
   end
 
   @doc false
-  def lines_field(field, lines) when is_list(lines) do
-    references = for %{reference: reference} when is_binary(reference) <- lines, do: reference
-    named? = length(references) == length(lines) and Enum.uniq(references) == references
+  def main_validator(%{lines: lines, currency: currency} = given) when is_list(lines) do
+    amounts = [given[:delivery] | Enum.map(lines, &amount/1)]
 
-    if named? and Enum.all?(lines, &line?/1),
-      do: {:ok, field, lines},
-      else: {:error, field, "each line needs a reference of its own, an amount and a quantity"}
+    cond do
+      Enum.uniq_by(lines, &reference/1) != lines -> wrong("each line has a reference of its own")
+      Enum.any?(amounts, &below?/1) -> wrong("no amount is below zero")
+      Enum.any?(amounts, &other?(&1, currency)) -> wrong("every amount is of one currency")
+      true -> {:ok, given}
+    end
   end
 
-  def lines_field(field, _other), do: {:error, field, "a list of lines"}
+  def main_validator(_no_list), do: wrong("a list of lines")
 
-  defp line?(%{amount: %Money{minor: minor}, quantity: quantity}),
-    do: minor >= 0 and is_integer(quantity) and quantity > 0
+  defp reference(line), do: if(is_map(line), do: line[:reference])
+  defp amount(line), do: if(is_map(line), do: line[:amount])
 
-  defp line?(_other), do: false
+  defp below?(amount), do: match?(%{minor: minor} when is_integer(minor) and minor < 0, amount)
+  defp other?(amount, currency), do: match?(%{currency: other} when other != currency, amount)
+
+  defp wrong(message), do: {:error, [%{field: :lines, action: :main_validator, message: message}]}
 end

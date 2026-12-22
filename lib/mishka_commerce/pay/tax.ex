@@ -206,11 +206,12 @@ defmodule MishkaCommerce.Pay.Tax do
       lines: lines
     }
 
-    with {:ok, request} <- attrs |> with_delivery(asked[:delivery], site_id) |> built(),
-         true <- one_currency?(request) do
-      {:ok, request}
-    else
-      _wrong -> {:error, gettext("The tax of this cart cannot be worked out.")}
+    attrs
+    |> with_delivery(asked[:delivery], site_id)
+    |> TaxRequest.builder()
+    |> case do
+      {:ok, request} -> {:ok, request}
+      {:error, _wrong} -> {:error, gettext("The tax of this cart cannot be worked out.")}
     end
   end
 
@@ -221,15 +222,6 @@ defmodule MishkaCommerce.Pay.Tax do
   end
 
   defp with_delivery(attrs, _nothing, _site_id), do: attrs
-
-  defp built(attrs), do: TaxRequest.builder(attrs)
-
-  defp one_currency?(%{currency: currency, lines: lines, delivery: delivery}) do
-    lines
-    |> Enum.map(& &1.amount.currency)
-    |> Kernel.++(if(delivery, do: [delivery.currency], else: []))
-    |> Enum.all?(&(&1 == currency))
-  end
 
   defp same?(%TaxAnswer{free: false, hash: hash} = last, request, hash) do
     fresh?(last) and last.site_id == request.site_id and last.currency == request.currency

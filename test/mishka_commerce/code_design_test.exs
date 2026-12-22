@@ -43,7 +43,6 @@ defmodule MishkaCommerce.CodeDesignTest do
     {MishkaCommerce.Offers.Discount, :data} => "the kind's own module, through `Gives`",
     {MishkaCommerce.Pay.Connection, :live_keys} => "the provider's own module, sealed",
     {MishkaCommerce.Pay.Connection, :test_keys} => "the provider's own module, sealed",
-    {MishkaCommerce.Pay.Payment, :going_back} => "an open list of refunds, by their id",
     {MishkaCommerce.Stock.Shelf, :option_values} => "read only: the variant's"
   }
 

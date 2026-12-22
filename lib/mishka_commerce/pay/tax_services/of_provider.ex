@@ -63,7 +63,7 @@ defmodule MishkaCommerce.Pay.TaxServices.OfProvider do
           quantity: line.quantity,
           tax_behavior: behavior
         }
-        |> with_code(line[:tax_code])
+        |> with_code(line.tax_code)
       end
 
     asked = %{

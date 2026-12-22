@@ -3,7 +3,8 @@
 ## The settle gate, for lanes 4.4 and 5.1
 
 1. `Pay.checkout(site_id, asked)` writes the attempt and answers `%{url:, checkout:}`. `snapshot:` is what is being
-   bought, frozen: **write the order from `checkout.snapshot`, never from the cart as it is by then.** Every change of the
+   bought, frozen, a `MishkaCommerce.Carts.Snapshot`: **write the order from `Snapshot.of(checkout)`, never from the cart
+   as it is by then.** Its amounts have to add up, and its total and tax be the ones asked for, or it is refused. Every change of the
    cart gets a new `cart_version`, and `Pay.cart_changed(site_id, cart_id, version)` after commit. A total of 0 needs no
    `way`, has `url: nil`, and `Pay.place_order(checkout)` places it at once.
 2. **Orders are written by one module, `MishkaCommerce.Pay.Placing`**, which the area names in `placing/0`. A job of
@@ -32,6 +33,9 @@
 **The order of the locks, for everybody: the cart, its attempts by id, the payments by id.** Lock your own rows of the cart
 and the order before `settle/3`, never after it. `settle/3` is the only function here that belongs in a transaction; what
 asks a provider raises in one.
+
+**The samples**: a payment of a sample order has `order_id: Pay.Samples.order_id(site_id, number)`, so give the order of that
+number this id.
 
 **For the lane that erases a buyer**: `checkout.snapshot` holds what the order will, an address too.
 
@@ -160,3 +164,38 @@ interfaces of the domain. Their names and answers stay as they are for lanes 4.4
 - a policy for each: the system's own (`forbid_if always()`), but for `accept`, `give_back` and `refund`, which have a person.
 
 `accept/2` and `give_back/2` already run the actions of the same names as the person who pressed, so no policy is missed.
+
+## The pages: Payments, One provider, Tax
+
+`/admin/dashboard/commerce/payments`, `/payments/:id` and `/tax`, with the right `payment`. A master on All stores picks a
+store first. What the boards show and the pages do not have yet, each with its lane:
+
+| On the board | Now |
+|---|---|
+| "Send a test event", a test payment | "Check the connection": it asks the provider about the keys and the address, and moves no money |
+| "Ready for the bank", "To the bank", Payouts | lane 7.1 |
+| The order of a payment | its number once 4.4 has orders |
+| "Lines to watch", tax collected, "For the tax office" | they need orders and the tax report |
+| Rates by place | no service gives them; "Try a cart" asks for one sum |
+| Rolling a secret key | done at the provider; "Paste new keys" replaces it here |
+| "Used by" | for a master, the stores that have a connection |
+| "Export" | not there: the payments of a store have no list of their own yet, only what needs a person |
+| The ways to pay as a table with a head | `StepCards`, as every order a person sets by hand |
+| "Tax number" and "Stop" as buttons of a place | in the menu of its row: three buttons do not fit beside a long country |
+
+## Broken on purpose
+
+Each of these was taken out of a copy of the code, and the tests had to go red.
+
+| Taken out | A direct test sees it | The random runs of `life_test.exs` see it |
+|---|---|---|
+| an ended attempt still counts, a second attempt does not end the first, a late one is not closed, another store's sale | yes | yes |
+| the refund cap, asking the provider, the cap of what an order owes, the mark of an attempt given back | yes | no: a gap in `TODO.md` |
+| the lock on a cart, the lock on refunds | yes, `at_once_test.exs` | it runs one step at a time |
+| a cart paid twice, money nobody hears of, a stale move | yes | not run alone |
+
+## The shapes
+
+`Pay.GoingBack` and `Carts.Snapshot` are each one nested shape, made by `builder/1`. The keys are one too, `Pay.Keys`, and a plugin's
+provider may bring its own (`Keys.struct_of/1`): that is why `test_keys` and `live_keys` stay maps on the row, checked by
+the shape in `FittingKeys` and then sealed.

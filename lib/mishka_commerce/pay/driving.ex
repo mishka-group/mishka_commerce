@@ -73,7 +73,9 @@ defmodule MishkaCommerce.Pay.Driving do
   defp after_all(outcome, %{id: id, site_id: site_id} = payment, sent) do
     if outcome == :not_owed, do: Settling.not_owed(payment)
 
-    case {outcome, id |> Settling.payment(site_id) |> todo()} do
+    left = id |> Settling.payment(site_id) |> todo()
+
+    case {outcome, left} do
       {{:refused, _sentence} = refused, _checkout} -> refused
       {_placed, nil} -> sent
       {_placed, _checkout} -> :later

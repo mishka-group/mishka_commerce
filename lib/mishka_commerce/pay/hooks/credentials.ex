@@ -26,7 +26,6 @@ defmodule MishkaCommerce.Pay.Hooks.Credentials do
   alias MishkaCommerce.Helpers.Secret
   alias MishkaCommerce.Pay.{Connection, Keys, Tenant}
 
-  @store MishkaCommerce.Pay.OfflinePayment
   @by_hand :offline_payment in MishkaPay.Ash.Resource.Kinds.kinds()
 
   @impl MishkaPay.Credentials
@@ -62,6 +61,8 @@ defmodule MishkaCommerce.Pay.Hooks.Credentials do
   end
 
   if @by_hand do
+    @store MishkaCommerce.Pay.OfflinePayment
+
     defp by_hand(provider),
       do: if(Keys.by_hand?(provider), do: %{extra: %{store: @store}}, else: %{})
   else
