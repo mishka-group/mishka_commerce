@@ -12,6 +12,7 @@ defmodule MishkaCommerce.Stock.ShelfTest do
 
   alias MishkaCommerce.{Events, Stock, Test}
   alias MishkaCommerce.Stock.{Batch, Location, Shelf, StockMove}
+  alias MishkaCommerce.Test.World
 
   defp shop,
     do: world() |> store(:kiln) |> live(:mug) |> live(:whisk) |> person(:keeper, :packer)
@@ -75,6 +76,60 @@ defmodule MishkaCommerce.Stock.ShelfTest do
       |> changes(:mug, way: :set, units: 0)
       |> assert_ok()
       |> assert_stock(:mug, on_shelf: 3, held: 3, to_sell: 0)
+      |> assert_adds_up()
+    end
+
+    test "a refusal says why no more can go: held, or not there" do
+      world = shop() |> stocked(:mug, 5)
+
+      world
+      |> changes(:mug, way: :take, units: 6)
+      |> assert_refused("Only 5 on the shelf")
+      |> tap(&hold(&1, :ana, mug: 1))
+      |> changes(:mug, way: :take, units: 5)
+      |> assert_refused("Only 4 can go: open orders hold 1 more.")
+      |> tap(&hold(&1, :ana, mug: 5))
+      |> changes(:mug, way: :take, units: 1)
+      |> assert_refused("Open orders hold all")
+
+      world |> changes(:whisk, way: :take, units: 1) |> assert_refused("Nothing is on the shelf")
+    end
+
+    test "a count of one place is of that place alone, and one of none is of all together" do
+      world = shop() |> stocked(:mug, 6) |> place(:room)
+      room = World.thing(world, :room).id
+
+      {:ok, _moved} =
+        MishkaCommerce.move_stock(shelf(world, :mug), shop(world).id, room, 4, as(world))
+
+      world
+      |> changes(:mug, way: :set, units: 3, seen: 6, location_id: room)
+      |> assert_ok()
+      |> assert_stock(:mug, on_shelf: 5)
+      |> changes(:mug, way: :set, units: 3, location_id: room)
+      |> assert_refused("the number it has")
+      |> changes(:mug, way: :set, units: 2, seen: 6, location_id: room)
+      |> assert_refused("it is 5 now")
+      |> changes(:mug, way: :set, units: 4)
+      |> assert_ok()
+      |> assert_stock(:mug, on_shelf: 4)
+      |> assert_adds_up()
+    end
+
+    test "nothing counted of what was sold ahead brings no units" do
+      ahead = [
+        sold_out_way: :pre_order,
+        pre_order_ship_by: Date.add(Date.utc_today(), 30),
+        pre_order_cap: 9
+      ]
+
+      world = shop() |> live(:pot, ahead) |> stocked(:pot, 1)
+      {:ok, _taken} = take(world, :ana, pot: 4)
+
+      world
+      |> changes(:pot, way: :set, units: 0, seen: 0)
+      |> assert_refused("the number it has")
+      |> assert_stock(:pot, on_shelf: 1, to_sell: 0)
       |> assert_adds_up()
     end
 
@@ -148,6 +203,36 @@ defmodule MishkaCommerce.Stock.ShelfTest do
       |> undoes(group(world))
       |> assert_refused("sold or held by now")
       |> assert_stock(:mug, on_shelf: 4)
+    end
+  end
+
+  describe "a day" do
+    test "is the day of the store, in a batch, on its card and in the note of a count" do
+      for zone <- ["Pacific/Kiritimati", "Pacific/Pago_Pago"] do
+        today = zone |> DateTime.now!() |> DateTime.to_date()
+
+        world =
+          world() |> store(:island, time_zone: zone) |> live(:mug) |> person(:keeper, :packer)
+
+        {:ok, batch} =
+          MishkaCommerce.expect_batch(
+            %{
+              name: "Firing",
+              arrives_in: 3,
+              lines: [%{variant_id: shelf(world, :mug).id, quantity: 1}]
+            },
+            as(world)
+          )
+
+        assert {zone, batch.expected_on} == {zone, Date.add(today, 3)}
+        assert %{due_in: 3} = Ash.load!(batch, :due_in, as(world))
+
+        assert {:ok, _group} =
+                 Stock.count([%{id: shelf(world, :mug).id, units: 2, seen: 0}], as(world))
+
+        assert [{:counted, 2, 0, 2, note}] = log(world)
+        assert note =~ Date.to_iso8601(today)
+      end
     end
   end
 
