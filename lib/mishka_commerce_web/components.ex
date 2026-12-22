@@ -30,6 +30,7 @@ defmodule MishkaCommerceWeb.Components do
   alias MishkaCommerce.Money
   alias MishkaCommerceWeb.{Design, ThumbBar}
   alias MishkaCommerceWeb.UIAdapter.Icons
+  alias Phoenix.LiveView.JS
 
   @space "font-['Space_Grotesk',sans-serif]"
   @serif "font-['Newsreader',serif]"
@@ -838,6 +839,44 @@ defmodule MishkaCommerceWeb.Components do
         </div>
       </div>
       {render_slot(@action)}
+    </div>
+    """
+  end
+
+  @doc """
+  The line over a list whose `:mark` filter is on. No control shows that filter, so the line says in its slot what the
+  list is narrowed to, given the mark, and its button takes it off. `table` is what gervaz hands `:before_table`; `icon`
+  is `{icon, tone}` by mark.
+  """
+  attr(:table, :map, required: true)
+  attr(:icon, :map, required: true)
+  attr(:clear, :string, required: true, doc: "the words of the button")
+  attr(:testid, :string, required: true)
+  slot(:inner_block, required: true)
+
+  @spec mark_bar(map()) :: Phoenix.LiveView.Rendered.t()
+  def mark_bar(assigns) do
+    mark = assigns.table.state.filter_values[:mark]
+    {icon, tone} = Map.get(assigns.icon, mark, {"info", :info})
+    assigns = assign(assigns, mark: mark, glyph: icon, tone: tone)
+
+    ~H"""
+    <div
+      :if={@mark not in [nil, ""]}
+      class="mx-5 mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-xl border border-dashed border-[#ecebe6] bg-[#faf9f6] py-2 ps-3 pe-2.5 max-[980px]:mx-0"
+      data-testid={@testid}
+    >
+      <.tile icon={@glyph} tone={@tone} size={26} />
+      <span class="min-w-0 flex-[1_1_320px] text-xs font-semibold text-[#3a382f]">
+        {render_slot(@inner_block, @mark)}
+      </span>
+      <.action_button
+        variant={:small}
+        phx-click={JS.push("set_filter", value: %{name: "mark", value: ""}, target: @table.myself)}
+        data-testid={@testid <> "-clear"}
+      >
+        {@clear}
+      </.action_button>
     </div>
     """
   end

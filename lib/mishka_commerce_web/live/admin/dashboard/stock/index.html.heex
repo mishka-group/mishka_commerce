@@ -91,29 +91,15 @@ SPDX-License-Identifier: Apache-2.0
   <.live_component module={Live} id={@list} resource={Shelf} current_user={@current_user}>
     <:before_table :let={table}>
       <SavedViews.row views={@saved_views} state={table.state} myself={table.myself} />
-      <div
-        :if={mark = table.state.filter_values[:mark]}
-        class="mx-5 mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-xl border border-dashed border-[#ecebe6] bg-[#faf9f6] py-2 ps-3 pe-2.5 max-[980px]:mx-0"
-        data-testid="commerce-stock-mark"
+      <Components.mark_bar
+        :let={mark}
+        table={table}
+        icon={%{"waiting" => {"bell", :info}, "reorder" => {"warn", :warn}}}
+        clear={gettext("Show every variant")}
+        testid="commerce-stock-mark"
       >
-        <Components.tile
-          icon={(mark == "waiting" && "bell") || "warn"}
-          tone={(mark == "waiting" && :info) || :warn}
-          size={26}
-        />
-        <span class="min-w-0 flex-[1_1_320px] text-xs font-semibold text-[#3a382f]">
-          {mark_words(mark)}
-        </span>
-        <Components.action_button
-          variant={:small}
-          phx-click={
-            JS.push("set_filter", value: %{name: "mark", value: ""}, target: table.myself)
-          }
-          data-testid="commerce-stock-mark-clear"
-        >
-          {gettext("Show every variant")}
-        </Components.action_button>
-      </div>
+        {mark_words(mark)}
+      </Components.mark_bar>
     </:before_table>
     <:table_footer>
       <p class="m-0 border-t border-[#f0efea] px-5 py-3 text-[11.5px] font-medium text-[#6f6d68] max-[980px]:px-0">
@@ -316,7 +302,7 @@ SPDX-License-Identifier: Apache-2.0
       title={gettext("Expect a batch")}
       sub={
         gettext(
-          "Stock you ordered or are making. It shows as \"On its way\" until you receive it. One variant in each."
+          "Stock you ordered or are making. It shows as \"On its way\" until you receive it."
         )
       }
       icon="truck"
