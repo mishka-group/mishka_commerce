@@ -96,9 +96,9 @@ The page, or the spot on it, is not built. The names are fixed.
 | `commerce:collection:side` | not yet |
 | `commerce:shipment:actions` | not yet |
 | `commerce:shipment:side` | not yet |
-| `commerce:shipping:pickup` | not yet |
-| `commerce:shipping:local` | not yet |
-| `commerce:zone:side` | not yet |
+| `commerce:shipping:pickup` | now |
+| `commerce:shipping:local` | now |
+| `commerce:zone:side` | now |
 | `commerce:returns:filters` | not yet |
 | `commerce:return:actions` | not yet |
 | `commerce:return:money` | not yet |

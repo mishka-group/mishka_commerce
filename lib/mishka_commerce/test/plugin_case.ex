@@ -187,6 +187,18 @@ defmodule MishkaCommerce.Test.PluginCase do
            "#{inspect(module)} says neither secrets/0 nor not_secret/0 of #{inspect(hidden)}"
   end
 
+  @doc """
+  For a kind that has a `state/1`: in a store that did nothing for it, the plugin says that it is ready, or in a sentence
+  why it is not.
+  """
+  @spec stated!(map()) :: term()
+  def stated!(%{plugin: plugin, other: other}) do
+    case plugin.state(other.site.id) do
+      :on -> :ok
+      {:off, sentence} -> assert is_binary(sentence) and String.trim(sentence) != ""
+    end
+  end
+
   defp declared_open?(module, name),
     do: function_exported?(module, :not_secret, 0) and name in module.not_secret()
 

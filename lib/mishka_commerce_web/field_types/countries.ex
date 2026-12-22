@@ -72,6 +72,10 @@ defmodule MishkaCommerceWeb.FieldTypes.Countries do
       else: {:error, field, dgettext_noop("errors", "is not a country")}
   end
 
+  @doc "Every country as the choices of a field that takes one, `{name, code}` by name."
+  @spec choices() :: [{String.t(), String.t()}]
+  def choices, do: @countries |> Enum.map(&{name(&1), &1}) |> Localized.sort_by(&elem(&1, 0))
+
   @doc "The name of a country in the reader's language, or its code when it has none."
   @spec name(String.t()) :: String.t()
   def name(@rest), do: gettext("The rest of the world")
@@ -97,7 +101,11 @@ defmodule MishkaCommerceWeb.FieldTypes.Countries do
       |> Localized.sort_by(& &1.name)
       |> Enum.sort_by(&(&1.code != options[:home]))
 
-    shown = Enum.filter(countries, &(in_region?(&1, region) and found?(&1, search)))
+    shown =
+      Enum.filter(
+        countries,
+        &(in_region?(&1.code, region) and found?(&1.code, &1.name, search))
+      )
 
     assigns =
       assign(assigns,
@@ -195,16 +203,18 @@ defmodule MishkaCommerceWeb.FieldTypes.Countries do
     end
   end
 
-  defp in_region?(country, region) when is_map_key(@regions, region),
-    do: country.code in @regions[region]
+  @doc "Whether a country is in a part of the world (`regions/0`). `all` is every one."
+  @spec in_region?(String.t(), String.t()) :: boolean()
+  def in_region?(code, region) when is_map_key(@regions, region), do: code in @regions[region]
+  def in_region?(_code, _all), do: true
 
-  defp in_region?(_country, _all), do: true
+  @doc "Whether somebody who types `search` means the country: a part of its name, or its code."
+  @spec found?(String.t(), String.t(), String.t()) :: boolean()
+  def found?(_code, _name, ""), do: true
 
-  defp found?(_country, ""), do: true
-
-  defp found?(country, search) do
+  def found?(code, name, search) do
     words = plain(search)
-    String.contains?(plain(country.name), words) or plain(country.code) == words
+    String.contains?(plain(name), words) or plain(code) == words
   end
 
   # Without accents or capitals, so "turkiye" finds "Türkiye".
@@ -216,7 +226,9 @@ defmodule MishkaCommerceWeb.FieldTypes.Countries do
       |> String.replace(~r/\p{Mn}/u, "")
       |> String.downcase()
 
-  defp regions do
+  @doc "The parts of the world, `all` first."
+  @spec regions() :: [%{value: String.t(), label: String.t()}]
+  def regions do
     [
       %{value: "all", label: gettext("All")},
       %{value: "americas", label: gettext("Americas")},

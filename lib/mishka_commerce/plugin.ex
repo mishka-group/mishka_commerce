@@ -14,7 +14,7 @@ defmodule MishkaCommerce.Plugin do
         use GuardedStruct, fragments: [MishkaCommerce.Plugin.Base]
 
         guardedstruct using: {__MODULE__, :joins} do
-          callback :quote, [cart :: map(), settings :: map()], {:ok, map()} | :none
+          callback :price, [data :: map(), request :: map()], {:ok, non_neg_integer()} | :none
         end
 
         @doc "The event the plugins of this kind join."
@@ -26,14 +26,14 @@ defmodule MishkaCommerce.Plugin do
 
   and a plugin of it, in any extension:
 
-      defmodule MyShop.ZoneRate do
+      defmodule MyShop.ByItem do
         use MishkaCommerce.Plugin.Rate,
-          key: "my_shop.zone_rate",
-          label: "Rate by zone",
-          summary: "One price for each part of the country."
+          key: "my_shop.by_item",
+          label: "By the number of items",
+          summary: "One amount for each item."
 
         @impl true
-        def quote(cart, settings), do: ...
+        def price(data, request), do: ...
       end
 
   which its application supervises like any mishka_installer plugin. `MishkaCommerce.Plugins` lists the
