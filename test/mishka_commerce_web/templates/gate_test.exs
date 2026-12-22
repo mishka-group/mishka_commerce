@@ -67,7 +67,7 @@ defmodule MishkaCommerceWeb.Templates.GateTest do
   defp open(conn, template, user) do
     session = %{"template" => template, "user" => user, "test" => self()}
     {:ok, view, _html} = live_isolated(conn, GatedLive, session: session)
-    render_async(view)
+    at_rest(view)
     view
   end
 

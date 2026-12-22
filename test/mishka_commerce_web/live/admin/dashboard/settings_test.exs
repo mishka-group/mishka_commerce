@@ -18,7 +18,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SettingsTest do
   # is done.
   defp opened(view) do
     view |> element("[data-testid=commerce-settings-details-change]") |> render_click()
-    render_async(view, 2_000)
+    at_rest(view)
     view
   end
 
@@ -36,7 +36,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SettingsTest do
 
   # A saved form tells the page, the page its section, and the section the toasts: each is a message
   # the page sends itself, and a render is answered after those sent before it.
-  defp settled(view), do: Enum.each(1..3, fn _hop -> render(view) end)
 
   defp elsewhere!(store, changes) do
     MishkaCommerce.update_store_profile!(
@@ -68,7 +67,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SettingsTest do
       "form" => %{"legal_name" => "Kiln and Co. Ltd", "address" => "14 Clay Street"}
     })
 
-    settled(view)
+    at_rest(view)
 
     assert words(view, "commerce-settings-details-legal-name") == "Kiln and Co. Ltd"
     assert render(view) =~ "are saved."
@@ -88,7 +87,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SettingsTest do
     refute refused =~ "Address is required"
     refute refused =~ "legal_name,"
     refute refused =~ "Select..."
-    settled(view)
+    at_rest(view)
     assert words(view, "commerce-settings-details-legal-name") == "Not set"
   end
 
@@ -116,7 +115,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SettingsTest do
   } do
     {:ok, view, _html} = live(admin_conn(site, @keeper), @path)
     elsewhere!(store, %{phone: "+1 503 555"})
-    settled(view)
+    at_rest(view)
 
     opened(view)
     assert typed(view, "phone") == "+1 503 555"
@@ -141,14 +140,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SettingsTest do
     assert typed(view, "phone") == "+1 503 555"
 
     view |> form() |> render_submit()
-    settled(view)
+    at_rest(view)
     assert %{legal_name: "Mine Ltd", phone: "+1 503 555"} = saved(store)
   end
 
   test "a change made elsewhere shows without a reload", %{site: site, store: store} do
     {:ok, view, _html} = live(admin_conn(site, @keeper), @path)
     elsewhere!(store, %{legal_name: "New Ltd"})
-    settled(view)
+    at_rest(view)
 
     assert words(view, "commerce-settings-details-legal-name") == "New Ltd"
   end
@@ -172,7 +171,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SettingsTest do
     |> form()
     |> render_submit(%{"form" => %{"legal_name" => "By the master", "address" => "1 Main St"}})
 
-    settled(view)
+    at_rest(view)
 
     assert words(view, "commerce-settings-details-legal-name") == "By the master"
   end
@@ -225,7 +224,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SettingsTest do
     assert unmarked(render(view)) =~ "Pause localhost?"
     assert saved(store).state == :open
     view |> element("[data-role=gervaz-question] form") |> render_submit()
-    settled(view)
+    at_rest(view)
 
     assert saved(store).state == :paused
     assert words(view, "commerce-settings-paused") =~ "localhost is paused: nobody can buy"
@@ -237,14 +236,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SettingsTest do
   test "the next order's prefix is changed in its window", %{site: site, store: store} do
     {:ok, view, _html} = live(admin_conn(site, @keeper), @path)
     press(view, "commerce-settings-numbers-change")
-    render_async(view, 2_000)
+    at_rest(view)
     form = element(view, "#commerce-settings-numbers form")
 
     assert render_submit(form, %{"form" => %{"order_prefix" => "K!"}}) =~
              "Use two to four letters or digits"
 
     render_submit(form, %{"form" => %{"order_prefix" => "zz"}})
-    settled(view)
+    at_rest(view)
 
     assert words(view, "commerce-settings-numbers-next") == "ZZ-1001"
     assert saved(store).order_prefix == "ZZ"
@@ -255,13 +254,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SettingsTest do
     assert words(view, "commerce-settings-currency-rule") =~ "until the store has its first price"
 
     press(view, "commerce-settings-currency-change")
-    render_async(view, 2_000)
+    at_rest(view)
 
     view
     |> element("#commerce-settings-currency form")
     |> render_submit(%{"form" => %{"currency" => "EUR"}})
 
-    settled(view)
+    at_rest(view)
     assert words(view, "commerce-settings-details-currency") == "EUR, euro"
     assert saved(store).currency == "EUR"
   end
@@ -272,11 +271,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SettingsTest do
 
     Test.plug_in(store, MishkaCommerce.Test.Hooks.GiftSection)
     Test.switch!(store, "test.gift_section", true)
-    settled(view)
+    at_rest(view)
     assert words(view, "gift-section") == "Gifts of localhost"
 
     Test.switch!(store, "test.gift_section", false)
-    settled(view)
+    at_rest(view)
     refute has_element?(view, "[data-testid=gift-section]")
   end
 
@@ -290,7 +289,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SettingsTest do
       store: store
     } do
       {:ok, view, _html} = live(admin_conn(site, @keeper), @path)
-      settled(view)
+      at_rest(view)
       assert words(view, "commerce-settings-rules-card") =~ "Order without an account"
       refute words(view, "commerce-settings-rules-card") =~ "Hide what is sold out"
 
@@ -298,23 +297,22 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SettingsTest do
       |> element("[data-testid=commerce-settings-rules-card] button[role=switch]")
       |> render_click()
 
-      settled(view)
+      at_rest(view)
       refute Settings.get("commerce.test.guests", store.site.id)
 
       view |> element("[data-opens=commerce-settings-rule]") |> render_click()
-      settled(view)
-      render_async(view, 2_000)
+      at_rest(view)
       form = element(view, "#commerce-settings-rule form")
 
       assert unmarked(render_submit(form, %{"form" => %{"value" => "15"}})) =~
                "A whole number from 1 to 14."
 
       render_submit(form, %{"form" => %{"value" => "5"}})
-      settled(view)
+      at_rest(view)
       assert Settings.get("commerce.test.unpaid_days", store.site.id) == 5
 
       view |> element("[data-testid=commerce-settings-rules-group-stock]") |> render_click()
-      settled(view)
+      at_rest(view)
       assert words(view, "commerce-settings-rules-card") =~ "Hide what is sold out"
     end
 
@@ -322,14 +320,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SettingsTest do
       {:ok, view, _html} = live(admin_conn(site, @keeper), @path)
       key = "commerce.languages.round_shown"
       send(view.pid, {:row_action, "rule_switch", %{"id" => key, "on" => false}})
-      settled(view)
+      at_rest(view)
       assert Settings.get(key, store.site.id)
     end
   end
 
   defp press(view, testid) do
     view |> element("[data-testid=#{testid}]") |> render_click()
-    settled(view)
+    at_rest(view)
   end
 
   test "who may not change the settings does not open them", %{site: site} do

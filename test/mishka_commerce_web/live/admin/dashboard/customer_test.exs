@@ -24,31 +24,27 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomerTest do
 
   defp open(conn, %{id: id}) do
     {:ok, view, _html} = live(conn, @path <> id)
-    render_async(view, 2_000)
+    at_rest(view)
     view
   end
 
   # A form tells the page, the page its lists: each is a message, and a render is answered after it.
-  defp settled(view) do
-    Enum.each(1..6, fn _hop -> render(view) end)
-    render_async(view, 2_000)
-  end
 
   defp press(view, control) do
     view |> element("[data-testid=commerce-customer-#{control}]") |> render_click()
-    render_async(view, 2_000)
+    at_rest(view)
   end
 
   defp fill(view, window, values) do
     view |> element("#commerce-customer-#{window} form") |> render_submit(%{"form" => values})
-    settled(view)
+    at_rest(view)
   end
 
   defp answer(view, reason \\ nil) do
     values = if reason, do: %{"reason" => reason}, else: %{}
     role = if reason, do: "admin-question", else: "gervaz-question"
     view |> element("[data-role=#{role}] form") |> render_submit(values)
-    settled(view)
+    at_rest(view)
   end
 
   setup %{site: site} = context do
@@ -148,7 +144,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomerTest do
     |> element("#commerce-customer-note-form form")
     |> render_submit(%{"form" => %{"text" => "Mine", "customer_id" => ada.id}})
 
-    settled(view)
+    at_rest(view)
     assert [%{text: "Mine"}] = MishkaCommerce.customer_notes!(mara.id, by(store))
     assert [] = MishkaCommerce.customer_notes!(ada.id, by(store))
   end
@@ -184,7 +180,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomerTest do
       |> List.last()
 
     render_click(view, "gervaz_toast_undo", %{"id" => id})
-    settled(view)
+    at_rest(view)
   end
 
   test "taking emails back is one press, and giving it asks whether they said yes", %{
@@ -194,7 +190,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomerTest do
     mara = customer(store, "Mara Voss", %{agreed: true})
     view = open(keeper, mara)
     press(view, "emails")
-    settled(view)
+    at_rest(view)
     assert words(view, "commerce-customer-data-facts") =~ "Taken back on"
 
     assert press(view, "emails") =~ "say yes to emails?"
@@ -214,7 +210,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomerTest do
     assert %{blocked: true} = now(store, mara)
 
     press(view, "lift-block")
-    settled(view)
+    at_rest(view)
     assert %{blocked: false, block_reason: nil} = now(store, mara)
     refute words(view, "commerce-customer-blocked")
   end
@@ -252,7 +248,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomerTest do
     answer(view, "A school")
     assert %{no_tax: true, no_tax_reason: "A school"} = now(store, mara)
     press(view, "no-tax")
-    settled(view)
+    at_rest(view)
     assert %{no_tax: false} = now(store, mara)
   end
 
@@ -272,8 +268,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomerTest do
     assert words(view, "commerce-customer-addresses-card") =~ "1 First, LS1 1AA Leeds"
 
     view |> element("[data-opens=commerce-customer-address-form]") |> render_click()
-    settled(view)
-    render_async(view, 2_000)
+    at_rest(view)
     fill(view, "address-form", %{values | "line1" => "2 Second"})
     assert words(view, "commerce-customer-addresses-card") =~ "2 Second"
 
@@ -311,7 +306,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomerTest do
     |> element("#commerce-customer-merge form")
     |> render_change(%{"_target" => ["form", "other_id"], "form" => %{"other_id" => guest.id}})
 
-    assert settled(view) =~ "What moves from"
+    assert at_rest(view) =~ "What moves from"
 
     fill(view, "merge", %{
       "other_id" => guest.id,
@@ -383,8 +378,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomerTest do
     mara = customer(store, "Mara Voss", %{city: "Bonn", country: "DE"})
     view = open(keeper, mara)
     view |> element("[data-opens=commerce-customer-address-form]") |> render_click()
-    settled(view)
-    render_async(view, 2_000)
+    at_rest(view)
 
     form = "#commerce-customer-address-form form"
     tell(view, form, "relation_focus", %{"filter" => "country"})
@@ -458,7 +452,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomerTest do
     assert words(view, "commerce-customer-facts") =~ "Bonn, Germany"
 
     view |> element("button", "Send parcels here") |> render_click()
-    settled(view)
+    at_rest(view)
 
     assert words(view, "commerce-customer-facts") =~ "Leeds, United Kingdom"
   end

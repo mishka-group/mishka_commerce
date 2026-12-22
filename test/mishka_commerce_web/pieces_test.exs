@@ -36,7 +36,7 @@ defmodule MishkaCommerceWeb.PiecesTest do
 
   defp open(conn, look \\ nil) do
     {:ok, view, _html} = live(conn, @path <> ((look && "?look=" <> look) || ""))
-    render_async(view)
+    at_rest(view)
     view
   end
 
@@ -111,7 +111,7 @@ defmodule MishkaCommerceWeb.PiecesTest do
     assert count(view, "pieces-products-row") == 8
 
     view |> element("#pieces-products button", "Show more products") |> render_click()
-    render_async(view)
+    at_rest(view)
     assert count(view, "pieces-products-row") == 12
   end
 
@@ -201,7 +201,7 @@ defmodule MishkaCommerceWeb.PiecesTest do
     render_submit(grid, %{"rows" => rows})
     assert words(view, "pieces-products-cell-price-error") =~ "Write an amount"
     assert words(view, "pieces-products-grid-bar") =~ "1 cell changed"
-    render_async(view)
+    at_rest(view)
 
     assert has_element?(view, "[name='rows[product-0][on_shelf]'][value='31']")
     refute has_element?(view, "[data-testid=pieces-products-cell-on_shelf][data-changed]")
@@ -235,7 +235,7 @@ defmodule MishkaCommerceWeb.PiecesTest do
            )
 
     view |> element("#pieces-lines-step-step-0 [data-testid=pieces-lines-down]") |> render_click()
-    render_async(view)
+    at_rest(view)
     assert has_element?(view, "#pieces-lines-step-step-1 [data-testid=pieces-lines-up][disabled]")
   end
 
@@ -245,7 +245,7 @@ defmodule MishkaCommerceWeb.PiecesTest do
     switch = "#pieces-mails-row-mail-0 [role=switch]"
     assert has_element?(view, switch <> "[aria-checked=true]")
     view |> element(switch) |> render_click()
-    render_async(view)
+    at_rest(view)
     assert has_element?(view, switch <> "[aria-checked=false]")
   end
 
@@ -257,7 +257,7 @@ defmodule MishkaCommerceWeb.PiecesTest do
 
       click(view, "commerce-pieces-view-save")
       view |> element("#commerce-saved-view form") |> render_submit(%{"form" => attrs})
-      render_async(view)
+      at_rest(view)
       view
     end
 
@@ -270,7 +270,7 @@ defmodule MishkaCommerceWeb.PiecesTest do
       again = open(conn)
       assert count(again, "pieces-products-row") == 8
       click(again, "commerce-pieces-view", "Drafts with an a")
-      render_async(again)
+      at_rest(again)
       assert count(again, "pieces-products-row") == rows
 
       assert has_element?(

@@ -13,7 +13,7 @@ defmodule MishkaCommerceWeb.FormTemplates.SamplesTest do
 
   defp page(conn, query) do
     {:ok, view, _html} = live(conn, @path <> "?" <> URI.encode_query(query))
-    render_async(view, 2_000)
+    at_rest(view)
     view
   end
 
@@ -190,7 +190,7 @@ defmodule MishkaCommerceWeb.FormTemplates.SamplesTest do
       refute has_element?(view, "#sample-refund form")
 
       view |> element("[data-testid=sample-refund-open]") |> render_click()
-      render_async(view, 2_000)
+      at_rest(view)
 
       assert has_element?(
                view,
@@ -209,7 +209,7 @@ defmodule MishkaCommerceWeb.FormTemplates.SamplesTest do
     test "import starts as a try and needs a link that starts with https", %{conn: conn} do
       view = page(conn, show: "none")
       view |> element("[data-testid=sample-io-open]") |> render_click()
-      render_async(view, 2_000)
+      at_rest(view)
       form = &(element(view, "#commerce-samples-io-form form") |> render_change(&1))
 
       assert render(view) =~ "What the filters show, "
@@ -229,7 +229,7 @@ defmodule MishkaCommerceWeb.FormTemplates.SamplesTest do
     test "an export needs a column", %{conn: conn} do
       view = page(conn, show: "none")
       view |> element("[data-testid=sample-io-open]") |> render_click()
-      render_async(view, 2_000)
+      at_rest(view)
 
       assert view
              |> element("#commerce-samples-io-form form")
