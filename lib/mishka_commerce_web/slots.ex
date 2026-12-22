@@ -1,0 +1,76 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerceWeb.Slots do
+  @moduledoc """
+  The places of a page a plugin fills, by their names (`MishkaCommerce.Events.places/0`):
+
+      <Slots.place name={Events.order_side()} user={@current_user} record={@order} />
+
+  A place with no part draws nothing, so a page looks the same with no plugin in. A part is drawn only
+  for a person who holds its permissions, on a store its plugin is on for
+  (`MishkaCmsCoreWeb.Live.Admin.PageParts`, `MishkaCommerce.Slot`).
+  """
+
+  use Phoenix.Component
+
+  alias MishkaCmsCoreWeb.Live.Admin.PageParts
+  alias MishkaCommerce.Events
+
+  @doc """
+  The parts of the place `name` that `user` sees, each a `PageParts.Part`. `about` is what else the
+  page knows, given to the parts with the actor and the store.
+  """
+  @spec parts(String.t(), map(), map()) :: [struct()]
+  def parts(name, user, about \\ %{}) do
+    {:ok, %{page: page, kind: kind, area: area}} = Events.place(name)
+
+    page
+    |> PageParts.all(kind, context(user, about))
+    |> Enum.filter(&(is_nil(area) or &1.area == area))
+  end
+
+  @doc "What a part is told: who looks, at which store, and what else the page knows."
+  @spec context(map(), map()) :: map()
+  def context(user, about \\ %{}),
+    do: Map.merge(about, %{actor: user, site_id: Map.get(user, :site_id)})
+
+  @doc "The words of a part, in the reader's language."
+  @spec label(struct()) :: String.t()
+  def label(part), do: Gettext.dgettext(MishkaCmsCore.Gettext, "default", part.label)
+
+  @doc """
+  Runs the action `key` of the place `name` on `socket`, for a page's `handle_event/3`. A key no part
+  has, as one of a plugin turned off since, leaves the socket as it is.
+  """
+  @spec handle(String.t(), String.t(), Phoenix.LiveView.Socket.t(), map()) ::
+          Phoenix.LiveView.Socket.t()
+  def handle(name, key, %{assigns: %{current_user: user}} = socket, params \\ %{}),
+    do: name |> parts(user) |> PageParts.handle(key, socket, params)
+
+  @doc "Draws the parts of the place `name`, in their order."
+  attr(:name, :string, required: true)
+  attr(:user, :any, required: true)
+  attr(:record, :any, default: nil)
+  attr(:about, :map, default: %{})
+
+  @spec place(map()) :: Phoenix.LiveView.Rendered.t()
+  def place(assigns) do
+    assigns =
+      assign(assigns,
+        parts: parts(assigns.name, assigns.user, assigns.about),
+        context: context(assigns.user, assigns.about)
+      )
+
+    ~H"""
+    <PageParts.part
+      :for={part <- @parts}
+      part={part}
+      id={"#{String.replace(@name, ":", "-")}-#{part.key}"}
+      record={@record}
+      context={@context}
+    />
+    """
+  end
+end

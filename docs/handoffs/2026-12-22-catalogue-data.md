@@ -35,7 +35,7 @@ kiln: packer hides the mug -> refused: forbidden
 
 | Check | Result |
 |---|---|
-| `L/bin/ci`, every step | passed; 319 tests in about 20 seconds, 10 of them in sync tests |
+| `L/bin/ci`, every step | passed; 358 tests in about 37 seconds, 26 of them in sync tests (the catalogue's own are async) |
 | The leak test with a planted resource, each closed relationship opened again, and the cost open to filters | red each time, by name |
 
 ## What the next lane must know

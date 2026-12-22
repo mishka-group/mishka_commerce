@@ -20,11 +20,21 @@ defmodule MishkaCommerce.TenantTest do
     Variant
   }
 
-  alias MishkaCommerce.Store.StoreProfile
+  alias MishkaCommerce.Store.{SavedView, StoreProfile}
+  alias MishkaCommerce.Test
   alias MishkaCommerce.Test.Factory
 
   @impl true
   def row(StoreProfile, %{profile: profile}), do: profile
+
+  def row(SavedView, %{site: site} = store) do
+    MishkaCommerce.save_view!(
+      %{page: "orders", name: "To ship", scope: :store, filters: %{"state" => "to_ship"}},
+      actor: Test.actor(store, :packer),
+      tenant: site.id
+    )
+  end
+
   def row(Product, store), do: product(store)
   def row(ProductText, store), do: part(store, :texts)
   def row(OptionType, store), do: part(store, :options)

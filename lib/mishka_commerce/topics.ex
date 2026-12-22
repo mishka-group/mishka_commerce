@@ -55,7 +55,7 @@ defmodule MishkaCommerce.Topics do
   @moments %{"created" => :created, "changed" => :changed, "deleted" => :deleted}
 
   @typedoc "What a page hears."
-  @type message :: {:commerce, String.t(), atom(), %{id: term(), site_id: String.t()}}
+  @type message :: {:commerce, String.t(), atom(), %{id: term(), site_id: String.t() | nil}}
 
   @doc "Every topic area: the ten of the plan, and what an area adds (`c:MishkaCommerce.Area.topics/0`)."
   @spec areas() :: [String.t()]
@@ -74,12 +74,18 @@ defmodule MishkaCommerce.Topics do
     |> Enum.each(&(:ok = Phoenix.PubSub.subscribe(@pubsub, topic(&1, site_id))))
   end
 
-  @doc "Tells the pages of the store, and a master's on All stores, that `id` of `area` had `moment`."
-  @spec tell(String.t(), atom(), term(), String.t()) :: :ok
-  def tell(area, moment, id, site_id) when is_atom(moment) and is_binary(site_id) do
+  @doc """
+  Tells the pages of the store, and a master's on All stores, that `id` of `area` had `moment`. A row of no
+  store, such as a view kept on All stores, is told to those alone.
+  """
+  @spec tell(String.t(), atom(), term(), String.t() | nil) :: :ok
+  def tell(area, moment, id, site_id)
+      when is_atom(moment) and (is_binary(site_id) or is_nil(site_id)) do
     message = {:commerce, area, moment, %{id: id, site_id: site_id}}
 
-    Enum.each([site_id, nil], &Phoenix.PubSub.broadcast(@pubsub, topic(area, &1), message))
+    [site_id, nil]
+    |> Enum.uniq()
+    |> Enum.each(&Phoenix.PubSub.broadcast(@pubsub, topic(area, &1), message))
   end
 
   @doc "What `Ash.Notifier.PubSub` calls for a resource that names this module. See the moduledoc."
