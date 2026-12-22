@@ -1,0 +1,54 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerce.Helpers.TimeZones do
+  @moduledoc """
+  The time zones in people's words: "Eastern Time, New York" for `America/New_York`, in the reader's
+  language (Unicode CLDR, through `Localize`). A row keeps the IANA name.
+  """
+
+  @doc """
+  The name of `zone`: what its time is called, then its city. A zone with no city (`Etc/UTC`) is what its
+  time is called. A name nobody knows is written as it is.
+  """
+  @spec name(String.t()) :: String.t()
+  def name(zone) when is_binary(zone) do
+    with {:ok, now} <- DateTime.now(zone),
+         {:ok, time} <- Localize.DateTime.to_string(now, format: "vvvv") do
+      time |> String.replace(~r/\s*\(.*\)\z/, "") |> with_city(now, zone)
+    else
+      {:error, _unknown} -> zone
+    end
+  end
+
+  defp with_city(time, _now, "Etc/" <> _no_city), do: time
+
+  defp with_city(time, now, _zone) do
+    case Localize.DateTime.to_string(now, format: "VVV") do
+      {:ok, city} -> time <> ", " <> city
+      {:error, _none} -> time
+    end
+  end
+
+  @doc """
+  Every time zone as the choices of a field, `{name, zone}` by name. Made once for each language and kept,
+  since a name does not change with the season.
+  """
+  @spec options() :: [{String.t(), String.t()}]
+  def options do
+    key = {__MODULE__, to_string(Localize.get_locale())}
+
+    case :persistent_term.get(key, nil) do
+      nil -> tap(made(), &:persistent_term.put(key, &1))
+      options -> options
+    end
+  end
+
+  defp made do
+    ["Etc/UTC" | Localize.known_timezones()]
+    |> Enum.uniq()
+    |> Enum.map(&{name(&1), &1})
+    |> Enum.sort_by(&elem(&1, 0))
+  end
+end
