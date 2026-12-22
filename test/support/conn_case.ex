@@ -51,28 +51,45 @@ defmodule MishkaCommerce.ConnCase do
   component of it. A press that goes from a form to the page and on to a table is one wait, however many messages it
   takes. Answers the page's HTML, and raises for a page that never rests.
 
-  It looks from inside the page, between two of its messages: read from the test, the two numbers would race.
+  Every other page the test opened comes to rest too, one it forgot about included: each hears what this one saved, and
+  reads. LiveView stops the read of a table that leaves a page, and a read that is stopped inside a query ends the
+  connection all of them share (`DBConnection.OwnershipError`), so no page may still read when the next step begins.
 
-  Another page that this one hears from comes to rest first: its work runs in its own process.
+  It looks from inside a page, between two of its messages: read from the test, the two numbers would race. All pages are
+  looked at twice, as the last one may have told the first something meanwhile.
   """
   @spec at_rest(struct()) :: String.t()
-  def at_rest(view), do: at_rest(view, @looks)
-
-  defp at_rest(_view, 0), do: raise("the page is still at work after #{@looks} looks")
-
-  defp at_rest(view, looks) do
+  def at_rest(view) do
     LiveViewTest.render(view)
+    :ok = all_at_rest(@looks, 0)
+    LiveViewTest.render(view)
+  end
 
-    case at_work(view.pid) do
-      {0, 0} ->
-        LiveViewTest.render(view)
+  defp all_at_rest(_looks, 2), do: :ok
+  defp all_at_rest(0, _quiet), do: raise("a page is still at work after #{@looks} looks")
 
-      {_messages, 0} ->
-        at_rest(view, looks - 1)
+  defp all_at_rest(looks, quiet) do
+    work = Enum.map(pages(), &at_work/1)
+    work |> Enum.flat_map(&elem(&1, 1)) |> Enum.each(&ended/1)
+    all_at_rest(looks - 1, if(Enum.all?(work, &(&1 == {0, []})), do: quiet + 1, else: 0))
+  end
 
-      {_messages, _tasks} ->
-        LiveViewTest.render_async(view)
-        at_rest(view, looks - 1)
+  defp pages do
+    {:ok, supervisor} = ExUnit.fetch_test_supervisor()
+
+    for {_id, pid, :worker, [Phoenix.LiveView.Channel]} when is_pid(pid) <-
+          Supervisor.which_children(supervisor),
+        do: pid
+  end
+
+  defp ended(task) do
+    watch = Process.monitor(task)
+    patience = Application.fetch_env!(:ex_unit, :assert_receive_timeout)
+
+    receive do
+      {:DOWN, ^watch, :process, ^task, _reason} -> :ok
+    after
+      patience -> raise "a page still reads after #{patience} ms"
     end
   end
 
@@ -82,12 +99,19 @@ defmodule MishkaCommerce.ConnCase do
     :sys.replace_state(pid, fn %{socket: socket, components: {components, _ids, _uuids}} = state ->
       {:message_queue_len, messages} = Process.info(self(), :message_queue_len)
       parts = for {_cid, {_module, _id, _assigns, private, _prints}} <- components, do: private
-      tasks = Enum.sum_by([socket.private | parts], &map_size(Map.get(&1, :live_async, %{})))
+
+      tasks =
+        for part <- [socket.private | parts],
+            {_name, {_ref, task, _kind}} <- Map.get(part, :live_async, %{}),
+            do: task
+
       send(test, {:at_work, pid, {messages, tasks}})
       state
     end)
 
     receive(do: ({:at_work, ^pid, work} -> work))
+  catch
+    :exit, _page_closed -> {0, []}
   end
 
   @doc "The words of the element `data-testid`, without the marks a formatted message carries. `nil` when it is not drawn."

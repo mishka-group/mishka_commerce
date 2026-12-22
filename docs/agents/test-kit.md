@@ -83,6 +83,10 @@ A press or a filter answers before the table's own load does. `MishkaCommerce.Co
 message and no async left, however many it takes from a form to the page and on to a table, and answers the HTML. Never count
 renders, and write no `settled/1` of your own.
 
+It waits for every page the test opened, as they share one database connection: LiveView stops the read of a table that leaves
+a page, and one stopped inside a query ends that connection (`DBConnection.OwnershipError`). So a page that hears news finds
+what it still draws first, and asks only those tables to read again (`segments/index.ex`, `all_again/1`).
+
 ## Buyers in a test, and two at once
 
 `import MishkaCommerce.Test.Buyers`: `customer/3` (with `address:`, `note:`, `credit:`), `credit/3`, `agrees/3`,
