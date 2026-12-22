@@ -72,11 +72,12 @@ defmodule MishkaCommerce.Catalogue.Fragments.ProductFilters do
         end
 
         filter :order, :select do
-          options fn ->
+          options fn %{current_user: user} ->
             [
               {dgettext("mishka_gervaz", "Name, A to Z"), "name"},
               {dgettext("mishka_gervaz", "Least stock first"), "stock"},
-              {dgettext("mishka_gervaz", "Price, low to high"), "price"}
+              {(user.site_id && dgettext("mishka_gervaz", "Price, low to high")) ||
+                 dgettext("mishka_gervaz", "Price, low to high, by currency"), "price"}
             ]
           end
 
