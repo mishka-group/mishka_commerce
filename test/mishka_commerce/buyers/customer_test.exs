@@ -350,4 +350,12 @@ defmodule MishkaCommerce.Buyers.CustomerTest do
     assert [%{name: "Buyer 7"}] = town
     assert query |> Ash.Query.filter(found_by(text: "%")) |> Ash.read!() == []
   end
+
+  test "a tag comes off with a row read before the tag was there" do
+    world = world() |> store(:kiln) |> person(:owner) |> customer(:mara)
+    before = thing(world, :mara)
+    MishkaCommerce.tag_customer!(before, "Cafe", as(world))
+    assert %{tags: []} = MishkaCommerce.untag_customer!(before, "cafe", as(world))
+    assert %{tags: []} = known(world, :mara)
+  end
 end

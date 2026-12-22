@@ -65,6 +65,16 @@ defmodule MishkaCommerceWeb.Shared.FormWindow do
   end
 
   @doc """
+  Opens the window `id` from the server, for a page that knows only after an event who the form is about.
+  `opts` are as `open/2` takes them. The page sets the window's assigns first.
+  """
+  @spec show(Phoenix.LiveView.Socket.t(), String.t(), keyword()) :: Phoenix.LiveView.Socket.t()
+  def show(socket, id, opts \\ []) do
+    Phoenix.LiveView.send_update(__MODULE__, id: id, start: Map.new(opts))
+    Windows.open(socket, id)
+  end
+
+  @doc """
   Makes the page close an open form window once its form is saved or cancelled. The page still gets the
   form's `{:form_saved, mode, record}` and `{:form_cancelled, resource}`.
   """
@@ -97,6 +107,8 @@ defmodule MishkaCommerceWeb.Shared.FormWindow do
   end
 
   @impl true
+  def update(%{start: opts}, socket), do: {:ok, start(socket, opts[:record_id])}
+
   def update(assigns, socket) do
     new_socket = assign(socket, assigns)
     %{resource: resource} = new_socket.assigns
@@ -109,13 +121,13 @@ defmodule MishkaCommerceWeb.Shared.FormWindow do
   end
 
   @impl true
-  def handle_event("open", params, socket) do
-    new_socket =
-      socket
-      |> update(:round, &(&1 + 1))
-      |> assign(:opened_with, params["record_id"] || socket.assigns.record_id)
+  def handle_event("open", params, socket),
+    do: {:noreply, start(socket, params["record_id"])}
 
-    {:noreply, new_socket}
+  defp start(socket, record_id) do
+    socket
+    |> update(:round, &(&1 + 1))
+    |> assign(:opened_with, record_id || socket.assigns.record_id)
   end
 
   defp host(id), do: id <> "-host"

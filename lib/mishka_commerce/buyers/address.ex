@@ -22,7 +22,8 @@ defmodule MishkaCommerce.Buyers.Address do
     fragments: [
       MishkaCommerce.Resources.Fragments.CustomerPolicies,
       MishkaCommerce.Resources.Fragments.EditedByPeople,
-      MishkaCommerce.Buyers.Fragments.OfCustomer
+      MishkaCommerce.Buyers.Fragments.OfCustomer,
+      MishkaCommerce.Buyers.Fragments.AddressBook
     ]
 
   use Gettext, backend: MishkaCmsCore.Gettext

@@ -1,0 +1,128 @@
+<%!--
+SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+
+SPDX-License-Identifier: Apache-2.0
+--%>
+
+<div class="flex flex-col gap-4" data-testid="commerce-customers-page">
+  <Components.page_head
+    title={gettext("Customers")}
+    crumbs={[
+      %{label: gettext("Commerce"), navigate: path(@socket, "/admin/dashboard/commerce")},
+      %{label: gettext("Customers")}
+    ]}
+    live_held={@live_held}
+    testid="commerce-customers-head"
+  >
+    <:sub>
+      {(@store &&
+          gettext(
+            "Everyone who bought from {$store} or signed up. Press a row to open a customer.",
+            store: @store
+          )) || gettext("The buyers of all your stores. Each store keeps its own customers.")}
+    </:sub>
+    <:actions>
+      <Components.action_button
+        variant={:primary}
+        icon="plus"
+        phx-click={FormWindow.open(@add)}
+        aria-haspopup="dialog"
+        data-testid="commerce-customers-add"
+      >
+        {gettext("Add customer")}
+      </Components.action_button>
+    </:actions>
+  </Components.page_head>
+
+  <div class="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3.5 max-[640px]:grid-cols-2 max-[640px]:gap-2.5">
+    <Components.stat_tile
+      :for={tile <- @tiles}
+      label={tile.label}
+      value={tile.value}
+      note={tile.note}
+      icon={tile.icon}
+      tone={tile.tone}
+      testid={tile.testid}
+    />
+    <Slots.place name={Events.customers_tiles()} user={@current_user} />
+  </div>
+
+  <Slots.place name={Events.customers_groups()} user={@current_user} />
+
+  <.live_component
+    module={Live}
+    id={@list}
+    resource={Customer}
+    current_user={@current_user}
+  >
+    <:before_table :let={table}>
+      <SavedViews.row views={@saved_views} state={table.state} myself={table.myself} />
+    </:before_table>
+  </.live_component>
+
+  <Components.card
+    title={gettext("A buyer is a user of the site")}
+    icon="user"
+    sub={gettext("The shop does not keep a second list of people.")}
+    testid="commerce-customers-about"
+  >
+    <div class="grid grid-cols-3 gap-4 max-[980px]:grid-cols-1">
+      <div
+        :for={
+          {icon, title, text} <- [
+            {"user", gettext("One account"),
+             gettext("A buyer who signs in to your site is signed in to the shop too.")},
+            {"shield", gettext("The permissions of the CMS"),
+             gettext("Who of your team may see customers is set under Account, Permissions.")},
+            {"lock", gettext("Their data stays in your database"),
+             gettext("Nobody else is told who buys from you.")}
+          ]
+        }
+        class="flex items-start gap-2.5"
+      >
+        <Components.tile icon={icon} size={28} />
+        <div class="min-w-0">
+          <div class="text-[12.5px] font-bold text-[#17161a]">{title}</div>
+          <div class="mt-0.5 text-[11.5px] font-medium text-[#6f6d68]">{text}</div>
+        </div>
+      </div>
+    </div>
+  </Components.card>
+
+  <.live_component
+    module={FormWindow}
+    id={@add}
+    resource={Customer}
+    current_user={@current_user}
+    title={gettext("Add a customer")}
+    sub={
+      gettext(
+        "Someone who ordered by phone or at a market. They can make an account with the same email later."
+      )
+    }
+    icon="user"
+    width={600}
+    save={gettext("Add the customer")}
+    defaults={%{site_id: @current_user.site_id}}
+  />
+
+  <.live_component
+    module={FormWindow}
+    id={@tag}
+    resource={TagForm}
+    current_user={@current_user}
+    title={gettext("Add a tag")}
+    sub={
+      gettext("A tag helps you find them again. A discount can be only for buyers with a tag.")
+    }
+    icon="tag"
+    width={460}
+    save={gettext("Add the tag")}
+    defaults={%{customer_ids: Enum.map(@picked, & &1.id)}}
+  />
+
+  <MergeWindow.window merge={@buyers_merge} />
+  <SavedViews.window views={@saved_views} user={@current_user} />
+  <Ask.window question={@question} />
+  <Toast.toasts toasts={@gervaz_toasts} ui={UIAdapter} />
+</div>

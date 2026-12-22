@@ -11,7 +11,7 @@ defmodule MishkaCommerce.Buyers.Customer do
 
   A guest is a customer with no `user_id`. An account of the site takes its customer over only once its
   email is proven, through `MishkaCommerce.Buyers.open_account/2`; typing the address at checkout never does
-  (ADR 0019). One email is one customer of a store, and one account too. An erased customer and one that was
+  (ADR 0020). One email is one customer of a store, and one account too. An erased customer and one that was
   merged into another no longer hold theirs.
 
   ## Who may see what
@@ -49,7 +49,8 @@ defmodule MishkaCommerce.Buyers.Customer do
     extensions: [GuardedStruct.AshResource],
     fragments: [
       MishkaCommerce.Resources.Fragments.CustomerPolicies,
-      MishkaCommerce.Resources.Fragments.EditedByPeople
+      MishkaCommerce.Resources.Fragments.EditedByPeople,
+      MishkaCommerce.Buyers.Fragments.CustomerList
     ]
 
   use Gettext, backend: MishkaCmsCore.Gettext
@@ -544,6 +545,10 @@ defmodule MishkaCommerce.Buyers.Customer do
       description "Whether they said yes to news by email, and did not take it back."
     end
 
+    calculate :known_as, :string, expr(string_downcase(name) <> " " <> (email || "")) do
+      description "What a picker of a customer searches in."
+    end
+
     calculate :email_is, :string, expr(email) do
       description "The email as Commerce's own lookups compare it."
     end
@@ -557,20 +562,30 @@ defmodule MishkaCommerce.Buyers.Customer do
     sum :credit_minor, :credits, :amount_minor do
       default 0
       authorize? false
+      multitenancy :bypass
       description "The store credit they have, in the smallest unit."
+    end
+
+    first :credit_currency, :credits, :currency do
+      sort inserted_at: :desc
+      authorize? false
+      multitenancy :bypass
+      description "The currency of it: the one of the last line."
     end
 
     first :city, :addresses, :city do
       sort default_ship: :desc, inserted_at: :asc
       authorize? false
+      multitenancy :bypass
     end
 
     first :country, :addresses, :country do
       sort default_ship: :desc, inserted_at: :asc
       authorize? false
+      multitenancy :bypass
     end
 
-    count :notes_count, :notes, authorize?: false
+    count :notes_count, :notes, authorize?: false, multitenancy: :bypass
   end
 
   identities do

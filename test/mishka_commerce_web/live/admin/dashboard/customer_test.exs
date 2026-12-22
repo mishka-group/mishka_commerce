@@ -1,0 +1,362 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomerTest do
+  # Not async: `localhost` is served from the node's site cache (`MishkaCommerce.ConnCase`).
+  use MishkaCommerce.ConnCase, async: false
+
+  alias MishkaCommerce.{Events, Test}
+  alias MishkaCommerce.Test.Hooks.Buyers, as: Parts
+
+  @moduletag :store
+  @path "/admin/dashboard/commerce/customers/"
+  @keeper ["admin:dashboard:commerce:customer"]
+
+  defp by(store), do: [tenant: store.site.id, actor: Test.actor(store, @keeper)]
+
+  defp customer(store, name, facts \\ %{}) do
+    email = String.downcase(String.replace(name, " ", ".")) <> "@example.com"
+    MishkaCommerce.create_customer!(Map.merge(%{name: name, email: email}, facts), by(store))
+  end
+
+  defp now(store, %{id: id}), do: MishkaCommerce.get_customer!(id, by(store))
+
+  defp open(conn, %{id: id}) do
+    {:ok, view, _html} = live(conn, @path <> id)
+    render_async(view, 2_000)
+    view
+  end
+
+  # A form tells the page, the page its lists: each is a message, and a render is answered after it.
+  defp settled(view) do
+    Enum.each(1..6, fn _hop -> render(view) end)
+    render_async(view, 2_000)
+  end
+
+  defp press(view, control) do
+    view |> element("[data-testid=commerce-customer-#{control}]") |> render_click()
+    render_async(view, 2_000)
+  end
+
+  defp fill(view, window, values) do
+    view |> element("#commerce-customer-#{window} form") |> render_submit(%{"form" => values})
+    settled(view)
+  end
+
+  defp answer(view, reason \\ nil) do
+    values = if reason, do: %{"reason" => reason}, else: %{}
+    role = if reason, do: "admin-question", else: "gervaz-question"
+    view |> element("[data-role=#{role}] form") |> render_submit(values)
+    settled(view)
+  end
+
+  setup %{site: site} = context do
+    Map.merge(context, %{keeper: admin_conn(site, @keeper)})
+  end
+
+  test "the page says who they are, where they live and what they agreed to", %{
+    keeper: keeper,
+    store: store
+  } do
+    mara =
+      customer(store, "Mara Voss", %{
+        city: "Portland",
+        country: "US",
+        tag: "Cafe",
+        agreed: true,
+        phone: "+1 503 555"
+      })
+
+    view = open(keeper, mara)
+    facts = words(view, "commerce-customer-facts")
+    assert facts =~ "mara.voss@example.com"
+    assert facts =~ "+1 503 555"
+    assert facts =~ "Portland, United States"
+    assert words(view, "commerce-customer-tags") =~ "Cafe"
+    assert words(view, "commerce-customer-data-facts") =~ "Told to your team"
+    assert words(view, "commerce-customer-balance") == "$0.00"
+    assert words(view, "commerce-customer-history-card") =~ "Added by your team"
+    assert words(view, "commerce-customer-site-facts") =~ "None yet"
+  end
+
+  test "a customer of another store, one that never was and a text that is no id are the same", %{
+    keeper: keeper,
+    store: store
+  } do
+    customer(store, "Mara Voss")
+    theirs = customer(Test.store(), "Someone Else")
+
+    for id <- [theirs.id, Ash.UUID.generate(), "' or 1=1"] do
+      view = open(keeper, %{id: URI.encode(id, &URI.char_unreserved?/1)})
+      assert words(view, "commerce-customer-not-here") =~ "This customer is not here"
+      refute render(view) =~ "Someone Else"
+    end
+  end
+
+  test "a master on All stores opens a customer of any store and works in it", %{conn: conn} do
+    other = Test.store()
+    theirs = customer(other, "Someone Else")
+    view = open(conn, theirs)
+    assert render(view) =~ other.site.name
+
+    press(view, "note-add")
+    fill(view, "note-form", %{"text" => "Calls on Mondays"})
+
+    assert [%{text: "Calls on Mondays", site_id: site_id}] =
+             MishkaCommerce.customer_notes!(theirs.id, by(other))
+
+    assert site_id == other.site.id
+  end
+
+  test "credit is given and taken by hand, with a reason, and never below nothing", %{
+    keeper: keeper,
+    store: store
+  } do
+    mara = customer(store, "Mara Voss")
+    view = open(keeper, mara)
+    assert press(view, "credit-change") =~ "This cannot be taken back."
+
+    assert fill(view, "credit-form", %{"way" => "add", "amount" => "18.50", "source" => "gift"}) =~
+             "history is required"
+
+    values = %{"way" => "add", "amount" => "18.50", "source" => "gift", "reason" => "A thank you"}
+    html = fill(view, "credit-form", values)
+    assert words(view, "commerce-customer-balance") == "$18.50"
+    assert words(view, "commerce-customer-credit-card") =~ "A gift"
+    assert html =~ "A thank you"
+
+    press(view, "credit-change")
+
+    assert fill(view, "credit-form", %{"way" => "take", "amount" => "20", "reason" => "Too much"}) =~
+             "is more than the balance, which is"
+
+    fill(view, "credit-form", %{"way" => "take", "amount" => "8.50", "reason" => "Too much"})
+    assert words(view, "commerce-customer-balance") == "$10.00"
+  end
+
+  test "what a browser sends of another customer's id is not used", %{
+    keeper: keeper,
+    store: store
+  } do
+    mara = customer(store, "Mara Voss")
+    ada = customer(store, "Ada Whitfield")
+    view = open(keeper, mara)
+    press(view, "note-add")
+
+    view
+    |> element("#commerce-customer-note-form form")
+    |> render_submit(%{"form" => %{"text" => "Mine", "customer_id" => ada.id}})
+
+    settled(view)
+    assert [%{text: "Mine"}] = MishkaCommerce.customer_notes!(mara.id, by(store))
+    assert [] = MishkaCommerce.customer_notes!(ada.id, by(store))
+  end
+
+  test "a tag is added, comes off, and Undo puts it back", %{keeper: keeper, store: store} do
+    mara = customer(store, "Mara Voss")
+    view = open(keeper, mara)
+    press(view, "tag-add")
+    fill(view, "tag-form", %{"tag" => "Studio"})
+    assert %{tags: ["Studio"]} = now(store, mara)
+
+    press(view, "tag-add")
+    assert fill(view, "tag-form", %{"tag" => "studio"}) =~ "is on this customer already"
+    render_click(view, "close_window", %{"id" => "commerce-customer-tag-form"})
+
+    press(view, "untag")
+    assert %{tags: []} = now(store, mara)
+
+    view
+    |> element("[phx-click=gervaz_toast_undo]:last-of-type", "Undo")
+    |> then(fn _button -> undo_last(view) end)
+
+    assert %{tags: ["Studio"]} = now(store, mara)
+  end
+
+  defp undo_last(view) do
+    id =
+      view
+      |> render()
+      |> LazyHTML.from_document()
+      |> LazyHTML.query("[phx-click=gervaz_toast_undo]")
+      |> LazyHTML.attribute("phx-value-id")
+      |> List.last()
+
+    render_click(view, "gervaz_toast_undo", %{"id" => id})
+    settled(view)
+  end
+
+  test "taking emails back is one press, and giving it asks whether they said yes", %{
+    keeper: keeper,
+    store: store
+  } do
+    mara = customer(store, "Mara Voss", %{agreed: true})
+    view = open(keeper, mara)
+    press(view, "emails")
+    settled(view)
+    assert words(view, "commerce-customer-data-facts") =~ "Taken back on"
+
+    assert press(view, "emails") =~ "say yes to emails?"
+    answer(view)
+    assert words(view, "commerce-customer-data-facts") =~ "Yes, since"
+  end
+
+  test "a block asks why, shows it, and is lifted", %{keeper: keeper, store: store} do
+    mara = customer(store, "Mara Voss")
+    view = open(keeper, mara)
+    press(view, "block")
+    assert answer(view, "") =~ "Please say why"
+    refute now(store, mara).blocked
+
+    answer(view, "Three parcels refused")
+    assert words(view, "commerce-customer-blocked") =~ "Three parcels refused"
+    assert %{blocked: true} = now(store, mara)
+
+    press(view, "lift-block")
+    settled(view)
+    assert %{blocked: false, block_reason: nil} = now(store, mara)
+    refute words(view, "commerce-customer-blocked")
+  end
+
+  test "a tax number has to fit the country, and no tax asks why", %{keeper: keeper, store: store} do
+    mara = customer(store, "Mara Voss", %{city: "Bonn", country: "DE"})
+    view = open(keeper, mara)
+    press(view, "tax-edit")
+    assert fill(view, "tax-form", %{"tax_number" => "12"}) =~ "does not look like a tax number"
+    fill(view, "tax-form", %{"tax_number" => "de123456789"})
+    assert words(view, "commerce-customer-tax-facts") =~ "DE123456789"
+    assert words(view, "commerce-customer-tax-fit") =~ "Looks right for Germany"
+
+    press(view, "tax-edit")
+    fill(view, "tax-form", %{"tax_number" => ""})
+    assert %{tax_number: nil} = now(store, mara)
+
+    press(view, "no-tax")
+    answer(view, "A school")
+    assert %{no_tax: true, no_tax_reason: "A school"} = now(store, mara)
+    press(view, "no-tax")
+    settled(view)
+    assert %{no_tax: false} = now(store, mara)
+  end
+
+  test "an address is added, changed and removed", %{keeper: keeper, store: store} do
+    mara = customer(store, "Mara Voss")
+    view = open(keeper, mara)
+    press(view, "address-add")
+
+    values = %{
+      "line1" => "1 First",
+      "city" => "Leeds",
+      "country" => "GB",
+      "postcode" => "ls1 1aa"
+    }
+
+    fill(view, "address-form", values)
+    assert words(view, "commerce-customer-addresses-card") =~ "1 First, LS1 1AA Leeds"
+
+    view |> element("[phx-value-event=address_change]") |> render_click()
+    settled(view)
+    render_async(view, 2_000)
+    fill(view, "address-form", %{values | "line1" => "2 Second"})
+    assert words(view, "commerce-customer-addresses-card") =~ "2 Second"
+
+    view
+    |> element("[data-testid=commerce-customer-addresses-card] [phx-value-question=remove]")
+    |> render_click()
+
+    assert render(view) =~ "The orders that went there keep it."
+    answer(view)
+    assert words(view, "commerce-customer-addresses-card") =~ "No address yet"
+  end
+
+  test "their details are changed, and a save over somebody else's is refused", %{
+    keeper: keeper,
+    store: store
+  } do
+    mara = customer(store, "Mara Voss")
+    view = open(keeper, mara)
+    press(view, "edit")
+    MishkaCommerce.update_customer!(now(store, mara), %{name: "Mara V."}, by(store))
+
+    html = fill(view, "edit", %{"name" => "Mine", "email" => "mara.voss@example.com"})
+    assert html =~ "Somebody else saved this while you had it open."
+    assert %{name: "Mara V."} = now(store, mara)
+  end
+
+  test "a merge picks the other one, says what moves and is final; the old link opens who stayed",
+       %{keeper: keeper, store: store} do
+    mara = customer(store, "Mara Voss")
+    guest = customer(store, "Mara Guest", %{tag: "Press"})
+    view = open(keeper, mara)
+    assert press(view, "merge") =~ "This cannot be taken back."
+
+    view
+    |> element("#commerce-customer-merge form")
+    |> render_change(%{"_target" => ["form", "other_id"], "form" => %{"other_id" => guest.id}})
+
+    assert settled(view) =~ "What moves from"
+
+    fill(view, "merge", %{
+      "other_id" => guest.id,
+      "keep" => "one",
+      "email_of" => "stays",
+      "name_of" => "stays"
+    })
+
+    assert %{tags: ["Press"], merged_into_id: nil} = now(store, mara)
+    assert words(view, "commerce-customer-merged") =~ "mara.guest@example.com"
+
+    assert {:error, {:live_redirect, %{to: to}}} = live(keeper, @path <> guest.id)
+    assert to == @path <> mara.id
+  end
+
+  test "a customer of another store cannot be merged in by sending its id", %{
+    keeper: keeper,
+    store: store
+  } do
+    mara = customer(store, "Mara Voss")
+    other = Test.store()
+    theirs = customer(other, "Someone Else")
+    view = open(keeper, mara)
+    press(view, "merge")
+
+    html =
+      fill(view, "merge", %{
+        "other_id" => theirs.id,
+        "keep" => "one",
+        "email_of" => "stays",
+        "name_of" => "stays"
+      })
+
+    refute html =~ "Someone Else"
+    assert %{merged_into_id: nil} = now(other, theirs)
+  end
+
+  defp part(place), do: "test." <> String.replace(place, ":", "_")
+
+  test "a plugin's part is drawn in each place, for the store it is on in", %{
+    keeper: keeper,
+    store: store
+  } do
+    mara = customer(store, "Mara Voss")
+    refute render(open(keeper, mara)) =~ "Part of"
+    Enum.each(Parts.all(), &Test.plug_in(store, &1))
+    html = render(open(keeper, mara))
+
+    for place <- [
+          Events.customer_actions(),
+          Events.customer_tiles(),
+          Events.customer_main(),
+          Events.customer_credit(),
+          Events.customer_timeline(),
+          Events.customer_side()
+        ] do
+      assert html =~ "Part of #{part(place)} for #{mara.id}"
+    end
+
+    {:ok, view, _html} = live(keeper, "/admin/dashboard/commerce/customers")
+    assert render(view) =~ "Part of #{part(Events.customers_tiles())}"
+    assert render(view) =~ "Part of #{part(Events.customers_groups())}"
+  end
+end

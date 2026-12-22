@@ -180,3 +180,46 @@ defmodule MishkaCommerce.Test.Hooks.FreeRate do
   @impl true
   def quote(_cart), do: {:ok, 0}
 end
+
+defmodule MishkaCommerce.Test.Hooks.Buyers do
+  @moduledoc "A part in each place of the buyers' pages, which says where it is and about whom."
+
+  use Phoenix.Component
+
+  @places [
+    CustomersTiles: MishkaCommerce.Events.customers_tiles(),
+    CustomersGroups: MishkaCommerce.Events.customers_groups(),
+    CustomerActions: MishkaCommerce.Events.customer_actions(),
+    CustomerTiles: MishkaCommerce.Events.customer_tiles(),
+    CustomerMain: MishkaCommerce.Events.customer_main(),
+    CustomerCredit: MishkaCommerce.Events.customer_credit(),
+    CustomerTimeline: MishkaCommerce.Events.customer_timeline(),
+    CustomerSide: MishkaCommerce.Events.customer_side()
+  ]
+
+  for {name, place} <- @places do
+    defmodule Module.concat(__MODULE__, name) do
+      @moduledoc false
+
+      use MishkaCommerce.Slot,
+        place: place,
+        key: "test.#{String.replace(place, ":", "_")}",
+        label: "Test part",
+        summary: "Says where it is.",
+        render: {MishkaCommerce.Test.Hooks.Buyers, :part},
+        permissions: ["admin:dashboard:commerce:customer"]
+    end
+  end
+
+  @doc "Every part."
+  @spec all() :: [module()]
+  def all, do: for({name, _place} <- @places, do: Module.concat(__MODULE__, name))
+
+  @doc "The part."
+  @spec part(map()) :: Phoenix.LiveView.Rendered.t()
+  def part(assigns) do
+    ~H"""
+    <span>Part of {@part.key} for {@record && @record.id}</span>
+    """
+  end
+end

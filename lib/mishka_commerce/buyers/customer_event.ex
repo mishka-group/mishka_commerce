@@ -9,7 +9,7 @@ defmodule MishkaCommerce.Buyers.CustomerEvent do
   A buyer's data is not in the event log (ADR 0012), so this is the only history of it. `kind` says what
   happened, and `facts` holds no more than the amount, the currency and the kind of consent it is about: never
   a word a buyer or a seller typed. The words are the page's, in its reader's language
-  (`MishkaCommerceWeb.Parts.Buyers.Timeline`).
+  (`MishkaCommerceWeb.Parts.Buyers.Lines`).
 
   Rows are only ever added, by the action that did the thing and in its transaction
   (`MishkaCommerce.Buyers.Changes.Happened`). A merge moves them to the one who stays.
@@ -20,7 +20,8 @@ defmodule MishkaCommerce.Buyers.CustomerEvent do
     domain: MishkaCommerce,
     fragments: [
       MishkaCommerce.Resources.Fragments.CustomerPolicies,
-      MishkaCommerce.Buyers.Fragments.OfCustomer
+      MishkaCommerce.Buyers.Fragments.OfCustomer,
+      MishkaCommerce.Buyers.Fragments.HistoryList
     ]
 
   alias MishkaCmsCore.Accounts.User

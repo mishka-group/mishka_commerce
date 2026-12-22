@@ -44,6 +44,15 @@ defmodule MishkaCommerce.Buyers.Consent do
   end
 
   actions do
+    read :of_kind do
+      description "What a customer answered about one kind of news, with who wrote it down."
+      get? true
+      argument :customer_id, :uuid, allow_nil?: false
+      argument :kind, :atom, allow_nil?: false, constraints: [one_of: [:email, :sms]]
+      filter expr(customer_id == ^arg(:customer_id) and kind == ^arg(:kind))
+      prepare build(load: [actor: [:name]])
+    end
+
     read :my_consents do
       description "What the signed-in buyer said yes to."
     end

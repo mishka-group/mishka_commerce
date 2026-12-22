@@ -36,7 +36,8 @@ defmodule MishkaCommerce.Buyers.StoreCredit do
     extensions: [GuardedStruct.AshResource],
     fragments: [
       MishkaCommerce.Resources.Fragments.CustomerPolicies,
-      MishkaCommerce.Buyers.Fragments.OfCustomer
+      MishkaCommerce.Buyers.Fragments.OfCustomer,
+      MishkaCommerce.Buyers.Fragments.CreditBook
     ]
 
   use Gettext, backend: MishkaCmsCore.Gettext

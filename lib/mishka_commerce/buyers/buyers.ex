@@ -281,4 +281,22 @@ defmodule MishkaCommerce.Buyers do
 
     [id | Enum.map(merged, & &1.id)]
   end
+
+  @doc """
+  The numbers above the list of customers, of the store `actor` looks at, or of every store for a master on
+  All stores: how many there are, how many came in the last 30 days, and how many take emails. One query.
+  """
+  @spec numbers(map()) :: %{all: integer(), new: integer(), mail: integer()}
+  def numbers(%{site_id: site_id} = actor) do
+    action = if site_id, do: :list, else: :master_list
+    since = DateTime.add(DateTime.utc_now(), -30, :day)
+
+    Customer
+    |> Ash.Query.for_read(action, %{}, actor: actor, tenant: site_id)
+    |> Ash.aggregate!([
+      {:all, :count},
+      {:new, :count, query: Ash.Query.filter(Customer, inserted_at >= ^since)},
+      {:mail, :count, query: Ash.Query.filter(Customer, takes_emails)}
+    ])
+  end
 end

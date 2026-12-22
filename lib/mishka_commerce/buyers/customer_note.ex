@@ -14,7 +14,8 @@ defmodule MishkaCommerce.Buyers.CustomerNote do
     extensions: [GuardedStruct.AshResource],
     fragments: [
       MishkaCommerce.Resources.Fragments.CustomerPolicies,
-      MishkaCommerce.Buyers.Fragments.OfCustomer
+      MishkaCommerce.Buyers.Fragments.OfCustomer,
+      MishkaCommerce.Buyers.Fragments.NoteList
     ]
 
   use Gettext, backend: MishkaCmsCore.Gettext

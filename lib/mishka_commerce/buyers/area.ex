@@ -4,9 +4,58 @@
 
 defmodule MishkaCommerce.Buyers.Area do
   @moduledoc """
-  The buyers area: customers, their addresses, consent, segments and store credit. What it adds to the extension is written here
-  (`MishkaCommerce.Area`); nothing yet.
+  The buyers area: customers, their addresses, consent, notes, tags and store credit, with the pages Customers
+  and One customer. Segments and privacy requests are added by their lanes.
   """
 
   @behaviour MishkaCommerce.Area
+
+  use Gettext, backend: MishkaCmsCore.Gettext
+
+  alias MishkaCommerceWeb.Live.Admin.Dashboard.{Customer, Customers}
+
+  @names ["admin:dashboard:commerce:customer"]
+
+  @impl true
+  def plugins, do: [MishkaCommerce.Buyers.Activity]
+
+  @impl true
+  def routes(:admin) do
+    [
+      {:live, "/commerce/customers", Customers.Index, :index},
+      {:live, "/commerce/customers/:id", Customer.Index, :index}
+    ]
+  end
+
+  def routes(_type), do: []
+
+  @impl true
+  def samples, do: [MishkaCommerce.Buyers.Samples]
+
+  @impl true
+  def topics, do: ["customers"]
+
+  @impl true
+  def menu do
+    [
+      %{
+        key: "commerce.customers",
+        label: gettext_noop("Customers"),
+        path: "/admin/dashboard/commerce/customers",
+        module: Customers.Index,
+        parent: "commerce",
+        order: 90,
+        permissions: @names
+      },
+      %{
+        key: "commerce.customer",
+        label: gettext_noop("One customer"),
+        path: "/admin/dashboard/commerce/customers/:id",
+        module: Customer.Index,
+        parent: "commerce",
+        nav: false,
+        permissions: @names
+      }
+    ]
+  end
 end

@@ -55,9 +55,10 @@ defmodule MishkaCommerce.Buyers.Changes.Tagged do
 
   defp tagged(%{valid?: false} = changeset, _tag, _way), do: changeset
 
-  defp tagged(%{context: %{now: %{tags: tags}}} = changeset, tag, way) do
+  # The caller's row may be older than the locked one, and what it already says would not be written.
+  defp tagged(%{context: %{now: %{tags: tags}}, data: data} = changeset, tag, way) do
     rest = Enum.reject(tags, &Helpers.same_tag?(&1, tag))
-    put(changeset, tags, rest, tag, way)
+    put(%{changeset | data: %{data | tags: tags}}, tags, rest, tag, way)
   end
 
   defp put(changeset, _tags, rest, _tag, :remove),

@@ -49,6 +49,7 @@ defmodule MishkaCommerce.Buyers.Domain do
     end
 
     resource MishkaCommerce.Buyers.Consent do
+      define :customer_consent, action: :of_kind, args: [:customer_id, :kind], get?: true
       define :give_consent, action: :give, args: [:customer_id, :kind]
       define :withdraw_consent, action: :withdraw
       define :my_consents, action: :my_consents
@@ -61,6 +62,10 @@ defmodule MishkaCommerce.Buyers.Domain do
       define :change_credit_by_hand, action: :by_hand, args: [:customer_id]
       define :my_credit, action: :my_credit
     end
+
+    resource MishkaCommerce.Buyers.TagForm
+    resource MishkaCommerce.Buyers.TaxForm
+    resource MishkaCommerce.Buyers.MergeForm
 
     resource MishkaCommerce.Buyers.CustomerEvent do
       define :customer_history, action: :of_customer, args: [:customer_id]
