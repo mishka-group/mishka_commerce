@@ -68,7 +68,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductTest do
     assert words(view, "commerce-product-sums") =~ "1 variant, 7 to sell"
     assert words(view, "commerce-product-happened") =~ "Product made"
     assert words(view, "commerce-product-happened") =~ "Set live"
-    refute has_element?(view, "[data-testid=commerce-product-edit]")
+    assert has_element?(view, "[data-testid=commerce-product-edit]")
   end
 
   test "a draft says so, goes live, and is taken off again after asking", %{

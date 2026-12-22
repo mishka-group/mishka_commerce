@@ -53,6 +53,7 @@ defmodule MishkaCommerceWeb.UIAdapter do
       :tab_strip,
       :toggle_row,
       :money_input,
+      :cell_input,
       :secret_input,
       :hidden_input,
       :tick_card,
@@ -77,6 +78,7 @@ defmodule MishkaCommerceWeb.UIAdapter do
   defdelegate tab_strip(assigns), to: Pieces
   defdelegate toggle_row(assigns), to: Pieces
   defdelegate money_input(assigns), to: Pieces
+  defdelegate cell_input(assigns), to: Pieces
   defdelegate secret_input(assigns), to: Pieces
   defdelegate hidden_input(assigns), to: Pieces
   defdelegate tick_card(assigns), to: Pieces

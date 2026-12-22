@@ -26,7 +26,7 @@ defmodule MishkaCommerce.AreasTest do
     linked = Enum.uniq_by(links, & &1.path)
     modules = Enum.map(linked ++ opened_from_one, & &1.module)
 
-    assert Enum.sort(modules) == pages |> Enum.map(&elem(&1, 1)) |> Enum.sort()
+    assert Enum.sort(modules) == pages |> Enum.map(&elem(&1, 1)) |> Enum.uniq() |> Enum.sort()
     for %{path: path, module: module} <- linked, do: assert({path, module} in pages)
 
     for %{mark: mark} <- opened_from_one,

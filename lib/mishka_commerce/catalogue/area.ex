@@ -5,7 +5,7 @@
 defmodule MishkaCommerce.Catalogue.Area do
   @moduledoc """
   The catalogue area: products with their texts, options, variants, photos and sets, and collections, with the pages
-  Products and One product. The product editor and Collections come with their own lanes.
+  Products, One product and the product editor. Collections come with their own lane.
   """
 
   @behaviour MishkaCommerce.Area
@@ -27,6 +27,10 @@ defmodule MishkaCommerce.Catalogue.Area do
        :index},
       {:get, "/commerce/products/export", MishkaCommerceWeb.ProductExportController, :show,
        private: %{accepts: :any}},
+      {:live, "/commerce/products/new", MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index,
+       :new},
+      {:live, "/commerce/products/:id/edit",
+       MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index, :edit},
       {:live, "/commerce/products/:id", MishkaCommerceWeb.Live.Admin.Dashboard.Product.Index,
        :show}
     ]
@@ -51,6 +55,15 @@ defmodule MishkaCommerce.Catalogue.Area do
         label: gettext_noop("Product"),
         path: "/admin/dashboard/commerce/products",
         module: MishkaCommerceWeb.Live.Admin.Dashboard.Product.Index,
+        nav: false,
+        mark: "commerce.products",
+        permissions: @catalogue
+      },
+      %{
+        key: "commerce.product_edit",
+        label: gettext_noop("Product editor"),
+        path: "/admin/dashboard/commerce/products/new",
+        module: MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index,
         nav: false,
         mark: "commerce.products",
         permissions: @catalogue

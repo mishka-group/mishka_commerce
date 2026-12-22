@@ -237,7 +237,8 @@ defmodule MishkaCommerceWeb.Components do
   one short line under it, and the page's buttons on the right (`action_bar/1`).
 
   A crumb is `%{label: "Orders", navigate: "/admin/dashboard/commerce/orders"}`; the last one may
-  have no `:navigate`. `live_held` is the page's `@live_held`
+  have no `:navigate`. On a page that holds unsaved work a crumb has `:press` in its place, the
+  `phx-click` that asks before the page is left. `live_held` is the page's `@live_held`
   (`MishkaCmsCoreWeb.Live.Admin.LivePage.follow/3`): the buttons then start with the Live button
   (`MishkaCommerceWeb.Shared.LiveSwitch`) and the "Live is paused" band shows under the head.
   """
@@ -273,7 +274,15 @@ defmodule MishkaCommerceWeb.Components do
             >
               {crumb.label}
             </.link>
-            <span :if={!crumb[:navigate]}>{crumb.label}</span>
+            <button
+              :if={crumb[:press]}
+              type="button"
+              phx-click={crumb.press}
+              class="cursor-pointer border-0 bg-transparent p-0 uppercase tracking-[inherit] text-inherit hover:text-[#3b37a8]"
+            >
+              {crumb.label}
+            </button>
+            <span :if={!crumb[:navigate] && !crumb[:press]}>{crumb.label}</span>
           </span>
         </nav>
         <div class="mt-1.5 flex flex-wrap items-center gap-3">

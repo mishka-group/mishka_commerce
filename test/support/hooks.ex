@@ -421,3 +421,28 @@ for {name, place} <- [
     def card(assigns), do: ~H|<div data-testid={@part.key}>said of {@record.id}</div>|
   end
 end
+
+for {name, place} <- [
+      EditSection: "commerce:product_edit:sections",
+      EditSet: "commerce:product_edit:set",
+      EditRelated: "commerce:product_edit:related",
+      EditSoldOut: "commerce:product_edit:sold_out"
+    ] do
+  defmodule Module.concat(MishkaCommerce.Test.Hooks, name) do
+    @moduledoc "A section of the product editor; `@record` is nothing while the product is not made yet."
+
+    use MishkaCommerce.Slot,
+      place: place,
+      key: "test." <> (name |> Atom.to_string() |> Macro.underscore()),
+      label: "Engraving",
+      summary: "Words a buyer has cut in it.",
+      render: {__MODULE__, :card}
+
+    import Phoenix.Component, only: [sigil_H: 2]
+
+    @doc false
+    def card(assigns),
+      do:
+        ~H|<div data-testid={@part.key}>Engraving of {if @record, do: "it", else: "a new one"}</div>|
+  end
+end
