@@ -7,7 +7,6 @@ defmodule MishkaCommerce.Pay.ConnectionTest do
 
   import MishkaCommerce.Test.Pay
 
-  alias MishkaCommerce.Helpers.Secret
   alias MishkaCommerce.Pay
   alias MishkaCommerce.Pay.{Keys, Tenant}
   alias MishkaCommerce.Test.Bank
@@ -83,7 +82,10 @@ defmodule MishkaCommerce.Pay.ConnectionTest do
         end)
         |> assert_refused("This is a live key. Put it with the live keys.")
         |> act("puts a test key in the live set", fn world ->
-          wrapped = %{"secret_key" => Secret.new(some(:test)["secret_key"])}
+          wrapped = %{
+            "secret_key" => MishkaCommerce.Helpers.Secret.new(some(:test)["secret_key"])
+          }
+
           MishkaCommerce.save_provider_keys(now(world), %{live_keys: wrapped}, as(world))
         end)
         |> assert_refused("This is a test key. Put it with the test keys.")

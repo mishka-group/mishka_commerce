@@ -286,14 +286,26 @@ defmodule MishkaCommerce.AgentFilesTest do
     if File.dir?(path), do: Path.join(path, "README.md"), else: path
   end
 
-  # The rules of a package that is a checkout beside this one are not in `deps/`.
+  # The rules of a package that is a checkout beside this one are not in `deps/`, and its last release may not have a
+  # page yet that the checkout has.
   defp there?(page, link) do
     path = page |> Path.dirname() |> Path.join(link) |> Path.expand() |> Path.relative_to_cwd()
 
     case Path.split(path) do
-      ["deps", package | _rest] -> File.exists?(path) or not File.dir?(Path.join("deps", package))
-      _ours -> File.exists?(path)
+      ["deps", "mishka_" <> _name = package | _rest] ->
+        File.exists?(path) or not checkout?(package)
+
+      ["deps" | _rest] ->
+        File.exists?(path)
+
+      _ours ->
+        File.exists?(path)
     end
+  end
+
+  defp checkout?(package) do
+    File.dir?(Path.join("deps", package)) and
+      not File.exists?(Path.join(["deps", package, ".hex"]))
   end
 
   defp paths(text) do
