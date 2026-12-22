@@ -36,6 +36,7 @@ nearest one there and copy its resource.
   `%{record:, changes:, seen:}` and the state, and answers `%{column => words}`. It runs on each change and before `save`,
   and one wrong cell stops the whole save (`Parts.Stock.List.check_count/2` is one). What `save` itself refuses does not
   stop the other rows.
+- **A `static true` column's `render` is given only the fields in its `requires`**, not the record: name a calculation there too.
 - **A row action with a line under its name**: `render &ProductRow.menu_item/3` and `ui extra %{note: fn -> ... end}`.
 - After a page's own Undo, `Table.reorder(table, records)` draws the rows in the table's order.
 

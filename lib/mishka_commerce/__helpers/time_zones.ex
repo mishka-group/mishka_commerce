@@ -6,9 +6,30 @@ defmodule MishkaCommerce.Helpers.TimeZones do
   @moduledoc """
   The time zones in people's words: "Eastern Time, New York" for `America/New_York`, in the reader's
   language (Unicode CLDR, through `Localize`). A row keeps the IANA name.
+
+  And the time zone of a store, which every day and time on a page of Commerce is told in. A moment is kept in UTC, and
+  `MishkaCmsCore.Localized` writes it as it is given, so it goes through `at/2` first:
+
+      Localized.date(TimeZones.at(discount.inserted_at, discount.site_id))
+
+  A list loads the moments of its rows with `MishkaCommerce.Resources.Calculations.StoreTime`, in one query. "3 minutes ago"
+  needs neither.
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
+
+  @doc "The time zone of the store `site_id`."
+  @spec of(String.t()) :: String.t()
+  def of(site_id),
+    do: MishkaCommerce.public_store_profile!(tenant: site_id, authorize?: false).time_zone
+
+  @doc "The day it is now in the store `site_id`."
+  @spec today(String.t()) :: Date.t()
+  def today(site_id), do: site_id |> of() |> DateTime.now!() |> DateTime.to_date()
+
+  @doc "The moment `at` on the clock of the store `site_id`."
+  @spec at(DateTime.t(), String.t()) :: DateTime.t()
+  def at(%DateTime{} = at, site_id), do: DateTime.shift_zone!(at, of(site_id))
 
   @doc """
   The name of `zone`: what its time is called, then its city. A zone with no city (`Etc/UTC`) is what its

@@ -214,10 +214,10 @@ defmodule MishkaCommerce.Buyers.Fragments.AddressBook do
 
         field :city, :text do
           max_length 80
-          required true
 
           ui do
             label fn -> dgettext("mishka_gervaz", "City") end
+            description fn -> dgettext("mishka_gervaz", "A street or a city is needed.") end
           end
         end
 

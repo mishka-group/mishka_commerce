@@ -30,23 +30,18 @@ defmodule MishkaCommerceWeb.Parts.Buyers.SegmentWords do
   @spec joined(map()) :: String.t()
   def joined(segment), do: segment |> conditions() |> Localized.list()
 
-  @doc "Whether the form has conditions that can be counted."
-  @spec counted?(map()) :: boolean()
-  def counted?(state), do: match?({_conditions, _site_id}, asked(state))
-
-  @doc "How many buyers fit the conditions of the form right now."
-  @spec fits(map()) :: String.t()
+  @doc "How many buyers fit the conditions of the form right now, `nil` when they cannot be counted."
+  @spec fits(map()) :: non_neg_integer() | nil
   def fits(state) do
-    case asked(state) do
-      {conditions, site_id} -> conditions |> Segments.count(site_id) |> said()
-      nil -> ""
-    end
+    with {conditions, site_id} <- asked(state), do: Segments.count(conditions, site_id).now
   end
 
-  defp said(%{now: 0}),
+  @doc "That many buyers fit, in words."
+  @spec fitting(non_neg_integer()) :: String.t()
+  def fitting(0),
     do: gettext("Nobody fits right now. The segment fills by itself when a buyer does.")
 
-  defp said(%{now: now}) do
+  def fitting(now) do
     gettext(
       """
       .input {$count :number}

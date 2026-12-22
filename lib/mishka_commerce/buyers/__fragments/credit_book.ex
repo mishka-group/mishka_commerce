@@ -31,7 +31,7 @@ defmodule MishkaCommerce.Buyers.Fragments.CreditBook do
         end
 
         preload do
-          always [:done_by]
+          always [:done_by, :store_time]
         end
       end
 
@@ -58,7 +58,7 @@ defmodule MishkaCommerce.Buyers.Fragments.CreditBook do
             type Columns.Change
             width "110px"
             align :right
-            extra %{phone: :aside, at: :inserted_at}
+            extra %{phone: :aside, at: :store_time}
           end
         end
       end
@@ -133,6 +133,10 @@ defmodule MishkaCommerce.Buyers.Fragments.CreditBook do
 
           ui do
             label fn -> dgettext("mishka_gervaz", "Amount") end
+
+            description fn ->
+              dgettext("mishka_gervaz", "To correct it, change the credit again.")
+            end
           end
         end
 

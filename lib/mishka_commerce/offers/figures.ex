@@ -13,10 +13,11 @@ defmodule MishkaCommerce.Offers.Figures do
 
   require Ash.Query
 
-  alias MishkaCommerce.Helpers.Reader
+  alias MishkaCommerce.Helpers.{Reader, TimeZones}
   alias MishkaCommerce.Money
-  alias MishkaCommerce.Offers.{Days, Discount, DiscountUse}
+  alias MishkaCommerce.Offers.{Discount, DiscountUse}
   alias MishkaCommerce.Store.Helpers.Rates
+  alias MishkaCommerce.Store.StoreProfile
 
   @month 30
   @best 6
@@ -24,7 +25,8 @@ defmodule MishkaCommerce.Offers.Figures do
   @doc """
   The numbers above the discounts, of the store `actor` looks at or, for a master on All stores, of every store: how
   many there are by state, and for the last 30 days the uses, the orders, what those came to and what was given away.
-  Money is in the store's currency, or in US dollars at today's rate over several stores.
+  Money is in the store's currency, or in US dollars at today's rate over several stores. `stores` says how many stores
+  that is, nil for one.
   """
   @spec numbers(map()) :: map()
   def numbers(actor) do
@@ -33,6 +35,7 @@ defmodule MishkaCommerce.Offers.Figures do
     {rated, others} = Enum.split_with(uses, &rated?(&1, currency))
 
     %{
+      stores: stores(actor),
       states: states(actor),
       together: together(actor),
       uses: length(uses),
@@ -43,6 +46,14 @@ defmodule MishkaCommerce.Offers.Figures do
       unrated: others |> Enum.map(& &1.currency) |> Enum.uniq() |> Enum.sort()
     }
   end
+
+  defp stores(%{site_id: nil} = master) do
+    StoreProfile
+    |> Ash.Query.for_read(:master_read, %{}, Reader.opts(master))
+    |> Ash.count!()
+  end
+
+  defp stores(_one_store), do: nil
 
   defp rated?(%{currency: same}, same), do: true
 
@@ -166,7 +177,7 @@ defmodule MishkaCommerce.Offers.Figures do
   """
   @spec by_day(struct(), keyword()) :: [{Date.t(), non_neg_integer()}]
   def by_day(%Discount{id: id, site_id: site_id}, opts) do
-    today = Days.today(site_id)
+    today = TimeZones.today(site_id)
     first = Date.add(today, 1 - @month)
 
     counts =

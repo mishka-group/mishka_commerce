@@ -38,14 +38,11 @@
 6 lib/mishka_commerce_web/field_types/struct_fields.ex
 1 lib/mishka_commerce_web/form_templates/shown.ex
 1 lib/mishka_commerce_web/form_templates/typed_pick.ex
-4 lib/mishka_commerce_web/live/admin/dashboard/customer/index.ex
 1 lib/mishka_commerce_web/live/admin/dashboard/customers/index.ex
 2 lib/mishka_commerce_web/live/admin/dashboard/discount/index.ex
-2 lib/mishka_commerce_web/live/admin/dashboard/discounts/index.ex
 4 lib/mishka_commerce_web/live/admin/dashboard/languages/index.ex
 2 lib/mishka_commerce_web/live/admin/dashboard/overview/index.ex
 2 lib/mishka_commerce_web/live/admin/dashboard/products/index.ex
-2 lib/mishka_commerce_web/live/admin/dashboard/segments/index.ex
 2 lib/mishka_commerce_web/live/admin/dashboard/stock/index.ex
 1 lib/mishka_commerce_web/parts/catalogue/moves.ex
 1 lib/mishka_commerce_web/parts/catalogue/product_words.ex
@@ -56,7 +53,6 @@
 2 lib/mishka_commerce_web/parts/store/rules.ex
 2 lib/mishka_commerce_web/shared/saved_views.ex
 3 lib/mishka_commerce_web/templates/_parts.ex
-9 lib/mishka_commerce_web/templates/edit_grid/sheet.ex
 1 lib/mishka_commerce_web/thumb_bar.ex
 1 lib/mishka_commerce_web/ui_adapter.ex
 4 test/mishka_commerce/agent_files_test.exs
@@ -67,7 +63,6 @@
 1 test/mishka_commerce/code_design_test.exs
 1 test/mishka_commerce/offers/at_once_test.exs
 1 test/mishka_commerce/offers/border_test.exs
-1 test/mishka_commerce/offers/order_test.exs
 1 test/mishka_commerce/offers/quiet_test.exs
 1 test/mishka_commerce/pay/driving_test.exs
 18 test/mishka_commerce/pay/life_test.exs
@@ -82,10 +77,7 @@
 1 test/mishka_commerce/visitor_leaks_test.exs
 1 test/mishka_commerce_web/form_templates/gates_test.exs
 1 test/mishka_commerce_web/live/admin/dashboard/customers_test.exs
-1 test/mishka_commerce_web/live/admin/dashboard/discounts_test.exs
-1 test/mishka_commerce_web/live/admin/dashboard/products_test.exs
 1 test/mishka_commerce_web/live/admin/dashboard/settings_test.exs
-2 test/mishka_commerce_web/live/admin/dashboard/stock_test.exs
 1 test/mishka_commerce_web/parts/catalogue/editor/draft_test.exs
 1 test/mishka_commerce_web/routes_test.exs
 2 test/support/mix/tasks/mishka_commerce.authorizers.ex
