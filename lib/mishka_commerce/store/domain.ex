@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 defmodule MishkaCommerce.Store.Domain do
-  @moduledoc "Store profiles and the saved views of their lists, as `MishkaCommerce` takes them in."
+  @moduledoc "Store profiles, the currencies a store shows its prices in and the saved views of its lists, as `MishkaCommerce` takes them in."
 
   use Spark.Dsl.Fragment, of: Ash.Domain
 
@@ -16,7 +16,30 @@ defmodule MishkaCommerce.Store.Domain do
       define :public_store_profile, action: :public_current
       define :update_store_profile, action: :update
       define :set_up_store, action: :system_set_up
+      define :renumber_store, action: :renumber
+      define :change_store_currency, action: :change_currency
+      define :pause_store, action: :pause
+      define :open_store, action: :open
     end
+
+    resource MishkaCommerce.Store.ShownCurrency do
+      define :shown_currencies, action: :public_list
+      define :shown_currency, action: :read, get_by: [:id]
+      define :show_currency, action: :create
+      define :set_currency_rate, action: :update
+      define :switch_currency, action: :switch
+      define :remove_currency, action: :destroy
+    end
+
+    resource MishkaCommerce.Store.SettingChange do
+      define :record_setting_change, action: :record
+    end
+
+    resource MishkaCommerce.Store.NumbersForm
+    resource MishkaCommerce.Store.CurrencyForm
+    resource MishkaCommerce.Store.Rule
+    resource MishkaCommerce.Store.ShopLanguage
+    resource MishkaCommerce.Store.MissingText
 
     resource MishkaCommerce.Store.SavedView do
       define :saved_views, action: :of_page, args: [:page]

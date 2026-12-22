@@ -12,14 +12,33 @@ defmodule MishkaCommerce.Store.Area do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
+  alias MishkaCommerce.Settings
+  alias MishkaCommerce.Store.Hooks
+
+  @storefront ["admin:dashboard:commerce:storefront", "admin:api:commerce:storefront"]
+
   @impl true
-  def plugins, do: [MishkaCommerce.Store.Hooks.DetailsSection]
+  def plugins do
+    [
+      Hooks.DetailsSection,
+      Hooks.NumbersSection,
+      Hooks.RulesSection,
+      Hooks.LanguagesTile,
+      Hooks.PlanSection,
+      Hooks.RolesSection,
+      Hooks.ChangesSection,
+      Hooks.PauseSection
+    ]
+  end
 
   @impl true
   def routes(:admin) do
     [
       {:live, "/commerce", MishkaCommerceWeb.Live.Admin.Dashboard.Overview.Index, :index},
-      {:live, "/commerce/settings", MishkaCommerceWeb.Live.Admin.Dashboard.Settings.Index, :index}
+      {:live, "/commerce/settings", MishkaCommerceWeb.Live.Admin.Dashboard.Settings.Index,
+       :index},
+      {:live, "/commerce/languages", MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index,
+       :index}
     ]
   end
 
@@ -27,6 +46,36 @@ defmodule MishkaCommerce.Store.Area do
 
   @impl true
   def topics, do: ["views"]
+
+  @impl true
+  def samples, do: [MishkaCommerce.Store.Samples]
+
+  @doc """
+  The store's own settings, all of the page Languages and currencies, so who keeps the storefront sets them. What an
+  area does by itself is a rule of its own area (`MishkaCommerce.Store.Rule`).
+  """
+  @impl true
+  def settings do
+    [
+      Settings.define("commerce.languages.hidden", :list,
+        default: [],
+        permission: @storefront,
+        label: gettext_noop("Languages the shop does not show")
+      ),
+      Settings.define("commerce.languages.round_shown", :boolean,
+        default: true,
+        permission: @storefront,
+        label: gettext_noop("Round the shown prices"),
+        description: gettext_noop("So a visitor sees a neat price and not one with odd cents.")
+      ),
+      Settings.define("commerce.languages.provider_rates", :boolean,
+        default: true,
+        permission: @storefront,
+        label: gettext_noop("Take the rates from the provider each day"),
+        description: gettext_noop("Off means you type the rates yourself.")
+      )
+    ]
+  end
 
   # The Overview comes before the row it shares its path with, so the sidebar marks the page itself.
   @impl true
@@ -40,6 +89,15 @@ defmodule MishkaCommerce.Store.Area do
         parent: "commerce",
         order: 10,
         permissions: ["admin:dashboard:commerce:order"]
+      },
+      %{
+        key: "commerce.languages",
+        label: gettext_noop("Languages and currencies"),
+        path: "/admin/dashboard/commerce/languages",
+        module: MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index,
+        parent: "commerce",
+        order: 130,
+        permissions: ["admin:dashboard:commerce:storefront"]
       },
       %{
         key: "commerce.settings",

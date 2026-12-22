@@ -44,6 +44,29 @@ _Avoid_: tenant, shop account
 What a master sees when no store is picked: every list gains a store column, and money is shown in one
 currency at today's rate. A change is always made in one store.
 
+**Shown currency**:
+A currency a visitor may read prices in, at a typed rate or a plugin's. The order is still charged in the
+store's own currency.
+_Avoid_: second currency, payment currency
+
+**Exchange rate**:
+What one unit of the store's currency is in a shown currency. A **typed rate** is the seller's; a **given
+rate** is a plugin's. Bare "rate" is a delivery price.
+
+**Neat price**:
+A shown price after rounding to one without odd cents, when the store asks for it.
+
+**Switch of the store**:
+A choice on the Settings page that Commerce follows by itself (on, off or a number). In the code a
+`Store.Rule`; the word "rule" on a page is a rule of #57.
+
+**Set-up tile**:
+One line of the card "Set up elsewhere": where another part of the store stands, and the way to its page.
+
+**Your texts** and **fixed texts**:
+What a seller writes (a product's name), kept with the store and live at once; and the words Commerce ships
+with, in the site's Gettext catalogue, live with the next build.
+
 **Store admin**:
 A site user who runs one store and has no store switch.
 
@@ -78,6 +101,22 @@ One sellable version of a product, with its own SKU, price, cost, barcode, weigh
 **Set**:
 A product made of other products. It has no stock of its own: it sells what its parts allow, and an
 order of it holds the parts. Its resource is `Bundle` in the plan (#5).
+
+**Part**:
+A variant in a set, with how many of it one set holds (`Bundle`). In code, a part of a product is also
+any row its save writes: a text, an option, a photo.
+
+**Address**:
+The end of a product's link, one in each language (`slug`). One it had before, while it was live, is a
+**former address** and leads to the new one.
+
+**Product kind**:
+What a line of a product is once it is paid: goods in a parcel (`physical`), or what a plugin hands out
+and can take back (ADR 0013).
+_Avoid_: product type (the type is the store's own word, such as Drinkware)
+
+**Hold on a variant**:
+What keeps a variant from being taken off, such as an open order (`Catalogue.Holds`).
 
 **Collection**:
 A group of products with a page on the site, kept **by hand** (a person picks them and their order) or

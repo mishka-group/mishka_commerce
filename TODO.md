@@ -40,5 +40,28 @@ grep -rn "# TODO" lib
 - The card's picture is the shop icon for every store. The design has a mark of the store's own, which no
   store has yet.
 
-- The store's currency is shown and not changed: changing it with orders in the store needs the
-  currency lane (2.4, #39).
+- Drawn when their lane lands, and by nothing until then: the switches of orders, stock and buyers, the tiles of
+  "Set up elsewhere" but Languages, "Invoice number", "Close the store" (with orders), "Also stop new orders" of a
+  pause (the checkout reads `StoreProfile.state`), Import / Export and "All stores" in the header (#55).
+
+## Languages and currencies
+
+- A row of "Texts that are missing" leads nowhere until One product has its page (lane 3.2): `path` in
+  `Catalogue.Hooks.ProductTexts`.
+- "Shown to": the share of visitors who read each currency needs the counts of the storefront lane (#39).
+- A language is added, and the main one chosen, in the CMS's own settings: the button leads there (#39).
+- "Addresses keep their script" and "Also in each language" (emails, papers) come with the shop's pages and the
+  emails (#39).
+
+## Catalogue
+
+- The names and values of options, and what a photo shows, are in one language. The plan has texts a
+  language for the product alone.
+- Two variants that swap their SKU or their option values in one save are refused by the unique index:
+  it takes two saves.
+- The plan's cap on products is asked for and always answers yes, until the plans lane gives
+  `Limits` its numbers. It has no test until then.
+- "Low" and "Sold out", the list's stock filters, wait for the stock levels of lane 3.4. What they
+  compare with is here: `Variant.low_from`, `Product.count_stock` and `sold_out_way`.
+- `Catalogue.Holds` has no holder yet: lane 3.4 adds the units held, lane 5.2 the open orders. Until
+  then nothing but a set keeps a product from being deleted.

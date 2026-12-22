@@ -4,9 +4,15 @@
 
 defmodule MishkaCommerce.Catalogue.Area do
   @moduledoc """
-  The catalogue area: products, their variants and photos, and collections. What it adds to the extension is written here
-  (`MishkaCommerce.Area`); nothing yet.
+  The catalogue area: products with their texts, options, variants, photos and sets, and collections. Its
+  data and rules are here; its pages come with their own lanes.
   """
 
   @behaviour MishkaCommerce.Area
+
+  @impl true
+  def plugins, do: [MishkaCommerce.Catalogue.Hooks.ProductTexts]
+
+  @impl true
+  def samples, do: [MishkaCommerce.Catalogue.Samples]
 end

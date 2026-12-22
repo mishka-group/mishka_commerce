@@ -187,16 +187,17 @@ needs them; add one only with that read.
 | Resource | Attributes | Identities and indexes | Notes |
 |---|---|---|---|
 | `StoreProfile` | `currency`, `time_zone`, `legal_name`, `address` (plain text of at most 200, as #55 draws it), `phone`, `order_prefix`, `last_order_number`, `last_invoice_number`, `last_credit_note_number`, `state` (`setting_up`, `open`, `paused`, `closed`), `paused_reason`, `goal_minor`, `plan`, `coming_plan`, `home_country`, `weight_unit` | unique `[:site_id]` | Log. One row a store, made by `:install` alone, so it has no create form. `legal_name` and `address` are empty until its keeper fills them, which its form then asks for. Counters move only by atomic update inside the action that uses the number. Every plain switch is a core setting, not a column (ADR 0010) |
+| `ShownCurrency` | `code`, `rate` (one unit of the store's currency in it, 8 decimals), `rate_from` (the currency it was typed for), `rate_at`, `on` | unique `[:site_id, :code]` | Log. A currency a visitor reads prices in; never used for a charge |
 | `SavedView` | `page` (the list key), `name`, `filters` (dynamic_field), `columns`, `sort`, `scope` (`mine`, `store`), `user_id`, `position` | unique `[:site_id, :page, :user_id, :name]` | used by every list and by Reports |
 
 ### catalogue
 
 | Resource | Attributes | Relations | Identities and indexes | Notes |
 |---|---|---|---|---|
-| `Product` | `kind` (text, a product kind key: `physical` by default), `status` (`draft`, `live`, `hidden`, `archived`), `slug`, `tax_kind`, `sold_out_way` (`stop`, `pre_order`, `tell_me`), `pre_order_ship_by`, `pre_order_cap`, `tags`, `custom` (dynamic_field), `kind_data` (dynamic_field, owned by the kind's plugin), `published_at`, `draft_step` | has_many variants, texts, photos, option types; many_to_many collections through `CollectionItem` | unique `[:site_id, :slug]`; index `[:site_id, :status, :inserted_at]` | Log. `:publish` asks `commerce:product:before_publish`. A wizard draft is `status: :draft` with `draft_step` |
-| `ProductText` | `language`, `language_group_id`, `name`, `tagline`, `description`, `seo_title`, `seo_description`, `state` (`live`, `draft`, `not_translated`) | belongs_to product | unique `[:product_id, :language]` | the core's language editions (`MishkaCmsCore.LanguageEditions`) |
+| `Product` | `kind` (text, a product kind key: `physical` by default), `status` (`draft`, `live`, `hidden`, `archived`), `type`, `customs_code`, `tax_kind`, `count_stock`, `sold_out_way` (`stop`, `pre_order`, `tell_me`), `pre_order_ship_by`, `pre_order_cap`, `set_price_way`, `set_percent_off`, `related_way`, `tags`, `custom` (dynamic_field), `kind_data` (dynamic_field, owned by the kind's plugin), `published_at`, `draft_step`, `version` | has_many variants, texts, photos, option types, parts, related; many_to_many collections through `CollectionItem` | index `[:site_id, :status, :inserted_at]`, `[:site_id, :type]`, GIN on `tags` | Log. Its parts are written only by its own save (ADR 0019). `:publish` asks `commerce:product:before_publish`. A wizard draft is `status: :draft` with `draft_step` |
+| `ProductText` | `language`, `name`, `tagline`, `description`, `slug`, `former_slugs`, `seo_title`, `seo_description`, `state` (`live`, `draft`) | belongs_to product | unique `[:product_id, :language]`; unique `[:site_id, :language, :slug]` | one row a language; no row is "not translated". The address is one a language (ADR 0019) |
 | `OptionType` | `name`, `values` (list), `position` | belongs_to product | unique `[:product_id, :name]` | at most 3 a product |
-| `Variant` | `sku`, `option_values` (map), `price_minor`, `compare_at_minor`, `cost_minor`, `barcode`, `weight_grams`, `low_from`, `position`, `active`, `kind_data` | belongs_to product; has_many stock levels | unique `[:site_id, :sku]`; unique `[:product_id, :option_values]`; index `[:site_id, :barcode]` | Log. A product always has at least one |
+| `Variant` | `sku`, `option_values` (map), `price_minor`, `compare_at_minor`, `cost_minor`, `barcode`, `weight_grams`, `low_from`, `position`, `active`, `kind_data`, `version` | belongs_to product; has_many stock levels | unique `[:site_id, lower(sku)]`; unique `[:product_id, :option_values]`; index `[:site_id, :barcode]` | Log. A product always has at least one, and 24 at most |
 | `Photo` | `media_id` (the core's media row), `alt`, `position`, `variant_id` | belongs_to product | index `[:product_id, :position]` | no file of our own |
 | `Bundle` | `quantity` | belongs_to `product` (the set), belongs_to `part_variant` | unique `[:product_id, :part_variant_id]` | a set has no stock level; "to sell" is the smallest of `part to sell / quantity` |
 | `RelatedProduct` | `position`, `source` (`hand`, `bought_together`) | product, related product | unique pair | |
@@ -465,7 +466,8 @@ in the test kit.
 | `SearchSource` | `commerce:storefront:search` | fields to search, synonyms | `SearchCase` |
 | `Tag` | `commerce:storefront:tags` | a snippet, fired only after the visitor agreed | `TagCase` |
 | `PolicyPage` | `commerce:storefront:policies` | a starter text | `PolicyCase` |
-| `Market` | `commerce:languages:markets` | a currency or rate source | `MarketCase` |
+| `Market` | `commerce:languages:markets` | `rates/2`: what one unit of the store's currency is in others | `MarketCase` |
+| `Texts` | `commerce:languages:texts` | `counts/2` and `missing/3`: what of an area is written in each language | `TextsCase` |
 | `ReportKind`, `ReportSplit` | `commerce:reports:kinds`, `commerce:reports:splits` | a measure or a split over the day totals or its own read | `ReportCase` |
 | `LiveEvent`, `LiveBox` | `commerce:live:events`, `commerce:live:boxes` | a line of the stream, a box of the map | `LiveCase` |
 | `EmailChannel` | `commerce:emails:channels` | another way to send an email of the store | `ChannelCase` |
@@ -488,11 +490,11 @@ stock, weight and a parcel. Any other kind is a `ProductKind` plugin:
 
 | Callback | When | Must be |
 |---|---|---|
-| `editor_section/1` | the product editor draws the kind's fields; values go to `Product.kind_data` and `Variant.kind_data` | pure |
+| `editor_section/1` | names a guarded struct for `:product` and for `:variant`, or nil; the product editor draws its fields, the save checks them; values go to `Product.kind_data` and `Variant.kind_data` | pure |
 | `needs_delivery?/1`, `tracks_stock?/1` | pricing and checkout: a cart of only such lines asks no address and no rate | pure |
-| `can_sell?/2` | before a line is added (`commerce:cart:before_add` runs after it) | fast, no write |
+| `can_sell/2` | before a line is added (`commerce:cart:before_add` runs after it); `:ok`, or `{:refuse, sentence}` for the buyer | fast, no write |
 | `fulfil/2` | an order line is paid; gets the line, the order's buyer and the line id as the idempotency reference; answers `{:ok, ref}`, `{:hold, sentence}` or `{:error, sentence}` | idempotent on the line id; runs as an AshOban job, not in the place transaction |
-| `revoke/3` | a line is refunded in full, the order is cancelled or a dispute is lost; the reason is passed | idempotent |
+| `revoke/3` | a line is refunded in full, the order is cancelled or a dispute is lost; how many units and the reason are passed | idempotent |
 | `restore/2` | a dispute is won, or a refund is taken back by a new charge | idempotent |
 | `buyer_parts/2` | the buyer's order page and the order emails: what the buyer got (a link, a key), as data the kit block and the email draw | reads only as that buyer |
 | `line_state/1` | the admin's order page: the pill and one line of detail | pure read |
@@ -926,6 +928,13 @@ Commerce writes no provider code. Everything goes through `MishkaPay` functions 
   (`PageParts.all("commerce.settings", :section, ctx)`), the way Automation's is
   (`automation:lib/mishka_automation_web/settings/index.ex:113`). Each area registers its own
   section, and `commerce:settings:sections` is that same place for a plugin.
+- A setting that is a switch or a number on the card "Rules of the store" says its `group:` (`orders`, `stock`,
+  `buyers`) in `Settings.define/3`; the card draws it, with its `min:`, `max:` and `unit:`, and asks for nothing
+  else. A setting nothing reads is not defined.
+- Every change of a setting is a row of the store's history (`Store.SettingChange`).
+- The store's currency changes only while the store holds no amount: no row of any resource of Commerce with a
+  value in an attribute named `<name>_minor` (`Store.Validations.NoAmounts`). A resource that keeps an amount by
+  that name is counted by itself.
 - A plugin's settings (#59) are a guarded_struct of the plugin; the form is made from it, and the
   values are settings `commerce.plugin.<key>.<name>`.
 - A test that saves a setting clears it in `on_exit` (`FRICTION.md`).

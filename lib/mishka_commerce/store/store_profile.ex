@@ -15,6 +15,16 @@ defmodule MishkaCommerce.Store.StoreProfile do
   The three `last_..._number` counters move only by an atomic update inside the action that uses the
   number, so two orders never get one. No action accepts them.
 
+  ## What a person changes
+
+    * `:update`, the details;
+    * `:renumber`, the prefix of the next order numbers;
+    * `:change_currency`, only while the store holds no amount in the old one
+      (`MishkaCommerce.Store.Validations.NoAmounts`): a price is a number of the currency's smallest unit, so
+      it would mean another amount;
+    * `:pause` and `:open`, whether it sells. The plugins are asked before a pause
+      (`commerce:store:before_pause`) and told of both (`commerce:store:paused`, `commerce:store:opened`).
+
   A profile is only ever made by the install (`:install`), which makes the permissions with it, so there
   is no create form and no create for a master.
 
@@ -44,14 +54,42 @@ defmodule MishkaCommerce.Store.StoreProfile do
 
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
+  alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Runtime.Resources.Changes.TenantFromSite
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
   alias MishkaCommerce.Helpers.TimeZones
+  alias MishkaCommerce.Store.Changes.{AskStore, TellStore}
+  alias MishkaCommerce.Store.Validations.{KnownCurrency, NoAmounts}
 
   @details [:legal_name, :address, :phone, :weight_unit, :time_zone]
   @facts @details ++ [:currency, :home_country, :order_prefix, :plan, :goal_minor]
   @needed dgettext_noop("errors", "is required")
-  @public [:id, :site_id, :currency, :time_zone, :weight_unit, :state]
+  @names ["admin:dashboard:commerce:settings", "admin:api:commerce:settings"]
+  @hidden [
+    :legal_name,
+    :address,
+    :phone,
+    :home_country,
+    :order_prefix,
+    :last_order_number,
+    :last_invoice_number,
+    :last_credit_note_number,
+    :paused_reason,
+    :goal_minor,
+    :plan,
+    :coming_plan
+  ]
+  @public [
+    :id,
+    :site_id,
+    :currency,
+    :time_zone,
+    :weight_unit,
+    :state,
+    :version,
+    :inserted_at,
+    :updated_at
+  ]
 
   postgres do
     table "mishka_commerce_store_profiles"
@@ -64,7 +102,17 @@ defmodule MishkaCommerce.Store.StoreProfile do
 
   events do
     event_log MishkaCommerce.EventLog
-    only_actions [:install, :update, :master_update, :system_set_up]
+
+    only_actions [
+      :install,
+      :update,
+      :master_update,
+      :system_set_up,
+      :renumber,
+      :change_currency,
+      :pause,
+      :open
+    ]
   end
 
   guardedstruct do
@@ -79,7 +127,7 @@ defmodule MishkaCommerce.Store.StoreProfile do
       derives: "sanitize(trim, squish) validate(optional=[string, max_len=24])"
 
     field :order_prefix, :string,
-      derives: "sanitize(trim) validate(optional=[string, regex=^[A-Z0-9]{2,4}$])"
+      derives: "sanitize(trim, upcase) validate(optional=[string, regex=^[A-Z0-9]{2,4}$])"
   end
 
   mishka_gervaz do
@@ -233,6 +281,57 @@ defmodule MishkaCommerce.Store.StoreProfile do
       change TenantFromSite
     end
 
+    update :renumber do
+      description "Gives the next order numbers another prefix. The numbers given stay as they are."
+      require_atomic? false
+      accept [:order_prefix]
+      validate present(:order_prefix), message: @needed
+      validate {TenantContext, require_master: false}
+      change optimistic_lock(:version)
+    end
+
+    update :change_currency do
+      description "Charges in another currency, while the store holds no amount in the old one."
+      require_atomic? false
+      accept [:currency]
+      validate {TenantContext, require_master: false}
+      validate KnownCurrency, where: changing(:currency)
+      validate {NoAmounts, []}, where: changing(:currency), before_action?: true
+      change set_attribute(:goal_minor, nil), where: changing(:currency)
+      change optimistic_lock(:version)
+    end
+
+    update :pause do
+      description "Stops the sale: the products stay visible and nobody can buy. A plugin may refuse."
+      require_atomic? false
+      accept [:paused_reason]
+
+      validate attribute_equals(:state, :open),
+        message: dgettext_noop("errors", "The store is not open.")
+
+      validate {TenantContext, require_master: false}
+      change set_attribute(:state, :paused)
+      change {AskStore, question: :before_pause}
+      change {TellStore, event: :paused}
+    end
+
+    update :open do
+      description "Opens a store that was paused, or that is set up and has the details its papers need."
+      require_atomic? false
+      accept []
+
+      validate attribute_in(:state, [:setting_up, :paused]),
+        message: dgettext_noop("errors", "The store is open, or closed for good.")
+
+      validate present([:legal_name, :address]),
+        message: dgettext_noop("errors", "The store needs its legal name and its address first.")
+
+      validate {TenantContext, require_master: false}
+      change set_attribute(:state, :open)
+      change set_attribute(:paused_reason, nil)
+      change {TellStore, event: :opened}
+    end
+
     update :system_set_up do
       description "Gives a store that is being set up its details, the currency too, and opens it."
       require_atomic? false
@@ -250,6 +349,16 @@ defmodule MishkaCommerce.Store.StoreProfile do
 
     policy action(:system_set_up) do
       forbid_if always()
+    end
+  end
+
+  field_policies do
+    field_policy @hidden do
+      authorize_if {AccessPermissions, permissions: @names}
+    end
+
+    field_policy :* do
+      authorize_if always()
     end
   end
 
@@ -273,18 +382,24 @@ defmodule MishkaCommerce.Store.StoreProfile do
 
     attribute :legal_name, :string do
       public? true
+      filterable? false
+      sortable? false
       constraints max_length: 80
       description "The name the store's papers are in. Nothing until its admin fills it in."
     end
 
     attribute :address, :string do
       public? true
+      filterable? false
+      sortable? false
       constraints max_length: 200
       description "The address printed on its papers, as it is written there."
     end
 
     attribute :phone, :string do
       public? true
+      filterable? false
+      sortable? false
       constraints max_length: 24
     end
 
@@ -314,6 +429,8 @@ defmodule MishkaCommerce.Store.StoreProfile do
 
     attribute :home_country, :string do
       public? true
+      filterable? false
+      sortable? false
       constraints min_length: 2, max_length: 2
       description "The ISO 3166 code of the country it sells from."
     end
@@ -321,13 +438,35 @@ defmodule MishkaCommerce.Store.StoreProfile do
     attribute :order_prefix, :string do
       allow_nil? false
       public? true
+      filterable? false
+      sortable? false
       constraints max_length: 4
       description "What its order numbers start with: `KIL` of `KIL-1001`."
     end
 
-    attribute :last_order_number, :integer, allow_nil?: false, default: 1000, public?: true
-    attribute :last_invoice_number, :integer, allow_nil?: false, default: 1000, public?: true
-    attribute :last_credit_note_number, :integer, allow_nil?: false, default: 1000, public?: true
+    attribute :last_order_number, :integer do
+      allow_nil? false
+      default 1000
+      public? true
+      filterable? false
+      sortable? false
+    end
+
+    attribute :last_invoice_number, :integer do
+      allow_nil? false
+      default 1000
+      public? true
+      filterable? false
+      sortable? false
+    end
+
+    attribute :last_credit_note_number, :integer do
+      allow_nil? false
+      default 1000
+      public? true
+      filterable? false
+      sortable? false
+    end
 
     attribute :state, :atom do
       allow_nil? false
@@ -338,17 +477,30 @@ defmodule MishkaCommerce.Store.StoreProfile do
 
     attribute :paused_reason, :string do
       public? true
+      filterable? false
+      sortable? false
       constraints max_length: 200
     end
 
     attribute :goal_minor, :integer do
       public? true
+      filterable? false
+      sortable? false
       constraints min: 0
       description "What the store wants to sell in a month, in its currency's smallest unit."
     end
 
-    attribute :plan, :string, public?: true
-    attribute :coming_plan, :string, public?: true
+    attribute :plan, :string do
+      public? true
+      filterable? false
+      sortable? false
+    end
+
+    attribute :coming_plan, :string do
+      public? true
+      filterable? false
+      sortable? false
+    end
 
     create_timestamp :inserted_at, public?: true
     update_timestamp :updated_at, public?: true
