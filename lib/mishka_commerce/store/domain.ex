@@ -9,6 +9,7 @@ defmodule MishkaCommerce.Store.Domain do
 
   resources do
     resource MishkaCommerce.Store.StorePick
+    resource MishkaCommerce.Store.IoRequest
 
     resource MishkaCommerce.Store.StoreProfile do
       define :store_profile, action: :current
