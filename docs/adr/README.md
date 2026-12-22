@@ -46,5 +46,4 @@ first ones were written with the plan in `docs/plan/`.
 | [0028](0028-the-state-of-a-discount-is-worked-out.md) | The state of a discount is worked out, never kept | discounts |
 | [0029](0029-a-segment-is-conditions-and-tells-only-who-may-see-buyers.md) | A segment is conditions, and tells nothing to who may not see buyers | buyers, discounts |
 
-Take the highest number you can see on every open
-branch and add one.
+Take the highest number you can see on every open branch and add one.

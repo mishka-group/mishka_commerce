@@ -79,9 +79,9 @@ moves and holds come to: end a test of a new way to change stock with it.
 
 ## A page in a test
 
-A press or a filter answers before the table's own load does, so a page test lets the page settle before it reads. The
-copies of `settled/1` in the page tests are being merged into one helper of the kit: look for that one first, and write no
-new copy.
+A press or a filter answers before the table's own load does. `MishkaCommerce.ConnCase.at_rest/1` waits until the page has no
+message and no async left, however many it takes from a form to the page and on to a table, and answers the HTML. Never count
+renders, and write no `settled/1` of your own.
 
 ## Buyers in a test, and two at once
 
@@ -89,6 +89,16 @@ new copy.
 `account/3` for a person who signs in on the shop, and `signs_in/2`. A rule that rests on a lock or a unique index
 is proved with `MishkaCommerce.Test.AtOnce`: `committed/1` runs on real connections and deletes what it made,
 `run/2` does one thing several times at the same moment. Take the lock out once and see the test fail.
+
+## Discounts in a test
+
+`import MishkaCommerce.Test.Offers`: `discount/3`, `segment/3`, `price/3`, `buys/4` and `cancels/2`. A plugin's kind is proved with
+`MishkaCommerce.Test.DiscountKindCase`, a plugin's condition with `MishkaCommerce.Test.SegmentFieldCase`.
+
+## Money in a test
+
+`import MishkaCommerce.Test.Pay`: `connected/3` for a store with a provider and keys of its own, `bank/2` for what the provider
+answers, `message/4` and `worked/1` for what it sends, `assert_paid/3`. Nothing leaves the machine. A plugin's way to pay is proved with `MishkaCommerce.Test.PayWayCase`, a tax service with `MishkaCommerce.Test.TaxServiceCase`.
 
 ## What a visitor may not learn
 
@@ -158,13 +168,3 @@ interface.
 | A page (`MishkaCommerce.ConnCase`) | `localhost` and the "installed" mark are the node's | `async: false`, and few of them: test the rule below the page |
 | `MishkaCommerce.Settings.put/4`, `Plugins.switch/4`, `Extensions.install/4` | the settings cache reads the row back in a process of its own, which has no connection of an async test | the test of the write itself is `async: false`; every other uses `setting/3` and `switch/3`, which fill the cache alone |
 | `Test.plug_in/1`, `EventCannotRun` | they change an event for every store | use `plug_in/2` or `answer/3` with a store |
-
-## Discounts in a test
-
-`import MishkaCommerce.Test.Offers`: `discount/3`, `segment/3`, `price/3`, `buys/4` and `cancels/2`. A plugin's kind is proved with
-`MishkaCommerce.Test.DiscountKindCase`, a plugin's condition with `MishkaCommerce.Test.SegmentFieldCase`.
-
-## A page that is done
-
-After a press, `ConnCase.at_rest/1` waits until the page has no message and no async left, however many it takes from a form to the
-page and on to a table. Never count renders.

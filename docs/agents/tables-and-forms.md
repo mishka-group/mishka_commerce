@@ -20,6 +20,7 @@ nearest one there and copy its resource.
 | an amount, a rate, countries, conditions, a choice with pictures, a plugin's settings, a last look | `FieldTypes.Money`, `Rate`, `Countries`, `RuleRows`, `ChoiceCards`, `StructFields`, `Review` | each moduledoc |
 | a pill, a glyph, a fact, a switch row | `UIAdapter.<piece>` | `UIAdapter.Pieces` |
 | a state's colour and words | `Design` | its moduledoc |
+| a number for each thing another field picked | `FieldTypes.UnitsEach` | its moduledoc |
 | a price in words, a refusal in words | `Shared.Money.words/1`, `Shared.Refusal.sentence/1` | each moduledoc |
 
 ## A table names
@@ -29,6 +30,13 @@ nearest one there and copy its resource.
 
 `keep_loaded_records true` for `EditGrid`, `GroupedList` and `StepCards`. A column says its place on a phone:
 `extra %{phone: :title | :aside | :line | :pill | :hide}`.
+
+- **A cell that can be wrong**: `check: {module, function}` in the grid's `template_options` is given
+  `%{record:, changes:, seen:}` and the state, and answers `%{column => words}`. It runs on each change and before `save`,
+  and one wrong cell stops the whole save (`Parts.Stock.List.check_count/2` is one). What `save` itself refuses does not
+  stop the other rows.
+- **A row action with a line under its name**: `render &ProductRow.menu_item/3` and `ui extra %{note: fn -> ... end}`.
+- After a page's own Undo, `Table.reorder(table, records)` draws the rows in the table's order.
 
 ## A form names
 
@@ -41,6 +49,10 @@ nearest one there and copy its resource.
 
 ## What must stay true
 
+- **Amounts of several currencies are never summed or put in one order.** On All stores a list by money goes currency by
+  currency and says so (`Catalogue.ProductList`), and a total counts one currency and names the rest (`Offers.Figures`).
+- **Who did it is `calculate :done_by`** over `MishkaCommerce.Resources.Calculations.DoneBy`, worded by `Shared.DoneBy`. Never load
+  the user: the reader may not be allowed to see the account.
 - **A template hides what gervaz's stock one hides** and asks `Templates.Gate` or `FormTemplates.Gates`, never a rule of its
   own; `gate_test.exs` and `gates_test.exs` compare. The resource's policies are the first lock.
 - **How a piece looks is changed in the adapter**, once, never on a page.

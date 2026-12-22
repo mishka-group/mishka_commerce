@@ -29,6 +29,8 @@ A module that is a plain mishka_installer hook on the event runs too, for every 
 | `commerce:stock:before_move` | now | `move`: a map, below | nothing | the change is refused with the sentence on `units`, whole |
 | `commerce:store:before_pause` | now | `store`: the `MishkaCommerce.Store.StoreProfile` | nothing | refused on `state`; the store stays open |
 | `commerce:customer:before_merge` | now | `customer`: who stays; `other`: who is merged into them | nothing | refused on `id`; both stay |
+| `commerce:discount:before_apply` | now | `discount`: its `id`, `name` and `kind`; `cart`; `amount_minor`: what it takes off | `amount_minor` | this discount takes nothing off, and the buyer reads the sentence |
+| `commerce:tax:before_calculate` | now | `lines`: each with `reference`, `amount` and `quantity`; `address`; `currency` | `lines` | the tax is not worked out, so the checkout stops with the sentence |
 
 `move` is a map with `variant_ids`, `kind` and `actor_id`, and what the change is about:
 
@@ -53,10 +55,8 @@ What an order takes, ships or gives back is not asked here.
 | `commerce:order:before_change` | not yet | 5.2 orders | nothing |
 | `commerce:order:before_refund` | not yet | 6.2 refunds | nothing |
 | `commerce:refund:before_send` | not yet | 6.2 refunds | nothing |
-| `commerce:tax:before_calculate` | not yet | 2.2 getting paid | `lines` |
 | `commerce:return:before_accept` | not yet | 6.2 returns | nothing |
 | `commerce:shipment:before_label` | not yet | 6.1 shipments | nothing |
-| `commerce:discount:before_apply` | not yet | 4.2 discounts | `amount_minor` |
 | `commerce:search:before_query` | not yet | 4.3 storefront | `query` |
 | `commerce:email:before_send` | not yet | 5.3 emails | `subject`, `body` |
 | `commerce:fields:before_save` | not yet | 7.2 custom fields | nothing |
@@ -119,6 +119,9 @@ Commerce's own for this.
 | `commerce:stock:confirm_buyer` | now | `request_id`, `variant_id` | an address that was typed is to be asked if it is its owner's wish |
 | `commerce:store:paused` | now | `store` | the store stopped selling |
 | `commerce:store:opened` | now | `store` | it sells |
+| `commerce:segment:joined` | now | `segment`: its `id` and `name`; `customer_id` | a buyer fits a segment that did not hold them, seen when the segment is refreshed |
+| `commerce:segment:left` | now | the same | a buyer of the segment does not fit any more |
+| `commerce:payment:accepted` | now | `payment`: the `MishkaCommerce.Pay.Payment` | a person of the store had the order placed for money that came after its attempt had ended or was replaced |
 
 `back_for_buyer` and `confirm_buyer` carry no address, by design. Who sends that mail reads it as the mail leaves, with
 `MishkaCommerce.Stock.letter/2`, which answers `:silent` when the owner of the address has stopped meanwhile.
@@ -144,8 +147,6 @@ Commerce's own for this.
 | `commerce:return:received` | not yet | 6.2 returns |
 | `commerce:shipment:moved` | not yet | 6.1 shipments |
 | `commerce:customer:erased` | not yet | 6.4 privacy |
-| `commerce:segment:joined` | not yet | 4.2 segments |
-| `commerce:segment:left` | not yet | 4.2 segments |
 | `commerce:store:created` | not yet | 7.4 stores |
 | `commerce:store:closed` | not yet | 7.4 stores |
 | `commerce:plan:changed` | not yet | 7.4 plan |

@@ -66,6 +66,8 @@ end
 | `commerce:customer:credit` | now | under the store credit | the customer | - |
 | `commerce:customer:timeline` | now | under what happened | the customer | - |
 | `commerce:customer:side` | now | the narrow column | the customer | - |
+| `commerce:discount:actions` | now | the head of One discount | the discount | give it a `render` or a `component`: the page runs no `handle` yet |
+| `commerce:discount:side` | now | the narrow column | the discount | - |
 | `commerce:settings:sections` | now | a card of Settings | none | say `area:`: `"main"`, `"side"` or `"setup"` |
 | `commerce:mobile:product` | now | One product on a phone | the product | - |
 
@@ -102,8 +104,6 @@ The page, or the spot on it, is not built. The names are fixed.
 | `commerce:carts:recovery` | not yet |
 | `commerce:cart:actions` | not yet |
 | `commerce:cart:side` | not yet |
-| `commerce:discount:actions` | not yet |
-| `commerce:discount:side` | not yet |
 | `commerce:provider:side` | not yet |
 | `commerce:tax:buyers` | not yet |
 | `commerce:storefront:blocks` | not yet |

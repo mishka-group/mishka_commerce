@@ -25,7 +25,7 @@ current. A page that is not reachable from here fails `test/mishka_commerce/agen
 | [agents/catalogue.md](agents/catalogue.md) | products, variants, sets, the pages Products and One product | current |
 | [agents/buyers.md](agents/buyers.md) | customers, consent, credit, merge | current |
 | [agents/stock.md](agents/stock.md) | what is held and on the shelf, and what carts and orders call | current |
-| [agents/payments.md](agents/payments.md) | getting paid: the calls the other lanes use, what must stay true, the traps | current; its pages come next |
+| [agents/pay.md](agents/pay.md) | getting paid: the calls the other lanes use, what must stay true, the traps | current; its pages come next |
 | [agents/offers.md](agents/offers.md) | discounts and segments, and what carts and orders call | current |
 | [agents/store.md](agents/store.md) | the store, settings, languages, currencies | current |
 | [agents/tables-and-forms.md](agents/tables-and-forms.md) | our gervaz adapter, templates, field types, windows | current |

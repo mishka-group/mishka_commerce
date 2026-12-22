@@ -42,6 +42,10 @@ plugin is for.
 | a kind of product | `MishkaCommerce.Test.ProductKindCase` |
 | a source of rates | `MishkaCommerce.Test.MarketCase` |
 | texts to translate | `MishkaCommerce.Test.TextsCase` |
+| a kind of discount | `MishkaCommerce.Test.DiscountKindCase` |
+| a field of a segment | `MishkaCommerce.Test.SegmentFieldCase` |
+| a way to pay | `MishkaCommerce.Test.PayWayCase` |
+| a tax service | `MishkaCommerce.Test.TaxServiceCase` |
 
 ## A test is one pipe
 

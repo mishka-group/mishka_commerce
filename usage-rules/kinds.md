@@ -13,11 +13,11 @@ store's switch, the event and the checks come with it.
 | `commerce:shipping:carriers` | not yet | - |
 | `commerce:returns:reasons` | not yet | - |
 | `commerce:returns:ways` | not yet | - |
-| `commerce:segments:fields` | not yet | - |
-| `commerce:discount:kinds` | not yet | - |
+| `commerce:segments:fields` | now | `MishkaCommerce.Plugin.SegmentField` |
+| `commerce:discount:kinds` | now | `MishkaCommerce.Plugin.DiscountKind` |
 | `commerce:payments:providers` | not yet | - |
-| `commerce:provider:methods` | not yet | - |
-| `commerce:tax:services` | not yet | - |
+| `commerce:provider:methods` | now | `MishkaCommerce.Plugin.PayWay` |
+| `commerce:tax:services` | now | `MishkaCommerce.Plugin.TaxService` |
 | `commerce:payouts:exports` | not yet | - |
 | `commerce:storefront:policies` | not yet | - |
 | `commerce:storefront:search` | not yet | - |
@@ -116,6 +116,214 @@ defmodule MishkaCommerce.Test.Kinds.VoucherTest do
     async: true
 end
 ```
+
+## A kind of discount
+
+```elixir
+defmodule MishkaCommerce.Test.Kinds.SecondCheaper do
+  @moduledoc """
+  A kind of discount to test and to copy from: the second of the same thing costs less. It is the smallest whole
+  `MishkaCommerce.Plugin.DiscountKind`, and says what a plugin's kind has to and no more.
+  """
+
+  use MishkaCommerce.Plugin.DiscountKind,
+    key: "test.second_cheaper",
+    label: "Second one cheaper",
+    summary: "The second of the same thing costs less."
+
+  alias __MODULE__.Fields
+
+  defmodule Fields do
+    @moduledoc "What a seller fills in: how much the second one is cheaper."
+    use GuardedStruct
+
+    guardedstruct do
+      field :percent, integer(),
+        enforce: true,
+        derives: "validate(integer, min_len=1, max_len=100)",
+        hint: "Percent off the second one"
+    end
+  end
+
+  @impl true
+  def fields, do: Fields
+
+  @impl true
+  def words(%{"percent" => percent}, _currency), do: "The second one #{percent}% off"
+
+  @impl true
+  def take_off(%{"percent" => percent}, lines, _currency) do
+    off =
+      for {%{id: id, unit_minor: unit, quantity: quantity}, _left} <- lines,
+          into: %{},
+          do: {id, div(unit * div(quantity, 2) * percent, 100)}
+
+    {:ok, off}
+  end
+end
+```
+
+- `fields/0` is a guarded_struct of what a seller fills in, or `nil`. It is checked as the discount is saved.
+- `take_off/3` gets each line that counts with what is left of it, in the smallest unit of the currency, and answers what
+  comes off by the line's id. It runs at every price: pure, no query. More than what is left is cut, and one that raises
+  takes nothing off.
+
+```elixir
+defmodule MishkaCommerce.Test.Kinds.SecondCheaperTest do
+  use MishkaCommerce.Test.DiscountKindCase,
+    plugin: MishkaCommerce.Test.Kinds.SecondCheaper,
+    data: %{"percent" => 50},
+    async: true
+```
+
+## A field of a segment
+
+```elixir
+defmodule MishkaCommerce.Test.Kinds.EmailAt do
+  @moduledoc """
+  A field of a segment to test and to copy from: whose email is at a company. It is the smallest whole
+  `MishkaCommerce.Plugin.SegmentField`.
+  """
+
+  use MishkaCommerce.Plugin.SegmentField,
+    key: "test.email_at",
+    label: "Email at",
+    summary: "Buyers whose email is at one company."
+
+  import Ash.Expr
+
+  @impl true
+  def asks(_site_id), do: %{kind: :text, ops: [{"is at", "at"}]}
+
+  @impl true
+  def holds("at", company, _site_id) do
+    ending = "@" <> String.downcase(company)
+    expr(contains(email_is, ^ending))
+  end
+end
+```
+
+- `asks/1` says what stands beside the field: `kind` is `:number`, `:money`, `:text`, `:choice` or `:none`, and `ops` pairs the
+  words with the op your `holds/3` is given.
+- `holds/3` is an Ash expression over the customer, so the database finds them. Put a typed value in with `^`. One that
+  raises, or is switched off, holds for nobody.
+
+```elixir
+defmodule MishkaCommerce.Test.Kinds.EmailAtTest do
+  use MishkaCommerce.Test.SegmentFieldCase,
+    plugin: MishkaCommerce.Test.Kinds.EmailAt,
+    op: "at",
+    value: "example.com",
+    async: true
+```
+
+## A way to pay
+
+```elixir
+defmodule MyShop.Wallet do
+  @moduledoc "The phone wallet of the shop's bank, for orders of at most 500."
+
+  use MishkaCommerce.Plugin.PayWay,
+    key: "my_shop.wallet",
+    label: "Phone wallet",
+    summary: "Paid with the wallet of the phone, up to 500.",
+    provider: "my_bank",
+    method: "wallet",
+    buyer_text: "You confirm it in the app of your bank."
+
+  @most 50_000
+
+  @impl true
+  def fits?(%{total: %{minor: minor}}, _site_id), do: minor <= @most
+end
+```
+
+- It is words, an icon and a limit. The provider itself is a `MishkaPay.Provider` of mishka_pay, and `provider:` is its id
+  there. The way shows at the checkout once a store connected that provider.
+- `by_hand: true` is for money a person of the store marks as paid. `keys:` is the guarded_struct of the provider's keys when
+  it asks for more than `MishkaCommerce.Pay.Keys` has.
+- `fits?/2` is optional. One that fails is not offered.
+
+```elixir
+defmodule MyShop.WalletTest do
+  use MishkaCommerce.Test.PayWayCase,
+    plugin: MyShop.Wallet,
+    sale: %{total: %{minor: 50_001, currency: "USD"}, delivery: nil},
+    async: true
+
+  test "a bigger order pays another way", %{store: store} do
+    fits = &MyShop.Wallet.fits?(%{total: %{minor: &1, currency: "USD"}}, store.site.id)
+
+    assert fits.(50_000)
+    refute fits.(50_001)
+  end
+end
+```
+
+## A tax service
+
+```elixir
+defmodule MyShop.FixedTax do
+  @moduledoc "One rate for every order, for a shop that sells in one place alone."
+
+  use MishkaCommerce.Plugin.TaxService,
+    key: "my_shop.fixed_tax",
+    label: "Fixed tax",
+    summary: "Ten percent on every order.",
+    on_by_default: false,
+    priority: 10
+
+  alias MishkaCommerce.Pay.TaxAnswer
+
+  @percent 10
+
+  @impl true
+  def state(_site_id), do: :on
+
+  @impl true
+  def calculate(%{lines: lines, delivery: delivery, in_prices: in_prices} = request) do
+    taxed =
+      for line <- lines, do: %{reference: line.reference, tax_minor: tax(line.amount, in_prices)}
+
+    delivery = tax(delivery, in_prices)
+
+    TaxAnswer.builder(%{
+      site_id: request.site_id,
+      currency: request.currency,
+      in_prices: in_prices,
+      lines: taxed,
+      delivery_minor: delivery,
+      tax_minor: delivery + Enum.sum_by(taxed, & &1.tax_minor)
+    })
+  end
+
+  @impl true
+  def record(_answer, _reference), do: :ok
+
+  defp tax(nil, _in_prices), do: 0
+  defp tax(%{minor: minor}, true), do: div(minor * @percent, 100 + @percent)
+  defp tax(%{minor: minor}, false), do: div(minor * @percent, 100)
+end
+```
+
+- A store uses one: the first by `priority` whose `state/1` is `:on`. The others say `{:off, sentence}`, for the seller.
+- `calculate/1` counts and writes nothing. It is asked with the amounts after the discounts, and answers each line under
+  its `reference`. `{:error, sentence}` stops the checkout: a tax that cannot be worked out is never taken for none.
+- `record/2` is told once the order is placed, and may be told again: keep it once for each reference.
+- `basis/1` is optional: name what else decides the tax, and an older answer is dropped when it changes.
+
+```elixir
+defmodule MyShop.FixedTaxTest do
+  use MishkaCommerce.Test.TaxServiceCase,
+    plugin: MyShop.FixedTax,
+    ready: {__MODULE__, :ready},
+    async: true
+
+  def ready(_store), do: :ok
+end
+```
+
+`ready:` makes a new store ready for the service, a connected account for one. Without it only `state/1` is proved.
 
 ## Exchange rates
 

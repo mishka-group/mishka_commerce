@@ -11,6 +11,8 @@ backend and no `priv/gettext` of its own. Current.
   leaves a page (the API's answer, an invoice, a kept log line, a mail, a
   name) goes through `MishkaCmsCore.Localized.plain/3` with a `gettext_noop/1` msgid, and has
   none. A test compares through `MishkaCommerce.ConnCase.unmarked/1`.
+- Texts people typed that are joined on one line (an address, the values of a variant) go through
+  `MishkaCommerce.Helpers.Bidi`, so an Arabic part does not turn its neighbours round.
 - Work in another process (a task, a job) is worded by the caller, or through
   `MishkaGervaz.Messages.start_async/4` and `assign_async/4` on a page: a task has no locale.
 - A permission name is written whole (`~w(admin:dashboard:commerce:order admin:dashboard:commerce:refund)`),
