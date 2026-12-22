@@ -51,22 +51,18 @@ defmodule MishkaCommerceWeb.Parts.Stock.Drawer do
 
   @doc "The line under the title of the window that changes a variant's units."
   @spec change_sub(map()) :: String.t()
-  def change_sub(%{held: 0} = shelf),
-    do:
-      gettext("{$variant} · {$sku} · {$count} to sell now",
-        variant: Words.variant(shelf),
-        sku: shelf.sku,
-        count: Localized.number(shelf.to_sell || 0)
-      )
+  def change_sub(shelf),
+    do: Bidi.dotted([Words.variant(shelf), shelf.sku, now(shelf, Words.set_aside(shelf))])
 
-  def change_sub(%{held: held} = shelf),
-    do:
-      gettext("{$variant} · {$sku} · {$count} to sell now, {$held} more held by open orders",
-        variant: Words.variant(shelf),
-        sku: shelf.sku,
-        count: Localized.number(shelf.to_sell || 0),
-        held: Localized.number(held)
-      )
+  defp now(shelf, 0),
+    do: gettext("{$count} to sell now", count: Localized.number(shelf.to_sell || 0))
+
+  defp now(shelf, held) do
+    gettext("{$count} to sell now, {$held} more held by open orders",
+      count: Localized.number(shelf.to_sell || 0),
+      held: Localized.number(held)
+    )
+  end
 
   @doc "The chips under it, as the drawer of the UI adapter takes them."
   @spec variant_chips(map()) :: [{atom(), String.t()}]
@@ -125,7 +121,7 @@ defmodule MishkaCommerceWeb.Parts.Stock.Drawer do
           <.link
             :if={path = product_path(@variant, @user)}
             navigate={"#{path}/edit?at=sold_out"}
-            class="font-bold text-[#4f4bcc] no-underline hover:underline"
+            class="ms-1.5 font-bold text-[#4f4bcc] no-underline hover:underline"
             data-testid="commerce-stock-sold-out-change"
           >
             {gettext("Change")}
@@ -144,7 +140,7 @@ defmodule MishkaCommerceWeb.Parts.Stock.Drawer do
       <Components.facts lines>
         <:fact
           :for={{quantity, part, enough?} <- @variant.parts}
-          label={"#{quantity} × #{Words.variant(part)}"}
+          label={Words.times(quantity, part)}
         >
           <span class={(enough? && "text-[#177a53]") || "text-[#a23a52]"}>
             {gettext("{$count} to sell", count: Localized.number(part.to_sell || 0))}
@@ -196,7 +192,7 @@ defmodule MishkaCommerceWeb.Parts.Stock.Drawer do
     {label, tone} = Words.kind(move.kind)
 
     %{
-      title: "#{Log.units(move)} · #{label}",
+      title: Bidi.dotted([Log.units(move), label]),
       note: Log.note(move),
       tone: tone,
       icon: "box",

@@ -37,6 +37,7 @@ nearest one there and copy its resource.
   and one wrong cell stops the whole save (`Parts.Stock.List.check_count/2` is one). What `save` itself refuses does not
   stop the other rows.
 - **A `static true` column's `render` is given only the fields in its `requires`**, not the record: name a calculation there too.
+- **`fixed_filters` are read once**, as the table mounts. A switch that changes them changes the table's `id` too (the Stock log).
 - **A row action with a line under its name**: `render &ProductRow.menu_item/3` and `ui extra %{note: fn -> ... end}`.
 - After a page's own Undo, `Table.reorder(table, records)` draws the rows in the table's order.
 
@@ -48,6 +49,9 @@ nearest one there and copy its resource.
 - The store of a form comes from `Helpers.StoreField` and `Shared.StorePick`, which offer stores only.
 - `FormWindow.attach/1` in `mount`, `FormWindow.open/1` on the button.
 - A page with a secret form is `use Phoenix.LiveView, log: false`.
+
+- **A whole number a person types** is `MishkaCommerceWeb.FieldTypes.Whole`, not `:number`: it takes "1,250" and Arabic digits,
+  and keeps a wrong text in the box with a sentence that says what to type.
 
 ## What must stay true
 

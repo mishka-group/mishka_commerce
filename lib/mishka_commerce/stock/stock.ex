@@ -59,6 +59,7 @@ defmodule MishkaCommerce.Stock do
   require Ash.Query
 
   alias MishkaCommerce.Events
+  alias MishkaCommerce.Helpers.TimeZones
   alias MishkaCommerce.Resources.Changes.Ask
   alias MishkaCommerce.Settings
 
@@ -193,7 +194,8 @@ defmodule MishkaCommerce.Stock do
 
   @doc """
   Takes the units of the lines, which the order keeps, off the shelf: the parcel `shipment:` was handed over.
-  A line that was sold ahead ships from what came in since. `actor_id:` is who did it.
+  What is on the shelf for the order goes first, then what it bought ahead, from wherever units are free.
+  `actor_id:` is who did it.
   """
   @spec ship([Units.line()], String.t(), keyword()) :: {:ok, [StockMove.t()]} | {:error, term()}
   def ship(lines, site_id, opts) do
@@ -238,7 +240,6 @@ defmodule MishkaCommerce.Stock do
     end
   end
 
-  # What is on the shelf for the order goes first, then what it bought ahead, from wherever units are free.
   defp out(units, kept, levels) do
     {here, ahead} =
       Enum.split_with(Enum.sort(kept), fn {{_place, ahead?}, _units} -> not ahead? end)
@@ -298,7 +299,10 @@ defmodule MishkaCommerce.Stock do
     if Keep.kept(hold, site_id) == %{}, do: step!(hold, :system_send, site_id)
   end
 
-  @doc "Puts back what a parcel took, `shipment:`, for the order `order:` it is still of."
+  @doc """
+  Puts back what a parcel took, `shipment:`, for the order `order:` it is still of. What was undone is not among
+  the moves of its source, so a second time there is nothing to put back.
+  """
   @spec unship(String.t(), keyword()) :: {:ok, [StockMove.t()]} | {:error, term()}
   def unship(site_id, opts) do
     source = {"shipment", Keyword.fetch!(opts, :shipment)}
@@ -313,7 +317,6 @@ defmodule MishkaCommerce.Stock do
     end)
   end
 
-  # What was undone is not among the moves of its source, so a second time there is nothing.
   defp back([], _hold, _order_id, _facts, _site_id), do: []
 
   defp back(moves, hold, order_id, facts, site_id),
@@ -393,7 +396,6 @@ defmodule MishkaCommerce.Stock do
 
   ## The hold's row
 
-  # The answer of the transaction, with what is short told and counted once it is rolled back.
   defp in_one(wanted, site_id, fun) do
     Ash.transact(@tables, fn ->
       case fun.() do
@@ -441,7 +443,6 @@ defmodule MishkaCommerce.Stock do
     |> Ash.create!()
   end
 
-  # The checkout's own hold where it still is one, else a new one for the order.
   defp given(cart_id, order_id, site_id) do
     with nil <- held(cart_id, order_id, site_id) do
       case open(:system_hold_taken, %{cart_id: cart_id, order_id: order_id}, site_id) do
@@ -471,7 +472,6 @@ defmodule MishkaCommerce.Stock do
     |> Ash.update!()
   end
 
-  # One update where the row still is what the query says: whoever comes second changes nothing.
   defp one(query, action, given, site_id) do
     %{records: records} =
       Ash.bulk_update!(query, action, given,
@@ -600,12 +600,13 @@ defmodule MishkaCommerce.Stock do
   @doc """
   Saves a count of the shelf: `%{id:, units:, seen:}` for each variant that changed, `seen` the number it was
   counted from. All of it or none, in one transaction and under one `group_id`, so it is undone together. The
-  plugins are asked once, about all of them. The errors have the variant's id as their path.
+  plugins are asked once, about all of them. The errors have the variant's id as their path: `rollback_on_error?` is
+  off for each row, so its refusal comes back here, and it still ends the transaction.
   """
   @spec count([map()], keyword()) :: {:ok, String.t()} | {:error, Ash.Error.t()}
   def count(rows, opts) do
     ids = Enum.map(rows, & &1.id)
-    {note, opts} = Keyword.pop_lazy(opts, :note, &count_note/0)
+    {note, opts} = Keyword.pop_lazy(opts, :note, fn -> count_note(opts[:tenant]) end)
     actor = opts[:actor]
 
     asked = %{
@@ -644,10 +645,9 @@ defmodule MishkaCommerce.Stock do
     end
   end
 
-  defp count_note,
-    do: gettext("Shelf count of {$day}", day: Date.to_iso8601(Date.utc_today()))
+  defp count_note(site_id),
+    do: gettext("Shelf count of {$day}", day: Date.to_iso8601(TimeZones.today(site_id)))
 
-  # `rollback_on_error?` is off so the refusal comes back here and is given its row; it still ends the transaction.
   defp count_all(rows, ids, given, opts) do
     shelves = Shelf |> Ash.Query.filter(id in ^ids) |> Ash.read!(opts) |> Map.new(&{&1.id, &1})
     opts = Keyword.put(opts, :rollback_on_error?, false)

@@ -264,6 +264,22 @@ defmodule MishkaCommerce.Stock.Shelf do
       description "What its product is called, in the language it was first written in."
     end
 
+    calculate :found_by, :boolean do
+      description "Whether `text` is in what its product is called, or in its own SKU, barcode or an option's value."
+      argument :text, :string, allow_nil?: false, constraints: [max_length: 200]
+
+      calculation expr(
+                    product.called(text: ^arg(:text)) or
+                      contains(string_downcase(sku), string_downcase(^arg(:text))) or
+                      contains(string_downcase(barcode), string_downcase(^arg(:text))) or
+                      fragment(
+                        "EXISTS (SELECT 1 FROM jsonb_each_text(?) AS o(k, v) WHERE position(lower(?) in lower(o.v)) > 0)",
+                        option_values,
+                        ^arg(:text)
+                      )
+                  )
+    end
+
     calculate :known_as,
               :string,
               expr(
