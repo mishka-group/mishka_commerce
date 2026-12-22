@@ -106,7 +106,7 @@ defmodule MishkaCommerce.SealSecretsTest do
     row = row!()
     assert {:ok, _saved} = save(row, %{settings: %{api_key: "two"}})
     assert %{"api_key" => "two"} = secrets(row)
-    assert now(row).settings |> Map.keys() |> Enum.all?(&is_binary/1)
+    assert Enum.all?(now(row).settings, fn {name, _value} -> is_binary(name) end)
   end
 
   test "a plain secret that is left refuses the save, wherever it hides" do

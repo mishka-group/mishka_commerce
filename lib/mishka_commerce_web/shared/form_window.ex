@@ -57,14 +57,9 @@ defmodule MishkaCommerceWeb.Shared.FormWindow do
   @passed [:defaults, :url_state]
 
   @doc "What a button runs to open the window `id`, for the record `record_id` if it is given."
-  @spec open(JS.t(), String.t(), keyword()) :: JS.t()
-  def open(js \\ %JS{}, id, opts \\ [])
-
-  def open(id, opts, []) when is_binary(id) and is_list(opts), do: open(%JS{}, id, opts)
-
-  def open(%JS{} = js, id, opts) do
-    js
-    |> JS.push("open", target: "#" <> host(id), value: Map.new(opts))
+  def open(id, opts \\ []) do
+    "open"
+    |> JS.push(target: "#" <> host(id), value: Map.new(opts))
     |> Windows.opened(id)
     |> Tailwind.show_window(id)
   end

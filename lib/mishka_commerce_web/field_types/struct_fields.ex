@@ -324,11 +324,11 @@ defmodule MishkaCommerceWeb.FieldTypes.StructFields do
 
   defp held(problems, typed, read, values) do
     secrets = for {%{kind: :secret} = key, value} <- values, into: %{}, do: {key.name, value}
-    typed |> raw(read) |> Map.merge(secrets) |> Map.put(@problems, problems)
+    typed |> without_secrets(read) |> Map.merge(secrets) |> Map.put(@problems, problems)
   end
 
   # What was typed, for its box, but no secret.
-  defp raw(typed, read),
+  defp without_secrets(typed, read),
     do: Map.take(typed, for({key, _value} <- read, key.kind != :secret, do: key.name))
 
   # While the form is filled in, a box nobody has come to yet is not a mistake.

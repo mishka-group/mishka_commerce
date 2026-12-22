@@ -29,7 +29,6 @@ defmodule MishkaCommerceWeb.Shared.IoForm do
   alias Phoenix.LiveView.JS
 
   @doc "What a button runs to open the form of the list `what`."
-  @spec open(String.t()) :: JS.t()
   def open(what), do: FormWindow.open("commerce-#{what}-io-form")
 
   attr(:what, :string, required: true, doc: "the list, such as `orders`")

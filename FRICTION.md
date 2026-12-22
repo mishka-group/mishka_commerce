@@ -52,3 +52,4 @@ extension; their date is the day they were first seen.
 | 2026-12-22 | A control in error has no `aria-invalid` and does not name its sentence; the sentence itself is read out as it comes | gervaz `field_wrapper/1` | open (gervaz) |
 | 2026-12-22 | The key of a form's `defaults` is also taken as a field of that name | gervaz `defaults` | decided (name a list of choices `row_choices`, not `rows`) |
 | 2026-12-22 | A save refused by the optimistic lock logs a warning, since `Ash.Error.Changes.StaleRecord` has no `AshPhoenix.FormData.Error` | ash_phoenix | open (harmless; the page says it in plain words) |
+| 2026-12-22 | Dialyzer refuses `JS.t()` as the answer of a function that goes through the core's and gervaz's `JS` helpers (`contract_with_opaque`) | `.dialyzer_ignore.exs` stays empty | decided (such a function has a `@doc` and no `@spec`) |

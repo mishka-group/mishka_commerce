@@ -8,7 +8,8 @@ defmodule MishkaCommerce.Samples.Connection do
   use Ash.Resource,
     domain: MishkaCommerce.Samples,
     data_layer: Ash.DataLayer.Ets,
-    extensions: [MishkaGervaz.Resource]
+    extensions: [MishkaGervaz.Resource],
+    fragments: [MishkaCommerce.Samples.Anyone]
 
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
