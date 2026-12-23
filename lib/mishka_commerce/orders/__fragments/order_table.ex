@@ -71,7 +71,7 @@ defmodule MishkaCommerce.Orders.Fragments.OrderTable do
           render &OrderRow.number/1
 
           ui do
-            width "minmax(104px,0.9fr)"
+            width "minmax(96px,0.9fr)"
             extra %{phone: :title}
           end
         end
@@ -84,7 +84,7 @@ defmodule MishkaCommerce.Orders.Fragments.OrderTable do
           render &OrderRow.buyer/1
 
           ui do
-            width "minmax(120px,1.2fr)"
+            width "minmax(110px,1.2fr)"
             extra %{phone: :line}
           end
         end
@@ -96,7 +96,7 @@ defmodule MishkaCommerce.Orders.Fragments.OrderTable do
           render &OrderRow.items/2
 
           ui do
-            width "minmax(130px,1.6fr)"
+            width "minmax(120px,1.6fr)"
             extra %{phone: :line}
           end
         end
@@ -133,7 +133,7 @@ defmodule MishkaCommerce.Orders.Fragments.OrderTable do
           render &OrderRow.payment/1
 
           ui do
-            width "minmax(120px,0.8fr)"
+            width "minmax(116px,0.8fr)"
             extra %{phone: :pill}
           end
         end
@@ -145,7 +145,7 @@ defmodule MishkaCommerce.Orders.Fragments.OrderTable do
           render &OrderRow.delivery/1
 
           ui do
-            width "minmax(120px,0.8fr)"
+            width "minmax(116px,0.8fr)"
             extra %{phone: :pill}
           end
         end
@@ -348,7 +348,7 @@ defmodule MishkaCommerce.Orders.Fragments.OrderTable do
                          end,
                          clear: fn -> dgettext("mishka_gervaz", "Show every order") end,
                          more: fn -> dgettext("mishka_gervaz", "Load older orders") end,
-                         min_width: 980,
+                         min_width: 0,
                          row_label: {OrderRow, :label},
                          above: {__MODULE__, :above},
                          foot: {OrderTiles, :foot},
