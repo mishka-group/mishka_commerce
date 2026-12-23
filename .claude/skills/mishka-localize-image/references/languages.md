@@ -70,6 +70,7 @@ gettext(".input {$count :number}\n.match $count\none {{{$count} product}}\n* {{{
 - **Every message with a count and a noun is a `.match`, and gets the count as an integer.** Arabic has six forms and Russian
   four: a message that takes `Localized.number(count)`, a text, leaves a translator nothing to match on. The message formats
   the number itself.
+- A count that names nothing (`{$count} on hold`) is handed over as an integer too: English needs no forms there, Arabic does.
 - A sentence is one message. Pieces glued with `<>` or `Enum.join/2`, and a word lowered or capitalised afterwards, keep English
   order in every language.
 - On a page a value comes wrapped in bidi isolates, which keep an Arabic name in an English sentence in place. They are characters, so
