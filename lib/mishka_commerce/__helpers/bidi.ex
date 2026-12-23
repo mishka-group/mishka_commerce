@@ -9,6 +9,8 @@ defmodule MishkaCommerce.Helpers.Bidi do
   do with what is put in them.
   """
 
+  use Gettext, backend: MishkaCmsCore.Gettext
+
   alias MishkaCmsCore.Localized
 
   @typedoc "A text, texts said together, or nothing."
@@ -40,6 +42,11 @@ defmodule MishkaCommerce.Helpers.Bidi do
       parts -> Localized.list(parts, list_style: :unit)
     end
   end
+
+  @doc "Names as one list in the reader's language, and how many `more` there are: `Moss, Oat, Ink, and 4 more`."
+  @spec named([String.t()], non_neg_integer()) :: String.t()
+  def named(names, 0), do: Localized.list(names)
+  def named(names, more), do: Localized.list(names ++ [gettext("{$count} more", count: more)])
 
   @doc "The parts with a dot between them, or nil when there are none."
   @spec dotted([part()]) :: String.t() | nil

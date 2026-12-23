@@ -291,17 +291,21 @@ defmodule MishkaCommerceWeb.Parts.Stock.List do
   end
 
   defp in_place(%{name: name, free: units}),
-    do: gettext("{$count} in {$place}", count: Localized.number(units), place: name)
+    do: gettext("{$count} in {$place}", count: units, place: name)
 
   defp held_note(0), do: nil
 
   defp held_note(held),
-    do: gettext("{$count} more held by orders", count: Localized.number(held))
+    do: gettext("{$count} more held by orders", count: held)
 
   defp ahead_note(0), do: nil
 
   defp ahead_note(ahead),
-    do: gettext("{$count} sold ahead are still owed", count: Localized.number(ahead))
+    do:
+      gettext(
+        ".input {$count :number}\n.match $count\none {{{$count} sold ahead is still owed}}\n* {{{$count} sold ahead are still owed}}",
+        count: ahead
+      )
 
   @doc "The head of the count's bar, with the place that is counted."
   @spec count_title(map()) :: String.t()

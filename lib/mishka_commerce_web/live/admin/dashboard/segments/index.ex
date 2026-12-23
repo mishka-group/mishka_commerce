@@ -285,7 +285,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Segments.Index do
       %{
         label: gettext("Segments"),
         value: Localized.number(numbers.segments),
-        note: gettext("{$count} in use by a discount", count: Localized.number(numbers.used)),
+        note: gettext("{$count} in use by a discount", count: numbers.used),
         icon: "layers",
         tone: :info,
         testid: "commerce-segments-tile-all"
@@ -293,7 +293,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Segments.Index do
       %{
         label: gettext("Buyers in a segment"),
         value: Localized.number(numbers.now),
-        note: gettext("of {$count} buyers", count: Localized.number(numbers.all)),
+        note:
+          gettext(
+            ".input {$count :number}\n.match $count\none {{of {$count} buyer}}\n* {{of {$count} buyers}}",
+            count: numbers.all
+          ),
         icon: "users",
         tone: :ok,
         testid: "commerce-segments-tile-buyers"
@@ -347,7 +351,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Segments.Index do
 
   defp said_no(0, _count), do: gettext("nobody yet")
   defp said_no(_now, 0), do: gettext("everyone said yes")
-  defp said_no(_now, count), do: gettext("{$count} did not", count: Localized.number(count))
+  defp said_no(_now, count), do: gettext("{$count} did not", count: count)
 
   defp ideas(%{site_id: nil}), do: []
 

@@ -121,8 +121,12 @@ defmodule MishkaCommerceWeb.Parts.Offers.Words do
   @spec runs(map()) :: String.t()
   def runs(%{state: :draft}), do: gettext("not started")
 
-  def runs(%{state: :scheduled, starts_on: day} = discount),
-    do: gettext("starts {$day}", day: Localized.date(day)) <> until(discount)
+  def runs(%{state: :scheduled, starts_on: day, ends_on: %Date{} = last}),
+    do:
+      gettext("starts {$day}, ends {$last}", day: Localized.date(day), last: Localized.date(last))
+
+  def runs(%{state: :scheduled, starts_on: day}),
+    do: gettext("starts {$day}", day: Localized.date(day))
 
   def runs(%{state: state, ends_on: %Date{} = day}) when state in [:ended, :used_up],
     do: gettext("until {$day}", day: Localized.date(day))
@@ -133,11 +137,6 @@ defmodule MishkaCommerceWeb.Parts.Offers.Words do
     do: gettext("since {$day}, no end", day: Localized.date(day))
 
   def runs(_discount), do: gettext("no end")
-
-  defp until(%{ends_on: %Date{} = day}),
-    do: ", " <> gettext("ends {$day}", day: Localized.date(day))
-
-  defp until(_no_end), do: ""
 
   ## Before it is saved
 
@@ -297,9 +296,9 @@ defmodule MishkaCommerceWeb.Parts.Offers.Words do
 
     gettext(
       "Example: buy {$buy} at {$price} each and get {$get} more {$cheaper}. All {$count} cost {$after} instead of {$before}.",
-      buy: Localized.number(buy),
-      get: Localized.number(get),
-      count: Localized.number(buy + get),
+      buy: buy,
+      get: get,
+      count: buy + get,
       cheaper: cheaper(offer.percent || 100),
       price: money(@thing, currency),
       before: money(applied.items_minor, currency),
@@ -354,16 +353,20 @@ defmodule MishkaCommerceWeb.Parts.Offers.Words do
   defp limits(state) do
     case {Fields.value(state, :ends_on), Fields.value(state, :limit_total)} do
       {%Date{} = day, limit} when is_integer(limit) and limit > 0 ->
-        gettext("It ends after {$day}, or once it was used {$count} times.",
+        gettext(
+          ".input {$count :number}\n.match $count\none {{It ends after {$day}, or once it was used {$count} time.}}\n* {{It ends after {$day}, or once it was used {$count} times.}}",
           day: Localized.date(day),
-          count: Localized.number(limit)
+          count: limit
         )
 
       {%Date{} = day, _none} ->
         gettext("It ends after {$day}.", day: Localized.date(day))
 
       {_no_end, limit} when is_integer(limit) and limit > 0 ->
-        gettext("It ends once it was used {$count} times.", count: Localized.number(limit))
+        gettext(
+          ".input {$count :number}\n.match $count\none {{It ends once it was used {$count} time.}}\n* {{It ends once it was used {$count} times.}}",
+          count: limit
+        )
 
       _neither ->
         nil

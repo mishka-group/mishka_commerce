@@ -31,7 +31,9 @@ defmodule MishkaCommerce.Settings do
   They are drawn on Commerce's own Settings page, so the core's settings page does not list them.
   """
 
-  alias MishkaCmsCore.Settings
+  use Gettext, backend: MishkaCmsCore.Gettext
+
+  alias MishkaCmsCore.{Localized, Settings}
   alias MishkaCommerce.{Areas, Topics}
 
   @prefix "commerce."
@@ -76,6 +78,24 @@ defmodule MishkaCommerce.Settings do
   @doc "The store's value of `key`, its default when the store never set it."
   @spec get(String.t(), String.t() | nil) :: term()
   def get(@prefix <> _key = key, site_id), do: Settings.get(key, default(key), site_id)
+
+  @doc "The number `value` of `key` in words, with the unit of its definition: `3 days`."
+  @spec amount(String.t(), integer()) :: String.t()
+  def amount(@prefix <> _key = key, value) when is_integer(value) do
+    case definition(key) do
+      %{unit: "days"} ->
+        gettext(
+          ".input {$count :number}\n.match $count\none {{{$count} day}}\n* {{{$count} days}}",
+          count: value
+        )
+
+      %{unit: <<_first, _rest::binary>> = unit} ->
+        gettext("{$number} {$unit}", number: value, unit: Settings.text(unit))
+
+      _no_unit ->
+        Localized.number(value)
+    end
+  end
 
   @doc "Sets `key` for the store, as `actor`, cast and checked against its definition."
   @spec put(map(), String.t(), term(), String.t()) :: {:ok, term()} | {:error, term()}

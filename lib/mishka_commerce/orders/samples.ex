@@ -80,7 +80,11 @@ defmodule MishkaCommerce.Orders.Samples do
       steps: Flow.steps(site_id),
       customers: by(Customer, site_id, &to_string(&1.email), :main_address),
       variants:
-        by(Variant, site_id, & &1.sku, [:look, name_in: %{language: hd(sample.store.languages)}]),
+        by(Variant, site_id, & &1.sku, [
+          :look,
+          :options_label,
+          name_in: %{language: hd(sample.store.languages)}
+        ]),
       zones: by(ShippingZone, site_id, & &1.name),
       points: by(PickupPoint, site_id, & &1.name)
     }
@@ -326,7 +330,7 @@ defmodule MishkaCommerce.Orders.Samples do
   defp of_variant(%{option_values: options} = variant) do
     %{
       name: variant.name_in,
-      variant_name: options |> Map.values() |> Enum.join(" / "),
+      variant_name: variant.options_label,
       option_values: options,
       product_id: variant.product_id,
       variant_id: variant.id,

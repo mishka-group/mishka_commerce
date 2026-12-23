@@ -48,10 +48,9 @@ defmodule MishkaCommerceWeb.Parts.Store.Rules do
   def update(%{heard: {:form_saved, _mode, %Rule{} = rule}}, socket) do
     Toast.send_toast(
       :ok,
-      gettext("{$rule}: {$number} {$unit} now.",
+      gettext("{$rule}: {$number} now.",
         rule: rule.label,
-        number: rule.value,
-        unit: rule.unit || ""
+        number: Settings.amount(rule.id, rule.value)
       )
     )
 

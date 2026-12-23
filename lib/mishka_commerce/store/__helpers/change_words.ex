@@ -24,6 +24,7 @@ defmodule MishkaCommerce.Store.Helpers.ChangeWords do
   alias MishkaCommerce.Offers.Discount
   alias MishkaCommerce.Orders.FlowStep
   alias MishkaCommerce.Pay.{Connection, TaxRegistration, Way}
+  alias MishkaCommerce.Settings, as: StoreSettings
   alias MishkaCommerce.Stock.Location
   alias MishkaCommerce.Store.Helpers.SalesWords
   alias MishkaCommerce.Store.{SettingChange, ShownCurrency, StoreProfile}
@@ -253,15 +254,14 @@ defmodule MishkaCommerce.Store.Helpers.ChangeWords do
     do: gettext("Turned off: {$setting}", setting: label)
 
   defp set(%{type: :integer} = definition, label, %{"value" => value}) when is_binary(value) do
-    case {Integer.parse(value), definition[:unit]} do
-      {{number, ""}, unit} when is_binary(unit) ->
-        gettext("{$setting}: {$number} {$unit}",
+    case Integer.parse(value) do
+      {number, ""} ->
+        gettext("{$setting}: {$value}",
           setting: label,
-          number: Localized.number(number),
-          unit: Settings.text(unit)
+          value: StoreSettings.amount(definition.key, number)
         )
 
-      _no_unit ->
+      _no_number ->
         gettext("{$setting}: {$value}", setting: label, value: value)
     end
   end

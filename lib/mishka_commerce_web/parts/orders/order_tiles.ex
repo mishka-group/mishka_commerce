@@ -78,10 +78,11 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderTiles do
         gettext("Test orders hold no stock, pay no one and are in no report.")
 
       {false, %{"all" => all}} ->
-        gettext("Showing {$shown} of the {$total} latest orders. {$all} in all.",
-          shown: Localized.number(shown),
-          total: Localized.number(total || shown),
-          all: Localized.number(all)
+        gettext(
+          ".input {$total :number}\n.match $total\none {{Showing {$shown} of the {$total} latest order. {$all} in all.}}\n* {{Showing {$shown} of the {$total} latest orders. {$all} in all.}}",
+          shown: shown,
+          total: total || shown,
+          all: all
         )
 
       _not_yet ->
@@ -98,8 +99,8 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderTiles do
         value: Localized.number(counts["to_ship"]),
         note:
           gettext("{$held} on hold, {$packed} packed",
-            held: Localized.number(counts["on_hold"]),
-            packed: Localized.number(counts["packed"])
+            held: counts["on_hold"],
+            packed: counts["packed"]
           ),
         icon: "box",
         tone: if(counts["to_ship"] > 0, do: :warn, else: :ok),

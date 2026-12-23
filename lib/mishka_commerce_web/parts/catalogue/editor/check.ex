@@ -97,7 +97,12 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
           {word, most} <- @lengths,
           String.length(words[word]) > most,
           do:
-            {:texts, {"#{language}.#{word}", gettext("{$most} characters at most.", most: most)}}
+            {:texts,
+             {"#{language}.#{word}",
+              gettext(
+                ".input {$most :number}\n.match $most\none {{{$most} character at most.}}\n* {{{$most} characters at most.}}",
+                most: most
+              )}}
 
     if moment == :save and Draft.blank?(texts[main]["name"]),
       do: [{:texts, {"#{main}.name", nameless(main)}} | long],

@@ -9,6 +9,7 @@ defmodule MishkaCommerceWeb.Parts.Delivery.Words do
 
   alias MishkaCmsCore.Localized
   alias MishkaCommerce.Delivery.{Kinds, Places, Rates}
+  alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerceWeb.Design
   alias MishkaCommerceWeb.FieldTypes.Countries
 
@@ -53,10 +54,8 @@ defmodule MishkaCommerceWeb.Parts.Delivery.Words do
       (codes |> Enum.map(&Countries.name/1) |> Localized.sort_by(& &1)) ++
         Enum.map(rest, &Countries.name/1)
 
-    case Enum.split(names, @named) do
-      {names, []} -> Localized.list(names)
-      {names, more} -> Localized.list(names ++ [gettext("{$count} more", count: length(more))])
-    end
+    {named, more} = Enum.split(names, @named)
+    Bidi.named(named, length(more))
   end
 
   @doc "Whether a zone delivers."

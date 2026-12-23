@@ -240,9 +240,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Flow.Index do
 
   defp kinds_said(count) do
     gettext("{$core} always there, {$plugin} from an add-on, {$store} yours",
-      core: FlowWords.number(count[:core] || 0),
-      plugin: FlowWords.number(count[:plugin] || 0),
-      store: FlowWords.number(count[:store] || 0)
+      core: count[:core] || 0,
+      plugin: count[:plugin] || 0,
+      store: count[:store] || 0
     )
   end
 
@@ -250,7 +250,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Flow.Index do
 
   defp most_said(count, %{label: name}) do
     gettext("{$count} of them after {$step}, the most",
-      count: FlowWords.number(count),
+      count: count,
       step: name
     )
   end

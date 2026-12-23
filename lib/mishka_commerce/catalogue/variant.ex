@@ -315,6 +315,10 @@ defmodule MishkaCommerce.Catalogue.Variant do
       description "The currency its price is in: its store's."
     end
 
+    calculate :options_label, :string, MishkaCommerce.Catalogue.Calculations.OptionsLabel do
+      description "Its values on one line, in the order of the product's options."
+    end
+
     calculate :look, :struct, {MishkaCommerce.Catalogue.Calculations.Look, of: :variant} do
       public? true
       filterable? false

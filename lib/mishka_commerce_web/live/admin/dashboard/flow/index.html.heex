@@ -173,7 +173,7 @@ SPDX-License-Identifier: Apache-2.0
         title={gettext("What the buyer follows")}
         sub={
           gettext("They see {$seen} of {$all}, with the names you gave the steps.",
-            seen: FlowWords.number(length(seen(@steps))),
+            seen: length(seen(@steps)),
             all: FlowWords.steps(length(@steps))
           )
         }

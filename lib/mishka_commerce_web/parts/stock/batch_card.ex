@@ -45,7 +45,12 @@ defmodule MishkaCommerceWeb.Parts.Stock.BatchCard do
     do: gettext("late, {$day}", day: Localized.date(day, :MMMd))
 
   defp comes(day, days),
-    do: gettext("{$day}, in {$days}", day: Localized.date(day, :MMMd), days: Words.days(days))
+    do:
+      gettext(
+        ".input {$count :number}\n.match $count\none {{{$day}, in {$count} day}}\n* {{{$day}, in {$count} days}}",
+        day: Localized.date(day, :MMMd),
+        count: days
+      )
 
   defp sum(batch) do
     Bidi.listed([
@@ -114,8 +119,9 @@ defmodule MishkaCommerceWeb.Parts.Stock.BatchCard do
   @spec receive_body(map()) :: String.t()
   def receive_body(batch) do
     [
-      gettext("{$units} go on the shelf now: {$lines}.",
-        units: Words.units(batch.units),
+      gettext(
+        ".input {$count :number}\n.match $count\none {{{$count} unit goes on the shelf now: {$lines}.}}\n* {{{$count} units go on the shelf now: {$lines}.}}",
+        count: batch.units,
         lines: lines(batch)
       ),
       batch.brings_back > 0 && gettext("Buyers can order what was sold out again."),

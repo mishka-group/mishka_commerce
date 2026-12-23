@@ -90,7 +90,7 @@ defmodule MishkaCommerceWeb.Parts.Buyers.SegmentCells do
   defp mail_words(0, _mail), do: gettext("nobody yet")
 
   defp mail_words(now, mail),
-    do: gettext("{$mail} of {$count}", mail: Localized.number(mail), count: Localized.number(now))
+    do: gettext("{$mail} of {$count}", mail: mail, count: now)
 
   @doc "The discounts that are only for it."
   @spec used_in(map()) :: Phoenix.LiveView.Rendered.t()

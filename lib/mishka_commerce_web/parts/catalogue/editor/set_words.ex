@@ -10,7 +10,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.SetWords do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  alias MishkaCmsCore.Localized
   alias MishkaCommerce.Money
   alias MishkaCommerceWeb.FieldTypes.Money, as: Typed
   alias MishkaCommerceWeb.Parts.Catalogue.Editor.{Draft, Held}
@@ -20,7 +19,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.SetWords do
   def left(%{"to_sell" => nil}), do: gettext("Its stock is not counted")
 
   def left(%{"to_sell" => count}),
-    do: gettext("{$count} to sell", count: Localized.number(count))
+    do: gettext("{$count} to sell", count: count)
 
   @doc "What the units of a part cost together, or a dash while it has no price."
   @spec together(map(), String.t() | nil) :: String.t()
@@ -110,7 +109,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.SetWords do
       {count, name} ->
         gettext(
           "It can sell {$count} now: what its parts allow, and {$part} holds it back. An order takes the parts off the shelf.",
-          count: Localized.number(count),
+          count: count,
           part: name
         )
     end

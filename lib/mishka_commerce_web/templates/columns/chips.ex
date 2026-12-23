@@ -39,7 +39,7 @@ defmodule MishkaCommerceWeb.Templates.Columns.Chips do
         <bdi aria-hidden="true">{word}</bdi>
       </Components.chip>
       <span :if={@more > 0} aria-hidden="true" class="text-[11px] font-bold text-[#6f6d68]">
-        {gettext("+{$count}", count: Localized.number(@more))}
+        {gettext("+{$count}", count: @more)}
       </span>
     </span>
     """

@@ -727,7 +727,7 @@ defmodule MishkaCommerce.Catalogue.Product do
 
   calculations do
     calculate :name_in, :string, NameIn do
-      description "The name in `language`, else the first there is, for a list and its sort."
+      description "The name in `language`, else the first there is, for a list and its sort. The order is the database's, not the language's own."
       argument :language, :string, allow_nil?: false
     end
 

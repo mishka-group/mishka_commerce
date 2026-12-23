@@ -156,8 +156,8 @@ defmodule MishkaCommerceWeb.Parts.Offers.List do
   def used_words(uses, limit),
     do:
       gettext("{$count} of {$limit}",
-        count: Localized.number(uses),
-        limit: Localized.number(limit)
+        count: uses,
+        limit: limit
       )
 
   @doc "What the orders that used it came to."
