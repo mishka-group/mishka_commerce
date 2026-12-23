@@ -8,7 +8,8 @@ defmodule MishkaCommerce.Mail.Sending do
   as a plugin may be asked, and is done again from the start when the job is tried again.
 
   It is asked as late as it can be: a buyer who paid a minute ago gets no "we wait for your payment", and one who pressed the stop link
-  gets no advert that was written before.
+  gets no advert that was written before. A store without a way to pay on a page has the order behind the button of "Pay now", with
+  how to pay in it.
   """
 
   alias MishkaCmsCore.Mail, as: Mailer
@@ -137,8 +138,6 @@ defmodule MishkaCommerce.Mail.Sending do
     end
   end
 
-  ## What it is about
-
   defp about(kind, %{trial: true} = letter, _order, _to),
     do: {:ok, Sample.about(kind, letter.language, letter.site_id)}
 
@@ -160,7 +159,6 @@ defmodule MishkaCommerce.Mail.Sending do
     with {:ok, link} <- link(kind, letter, order), do: {:ok, Map.put(base, :link, link)}
   end
 
-  # A store without a way to pay on a page has the order behind the button, with how to pay in it.
   defp button(%{key: key}, %{} = order) when key in @to_pay do
     if BehindLink.ways(order) == [], do: "See the order"
   end
@@ -214,8 +212,6 @@ defmodule MishkaCommerce.Mail.Sending do
       _no_page -> Links.shop(language, site_id)
     end
   end
-
-  ## What it says
 
   defp written(kind, template, %{site_id: site_id} = letter, about, to) do
     words = Templates.words(kind, template, letter.language, site_id)

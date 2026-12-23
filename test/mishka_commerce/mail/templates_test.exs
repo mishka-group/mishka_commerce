@@ -5,10 +5,12 @@
 defmodule MishkaCommerce.Mail.TemplatesTest do
   use MishkaCommerce.Test.Case, async: true
 
+  import MishkaCmsCore.Test.Text, only: [unmarked: 1]
   import MishkaCommerce.Test.{Mail, Sales}
   import Swoosh.TestAssertions
 
   alias MishkaCommerce.Mail.{Kind, Templates}
+  alias MishkaCommerce.Store.Helpers.Changes
   alias MishkaCommerceWeb.Shared.StoreName
 
   defp kiln, do: world() |> store(:kiln) |> speaks(["en", "es", "fr"]) |> person(:owner)
@@ -113,5 +115,15 @@ defmodule MishkaCommerce.Mail.TemplatesTest do
     |> person(:packer)
     |> writes("confirm", "en", "Heading", "Text")
     |> assert_refused("forbidden")
+  end
+
+  test "what somebody changed of an email is in the store's history, in words" do
+    world = world() |> store(:kiln) |> person(:owner)
+    {:ok, _template} = Templates.switch("shipped", false, as(world))
+
+    assert [%{text: text, area: "Emails"} | _older] =
+             Changes.last(site_id(world), person(world), 5)
+
+    assert unmarked(text) == "The email Your parcel is on its way was switched off"
   end
 end

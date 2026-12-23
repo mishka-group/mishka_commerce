@@ -23,7 +23,12 @@ defmodule MishkaCommerce.Mail.EmailTemplate do
     extensions: [AshEvents.Events, GuardedStruct.AshResource],
     fragments: [MishkaCommerce.Resources.Fragments.StorefrontPolicies]
 
+  use Gettext, backend: MishkaCmsCore.Gettext
+
+  @behaviour MishkaCommerce.Store.Told
+
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
+  alias MishkaCommerce.Mail.Kind
 
   @heading 70
   @text 400
@@ -138,6 +143,13 @@ defmodule MishkaCommerce.Mail.EmailTemplate do
     update_timestamp :updated_at, public?: true
   end
 
+  calculations do
+    calculate :name, :string, expr(email) do
+      public? true
+      description "What the store's history names it by."
+    end
+  end
+
   identities do
     identity :one_an_email, [:email]
   end
@@ -149,4 +161,29 @@ defmodule MishkaCommerce.Mail.EmailTemplate do
   @doc "The most characters of a text."
   @spec text_length() :: pos_integer()
   def text_length, do: @text
+
+  @impl MishkaCommerce.Store.Told
+  def told(:switch, %{"on" => on?}, key) when on? in [false, "false"],
+    do: gettext("The email {$email} was switched off", email: named(key))
+
+  def told(:switch, _data, key),
+    do: gettext("The email {$email} was switched on", email: named(key))
+
+  def told(:write, _data, key),
+    do: gettext("The text of the email {$email} was changed", email: named(key))
+
+  def told(:reset, _data, key),
+    do: gettext("The email {$email} went back to the text of Commerce", email: named(key))
+
+  @impl MishkaCommerce.Store.Told
+  def told_in, do: gettext("Emails")
+
+  defp named(nil), do: gettext("of the shop")
+
+  defp named(key) do
+    case Enum.find(Kind.own(), &(&1.key == key)) do
+      nil -> key
+      kind -> Gettext.dgettext(MishkaCmsCore.Gettext, "default", kind.label)
+    end
+  end
 end

@@ -63,5 +63,6 @@ first ones were written with the plan in `docs/plan/`.
 | [0045](0045-who-keeps-the-storefront-may-show-its-pages.md) | Who keeps the storefront may show, stop and publish its pages | storefront, permissions |
 | [0046](0046-what-a-thing-looks-like-is-worked-out-once.md) | What a product looks like is worked out in one place, and is never a name | catalogue, orders, plugins |
 | [0047](0047-a-seller-may-make-an-order-without-the-tax-service.md) | A seller may make an order while the tax service does not answer | orders, pay |
+| [0050](0050-an-email-is-a-row-before-it-is-sent.md) | An email is a row before it is sent | mail, plugins |
 
 Take the highest number you can see on every open branch and add one.

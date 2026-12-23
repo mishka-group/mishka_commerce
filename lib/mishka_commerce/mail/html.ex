@@ -22,10 +22,16 @@ defmodule MishkaCommerce.Mail.Html do
   @font "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
   @serif "Fraunces,Georgia,'Times New Roman',serif"
 
-  @doc "The whole page of the email."
-  @spec render(struct()) :: String.t()
-  def render(sheet) do
-    %{sheet: sheet, dir: Languages.direction(sheet.language), font: @font, serif: @serif}
+  @doc "The whole page of the email. `nonce` lets its `<style>` stand in a page of the admin, for a preview."
+  @spec render(struct(), String.t() | nil) :: String.t()
+  def render(sheet, nonce \\ nil) do
+    %{
+      sheet: sheet,
+      nonce: nonce,
+      dir: Languages.direction(sheet.language),
+      font: @font,
+      serif: @serif
+    }
     |> page()
     |> Phoenix.HTML.Safe.to_iodata()
     |> IO.iodata_to_binary()
@@ -41,7 +47,7 @@ defmodule MishkaCommerce.Mail.Html do
         <meta name="color-scheme" content="light dark" />
         <meta name="supported-color-schemes" content="light dark" />
         <title>{@sheet.subject}</title>
-        <style>
+        <style nonce={@nonce}>
           :root { color-scheme: light dark; supported-color-schemes: light dark; }
           a { color: inherit; }
           @media (max-width: 520px) { .pad { padding: 22px 18px !important; } .out { padding: 14px 8px !important; } }

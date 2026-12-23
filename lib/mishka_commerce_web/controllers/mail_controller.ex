@@ -17,7 +17,8 @@ defmodule MishkaCommerceWeb.MailController do
   the "one click" of RFC 8058, which a mail program sends by itself. A key nobody has reads the same as one that worked, so no page tells who is
   written to, but an order that is not there is a 404.
 
-  `l` is the language of the email.
+  `l` is the language of the email. The pages let a form end up on any `https:` address: a browser asks `form-action` about where a
+  press leads in the end too, and the page of a provider is anywhere.
   """
 
   use Phoenix.Controller, formats: []
@@ -207,7 +208,6 @@ defmodule MishkaCommerceWeb.MailController do
     end
   end
 
-  # A browser asks `form-action` about the page a form ends up on too, and a provider's is anywhere.
   defp private(conn, nonce) do
     policy =
       "default-src 'none'; style-src 'nonce-#{nonce}'; form-action 'self' https:; base-uri 'none'; frame-ancestors 'none'"

@@ -118,6 +118,16 @@ defmodule MishkaCommerce.Mail.Templates do
     end)
   end
 
+  @doc "What a store had written of an email, for `put_back/3`."
+  @spec kept(struct() | nil) :: %{texts: [map()], code: String.t() | nil}
+  def kept(nil), do: %{texts: [], code: nil}
+  def kept(%{texts: texts, code: code}), do: %{texts: Enum.map(texts, &shape/1), code: code}
+
+  @doc "Writes back what `kept/1` answered, for an Undo."
+  @spec put_back(String.t(), map(), keyword()) :: {:ok, struct()} | {:error, term()}
+  def put_back(key, %{texts: _texts, code: _code} = kept, opts),
+    do: change(key, opts, &MishkaCommerce.write_email(&1, kept, opts))
+
   defp kind(key, opts) do
     case Kind.fetch(key, opts[:tenant]) do
       {:ok, kind} -> {:ok, kind}
@@ -151,7 +161,7 @@ defmodule MishkaCommerce.Mail.Templates do
              message:
                dgettext_noop(
                  "errors",
-                 "{$wrong} is not a word this email knows. Write one of these, or no braces: {$known}."
+                 "%{wrong} is not a word this email knows. Write one of these, or no braces: %{known}."
                ),
              vars: [wrong: wrong, known: Enum.map_join(known, ", ", &"{#{&1}}")]
            )}

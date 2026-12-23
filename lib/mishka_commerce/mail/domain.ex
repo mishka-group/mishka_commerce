@@ -26,7 +26,13 @@ defmodule MishkaCommerce.Mail.Domain do
         action: :again,
         default_options: [return_skipped_upsert?: true]
 
+      define :try_email, action: :try_out
       define :heard_of_letter, action: :system_heard
     end
+
+    resource MishkaCommerce.Mail.EmailRow
+    resource MishkaCommerce.Mail.EmailText
+    resource MishkaCommerce.Mail.SenderForm
+    resource MishkaCommerce.Mail.TestAddressForm
   end
 end

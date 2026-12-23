@@ -34,6 +34,7 @@ current. A page that is not reachable from here fails `test/mishka_commerce/agen
 | [agents/delivery.md](agents/delivery.md) | zones, rates, pickup, local delivery, couriers, and the one call of the checkout | current |
 | [agents/store.md](agents/store.md) | the store, settings, languages, currencies | current |
 | [agents/storefront.md](agents/storefront.md) | what a visitor sees: blocks, pages, search, feeds, SEO, and what the cart gets | current |
+| [agents/mail.md](agents/mail.md) | the emails: which there are, how one is sent once, the page Emails | current |
 | [agents/tables-and-forms.md](agents/tables-and-forms.md) | our gervaz adapter, templates, field types, windows | current |
 | [agents/events-and-plugins.md](agents/events-and-plugins.md) | firing an event, adding a place or a kind | current |
 | [agents/test-kit.md](agents/test-kit.md) | what a test has at hand | current |

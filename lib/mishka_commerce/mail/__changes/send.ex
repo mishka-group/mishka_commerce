@@ -12,6 +12,9 @@ defmodule MishkaCommerce.Mail.Changes.Send do
 
   A channel of a plugin has no such job: it is sent before the transaction, with the id of the letter as the key a gateway tells a second
   try by.
+
+  The row is read again at the end: where an email is sent at once, as in a test, what became of it was told before the letter knew
+  its id.
   """
 
   use Ash.Resource.Change
@@ -96,8 +99,6 @@ defmodule MishkaCommerce.Mail.Changes.Send do
   defp told({:ok, :suppressed}, letter),
     do: Heard.write(letter, %{state: :skipped, reason: :plugin})
 
-  # The row is read again: where a mail is sent at once, as in a test, what became of it was told before the
-  # letter knew its id.
   defp told({:ok, %{id: id, site_id: site_id}}, letter) do
     delivery = Ash.get!(Delivery, id, tenant: site_id, authorize?: false)
     Heard.write(letter, Map.put(Heard.of(delivery), :delivery_id, id))

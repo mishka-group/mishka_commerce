@@ -104,8 +104,6 @@ defmodule MishkaCommerce.Mail.Writer do
   defp greeting(name) when name in [nil, ""], do: said("Hello,")
   defp greeting(name), do: said("Hi %{name},", name: name)
 
-  ## The words in braces
-
   defp values(kind, words, %{site_id: site_id} = about, language) do
     used = Braces.used(words.heading <> words.text)
 
@@ -242,8 +240,6 @@ defmodule MishkaCommerce.Mail.Writer do
   def row(label, value, strong \\ false)
   def row(_label, value, _strong) when value in [nil, false, ""], do: nil
   def row(label, value, strong), do: %{label: said(label), value: value, strong: strong}
-
-  ## Around it
 
   defp code(%{takes_code: true}, code) when is_binary(code) and code != "",
     do: %{label: said("Your code"), value: code}

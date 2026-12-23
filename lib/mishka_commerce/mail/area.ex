@@ -13,14 +13,31 @@ defmodule MishkaCommerce.Mail.Area do
 
   alias MishkaCommerce.Mail.Hooks
   alias MishkaCommerce.Settings
-  alias MishkaCommerceWeb.MailController
+  alias MishkaCommerceWeb.{EmailTextsExportController, MailController}
+  alias MishkaCommerceWeb.Live.Admin.Dashboard.Emails
 
   @permission ["admin:dashboard:commerce:storefront", "admin:api:commerce:storefront"]
 
   @impl true
-  def plugins, do: [Hooks.Delivered, Hooks.Failed, Hooks.NotConfigured, Hooks.Words]
+  def plugins,
+    do: [
+      Hooks.Delivered,
+      Hooks.Failed,
+      Hooks.NotConfigured,
+      Hooks.Words,
+      Hooks.Team.Placed,
+      Hooks.Team.Low
+    ]
 
   @impl true
+  def routes(:admin) do
+    [
+      {:live, "/commerce/emails", Emails.Index, :index},
+      {:get, "/commerce/emails/export", EmailTextsExportController, :show,
+       private: %{accepts: :any}}
+    ]
+  end
+
   def routes(:api) do
     for {verb, path, action} <- [
           {:get, "/commerce/emails/order/:key", :order},
@@ -40,6 +57,21 @@ defmodule MishkaCommerce.Mail.Area do
   def topics, do: ["emails"]
 
   @impl true
+  def menu do
+    [
+      %{
+        key: "commerce.emails",
+        label: gettext_noop("Emails"),
+        path: "/admin/dashboard/commerce/emails",
+        module: Emails.Index,
+        parent: "commerce.storefront",
+        order: 20,
+        permissions: ["admin:dashboard:commerce:storefront"]
+      }
+    ]
+  end
+
+  @impl true
   def settings do
     [
       Settings.define("commerce.emails.test_address", :string,
@@ -52,6 +84,18 @@ defmodule MishkaCommerce.Mail.Area do
           gettext_noop(
             "While it is empty they go to nobody. The buyer of a test order gets none."
           )
+      ),
+      Settings.define("commerce.notices.order", :boolean,
+        default: true,
+        permission: @permission,
+        label: gettext_noop("A new order"),
+        description: gettext_noop("To the people who may see the orders.")
+      ),
+      Settings.define("commerce.notices.stock", :boolean,
+        default: true,
+        permission: @permission,
+        label: gettext_noop("A product runs low"),
+        description: gettext_noop("When stock falls under the line set on its page.")
       )
     ]
   end

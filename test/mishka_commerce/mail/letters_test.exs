@@ -8,8 +8,6 @@ defmodule MishkaCommerce.Mail.LettersTest do
   import MishkaCommerce.Test.{Buyers, Mail, Sales}
   import Swoosh.TestAssertions
 
-  require Ash.Query
-
   alias Ash.ForbiddenField
   alias MishkaCommerce.Mail
   alias MishkaCommerce.Mail.Letter
@@ -70,7 +68,7 @@ defmodule MishkaCommerce.Mail.LettersTest do
       assert %ForbiddenField{} = letter.to
       assert %ForbiddenField{} = letter.name
 
-      looks_for = Ash.Query.filter(Letter, to == "mara@example.com")
+      looks_for = Ash.Query.filter_input(Letter, %{to: %{eq: "mara@example.com"}})
       assert [] = Ash.read!(looks_for, as(world))
       assert [%{to: to} | _more] = Ash.read!(looks_for, as(person(world, :owner)))
       assert to_string(to) == "mara@example.com"

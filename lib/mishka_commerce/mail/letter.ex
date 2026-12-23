@@ -39,7 +39,10 @@ defmodule MishkaCommerce.Mail.Letter do
     data_layer: AshPostgres.DataLayer,
     notifiers: [Ash.Notifier.PubSub],
     extensions: [AshOban],
-    fragments: [MishkaCommerce.Resources.Fragments.StorefrontPolicies]
+    fragments: [
+      MishkaCommerce.Mail.Fragments.SentList,
+      MishkaCommerce.Resources.Fragments.StorefrontPolicies
+    ]
 
   import Ash.Expr
 
@@ -47,7 +50,7 @@ defmodule MishkaCommerce.Mail.Letter do
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Accounts.Types.Email
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
-  alias MishkaCommerce.Mail.Changes.{Again, Send}
+  alias MishkaCommerce.Mail.Changes.{Again, Send, TryOut}
   alias MishkaCommerce.Mail.{Moments, Why}
   alias MishkaCommerce.Permissions
   alias MishkaCommerce.Resources.Changes.LinkKey
@@ -162,6 +165,15 @@ defmodule MishkaCommerce.Mail.Letter do
       change run_oban_trigger(:send)
     end
 
+    create :try_out do
+      description "Sends an email to the person who asks, to see how it looks."
+      accept [:email, :language]
+      validate {TenantContext, require_master: false}
+      change TryOut
+      change LinkKey
+      change run_oban_trigger(:send)
+    end
+
     update :system_send do
       description "Writes the email and hands it over, or says why nobody is written to."
       require_atomic? false
@@ -205,6 +217,7 @@ defmodule MishkaCommerce.Mail.Letter do
     end
 
     policy action([
+             :system_of_all,
              :system_post,
              :system_send,
              :system_outcome,
