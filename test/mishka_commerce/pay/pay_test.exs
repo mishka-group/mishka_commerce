@@ -328,18 +328,18 @@ defmodule MishkaCommerce.PayTest do
           key: "test_marked",
           label: "Marked",
           summary: "With a mark of its own.",
-          provider: "test_bank",
+          provider: "test_marked",
           tone: :warn,
           image: "/images/bank.svg"
       end
 
       world() |> store(:kiln) |> plug_in(Marked)
 
-      assert PayWay.look("test_bank") == %{icon: "card", tone: :warn, image: "/images/bank.svg"}
+      assert PayWay.look("test_marked") == %{icon: "card", tone: :warn, image: "/images/bank.svg"}
       assert PayWay.look("nobody") == %{icon: "card", tone: :info, image: nil}
       assert PayWay.look("stripe") != PayWay.look("paypal")
 
-      tile = render_component(&Components.tile/1, PayWay.look("test_bank"))
+      tile = render_component(&Components.tile/1, PayWay.look("test_marked"))
       assert tile =~ ~s(src="/images/bank.svg")
     end
 

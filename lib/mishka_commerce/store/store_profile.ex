@@ -33,7 +33,7 @@ defmodule MishkaCommerce.Store.StoreProfile do
   since its amounts are already in a currency. No person holds it; the sample world and the test kit
   call it as the system.
 
-  Anybody may read a store's currency, time zone and weights and whether it sells, which the shop's pages
+  Anybody may read a store's currency, time zone, weights and tile and whether it sells, which the shop's pages
   need (`:public_current`). The rest needs `admin:dashboard:commerce:settings`.
 
   ## Real time
@@ -96,7 +96,9 @@ defmodule MishkaCommerce.Store.StoreProfile do
     :state,
     :version,
     :inserted_at,
-    :updated_at
+    :updated_at,
+    :color,
+    :icon
   ]
 
   postgres do
