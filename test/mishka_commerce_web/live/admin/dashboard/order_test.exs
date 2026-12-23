@@ -56,7 +56,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrderTest do
     at_rest(view)
   end
 
-  defp of(world, name, params \\ %{}), do: Map.put(params, "order", World.thing(world, name).id)
+  defp of(world, name, params), do: Map.put(params, "order", World.thing(world, name).id)
 
   defp next(view), do: words(view, "commerce-order-next")
   defp there?(view, control), do: has_element?(view, "[data-testid=commerce-order-#{control}]")
