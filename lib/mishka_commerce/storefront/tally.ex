@@ -16,8 +16,7 @@ defmodule MishkaCommerce.Storefront.Tally do
 
   use GenServer
 
-  require Logger
-
+  alias MishkaCommerce.Failure
   alias MishkaCommerce.Storefront.{Feeds, SearchTerm, VisitDay, Visitor}
 
   @table __MODULE__
@@ -122,18 +121,17 @@ defmodule MishkaCommerce.Storefront.Tally do
   defp taken(resource, site_id, rows) do
     Enum.each(rows, &move(&1, -1))
     result = rows |> Enum.map(&fact/1) |> insert(resource, site_id)
-    if result != :ok, do: kept(rows, resource, result)
+    with {:error, errors} <- result, do: kept(rows, errors)
     for {key, _count, _found} <- rows, do: :ets.match_delete(@table, {key, 0, 0})
     result
   end
 
-  defp kept(rows, resource, error) do
-    Logger.warning(
-      "the counts of #{inspect(resource)} wait for the next minute: #{inspect(error)}"
-    )
-
+  defp kept(rows, errors) do
+    Failure.log("Writing the counts, kept for the next minute,", :error, class(errors), [])
     Enum.each(rows, &move(&1, 1))
   end
+
+  defp class(errors), do: errors |> List.wrap() |> Ash.Error.to_error_class()
 
   defp move({key, count, found}, way),
     do: :ets.update_counter(@table, key, [{2, way * count}, {3, way * found}], {key, 0, 0})

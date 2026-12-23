@@ -5,6 +5,7 @@
 defmodule MishkaCommerce.Storefront.ListingTest do
   use MishkaCommerce.Test.Case, async: true
 
+  import ExUnit.CaptureLog, only: [capture_log: 1]
   import MishkaCommerce.Test.Catalogue
   import MishkaCommerce.Test.Stock, only: [stocked: 3]
   import MishkaCommerce.Test.Storefront
@@ -170,6 +171,17 @@ defmodule MishkaCommerce.Storefront.ListingTest do
 
       world = person(world, :owner)
       assert [%{term: "teapot"}] = MishkaCommerce.list_found_nothing!(as(world))
+    end
+
+    test "is kept for the next minute when it cannot be written, and no log says it" do
+      nowhere = Ash.UUIDv7.generate()
+      on_exit(fn -> :ets.match_delete(Tally, {{:_, nowhere, :_, :_}, :_, :_}) end)
+      Tally.searched(nowhere, "blue teapot", true)
+      log = capture_log(fn -> assert {:error, _errors} = Tally.flush(nowhere) end)
+
+      assert log =~ "kept for the next minute"
+      refute log =~ "blue teapot"
+      assert [{_key, 1, 1}] = :ets.match_object(Tally, {{:_, nowhere, :_, :_}, :_, :_})
     end
 
     test "a plugin may change its words or stop it" do

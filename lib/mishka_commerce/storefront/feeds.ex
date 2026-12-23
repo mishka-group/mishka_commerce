@@ -14,7 +14,6 @@ defmodule MishkaCommerce.Storefront.Feeds do
   """
 
   require Ash.Query
-  require Logger
 
   alias MishkaCmsCore.Runtime.Seo
   alias MishkaCmsCore.Runtime.States.SiteState
@@ -142,7 +141,7 @@ defmodule MishkaCommerce.Storefront.Feeds do
     end
   rescue
     error ->
-      Logger.error("the feed #{key} was not built: #{Exception.message(error)}")
+      Failure.log("Building the feed #{key}", :error, error, __STACKTRACE__)
       :error
   end
 
@@ -323,9 +322,13 @@ defmodule MishkaCommerce.Storefront.Feeds do
       end
 
     FeedPart
-    |> Ash.Query.filter(feed_id == ^id and (is_nil(^now) or version != ^now))
+    |> Ash.Query.filter(feed_id == ^id)
+    |> but(now)
     |> Ash.bulk_destroy!(:system_drop, %{}, tenant: site_id, authorize?: false)
 
     :ok
   end
+
+  defp but(parts, nil), do: parts
+  defp but(parts, version), do: Ash.Query.filter(parts, version != ^version)
 end
