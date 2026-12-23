@@ -61,6 +61,7 @@ defmodule MishkaCommerce.Pay.Opening do
     same = Enum.find(open, &(Map.take(&1, names) == Map.take(terms, names)))
 
     cond do
+      Enum.any?(attempts, & &1.ended_order_id) -> {:error, Pay.cancelled()}
       minor == 0 -> {:error, gettext("There is nothing to pay.")}
       Enum.any?(open, &Settling.money_on?/1) -> {:error, on_its_way()}
       same != nil -> {:ok, same}

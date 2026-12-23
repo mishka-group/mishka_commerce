@@ -25,6 +25,9 @@ defmodule MishkaCommerce.Pay.Checkout do
   for, whatever the cart became. An attempt with `for_order_id` pays an order there already is, for what is still owed
   on it (`MishkaCommerce.Pay.checkout_order/3`). A cart has one order, and the database holds that.
 
+  When that order is cancelled, every attempt of its cart says so (`ended_order_id`): none of them is paid any more, and
+  what still arrives on one goes back (`MishkaCommerce.Pay.order_ended/2`).
+
   Only `MishkaCommerce.Pay.Moves` changes a state. Every write is the system's, and is announced on the `payments`
   topic. A job (`:tend`) ends at the provider what must not be paid any more and looks at the open ones no message
   came for.
@@ -117,6 +120,11 @@ defmodule MishkaCommerce.Pay.Checkout do
       accept [:state, :checkout_id, :payment_id, :order_id]
     end
 
+    update :system_order_ended do
+      description "Its order was cancelled, so no money on it is for an order any more."
+      accept [:ended_order_id]
+    end
+
     update :system_to_close do
       description "Notes a page of the provider that must not be paid any more."
       argument :page, :string, allow_nil?: false
@@ -166,7 +174,13 @@ defmodule MishkaCommerce.Pay.Checkout do
       authorize_if always()
     end
 
-    policy action([:to_tend, :system_write, :system_move, :system_to_close]) do
+    policy action([
+             :to_tend,
+             :system_write,
+             :system_move,
+             :system_order_ended,
+             :system_to_close
+           ]) do
       forbid_if always()
     end
 
@@ -245,6 +259,10 @@ defmodule MishkaCommerce.Pay.Checkout do
     attribute :for_order_id, :uuid,
       public?: true,
       description: "The order it was opened to pay, when there was one already."
+
+    attribute :ended_order_id, :uuid,
+      public?: true,
+      description: "The order of its cart, once that is cancelled."
 
     attribute :payment_id, :uuid, public?: true, description: "The payment that is for it."
     attribute :order_id, :uuid, public?: true, description: "The one order it pays."

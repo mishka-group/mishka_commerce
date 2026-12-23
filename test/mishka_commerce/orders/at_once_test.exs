@@ -7,17 +7,165 @@ defmodule MishkaCommerce.Orders.AtOnceTest do
   use ExUnit.Case, async: false
 
   import MishkaCommerce.Test.Buyers, only: [credit: 3, customer: 3]
+  import MishkaCommerce.Test.Catalogue, only: [live: 2, variant: 2]
+  import MishkaCommerce.Test.Offers, only: [discount: 3, price: 3]
+  import MishkaCommerce.Test.Pay, only: [bought: 3, connected: 3, payments: 1, worked: 1]
   import MishkaCommerce.Test.Sales
+  import MishkaCommerce.Test.Stock, only: [assert_stock: 3, stocked: 3]
   import MishkaCommerce.Test.World
 
   alias MishkaCommerce.Buyers
-  alias MishkaCommerce.Orders.{Flow, Placing}
+  alias MishkaCommerce.Offers.DiscountUse
+  alias MishkaCommerce.Orders.{Flow, Order, Placing}
   alias MishkaCommerce.Pay
   alias MishkaCommerce.Test.{AtOnce, Orders, Provider, Shop}
 
   defp shop, do: world() |> store(:kiln) |> person(:owner)
 
-  test "six orders at once have six numbers in a row, and the test orders their own" do
+  defp mug(world, more \\ %{}) do
+    %{id: id, product_id: product} = variant(world, :mug)
+    costs = %{quantity: 1, unit_minor: 5000, total_minor: 5000}
+
+    %{reference: "line", name: "Mug", product_id: product, variant_id: id}
+    |> Map.merge(costs)
+    |> Map.merge(more)
+  end
+
+  defp cancels(world, order),
+    do: MishkaCommerce.cancel_order(order, %{end_reason: "Changed mind"}, as(world))
+
+  test "six test orders at once have six numbers of their own, and take none of the others" do
+    AtOnce.committed(fn ->
+      world = Shop.shop(world(), :kiln, mode: :test)
+      Orders.real(world)
+      bank = Provider.start()
+
+      ids =
+        for _n <- 1..6 do
+          checkout = Shop.opened(world, %{snapshot: bought(5000, "USD", %{})})
+          Provider.pay(bank, checkout.checkout_id)
+        end
+
+      AtOnce.run(6, fn n -> Provider.tell(world, bank, Enum.at(ids, n - 1)) end)
+      Shop.drives(world)
+
+      orders = MishkaCommerce.list_orders!(as(world))
+      assert Enum.all?(orders, & &1.test)
+
+      assert ~w(T0001 T0002 T0003 T0004 T0005 T0006) ==
+               orders |> Enum.map(&(&1.number |> String.split("-") |> List.last())) |> Enum.sort()
+
+      assert profile(world).last_order_number == 1000
+    end)
+  end
+
+  for {name, held, way, who} <- [
+        {"the provider's word", false, "stripe:card", :word},
+        {"money that is only held on the card", true, "stripe:card", :word},
+        {"a transfer a person marks as arrived", false, "offline:bank_transfer", :mark},
+        {"the buyer who comes back, and the job", false, "stripe:card", :buyer}
+      ] do
+    test "a cancel and #{name}, at once, leave no money on a cancelled order" do
+      AtOnce.committed(fn ->
+        world = Shop.shop() |> connected("offline", mode: :live) |> live(:mug) |> stocked(:mug, 3)
+        Orders.real(world)
+        setting(world, "commerce.pay.capture_when_sent", unquote(held))
+        bank = Provider.start()
+        {order, comes} = waiting(world, bank, unquote(way), unquote(who))
+
+        AtOnce.run(4, fn
+          1 -> comes.()
+          2 -> cancels(world, order)
+          3 -> cancels(world, order)
+          _job -> Shop.drives(world)
+        end)
+
+        Shop.drives(world)
+        Shop.drives(world)
+        assert [payment] = payments(world)
+        assert_one_way(world, now(world, order), payment)
+      end)
+    end
+  end
+
+  defp waiting(world, _bank, "offline:" <> _ = way, :mark) do
+    Shop.opened(world, %{way: way, snapshot: snapshot(world, lines: [mug(world)])})
+    worked(world)
+    Shop.drives(world)
+    [order] = MishkaCommerce.list_orders!(as(world))
+    [payment] = payments(world)
+    {order, fn -> Ash.update!(payment, %{}, [action: :mark_paid] ++ as(world)) end}
+  end
+
+  defp waiting(world, bank, way, who) do
+    order = world |> sold(:sale, paid: false, lines: [mug(world)]) |> thing(:sale)
+    {:ok, %{checkout: checkout}} = Shop.rest(world, %{id: order.id, total: Shop.usd(5000)}, way)
+    id = Provider.pay(bank, checkout.checkout_id)
+    {order, fn -> comes(who, world, bank, checkout, id) end}
+  end
+
+  defp comes(:word, world, bank, _checkout, id), do: Provider.tell(world, bank, id)
+
+  defp comes(:buyer, _world, _bank, checkout, _id) do
+    {:ok, now} = Pay.refresh(checkout)
+    Pay.place_order(now)
+  end
+
+  defp assert_one_way(world, %{state: :ended, id: id} = order, payment) do
+    assert order.paid_minor == 0
+    assert order.payment_state in [:awaiting, :failed]
+    assert %{order_id: nil, needs: :order_ended, late_order_id: ^id} = payment
+    assert [%{id: waits}] = Shop.needs_you(world)
+    assert waits == payment.id
+    assert_stock(world, :mug, on_shelf: 3, held: 0, to_sell: 3)
+  end
+
+  defp assert_one_way(world, %{state: :open, id: id} = order, payment) do
+    assert order.payment_state in [:paid, :held]
+    assert %{order_id: ^id, needs: nil, late_order_id: nil} = payment
+    assert Shop.needs_you(world) == []
+    assert_stock(world, :mug, on_shelf: 3, held: 1, to_sell: 2)
+  end
+
+  test "two cancels at once free the stock, the discount and the credit once" do
+    AtOnce.committed(fn ->
+      world =
+        shop()
+        |> live(:mug)
+        |> stocked(:mug, 3)
+        |> customer(:mara, email: "mara@example.com")
+        |> credit(:mara, 1000)
+        |> discount(:spring, code: "SPRING")
+
+      applied = price(world, "SPRING", by: :mara, cart: [minor: 5000, delivery_minor: 0])
+
+      world =
+        sold(world, :sale,
+          paid: false,
+          lines: [mug(world, %{discount_minor: 500, total_minor: 4500})],
+          customer_id: thing(world, :mara).id,
+          discount_minor: 500,
+          discounts: applied,
+          credit_minor: 1000,
+          total_minor: 3500
+        )
+
+      assert_stock(world, :mug, on_shelf: 3, held: 1, to_sell: 2)
+      order = thing(world, :sale)
+      answers = AtOnce.run(2, fn _n -> cancels(world, order) end)
+
+      assert [_one] = for({:ok, ended} <- answers, do: ended)
+      assert_stock(world, :mug, on_shelf: 3, held: 0, to_sell: 3)
+      assert Buyers.credit(thing(world, :mara)).minor == 1000
+      assert MishkaCommerce.get_discount!(thing(world, :spring).id, as(world)).uses_count == 0
+      uses = Ash.read!(DiscountUse, tenant: site_id(world), authorize?: false)
+      assert [%{returned_at: %DateTime{}}] = uses
+      assert [_once] = world |> history(:sale) |> Enum.filter(&(&1.kind == :cancelled))
+      assert %Order{state: :ended} = now(world, :sale)
+    end)
+  end
+
+  test "six orders at once have six numbers in a row" do
     AtOnce.committed(fn ->
       world = shop()
       snapshot = snapshot(world)

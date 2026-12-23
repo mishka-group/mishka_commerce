@@ -114,7 +114,9 @@ defmodule MishkaCommerce.Orders.Counting do
     end
   end
 
-  defp held?(order), do: attempts?(order, [:held])
+  @doc "Whether money for the order is held on a card."
+  @spec held?(struct()) :: boolean()
+  def held?(order), do: attempts?(order, [:held])
 
   defp keys(%{test: true}), do: :test
   defp keys(_real), do: :live

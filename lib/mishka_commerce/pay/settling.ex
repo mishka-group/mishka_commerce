@@ -17,6 +17,7 @@ defmodule MishkaCommerce.Pay.Settling do
       payment, and is settled by the same rules but for those about one.
     * An attempt that pays the rest of an order was asked for less than the order cost when it was placed.
     * An attempt that was replaced or ended counts only when a person said so.
+    * Nothing pays an order that was cancelled, whoever accepts it. The payment keeps which order it came for.
     * The order has to be the one the buyer was asked to pay: the same cart, as it was, for the same sum. One that was
       there already may cost something else by now, and takes the money only while it owes it. That it owes nothing any
       more only its own total says (`:paid_twice`).
@@ -106,6 +107,9 @@ defmodule MishkaCommerce.Pay.Settling do
 
   defp free(checkout, others, order) do
     cond do
+      checkout.ended_order_id != nil ->
+        {:error, :order_ended}
+
       Enum.any?(others, & &1.order_id) ->
         {:error, :paid_twice}
 
@@ -196,6 +200,67 @@ defmodule MishkaCommerce.Pay.Settling do
 
   defp unowed(_checkout, _payment), do: :ok
 
+  @doc """
+  The order `order_id` is cancelled: nothing of its cart can be paid any more, and what is waited for by hand is no money of
+  the order. Call it in the transaction that ends the order, which holds the order's row. The job ends the pages.
+  """
+  @spec order_ended(String.t(), String.t()) :: :ok
+  def order_ended(site_id, order_id) do
+    carts =
+      Checkout
+      |> Ash.Query.filter(order_id == ^order_id or for_order_id == ^order_id)
+      |> Ash.Query.select([:cart_id])
+      |> Ash.read!(tenant: site_id, authorize?: false)
+      |> Enum.map(& &1.cart_id)
+      |> Enum.uniq()
+      |> Enum.sort()
+
+    for cart_id <- carts,
+        do: {:ok, :ok} = Moves.cart(site_id, cart_id, &ended(&1, order_id))
+
+    :ok
+  end
+
+  @doc """
+  Whoever wrote the order of `payment` found it cancelled, though its attempt did not say so: it was opened after the
+  cancel. Written after their transaction, as `not_owed/1`.
+  """
+  @spec came_late(Payment.t()) :: :ok
+  def came_late(%Payment{site_id: site_id} = payment) do
+    with %Checkout{} = checkout <- checkout(payment.reference, site_id) do
+      {:ok, :ok} =
+        Moves.cart(site_id, checkout.cart_id, fn attempts ->
+          order_id = checkout.for_order_id || Enum.find_value(attempts, & &1.order_id)
+          :ok = ended(attempts, order_id)
+          now = attempts |> Enum.find(&(&1.id == checkout.id)) |> Moves.now()
+          heard(now, [], payment(payment.id, site_id, :for_update))
+        end)
+    end
+
+    :ok
+  end
+
+  defp ended(attempts, order_id) do
+    :ok = supersede(attempts)
+    waited = Enum.filter(attempts, &(&1.state == :waiting))
+    for attempt <- waited, do: {:ok, _closed} = Moves.move(attempt, :closed)
+
+    for %{ended_order_id: nil} = attempt <- attempts,
+        do: :ok = Moves.note(attempt, :system_order_ended, %{ended_order_id: order_id})
+
+    for %{payment_id: "" <> id, site_id: site_id} <- waited,
+        do: id |> payment(site_id, :for_update) |> late(order_id)
+
+    :ok
+  end
+
+  defp late(%{needs: :order_ended}, _order_id), do: :ok
+
+  defp late(payment, order_id) do
+    _written = write(payment, :system_order_ended, %{late_order_id: order_id})
+    :ok
+  end
+
   @doc "Whether `checkout` has its money on it, that no order took yet and nobody gives back."
   @spec money_on?(Checkout.t()) :: boolean()
   def money_on?(%Checkout{id: id, site_id: site_id}) do
@@ -211,6 +276,10 @@ defmodule MishkaCommerce.Pay.Settling do
     {:ok, _closed} = Moves.move(checkout, :closed, %{}, from: @waits)
     needs(payment, :money_gone)
   end
+
+  defp heard(%{ended_order_id: "" <> order_id, state: state}, _others, payment)
+       when state != :settled or payment.order_id == nil,
+       do: late(payment, order_id)
 
   defp heard(_checkout, _others, %{order_id: "" <> _}), do: :ok
 
@@ -242,6 +311,7 @@ defmodule MishkaCommerce.Pay.Settling do
     with :ok <- linked(checkout, payment, order.id),
          :ok <- unless_settled(checkout),
          :ok <- not_given_back(payment),
+         :ok <- not_ended(checkout),
          :ok <- verdict(checkout, others, payment),
          :ok <- same_order(checkout, order),
          {:ok, stands} <- standing(checkout, payment),
@@ -257,6 +327,9 @@ defmodule MishkaCommerce.Pay.Settling do
 
   defp unless_settled(%{state: :settled} = checkout), do: {:already, checkout}
   defp unless_settled(_checkout), do: :ok
+
+  defp not_ended(%{ended_order_id: nil}), do: :ok
+  defp not_ended(_cancelled), do: {:error, :order_ended}
 
   defp not_given_back(%{given_back_at: nil}), do: :ok
   defp not_given_back(_payment), do: {:error, :given_back}

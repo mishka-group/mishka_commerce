@@ -44,7 +44,7 @@ defmodule MishkaCommerce.Pay.Driving do
   @event [:mishka_cms, :commerce_pay, :drive]
   @longest 360
 
-  @type outcome :: :done | :later | :not_owed | {:refused, String.t()}
+  @type outcome :: :done | :later | :not_owed | :order_ended | {:refused, String.t()}
 
   @doc "Does what `payment` still needs. `placing` are the modules that write orders."
   @spec drive(Payment.t(), [module()]) :: outcome()
@@ -104,6 +104,7 @@ defmodule MishkaCommerce.Pay.Driving do
       case asked(module, checkout, payment) do
         {:refuse, sentence} -> {:halt, {:refused, sentence}}
         {:error, :paid_twice} -> {:halt, :not_owed}
+        {:error, :order_ended} -> {:halt, :order_ended}
         {:error, _reason} -> {:cont, :later}
         {_state, %Checkout{}} -> {:halt, :done}
       end
@@ -129,6 +130,7 @@ defmodule MishkaCommerce.Pay.Driving do
 
   defp after_all(outcome, %{id: id, site_id: site_id} = payment, sent) do
     if outcome == :not_owed, do: Settling.not_owed(payment)
+    if outcome == :order_ended, do: Settling.came_late(payment)
 
     left = id |> Settling.payment(site_id) |> todo()
 

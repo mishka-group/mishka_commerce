@@ -28,6 +28,10 @@ defmodule MishkaCommerce.Orders.Placing do
 
   The order is there: the payment is settled with it, and its money counted again.
 
+  An order that was cancelled takes no money. The gate has the last word on it under the lock of the order, so a payment and a
+  cancel at the same moment end in one of two ways: the money is the order's and the cancel is refused, or the order is ended
+  and the money waits in "Needs you" with the order it came for (`MishkaCommerce.Pay.late/2`). It takes no stock and frees none.
+
   ## A test
 
   An attempt with test keys writes a test order: no stock, no discount, no credit, no customer, and a number of its own row.
@@ -194,6 +198,11 @@ defmodule MishkaCommerce.Orders.Placing do
   end
 
   defp settled(_checkout, _payment, nil), do: {:error, :no_order}
+
+  defp settled(%{state: :settled} = checkout, _payment, %{state: :ended}),
+    do: {:already, checkout}
+
+  defp settled(_checkout, _payment, %{state: :ended}), do: {:error, :order_ended}
 
   defp settled(%{key_set: :test}, _payment, %{test: false}),
     do: {:refuse, gettext("This is test money, and the order is real.")}
