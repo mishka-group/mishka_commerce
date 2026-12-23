@@ -100,7 +100,7 @@ defmodule MishkaCommerce.Stock.StockMove do
 
         prepare build(
                   sort: [inserted_at: :desc, id: :desc],
-                  load: [location: [:name], shelf: [:name]]
+                  load: [location: [:name], shelf: [:name, :look]]
                 )
 
         multitenancy if(master?, do: :bypass_all, else: :enforce)

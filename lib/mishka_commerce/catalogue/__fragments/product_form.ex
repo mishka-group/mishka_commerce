@@ -16,7 +16,7 @@ defmodule MishkaCommerce.Catalogue.Fragments.ProductForm do
   use Spark.Dsl.Fragment, of: Ash.Resource, extensions: [MishkaGervaz.Resource]
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
-  alias MishkaCommerceWeb.FieldTypes.{KindFields, ProductDraft}
+  alias MishkaCommerceWeb.FieldTypes.{Color, IconPick, KindFields, ProductDraft}
 
   alias MishkaCommerceWeb.Parts.Catalogue.Editor.{
     Draft,
@@ -71,6 +71,14 @@ defmodule MishkaCommerce.Catalogue.Fragments.ProductForm do
 
         group :status do
           fields [:status_to]
+        end
+
+        group :tile do
+          fields [:color, :icon]
+
+          ui do
+            columns 1
+          end
         end
 
         group :where do
@@ -193,6 +201,25 @@ defmodule MishkaCommerce.Catalogue.Fragments.ProductForm do
 
           ui do
             label fn -> dgettext("mishka_gervaz", "Status") end
+          end
+        end
+
+        field :color, Color do
+          ui do
+            label fn -> dgettext("mishka_gervaz", "Colour") end
+
+            description fn ->
+              dgettext(
+                "mishka_gervaz",
+                "An option value with a colour of its own, such as Moss, shows that one."
+              )
+            end
+          end
+        end
+
+        field :icon, IconPick do
+          ui do
+            label fn -> dgettext("mishka_gervaz", "Icon") end
           end
         end
 

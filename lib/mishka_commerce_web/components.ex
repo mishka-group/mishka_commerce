@@ -26,7 +26,9 @@ defmodule MishkaCommerceWeb.Components do
   use Phoenix.Component
   use Gettext, backend: MishkaCmsCore.Gettext
 
+  alias MishkaCmsCore.Runtime.Authoring.Icons, as: Library
   alias MishkaCmsCoreWeb.Live.Admin.LivePage
+  alias MishkaCommerce.Catalogue.Look
   alias MishkaCommerce.Money
   alias MishkaCommerceWeb.{Design, ThumbBar}
   alias MishkaCommerceWeb.UIAdapter.Icons
@@ -169,36 +171,92 @@ defmodule MishkaCommerceWeb.Components do
   end
 
   @doc """
-  The square of a product: its photo, or its own colour with its icon while it has none. `swatch` is
-  a colour (`"#e2d6bf"`) or a two-colour gradient as CSS writes it.
+  What a product or a variant looks like (`MishkaCommerce.Catalogue.Look`): its photo, or its colour with its icon.
+
+      <Components.swatch look={variant.look} size={34} />
+
+  `look` is what a read loaded as `look`, or what an order kept of it, and with none the tile is a quiet one with `icon`.
+  `photo` alone draws a picture that is of no product. Below 24 pixels it is a colour or a photo with no icon. It is decoration: the
+  name always stands beside it, since a colour alone tells nothing to who does not see it.
+
+  The CMS turns the whole admin over for the dark theme. A look is turned back, so Moss is the same green in both.
   """
-  attr(:swatch, :string, default: nil)
+  attr(:look, :any, default: nil)
   attr(:photo, :string, default: nil)
   attr(:icon, :string, default: "box")
-  attr(:size, :integer, default: 40)
+  attr(:size, :any, default: 40, doc: "its side in pixels, or nil when `class` sizes it")
+  attr(:icon_size, :integer, default: nil)
   attr(:class, :any, default: nil)
 
   @spec swatch(map()) :: Phoenix.LiveView.Rendered.t()
-  def swatch(assigns) do
+  def swatch(%{look: look, size: size} = assigns) do
+    look = Look.kept(look)
+
+    assigns =
+      assign(assigns,
+        photo: (look && look.photo) || assigns.photo,
+        icon: (look && look.icon) || assigns.icon,
+        own?: look != nil,
+        style: styled(size, look),
+        icon_size: assigns.icon_size || div((size || 40) * 45, 100)
+      )
+
     ~H"""
     <span
+      aria-hidden="true"
       class={[
-        "relative inline-flex flex-none items-center justify-center overflow-hidden rounded-[11px] border border-[#ecebe6] text-[rgba(58,56,47,0.55)]",
+        "relative inline-flex flex-none items-center justify-center overflow-hidden rounded-[11px] border",
+        (@own? && ["border-[rgba(120,116,104,0.22)]", Design.upright()]) ||
+          "border-[#ecebe6] bg-[#f2f1ec] text-[rgba(58,56,47,0.55)]",
         @class
       ]}
-      style={"width: #{@size}px; height: #{@size}px; background: #{@swatch || "#f2f1ec"}"}
+      style={@style}
     >
       <img
         :if={@photo}
-        src={@photo}
+        src={at(@photo)}
         alt=""
         loading="lazy"
-        class="absolute inset-0 size-full object-cover [[data-theme=dark]_&]:[filter:invert(1)_hue-rotate(180deg)]"
+        class={[
+          "absolute inset-0 size-full object-cover",
+          !@own? && Design.upright()
+        ]}
       />
-      <.glyph :if={!@photo} name={@icon} size={div(@size * 45, 100)} stroke="1.6" />
+      <.look_icon :if={!@photo and @icon_size > 10} name={@icon} size={@icon_size} />
     </span>
     """
   end
+
+  defp styled(nil, nil), do: nil
+  defp styled(size, nil), do: "width: #{size}px; height: #{size}px"
+  defp styled(nil, %Look{color: color, ink: ink}), do: "background: #{color}; color: #{ink}"
+  defp styled(size, look), do: styled(size, nil) <> "; " <> styled(nil, look)
+
+  @doc "An icon a product may have: one of Commerce's, or of the core's icon library."
+  attr(:name, :string, required: true)
+  attr(:size, :integer, default: 18)
+
+  @spec look_icon(map()) :: Phoenix.LiveView.Rendered.t()
+  def look_icon(assigns) do
+    assigns =
+      assign(
+        assigns,
+        :library,
+        if(!Icons.path(assigns.name), do: Library.svg(assigns.name, assigns.size))
+      )
+
+    ~H"""
+    {@library}<.glyph :if={!@library} name={known(@name)} size={@size} stroke="1.6" />
+    """
+  end
+
+  defp known(name), do: if(Icons.path(name), do: name, else: "box")
+
+  @doc "The address of a file of the media library."
+  @spec at(String.t()) :: String.t()
+  def at("/" <> _rest = path), do: path
+  def at("http" <> _rest = url), do: url
+  def at(path), do: "/" <> path
 
   @doc "A round avatar with the first letters of a name."
   attr(:name, :string, required: true)
@@ -425,6 +483,7 @@ defmodule MishkaCommerceWeb.Components do
   slot :fact, required: true do
     attr(:label, :string, required: true)
     attr(:wide, :boolean)
+    attr(:look, :any, doc: "of the product or variant a line is about (`swatch/1`)")
   end
 
   @spec facts(map()) :: Phoenix.LiveView.Rendered.t()
@@ -433,9 +492,17 @@ defmodule MishkaCommerceWeb.Components do
     <dl class="m-0" data-testid={@testid}>
       <div
         :for={fact <- @fact}
-        class="flex items-baseline justify-between gap-4 border-b border-[#f0efea] py-2.5 last:border-b-0"
+        class={[
+          "flex justify-between gap-4 border-b border-[#f0efea] py-2.5 last:border-b-0",
+          (fact[:look] && "items-center") || "items-baseline"
+        ]}
       >
-        <dt class="flex-none text-[12px] font-medium text-[#6f6d68]">{fact.label}</dt>
+        <dt class={[
+          "text-[12px] font-medium text-[#6f6d68]",
+          (fact[:look] && "flex min-w-0 items-center gap-2") || "flex-none"
+        ]}>
+          <.swatch :if={fact[:look]} look={fact.look} size={24} class="rounded-[7px]!" />{fact.label}
+        </dt>
         <dd class="m-0 min-w-0 text-end text-[12.5px] font-bold [overflow-wrap:anywhere] text-[#17161a]">
           {render_slot(fact)}
         </dd>

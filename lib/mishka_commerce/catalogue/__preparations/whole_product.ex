@@ -16,7 +16,7 @@ defmodule MishkaCommerce.Catalogue.Preparations.WholeProduct do
     :collections,
     :language_states,
     :texts,
-    :options,
+    options: [:swatches],
     photos: [:picture],
     variants: [:listed],
     parts: [:makes, part_variant: [:listed]],

@@ -8,7 +8,7 @@ defmodule MishkaCommerceWeb.Templates.Cards.CollectionCard do
 
       %{name: "Winter mugs", other_name: "冬のマグ", pill: Design.pill(:ok, "By rule"), count: "18 products",
         note: "Everything tagged winter…", chips: ["In the menu", %{text: "1 draft", tone: :warn}], store: "Kiln & Co.",
-        tiles: [%{photo: nil, swatch: "#e2d6bf", icon: "cup"}, …]}
+        tiles: [%Look{}, …]}
 
   The first four `tiles` are drawn as a square of small pictures (`tiles/1`). They and the `count` may also be what a live
   component draws once it knows them (`MishkaCommerceWeb.Parts.Catalogue.CollectionCount`). A chip is a word, or a map with its `text` and a `tone`, or
@@ -71,9 +71,8 @@ defmodule MishkaCommerceWeb.Templates.Cards.CollectionCard do
     <div class="grid h-fit grid-cols-2 gap-1">
       <Components.swatch
         :for={tile <- four(@tiles)}
-        photo={tile[:photo]}
-        swatch={tile[:swatch]}
-        icon={tile[:icon] || "plus"}
+        look={tile}
+        icon="plus"
         size={50}
       />
     </div>
@@ -104,6 +103,6 @@ defmodule MishkaCommerceWeb.Templates.Cards.CollectionCard do
 
   defp four(tiles) do
     given = Enum.take(tiles, 4)
-    given ++ List.duplicate(%{}, 4 - length(given))
+    given ++ List.duplicate(nil, 4 - length(given))
   end
 end

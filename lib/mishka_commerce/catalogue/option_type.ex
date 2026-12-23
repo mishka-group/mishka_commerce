@@ -8,12 +8,17 @@ defmodule MishkaCommerce.Catalogue.OptionType do
   A variant names its value of each by the option's name (`option_values` of
   `MishkaCommerce.Catalogue.Variant`), and a rename moves the variants with it.
 
+  `looks` says what a value looks like, by the value: `%{"Moss" => %{"color" => "#8f9f7c"}}`, or `"media_id"`, a picture of
+  the site's library. A value that is not in it has nothing of its own (`MishkaCommerce.Catalogue.Look`). `swatches` is the
+  same with the picture's address, for whoever draws the choice.
+
   Written from the product only (`MishkaCommerce.Catalogue.Fragments.Part`).
   """
 
   use Ash.Resource,
     otp_app: :mishka_commerce,
     domain: MishkaCommerce,
+    extensions: [GuardedStruct.AshResource],
     fragments: [
       MishkaCommerce.Resources.Fragments.CataloguePolicies,
       MishkaCommerce.Catalogue.Fragments.Part
@@ -21,10 +26,15 @@ defmodule MishkaCommerce.Catalogue.OptionType do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  @fields [:name, :values, :position]
+  @fields [:name, :values, :looks, :position]
 
   postgres do
     table "mishka_commerce_option_types"
+  end
+
+  guardedstruct do
+    auto_wire true
+    dynamic_field :looks, validator: {MishkaCommerce.Catalogue.Content.Swatches, :looks_field}
   end
 
   actions do
@@ -67,10 +77,27 @@ defmodule MishkaCommerce.Catalogue.OptionType do
       constraints min_length: 1, max_length: 24, items: [max_length: 40]
     end
 
+    attribute :looks, :map do
+      allow_nil? false
+      default %{}
+      public? true
+      description "The colour or the picture of a value, by the value."
+    end
+
     attribute :position, :integer do
       allow_nil? false
       default 0
       public? true
+    end
+  end
+
+  calculations do
+    calculate :swatches, :map, MishkaCommerce.Catalogue.Calculations.Swatches do
+      public? true
+      filterable? false
+      sortable? false
+
+      description "The colour, what is readable on it, and the picture of each value that has one."
     end
   end
 

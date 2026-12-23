@@ -40,7 +40,7 @@ defmodule MishkaCommerceWeb.UIAdapter do
   """
 
   alias MishkaCommerce.Helpers.Secret
-  alias MishkaCommerceWeb.UIAdapter.{Icons, Pieces}
+  alias MishkaCommerceWeb.UIAdapter.{Choosers, Icons, Pieces}
   alias MishkaGervaz.UIAdapters.Tailwind
   alias Phoenix.LiveView.JS
 
@@ -65,7 +65,10 @@ defmodule MishkaCommerceWeb.UIAdapter do
       :menu_item,
       :facts,
       :info,
-      :section_title
+      :section_title,
+      :color_input,
+      :color_choice,
+      :icon_choice
     ]
 
   use Gettext, backend: MishkaCmsCore.Gettext
@@ -92,6 +95,9 @@ defmodule MishkaCommerceWeb.UIAdapter do
   defdelegate facts(assigns), to: Pieces
   defdelegate info(assigns), to: Pieces
   defdelegate section_title(assigns), to: Pieces
+  defdelegate color_input(assigns), to: Choosers
+  defdelegate color_choice(assigns), to: Choosers
+  defdelegate icon_choice(assigns), to: Choosers
 
   def icon(%{name: name} = assigns) when is_binary(name) do
     case Icons.path(name) do

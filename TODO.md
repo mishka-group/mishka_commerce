@@ -65,11 +65,10 @@ grep -rn "# TODO" lib
   the page, as Collections do (`Shared.Counting`).
 - An address of a collection in each language (the storefront), and `opts` for `CollectionRule.holds/3`, before other plugins exist.
 - With the Io lane (8.1): Import, and an export as Excel or JSON that runs in the background.
+- Whether a product may go live with no photo at all, drawn as its tile, is the owner's to say. Now it needs one (`Sellable`), and only one
+  whose picture was thrown away stands without.
 - With the storefront: "View on the site" and the whole address. Now the card shows, and copies, the last part of it.
-- The colour of an option value, so a card, a variant and the editor show their swatches (#29, #30, #31). The editor shows a
-  variant's photo until then.
-- The editor has no box for a variant's barcode or its low mark (both are kept, and Stock sets the low mark), and an option
-  value cannot be renamed: it is removed and added (#31).
+- The editor has no box for a variant's barcode or its low mark (both are kept, and Stock sets the low mark) (#31).
 - Draw when their lanes land, in the editor: custom fields, "Ask Automation" (#31).
 - A plugin's kind cannot keep a key on a product: `kind_data` is not sealed, so the save refuses it. Sealing it needs
   `SealSecrets` for the product and for its variants, inside the save of `content:`.
@@ -164,6 +163,7 @@ grep -rn "# TODO" lib
 ## Stock
 
 - The Stock page has no Import and Export, no "Ask Automation" and no order number in its log until those lanes land.
+- The open orders of the samples hold no units and have no sales in the log, so "Held by orders" is 0 and "Lasts about" says "no sales yet" there.
 - The two emails of a back in stock request are notices nobody listens to until lane 5.3, and the pages of their links
   (`/commerce/back-in-stock/confirm/:key`, `/commerce/emails/stop/:key`) come with the block of the shop (lane 4.2).
   Until then an asked address waits for nothing and is deleted after 7 days.

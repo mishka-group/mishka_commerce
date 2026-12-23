@@ -18,8 +18,8 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Held do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Runtime.Languages
-  alias MishkaCommerce.Catalogue.Kinds
-  alias MishkaCommerceWeb.FieldTypes.StructFields
+  alias MishkaCommerce.Catalogue.{Kinds, Look, Looks}
+  alias MishkaCommerceWeb.FieldTypes.{Color, StructFields}
   alias MishkaCommerceWeb.Parts.Catalogue.Editor.{Check, Draft}
   alias MishkaGervaz.Errors
   alias MishkaGervaz.Form.Web.State.Helpers, as: StateHelpers
@@ -55,6 +55,33 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Held do
     do: form |> Phoenix.HTML.Form.input_value(name) |> to_string()
 
   def text(_still_loading, _name), do: ""
+
+  @doc """
+  What the product is drawn with while it is filled in: the colour and the icon that are chosen, and those it has while
+  nobody chose (`MishkaCommerce.Catalogue.Look`).
+  """
+  @spec chosen(map()) :: map()
+  def chosen(%{form: form} = state) do
+    %{site_id: site_id} = about(state)
+    product = product(state)
+
+    %{
+      color: form |> value(:color) |> Color.read() |> valid(),
+      icon: with("" <- text(state, :icon), do: nil),
+      untouched: Looks.untouched(product && product.id, Looks.palette(site_id)),
+      usual: Map.get(Kinds.icons(site_id), kind(state), Looks.usual_icon())
+    }
+  end
+
+  defp valid(typed) do
+    case Look.color(typed) do
+      {:ok, color} -> color
+      :error -> nil
+    end
+  end
+
+  defp value(%Phoenix.HTML.Form{} = form, name), do: Phoenix.HTML.Form.input_value(form, name)
+  defp value(_still_loading, _name), do: nil
 
   @doc "The kind that is picked."
   @spec kind(map()) :: String.t()
