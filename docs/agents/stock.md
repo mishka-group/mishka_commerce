@@ -23,6 +23,8 @@ all or nothing, never more than there is, no deadlock, safe to run again. To cal
 | `Stock.Shelf` | the list of the page, counted in one query |
 | `Stock.Check` | whether the numbers add up, and how they are set right |
 
+A shelf, a batch and a line of the log say what they look like: `load: [:look]`, drawn by `Components.swatch/1` (ADR 0046).
+
 ## What must stay true
 
 - **Every change of a shelf goes through `Ledger`**, so a level is the sum of its moves. A test ends with

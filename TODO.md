@@ -59,11 +59,10 @@ grep -rn "# TODO" lib
   with it" (#30). Until then the list counts the units sent.
 - "Same collection" of the related products (#31): the ways to fill them are hand and best sold.
 - With the Io lane (8.1): Import, and an export as Excel or JSON that runs in the background.
+- Whether a product may go live with no photo at all, drawn as its tile, is the owner's to say. Now it needs one (`Sellable`), and only one
+  whose picture was thrown away stands without.
 - With the storefront: "View on the site" and the whole address. Now the card shows, and copies, the last part of it.
-- The colour of an option value, so a card, a variant and the editor show their swatches (#29, #30, #31). The editor shows a
-  variant's photo until then.
-- The editor has no box for a variant's barcode or its low mark (both are kept, and Stock sets the low mark), and an option
-  value cannot be renamed: it is removed and added (#31).
+- The editor has no box for a variant's barcode or its low mark (both are kept, and Stock sets the low mark) (#31).
 - Draw when their lanes land, in the editor: custom fields, "Ask Automation" (#31).
 - A plugin's kind cannot keep a key on a product: `kind_data` is not sealed, so the save refuses it. Sealing it needs
   `SealSecrets` for the product and for its variants, inside the save of `content:`.

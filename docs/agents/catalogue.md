@@ -29,6 +29,7 @@ their parts in `lib/mishka_commerce_web/parts/catalogue/`. Decisions: ADR 0004, 
 | `create_product`, `update_product` with `content:` | the whole product or none of it. A list given is the whole list; an error's path is `[:content, :variants, 2]` |
 | `Catalogue.counts/1` | the tabs, tiles and foot from one count |
 | `Catalogue.each_product/3`, `Catalogue.reprice/2` | many at once, each in its own store; more than 100 raises, so a page refuses first, in words |
+| `load: [:look]` on a product, a variant or a shelf | what it is drawn with, one `Catalogue.Look`, by `Components.swatch/1`. `options: [:swatches]` has what each value of a picker shows |
 | `public_*` calls and relationships | the only way a visitor reads |
 | `Catalogue.ToSell.of/3` | units a buyer can have, a set through its parts |
 | `Catalogue.Kinds` | the one door to a product kind; a kind that fails refuses the sale and breaks no page |
@@ -59,6 +60,11 @@ their parts in `lib/mishka_commerce_web/parts/catalogue/`. Decisions: ADR 0004, 
 - **Plugins are asked before the transaction and told after commit** (the shared `Ask` and `Tell`,
   [events-and-plugins.md](events-and-plugins.md)). A set that follows a part's price is told by its own `:system_touch`.
 - **A set whose price follows its parts** changes in their transaction (`SetPrice`), and each is told.
+- **No page works out a photo, a colour or an icon** (ADR 0046). `Look.of/3` is the one place, `Looks` reads for it, and a colour
+  reaches a `style` only after `Look.color/1`. The editor gives it the facts of the draft (`Draft.facts/2`), so it shows a look before
+  the save.
+- **A live product may lose its last photo** when its picture is thrown out of the library. It stays live, as a tile, and can be saved.
+  Its own save cannot take the last one off, and none goes live without one.
 - **Limits**: 3 options, 24 variants, 8 photos, 12 parts, 8 related, 100 rows at once. More is refused, never cut off.
 - **A list costs the same number of queries for two rows and nine**; `products_test.exs` counts them.
 
