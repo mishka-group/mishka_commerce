@@ -92,6 +92,9 @@ grep -rn "# TODO" lib
   Invoices: a plugin adds them to Documents (`Plugin.OrderDocument`).
 - Tax that was told to a tax service is not told again after an order is changed: `pay/tax_registration.ex` has no call for a
   correction. The numbers lane, before a store collects tax through a service.
+- The search of the orders reads every row (about a second with 100,000 orders). A trigram index needs `pg_trgm`, which a host has to allow.
+- The tax of an order that is handed over is asked with the store's country alone: a store has no address in parts, and a tax service of
+  the United States wants a postcode. It is refused with that reason until Settings holds one.
 - New order takes one product; more are added with "Change this order".
 - What a payment's order is, and the tax collected, on the pages of money: the numbers lane.
 - What a courier says passes the steps between, a plugin's own too: its `ready/2` is not asked, and no history line and no

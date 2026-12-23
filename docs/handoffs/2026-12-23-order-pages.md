@@ -33,6 +33,23 @@ The list (#26), One order (#27), and what a seller does to an order there.
 - A person is named in a note by their name without spaces or by the first part of their email: the CMS has no user names.
 - A discount given by hand is not in New order: it has to be a part of `Offers.Applied` first (`TODO.md`).
 
+## How fast, with 100,000 orders in one store
+
+Milliseconds, on a busy Mac: all counts and tiles in one read 185, the sum beside the filters 73 (before it was split by tab), a page of
+14 rows 94, the tab To ship 34, today 22, the ways to pay 325, what a product sold 13. The search by number 985, by SKU 861, for words
+that fit nothing 1320: it reads every row, as there is no trigram index (`TODO.md`).
+
+## Seen in a browser
+
+Three sample stores, as the master on All stores, at 1440 wide. An order went from paid to delivered with the main button alone.
+What that showed and is cured: the sum was of all tabs and not of the open one, a cancelled order said to print its packing slip,
+the address of the United States was in the order of Germany, a new order that was handed over was refused, and support staff, who
+have no right to the catalogue, could pick no product.
+
+## For whoever changes shared files
+
+`.githooks/pre-commit` gives credo only `.ex` and `.exs`: it cannot read a template, and waited minutes to say so.
+
 ## Files for agents
 
 `docs/agents/orders.md`, ADR 0037 and 0038, `usage-rules/places.md`, `usage-rules/kinds.md`.

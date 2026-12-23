@@ -195,8 +195,22 @@ defmodule MishkaCommerce.Orders.Bill do
     case Tax.calculate(site_id, asked) do
       {:ok, answer} -> {:ok, taxed(lines, answer)}
       {:off, _sentence} -> :off
-      {:error, sentence} -> {:refuse, sentence}
+      {:error, sentence} -> {:refuse, no_tax(sentence, about.place)}
     end
+  end
+
+  defp no_tax(sentence, %{postcode: "" <> code}) when code != "" do
+    gettext(
+      "The tax could not be worked out, so nothing was done. {$reason} The service is set under Payments, Tax.",
+      reason: sentence
+    )
+  end
+
+  defp no_tax(sentence, _place) do
+    gettext(
+      "The tax could not be worked out, so nothing was done. {$reason} There is no address yet, and many tax services need one with a postcode.",
+      reason: sentence
+    )
   end
 
   defp taxed(lines, %TaxAnswer{} = answer) do

@@ -16,8 +16,8 @@ defmodule MishkaCommerce.Orders.SellerTest do
 
   alias AshOban.Test, as: Jobs
   alias MishkaCmsCore.Test.Text
+  alias MishkaCommerce.{Events, Test}
   alias MishkaCommerce.Orders.{Changing, Counting, Making, Order, Paying}
-  alias MishkaCommerce.Test
   alias MishkaCommerce.Test.{Orders, Provider, Shop}
 
   setup do
@@ -26,7 +26,7 @@ defmodule MishkaCommerce.Orders.SellerTest do
     %{world: world, bank: Provider.start()}
   end
 
-  defp line(world, quantity \\ 1) do
+  defp line(world, quantity) do
     %{id: id, product_id: product} = variant(world, :mug)
 
     %{
@@ -212,6 +212,21 @@ defmodule MishkaCommerce.Orders.SellerTest do
       assert {:ok, %{order: %{id: ^id}}} = made(world, %{id: id})
       assert order.total_minor == 2 * variant(world, :mug).price_minor
       assert_stock(world, :mug, on_shelf: 5, held: 2, to_sell: 3)
+    end
+
+    test "whose tax nobody can work out is not made, and says it is the tax" do
+      world =
+        world()
+        |> store(:kiln)
+        |> Test.Pay.connected()
+        |> live(:mug)
+        |> stocked(:mug, 5)
+        |> answer(Events.tax_before_calculate(), fn _payload -> {:refuse, "Not there."} end)
+
+      assert {:refuse, sentence} = made(world, %{})
+      assert sentence =~ "The tax could not be worked out" and sentence =~ "Not there."
+      assert sentence =~ "There is no address yet"
+      assert Ash.count!(Order, tenant: site_id(world), authorize?: false) == 0
     end
 
     test "that is paid and handed over is delivered", %{world: world} do
