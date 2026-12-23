@@ -205,7 +205,7 @@ defmodule MishkaCommerce.Stock.Shelf do
       filterable? false
       sortable? false
       constraints instance_of: MishkaCommerce.Catalogue.Look
-      description "Its photo, or its tile: what every page draws of it."
+      description "The look of the variant it is the shelf of."
     end
 
     calculate :units, :integer, expr(on_shelf - held - pre_ordered)

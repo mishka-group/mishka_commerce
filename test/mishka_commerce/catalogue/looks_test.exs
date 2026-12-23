@@ -41,7 +41,7 @@ defmodule MishkaCommerce.Catalogue.LooksTest do
   defp shop, do: world() |> store(:kiln) |> person(:owner)
   defp mug(world, facts \\ []), do: draft(world, :mug, [options: @glaze, photos: []] ++ facts)
 
-  defp look(world, name, values \\ nil) do
+  defp look(world, name, values) do
     world
     |> variant(name, values)
     |> Ash.load!(:look, as(world))
@@ -75,7 +75,7 @@ defmodule MishkaCommerce.Catalogue.LooksTest do
     colors = for n <- 1..12, do: of_product(world, :"p#{n}").color
     assert colors == for(n <- 1..12, do: of_product(world, :"p#{n}").color)
     assert Enum.all?(colors, &(&1 in Looks.palette(site_id(world))))
-    assert colors |> Enum.uniq() |> length() > 1
+    assert colors |> MapSet.new() |> MapSet.size() > 1
   end
 
   test "a plugin gives the palette, cleaned, and one that fails leaves Commerce's own" do
