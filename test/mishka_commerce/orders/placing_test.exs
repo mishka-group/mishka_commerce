@@ -12,12 +12,13 @@ defmodule MishkaCommerce.Orders.PlacingTest do
   import MishkaCommerce.Test.Pay, only: [bought: 3]
   import MishkaCommerce.Test.Sales
   import MishkaCommerce.Test.Shop, except: [orders: 1, paid: 3]
-  import MishkaCommerce.Test.Stock, only: [assert_stock: 3, stocked: 3]
+  import MishkaCommerce.Test.Stock, only: [assert_stock: 3, place: 2, stocked: 3, stocked: 4]
 
   alias MishkaCommerce.{Areas, Events, Offers, Pay}
   alias MishkaCommerce.Carts.Snapshot
   alias MishkaCommerce.Delivery.Answer
   alias MishkaCommerce.Orders.{Order, Placing}
+  alias MishkaCommerce.Stock.Levels
   alias MishkaCommerce.Test.{Orders, Provider, Shop}
 
   @buyer %{email: "mara@example.com", customer_name: "Mara Lind"}
@@ -106,6 +107,26 @@ defmodule MishkaCommerce.Orders.PlacingTest do
     |> assert_told(Events.order_placed(), &assert(&1.order.id == order.id))
     |> assert_told(Events.order_paid(), &assert(&1.order.number == order.number))
     |> assert_announced("orders", :created)
+  end
+
+  test "an order holds its units where they lie, and frees them there", %{world: world} do
+    world = world |> live(:mug) |> stocked(:mug, 1) |> place(:storeroom)
+    stocked(world, :mug, 5, at: :storeroom)
+    id = Ash.UUIDv7.generate()
+    MishkaCommerce.place_order_by_hand!(id, mugs(world, 3), as(world))
+    assert held(world) == %{shop: 1, storeroom: 2}
+    [order] = orders(world)
+    MishkaCommerce.cancel_order!(order, %{end_reason: "Changed mind"}, as(world))
+    assert held(world) == %{shop: 0, storeroom: 0}
+  end
+
+  defp held(world) do
+    storeroom = thing(world, :storeroom).id
+    %{id: id} = variant(world, :mug)
+
+    for level <- Levels.read([id], site_id(world))[id],
+        into: %{},
+        do: {if(level.location_id == storeroom, do: :storeroom, else: :shop), level.held}
   end
 
   test "what a plugin and a log are told has nothing of the buyer", %{world: world, bank: bank} do
