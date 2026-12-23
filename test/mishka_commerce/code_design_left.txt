@@ -29,7 +29,7 @@
 1 lib/mishka_commerce/test/world.ex
 1 lib/mishka_commerce_web/controllers/product_export_controller.ex
 2 lib/mishka_commerce_web/controllers/webhook_controller.ex
-2 lib/mishka_commerce_web/field_types/countries.ex
+1 lib/mishka_commerce_web/field_types/countries.ex
 1 lib/mishka_commerce_web/field_types/rate.ex
 2 lib/mishka_commerce_web/field_types/rule_rows.ex
 6 lib/mishka_commerce_web/field_types/struct_fields.ex

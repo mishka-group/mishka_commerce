@@ -16,6 +16,7 @@ defmodule MishkaCommerceWeb.FieldTypes.Countries do
     * `:notes` - what stands under a country, by its code: the zone it is in now (`%{"FR" => "In Europe"}`)
     * `:home` - the store's own country, marked "Home country" and shown first
     * `:only` - the codes to choose from, in place of all of them
+    * `:held` - the zone of each country that cannot be picked here (`%{"DE" => "Europe"}`), which a search for it says
     * `:rest` - `true` to offer "The rest of the world", which is `"*"` in the list
 
   Names are in the reader's language and sorted by it. A code that is no country is not taken.
@@ -68,6 +69,7 @@ defmodule MishkaCommerceWeb.FieldTypes.Countries do
         shown: shown,
         search: search,
         region: if(region == "", do: "all", else: region),
+        held: held(options[:held], search),
         rest?: options[:rest] == true,
         rest: @rest,
         regions: regions(),
@@ -133,8 +135,9 @@ defmodule MishkaCommerceWeb.FieldTypes.Countries do
           disabled={@disabled}
         />
       </div>
+      <UIAdapter.info :for={sentence <- @held} class="mt-2" content={sentence} />
       <UIAdapter.info
-        :if={@shown == []}
+        :if={@shown == [] and @held == []}
         class="mt-2"
         content={gettext("No country is called that. Try another word, or look in All.")}
       />
@@ -149,6 +152,24 @@ defmodule MishkaCommerceWeb.FieldTypes.Countries do
   defp sibling(name, field, key), do: String.replace_suffix(name, "[#{field.name}]", "[#{key}]")
 
   defp offered(options), do: options[:only] || Known.codes()
+
+  @named 3
+
+  defp held(held, search) when is_map(held) and search != "" do
+    held
+    |> Enum.map(fn {code, zone} -> {name(code), code, zone} end)
+    |> Enum.filter(fn {name, code, _zone} -> code != @rest and found?(code, name, search) end)
+    |> Localized.sort_by(&elem(&1, 0))
+    |> Enum.take(@named)
+    |> Enum.map(fn {name, _code, zone} ->
+      gettext("{$country} is in {$zone}. Move it on the page of a zone.",
+        country: name,
+        zone: zone
+      )
+    end)
+  end
+
+  defp held(_none_or_no_search, _search), do: []
 
   defp note(code, options) do
     case options[:home] do

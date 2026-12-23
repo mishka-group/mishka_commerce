@@ -157,7 +157,11 @@ grep -rn "# TODO" lib
   the postage cost, the days promised and real, "Latest parcels", the card "A parcel to", the cost of a label in "Try a cart", the
   card about customs, "Buy label" and "Open Fulfilment" of a courier, "Insure parcels". Emails (5.3): the message "Ready for pickup".
   Import / Export (8.1). How many visitors come from a country with no zone: the numbers lane.
-- A distance for local delivery needs the address on a map. Commerce has no such service, so `offers/2` offers it by distance only
-  to a caller that gives `distance`; without one it says `depends_on: :distance`.
-- Nothing calls `MishkaCommerce.Delivery.choose/3` until the checkout (5.1). `Delivery.promise/2` is for the product page and the cart
+- "Picked %" of a rate, the share of buyers who took it, needs orders: lane 5.4 counts `delivery.key` of the snapshots. The line
+  "Courier" of the card "This zone" needs a courier of a zone, and a rate has none (ADR 0030): lane 6.1, once a label is bought for it.
+- No plugin that measures a distance ships with Commerce, so local delivery by a distance waits for one
+  (`MishkaCommerce.Plugin.Distance`).
+- `parcels` and `way: :back` of `Delivery.Request` are for a caller that splits an order or takes it back: 6.1 and the returns.
+- Nothing calls `MishkaCommerce.Delivery.choose/3` until the checkout (5.1), which hands `seen_minor:` to it, `off_minor:` to
+  `Answer.to_snapshot/2` for a free delivery of a discount, and `:delivery` to `Pay.Tax.calculate/3`. `Delivery.promise/1` is for the product page and the cart
   of the shop, and `Delivery.ready/1` for the checks of the Overview.

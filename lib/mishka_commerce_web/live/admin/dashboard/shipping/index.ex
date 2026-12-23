@@ -31,7 +31,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Shipping.Index do
 
   alias MishkaCmsCore.Localized
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, LivePage, Windows}
-  alias MishkaCommerce.{Delivery, Events}
+  alias MishkaCommerce.{Delivery, Events, Plugins}
 
   alias MishkaCommerce.Delivery.{
     Area,
@@ -42,13 +42,15 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Shipping.Index do
     PickupPoint,
     Rates,
     ShippingRate,
-    ShippingZone
+    ShippingZone,
+    TryPlace
   }
 
   alias MishkaCommerce.Helpers.Reader
+  alias MishkaCommerce.Plugin.Carrier
   alias MishkaCommerceWeb.{Components, Design, Slots, UIAdapter}
   alias MishkaCommerceWeb.FieldTypes.Countries
-  alias MishkaCommerceWeb.Parts.Delivery.{Moves, TryOut, Words}
+  alias MishkaCommerceWeb.Parts.Delivery.{Moves, TryOut, Weightless, Words}
 
   alias MishkaCommerceWeb.Shared.{
     FormWindow,
@@ -94,6 +96,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Shipping.Index do
     :data
   ]
   @chips 8
+  @sizes ~w(small usual big)
+  @local_facts [:by, :postcodes, :distance, :price_minor, :from_minor, :arrives]
   @undo_seconds 60
 
   @impl true
@@ -107,8 +111,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Shipping.Index do
         tables: @tables,
         windows: @windows,
         rules: StoreSwitch.rules(Area),
-        try: %{country: nil, size: "usual"},
+        try: %{country: nil, postcode: nil, size: "usual"},
+        try_round: 0,
         answer: nil,
+        cart: nil,
         zone_id: nil
       )
       |> Ask.attach()
@@ -151,23 +157,25 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Shipping.Index do
       uncovered: uncovered,
       free_from: site_id |> Delivery.home_zone() |> Delivery.free_from(),
       on: Map.new(@switches, &{&1, Delivery.on?(&1, site_id)}),
-      place_count: length(MishkaCommerce.list_pickup_points!([query: [select: [:id]]] ++ scope)),
+      place_count: PickupPoint |> Ash.Query.for_read(:list, %{}, scope) |> Ash.count!(),
       local: MishkaCommerce.local_delivery!(scope),
-      courier_count: length(Ash.read!(CourierRow, scope)),
-      countries: TryOut.countries(zones, home, uncovered),
-      carts: TryOut.carts(site_id, currency)
+      courier_count: length(Plugins.all(Carrier, site_id)),
+      measured?: Rates.measures?(site_id),
+      weightless:
+        zones |> Enum.reject(& &1.paused) |> Enum.flat_map(& &1.rates) |> Weightless.find(site_id),
+      countries: TryOut.countries(zones, home, uncovered)
     )
     |> ask()
   end
 
-  defp ask(%{assigns: %{site_id: site_id, countries: countries, carts: carts}} = socket) do
+  defp ask(%{assigns: %{site_id: site_id, currency: currency, countries: countries}} = socket) do
     %{try: %{country: picked, size: size} = try} = socket.assigns
-    codes = Enum.map(countries, & &1.value)
-    country = if picked in codes, do: picked, else: List.first(codes)
-    new_socket = assign(socket, :try, %{try | country: country})
+    first = with %{value: code} <- List.first(countries), do: code
+    try = %{try | country: picked || first}
+    new_socket = assign(socket, :try, try)
 
     if connected?(socket),
-      do: start_async(new_socket, :try, fn -> TryOut.ask(site_id, country, carts[size]) end),
+      do: start_async(new_socket, :try, fn -> TryOut.ask(site_id, currency, size, try) end),
       else: new_socket
   end
 
@@ -191,11 +199,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Shipping.Index do
     do: {:noreply, StoreSwitch.flip(socket, key, Area, &refresh/1)}
 
   def handle_event("try_country", %{"option" => country}, socket),
-    do: {:noreply, try_with(socket, %{country: country})}
+    do:
+      {:noreply,
+       socket |> update(:try_round, &(&1 + 1)) |> try_with(%{country: country, postcode: nil})}
 
-  def handle_event("try_size", %{"option" => size}, %{assigns: %{carts: carts}} = socket)
-      when is_map_key(carts, size),
-      do: {:noreply, try_with(socket, %{size: size})}
+  def handle_event("try_size", %{"option" => size}, socket) when size in @sizes,
+    do: {:noreply, try_with(socket, %{size: size})}
 
   def handle_event("zone_add_rate", %{"id" => id}, socket) do
     socket = assign(socket, :zone_id, id)
@@ -222,7 +231,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Shipping.Index do
   end
 
   defp try_with(%{assigns: %{try: try}} = socket, change),
-    do: socket |> assign(try: Map.merge(try, change), answer: nil) |> ask()
+    do: socket |> assign(try: Map.merge(try, change), answer: nil, cart: nil) |> ask()
 
   defp local(nil, socket), do: FormWindow.show(socket, @windows.local)
 
@@ -256,8 +265,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Shipping.Index do
   defp scope(%{assigns: %{current_user: user}}), do: Reader.opts(user)
 
   @impl true
-  def handle_async(:try, {:ok, {:ok, answer}}, socket),
-    do: {:noreply, assign(socket, :answer, answer)}
+  def handle_async(:try, {:ok, {:ok, {answer, cart}}}, socket),
+    do: {:noreply, assign(socket, answer: answer, cart: cart)}
 
   def handle_async(:try, _failed, socket), do: {:noreply, assign(socket, :answer, :error)}
 
@@ -266,6 +275,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Shipping.Index do
   @impl true
   def handle_info({:store_picked, site_id}, socket),
     do: {:noreply, StorePick.keep(socket, site_id, @path)}
+
+  def handle_info({:try_place, place}, %{assigns: %{try: try}} = socket) do
+    if Map.merge(try, place) == try,
+      do: {:noreply, socket},
+      else: {:noreply, try_with(socket, place)}
+  end
 
   def handle_info({:row_action, "place_ask_remove", %{"id" => id}}, socket) do
     new_socket =
@@ -287,6 +302,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Shipping.Index do
     new_socket =
       case Moves.take_back(undo, scope(socket)) do
         :ok -> said(socket, :info, gettext("It is as it was before."))
+        {:ok, words} -> said(socket, :info, words)
         {:error, words} -> said(socket, :error, words)
       end
 
@@ -309,21 +325,27 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Shipping.Index do
     said(socket, :ok, Moves.made(rate, zone))
   end
 
-  defp saved(:update, %ShippingRate{id: id, name: name}, socket) do
+  defp saved(_mode, %TryPlace{}, socket), do: socket
+
+  defp saved(:update, %ShippingRate{id: id, name: name} = rate, socket) do
     before = socket.assigns.zones |> Enum.flat_map(& &1.rates) |> Enum.find(&(&1.id == id))
-    undo = before && Moves.before(before, @rate_facts)
+    undo = before && Moves.before(before, @rate_facts, rate)
     words = gettext("{$rate} is saved. New carts get the new price.", rate: name)
     said(socket, :ok, words, undo: undo)
   end
 
-  defp saved(:create, %PickupPoint{name: name}, socket) do
+  defp saved(:create, %PickupPoint{id: id, name: name}, socket) do
     words = [place: name, store: socket.assigns.site_name]
-    said(socket, :ok, gettext("{$place} is a pickup place of {$store} now.", words))
+
+    said(socket, :ok, gettext("{$place} is a pickup place of {$store} now.", words),
+      undo: {:move, id, "place_remove"}
+    )
   end
 
-  defp saved(_mode, %LocalDelivery{} = local, socket) do
+  defp saved(mode, %LocalDelivery{} = local, %{assigns: %{local: before}} = socket) do
     words = Words.local(local, socket.assigns.unit)
-    said(socket, :ok, gettext("Local delivery: {$rule}.", rule: words))
+    undo = local_undo(mode, before, local)
+    said(socket, :ok, gettext("Local delivery: {$rule}.", rule: words), undo: undo)
   end
 
   defp saved(:create, %Box{name: name}, socket),
@@ -331,6 +353,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Shipping.Index do
 
   defp saved(_update, %{name: name}, socket),
     do: said(socket, :ok, gettext("{$name} is saved.", name: name))
+
+  defp local_undo(:update, %LocalDelivery{} = before, saved),
+    do: Moves.before(before, @local_facts, saved)
+
+  defp local_undo(_create, _none, %{id: id}), do: {:move, id, "local_withhold"}
 
   defp refresh(socket) do
     new_socket = read(socket)

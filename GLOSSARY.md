@@ -238,7 +238,10 @@ A buyer collects the order at a pickup place of the store; it never needs a labe
 The store brings the order itself, by postcode or distance.
 
 **Offer (of the delivery)**:
-One line a buyer may pick at the delivery step, with its price and its `key`. Worked out for a cart, kept nowhere. Not a discount's offer.
+One line a buyer may pick at the delivery step, with its price and its `key`. Worked out for a cart, kept nowhere until it is chosen. Not a discount's offer.
+
+**Estimate (of the delivery)**:
+What a buyer who said no country reads, worked out for one at home. It cannot be chosen.
 
 **Usual box**:
 The box whose weight is added to every cart, so a price by weight is right.
