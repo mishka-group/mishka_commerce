@@ -116,6 +116,11 @@ defmodule MishkaCommerce.Orders.FlowStep do
       pagination offset?: true, keyset?: true, required?: false, countable: true
     end
 
+    read :public_name do
+      description "What a step is called, for everybody who may read an order that stands on it."
+      prepare build(select: [:id, :key, :kind, :name, :first_name, :icon], load: [:label])
+    end
+
     read :in_order do
       description "The steps the orders go through now, first to last. A new store has them from the first read."
       filter expr(is_nil(removed_at))
@@ -228,6 +233,10 @@ defmodule MishkaCommerce.Orders.FlowStep do
 
   policies do
     bypass AshOban.Checks.AshObanInteraction do
+      authorize_if always()
+    end
+
+    policy action(:public_name) do
       authorize_if always()
     end
 

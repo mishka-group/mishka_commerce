@@ -599,6 +599,7 @@ defmodule MishkaCommerce.Orders.Order do
 
     belongs_to :step, FlowStep do
       allow_nil? false
+      read_action :public_name
       description "The row of `step_key`, so the database keeps a step an order stands on."
     end
 

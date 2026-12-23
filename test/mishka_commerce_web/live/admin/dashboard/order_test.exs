@@ -116,6 +116,20 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrderTest do
       assert next(view) == "Handed over"
     end
 
+    test "a step of the store's own is named on the order and in the list", context do
+      %{site: site, world: world} = context
+      wrapping = %{name: "Gift wrapping", who: "packing", target_hours: 12, after: "paid"}
+      scope = [tenant: site.id, authorize?: false]
+      step = MishkaCommerce.add_flow_step!(wrapping, scope)
+      world = sold(world, :sale)
+      :ok = MishkaCommerce.Orders.reached(World.thing(world, :sale).id, step.key, site.id)
+      view = open(site, world, @reader)
+      assert words(view, "commerce-order-delivery-pill") == "Gift wrapping"
+      {:ok, list, _html} = live(admin_conn(site, @reader), @path)
+      at_rest(list)
+      assert words(list, "commerce-orders") =~ "Gift wrapping"
+    end
+
     test "a step is taken back from the toast", %{site: site, world: world} do
       world = sold(world, :sale)
       view = open(site, world, @packer)
