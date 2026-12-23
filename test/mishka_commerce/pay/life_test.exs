@@ -18,7 +18,7 @@ defmodule MishkaCommerce.Pay.LifeTest do
 
   alias MishkaCommerce.Carts.Snapshot
   alias MishkaCommerce.Pay
-  alias MishkaCommerce.Pay.{Checkout, Moves, Payment}
+  alias MishkaCommerce.Pay.{Checkout, Moves}
   alias MishkaCommerce.Test.{Orders, Provider}
 
   @by_hand MishkaCommerce.Test.Pay.by_hand?()

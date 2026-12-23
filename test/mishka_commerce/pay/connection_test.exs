@@ -9,7 +9,6 @@ defmodule MishkaCommerce.Pay.ConnectionTest do
 
   alias MishkaCommerce.Pay
   alias MishkaCommerce.Pay.{Keys, Tenant}
-  alias MishkaCommerce.Test.Bank
   alias MishkaPay.Credentials
 
   defp connect(world, attrs), do: MishkaCommerce.connect_provider(attrs, as(world))

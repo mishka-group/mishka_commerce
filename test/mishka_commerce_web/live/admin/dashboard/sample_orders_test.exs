@@ -16,8 +16,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SampleOrdersTest do
 
   import MishkaCommerce.Test.Pay, only: [by_hand?: 0]
 
-  require Ash.Query
-
   alias MishkaCmsCore.Runtime.States.SettingsState
   alias MishkaCmsCore.Test.Factory
   alias MishkaCommerce.Catalogue.Variant

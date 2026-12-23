@@ -11,7 +11,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentsTest do
 
   alias MishkaCommerce.Pay.{Payment, Tenant}
   alias MishkaCommerce.{Repo, Settings, Test, Topics}
-  alias MishkaCommerce.Test.{Bank, Hooks, Shop}
+  alias MishkaCommerce.Test.{Hooks, Shop}
   alias MishkaPay.Test, as: PayTest
 
   @moduletag :store
