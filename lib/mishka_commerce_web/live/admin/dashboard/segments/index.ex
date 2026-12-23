@@ -5,7 +5,7 @@
 defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Segments.Index do
   @moduledoc """
   The segments of a store, `/admin/dashboard/commerce/segments`: groups of buyers saved as a few conditions, and who is in
-  the one that is picked (`?seg=<id>`) right now. It asks for the customers permission, as it names buyers.
+  the one that is picked (`?seg=<id>`, or the largest) right now. It asks for the customers permission, as it names buyers.
 
   A master on All stores sees those of every store. The list and the form are
   `MishkaCommerce.Buyers.Fragments.SegmentList`, the members `MishkaCommerce.Buyers.Fragments.MemberList`.
@@ -76,6 +76,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Segments.Index do
 
   @impl true
   def handle_params(params, _uri, socket), do: {:noreply, pick(socket, params["seg"])}
+
+  defp pick(%{assigns: %{numbers: %{largest: %{id: id}}}} = socket, nil), do: pick(socket, id)
 
   defp pick(socket, id) do
     segment = find(id, socket.assigns.current_user)

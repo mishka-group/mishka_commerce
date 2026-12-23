@@ -22,8 +22,8 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
   `icons?: true` draws the buttons of a line as their icons, with the words for who listens, and on a phone puts them
   under the words.
 
-  A line of a thing with a picture has `look:` (`MishkaCommerce.Catalogue.Look`), `price:`, `stock:` and a `pill:`
-  (`MishkaCommerceWeb.Design.pill/2`).
+  A line of a thing with a picture has `look:` (`MishkaCommerce.Catalogue.Look`), `price:`, `stock:` in the colour of its
+  `stock_tone:`, and a `pill:` (`MishkaCommerceWeb.Design.pill/2`).
 
   Only `name` is needed. `look: :flow` draws the cards beside each other with an arrow between; without it,
   one line each.
@@ -232,7 +232,10 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
         </span>
         <span
           :if={@step.entry[:stock]}
-          class="hidden truncate text-[11px] font-semibold text-[#5c5a54] max-[760px]:block"
+          class={[
+            "hidden truncate text-[11px] font-semibold max-[760px]:block",
+            stock_color(@step.entry)
+          ]}
         >
           {Bidi.dotted([@step.entry[:price], @step.entry.stock])}
         </span>
@@ -248,7 +251,10 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
       </span>
       <span
         :if={@step.entry[:stock]}
-        class="w-[100px] flex-none text-[11.5px] font-semibold text-[#5c5a54] max-[760px]:hidden"
+        class={[
+          "w-[100px] flex-none text-[11.5px] font-semibold max-[760px]:hidden",
+          stock_color(@step.entry)
+        ]}
       >
         {@step.entry.stock}
       </span>
@@ -293,6 +299,8 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
     </div>
     """
   end
+
+  defp stock_color(entry), do: Design.tone(entry[:stock_tone] || :mute).fg
 
   attr(:step, :map, required: true)
   attr(:table, :map, required: true)

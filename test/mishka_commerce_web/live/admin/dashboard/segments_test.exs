@@ -64,7 +64,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SegmentsTest do
     assert words(view, "commerce-segments-tile-buyers") =~ "2"
     assert words(view, "commerce-segments-tile-mail") =~ "1"
     assert words(view, "commerce-segments-tile-largest") =~ "Studios"
-    assert has_element?(view, "[data-testid=commerce-segment-none]")
 
     view = open(keeper, "#{@path}?seg=#{id}")
     assert words(view, "commerce-segment-conditions") =~ "Has the tag Studio"
@@ -73,6 +72,16 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SegmentsTest do
     assert members =~ "mara.voss@example.com" and members =~ "finn.oder@example.com"
     refute members =~ "ada.whitfield"
     refute has_element?(view, "[data-testid=commerce-segment-discount]")
+  end
+
+  test "the largest is open until another is pressed", %{keeper: keeper, store: store} do
+    assert has_element?(open(keeper), "[data-testid=commerce-segment-none]")
+    segment(store, "Cafes", "Cafe")
+    segment(store)
+    segment(store, "Hotels", "Hotel")
+    view = open(keeper)
+    refute has_element?(view, "[data-testid=commerce-segment-none]")
+    assert words(view, "commerce-segment-picked") =~ "Studios"
   end
 
   test "with nobody in it says so of the email too", %{keeper: keeper, store: store} do
