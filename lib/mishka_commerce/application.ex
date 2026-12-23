@@ -5,7 +5,8 @@
 defmodule MishkaCommerce.Application do
   @moduledoc """
   Mishka Commerce's OTP application. It supervises the process group plugins run in
-  (`MishkaCommerce.PluginRun`), what the shop keeps in memory (`MishkaCommerce.Delivery.Told`) and the mishka_installer hooks the extension ships, each of which
+  (`MishkaCommerce.PluginRun`), what the shop keeps in memory (`MishkaCommerce.Delivery.Told`,
+  `MishkaCommerce.Storefront.Kept` and `MishkaCommerce.Storefront.Tally`) and the mishka_installer hooks the extension ships, each of which
   registers on its event when it starts.
   """
 
@@ -13,6 +14,7 @@ defmodule MishkaCommerce.Application do
 
   alias MishkaCommerce.{Areas, PluginRun}
   alias MishkaCommerce.Delivery.Told
+  alias MishkaCommerce.Storefront.{Kept, Tally}
 
   # The hooks on the CMS's own events that belong to no one area. An area ships its own.
   @shared [
@@ -35,7 +37,7 @@ defmodule MishkaCommerce.Application do
 
   @impl true
   def start(_type, _args) do
-    children = [{Task.Supervisor, name: PluginRun.supervisor()}, Told | plugins()]
+    children = [{Task.Supervisor, name: PluginRun.supervisor()}, Told, Kept, Tally | plugins()]
     Supervisor.start_link(children, strategy: :one_for_one, name: MishkaCommerce.Supervisor)
   end
 end

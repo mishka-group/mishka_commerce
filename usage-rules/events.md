@@ -27,6 +27,8 @@ A module that is a plain mishka_installer hook on the event runs too, for every 
 | `commerce:product:before_publish` | now | `product`: the `MishkaCommerce.Catalogue.Product`, still as it was | nothing | the save is refused with the sentence on `status`; the product stays as it was |
 | `commerce:product:before_delete` | now | `product` | nothing | the same, on `status` |
 | `commerce:collection:before_delete` | now | `collection`: the `MishkaCommerce.Catalogue.Collection` | nothing | refused; the collection stays, and the person reads the sentence |
+| `commerce:product:before_show` | now | `product`; `actor`: who looks, or `nil` | nothing | the product is not shown: its page answers "not found", and no list, search, feed or sitemap has it |
+| `commerce:search:before_query` | now | `query`: what the visitor typed; `language` | `query` | nothing is found, and the visitor reads the sentence |
 | `commerce:stock:before_move` | now | `move`: a map, below | nothing | the change is refused with the sentence on `units`, whole |
 | `commerce:store:before_create` | now | `store`: a map of `site_id` and `order_prefix`, as there is no profile yet | nothing | the site is made no store, and the installer shows the sentence |
 | `commerce:store:before_pause` | now | `store`: the `MishkaCommerce.Store.StoreProfile` | nothing | refused on `state`; the store stays open |
@@ -36,6 +38,7 @@ A module that is a plain mishka_installer hook on the event runs too, for every 
 | `commerce:order:before_place` | now | `order`: the facts of the order, with no number yet | nothing | no order is made. A payment that is there waits for a person of the store, who reads the sentence |
 | `commerce:order:before_step` | now | `order`; `step`: the key of the step it is about to reach | nothing | refused on `step_key`; the order stays where it is. Not asked when the money brings it to Paid |
 | `commerce:order:before_change` | now | `order`; `change`: `:hold`, `:release`, `:go_on_unpaid` or `:cancel` | nothing | refused on `state`; the order stays as it is |
+| `commerce:order:before_refund` | now | `order`; `amount_minor`: how much is about to go back | nothing | no money goes back, and the person reads the sentence |
 
 `order` is a `MishkaCommerce.Orders.Facts`: its ids, amounts, states and lines, the country it goes to and the key of the way it is sent. It
 never has a name, an email, an address or what a buyer wrote. Who may see those reads the order as a person who may.
@@ -66,14 +69,11 @@ What an order takes, ships or gives back is not asked here.
 
 | Question | Status | Comes with lane | Will let you change |
 |---|---|---|---|
-| `commerce:product:before_show` | not yet | 4.3 storefront | nothing |
 | `commerce:cart:before_add` | not yet | 5.1 cart and checkout | `unit_price_minor` |
 | `commerce:checkout:before_start` | not yet | 5.1 cart and checkout | nothing |
-| `commerce:order:before_refund` | not yet | 6.2 refunds | nothing |
 | `commerce:refund:before_send` | not yet | 6.2 refunds | nothing |
 | `commerce:return:before_accept` | not yet | 6.2 returns | nothing |
 | `commerce:shipment:before_label` | not yet | 6.1 shipments | nothing |
-| `commerce:search:before_query` | not yet | 4.3 storefront | `query` |
 | `commerce:email:before_send` | not yet | 5.3 emails | `subject`, `body` |
 | `commerce:fields:before_save` | not yet | 7.2 custom fields | nothing |
 | `commerce:io:before_import` | not yet | 8.1 import and export | `rows` |

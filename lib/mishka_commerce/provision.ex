@@ -4,9 +4,10 @@
 
 defmodule MishkaCommerce.Provision do
   @moduledoc """
-  Sets a site up as a store: the permission names, shared by every site, and the store's profile
-  (`MishkaCommerce.Store.StoreProfile`). It writes only what is missing, so a second run changes
-  nothing. The shop's components and pages join it with the storefront.
+  Sets a site up as a store: the permission names, shared by every site, the store's profile
+  (`MishkaCommerce.Store.StoreProfile`), the blocks of the shop (`MishkaCommerce.Storefront.Kit`), its pages
+  (`MishkaCommerce.Storefront.Pages`) and its words in the languages Commerce ships. It writes only what is missing, so a
+  second run changes nothing, and nothing a person edited is written over.
 
   `MishkaCommerce.Hooks.Install` runs it when the installer is asked for Commerce, and
   `MishkaCommerce.Hooks.Doctor` when a store's profile went missing.
@@ -25,10 +26,11 @@ defmodule MishkaCommerce.Provision do
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Install
   alias MishkaCmsCore.Install.Bootstrap
-  alias MishkaCmsCore.Runtime.Site
+  alias MishkaCmsCore.Runtime.{ExtensionProvision, Site}
   alias MishkaCommerce.Permissions
   alias MishkaCommerce.Stock.Places
   alias MishkaCommerce.Store.StoreProfile
+  alias MishkaCommerce.Storefront.{Blocks, Feeds, Kit, Pages, Words}
 
   @required "admin:dashboard:runtime:site"
 
@@ -46,8 +48,20 @@ defmodule MishkaCommerce.Provision do
         }
 
   @doc "What Commerce ships to a site, in the shape of `t:MishkaCmsCore.Runtime.ExtensionProvision.manifest/0`."
-  @spec manifest() :: %{app: atom(), section: String.t(), permissions: [{String.t(), String.t()}]}
-  def manifest, do: %{app: :mishka_commerce, section: "commerce", permissions: Permissions.all()}
+  @spec manifest() :: ExtensionProvision.manifest()
+  def manifest do
+    %{
+      app: :mishka_commerce,
+      section: "commerce",
+      permissions: Permissions.all(),
+      bundle_path: Kit.bundle_path(),
+      pages: &Pages.definitions/1
+    }
+  end
+
+  @doc "The pages the shop starts with, as this version makes them, to hold those of the site against."
+  @spec sample_pages(map() | String.t(), map() | nil) :: [map()]
+  def sample_pages(site, actor), do: ExtensionProvision.pages(manifest(), site, actor)
 
   @doc "The permission a person needs to set a store up."
   @spec required() :: String.t()
@@ -84,37 +98,42 @@ defmodule MishkaCommerce.Provision do
   end
 
   @doc """
-  Gives the site what it is missing, and answers what was written. `opts` takes `:actor`; `_answers`
-  is what the installer asked, nothing yet. Refused with a sentence for who may not, and with the plugin's
+  Gives the site what it is missing, and answers what was written. `opts` takes `:actor`, and `shop: false` for a store with no pages,
+  blocks and words of the shop yet, which a later run brings; `answers`
+  moves its pages, as `MishkaCmsCore.Runtime.ExtensionProvision.moved/2` takes them. Refused with a sentence for who may not, and with the plugin's
   when one refuses the store (`commerce:store:before_create`).
   """
   @spec ensure!(String.t(), map(), keyword()) :: {:ok, report()} | {:error, String.t()}
-  def ensure!(site_id, _answers \\ %{}, opts \\ []) when is_binary(site_id) do
+  def ensure!(site_id, answers \\ %{}, opts \\ []) when is_binary(site_id) do
     actor = opts[:actor]
 
     if allowed?(actor, site_id),
-      do: written(site_id, actor),
+      do: written(site_id, answers, actor, Keyword.get(opts, :shop, true)),
       else:
         {:error, gettext("Setting the store up needs the permission {$name}.", name: @required)}
   end
 
-  defp written(site_id, actor) do
-    {:ok, %{created: created}} = Bootstrap.ensure_permissions(Permissions.all())
-
+  defp written(site_id, answers, actor, shop?) do
     with {:ok, store} <- ensure_profile(site_id, actor) do
-      {:ok,
-       %{
-         version: version(),
-         permissions: Enum.map(created, & &1.name),
-         components: [],
-         pages: [],
-         snippets: [],
-         renamed_pages: [],
-         skipped_pages: [],
-         store: store,
-         shop: Places.main(site_id).id
-       }}
+      wrote = shipped(site_id, answers, shop?)
+      about = %{version: version(), store: store, shop: Places.main(site_id).id}
+      {:ok, Map.merge(wrote, about)}
     end
+  end
+
+  defp shipped(_site_id, _answers, false) do
+    {:ok, %{created: created}} = Bootstrap.ensure_permissions(Permissions.all())
+    none = Map.new([:components, :pages, :snippets, :renamed_pages, :skipped_pages], &{&1, []})
+    Map.put(none, :permissions, Enum.map(created, & &1.name))
+  end
+
+  defp shipped(site_id, answers, true) do
+    missing = %{manifest() | pages: &Pages.missing/1}
+    shipped = ExtensionProvision.ensure!(missing, site_id, answers)
+    brought = Blocks.ensure!(site_id)
+    :ok = Words.ensure!(site_id)
+    _feeds = Feeds.all(site_id)
+    %{shipped | components: shipped.components ++ brought}
   end
 
   defp version do

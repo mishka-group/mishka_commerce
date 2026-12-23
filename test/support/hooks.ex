@@ -250,6 +250,64 @@ for {name, place} <- [
   end
 end
 
+defmodule MishkaCommerce.Test.Hooks.Orders do
+  @moduledoc "A part in each place of the orders' pages, which says where it is and of which order."
+
+  use Phoenix.Component
+
+  @places [
+    Filters: MishkaCommerce.Events.orders_filters(),
+    Columns: MishkaCommerce.Events.orders_columns(),
+    Actions: MishkaCommerce.Events.order_actions(),
+    Main: MishkaCommerce.Events.order_main(),
+    Timeline: MishkaCommerce.Events.order_timeline(),
+    Side: MishkaCommerce.Events.order_side(),
+    Risk: MishkaCommerce.Events.order_risk()
+  ]
+
+  for {name, place} <- @places do
+    defmodule Module.concat(__MODULE__, name) do
+      @moduledoc false
+
+      use MishkaCommerce.Slot,
+        place: place,
+        key: "test.#{String.replace(place, ":", "_")}",
+        label: "Test part",
+        summary: "Says where it is.",
+        render: {MishkaCommerce.Test.Hooks.Orders, :part},
+        permissions: ["admin:dashboard:commerce:order"]
+    end
+  end
+
+  defmodule Bulk do
+    @moduledoc "A press for the picked orders."
+
+    use MishkaCommerce.Slot,
+      place: MishkaCommerce.Events.orders_bulk_actions(),
+      key: "test.orders_bulk",
+      label: "Send to the warehouse",
+      summary: "Hands the picked orders to the warehouse.",
+      icon: "truck",
+      handle: {__MODULE__, :send_all}
+
+    @doc false
+    def send_all(socket, %{"ids" => ids}),
+      do: MishkaGervaz.Toast.push(socket, :ok, "Handed #{length(ids)} to the warehouse")
+  end
+
+  @doc "Every part that draws."
+  @spec all() :: [module()]
+  def all, do: for({name, _place} <- @places, do: Module.concat(__MODULE__, name))
+
+  @doc "The part."
+  @spec part(map()) :: Phoenix.LiveView.Rendered.t()
+  def part(assigns) do
+    ~H"""
+    <span>Part of {@part.key} for {@record && @record.id}</span>
+    """
+  end
+end
+
 defmodule MishkaCommerce.Test.Hooks.PayByInvoice do
   @moduledoc "A way to pay another package brings, for a provider that is here already."
 

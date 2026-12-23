@@ -1,0 +1,106 @@
+<%!--
+SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+
+SPDX-License-Identifier: Apache-2.0
+--%>
+
+<div class="mk-page flex flex-col gap-4" data-testid="commerce-orders-page">
+  <Components.design_styles
+    nonce={assigns[:csp_nonce]}
+    page={__MODULE__}
+    user={@current_user}
+    counts={assigns[:sidebar_counts]}
+  />
+  <Components.page_head
+    title={gettext("Orders")}
+    live_held={@live_held}
+    crumbs={[
+      %{label: gettext("Commerce"), navigate: path(@socket, "/admin/dashboard/commerce")},
+      %{label: gettext("Orders")}
+    ]}
+    testid="commerce-orders-head"
+  >
+    <:sub>
+      {gettext(
+        "Everything that was bought, the newest first. Press an order to open it, tick rows to do many at once."
+      )}
+    </:sub>
+    <:actions>
+      <Components.action_button
+        :if={@makes?}
+        variant={:primary}
+        icon="plus"
+        phx-click={FormWindow.open(@ids.new)}
+        aria-haspopup="dialog"
+        data-testid="commerce-orders-new"
+      >
+        {gettext("New order")}
+      </Components.action_button>
+    </:actions>
+  </Components.page_head>
+
+  <Components.banner
+    :if={is_nil(@current_user.site_id)}
+    icon="store"
+    title={gettext("All stores")}
+    testid="commerce-orders-all-stores"
+  >
+    {gettext(
+      "Each order belongs to one store and is in the money of that store. What you do to it is done there."
+    )}
+  </Components.banner>
+
+  <.live_component
+    module={Table}
+    id={@ids.table}
+    resource={Order}
+    current_user={@current_user}
+    url_state={@url_state}
+  >
+    <:before_table :let={table}>
+      <SavedViews.row
+        views={views(@saved_views, table.state)}
+        state={table.state}
+        myself={table.myself}
+      />
+      <Components.mark_bar
+        :let={mark}
+        table={table}
+        icon={
+          %{"risk" => {"shield", :bad}, "pickup" => {"store", :info}, "test" => {"beaker", :warn}}
+        }
+        clear={gettext("Show every order")}
+        testid="commerce-orders-mark"
+      >
+        {mark_words(mark, @current_user.site_id)}
+      </Components.mark_bar>
+    </:before_table>
+    <:filter_actions :let={table}>
+      <span
+        :if={sum(table.state)}
+        class="text-[12px] font-semibold text-[#5c5a54]"
+        data-testid="commerce-orders-sum"
+      >
+        {sum(table.state)}
+      </span>
+    </:filter_actions>
+  </.live_component>
+
+  <.live_component
+    :if={@makes?}
+    module={FormWindow}
+    id={@ids.new}
+    resource={NewForm}
+    current_user={@current_user}
+    title={gettext("New order")}
+    sub={gettext("For a buyer who ordered by phone, by message or in the shop.")}
+    icon="receipt"
+    width={620}
+    save={gettext("Create the order")}
+    defaults={@defaults}
+  />
+
+  <SavedViews.window views={@saved_views} user={@current_user} />
+  <Ask.window question={@question} />
+  <Toast.toasts toasts={@gervaz_toasts} ui={UIAdapter} />
+</div>

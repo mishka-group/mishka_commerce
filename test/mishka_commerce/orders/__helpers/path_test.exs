@@ -51,7 +51,7 @@ defmodule MishkaCommerce.Orders.Helpers.PathTest do
     refute "own_gift" in Enum.map(Path.of(@steps, order("paid")), & &1.key)
   end
 
-  test "nobody moves one that is not paid, on hold or cancelled" do
+  test "nobody moves one that is not paid, on hold or canceled" do
     assert {:refuse, "This order is not paid yet."} =
              goes(:next, order("placed", %{payment_state: :awaiting}), "packed")
 
@@ -63,7 +63,7 @@ defmodule MishkaCommerce.Orders.Helpers.PathTest do
     assert {:refuse, "This order is on hold" <> _} =
              goes(:next, order("paid", %{state: :on_hold}), "packed")
 
-    assert {:refuse, "This order is cancelled."} =
+    assert {:refuse, "This order is canceled."} =
              goes(:any, order("paid", %{state: :ended}), "packed")
   end
 

@@ -101,6 +101,7 @@
     "refund_reason": null,
     "gift_note": null,
     "hold_reason": null,
+    "pickup": "The studio",
     "risk": null
   },
   {
@@ -109,7 +110,7 @@
     "buyer": "mateo.silva@example.com",
     "placed_minutes_ago": 52,
     "payment": "paid",
-    "fulfilment": "new",
+    "fulfilment": "hold",
     "method": "card",
     "coupon": null,
     "rate": "exp",
@@ -131,7 +132,7 @@
     "refund_reason": null,
     "gift_note": null,
     "hold_reason": null,
-    "risk": null
+    "risk": {"level": "high", "reasons": []}
   },
   {
     "number": "KC-10478",
@@ -218,7 +219,7 @@
     "test": false,
     "buyer": "tomas@rivera.example",
     "placed_minutes_ago": 118,
-    "payment": "pending",
+    "payment": "part",
     "fulfilment": "none",
     "method": "bank",
     "coupon": null,
@@ -241,6 +242,7 @@
     "refund_reason": null,
     "gift_note": null,
     "hold_reason": null,
+    "paid_minor": 5000,
     "risk": null
   },
   {

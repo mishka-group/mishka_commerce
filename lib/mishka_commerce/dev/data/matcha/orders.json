@@ -34,6 +34,7 @@
     "refund_reason": null,
     "gift_note": null,
     "hold_reason": null,
+    "pickup": "Teramachi shop",
     "risk": null
   },
   {

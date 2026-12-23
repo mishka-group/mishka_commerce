@@ -1,0 +1,550 @@
+<%!--
+SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+
+SPDX-License-Identifier: Apache-2.0
+--%>
+
+<div class="mk-page flex flex-col gap-4" data-testid="commerce-storefront">
+  <Components.design_styles nonce={assigns[:csp_nonce]} user={@current_user} />
+  <Components.page_head
+    title={gettext("Storefront")}
+    crumbs={[
+      %{label: gettext("Commerce"), navigate: path(@socket, "/admin/dashboard/commerce")},
+      %{label: gettext("Storefront")}
+    ]}
+  >
+    <:sub><span data-testid="commerce-storefront-scope">{said_of(assigns)}</span></:sub>
+    <:actions :if={@store?}>
+      <ExtensionInstallerPanel.doctor_button
+        setup={@extension_install}
+        id="commerce-kit-upgrade"
+        allowed?={@may_provision?}
+      />
+      <IoButton.button what="storefront" only={:export} />
+      <Components.action_button
+        :if={@builder?}
+        icon="layout"
+        navigate={Section.list_path("page")}
+        data-testid="commerce-storefront-builder"
+      >
+        {gettext("Open the page builder")}
+      </Components.action_button>
+      <Components.action_button
+        :if={@shop}
+        variant={:primary}
+        icon="ext"
+        href={@shop}
+        target="_blank"
+        rel="noopener"
+        data-testid="commerce-storefront-view"
+      >
+        {gettext("View the shop")}
+      </Components.action_button>
+    </:actions>
+  </Components.page_head>
+
+  <StorePick.card
+    :if={!@site_id}
+    id="commerce-storefront-store-pick"
+    current_user={@current_user}
+  />
+
+  <Components.banner
+    :if={@site_id && !@store?}
+    title={gettext("This site is not a store yet.")}
+    testid="commerce-storefront-no-store"
+  >
+    <:action>
+      <Components.action_button
+        variant={:primary}
+        navigate={path(@socket, "/admin/dashboard/commerce")}
+      >
+        {gettext("Set it up")}
+      </Components.action_button>
+    </:action>
+  </Components.banner>
+
+  <%= if @store? do %>
+    <ExtensionInstallerPanel.doctor_modal
+      id="commerce-kit-upgrade"
+      install_id="commerce-provision"
+      setup={@extension_install}
+      kit={@kit_upgrade}
+      site_name={@site_name}
+      allowed?={@may_provision?}
+      actor={@current_user}
+      title={gettext("The shop on this site")}
+    />
+    <Components.head_cards cards={stats(assigns)} testid="commerce-storefront-stats" />
+
+    <div class="grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] items-start gap-4 max-[1240px]:grid-cols-1">
+      <Components.card
+        title={gettext("Pages of the shop")}
+        sub={
+          gettext(
+            "Made as Commerce was set up, as pages of the site. Every one can be changed in the page builder."
+          )
+        }
+        testid="commerce-storefront-pages"
+      >
+        <:tools :if={length(@languages) > 1}>
+          <Components.segmented
+            options={
+              for code <- @languages,
+                  do: %{
+                    value: code,
+                    label:
+                      if(length(@languages) > 3,
+                        do: String.upcase(code),
+                        else: Languages.name(code)
+                      )
+                  }
+            }
+            value={@language}
+            event="language"
+            label={gettext("Which language")}
+            testid="commerce-storefront-language"
+          />
+        </:tools>
+        <div class="min-[981px]:[&_[role=cell]:has([role=switch])_.lbl]:sr-only min-[981px]:[&_[role=cell]:has([role=switch])_button:not([role=switch])]:size-[30px] min-[981px]:[&_[role=cell]:has([role=switch])_button:not([role=switch])]:justify-center min-[981px]:[&_[role=cell]:has([role=switch])_button:not([role=switch])]:p-0">
+          <.live_component
+            module={Table}
+            id={pages_id(@language)}
+            resource={ShopPage}
+            current_user={@current_user}
+            fixed_filters={%{language: @language}}
+          />
+        </div>
+        <p class="mt-3 mb-0 text-[11.5px] font-medium text-[#6f6d68]">
+          {gettext(
+            "A page that is not shown gives \"not found\" to visitors. The part in braces is filled from the product."
+          )}
+        </p>
+      </Components.card>
+
+      <div class="flex min-w-0 flex-col gap-4">
+        <Components.card
+          title={gettext("The checkout")}
+          sub={
+            gettext(
+              "One page, three steps. The rates and the ways to pay come from their own pages."
+            )
+          }
+          testid="commerce-storefront-checkout"
+        >
+          <ol class="m-0 grid list-none grid-cols-3 gap-2 p-0 max-[640px]:grid-cols-1">
+            <li :for={{step, place} <- Enum.with_index(steps(@numbers, @current_user), 1)}>
+              <.link
+                :if={step.path}
+                navigate={path(@socket, step.path)}
+                class="block h-full rounded-xl border border-[#ecebe6] bg-[#faf9f6] px-[11px] py-2.5 no-underline hover:border-[#dcdaf7]"
+              >
+                {step_words(%{__changed__: nil, step: step, place: place})}
+              </.link>
+              <div
+                :if={!step.path}
+                class="h-full rounded-xl border border-[#ecebe6] bg-[#faf9f6] px-[11px] py-2.5"
+              >
+                {step_words(%{__changed__: nil, step: step, place: place})}
+              </div>
+            </li>
+          </ol>
+          <div class="mt-3.5 divide-y divide-[#f0efea]">
+            <Components.toggle_row
+              :for={key <- @checkout}
+              on={@on[key]}
+              title={@rules[key].title}
+              help={@rules[key].help}
+              phx-click="setting"
+              phx-value-key={key}
+              testid={"commerce-storefront-" <> String.replace(key, ".", "-")}
+            />
+          </div>
+          <div
+            :if={not_linked(@policies) != []}
+            class="mt-3 flex items-start gap-[9px] rounded-[10px] bg-[#fdf3dc] px-[11px] py-[9px] text-xs font-semibold text-[#6b4700]"
+            data-testid="commerce-storefront-not-linked"
+          >
+            <Components.glyph name="warn" size={14} class="mt-px flex-none" />
+            <span>
+              {gettext(
+                "Not linked at the checkout yet: {$pages}. Finish them under Policy pages.",
+                pages: Localized.list(not_linked(@policies))
+              )}
+            </span>
+          </div>
+        </Components.card>
+
+        <Components.card
+          title={gettext("Found by search engines")}
+          sub={gettext("The shop uses the sitemap and the page titles of the site.")}
+          testid="commerce-storefront-engines"
+        >
+          <div class="divide-y divide-[#f0efea]">
+            <Components.toggle_row
+              :for={key <- @engines}
+              on={@on[key]}
+              title={@rules[key].title}
+              help={@rules[key].help}
+              phx-click="setting"
+              phx-value-key={key}
+              testid={"commerce-storefront-" <> String.replace(key, ".", "-")}
+            />
+          </div>
+          <Components.facts lines testid="commerce-storefront-engine-lines">
+            <:fact :for={{label, value} <- engine_lines(assigns)} label={label}>
+              <bdi class="[overflow-wrap:anywhere]">{value}</bdi>
+            </:fact>
+          </Components.facts>
+        </Components.card>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] items-start gap-4 max-[1240px]:grid-cols-1">
+      <Components.card
+        title={gettext("Policy pages")}
+        sub={
+          gettext(
+            "Refunds, privacy, terms and delivery are pages of the site, written in the page builder. The shop links the ones that are live."
+          )
+        }
+        testid="commerce-storefront-policies"
+      >
+        <.live_component
+          module={Table}
+          id={policies_id(@language)}
+          resource={PolicyRow}
+          current_user={@current_user}
+          fixed_filters={%{language: @language}}
+        />
+        <p class="mt-3 mb-0 text-[11.5px] font-medium text-[#6f6d68]">
+          {gettext(
+            "\"Start from a text\" makes the page as a draft, with a text to start with. It is a first wording, not legal advice: read it before you publish it."
+          )}
+        </p>
+      </Components.card>
+
+      <Components.card
+        title={gettext("Search and filters")}
+        sub={gettext("What the search box of the shop looks at, and what narrows a list.")}
+        testid="commerce-storefront-search"
+      >
+        <:tools>
+          <Components.action_button
+            variant={:small}
+            icon="edit"
+            phx-click={FormWindow.open(@windows.search)}
+            aria-haspopup="dialog"
+            data-testid="commerce-storefront-search-change"
+          >
+            {gettext("Change")}
+          </Components.action_button>
+        </:tools>
+        <div class="flex flex-col gap-3">
+          <section>
+            <h3 class="m-0 text-[10.5px] font-bold text-[#6f6d68]">
+              {gettext("The search box looks at")}
+            </h3>
+            <ul class="mt-1.5 mb-0 flex list-none flex-wrap gap-[5px] p-0">
+              <li
+                :for={{label, look} <- looks()}
+                class={[
+                  "rounded-[7px] border px-2 py-0.5 text-[11.5px] font-bold",
+                  (look in @search.looks && "border-[#dcdaf7] bg-[#f7f6ff] text-[#4f4bcc]") ||
+                    "border-[#ecebe6] bg-[#faf9f6] text-[#6f6d68] line-through"
+                ]}
+              >
+                {label}
+                <span :if={look not in @search.looks} class="sr-only">{gettext("(off)")}</span>
+              </li>
+            </ul>
+          </section>
+          <section>
+            <h3 class="m-0 text-[10.5px] font-bold text-[#6f6d68]">
+              {gettext("Filters on a list of products")}
+            </h3>
+            <ul class="mt-1.5 mb-0 flex list-none flex-wrap gap-[5px] p-0">
+              <li
+                :for={label <- filter_words(@filters, @options)}
+                class="rounded-[7px] border border-[#dcdaf7] bg-[#f7f6ff] px-2 py-0.5 text-[11.5px] font-bold text-[#4f4bcc]"
+              >
+                {label}
+              </li>
+              <li :if={@filters == []} class="text-xs font-medium text-[#6f6d68]">
+                {gettext("None")}
+              </li>
+            </ul>
+          </section>
+          <section>
+            <h3 class="m-0 text-[10.5px] font-bold text-[#6f6d68]">
+              {gettext("Words that mean the same")}
+            </h3>
+            <ul class="mt-1.5 mb-0 flex list-none flex-col gap-[5px] p-0">
+              <li
+                :for={words <- same(@search)}
+                class="rounded-xl border border-[#ecebe6] bg-[#faf9f6] px-2.5 py-1.5 text-xs font-semibold text-[#3a382f] [overflow-wrap:anywhere]"
+              >
+                {Enum.join(words, " = ")}
+              </li>
+            </ul>
+            <p :if={same(@search) == []} class="mt-1.5 mb-0 text-xs font-medium text-[#6f6d68]">
+              {gettext(
+                "None yet. A buyer who types \"cup\" finds only products that say \"cup\"."
+              )}
+            </p>
+          </section>
+          <section
+            :if={@numbers && @numbers.nothing != []}
+            class="border-t border-[#f0efea] pt-3"
+            data-testid="commerce-storefront-nothing"
+          >
+            <h3 class="m-0 text-[10.5px] font-bold text-[#6f6d68]">
+              {gettext("Words that found nothing")}
+            </h3>
+            <ul class="mt-1.5 mb-0 flex list-none flex-wrap gap-[5px] p-0">
+              <li :for={row <- @numbers.nothing}>
+                <Components.chip>
+                  <bdi>{row.term}</bdi> · {Localized.number(row.count)}
+                </Components.chip>
+              </li>
+            </ul>
+            <p class="mt-1.5 mb-0 text-[11.5px] font-medium text-[#6f6d68]">
+              {gettext("A word nobody finds a product with is a word to add here.")}
+            </p>
+          </section>
+          <section :if={@searches != []} class="border-t border-[#f0efea] pt-3">
+            <h3 class="m-0 text-[10.5px] font-bold text-[#6f6d68]">
+              {gettext("Asked before the search of Commerce")}
+            </h3>
+            <div class="mt-1.5 flex flex-wrap gap-1.5">
+              <Components.chip :for={info <- @searches} plugin icon="puzzle">
+                {info.label}
+              </Components.chip>
+            </div>
+          </section>
+        </div>
+      </Components.card>
+    </div>
+
+    <Components.card
+      title={gettext("Blocks for the page builder")}
+      sub={
+        gettext("Drop one on any page of the site: the home page, a blog post, a landing page.")
+      }
+      testid="commerce-storefront-blocks"
+    >
+      <.live_component
+        module={Table}
+        id={@blocks_id}
+        resource={BlockRow}
+        current_user={@current_user}
+      />
+    </Components.card>
+
+    <div class="grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] items-start gap-4 max-[1240px]:grid-cols-1">
+      <Components.card
+        title={gettext("Product feeds")}
+        sub={
+          gettext(
+            "Other sites read the products from a feed: a shopping search, a social shop, a price comparison, or any tool that takes a link."
+          )
+        }
+        testid="commerce-storefront-feeds"
+      >
+        <div class="flex flex-col gap-2.5">
+          <FeedCard.card
+            :for={feed <- @feeds}
+            feed={FeedCard.entry(feed, @site_id, (@numbers && @numbers.products) || 0)}
+            products?={may?(@current_user, :catalogue)}
+          />
+        </div>
+      </Components.card>
+
+      <Components.card
+        title={gettext("Visits and tags")}
+        sub={
+          gettext("How the shop counts its visitors, and what another company may see of them.")
+        }
+        testid="commerce-storefront-tags"
+      >
+        <Components.block class="flex items-start gap-[11px] px-3 py-[11px]">
+          <Components.tile icon="pulse" tone={:ok} size={32} />
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-[7px]">
+              <span class="text-[12.5px] font-bold text-[#17161a]">
+                {gettext("Commerce counts visits itself")}
+              </span>
+              <Components.pill entry={Design.pill(:ok, gettext("Always on"))} />
+            </div>
+            <p class="mt-0.5 mb-0 text-[11.5px] font-medium text-[#6f6d68]">
+              {gettext(
+                "Pages seen and what visitors search for. With no cookie, and nothing leaves your site."
+              )}
+            </p>
+          </div>
+        </Components.block>
+        <h3 class="mt-3.5 mb-0 text-[10.5px] font-bold text-[#6f6d68]">
+          {gettext("Tags of other companies")}
+        </h3>
+        <p class="mt-1 mb-0 text-[11.5px] font-medium text-[#6f6d68]">
+          {gettext(
+            "A tag of an analytics or an advertising company is a plugin. It loads only after the visitor agreed. The site has no cookie notice that asks yet, so none loads."
+          )}
+        </p>
+        <ul class="mt-2 mb-0 flex list-none flex-col gap-1.5 p-0">
+          <li
+            :for={tag <- @tags}
+            class="flex items-center gap-2.5 rounded-xl border border-[#ecebe6] bg-white px-3 py-[9px]"
+          >
+            <Components.glyph name="puzzle" size={14} class="flex-none text-[#4f4bcc]" />
+            <span class="min-w-0 flex-1">
+              <span class="block text-[12.5px] font-bold text-[#17161a]">{tag.label}</span>
+              <span class="block text-[11px] font-medium text-[#6f6d68]">
+                {purpose(tag.purpose)} · {tag.summary}
+              </span>
+            </span>
+            <Components.pill entry={Design.pill(:info, gettext("After a yes"))} />
+          </li>
+        </ul>
+        <Components.block :if={@tags == []} class="mt-2 px-3 py-2.5">
+          <span class="text-xs font-semibold text-[#3a382f]">
+            {gettext(
+              "No plugin with a tag is on in {$store}, so no other company sees a visit.",
+              store: @site_name
+            )}
+          </span>
+        </Components.block>
+      </Components.card>
+    </div>
+
+    <Components.card testid="commerce-storefront-looks" body_class="p-5">
+      <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,2.4fr)] items-center gap-6 max-[1240px]:grid-cols-1">
+        <div>
+          <h2 class="m-0 text-[15px] font-bold text-[#17161a]">{gettext("How products look")}</h2>
+          <p class="mt-1 mb-0 text-xs font-medium text-[#6f6d68]">
+            {gettext(
+              "Colors and type come from the theme of the site. These two are of the shop."
+            )}
+          </p>
+          <p class="mt-3 mb-1.5 text-[10.5px] font-bold text-[#6f6d68]">
+            {gettext("The product card")}
+          </p>
+          <Components.segmented
+            options={Looks.cards()}
+            value={@look.card}
+            event="card"
+            label={gettext("The product card")}
+            testid="commerce-storefront-card"
+          />
+          <p class="mt-3 mb-1.5 text-[10.5px] font-bold text-[#6f6d68]">
+            {gettext("Shape of the photos")}
+          </p>
+          <Components.segmented
+            options={Looks.photos()}
+            value={@look.photo}
+            event="photo"
+            label={gettext("Shape of the photos")}
+            testid="commerce-storefront-photo"
+          />
+        </div>
+        <div aria-busy={is_nil(@numbers) && "true"}>
+          <div :if={is_nil(@numbers)} class="mk-skel h-40 w-full rounded-xl"></div>
+          <Looks.shelf :if={@numbers} items={@numbers.items} look={@look} />
+        </div>
+      </div>
+    </Components.card>
+
+    <.live_component
+      module={FormWindow}
+      id={@windows.search}
+      resource={SearchRules}
+      current_user={@current_user}
+      defaults={search_defaults(assigns)}
+      title={gettext("Search and filters")}
+      sub={
+        gettext("Of the shop of {$store}. It counts from the next search of a visitor.",
+          store: @site_name
+        )
+      }
+      icon="search"
+      width={600}
+      save={gettext("Save")}
+    />
+    <IoForm.window
+      what="storefront"
+      title={gettext("Export the pages of the shop")}
+      current_user={@current_user}
+      only={:export}
+      formats={[{"CSV", "csv"}]}
+      columns={PagesExport.columns()}
+      counts={%{all: length(@pages) * length(@languages)}}
+    />
+
+    <Windows.drawer
+      id={@windows.block}
+      ui={UIAdapter}
+      show={false}
+      title={(@block && @block.label) || gettext("Block")}
+      sub={@block && @block.what}
+      icon={(@block && @block.icon) || "layout"}
+      tone={:info}
+      chips={(@block && block_chips(@block)) || []}
+    >
+      <div :if={@block} class="flex flex-col gap-4">
+        <Components.drawer_section title={gettext("Settings in the page builder")}>
+          <Components.facts :if={@block.settings != []} lines>
+            <:fact :for={setting <- @block.settings} label={setting["doc"]}>
+              {setting_note(setting) || "–"}
+            </:fact>
+          </Components.facts>
+          <p :if={@block.settings == []} class="m-0 text-xs font-medium text-[#6f6d68]">
+            {gettext("It has none.")}
+          </p>
+        </Components.drawer_section>
+        <Components.drawer_section title={gettext("Used on")}>
+          <div class="flex flex-wrap gap-1.5">
+            <Components.chip :for={page <- Enum.uniq(@block.pages)}>{page}</Components.chip>
+            <span :if={@block.pages == []} class="text-xs font-medium text-[#6f6d68]">
+              {gettext("On no page yet")}
+            </span>
+          </div>
+        </Components.drawer_section>
+        <p class="m-0 text-xs font-medium text-[#6f6d68]">
+          {gettext(
+            "A block reads live data, so a price or a stock change shows without saving the page again."
+          )}
+        </p>
+      </div>
+      <:footer>
+        <Components.action_button
+          :if={@block && !@block.there}
+          variant={:primary}
+          phx-click="block_put"
+          data-testid="commerce-storefront-block-put"
+        >
+          {gettext("Put it in the page builder")}
+        </Components.action_button>
+        <Components.action_button
+          :if={@block && @block.there && @builder?}
+          variant={:primary}
+          navigate={Section.list_path("page")}
+          data-testid="commerce-storefront-block-add"
+        >
+          {gettext("Add it to a page")}
+        </Components.action_button>
+      </:footer>
+    </Windows.drawer>
+
+    <iframe
+      :if={@download}
+      id={"commerce-storefront-download-#{:erlang.phash2(@download)}"}
+      src={@download}
+      class="hidden"
+      title={gettext("Download")}
+      data-testid="commerce-storefront-download"
+    ></iframe>
+  <% end %>
+
+  <Ask.window question={@question} />
+  <Toast.toasts toasts={@gervaz_toasts} ui={UIAdapter} />
+</div>

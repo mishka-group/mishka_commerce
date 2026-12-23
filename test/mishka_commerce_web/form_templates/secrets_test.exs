@@ -187,6 +187,13 @@ defmodule MishkaCommerceWeb.FormTemplates.SecretsTest do
   defp personal(MishkaCommerce.Buyers.StoreCredit), do: [:reason]
   defp personal(MishkaCommerce.Buyers.TagForm), do: [:tag]
   defp personal(MishkaCommerce.Buyers.TaxForm), do: [:number, :tax_number]
+
+  defp personal(MishkaCommerce.Orders.NewForm),
+    do: [:email, :name, :line1, :line2, :postcode, :city, :region, :country, :phone]
+
+  defp personal(MishkaCommerce.Orders.PlaceForm),
+    do: [:email, :name, :line1, :line2, :postcode, :city, :region, :country, :phone]
+
   defp personal(_resource), do: []
 
   defp seals?(resource, name) do

@@ -22,19 +22,21 @@ defmodule MishkaCommerce.Orders.OrderEvent do
     extensions: [GuardedStruct.AshResource],
     fragments: [
       MishkaCommerce.Resources.Fragments.OrderPolicies,
-      MishkaCommerce.Orders.Fragments.OfOrder
+      MishkaCommerce.Orders.Fragments.OfOrder,
+      MishkaCommerce.Orders.Fragments.EventList
     ]
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Accounts.User
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
-  alias MishkaCommerce.Orders.Changes.OfThisStore
+  alias MishkaCommerce.Orders.Calculations.StepLabel
+  alias MishkaCommerce.Orders.Changes.{OfThisStore, TellsNamed}
   alias MishkaCommerce.Orders.Order
   alias MishkaCommerce.Resources.Calculations.DoneBy
 
   @kinds [:placed, :money, :step, :step_back, :hold, :release] ++
-           [:goes_on_unpaid, :cancelled, :note]
+           [:goes_on_unpaid, :cancelled, :note, :changed, :risk_answered, :look_again]
   @doers [:person, :buyer, :money, :system]
   @needed dgettext_noop("errors", "is required")
 
@@ -65,6 +67,10 @@ defmodule MishkaCommerce.Orders.OrderEvent do
       field :refunded_minor, :integer, derives: "validate(optional=[integer])"
       field :missing_minor, :integer, derives: "validate(optional=[integer])"
       field :currency, :string, derives: "validate(optional=[string, max_len=3])"
+      field :credit_minor, :integer, derives: "validate(optional=[integer])"
+      field :total_minor, :integer, derives: "validate(optional=[integer])"
+      field :total_before_minor, :integer, derives: "validate(optional=[integer])"
+      field :what, :string, derives: "validate(optional=[string, max_len=40])"
       field :no_discount, :string, derives: "validate(optional=[string, max_len=300])"
     end
   end
@@ -83,7 +89,9 @@ defmodule MishkaCommerce.Orders.OrderEvent do
       accept [:order_id, :words]
       validate {TenantContext, require_master: false}
       validate present(:words), message: @needed
+      validate string_length(:words, max: 400)
       change OfThisStore
+      change TellsNamed
       change set_attribute(:kind, :note)
       change set_attribute(:by, :person)
       change set_attribute(:actor_id, actor(:id))
@@ -169,6 +177,11 @@ defmodule MishkaCommerce.Orders.OrderEvent do
   end
 
   calculations do
+    calculate :step_label, :string, StepLabel do
+      public? true
+      description "What the store calls the step it is about."
+    end
+
     calculate :done_by, :term, {DoneBy, of: :actor_id} do
       public? true
       description "Who did it, as far as the reader may know."

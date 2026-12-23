@@ -69,13 +69,13 @@ defmodule MishkaCommerce.Orders.Changes.Reach do
     steps = Flow.steps_with(order)
 
     case Path.plan(how, steps, order, to(changeset)) do
-      {:ok, step} -> stands(changeset, step, steps, about(how, order, step, actor))
+      {:ok, step} -> stands(changeset, step, steps, about(how, changeset, step, actor))
       :there -> Changeset.set_context(changeset, %{order_step: :there})
       {:refuse, sentence} -> refused(changeset, sentence)
     end
   end
 
-  defp about(how, order, step, actor) do
+  defp about(how, %{data: order} = changeset, step, actor) do
     now = DateTime.utc_now()
 
     actor
@@ -85,6 +85,7 @@ defmodule MishkaCommerce.Orders.Changes.Reach do
       from_step_key: order.step_key,
       step_key: step.key,
       waited_seconds: max(DateTime.diff(now, order.step_since), 0),
+      words: Changeset.get_argument(changeset, :words),
       at: now
     })
     |> money(step)
@@ -102,6 +103,7 @@ defmodule MishkaCommerce.Orders.Changes.Reach do
       step_id: step.id,
       step_key: step.key,
       step_since: about.at,
+      stage: Path.stage(steps, step.key),
       done_at: if(last?, do: about.at)
     })
     |> AshStateMachine.transition_state(if(last?, do: :done, else: :open))

@@ -44,6 +44,18 @@ defmodule MishkaCommerce.Catalogue.ProductText do
     custom_indexes do
       index [:former_slugs], using: "gin", all_tenants?: true
     end
+
+    custom_statements do
+      statement :search do
+        up """
+        CREATE INDEX mishka_commerce_product_texts_search_index ON mishka_commerce_product_texts USING gin (
+          (setweight(to_tsvector('simple', coalesce(name, '')), 'A') || setweight(to_tsvector('simple', coalesce(tagline, '') || ' ' || coalesce(description, '')), 'B'))
+        )
+        """
+
+        down "DROP INDEX mishka_commerce_product_texts_search_index"
+      end
+    end
   end
 
   guardedstruct do
@@ -71,6 +83,7 @@ defmodule MishkaCommerce.Catalogue.ProductText do
 
     read :public_read do
       description "What a visitor may read: the live languages of the live products."
+      pagination keyset?: true, required?: false
       filter expr(state == :live and product.status == :live)
     end
 

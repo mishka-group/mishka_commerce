@@ -10,6 +10,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CollectionsElsewhereTest do
 
   import MishkaCommerce.Test.Catalogue, except: [live: 2, live: 3, words: 2]
   import MishkaCommerce.Test.World, except: [store: 1, store: 2]
+  import MishkaCommerce.Test.Storefront, only: [shop_pages: 1]
 
   alias MishkaCommerce.Catalogue.Collections
   alias MishkaCommerce.Test.World
@@ -126,6 +127,29 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CollectionsElsewhereTest do
 
     view = open(keeper, @products <> "/#{thing(world, :bowl).id}")
     assert words(view, "commerce-product-collections") =~ "In no collection"
+  end
+
+  test "One product and One collection lead to where a buyer finds them, and a draft nowhere", %{
+    keeper: keeper,
+    world: world
+  } do
+    world = world |> shop_pages() |> draft(:secret)
+
+    [%{slug: slug}] =
+      Ash.load!(thing(world, :mug), :texts, tenant: site_id(world), authorize?: false).texts
+
+    view = &open(keeper, @products <> "/#{thing(world, &1).id}")
+
+    assert has_element?(view.(:mug), "[data-testid=commerce-product-view][href$='/shop/#{slug}']")
+    refute has_element?(view.(:secret), "[data-testid=commerce-product-view]")
+
+    table = thing(world, :table)
+    page = open(keeper, @commerce <> "/collections/#{table.id}")
+
+    assert has_element?(
+             page,
+             "[data-testid=commerce-collection-view][href$='/shop/c/#{table.slug}']"
+           )
   end
 
   describe "the editor" do

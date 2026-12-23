@@ -1,0 +1,32 @@
+<MishkaCmsCore.Runtime.Media.Picture.picture
+  :if={@photo}
+  media={@photo.picture}
+  alt={(@quiet && "") || @photo.alt}
+  sizes={@sizes}
+  class="absolute inset-0 h-full w-full object-cover"
+/>
+<img
+  :if={is_nil(@photo) && @look && @look.photo}
+  src={MishkaCommerceWeb.Components.at(@look.photo)}
+  alt={(@quiet && "") || @name}
+  loading="lazy"
+  class="absolute inset-0 h-full w-full object-cover"
+/>
+<span
+  :if={is_nil(@photo) && @look && is_nil(@look.photo)}
+  aria-hidden="true"
+  data-role="commerce-picture-tile"
+  class="absolute inset-0 flex items-center justify-center"
+  style={"background: #{@look.color}; color: #{@look.ink}"}
+>
+  <MishkaCommerceWeb.Components.look_icon name={@look.icon} size={56} />
+</span>
+<span
+  :if={is_nil(@photo) && is_nil(@look)}
+  {@rest}
+  aria-hidden={@quiet && "true"}
+  data-role="commerce-picture-none"
+  class="absolute inset-0 flex items-center justify-center p-4 text-center text-sm text-dim break-words dark:text-dim-dark"
+>
+  {@name}
+</span>

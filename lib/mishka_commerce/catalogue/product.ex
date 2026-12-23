@@ -73,7 +73,8 @@ defmodule MishkaCommerce.Catalogue.Product do
       MishkaCommerce.Resources.Fragments.OwnTile,
       MishkaCommerce.Catalogue.Fragments.ProductFilters,
       MishkaCommerce.Catalogue.Fragments.ProductAdmin,
-      MishkaCommerce.Catalogue.Fragments.ProductForm
+      MishkaCommerce.Catalogue.Fragments.ProductForm,
+      MishkaCommerce.Storefront.Fragments.OnTheShelves
     ]
 
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
@@ -435,6 +436,9 @@ defmodule MishkaCommerce.Catalogue.Product do
       skip_global_validations? true
       change atomic_update(:sold_out, expr(sold_out_now))
       change atomic_update(:price_from, expr(price_from_now))
+      change atomic_update(:on_sale_variants, expr(on_sale_now))
+      change atomic_update(:low_variants, expr(low_now))
+      change atomic_update(:sold_out_variants, expr(gone_now))
       change atomic_update(:updated_at, expr(updated_at))
     end
 
@@ -568,6 +572,28 @@ defmodule MishkaCommerce.Catalogue.Product do
       public? true
       writable? false
       description "The least price of a variant it sells (`MishkaCommerce.Catalogue.OnSale`)."
+    end
+
+    attribute :on_sale_variants, :integer do
+      allow_nil? false
+      default 0
+      writable? false
+      description "How many variants it sells (`MishkaCommerce.Catalogue.OnSale`)."
+    end
+
+    attribute :low_variants, :integer do
+      allow_nil? false
+      default 0
+      writable? false
+
+      description "How many variants it sells are low or sold out (`MishkaCommerce.Catalogue.OnSale`)."
+    end
+
+    attribute :sold_out_variants, :integer do
+      allow_nil? false
+      default 0
+      writable? false
+      description "How many variants it sells are sold out (`MishkaCommerce.Catalogue.OnSale`)."
     end
 
     attribute :pre_order_ship_by, :date, public?: true
@@ -704,10 +730,39 @@ defmodule MishkaCommerce.Catalogue.Product do
       argument :language, :string, allow_nil?: false
 
       calculation expr(
-                    first(texts,
-                      field: :name,
-                      query: [filter: expr(language == ^arg(:language))],
-                      authorize?: false
+                    fragment(
+                      "(SELECT t.name FROM mishka_commerce_product_texts t WHERE t.site_id = ? AND t.product_id = ? AND t.language = ?)",
+                      site_id,
+                      id,
+                      ^arg(:language)
+                    )
+                  )
+    end
+
+    calculate :sold_lately, :integer do
+      description """
+      What the store `site_id` sent of it in the last 30 days, counted down as the shelf does: the least is the best. The sales
+      of the store are added up once and not once for each product, so a store of a hundred thousand products is put in order.
+      """
+
+      argument :site_id, :uuid, allow_nil?: false
+
+      calculation expr(
+                    fragment(
+                      """
+                      coalesce(((
+                        SELECT jsonb_object_agg(s.product_id, s.sold) FROM (
+                          SELECT v.product_id, sum(m.quantity) AS sold
+                          FROM mishka_commerce_stock_moves m
+                          JOIN mishka_commerce_variants v ON v.site_id = m.site_id AND v.id = m.variant_id
+                          WHERE m.site_id = ? AND m.kind = 'sold' AND m.inserted_at > ?
+                          GROUP BY v.product_id
+                        ) s
+                      ) ->> ?::text)::bigint, 0)
+                      """,
+                      type(^arg(:site_id), :uuid),
+                      ago(30, :day),
+                      id
                     )
                   )
     end
@@ -775,14 +830,34 @@ defmodule MishkaCommerce.Catalogue.Product do
       description "What a picker of a product searches in: its name in every language, and its type."
     end
 
-    calculate :runs_low,
-              :boolean,
-              expr(count_stock and exists(shelf, state != :in_stock)) do
+    calculate :runs_low, :boolean, expr(low_variants > 0) do
       description "Whether a variant it sells is low or sold out."
     end
 
-    calculate :asked_for, :boolean, expr(exists(shelf, waiting > 0)) do
-      description "Whether buyers asked to be told when it is back."
+    calculate :on_sale_now, :integer, expr(count(shelf, authorize?: false)) do
+      description "What `on_sale_variants` comes to."
+    end
+
+    calculate :low_now,
+              :integer,
+              expr(
+                if(count_stock,
+                  do: count(shelf, query: [filter: expr(state != :in_stock)], authorize?: false),
+                  else: 0
+                )
+              ) do
+      description "What `low_variants` comes to, worked out from the stock."
+    end
+
+    calculate :gone_now,
+              :integer,
+              expr(
+                if(count_stock,
+                  do: count(shelf, query: [filter: expr(state == :sold_out)], authorize?: false),
+                  else: 0
+                )
+              ) do
+      description "What `sold_out_variants` comes to, worked out from the stock."
     end
 
     calculate :sold_out_now,
@@ -826,12 +901,10 @@ defmodule MishkaCommerce.Catalogue.Product do
 
     exists :is_set, :parts, public?: true, authorize?: false
 
-    sum :sold_lately, [:shelf, :late_sales], :quantity do
-      default 0
+    exists :asked_for, [:shelf, :requests] do
       authorize? false
       multitenancy :bypass
-
-      description "What was sent in the last 30 days, counted down as the shelf does: the least is the best."
+      description "Whether buyers asked to be told when it is back."
     end
   end
 

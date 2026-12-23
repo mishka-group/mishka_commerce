@@ -47,6 +47,7 @@ defmodule MishkaCommerce.TenantTest do
   alias MishkaCommerce.Orders.{Flow, FlowStep, Order, OrderEvent, OrderLine, Placing}
   alias MishkaCommerce.Pay
   alias MishkaCommerce.Stock
+  alias MishkaCommerce.Storefront.{FeedPart, ProductFeed, SearchTerm, VisitDay}
 
   alias MishkaCommerce.Stock.{
     BackInStockRequest,
@@ -273,6 +274,24 @@ defmodule MishkaCommerce.TenantTest do
 
   def row(Pay.Way, store) do
     Factory.create!(store, Pay.Way, %{provider: "paypal", position: 0}, action: :system_keep)
+  end
+
+  def row(SearchTerm, store) do
+    counted = %{term: "mug", day: Date.utc_today(), count: 1, found: 0}
+    Factory.create!(store, SearchTerm, counted, action: :system_count)
+  end
+
+  def row(VisitDay, store) do
+    counted = %{kind: "shop", language: "en", currency: "USD", day: Date.utc_today(), count: 1}
+    Factory.create!(store, VisitDay, counted, action: :system_count)
+  end
+
+  def row(ProductFeed, store),
+    do: Factory.create!(store, ProductFeed, %{key: "plain"}, action: :system_open)
+
+  def row(FeedPart, store) do
+    part = %{feed_id: row(ProductFeed, store).id, version: Ash.UUID.generate(), place: 0}
+    Factory.create!(store, FeedPart, Map.put(part, :body, "x"), action: :system_write)
   end
 
   def row(resource, %{site: %{id: id}}) do

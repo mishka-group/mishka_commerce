@@ -15,9 +15,12 @@ defmodule MishkaCommerce.Delivery.Validations.NotTheLast do
 
   alias Ash.Error.Changes.InvalidAttribute
   alias MishkaCommerce.Delivery.PickupPoint
+  alias MishkaCommerce.Resources.Helpers.EventLock
 
   @impl true
   def validate(%{data: %{id: id, name: name, site_id: site_id}}, _opts, _context) do
+    :ok = EventLock.wait(PickupPoint, site_id)
+
     PickupPoint
     |> Ash.Query.filter(is_nil(removed_at))
     |> Ash.Query.sort(:id)

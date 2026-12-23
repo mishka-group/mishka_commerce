@@ -18,8 +18,6 @@ grep -rn "# TODO" lib
 
 ## The menu
 
-- "Languages and currencies" stands under Commerce until Storefront exists: the storefront lane (4.3) gives it
-  `parent: "commerce.storefront"` with its page, and takes it out of `@before_its_parent` in `areas_test.exs` (#38, #39).
 - Each lane puts its own pages under the parent of #3's table: Live view and Reports under Overview; Fulfilment,
   Returns and Abandoned carts under Orders; Segments under Customers; Tax and Payouts under
   Payments; Emails under Storefront; Order flow, Rules, Custom fields and Developers under Extend; Stores and Plan and
@@ -43,6 +41,14 @@ grep -rn "# TODO" lib
   button; the "Needs you" line and its "all clear" pill; the empty state in the middle with its 36 px tick; the
   "Settings" button is 32 px high on a phone and should be 44.
 
+## Storefront and the shop
+
+- No tag of another company loads until the CMS has a cookie notice that asks (`Storefront.Tags.allowed/3` waits for its answer) (#38).
+- The switches of "The checkout" are kept, and nothing obeys them until lane 5.1 (#38). The slot `buy` is empty until then.
+- The links of a back in stock email, and the form that asks for one, come with the cart's blocks: lane 5.1.
+- A collection has one address in all languages (#7), and no photo of its own: it borrows one of its products (`Storefront.Groups`).
+- "Visits and tags" has no way to the report of visits until Reports exists (#38). The country of a visit is not counted (ADR 0042).
+
 ## Emails
 
 - The row that is open beside the list has no lilac ground: a table template is not told what the page has
@@ -61,13 +67,10 @@ grep -rn "# TODO" lib
 - The forms of a discount ("abc" as the amount, then percent) and of local delivery ("abc" as the distance, then postcodes) refuse
   the save without a word, for a part that is hidden by then. `CollectionForms.Submit` is the way out; with the next gervaz the
   form at least says it. A shipping rate has the same shape and is not proven.
-- The tabs and tiles of Products (`Catalogue.counts/1`) take 3 to 4 seconds with 100,000 products, most of it "low": count them after
-  the page, as Collections do (`Shared.Counting`).
-- An address of a collection in each language (the storefront), and `opts` for `CollectionRule.holds/3`, before other plugins exist.
+- `opts` for `CollectionRule.holds/3`, before other plugins exist.
 - With the Io lane (8.1): Import, and an export as Excel or JSON that runs in the background.
 - Whether a product may go live with no photo at all, drawn as its tile, is the owner's to say. Now it needs one (`Sellable`), and only one
   whose picture was thrown away stands without.
-- With the storefront: "View on the site" and the whole address. Now the card shows, and copies, the last part of it.
 - The editor has no box for a variant's barcode or its low mark (both are kept, and Stock sets the low mark) (#31).
 - Draw when their lanes land, in the editor: custom fields, "Ask Automation" (#31).
 - A plugin's kind cannot keep a key on a product: `kind_data` is not sealed, so the save refuses it. Sealing it needs
@@ -78,20 +81,26 @@ grep -rn "# TODO" lib
 ## Order flow
 
 - Drawn when their lane lands, and by nothing until then. Automation (7.x): the tile and the list of workflows that start at a step, and the
-  line that Automation is off. Import / Export (8.1). The pages of orders (5.2): the links from a step to the orders that wait at it.
-  Extend: "Open the plugin" of a plugin's step (#28).
+  line that Automation is off. Import / Export (8.1). Extend: "Open the plugin" of a plugin's step (#28).
 - In the place of "Where the steps show" stands "What the buyer follows", until the pages and emails it lists exist (#28).
 - Order flow stands under Commerce until Extend exists: that lane gives it `parent: "commerce.extend"` and takes it out of
   `@before_its_parent` in `areas_test.exs`.
 
 ## Orders
 
-- An order that waits for its first money for days is not ended by itself, and none is put on hold for its risk: rules of lane 5.2
-  (#26, #27).
-- An order made by hand has no page yet: `MishkaCommerce.place_order_by_hand/3` is called by lane 5.2 (#26).
-- What a payment's order is, and the tax collected, on the pages of money: lane 5.2 or the numbers lane.
-- An order paid with store credit in a currency the store no longer has cannot be cancelled: the credit has no currency to go
-  back to. The sentence says so. Lane 5.2: cancel it, and say in the history that a person gives the credit by hand.
+- Drawn when their lane lands, and by nothing until then. Fulfilment (6.1): parcels, labels and tracking in the card Delivery, "Ship now" and
+  "Buy labels". Returns (6.2): the tile "Returns to answer", the tab's returned orders, "Back in stock" of a refund, store credit instead of
+  money. Emails (5.3): "Send the receipt again", the email of a payment link, "Tell the buyer" of a change. Import / Export (8.1).
+  Invoices: a plugin adds them to Documents (`Plugin.OrderDocument`).
+- Tax that was told to a tax service is not told again after an order is changed: `pay/tax_registration.ex` has no call for a
+  correction. The numbers lane, before a store collects tax through a service.
+- The search of the orders reads every row (about a second with 100,000 orders). A trigram index needs `pg_trgm`, which a host has to allow.
+- An order the buyer has already is done once it is paid, and its pieces stay "held" like those of every order that was sent: they leave
+  the shelf with fulfilment (6.1).
+- The tax of an order that is handed over is asked with the store's country alone: a store has no address in parts, and a tax service of
+  the United States wants a postcode. It is refused with that reason until Settings holds one.
+- New order takes one product; more are added with "Change this order".
+- What a payment's order is, and the tax collected, on the pages of money: the numbers lane.
 - What a courier says passes the steps between, a plugin's own too: its `ready/2` is not asked, and no history line and no
   `step_done` tells of a step that was passed. Lane 6.1.
 - An order with nothing to send goes Packed and Shipped all the same. Its lines say `delivered: false`, and `Path.goes?/2` is the one place to
@@ -101,8 +110,7 @@ grep -rn "# TODO" lib
 - A guest has no way to read their order after paying. It needs a random token, kept as a hash, for the thank-you page and the link in the
   email. Lane 5.1.
 - Money given back as store credit is not counted as given back, so such an order is not cancelled. Lane 6.2.
-- A discount a person gives by hand on a new order has to be a part of `Offers.Applied`. Lane 5.2 (#26).
-- What an order is missing, the button that lets it go on, and money that came after a cancel (`Pay.late/2`) are drawn on One order. Lane 5.2 (#27).
+- A discount a person gives by hand on a new order has to be a part of `Offers.Applied`: the window New order has none (#26).
 
 ## Payments, One provider and Tax
 
@@ -119,8 +127,6 @@ grep -rn "# TODO" lib
   branch; `pre_order_ship_by` of a product and the expected day of a delivery take it too.
 - A refund mishka_pay calls `Invalid` is read once more before it is believed, since a refund sent again after a lost answer is
   answered so (mishka_pay #84). With that fixed, `Refunding` can believe the answer.
-- Who holds "Give money back" and not the payments, as the ready sets `shop_manager` and `support` do, cannot open
-  "Needs you". The orders lane (4.4) gives it a place on Orders.
 
 ## Settings
 
@@ -133,15 +139,12 @@ grep -rn "# TODO" lib
 
 ## Languages and currencies
 
-- "Who sees what" (which language and currency a visitor gets, and where they change it) says what the shop does, so
-  it comes with the shop's pages (lane 4.3), and so does the page "Storefront" its trail names (#39).
 - "Say which currency is charged" is kept, and nothing reads it yet: the cart and the checkout do
   (`commerce.languages.say_charged`, lane 5.1, #39).
 - Import / Export of the texts, for a translator, comes with lane 8.1 (#39).
-- "Shown to": the share of visitors who read each currency needs the counts of the storefront lane (#39).
+- "Shown to": the share of visitors who read each currency is counted now (`Storefront.VisitDay`) and not drawn yet (#39).
 - A language is added, and the main one chosen, in the CMS's own settings: the button leads there (#39).
-- "Addresses keep their script" and "Also in each language" (emails, papers) come with the shop's pages and the
-  emails (#39).
+- "Addresses keep their script", and Emails under "Also in each language", come with the emails (#39).
 
 ## Catalogue
 
@@ -151,12 +154,6 @@ grep -rn "# TODO" lib
   it takes two saves.
 - The plan's cap on products is asked for and always answers yes, until the plans lane gives
   `Limits` its numbers. It has no test until then.
-
-## Every action that holds other rows first
-
-- `EventLock.wait/2` comes before the rows an action locks ahead of its own write (`docs/agents/ash.md`). The sets and the
-  collections do it. The usual box (`Delivery.Changes.TheUsual`), the last pick-up point (`NotTheLast`), the places of a zone and the
-  order of the ways to pay (`Pay.Changes.MoveWay`) lock first and wait after, so two people at once can be told of an error there.
 
 ## Stock
 
@@ -178,9 +175,9 @@ grep -rn "# TODO" lib
 
 ## Customers and One customer
 
-- Drawn when their lane lands, and by nothing until then. Orders (4.1): the tiles "Come back", "Worth over time"
+- Drawn when their lane lands, and by nothing until then. The numbers lane: the tiles "Come back", "Worth over time"
   and "Average order", the columns Orders, Spent and Last order, "Spent most first", the groups, and on One
-  customer the orders, its four tiles, "What they like" and "New order". "How a group fills itself" comes with the groups. Import / Export (6.1). Privacy (6.3): "Send them their data" and "Erase this person".
+  customer "What they like". "How a group fills itself" comes with the groups. Import / Export (6.1). Privacy (6.3): "Send them their data" and "Erase this person".
   Email (the mail lane): "Email" and "Email them".
 - Store credit has a column of its own until Spent is there to stand under (#48).
 - The design says a buyer gets an email when their credit changes. None goes yet, and the window does not say it (#49).

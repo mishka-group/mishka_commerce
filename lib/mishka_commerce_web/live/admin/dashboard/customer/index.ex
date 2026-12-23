@@ -57,6 +57,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
   alias MishkaCommerceWeb.{Components, Design, Slots, UIAdapter}
   alias MishkaCommerceWeb.FieldTypes.Countries
   alias MishkaCommerceWeb.Parts.Buyers.{Lines, List, MergeWindow}
+  alias MishkaCommerceWeb.Parts.Orders.OrdersOf
   alias MishkaCommerceWeb.Shared.{DoneBy, FormWindow, LiveSwitch, StoreName}
   alias MishkaGervaz.Table.Web.Live
   alias MishkaGervaz.Toast
@@ -78,6 +79,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
     Address => "commerce-customer-addresses",
     CustomerEvent => "commerce-customer-history"
   }
+  @orders "commerce-customer-orders"
   @windows %{
     edit: "commerce-customer-edit",
     credit: "commerce-customer-credit-form",
@@ -99,6 +101,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
         page_title: gettext("Customer"),
         id: id,
         customer: nil,
+        orders: @orders,
         tables: @tables,
         windows: @windows
       )
@@ -107,7 +110,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
       |> FormWindow.attach()
       |> Toast.attach()
       |> MergeWindow.attach()
-      |> LiveSwitch.tables("customers", &heard/1)
+      |> LiveSwitch.tables(["customers", "orders"], &heard/1)
       |> found(id)
 
     {:ok, new_socket}
@@ -150,6 +153,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
       store: socket.assigns.all_sites && StoreName.of(site_id),
       balance: Buyers.credit(customer),
       currency: profile.currency,
+      sold: OrdersOf.of_customer(customer, user, profile.currency),
       zone: profile.time_zone,
       consent: consent(customer, opts),
       merged: MishkaCommerce.customers_merged_with!(customer.id, opts)
@@ -165,7 +169,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
   defp heard(socket), do: again(socket)
 
   defp refresh_lists,
-    do: Enum.each(Map.values(@tables), &send_update(Live, id: &1, gervaz_refresh: true))
+    do:
+      Enum.each([@orders | Map.values(@tables)], &send_update(Live, id: &1, gervaz_refresh: true))
 
   ## The buttons
 

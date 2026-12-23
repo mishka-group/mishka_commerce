@@ -1,0 +1,29 @@
+{
+  "name": "commerce-price",
+  "description": "The price of a product: what it costs now, what it cost before a sale, whether other choices cost more, the tax in words and what is charged in the currency of the store. It works out nothing itself.",
+  "type": "media",
+  "icon": "coin",
+  "visitor": false,
+  "attrs": [
+    {
+      "name": "price",
+      "type": "any",
+      "default": null,
+      "doc": "The price, as MishkaCommerce.Storefront.Price has it. Nothing is drawn without one."
+    },
+    {
+      "name": "large",
+      "type": "boolean",
+      "default": false,
+      "doc": "Draw it large, as on the page of a product."
+    }
+  ],
+  "slots": [],
+  "helpers": [
+    {
+      "name": "tax",
+      "args": "kind",
+      "code": "MishkaCommerce.Storefront.Words.tax(kind)"
+    }
+  ]
+}

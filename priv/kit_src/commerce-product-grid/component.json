@@ -1,0 +1,91 @@
+{
+  "name": "commerce-product-grid",
+  "description": "A few products on any page: the newest, those on sale, or the first of a collection. It draws nothing while there are none.",
+  "type": "media",
+  "icon": "grid",
+  "visitor": true,
+  "attrs": [
+    {
+      "name": "heading",
+      "type": "string",
+      "default": "",
+      "doc": "The words above the products. Left empty, none are drawn."
+    },
+    {
+      "name": "which",
+      "type": "string",
+      "default": "newest",
+      "doc": "Which products: the newest, those whose price was higher before, or the first of a collection.",
+      "values": [
+        "newest",
+        "on_sale",
+        "collection"
+      ]
+    },
+    {
+      "name": "collection",
+      "type": "string",
+      "default": "",
+      "doc": "With which set to collection: the last part of its address, such as under-40."
+    },
+    {
+      "name": "how_many",
+      "type": "integer",
+      "default": 4,
+      "doc": "How many products at most, from 1 to 48."
+    },
+    {
+      "name": "more_text",
+      "type": "string",
+      "default": "",
+      "doc": "The words of the link to the whole shop. Left empty, no link is drawn."
+    },
+    {
+      "name": "card",
+      "type": "string",
+      "default": "",
+      "doc": "How a card looks, as the store chose on the page Storefront when left empty.",
+      "values": [
+        "",
+        "plain",
+        "framed",
+        "edge"
+      ]
+    },
+    {
+      "name": "photo",
+      "type": "string",
+      "default": "",
+      "doc": "The shape of the photos, as the store chose when left empty.",
+      "values": [
+        "",
+        "square",
+        "tall",
+        "wide"
+      ]
+    }
+  ],
+  "slots": [
+    {
+      "name": "buy",
+      "doc": "The button of a cart on each card. It is given the product: its buy says which variant and whether it may be bought."
+    }
+  ],
+  "helpers": [
+    {
+      "name": "products",
+      "args": "assigns",
+      "code": "which =\n  case assigns.which do\n    \"on_sale\" -> :on_sale\n    \"collection\" -> {:collection, assigns.collection}\n    _newest -> :newest\n  end\n\nMishkaCommerce.Storefront.few(site_id(), assigns, which, assigns.how_many)"
+    },
+    {
+      "name": "all",
+      "args": "assigns",
+      "code": "MishkaCommerce.Storefront.address(site_id(), assigns)"
+    },
+    {
+      "name": "shape",
+      "args": "asked, which",
+      "code": "if asked in [\"\", nil], do: Map.fetch!(MishkaCommerce.Storefront.look(site_id()), which), else: asked"
+    }
+  ]
+}

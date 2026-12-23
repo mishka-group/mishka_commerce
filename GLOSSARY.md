@@ -495,6 +495,22 @@ _Avoid_: bulk editor, spreadsheet
 A change of its status that a press does, with an Undo that takes back only that change.
 _Avoid_: transition
 
+**Press**:
+One press of a button that moves money. It has an id of its own, so the same press sent twice moves the money once.
+_Avoid_: request, click
+
+**How far** (`stage` of an order):
+Placed, paid, packed, shipped or delivered: what a step of the store's own flow stands for, kept on the order for lists and counts.
+_Avoid_: status, fulfilment state
+
+**Late money**:
+Money that came for an order that needs none any more. It waits in "Needs you" and on the page of the order until a person gives it back.
+_Avoid_: orphan payment
+
+**Paper**:
+A document of an order: the packing slip, or one a plugin gives (`MishkaCommerce.Plugin.OrderDocument`).
+_Avoid_: attachment, file
+
 **Stand-in**:
 A test's own function in the place of something outside: a plugin's answer, a payment provider.
 _Avoid_: mock, fake
@@ -509,6 +525,26 @@ _Avoid_: kitchen sink, styleguide
 **Gate**:
 What decides, for one reader, what a table shows and which of its events run
 (`MishkaCommerceWeb.Templates.Gate`).
+
+**Block** (of the shop):
+A component of the page builder that draws something of the shop, such as a list of products. It asks and draws, and decides
+nothing.
+_Avoid_: widget, section
+
+**Page of rules**:
+A page of the site the law or a buyer asks of a shop: refunds, privacy, terms, delivery. The admin page calls them "Policy pages".
+_Avoid_: legal page
+
+**Item**:
+A product as the shop shows it to one visitor, with every word and price already worked out.
+
+**Product feed**:
+A file of the products other sites read, made ahead by a job.
+_Avoid_: export (that is a file a person of the store takes)
+
+**Tag** (of another company):
+A script of an analytics or an advertising company, brought by a plugin, that waits for a visitor's yes.
+_Avoid_: pixel; and a product's tags are something else
 
 **Design bar**:
 The dark "DESIGN VIEW" bar and the "Boards" button of the design. Test tools of the design, never

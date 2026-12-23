@@ -1,0 +1,16 @@
+{
+  "name": "commerce-currency-pick",
+  "description": "The currencies a visitor may read the prices in. It draws nothing while the store shows one alone.",
+  "type": "navigations",
+  "icon": "coin",
+  "visitor": true,
+  "attrs": [],
+  "slots": [],
+  "helpers": [
+    {
+      "name": "currencies",
+      "args": "assigns",
+      "code": "MishkaCommerce.Storefront.currencies(site_id(), assigns)"
+    }
+  ]
+}

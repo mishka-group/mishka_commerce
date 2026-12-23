@@ -1,0 +1,190 @@
+{
+  "refunds": {
+    "en": [
+      {
+        "title": "Sending something back",
+        "text": "You have 14 days after you receive your order to tell us you want to send it back. Write to us, and we answer with the address and the next steps.\n\nWhat you send back has to be unused and in its own packaging."
+      },
+      {
+        "title": "What you get back",
+        "text": "We give back what you paid for the product, and the cheapest delivery we offered, within 14 days after we have it. The money goes to the way you paid with.\n\nYou pay for sending it back, unless it was broken or not what you ordered."
+      },
+      {
+        "title": "Broken or wrong",
+        "text": "If something arrives broken, or is not what you ordered, write to %{store} with a photo. We send another one or give your money back, and the delivery costs you nothing."
+      }
+    ],
+    "es": [
+      {
+        "title": "Devolver algo",
+        "text": "Tienes 14 días desde que recibes el pedido para decirnos que quieres devolverlo. Escríbenos y te respondemos con la dirección y los pasos siguientes.\n\nLo que devuelvas tiene que estar sin usar y en su embalaje."
+      },
+      {
+        "title": "Qué te devolvemos",
+        "text": "Te devolvemos lo que pagaste por el producto y el envío más barato que ofrecíamos, en los 14 días siguientes a recibirlo. El dinero vuelve por la misma forma de pago.\n\nEl envío de vuelta lo pagas tú, salvo que llegara roto o no fuera lo que pediste."
+      },
+      {
+        "title": "Roto o equivocado",
+        "text": "Si algo llega roto o no es lo que pediste, escribe a %{store} con una foto. Te enviamos otro o te devolvemos el dinero, y el envío no te cuesta nada."
+      }
+    ],
+    "ar": [
+      {
+        "title": "إرجاع منتج",
+        "text": "لديك 14 يوماً بعد استلام طلبك لتخبرنا أنك تريد إرجاعه. راسلنا ونجيبك بالعنوان والخطوات التالية.\n\nيجب أن يكون ما ترجعه غير مستعمل وفي عبوته."
+      },
+      {
+        "title": "ما نعيده إليك",
+        "text": "نعيد ما دفعته ثمناً للمنتج وأرخص توصيل كنا نعرضه، خلال 14 يوماً بعد وصوله إلينا. يعود المال بالطريقة التي دفعت بها.\n\nتدفع أنت كلفة الإرجاع، إلا إذا وصل المنتج مكسوراً أو لم يكن ما طلبته."
+      },
+      {
+        "title": "مكسور أو خطأ",
+        "text": "إذا وصل شيء مكسوراً أو لم يكن ما طلبته، راسل %{store} مع صورة. نرسل غيره أو نعيد مالك، ولا يكلفك التوصيل شيئاً."
+      }
+    ]
+  },
+  "privacy": {
+    "en": [
+      {
+        "title": "What we keep",
+        "text": "%{store} keeps your name, your address, your email and what you bought, because we cannot send an order or answer a question without them.\n\nWe do not keep the number of your card. The company that takes the payment does."
+      },
+      {
+        "title": "Who sees it",
+        "text": "The people who pack and answer your order, the company that delivers it and the one that takes the payment. We sell nothing of it to anybody."
+      },
+      {
+        "title": "What you can ask",
+        "text": "You may ask for a copy of what we keep of you, and ask us to correct or delete it. We keep an order as long as the law says a shop must."
+      }
+    ],
+    "es": [
+      {
+        "title": "Qué guardamos",
+        "text": "%{store} guarda tu nombre, tu dirección, tu correo y lo que compraste, porque sin ellos no podemos enviar un pedido ni responder a una pregunta.\n\nNo guardamos el número de tu tarjeta. Lo guarda la empresa que cobra el pago."
+      },
+      {
+        "title": "Quién lo ve",
+        "text": "Las personas que preparan y atienden tu pedido, la empresa que lo entrega y la que cobra el pago. No vendemos nada de ello a nadie."
+      },
+      {
+        "title": "Qué puedes pedir",
+        "text": "Puedes pedir una copia de lo que guardamos de ti, y que lo corrijamos o lo borremos. Un pedido lo guardamos el tiempo que la ley exige a una tienda."
+      }
+    ],
+    "ar": [
+      {
+        "title": "ما نحتفظ به",
+        "text": "يحتفظ %{store} باسمك وعنوانك وبريدك وما اشتريته، لأننا لا نستطيع إرسال طلب أو الإجابة عن سؤال من دونها.\n\nلا نحتفظ برقم بطاقتك. تحتفظ به الشركة التي تستلم الدفعة."
+      },
+      {
+        "title": "من يراه",
+        "text": "من يجهزون طلبك ويجيبونك، والشركة التي توصله، والشركة التي تستلم الدفعة. لا نبيع شيئاً منه لأحد."
+      },
+      {
+        "title": "ما يمكنك طلبه",
+        "text": "يمكنك طلب نسخة مما نحتفظ به عنك، وطلب تصحيحه أو حذفه. نحتفظ بالطلب المدة التي يفرضها القانون على المتجر."
+      }
+    ]
+  },
+  "terms": {
+    "en": [
+      {
+        "title": "Who you buy from",
+        "text": "You buy from %{store}. Write here the name of your company, its address, its registration and how to reach you."
+      },
+      {
+        "title": "Your order",
+        "text": "Your order is agreed when we confirm it by email. If a price was a clear mistake, or something is not there any more, we tell you and give back what you paid."
+      },
+      {
+        "title": "Prices",
+        "text": "The price on the page is what you pay for the product. The delivery, and the tax where it is not in the price, are shown before you pay."
+      },
+      {
+        "title": "If something goes wrong",
+        "text": "Write to us first, and we look for a way out together. Your rights as a buyer in your country stay as they are."
+      }
+    ],
+    "es": [
+      {
+        "title": "A quién compras",
+        "text": "Compras a %{store}. Escribe aquí el nombre de tu empresa, su dirección, su registro y cómo contactar contigo."
+      },
+      {
+        "title": "Tu pedido",
+        "text": "El pedido queda acordado cuando te lo confirmamos por correo. Si un precio era un error claro, o algo ya no está, te lo decimos y te devolvemos lo pagado."
+      },
+      {
+        "title": "Precios",
+        "text": "El precio de la página es lo que pagas por el producto. El envío, y los impuestos cuando no van en el precio, se muestran antes de pagar."
+      },
+      {
+        "title": "Si algo sale mal",
+        "text": "Escríbenos primero y buscamos juntos una solución. Tus derechos como comprador en tu país no cambian."
+      }
+    ],
+    "ar": [
+      {
+        "title": "ممن تشتري",
+        "text": "أنت تشتري من %{store}. اكتب هنا اسم شركتك وعنوانها وسجلها وكيفية الوصول إليك."
+      },
+      {
+        "title": "طلبك",
+        "text": "يُعتمد طلبك عندما نؤكده بالبريد. إذا كان السعر خطأً واضحاً أو لم يعد المنتج موجوداً، نخبرك ونعيد ما دفعته."
+      },
+      {
+        "title": "الأسعار",
+        "text": "السعر في الصفحة هو ما تدفعه ثمناً للمنتج. يظهر التوصيل، والضريبة إن لم تكن في السعر، قبل أن تدفع."
+      },
+      {
+        "title": "إذا حدث خطأ",
+        "text": "راسلنا أولاً ونبحث معاً عن حل. تبقى حقوقك كمشترٍ في بلدك كما هي."
+      }
+    ]
+  },
+  "delivery": {
+    "en": [
+      {
+        "title": "Where we deliver",
+        "text": "The countries we deliver to, with the price for each, are shown in the checkout before you pay."
+      },
+      {
+        "title": "How long it takes",
+        "text": "We pack an order within two working days. How long the way takes is shown beside each kind of delivery."
+      },
+      {
+        "title": "If it does not arrive",
+        "text": "Write to %{store} when a parcel is more than a week late. We look for it, and send it again or give your money back."
+      }
+    ],
+    "es": [
+      {
+        "title": "Dónde entregamos",
+        "text": "Los países a los que enviamos, con el precio de cada uno, se muestran al pagar, antes de que pagues."
+      },
+      {
+        "title": "Cuánto tarda",
+        "text": "Preparamos un pedido en dos días laborables. Lo que tarda el camino se muestra junto a cada tipo de envío."
+      },
+      {
+        "title": "Si no llega",
+        "text": "Escribe a %{store} cuando un paquete lleve más de una semana de retraso. Lo buscamos, y lo enviamos de nuevo o te devolvemos el dinero."
+      }
+    ],
+    "ar": [
+      {
+        "title": "أين نوصل",
+        "text": "تظهر البلدان التي نوصل إليها وسعر كل منها عند إتمام الشراء قبل أن تدفع."
+      },
+      {
+        "title": "كم يستغرق",
+        "text": "نجهز الطلب خلال يومي عمل. وتظهر مدة الطريق بجانب كل نوع من التوصيل."
+      },
+      {
+        "title": "إذا لم يصل",
+        "text": "راسل %{store} إذا تأخر الطرد أكثر من أسبوع. نبحث عنه، ونرسله مرة أخرى أو نعيد مالك."
+      }
+    ]
+  }
+}

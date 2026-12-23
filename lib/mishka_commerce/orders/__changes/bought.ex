@@ -60,10 +60,13 @@ defmodule MishkaCommerce.Orders.Changes.Bought do
     end
   end
 
-  defp lines(%{id: id, site_id: site_id, placed_at: at, currency: currency}, lines) do
+  @doc "Writes the lines that are not in the table yet, each at its place in `lines`."
+  @spec lines(struct(), [map()]) :: :ok | {:error, term()}
+  def lines(%{id: id, site_id: site_id, placed_at: at, currency: currency}, lines) do
     lines
     |> looked(site_id)
     |> Enum.with_index()
+    |> Enum.reject(fn {line, _place} -> is_map_key(line, :id) end)
     |> Enum.map(fn {line, place} ->
       line
       |> Map.take(@line)

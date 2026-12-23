@@ -1,0 +1,118 @@
+<div
+  :for={{filters, asked} <- [asked_for(assigns)]}
+  :if={filters.price? or filters.stock? or filters.options != []}
+  {@rest}
+  data-role="commerce-filters"
+  class="flex flex-col gap-3 text-fg dark:text-fg-dark"
+>
+  <details
+    open={asked.narrowed?}
+    class="group rounded-2xl border border-edge bg-surface dark:border-edge-dark dark:bg-surface-dark"
+  >
+    <summary class="flex min-h-12 cursor-pointer items-center justify-between rounded-2xl px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark">
+      {t("Filter")}
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        aria-hidden="true"
+        class="transition-transform group-open:rotate-180"
+      >
+        <path d="M6 9l6 6 6-6" stroke-linecap="round" stroke-linejoin="round"></path>
+      </svg>
+    </summary>
+    <form method="get" class="flex flex-col gap-6 border-t border-edge p-4 dark:border-edge-dark">
+      <.component
+        :for={{name, value} <- others(assigns)}
+        component_name="commerce-field"
+        site={site_name()}
+        kind="hidden"
+        name={name}
+        value={value}
+      />
+      <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <fieldset :if={filters.price?} class="flex flex-col gap-2">
+          <legend class="mb-2 text-sm font-semibold">{t("Price")}</legend>
+          <div class="flex gap-3">
+            <.component
+              component_name="commerce-field"
+              site={site_name()}
+              kind="amount"
+              name="min"
+              value={asked.min}
+              label={t("From")}
+              longest={20}
+            />
+            <.component
+              component_name="commerce-field"
+              site={site_name()}
+              kind="amount"
+              name="max"
+              value={asked.max}
+              label={t("Up to")}
+              longest={20}
+            />
+          </div>
+        </fieldset>
+        <fieldset :for={option <- filters.options} class="flex flex-col">
+          <legend class="text-sm font-semibold">{option.name}</legend>
+          <div class="grid max-h-64 grid-cols-2 gap-x-4 overflow-y-auto">
+            <.component
+              :for={value <- option.values}
+              component_name="commerce-field"
+              site={site_name()}
+              kind="tick"
+              name={"option[" <> option.name <> "][]"}
+              value={value}
+              label={value}
+              checked={value in Map.get(asked.options, option.name, [])}
+            />
+          </div>
+        </fieldset>
+        <.component
+          :if={filters.stock?}
+          component_name="commerce-field"
+          site={site_name()}
+          kind="tick"
+          name="stock"
+          value="1"
+          label={t("Only what is in stock")}
+          checked={asked.stock?}
+        />
+      </div>
+      <button
+        type="submit"
+        class="min-h-11 self-start rounded-xl bg-fg px-6 text-sm font-semibold text-page dark:bg-fg-dark dark:text-page-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
+      >
+        {t("Show products")}
+      </button>
+    </form>
+  </details>
+
+  <ul
+    :if={asked.narrowed?}
+    role="list"
+    class="flex flex-wrap gap-2"
+    data-role="commerce-filters-on"
+  >
+    <li :for={{label, href} <- chosen(asked, assigns)}>
+      <.link
+        patch={href}
+        class="inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark border-edge bg-surface dark:border-edge-dark dark:bg-surface-dark"
+      >
+        <span class="sr-only">{t("Remove")}</span> {label} <span aria-hidden="true">×</span>
+      </.link>
+    </li>
+    <li>
+      <.link
+        patch={none(assigns)}
+        class="inline-flex min-h-11 items-center px-2 text-sm text-brand underline underline-offset-4 dark:text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
+      >
+        {t("Clear all")}
+      </.link>
+    </li>
+  </ul>
+</div>

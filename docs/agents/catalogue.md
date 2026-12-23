@@ -17,7 +17,7 @@ their parts in `lib/mishka_commerce_web/parts/catalogue/`. Decisions: ADR 0004, 
 | what a line of the list says | `Catalogue.Calculations.Listed`, one batched calculation |
 | what a collection is, its actions | the moduledoc of `Catalogue.Collection`; its rows by hand in `CollectionItem` |
 | what is in one, in which order, how many | `Catalogue.Collections`, the only place that turns a collection into a query |
-| whether a product is sold out, and its least price | `Catalogue.OnSale`, the only writer of `sold_out` and `price_from` |
+| whether a product is sold out, its least price, and how many of its variants are on sale, low and sold out | `Catalogue.OnSale`, the only writer of `sold_out`, `price_from`, `on_sale_variants`, `low_variants` and `sold_out_variants` |
 | a number that comes after the page | `Shared.Counting` for a page, `Parts.Catalogue.CollectionCount` for a part of it |
 | what a rule can look at | `Catalogue.CollectionFields`; the shape and the checks shared with segments are `conditions/` |
 | the forms and tables of the two pages | the fragments `CollectionList` and `CollectionForm`, and the resources with no table `CollectionRow`, `MenuEntry`, `AddForm`, `RuleForm` |
@@ -29,7 +29,7 @@ their parts in `lib/mishka_commerce_web/parts/catalogue/`. Decisions: ADR 0004, 
 | Call | Promise |
 |---|---|
 | `create_product`, `update_product` with `content:` | the whole product or none of it. A list given is the whole list; an error's path is `[:content, :variants, 2]` |
-| `Catalogue.counts/1` | the tabs, tiles and foot from one count |
+| `Catalogue.counts/1` | the tabs, tiles and foot from one count: it adds up what the products keep, and asks no stock |
 | `Catalogue.each_product/3`, `Catalogue.reprice/2` | many at once, each in its own store; more than 100 raises, so a page refuses first, in words |
 | `load: [:look]` on a product, a variant or a shelf | what it is drawn with, one `Catalogue.Look`, by `Components.swatch/1`. `options: [:swatches]` has what each value of a picker shows |
 | `public_*` calls and relationships | the only way a visitor reads |
@@ -49,8 +49,8 @@ their parts in `lib/mishka_commerce_web/parts/catalogue/`. Decisions: ADR 0004, 
 ## What must stay true
 
 - **Whatever changes the stock or a price ends in `Catalogue.OnSale`**, last and once in the transaction (ADR 0036). The calls of
-  `MishkaCommerce.Stock` do it already. A new action that writes a variant's price, `active` or `count_stock` past a product's save
-  calls `OnSale.of_products/2`. A query filters by `sold_out` and `price_from`; `*_now` are for the check alone.
+  `MishkaCommerce.Stock` do it already. A new action that writes a variant's price, `active`, `low_from` or `count_stock` past a product's save
+  calls `OnSale.of_products/2`. A query filters by `sold_out`, `price_from` and `runs_low`; `*_now` are for the check alone.
 - **A page draws its rows first and counts after**, up to 1,000 ("1,000+"), again at most once in a minute when others change
   something, and at once when the person did (`Counting`).
 - **A count names its store**, with two stores in its test.

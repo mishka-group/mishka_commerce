@@ -1,0 +1,274 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerce.Storefront.Pages do
+  @moduledoc """
+  The pages a store starts with. Each is a page of the site as any other, made of the blocks of the kit, so a seller changes it in
+  the page builder; what it shows is written in its `extra` (`"record" => "commerce:product"`), so it is found wherever it is moved
+  (`MishkaCommerce.Storefront.Address`). One page answers every language of the site, as it holds blocks and no text of its own.
+
+  `definitions/1` is what `MishkaCommerce.Provision` writes for a site that lacks them, and what the CMS compares a site's own with
+  when it offers a newer one. A page somebody has is never written over.
+
+  Who keeps the storefront may have no right to the CMS's own pages, and still sees here which of the shop's are there.
+  """
+
+  require Ash.Query
+
+  alias MishkaCmsCore.Runtime.{Languages, Page, PageProvision, SiteLayout}
+  alias MishkaCmsCore.Runtime.States.SiteState
+  alias MishkaCommerce.Storefront.{Address, BlockSource, Keeper}
+
+  @typedoc "The site the pages are for: its row, or its id and its name."
+  @type site :: %{:id => String.t(), :name => String.t(), optional(atom()) => term()}
+
+  @shop "/:#{Languages.capture()}/shop"
+  @pages [
+    %{
+      record: "commerce:shop",
+      name: "Shop",
+      title: "Shop",
+      path: @shop,
+      description: "Every product of the shop, with its search and its filters",
+      blocks: [
+        "commerce-search-box",
+        "commerce-filters",
+        "commerce-product-list",
+        "commerce-collection-list"
+      ]
+    },
+    %{
+      record: "commerce:product",
+      name: "Shop product",
+      title: "Product",
+      path: "#{@shop}/:slug",
+      description: nil,
+      blocks: ["commerce-product", "commerce-related-products"]
+    },
+    %{
+      record: "commerce:collection",
+      name: "Shop collection",
+      title: "Collection",
+      path: "#{@shop}/c/:slug",
+      description: nil,
+      blocks: ["commerce-collection", "commerce-filters", "commerce-product-list"]
+    }
+  ]
+
+  @doc "The kinds of page the shop has, in their order, with the blocks each starts with."
+  @spec kinds() :: [%{record: String.t(), title: String.t(), blocks: [String.t()]}]
+  def kinds, do: Enum.map(@pages, &Map.take(&1, [:record, :title, :blocks]))
+
+  @doc "The titles and descriptions the pages are made with, which are keys of the shop's words."
+  @spec first_words() :: [String.t()]
+  def first_words,
+    do: for(page <- @pages, text <- [page.title, page.description], is_binary(text), do: text)
+
+  @doc "The pages as a page create takes them, for this site."
+  @spec definitions(site()) :: [map()]
+  def definitions(%{id: site_id, name: site}) do
+    layout_id = SiteLayout.layout_id(site_id)
+
+    for page <- @pages do
+      page
+      |> Map.take([:name, :title, :path, :description])
+      |> Map.merge(%{
+        extra: %{"record" => page.record},
+        format: :heex,
+        template: template(page.record, site),
+        layout_id: layout_id,
+        active: true
+      })
+    end
+  end
+
+  @doc "Those of `definitions/1` the site has none of, wherever a person moved the ones it has: what a run of the installer writes."
+  @spec missing(site()) :: [map()]
+  def missing(%{id: site_id} = site) do
+    there = Enum.map(kept(site_id), & &1.extra["record"])
+    Enum.reject(definitions(site), &(&1.extra["record"] in there))
+  end
+
+  defp template("commerce:shop", site) do
+    """
+    <div class="flex w-full flex-col gap-8 py-12">
+    #{block("commerce-paused-note", site)}
+      <header class="flex flex-col gap-5">
+        <h1 class="text-4xl leading-tight font-bold text-fg dark:text-fg-dark">{t("Shop")}</h1>
+        <div class="max-w-xl">
+    #{block("commerce-search-box", site, :visitor)}
+        </div>
+      </header>
+    #{block("commerce-filters", site, :visitor)}
+    #{block("commerce-product-list", site, :visitor)}
+    #{block("commerce-collection-list", site, :visitor, ~s| which="menu" heading={t("Collections")}|)}
+    #{foot(site)}
+    </div>
+    """
+  end
+
+  defp template("commerce:product", site) do
+    """
+    <div class="flex w-full flex-col gap-16 py-10">
+    #{block("commerce-paused-note", site)}
+    #{block("commerce-product", site, :visitor)}
+    #{block("commerce-related-products", site, :visitor)}
+    #{foot(site)}
+    </div>
+    """
+  end
+
+  defp template("commerce:collection", site) do
+    """
+    <div class="flex w-full flex-col gap-8 py-12">
+    #{block("commerce-paused-note", site)}
+    #{block("commerce-collection", site, :visitor)}
+    #{block("commerce-filters", site, :visitor)}
+    #{block("commerce-product-list", site, :visitor)}
+    #{foot(site)}
+    </div>
+    """
+  end
+
+  defp foot(site) do
+    """
+      <div class="flex flex-wrap items-center justify-between gap-4 border-t border-edge pt-6 dark:border-edge-dark">
+    #{block("commerce-policy-links", site, :visitor)}
+    #{block("commerce-currency-pick", site, :visitor)}
+      </div>\
+    """
+  end
+
+  defp block(name, site), do: ~s(  <.component component_name="#{name}" site="#{site}" />)
+
+  defp block(name, site, :visitor, more \\ "") do
+    """
+      <.component
+        component_name="#{name}"
+        site="#{site}"#{more}
+        language={@page.language}
+        params={@query_params}
+        current_user={assigns[:current_user]}
+        page_source={assigns[:page_source]}
+      />\
+    """
+  end
+
+  ## As the admin sees them
+
+  @doc """
+  The pages of a store in `language`: each kind of `kinds/0` with its address, `{product}` where that of a record comes, the
+  blocks on it and whether it is `:shown`, `:stopped` or `:missing`.
+  """
+  @spec rows(String.t(), String.t()) :: [map()]
+  def rows(site_id, language) do
+    for %{record: record, page: page} = kind <- all(site_id) do
+      %{
+        id: record,
+        page_id: page && page.id,
+        title: if(page, do: page.title, else: kind.title),
+        description: page && page.description,
+        path: shown_path(kind, language, site_id),
+        blocks: if(page, do: BlockSource.dependencies(page.template), else: kind.blocks),
+        state: state(page)
+      }
+    end
+  end
+
+  defp state(nil), do: :missing
+  defp state(%{active: true}), do: :shown
+  defp state(_stopped), do: :stopped
+
+  defp shown_path(%{record: "commerce:" <> what} = kind, language, site_id) do
+    path =
+      if kind.page, do: kind.page.path, else: Enum.find(@pages, &(&1.record == kind.record)).path
+
+    path
+    |> Address.filled(language, %{"slug" => "record-slug"}, site_id)
+    |> to_string()
+    |> String.replace("record-slug", "{#{what}}")
+  end
+
+  @doc "The pages of a store as they are now, each kind of `kinds/0` with its `page`, nil when there is none, shown or not."
+  @spec all(String.t()) :: [map()]
+  def all(site_id) do
+    rows = kept(site_id)
+
+    for kind <- kinds(),
+        do: Map.put(kind, :page, Enum.find(rows, &(&1.extra["record"] == kind.record)))
+  end
+
+  defp kept(site_id) do
+    records = Enum.map(@pages, & &1.record)
+
+    Page
+    |> Ash.Query.for_read(:read_any, %{}, authorize?: false)
+    |> Ash.Query.filter(site_id == ^site_id and fragment("?->>'record'", extra) in ^records)
+    |> Ash.Query.select([
+      :id,
+      :site_id,
+      :name,
+      :title,
+      :path,
+      :description,
+      :template,
+      :active,
+      :extra,
+      :priority,
+      :updated_at
+    ])
+    |> Ash.Query.sort(active: :desc, priority: :desc, inserted_at: :asc)
+    |> Ash.read!(authorize?: false)
+  end
+
+  @doc "Shows a page of the shop to visitors or stops it, as `actor`, who keeps the storefront (`MishkaCommerce.Storefront.Keeper`)."
+  @spec show(map(), struct(), boolean()) :: {:ok, struct()} | {:error, term()}
+  def show(actor, %Page{id: id, site_id: site_id}, shown?) do
+    with :ok <- Keeper.check(actor, site_id),
+         {:ok, %{site_id: ^site_id, extra: %{"record" => "commerce:" <> _what}} = page} <-
+           Ash.get(Page, id, action: :master_get, authorize?: false) do
+      page
+      |> Ash.Changeset.for_update(:master_update, %{active: shown?},
+        actor: actor,
+        authorize?: false
+      )
+      |> Ash.update()
+    else
+      {:error, error} -> {:error, error}
+      {:ok, _of_another} -> {:error, Ash.Error.Forbidden.exception([])}
+    end
+  end
+
+  @doc "Writes the page `record` as it was at first, for a store whose own was deleted, as `actor`."
+  @spec again(map(), String.t(), String.t()) :: {:ok, struct()} | {:error, term()}
+  def again(actor, site_id, record) do
+    with {:ok, %{name: name}} <- SiteState.get(site_id),
+         %{} = page <-
+           Enum.find(missing(%{id: site_id, name: name}), &(&1.extra["record"] == record)) do
+      page
+      |> Map.merge(%{section: "commerce", site_id: site_id})
+      |> PageProvision.serving_all_languages()
+      |> then(&write(actor, site_id, &1))
+    else
+      _there -> {:error, :there}
+    end
+  end
+
+  @doc "Writes a page of the shop with `attrs`, as `actor`, who keeps the storefront."
+  @spec write(map(), String.t(), map()) :: {:ok, struct()} | {:error, term()}
+  def write(actor, site_id, attrs) do
+    with :ok <- Keeper.check(actor, site_id) do
+      Page
+      |> Ash.Changeset.for_create(:master_create, Map.put(attrs, :site_id, site_id),
+        actor: actor,
+        authorize?: false
+      )
+      |> Ash.create()
+    end
+  end
+
+  @doc "Where a visitor finds a page in `language`; for the page of a product, that of the shop's newest one is not asked."
+  @spec address(String.t(), String.t(), String.t()) :: String.t() | nil
+  def address(site_id, record, language), do: Address.plain(site_id, record, language, %{})
+end

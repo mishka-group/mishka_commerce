@@ -39,7 +39,7 @@ defmodule MishkaCommerce.Catalogue.Variant do
 
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
-  alias MishkaCommerce.Catalogue.Changes.{PriceMoved, Version}
+  alias MishkaCommerce.Catalogue.Changes.{LowMoved, PriceMoved, Version}
   alias MishkaCommerce.Catalogue.Validations.{CompareAt, OwnPrice}
 
   @names ["admin:dashboard:commerce:catalogue", "admin:api:commerce:catalogue"]
@@ -147,6 +147,7 @@ defmodule MishkaCommerce.Catalogue.Variant do
       accept [:low_from]
       validate {TenantContext, require_master: false}
       change Version
+      change LowMoved
     end
 
     update :system_follow_parts do

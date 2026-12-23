@@ -58,6 +58,10 @@ end
 A lane that makes a plugin kind writes its case too: a list of checks, as the moduledoc of
 `MishkaCommerce.Test.PluginCase` shows (`MishkaCommerce.Test.PluginCaseTest.RateCase` is one).
 
+What a plugin adds to the shop has a case each: `PolicyPageCase`, `SearchSourceCase`, `FeedCase`, `TagCase` and `BlockCase`, all in
+`MishkaCommerce.Test`. `MishkaCommerce.Test.Storefront` looks at the shop as a visitor: `sees(world, "q=mug&sort=price")` answers the
+names of what is found, `shop_pages/1` gives the store its pages.
+
 A product kind is proved with `use MishkaCommerce.Test.ProductKindCase, plugin: MyShop.Voucher`.
 
 A source of texts is proved with `MishkaCommerce.Test.TextsCase`, a source of rates with
@@ -113,7 +117,7 @@ answers, `message/4` and `worked/1` for what it sends, `assert_paid/3`. Nothing 
 
 `import MishkaCommerce.Test.Sales`: `sold/3` places a paid order through the real way, `snapshot/2` is what a cart bought, `pay/3` its
 money. `moves/3` takes it to a step, `now/2` and `history/2` read it, `assert_at/3` says where it stands. A plugin's step is proved with
-`MishkaCommerce.Test.FlowStepCase`.
+`MishkaCommerce.Test.FlowStepCase`, `MishkaCommerce.Test.OrderDocumentCase`.
 
 ## What a visitor may not learn
 
