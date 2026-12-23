@@ -179,7 +179,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SampleOrdersTest do
              Enum.all?(came, fn {_number, words} -> words =~ "paid" end),
            inspect(came)
 
-    assert tried |> Enum.map(&elem(&1, 1)) |> Enum.uniq() |> length() > 5
+    assert tried |> MapSet.new(&elem(&1, 1)) |> MapSet.size() > 5
   end
 
   test "each packing slip an order offers opens", %{conn: conn, sites: sites} do

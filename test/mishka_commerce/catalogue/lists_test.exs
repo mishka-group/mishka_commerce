@@ -174,7 +174,7 @@ defmodule MishkaCommerce.Catalogue.ListsTest do
     for text <- ["MUG", "taza", "a MANO", "drinkw", String.downcase(sku), "moss"],
         do: assert(found.(text) == [mug.id], "#{text} does not find the mug")
 
-    for text <- ["glaze", "100%", "nothing"], do: assert(found.(text) == [])
+    for text <- ["glaze", "moss%", "nothing"], do: assert(found.(text) == [])
   end
 
   test "a row of the list costs no query of its own" do
