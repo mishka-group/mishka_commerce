@@ -77,17 +77,40 @@ defmodule MishkaCommerce.Delivery.Places do
     end
   end
 
-  @doc "Gives the countries of a deleted zone up, or takes them back."
-  @spec live(ShippingZone.t(), boolean()) :: :ok | {:error, Exception.t()}
-  def live(%{id: id, site_id: site_id}, live?) do
+  @doc "Gives the countries of a zone up, as it is deleted."
+  @spec give_up(ShippingZone.t()) :: :ok | {:error, Exception.t()}
+  def give_up(%{id: id, site_id: site_id}) do
     lock([id], site_id)
-    rows = ZoneCountry |> Ash.Query.filter(zone_id == ^id and live != ^live?) |> read(site_id)
-    codes = Enum.map(rows, & &1.country)
 
-    with :ok <- if(live?, do: free(codes, site_id), else: :ok) do
-      each(rows, &done(Ash.update(&1, %{live: live?}, scope(site_id, :system_live))))
+    ZoneCountry
+    |> Ash.Query.filter(zone_id == ^id and live)
+    |> read(site_id)
+    |> each(&live(&1, false))
+  end
+
+  @doc """
+  Takes the countries of a deleted zone back, and answers those that stayed where somebody put them meanwhile, which are the
+  zone's no more. A zone that would come back with none does not come back.
+  """
+  @spec take_back(ShippingZone.t()) :: {:ok, [String.t()]} | {:error, Exception.t()}
+  def take_back(%{id: id, site_id: site_id}) do
+    lock([id], site_id)
+    rows = ZoneCountry |> Ash.Query.filter(zone_id == ^id and not live) |> read(site_id)
+    elsewhere = rows |> Enum.map(& &1.country) |> held(site_id)
+
+    case Enum.split_with(rows, &is_map_key(elsewhere, &1.country)) do
+      {[%{country: code} | _], []} ->
+        {:error, taken(code, elsewhere[code])}
+
+      {stay, back} ->
+        with :ok <- each(back, &live(&1, true)),
+             :ok <- each(stay, &done(Ash.destroy(&1, scope(site_id, :system_drop)))),
+             do: {:ok, Enum.map(stay, & &1.country)}
     end
   end
+
+  defp live(%{site_id: site_id} = row, live?),
+    do: done(Ash.update(row, %{live: live?}, scope(site_id, :system_live)))
 
   defp each(items, fun) do
     Enum.reduce_while(items, :ok, fn item, :ok ->
@@ -110,16 +133,18 @@ defmodule MishkaCommerce.Delivery.Places do
   end
 
   defp free(codes, site_id) do
+    case codes |> held(site_id) |> Enum.min(fn -> nil end) do
+      nil -> :ok
+      {code, name} -> {:error, taken(code, name)}
+    end
+  end
+
+  defp held(codes, site_id) do
     ZoneCountry
     |> Ash.Query.filter(live and country in ^codes)
     |> Ash.Query.load(:zone)
-    |> Ash.Query.sort(:country)
-    |> Ash.Query.limit(1)
     |> read(site_id)
-    |> case do
-      [] -> :ok
-      [%{country: code, zone: %{name: name}}] -> {:error, taken(code, name)}
-    end
+    |> Map.new(&{&1.country, &1.zone.name})
   end
 
   defp holder(code, site_id) do
@@ -140,7 +165,7 @@ defmodule MishkaCommerce.Delivery.Places do
 
   defp only?(%{zone_id: zone_id, site_id: site_id}) do
     ZoneCountry
-    |> Ash.Query.filter(zone_id == ^zone_id)
+    |> Ash.Query.filter(zone_id == ^zone_id and live)
     |> Ash.count!(tenant: site_id, authorize?: false) == 1
   end
 

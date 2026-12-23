@@ -9,6 +9,7 @@ defmodule MishkaCommerce.Delivery.Validations.Reaches do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias Ash.Changeset
+  alias Ash.Error.Changes.InvalidAttribute
   alias MishkaCommerce.Delivery.Kinds
 
   @code ~r/\A[A-Z0-9][A-Z0-9 -]{1,9}\z/
@@ -35,12 +36,13 @@ defmodule MishkaCommerce.Delivery.Validations.Reaches do
       length(codes) > @most ->
         wrong(dgettext_noop("errors", "At most 60 postcodes. Use a distance for a larger area."))
 
-      not Enum.all?(codes, &Regex.match?(@code, &1)) ->
+      code = Enum.find(codes, &(not Regex.match?(@code, &1))) ->
         wrong(
           dgettext_noop(
             "errors",
-            "A postcode has 2 to 10 letters, digits, spaces or hyphens."
-          )
+            "%{code} is no postcode. One has 2 to 10 letters, digits, spaces or hyphens."
+          ),
+          code: code
         )
 
       true ->
@@ -66,5 +68,6 @@ defmodule MishkaCommerce.Delivery.Validations.Reaches do
     end
   end
 
-  defp wrong(message), do: {:error, field: :postcodes, message: message}
+  defp wrong(message, vars \\ []),
+    do: {:error, InvalidAttribute.exception(field: :postcodes, message: message, vars: vars)}
 end
