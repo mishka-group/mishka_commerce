@@ -169,6 +169,26 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.FlowTest do
     assert %{label: "Boxed"} = step(store, "packed")
   end
 
+  test "what is pressed is the step that was drawn, whichever was chosen since",
+       %{store: store} = context do
+    view = open(context.keeper, @path <> "?step=paid")
+    paid = step(store, "paid").id
+    render_click(view, "step_open", %{"key" => "packed"})
+    at_rest(view)
+
+    view |> with_target("#commerce-flow-edit-host") |> render_click("open", %{record_id: paid})
+    at_rest(view)
+    window = view |> element("#commerce-flow-edit") |> render()
+    assert window =~ "Change the step Paid"
+    fill(view, "commerce-flow-edit", %{"name" => "Settled"})
+    assert "Settled" in labels(store)
+    assert "Packed" in labels(store)
+
+    render_click(view, "step_sees", %{"id" => paid})
+    refute step(store, "paid").buyer_sees
+    assert step(store, "packed").buyer_sees
+  end
+
   test "a step moves, is deleted after a question, and Undo brings it back", context do
     %{store: store} = context
     %{id: id, key: key} = MishkaCommerce.add_flow_step!(@wrapping, by(store))

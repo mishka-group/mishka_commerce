@@ -124,11 +124,16 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Segments.Index do
     {:noreply, new_socket}
   end
 
-  def handle_event(
-        "ask_remove",
-        _params,
-        %{assigns: %{picked: %{discounts: []} = segment}} = socket
-      ) do
+  def handle_event("ask_remove", %{"id" => id}, %{assigns: %{current_user: user}} = socket) do
+    case find(id, user) do
+      nil -> {:noreply, all_again(socket)}
+      segment -> {:noreply, ask_remove(segment, socket)}
+    end
+  end
+
+  def handle_event(_event, _params, socket), do: {:noreply, socket}
+
+  defp ask_remove(%{discounts: []} = segment, socket) do
     confirm = [
       title: gettext("Delete {$name}?", name: segment.name),
       body: gettext("Only the saved group goes. The buyers stay."),
@@ -136,12 +141,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Segments.Index do
       confirm_label: gettext("Delete it")
     ]
 
-    {:noreply, Ask.ask(socket, confirm, nil, &removed(&1, segment))}
+    Ask.ask(socket, confirm, nil, &removed(&1, segment))
   end
 
-  def handle_event("ask_remove", _params, %{assigns: %{picked: %{} = segment}} = socket) do
-    [first | _others] = segment.discounts
-
+  defp ask_remove(%{discounts: [first | _others]} = segment, socket) do
     words =
       gettext("{$names} is only for this segment. Change that first, then delete it.",
         names: segment.discounts |> Enum.map(& &1.name) |> Localized.list()
@@ -152,10 +155,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Segments.Index do
         do: [navigate: Offers.List.path(first), link_label: gettext("Open the discount")],
         else: []
 
-    {:noreply, Toast.push(socket, :warn, words, link)}
+    Toast.push(socket, :warn, words, link)
   end
-
-  def handle_event(_event, _params, socket), do: {:noreply, socket}
 
   defp removed(socket, segment) do
     case MishkaCommerce.remove_segment(segment, as(socket, segment)) do

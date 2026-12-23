@@ -81,6 +81,7 @@ SPDX-License-Identifier: Apache-2.0
         variant={:small}
         icon="trash"
         phx-click="ask_remove"
+        phx-value-id={@picked.id}
         data-testid="commerce-segment-remove"
       >
         {gettext("Delete")}
@@ -236,7 +237,7 @@ SPDX-License-Identifier: Apache-2.0
     id={@rename}
     resource={Segment}
     current_user={AdminSite.acting(@current_user, @picked.site_id)}
-    title={gettext("Rename the segment")}
+    title={&gettext("Rename {$name}", name: &1.name)}
     sub={gettext("Who is in it stays the same.")}
     icon="edit"
     save={gettext("Save the name")}

@@ -98,6 +98,7 @@ SPDX-License-Identifier: Apache-2.0
             <Components.action_button
               :if={@step.kind == :store}
               phx-click="step_remove"
+              phx-value-id={@step.id}
               icon="trash"
               variant={:danger}
               data-testid="commerce-flow-step-remove"
@@ -116,6 +117,7 @@ SPDX-License-Identifier: Apache-2.0
           <Components.action_button
             variant={:small}
             phx-click="step_first_name"
+            phx-value-id={@step.id}
             data-testid="commerce-flow-step-first-name"
           >
             {gettext("Use the first name")}
@@ -159,6 +161,7 @@ SPDX-License-Identifier: Apache-2.0
                   )
             }
             phx-click="step_sees"
+            phx-value-id={@step.id}
             testid="commerce-flow-step-sees"
           />
         </div>
@@ -266,8 +269,9 @@ SPDX-License-Identifier: Apache-2.0
     id={@windows.edit}
     resource={FlowStep}
     current_user={@current_user}
-    title={gettext("Change the step {$step}", step: @step.label)}
-    sub={edit_sub(@step, @site_name)}
+    load={[:label]}
+    title={&gettext("Change the step {$step}", step: &1.label)}
+    sub={&edit_sub(&1, @site_name)}
     icon="edit"
     width={520}
   />

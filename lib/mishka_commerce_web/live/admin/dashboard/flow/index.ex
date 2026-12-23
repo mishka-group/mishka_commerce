@@ -100,35 +100,27 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Flow.Index do
   @impl true
   def handle_event("step_open", %{"key" => key}, socket), do: {:noreply, go(socket, key)}
 
-  def handle_event("step_sees", _params, %{assigns: %{step: step}} = socket) do
-    new_socket = step |> FlowMoves.show(scope(socket)) |> done(socket)
-    {:noreply, new_socket}
+  def handle_event("step_" <> does, %{"id" => id}, %{assigns: %{steps: steps}} = socket) do
+    case Enum.find(steps, &(&1.id == id)) do
+      nil -> {:noreply, refresh(socket)}
+      step -> {:noreply, press(does, step, socket)}
+    end
   end
 
-  def handle_event("step_first_name", _params, %{assigns: %{step: step}} = socket) do
-    new_socket = step |> FlowMoves.first_name(scope(socket)) |> done(socket)
-    {:noreply, new_socket}
-  end
+  defp press("sees", step, socket), do: step |> FlowMoves.show(scope(socket)) |> done(socket)
 
-  def handle_event("step_move", %{"to" => to}, %{assigns: %{step: step}} = socket),
-    do: {:noreply, move(socket, step, String.to_integer(to))}
+  defp press("first_name", step, socket),
+    do: step |> FlowMoves.first_name(scope(socket)) |> done(socket)
 
-  def handle_event("step_remove", _params, %{assigns: assigns} = socket) do
-    %{step: %{id: id} = step, steps: steps, place: place, report: report} = assigns
+  defp press("remove", %{id: id} = step, %{assigns: %{steps: steps, report: report}} = socket) do
+    place = Enum.find_index(steps, &(&1.id == id))
     [before, next] = for at <- [place - 1, place + 1], do: Enum.at(steps, at)
     question = FlowMoves.ask_remove(step, before, next, report.waiting[step.key] || 0)
-    {:noreply, Ask.ask(socket, question, nil, "step_remove_now", %{"id" => id})}
+    Ask.ask(socket, question, nil, "step_remove_now", %{"id" => id})
   end
 
-  def handle_event("step_remove_now", %{"id" => id}, %{assigns: %{steps: steps}} = socket) do
-    new_socket =
-      case Enum.find(steps, &(&1.id == id)) do
-        nil -> refresh(socket)
-        step -> step |> FlowMoves.remove(scope(socket)) |> done(socket)
-      end
-
-    {:noreply, new_socket}
-  end
+  defp press("remove_now", step, socket),
+    do: step |> FlowMoves.remove(scope(socket)) |> done(socket)
 
   defp move(%{assigns: %{steps: steps}} = socket, step, to),
     do: step |> FlowMoves.move(steps, to, scope(socket)) |> done(socket)

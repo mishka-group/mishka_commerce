@@ -363,7 +363,7 @@ SPDX-License-Identifier: Apache-2.0
     id={@edit}
     resource={Discount}
     current_user={@user}
-    title={gettext("Edit {$name}", name: Words.called(@discount))}
+    title={&gettext("Edit {$name}", name: Words.called(&1))}
     sub={gettext("Changes count for the next cart. Orders that used it keep their price.")}
     icon="edit"
     width={640}

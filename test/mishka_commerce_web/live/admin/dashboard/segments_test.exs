@@ -161,6 +161,21 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SegmentsTest do
     assert {"Nobody fits right now." <> _rest, true} = fitting.("Nothing")
   end
 
+  test "what is pressed is the segment that was drawn, whichever was picked since", context do
+    %{site: site, store: store} = context
+    [studios, makers] = [segment(store), segment(store, "Makers")]
+    view = open(admin_conn(site, @both), "#{@path}?seg=#{makers.id}")
+
+    view
+    |> with_target("#commerce-segment-rename-host")
+    |> render_click("open", %{record_id: studios.id})
+
+    at_rest(view)
+    assert view |> element("#commerce-segment-rename") |> render() =~ "Rename Studios"
+
+    assert unmarked(render_click(view, "ask_remove", %{"id" => studios.id})) =~ "Delete Studios?"
+  end
+
   test "it is renamed, and deleted when nothing uses it, each with an Undo", %{
     site: site,
     store: store
