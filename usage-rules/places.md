@@ -56,6 +56,7 @@ end
 | `commerce:product:main` | now | the wide column | the product | - |
 | `commerce:product:timeline` | now | under "What happened" | the product | - |
 | `commerce:product:side` | now | the narrow column | the product | - |
+| `commerce:collection:side` | now | the narrow column of One collection | the collection | - |
 | `commerce:product_edit:set` | now | in the card of a set, under its parts | the saved product, `nil` while it is new | - |
 | `commerce:product_edit:sections` | now | the end of the wide column of the editor | the same | - |
 | `commerce:product_edit:related` | now | under the products shown beside it | the same | - |
@@ -93,7 +94,6 @@ The page, or the spot on it, is not built. The names are fixed.
 | `commerce:order:timeline` | not yet |
 | `commerce:order:side` | not yet |
 | `commerce:order:risk` | not yet |
-| `commerce:collection:side` | not yet |
 | `commerce:shipment:actions` | not yet |
 | `commerce:shipment:side` | not yet |
 | `commerce:shipping:pickup` | now |

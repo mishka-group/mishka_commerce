@@ -34,7 +34,10 @@ defmodule MishkaCommerce.Offers.Cart do
 
       field :quantity, integer(), enforce: true, derives: "validate(integer, min_len=1)"
       field :product_id, String.t()
-      field :collection_ids, list(String.t()), default: []
+
+      field :collection_ids, list(String.t()),
+        default: [],
+        doc: "The collections the product is in. Left out, `MishkaCommerce.Offers` reads them."
     end
 
     field :delivery_minor, integer(),

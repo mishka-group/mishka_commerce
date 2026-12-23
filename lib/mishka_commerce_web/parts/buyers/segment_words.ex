@@ -12,6 +12,7 @@ defmodule MishkaCommerceWeb.Parts.Buyers.SegmentWords do
 
   alias MishkaCmsCore.Localized
   alias MishkaCommerce.Buyers.{SegmentFields, Segments}
+  alias MishkaCommerce.Conditions
   alias MishkaCommerce.Helpers.FormStore
   alias MishkaCommerceWeb.Parts.Offers.Fields
 
@@ -56,7 +57,7 @@ defmodule MishkaCommerceWeb.Parts.Buyers.SegmentWords do
   defp asked(%{mode: :create} = state) do
     with site_id when is_binary(site_id) <- FormStore.store(state),
          [_ | _] = conditions <- Fields.value(state, :conditions),
-         nil <- SegmentFields.problem(conditions, site_id) do
+         nil <- Conditions.problem(conditions, SegmentFields.all(site_id)) do
       {conditions, site_id}
     else
       _not_filled_in -> nil

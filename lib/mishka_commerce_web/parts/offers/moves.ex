@@ -94,26 +94,34 @@ defmodule MishkaCommerceWeb.Parts.Offers.Moves do
 
   defp told({:ok, %{id: id}}, event, before, user) do
     now = find(id, user)
-    {:ok, now, stands(now), undo: undo(event, before)}
+    {:ok, now, stands(now), undo: undo(event, before, now)}
   end
 
-  defp undo("pause", %{id: id}), do: {:move, id, "resume"}
-  defp undo("resume", %{id: id}), do: {:move, id, "pause"}
+  defp undo("pause", %{id: id}, _now), do: {:move, id, "resume"}
+  defp undo("resume", %{id: id}, _now), do: {:move, id, "pause"}
 
-  defp undo("start", %{id: id, status: status, starts_on: day}),
-    do: {:put_back, id, %{status: status, starts_on: day}}
+  defp undo("start", %{id: id} = before, now) do
+    facts = [:status, :starts_on]
+    {:put_back, id, %{was: Map.take(before, facts), became: Map.take(now, facts)}}
+  end
 
-  @doc "Takes a press back: its undo is `{what, id, how}`. The words of the toast, or why it could not be."
+  @doc """
+  Takes a press back: its undo is `{what, id, how}`. The words of the toast, or why it could not be.
+
+  A save and a start know what they changed (`%{was: facts, became: facts}`). They put that back alone, and are refused
+  once somebody changed the same since: a colleague's rule stands. What a plugin's kind keeps is compared by its names as
+  texts, since a saved row and a read one spell them differently.
+  """
   @spec take_back(tuple(), map()) :: :ok | {:error, String.t()}
   def take_back({:move, id, event}, user) do
     with {:ok, _discount, _words, _undo} <- run(event, id, user), do: :ok
   end
 
-  def take_back({:put_back, id, facts}, user),
-    do: change(id, user, &MishkaCommerce.put_discount_back(&1, facts, &2))
+  def take_back({:put_back, id, changed}, user),
+    do: change(id, changed, user, &MishkaCommerce.put_discount_back/3)
 
-  def take_back({:rules, id, facts}, user),
-    do: change(id, user, &MishkaCommerce.update_discount(&1, facts, &2))
+  def take_back({:rules, id, changed}, user),
+    do: change(id, changed, user, &MishkaCommerce.update_discount/3)
 
   def take_back({:restore, id, site_id}, user) do
     opts = as(user, %{site_id: site_id})
@@ -126,12 +134,22 @@ defmodule MishkaCommerceWeb.Parts.Offers.Moves do
     end
   end
 
-  defp change(id, user, change) do
+  defp change(id, %{was: was, became: became}, user, change) do
     case find(id, user) do
-      nil -> {:error, gettext("This discount is gone.")}
-      discount -> discount |> change.(as(user, discount)) |> changed()
+      nil ->
+        {:error, gettext("This discount is gone.")}
+
+      discount ->
+        if Enum.all?(became, &stands?(&1, discount)),
+          do: discount |> change.(was, as(user, discount)) |> changed(),
+          else: {:error, gettext("Somebody changed it since, so it stays as it is now.")}
     end
   end
+
+  defp stands?({:data, saved}, %{data: now}), do: named(saved) == named(now)
+  defp stands?({field, saved}, discount), do: Map.get(discount, field) == saved
+
+  defp named(data), do: Map.new(data, fn {name, value} -> {to_string(name), value} end)
 
   defp changed({:ok, _discount}), do: :ok
   defp changed({:error, error}), do: {:error, Refusal.sentence(error)}

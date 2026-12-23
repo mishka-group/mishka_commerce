@@ -289,6 +289,32 @@ defmodule MishkaCommerce.Test do
     {result, :counters.get(counter, 1)}
   end
 
+  @doc """
+  Runs `fun` and answers its result with the most rows that one query of this process answered in it: a few, for what the
+  database adds up, and never more than a batch, for what is read bit by bit.
+  """
+  @spec most_rows((-> result)) :: {result, non_neg_integer()} when result: term()
+  def most_rows(fun) when is_function(fun, 0) do
+    repo = Application.fetch_env!(:mishka_cms_core, :repo)
+    most = :atomics.new(1, [])
+    id = make_ref()
+    event = repo.config()[:telemetry_prefix] ++ [:query]
+    :ok = :telemetry.attach(id, event, &__MODULE__.answered/4, {self(), most})
+
+    result = fun.()
+    :telemetry.detach(id)
+    {result, :atomics.get(most, 1)}
+  end
+
+  @doc false
+  def answered(_event, _measurements, %{result: {:ok, %{num_rows: rows}}}, {test, most})
+      when is_integer(rows) do
+    if self() == test and rows > :atomics.get(most, 1), do: :atomics.put(most, 1, rows)
+    :ok
+  end
+
+  def answered(_event, _measurements, _of_no_rows, _test), do: :ok
+
   @doc false
   def counted(_event, _measurements, _metadata, {test, counter}) do
     case self() do

@@ -11,10 +11,10 @@ defmodule MishkaCommerce.Catalogue.Content.Texts do
 
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCommerce.Catalogue.{Content, ProductText}
+  alias MishkaCommerce.Catalogue.Helpers.Address
 
   @words [:name, :tagline, :description, :seo_title, :seo_description, :state]
   @former 20
-  @numbers 2..40
 
   @doc "What the texts become, nil when none were given for a product that has them."
   @spec rows([map()] | nil, Content.state()) ::
@@ -147,7 +147,7 @@ defmodule MishkaCommerce.Catalogue.Content.Texts do
   defp wanted({:kept, slug}, _language, _site_id), do: {:kept, slug}
 
   defp wanted({:typed, typed}, language, site_id) do
-    case slug(typed, language, site_id) do
+    case Address.slug(typed, language, site_id) do
       {:ok, slug} -> {:typed, slug}
       {:error, reason} -> {:error, MishkaSlug.Messages.error(reason)}
     end
@@ -155,26 +155,15 @@ defmodule MishkaCommerce.Catalogue.Content.Texts do
 
   # A name in letters no language of the site is written in still gets an address.
   defp wanted({:named, name}, language, site_id) do
-    case slug(name, language, site_id) do
+    case Address.slug(name, language, site_id) do
       {:ok, slug} -> {:named, slug}
       {:error, _reason} -> {:named, "product"}
     end
   end
 
-  defp slug(text, language, site_id) do
-    MishkaSlug.slugify(text,
-      language: language,
-      locales: Languages.site(site_id),
-      script_resolver: {Languages, :scripts, []},
-      max_length: 80
-    )
-  end
-
   defp candidates({_row, _attrs, {:typed, slug}}), do: [slug]
-  defp candidates({_row, _attrs, {:named, slug}}), do: [slug | numbered(slug)]
+  defp candidates({_row, _attrs, {:named, slug}}), do: [slug | Address.numbered(slug)]
   defp candidates(_kept), do: []
-
-  defp numbered(slug), do: Enum.map(@numbers, &"#{slug}-#{&1}")
 
   defp taken([], _state), do: []
 
@@ -195,10 +184,8 @@ defmodule MishkaCommerce.Catalogue.Content.Texts do
       else: {:ok, slug}
   end
 
-  defp free({:named, slug}, language, taken) do
-    free = Enum.find([slug | numbered(slug)], &({language, &1} not in taken))
-    {:ok, free || "#{slug}-#{System.unique_integer([:positive])}"}
-  end
+  defp free({:named, slug}, language, taken),
+    do: {:ok, Address.free(slug, &({language, &1} in taken))}
 
   # An address nobody ever saw is not kept.
   defp former(%{slug: slug} = attrs, %{slug: before, former_slugs: former}, %{published?: true})

@@ -41,7 +41,7 @@ defmodule MishkaCommerce.Catalogue.Fragments.ProductAdmin do
         end
 
         preload do
-          always [:listed]
+          always [:listed, :collections]
           master [:site]
         end
       end
@@ -102,6 +102,18 @@ defmodule MishkaCommerce.Catalogue.Fragments.ProductAdmin do
           end
         end
 
+        column :collections do
+          static true
+          requires [:collections]
+          label fn -> dgettext("mishka_gervaz", "Collections") end
+
+          ui do
+            type Columns.Chips
+            width "minmax(130px,1fr)"
+            extra %{of: {ProductRow, :collections}}
+          end
+        end
+
         column :store do
           static true
           requires [:site_id]
@@ -156,6 +168,16 @@ defmodule MishkaCommerce.Catalogue.Fragments.ProductAdmin do
           ui do
             label fn -> dgettext("mishka_gervaz", "Hide") end
             icon "lock"
+          end
+        end
+
+        action :collection do
+          handler &Moves.picked_collection/2
+          visible fn state -> not Moves.archived?(state) end
+
+          ui do
+            label fn -> dgettext("mishka_gervaz", "Add to a collection") end
+            icon "layers"
           end
         end
 

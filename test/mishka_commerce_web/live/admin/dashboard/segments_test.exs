@@ -199,6 +199,40 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SegmentsTest do
     assert names(store) == ["Studios"]
   end
 
+  test "who is in it is read again with every change, and no more once somebody else deleted it",
+       %{
+         keeper: keeper,
+         store: store
+       } do
+    %{id: id} = studios = segment(store)
+    view = open(keeper, "#{@path}?seg=#{id}")
+    members = "commerce-segment-members-#{id}"
+    :erlang.trace(view.pid, true, [:receive])
+
+    customer(store, "Noa Lind", %{tag: "Studio"})
+    at_rest(view)
+    assert_received {:trace, _page, :receive, {_live, :send_update, {{_table, ^members}, _again}}}
+    left_unread()
+
+    MishkaCommerce.remove_segment!(studios, by(store))
+    at_rest(view)
+    refute_received {:trace, _page, :receive, {_live, :send_update, {{_table, ^members}, _again}}}
+  end
+
+  defp left_unread do
+    receive do
+      {:trace, _page, :receive, _message} -> left_unread()
+    after
+      0 -> :ok
+    end
+  end
+
+  test "it is deleted only by the answer to the question", %{keeper: keeper, store: store} do
+    %{id: id} = segment(store)
+    render_hook(open(keeper, "#{@path}?seg=#{id}"), "remove", %{})
+    assert names(store) == ["Studios"]
+  end
+
   test "a master on All stores sees every store's, each named", %{conn: conn, store: store} do
     other = Test.store()
     segment(store)

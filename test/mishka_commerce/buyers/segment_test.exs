@@ -10,7 +10,8 @@ defmodule MishkaCommerce.Buyers.SegmentTest do
   import MishkaCommerce.Test.Buyers
   import MishkaCommerce.Test.Offers
 
-  alias MishkaCommerce.Buyers.{Segment, SegmentFile, SegmentMember, Segments}
+  alias MishkaCommerce.Buyers.{Consent, Customer, Segment, SegmentFile, SegmentMember, Segments}
+  alias MishkaCommerce.Test
 
   @joined "commerce:segment:joined"
   @left "commerce:segment:left"
@@ -219,6 +220,29 @@ defmodule MishkaCommerce.Buyers.SegmentTest do
       AshOban.Test.schedule_and_run_triggers(Segment, actor: nil)
       assert members(world) == ids(world, [:mara])
     end
+  end
+
+  defp many_who_agreed(world, count) do
+    opts = [tenant: site_id(world)]
+
+    buyers =
+      for n <- 1..count,
+          do: %{site_id: site_id(world), name: "Buyer #{n}", email: "buyer#{n}@example.com"}
+
+    yes = %{site_id: site_id(world), kind: :email, agreed: true, source: :checkout}
+    buyers = Ash.Seed.seed!(Customer, buyers, opts)
+    Ash.Seed.seed!(Consent, Enum.map(buyers, &Map.put(yes, :customer_id, &1.id)), opts)
+    world
+  end
+
+  test "the file has everybody, read some at a time", %{world: world} do
+    world = world |> many_who_agreed(600) |> segment(:readers, [{"mail", "is", "yes"}])
+    row = Ash.get!(SegmentFile, thing(world, :readers).id, as(world))
+    {{:ok, file}, most} = Test.most_rows(fn -> SegmentFile.file(row) end)
+
+    assert length(String.split(file.body, "\r\n", trim: true)) == 1 + 600 + 2
+    assert file.body =~ "buyer1@example.com" and file.body =~ "buyer600@example.com"
+    assert most < 600
   end
 
   test "the file has who agreed to email, and nobody else", %{world: world} do

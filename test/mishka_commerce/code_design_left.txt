@@ -35,7 +35,6 @@
 1 lib/mishka_commerce_web/form_templates/shown.ex
 1 lib/mishka_commerce_web/form_templates/typed_pick.ex
 1 lib/mishka_commerce_web/live/admin/dashboard/customers/index.ex
-2 lib/mishka_commerce_web/live/admin/dashboard/discount/index.ex
 4 lib/mishka_commerce_web/live/admin/dashboard/languages/index.ex
 2 lib/mishka_commerce_web/live/admin/dashboard/overview/index.ex
 2 lib/mishka_commerce_web/live/admin/dashboard/products/index.ex
@@ -68,7 +67,6 @@
 1 test/mishka_commerce/stock/back_in_stock_test.exs
 3 test/mishka_commerce/stock/race_test.exs
 1 test/mishka_commerce/tenant_test.exs
-1 test/mishka_commerce/visitor_leaks_test.exs
 1 test/mishka_commerce_web/form_templates/gates_test.exs
 1 test/mishka_commerce_web/live/admin/dashboard/customers_test.exs
 1 test/mishka_commerce_web/live/admin/dashboard/settings_test.exs

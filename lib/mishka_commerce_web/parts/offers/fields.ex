@@ -12,6 +12,7 @@ defmodule MishkaCommerceWeb.Parts.Offers.Fields do
 
   alias Ash.Changeset
   alias MishkaCommerce.Buyers.Segments
+  alias MishkaCommerce.Catalogue.Collections
   alias MishkaCommerce.Helpers.FormStore
   alias MishkaCommerce.Offers.Kinds
   alias MishkaCommerceWeb.FieldTypes.{Money, StructFields}
@@ -133,6 +134,23 @@ defmodule MishkaCommerceWeb.Parts.Offers.Fields do
   @doc "The segments of the store. Their names alone: who is in one is for who may see the buyers."
   @spec segments(map()) :: [{String.t(), String.t()}]
   def segments(state), do: state |> FormStore.store() |> Segments.names()
+
+  @doc """
+  The collections of the store. One the discount is for and that was deleted since stays in the list, so a save does not drop
+  it without a word: with nothing left to be for, the discount would be for everything.
+  """
+  @spec collections(map()) :: [{String.t(), String.t()}]
+  def collections(state) do
+    known = state |> FormStore.store() |> Collections.names()
+    ids = Enum.map(known, &elem(&1, 1))
+    known ++ for id <- kept(state), id not in ids, do: {gettext("A deleted collection"), id}
+  end
+
+  defp kept(%{form: %{data: %{collection_ids: ids}}}) when is_list(ids), do: ids
+  defp kept(_new), do: []
+
+  @spec collections?(map()) :: boolean()
+  def collections?(state), do: collections(state) != []
 
   @doc "What a discount may count beside."
   @spec together() :: [map()]

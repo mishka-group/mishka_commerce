@@ -550,8 +550,8 @@ per emitting area: `MishkaCommerce.Orders.Signals`, `Pay.Signals`, `Stock.Signal
 
 Queues, declared in `mix.exs` `application/0` as `env: [oban_queues: [...]]`
 (`automation:mix.exs:149-158`): `commerce: 10` (default), `commerce_mail: 5`, `commerce_numbers: 2`,
-`commerce_io: 2`, `commerce_hooks: 5` (webhooks out, plugin fulfilment). `mishka_pay_inbox: 5` joins them with the inbox
-(lane 2.2), once the core counts a queue that two extensions declare once (`FRICTION.md`).
+`commerce_io: 2`, `commerce_hooks: 5` (webhooks out, plugin fulfilment), `commerce_pay: 5` (the
+inbox and the payments: `Pay.InboxEvent` names both of its jobs itself, so mishka_pay's `mishka_pay_inbox` is not used).
 The extension never starts Oban.
 
 Every job is an AshOban trigger on the resource it works on. A trigger on a site row reads through a

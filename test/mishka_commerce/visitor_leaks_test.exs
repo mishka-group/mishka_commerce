@@ -22,18 +22,19 @@ defmodule MishkaCommerce.VisitorLeaksTest do
     {Product, :is_set} => "whether it has parts, which a visitor reads"
   }
 
-  # Every resource of the application, in whichever of its domains.
-  defp resources do
+  setup_all do
     {:ok, modules} = :application.get_key(:mishka_commerce, :modules)
 
-    for module <- modules,
-        Info.resource?(module),
-        not String.starts_with?(inspect(module), "MishkaCommerce.Test."),
-        do: module
+    of_any_domain =
+      for module <- modules,
+          Info.resource?(module),
+          not String.starts_with?(inspect(module), "MishkaCommerce.Test."),
+          do: module
+
+    %{resources: of_any_domain}
   end
 
-  test "no resource of any domain tells a visitor what is hidden" do
-    resources = resources()
+  test "no resource of any domain tells a visitor what is hidden", %{resources: resources} do
     assert VisitorLeaks.findings(resources, @allowed) == []
 
     # The exceptions are all still needed, and the walk reaches what visitors read.
@@ -67,9 +68,12 @@ defmodule MishkaCommerce.VisitorLeaksTest do
       %{world: person(world, :visitor)}
     end
 
-    test "directly and through every relationship, three deep", %{world: world} do
+    test "directly and through every relationship, three deep", %{
+      world: world,
+      resources: resources
+    } do
       asked =
-        for resource <- VisitorLeaks.reached(resources()),
+        for resource <- VisitorLeaks.reached(resources),
             read <- outside(resource),
             {path, to} <- paths(resource, 3),
             field <- VisitorLeaks.hidden(to) do

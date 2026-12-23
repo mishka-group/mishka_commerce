@@ -9,7 +9,8 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Held do
   The page hands the form what it knows of the store in the default `about:`
 
     * `:site_id`, `:currency`, `:languages` (the main one first) and `:language`, the one that is open;
-    * `:kinds`, as `MishkaCommerce.Catalogue.Kinds.choices/1` gives them, and `:types`, the store's own words;
+    * `:kinds`, as `MishkaCommerce.Catalogue.Kinds.choices/1` gives them, `:types`, the store's own words,
+      and `:collections`, those kept by hand;
     * `:first_stock?`, whether this person may count the first stock of a new variant here;
     * `:kept`, what they typed before and did not save (`MishkaCommerce.Catalogue.KeptEdit`).
   """
@@ -24,7 +25,15 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Held do
   alias MishkaGervaz.Form.Web.State.Helpers, as: StateHelpers
   alias MishkaGervaz.Helpers
 
-  @nowhere %{site_id: nil, currency: nil, languages: [], language: nil, kinds: [], types: []}
+  @nowhere %{
+    site_id: nil,
+    currency: nil,
+    languages: [],
+    language: nil,
+    kinds: [],
+    types: [],
+    collections: []
+  }
   @sections [:texts, :options, :variants, :photos, :parts, :related]
   @search ~w(slug seo_title seo_description)
 

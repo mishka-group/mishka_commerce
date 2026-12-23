@@ -11,14 +11,21 @@ defmodule MishkaCommerce.Stock.Preparations.OnTheSite do
 
   use Ash.Resource.Preparation
 
+  import Ash.Expr, only: [expr: 1]
   require Ash.Query
 
   alias MishkaCommerce.Settings
 
   @impl true
   def prepare(query, _opts, _context) do
-    if Settings.get("commerce.stock.hide_sold_out", query.tenant),
-      do: Ash.Query.filter(query, sold_out_way == :pre_order or not sold_out),
-      else: query
+    if hides?(query.tenant), do: Ash.Query.filter(query, ^left()), else: query
   end
+
+  @doc "The expression over a product that is true while the site of the store shows it: live, and with what the store asks."
+  @spec shown(String.t()) :: term()
+  def shown(site_id),
+    do: if(hides?(site_id), do: expr(status == :live and ^left()), else: expr(status == :live))
+
+  defp hides?(site_id), do: Settings.get("commerce.stock.hide_sold_out", site_id)
+  defp left, do: expr(sold_out_way == :pre_order or not sold_out)
 end

@@ -217,7 +217,7 @@ SPDX-License-Identifier: Apache-2.0
     <div class="flex min-w-0 flex-col gap-4">
       <ProductCards.photos product={@product} />
       <ProductCards.site product={@product} />
-      <ProductCards.related product={@product} />
+      <ProductCards.related product={@product} same={@same} />
       <ProductCards.unit product={@product} />
       <ProductCards.shipping product={@product} facts={@facts} />
       <Slots.place name="commerce:product:side" user={@current_user} record={@product} />

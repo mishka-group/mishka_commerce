@@ -34,8 +34,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Product.Index do
   alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, LivePage, Panel, RecordPage, Windows}
+  alias MishkaCommerce.Catalogue.{Collections, ProductExport, ProductSheet, Variant}
   alias MishkaCommerce.Catalogue.Helpers.{History, Stores}
-  alias MishkaCommerce.Catalogue.{ProductExport, ProductSheet, Variant}
   alias MishkaCommerce.Helpers.{Bidi, TimeZones}
   alias MishkaCommerceWeb.{Components, Design, ProductExportController, Slots, UIAdapter}
 
@@ -54,6 +54,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Product.Index do
 
   @products "/admin/dashboard/commerce/products"
   @lines 8
+  @beside 8
 
   @impl true
   def mount(_params, _session, socket) do
@@ -81,6 +82,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Product.Index do
         socket
         |> assign(
           product: product,
+          same: same(product),
           page_title: ProductRow.name(product),
           store: StoreName.of(product.site_id),
           added_at: TimeZones.at(product.inserted_at, product.site_id),
@@ -92,6 +94,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Product.Index do
         assign(socket, product: nil, page_title: gettext("Product"))
     end
   end
+
+  defp same(%{related_way: :hand}), do: []
+  defp same(product), do: Collections.beside(product, @beside)
 
   @impl true
   def handle_event("product_status", %{"to" => to}, %{assigns: %{product: %{id: id}}} = socket) do
