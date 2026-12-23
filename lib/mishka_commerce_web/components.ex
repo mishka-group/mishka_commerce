@@ -272,7 +272,7 @@ defmodule MishkaCommerceWeb.Components do
             <.link
               :if={crumb[:navigate]}
               navigate={crumb.navigate}
-              class="text-inherit no-underline hover:text-[#3b37a8]"
+              class="text-inherit no-underline hover:text-[#3b37a8] max-[640px]:-my-[15px] max-[640px]:inline-block max-[640px]:py-[15px]"
             >
               {crumb.label}
             </.link>
@@ -280,7 +280,7 @@ defmodule MishkaCommerceWeb.Components do
               :if={crumb[:press]}
               type="button"
               phx-click={crumb.press}
-              class="cursor-pointer border-0 bg-transparent p-0 uppercase tracking-[inherit] text-inherit hover:text-[#3b37a8]"
+              class="cursor-pointer border-0 bg-transparent p-0 uppercase tracking-[inherit] text-inherit hover:text-[#3b37a8] max-[640px]:-my-[15px] max-[640px]:inline-block max-[640px]:py-[15px]"
             >
               {crumb.label}
             </button>

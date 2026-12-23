@@ -86,7 +86,10 @@ defmodule MishkaCommerceWeb.Templates.Stream do
       </span>
       <span class="min-w-0 max-[640px]:order-1">
         <span class="line-clamp-2 text-xs font-semibold text-[#17161a]">{@entry.title}</span>
-        <span :if={@entry[:note]} class="block truncate text-[11px] font-medium text-[#6f6d68]">
+        <span
+          :if={@entry[:note]}
+          class="block truncate text-[11px] font-medium text-[#6f6d68] max-[980px]:whitespace-normal"
+        >
           {@entry.note}
         </span>
       </span>

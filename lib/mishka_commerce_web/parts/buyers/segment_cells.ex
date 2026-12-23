@@ -124,7 +124,7 @@ defmodule MishkaCommerceWeb.Parts.Buyers.SegmentCells do
       <Components.avatar name={@name} size={30} />
       <span class="min-w-0">
         <span class="block truncate text-[13px] font-bold text-[#17161a]"><bdi>{@name}</bdi></span>
-        <span class="block truncate text-[11px] font-medium text-[#6f6d68]">
+        <span class="block truncate text-[11px] font-medium text-[#6f6d68] max-[980px]:whitespace-normal">
           <bdi>{@email}</bdi>
         </span>
       </span>

@@ -33,7 +33,10 @@ defmodule MishkaCommerceWeb.Templates.Columns.Money do
       {Shared.Money.words(@money)}
     </span>
     <s :if={@struck} class="ms-1 text-[11px] font-medium text-[#6f6d68]">{@struck}</s>
-    <span :if={@sub} class="block truncate text-[11px] font-medium text-[#6f6d68]">{@sub}</span>
+    <span
+      :if={@sub}
+      class="block truncate text-[11px] font-medium text-[#6f6d68] max-[980px]:whitespace-normal"
+    >{@sub}</span>
     """
   end
 end

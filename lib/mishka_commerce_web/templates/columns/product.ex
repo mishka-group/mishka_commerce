@@ -32,8 +32,11 @@ defmodule MishkaCommerceWeb.Templates.Columns.Product do
     <span class="flex min-w-0 items-center gap-3">
       <Components.swatch :if={!@plain?} photo={@photo} swatch={@swatch} icon={@icon} size={40} />
       <span class="min-w-0">
-        <span class="block truncate text-[13px] font-bold text-[#17161a]"><bdi>{@name}</bdi></span>
-        <span :if={@sub} class="block truncate text-[11px] font-medium text-[#6f6d68]">
+        <span class="block truncate text-[13px] font-bold text-[#17161a] max-[980px]:whitespace-normal"><bdi>{@name}</bdi></span>
+        <span
+          :if={@sub}
+          class="block truncate text-[11px] font-medium text-[#6f6d68] max-[980px]:whitespace-normal"
+        >
           <b :if={@mark} class="me-1 font-bold text-[#4f4bcc]">{@mark}</b>{@sub}
         </span>
       </span>
