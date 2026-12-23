@@ -652,20 +652,25 @@ defmodule MyShop.CookiePolicy do
     slug: "cookies",
     links: ["footer"]
 
-  @impl true
-  def text(%{language: "fa", name: name}),
-    do: [%{title: "چه نگه می‌داریم", text: name <> " فقط سبد خرید شما را نگه می‌دارد."}]
+  use Gettext, backend: MishkaCmsCore.Gettext
 
-  def text(%{name: name}),
-    do: [%{title: "What we keep", text: name <> " keeps your cart, and nothing else."}]
+  alias MishkaCmsCore.Localized
+
+  @impl true
+  def text(%{name: name}) do
+    text = gettext_noop("{$store} keeps your cart, and nothing else.")
+    [%{title: gettext("What we keep"), text: Localized.plain("default", text, store: name)}]
+  end
 end
 ```
 
 A page that has to name who sells declares `seller: true`, and `text/1` is given `seller`, the lines to write there. Without it you
 get none. Who may not open the settings of the store reads a line that says so, and cannot publish the page.
 
-`text/1` is asked once for each language of the store, and answers a list of a `title` and a `text`. The page is the seller's
-from then on: no upgrade of your plugin writes it again.
+`text/1` is asked in the language of the shop and answers a list of a `title` and a `text`. Write them in English with `gettext`, as
+above, and bring no other language: whoever runs the site translates them in its catalogue
+(`mix mishka_cms_core.gettext.collect`), and until then they are in English. `Localized.plain/3` leaves out the marks a message
+gets on a page, since this text is kept. The page is the seller's from then on: no upgrade of your plugin writes it again.
 
 ```elixir
 defmodule MyShop.CookiePolicyTest do

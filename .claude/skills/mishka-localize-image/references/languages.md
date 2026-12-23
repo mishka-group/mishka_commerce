@@ -84,17 +84,21 @@ gettext(".input {$count :number}\n.match $count\none {{{$count} product}}\n* {{{
 | | The catalogue: `gettext/2` | Runtime words: `t/1` |
 |---|---|---|
 | for | the admin, and what our code says | the public site: components, pages, layouts |
-| translated in | `.po` files, by `mix mishka_cms_core.gettext.*` | the admin's Translations page, live at once |
-| a language the site adds today | English until a release brings its catalogue | rows open for every key at once, text as soon as someone writes it |
+| translated in | the `.po` files of the site, filled by `mix mishka_cms_core.gettext.collect`, run in the site | the admin's Translations page, live at once |
+| a language the site adds today | English until the site translates its catalogue and builds again | rows open for every key at once, text as soon as someone writes it |
 | the key | the message itself | the English text, `%{name}` for a value; plural forms live in the row, English's too |
 
 A site can add a language with no release, so what a visitor reads is `t/1` or a row of the site's own. Neither kind sees the other's
 words: say on an admin page which of the two its words are.
 
+**An extension brings its texts in English alone**, of both kinds: no `.po` file, no JSON of translations, no map of texts by language in
+its code. The site that hosts it is where it is translated, so one site translates every extension in the same two places.
+
 A key is a double-quoted literal inside `t/1` in a template. For keys looked up from code with
-`Translations.translate/2` an extension does three things: register them (`Translations.register/2`), fill in the languages it ships
-without touching what a person wrote, and name them on the event of `Translations.used_keys_event/0`, or "Remove unused" deletes them.
-Do it again for a site that adds a language.
+`Translations.translate/2` an extension does two things: register them (`Translations.register/2`), which gives the site an empty row in each of its languages
+and leaves a row that is there alone, and name them on the event of `Translations.used_keys_event/0`, or "Remove unused" deletes them.
+Register again when the site adds a language. The one value an extension writes is the English row of a key that counts, with its plural
+forms, where that row is empty. mishka_blog does it so (`MishkaBlog.Provision.ensure_count_words!/1`).
 
 ## Addresses
 

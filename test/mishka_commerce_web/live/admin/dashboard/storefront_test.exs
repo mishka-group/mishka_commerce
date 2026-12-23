@@ -267,6 +267,22 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StorefrontTest do
     assert {:live, %{template: _template}} = Policies.state(site.id, "terms")
   end
 
+  test "a seller whose shop is in another language is told that our text is in English, and where it is translated",
+       %{keeper: keeper, site: site} do
+    note = "commerce-storefront-policy-english"
+    view = open(keeper)
+    press(view, "[data-testid=commerce-storefront-rule-refunds] button")
+    refute has_element?(view, "[data-testid=#{note}]")
+
+    SettingsState.put(site.id, "site.languages", %{"value" => ["ar", "en"]})
+    on_exit(fn -> SettingsState.delete(site.id, "site.languages") end)
+    view = open(keeper)
+    press(view, "[data-testid=commerce-storefront-rule-refunds] button")
+    assert words(view, note) =~ "English"
+    assert words(view, note) =~ "Arabic"
+    assert has_element?(view, "[data-testid=commerce-storefront-policy-text][lang=en][dir=ltr]")
+  end
+
   test "the switches of the checkout and the search engines are kept, with an undo", %{
     keeper: keeper,
     site: site

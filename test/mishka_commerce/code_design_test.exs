@@ -77,6 +77,22 @@ defmodule MishkaCommerce.CodeDesignTest do
   # Names an amount shares with a text, a number or a list elsewhere.
   @not_names [:amount, :given, :least, :most]
 
+  @languages ~w(ar bn cs da de el en es fa fi fr he hi hu id it ja ko nl no pl pt ro ru sv th tr uk ur vi zh)
+
+  # Two words beside each other, or six signs of a writing that puts no space between them.
+  @foreign ~r/(?:(?!\p{Latin})\p{L}\p{M}*){2,}[\s\x{200C}،]+(?:(?!\p{Latin})\p{L}\p{M}*){2,}|[\p{Han}\p{Hiragana}\p{Katakana}]{6,}/u
+
+  @translated "write the text in English alone, since the site translates it. What a visitor reads is a key of `Storefront.Words`, translated on " <>
+                "the CMS page Translations; what an admin reads is `gettext`, translated in the catalogue of the site by its " <>
+                "`mix mishka_cms_core.gettext.collect` (ADR 0060)"
+
+  @sample_texts %{
+    "lib/mishka_commerce/catalogue/samples.ex" =>
+      "the options of the products of the sample shops",
+    "lib/mishka_commerce/storefront/search_functions.ex" =>
+      "what PostgreSQL calls the stems of each language"
+  }
+
   @rounds %{"lib/mishka_commerce/amount.ex" => "the one place that says half up"}
 
   # Their maps are declared by AshEvents and by mishka_pay.
@@ -132,6 +148,41 @@ defmodule MishkaCommerce.CodeDesignTest do
     assert wrong == [],
            "LiveView's own `start_async` leaves the language behind. Write " <>
              "`MishkaGervaz.Messages.start_async`: #{said(wrong)}"
+  end
+
+  test "no text is brought in another language than English", %{code: code} do
+    texts = for {file, ast} <- code, do: {file, without_docs(ast)}
+    agrees(found(texts, &foreign?/1), @sample_texts, @translated)
+
+    drawn = for file <- Path.wildcard("lib/**/*.heex"), File.read!(file) =~ @foreign, do: file
+
+    brought =
+      for file <- brought_files(), text = File.read!(file), foreign_file?(file, text), do: file
+
+    assert drawn ++ brought == [], "#{@translated}: #{said(drawn ++ brought)}"
+  end
+
+  test "a text in another language is seen, and a letter, a list of codes and a doc are not" do
+    for bad <- [
+          ~s|"مرحبا بكم في المتجر"|,
+          ~s|"この商品は在庫がありません"|,
+          ~s|%{"en" => "Sold out", "es" => "Agotado"}|,
+          ~s|[es: "Agotado", fr: "Epuise"]|,
+          ~s|%{"fr" => %{"Shop" => "Boutique"}, "de" => %{"Shop" => "Laden"}}|
+        ],
+        do: assert(lines(parsed(bad), &foreign?/1) == [1], bad)
+
+    for good <- [
+          ~s|String.replace(text, "ة", "ه")|,
+          ~s|%{"en" => :english, "es" => :spanish}|,
+          ~s|["en", "es"]|,
+          ~s|@doc "Reads مرحبا بكم as it is typed."|
+        ],
+        do: assert(lines(without_docs(parsed(good)), &foreign?/1) == [], good)
+
+    assert foreign_file?("words.json", ~s|{"Shop": {"es": "Tienda", "fr": "Boutique"}}|)
+    assert foreign_file?("default.po", "")
+    refute foreign_file?("kit.json", ~s|{"template": "Shop"}|)
   end
 
   test "a window names the record it holds" do
@@ -369,6 +420,53 @@ defmodule MishkaCommerce.CodeDesignTest do
 
   defp line({_name, meta, _args}) when is_list(meta), do: meta[:line]
   defp line(_literal), do: nil
+
+  defp without_docs(ast) do
+    Macro.prewalk(ast, fn
+      {:@, _, [{name, _, [_text]}]} when name in [:doc, :moduledoc, :typedoc] -> nil
+      other -> other
+    end)
+  end
+
+  defp foreign?(text) when is_binary(text), do: text =~ @foreign
+  defp foreign?({:%{}, _, pairs}), do: by_language?(pairs)
+  defp foreign?([_ | _] = pairs), do: by_language?(pairs)
+  defp foreign?(_other), do: false
+
+  defp by_language?(pairs) do
+    texts =
+      for {key, text} when is_binary(key) or is_atom(key) <- pairs,
+          to_string(key) in @languages and worded?(text),
+          uniq: true,
+          do: key
+
+    match?([_, _ | _], texts)
+  end
+
+  defp worded?(text) when is_binary(text), do: text != ""
+  defp worded?({:%{}, _, pairs}), do: pairs != []
+  defp worded?(%{} = map), do: map != %{}
+  defp worded?(list), do: is_list(list) and list != []
+
+  defp brought_files do
+    for file <- Path.wildcard("priv/**/*"),
+        not String.starts_with?(file, ["priv/repo/", "priv/resource_snapshots/"]),
+        File.regular?(file),
+        do: file
+  end
+
+  defp foreign_file?(file, text) do
+    Path.extname(file) in [".po", ".pot"] or text =~ @foreign or
+      (Path.extname(file) == ".json" and text |> Jason.decode!() |> by_language_inside?())
+  end
+
+  defp by_language_inside?(%{} = map) do
+    map |> Map.to_list() |> by_language?() or
+      Enum.any?(map, fn {_key, value} -> by_language_inside?(value) end)
+  end
+
+  defp by_language_inside?(list) when is_list(list), do: Enum.any?(list, &by_language_inside?/1)
+  defp by_language_inside?(_text), do: false
 
   defp event([:mishka_commerce, second | _rest]) when is_atom(second), do: true
 

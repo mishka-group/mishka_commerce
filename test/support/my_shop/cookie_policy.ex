@@ -12,10 +12,13 @@ defmodule MyShop.CookiePolicy do
     slug: "cookies",
     links: ["footer"]
 
-  @impl true
-  def text(%{language: "fa", name: name}),
-    do: [%{title: "چه نگه می‌داریم", text: name <> " فقط سبد خرید شما را نگه می‌دارد."}]
+  use Gettext, backend: MishkaCmsCore.Gettext
 
-  def text(%{name: name}),
-    do: [%{title: "What we keep", text: name <> " keeps your cart, and nothing else."}]
+  alias MishkaCmsCore.Localized
+
+  @impl true
+  def text(%{name: name}) do
+    text = gettext_noop("{$store} keeps your cart, and nothing else.")
+    [%{title: gettext("What we keep"), text: Localized.plain("default", text, store: name)}]
+  end
 end

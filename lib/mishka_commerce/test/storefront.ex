@@ -19,7 +19,10 @@ defmodule MishkaCommerce.Test.Storefront do
   import MishkaCommerce.Test.Catalogue, only: [main: 1]
   import MishkaCommerce.Test.World
 
-  alias MishkaCmsCore.Runtime.States.{SiteState, WebRunTimeMetaDataState}
+  require Ash.Query
+
+  alias MishkaCmsCore.Runtime.States.{SiteState, TranslationsState, WebRunTimeMetaDataState}
+  alias MishkaCmsCore.Runtime.{Translation, Translations}
   alias MishkaCommerce.Catalogue.Product
   alias MishkaCommerce.{Provision, Test}
   alias MishkaCommerce.Storefront.{Listing, Pages, Thing, Visitor}
@@ -80,6 +83,22 @@ defmodule MishkaCommerce.Test.Storefront do
     {:ok, _report} =
       Provision.ensure!(site_id(world), %{}, actor: Test.actor(store(world), :master))
 
+    world
+  end
+
+  @doc "Writes the word `key` of the shop in `language`, as a person does on the CMS page Translations. Commerce brings none but the English."
+  @spec translated(World.t(), String.t(), String.t(), String.t()) :: World.t()
+  def translated(world, language, key, value) do
+    :ok = Translations.register(site_id(world), [key])
+
+    Translation
+    |> Ash.Query.for_read(:read_any, %{}, authorize?: false)
+    |> Ash.Query.filter(site_id == ^site_id(world) and key == ^key and language == ^language)
+    |> Ash.read_one!(authorize?: false)
+    |> Ash.Changeset.for_update(:master_update, %{value: value}, authorize?: false)
+    |> Ash.update!(authorize?: false)
+
+    _taken_in = :sys.get_state(TranslationsState)
     world
   end
 

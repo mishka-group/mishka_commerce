@@ -10,9 +10,12 @@ defmodule MishkaCommerce.Storefront.ReadsTest do
   import MishkaCommerce.Test.Catalogue
   import MishkaCommerce.Test.Storefront
 
+  require Ash.Query
+
   alias MishkaCmsCore.Localized
-  alias MishkaCmsCore.Runtime.{Languages, PageSource, Seo, Translations}
-  alias MishkaCommerce.Storefront.{Area, Hooks, Items, Kit, Visitor, Words}
+  alias MishkaCmsCore.Runtime.{Languages, PageSource, Seo, Translation, Translations}
+  alias MishkaCmsCore.Runtime.States.TranslationsState
+  alias MishkaCommerce.Storefront.{Area, Hooks, Items, Kit, Pages, Visitor, Words}
   alias MishkaCommerce.Test
 
   @languages ["en", "fr", "fr-CA", "de"]
@@ -127,31 +130,75 @@ defmodule MishkaCommerce.Storefront.ReadsTest do
     assert %Visitor{language: "en"} = Visitor.of(site_id(world), "not a language")
   end
 
-  test "what Commerce ships is found along the fallback of a language, and never across a script" do
-    [%{text: spanish} | _] = Kit.policy("refunds", %{name: "Kiln", language: "es"})
-    [%{text: english} | _] = Kit.policy("refunds", %{name: "Kiln", language: "en"})
+  test "every word of the shop is a row of the site in each of its languages, and is English until somebody translates it" do
+    world = world() |> store(:tea, languages: ["en", "ar", "es"])
+    :ok = Words.ensure!(site_id(world))
 
-    assert [%{text: ^spanish} | _] = Kit.policy("refunds", %{name: "Kiln", language: "es-MX"})
-    assert [%{text: ^english} | _] = Kit.policy("refunds", %{name: "Kiln", language: "de"})
-    assert Kit.nearest(%{"zh" => "简"}, "zh-Hant") == nil
+    for language <- ["ar", "es"] do
+      rows = rows(world, language)
+      assert Area.words() -- Map.keys(rows) == []
+      assert Enum.all?(rows, fn {_key, value} -> value in [nil, ""] end)
+    end
+
+    Translations.put_site(site_id(world))
+    assert Languages.speaking("ar", fn -> Words.stock(:sold_out) end) == "Sold out"
+    translated(world, "ar", "Sold out", "نفد")
+    assert Languages.speaking("ar", fn -> Words.stock(:sold_out) end) == "نفد"
+  end
+
+  test "a word somebody wrote is left as it is, whatever is set up again" do
+    world = world() |> store(:tea, languages: ["en", "es"])
+    :ok = Words.ensure!(site_id(world))
+    count = "%{count} products"
+    translated(world, "es", "Shop", "Mi tienda")
+    translated(world, "en", count, "{$count} things")
+    before = {rows(world, "en"), rows(world, "es")}
+
+    :ok = Words.ensure!(site_id(world))
+    assert {rows(world, "en"), rows(world, "es")} == before
+    assert %{^count => "{$count} things"} = rows(world, "en")
+  end
+
+  test "a language the site takes later has every word to translate" do
+    world = world() |> store(:tea, languages: ["en"])
+    :ok = Words.ensure!(site_id(world))
+    world = speaks(world, ["en", "ja"])
+    :ok = Words.follow(site_id(world))
+    assert Area.words() -- Map.keys(rows(world, "ja")) == []
   end
 
   test "a count finds the form of the language, at least or exactly" do
     world = world() |> store(:tea, languages: ["en", "ar"])
     :ok = Words.ensure!(site_id(world))
     Translations.put_site(site_id(world))
+    _taken_in = :sys.get_state(TranslationsState)
 
     assert Localized.unmark(Words.count(1, false)) == "1 product"
     assert Localized.unmark(Words.count(1000, true)) == "More than 1,000 products"
 
-    arabic =
-      Languages.speaking("ar", fn -> Localized.unmark(Words.count(3, false)) end)
+    translated(
+      world,
+      "ar",
+      "%{count} products",
+      ".input {$count :number}\n.match $count\nfew {{{$count} منتجات}}\n* {{{$count} منتج}}"
+    )
 
-    assert arabic =~ "منتجات"
+    assert Languages.speaking("ar", fn -> Localized.unmark(Words.count(3, false)) end) =~
+             "منتجات"
   end
 
-  test "the area names every word the shop says" do
-    assert Words.all() -- Area.words() == []
-    assert Map.keys(Kit.words()) -- Area.words() == []
+  test "the area names every word the shop says, on a page, in a block or by a rule" do
+    asked = Enum.concat([Words.all(), Kit.keys(), Pages.keys()])
+    assert Enum.uniq(asked) -- Area.words() == []
+    assert Pages.first_words() -- Words.all() == []
+    assert "Collections" in Pages.keys()
+  end
+
+  defp rows(world, language) do
+    Translation
+    |> Ash.Query.for_read(:read_any, %{}, authorize?: false)
+    |> Ash.Query.filter(site_id == ^site_id(world) and language == ^language)
+    |> Ash.read!(page: false, authorize?: false)
+    |> Map.new(&{&1.key, &1.value})
   end
 end

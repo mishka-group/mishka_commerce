@@ -1,7 +1,7 @@
 # The storefront: a guide of the area
 
 Read this before you change `lib/mishka_commerce/storefront/`, the blocks in `priv/kit_src/`, the page Storefront, or build on them (the
-cart, the account of a buyer). Why it is so is in ADR 0039 to 0045 and 0048.
+cart, the account of a buyer). Why it is so is in ADR 0039 to 0045, 0048 and 0060.
 
 ## Where things are
 
@@ -15,21 +15,21 @@ cart, the account of a buyer). Why it is so is in ADR 0039 to 0045 and 0048.
 | what an address may ask, and its answer | `storefront/listing.ex`, `filters.ex`, `terms.ex`, `__preparations/asked.ex` |
 | where a page of the shop is | `storefront/address.ex`: by the `record` in the page's `extra` |
 | the pages, the blocks and the words of a fresh store | `storefront/pages.ex`, `kit.ex`, `words.ex`, written by `provision.ex` |
-| the pages of rules | `storefront/policies.ex`, their first texts in `priv/storefront/policies.json` |
+| the pages of rules | `storefront/policies.ex`, their first texts in `storefront/policy_texts.ex` |
 | head, frame, sitemap, a moved page | `storefront/hooks/`, `rich_data.ex`, `editions.ex` |
 | feeds | `storefront/feeds.ex`, `product_feed.ex`, `feed_part.ex`, `__changes/build_feed.ex`, `feed_controller.ex` |
 | what is counted | `storefront/tally.ex`, `search_term.ex`, `visit_day.ex` |
 | the admin page | `live/admin/dashboard/storefront/`; its rows are resources with no table: `shop_page.ex`, `policy_row.ex`, `block_row.ex`, `search_rules.ex` |
 | who may show and publish a page | `storefront/keeper.ex` |
-| test verbs | `MishkaCommerce.Test.Storefront`: `shop_pages`, `visitor`, `listing`, `sees` |
+| test verbs | `MishkaCommerce.Test.Storefront`: `shop_pages`, `visitor`, `listing`, `sees`, `translated` |
 
 ## Change a block
 
 1. Edit `priv/kit_src/commerce-<name>/template.heex` or its `component.json` (what a seller may set, in `attrs`).
 2. `mix mishka_commerce.kit.build --yes` writes `priv/cms_ui_kits/mishka_commerce.json`. Never edit that file.
-3. A new sentence, `t("...")`, goes into `priv/storefront/words.json` in every language there. `kit_test.exs` names what is missing.
-   A new language is a key of every word there; `Kit.ships?/1` says which there are, and the page Languages and currencies tells a
-   seller of any other how many words are missing and leads to where they are written.
+3. A new sentence is `t("...")` in English, and nothing more: `Kit.keys/0` reads it off the bundle, and a site gets a row for it in each
+   of its languages, to translate on the CMS page Translations. One that counts gets its one and its many in `@counted` of `words.ex`.
+   The page Languages and currencies tells a seller how many words are still in English and leads there.
 4. A site that is there keeps its own block until its seller takes the new one: the page Storefront offers it, in the CMS's own window
    "check and repair". A block somebody edited is changed only when they tick it.
 
@@ -42,7 +42,7 @@ A block has no comparison of money, no rule and no query. When one needs a new f
   translation. A read loads them with `FirstText.nearest_first/2`, so the first text is the one.
 - Its page in a language with no words of its own answers at the slug of the words it shows. The `canonical` of the head is the address
   of the language those words are in, and `hreflang` names only languages there are words in (`Editions`).
-- What Commerce ships is looked up with `Kit.nearest/2`, never by cutting a code at its dash: `zh-Hant` is not `zh`.
+- A language falls back as the CMS says (`TranslationsState.chain/2`), never by cutting a code at its dash: `zh-Hant` is not `zh`.
 - A picture in a block is `Picture.picture/1` with a true `sizes`, or `Components.at/2` where only an address is at hand.
 
 ## What must stay true

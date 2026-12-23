@@ -11,13 +11,14 @@ defmodule MishkaCommerce.Storefront.Kit do
   **The bundle is made, never edited**: its sources are one folder a block in `priv/kit_src/`, and
   `mix mishka_commerce.kit.build` writes it. `docs/agents/storefront.md` says how to change one.
 
-  Beside it are the words the shop ships in other languages (`words/0`) and the texts a page of rules starts from (`policy/2`),
-  both plain JSON in `priv/storefront/`, read once, as a release never changes them while it runs. What a page hands a block by itself is
-  no setting of `blocks/0`, since no seller chooses it.
+  The words of a block are the keys it asks for (`keys/0`), in English, translated on the CMS page Translations. The bundle is read once,
+  as a release never changes it while it runs. What a page hands a block by itself is no setting of `blocks/0`, since no seller chooses it.
   """
 
   alias MishkaCmsCore.Runtime.Handlers.UiKitHandler
-  alias MishkaCmsCore.Runtime.States.TranslationsState
+  alias MishkaCmsCore.Runtime.Translations
+
+  @asks [:template, :helpers, :events, :infos]
 
   @doc "Where the bundle is."
   @spec bundle_path() :: String.t()
@@ -54,41 +55,14 @@ defmodule MishkaCommerce.Storefront.Kit do
   @spec install!(String.t()) :: {:ok, map()} | {:error, term()}
   def install!(site_id), do: UiKitHandler.install_kit!(bundle_path(), site_id: site_id)
 
-  @doc "The words Commerce ships in its languages, `%{key => %{language => text}}`; the key is the English."
-  @spec words() :: %{String.t() => %{String.t() => String.t()}}
-  def words, do: read(priv(["storefront", "words.json"]))
-
-  @doc "The text a page of rules starts from, in the language of the store or the nearest there is (`nearest/2`), else in English."
-  @spec policy(String.t(), %{
-          :name => String.t(),
-          :language => String.t(),
-          optional(atom()) => term()
-        }) :: [
-          %{title: String.t(), text: String.t()}
-        ]
-  def policy(slug, %{name: name, language: language} = store) do
-    texts = priv(["storefront", "policies.json"]) |> read() |> Map.get(slug, %{})
-
-    for %{"title" => title, "text" => text} <- nearest(texts, language) || texts["en"] || [],
-        do: %{title: title, text: filled(text, name, store[:seller] || "")}
+  @doc "The words the blocks ask for, `t(\"...\")` in a template or a helper, as the CMS reads them off a block it saves."
+  @spec keys() :: [String.t()]
+  def keys do
+    for block <- read(bundle_path())["components"],
+        key <- Translations.source_keys(Map.new(@asks, &{&1, block[to_string(&1)]})),
+        uniq: true,
+        do: key
   end
-
-  defp filled(text, name, seller) do
-    text
-    |> String.replace("%{store}", name)
-    |> String.replace("%{seller}", seller)
-    |> String.replace(~r/\n{3,}/, "\n\n")
-  end
-
-  @doc "What `said`, a map by language, says in `language` or in the first one it falls back to: `es` for `es-MX`, and never `zh` for `zh-Hant`."
-  @spec nearest(%{String.t() => said}, String.t()) :: said | nil when said: term()
-  def nearest(said, language),
-    do: nil |> TranslationsState.chain(language) |> Enum.find_value(&said[&1])
-
-  @doc "Whether Commerce ships every one of `words/0` in `language`, or in one it falls back to. They are written in English."
-  @spec ships?(String.t()) :: boolean()
-  def ships?("en" <> _region), do: true
-  def ships?(language), do: Enum.all?(words(), fn {_key, said} -> nearest(said, language) end)
 
   defp priv(path), do: Path.join([:code.priv_dir(:mishka_commerce) | path])
 
