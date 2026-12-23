@@ -53,6 +53,7 @@ defmodule MishkaCommerceWeb.Parts.Pay.Words do
 
   def needs(:closed), do: gettext("It was paid after the checkout had ended.")
   def needs(:paid_twice), do: gettext("The buyer paid twice. The order has the other payment.")
+  def needs(:order_ended), do: gettext("The order was cancelled before it came. Give it back.")
   def needs(:another_amount), do: gettext("The amount is not what the cart came to.")
   def needs(:another_currency), do: gettext("The currency is not the one of the cart.")
   def needs(:another_key_set), do: gettext("It was made in another mode than the checkout.")

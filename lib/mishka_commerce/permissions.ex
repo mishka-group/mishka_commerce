@@ -14,6 +14,11 @@ defmodule MishkaCommerce.Permissions do
   `roles/0` are ready sets of them: a person is made a packer by giving them the names of that set.
   Nothing new is stored, until the core has roles of its own.
 
+  `order` reads the orders, with the address and the email of the buyer. What is done to one asks for a name more: `order_move`
+  brings it along the steps and holds it, `order_place` makes one by hand, also with the store credit of a customer, and
+  `order_cancel` ends one. So a packer reads and moves, and spends and ends nothing. That an order goes on though money is
+  missing is a decision about money: it asks for `payment`.
+
   Money leaves the store by `refund` alone. The area `payment` shows what waits on the Payments page, and giving it back
   asks for both names: so a bookkeeper, who has no `refund`, sees that money and cannot move it.
   """
@@ -24,7 +29,13 @@ defmodule MishkaCommerce.Permissions do
     {:stock, "admin:dashboard:commerce:stock", "admin:api:commerce:stock",
      "Stock, its places and its moves"},
     {:order, "admin:dashboard:commerce:order", "admin:api:commerce:order",
-     "Orders and carts, and the overview of the shop"},
+     "Orders and carts with the buyer's address, and the overview of the shop"},
+    {:order_move, "admin:dashboard:commerce:order_move", "admin:api:commerce:order_move",
+     "Bring an order along its steps, hold it and release it"},
+    {:order_place, "admin:dashboard:commerce:order_place", "admin:api:commerce:order_place",
+     "Make an order by hand, also with a customer's store credit"},
+    {:order_cancel, "admin:dashboard:commerce:order_cancel", "admin:api:commerce:order_cancel",
+     "Cancel an order"},
     {:refund, "admin:dashboard:commerce:refund", "admin:api:commerce:refund",
      "Give money back to a buyer"},
     {:delivery, "admin:dashboard:commerce:delivery", "admin:api:commerce:delivery",
@@ -65,6 +76,9 @@ defmodule MishkaCommerce.Permissions do
       "admin:dashboard:commerce:catalogue",
       "admin:dashboard:commerce:stock",
       "admin:dashboard:commerce:order",
+      "admin:dashboard:commerce:order_move",
+      "admin:dashboard:commerce:order_place",
+      "admin:dashboard:commerce:order_cancel",
       "admin:dashboard:commerce:refund",
       "admin:dashboard:commerce:delivery",
       "admin:dashboard:commerce:return",
@@ -77,10 +91,14 @@ defmodule MishkaCommerce.Permissions do
     packer: [
       "admin:dashboard:commerce:stock",
       "admin:dashboard:commerce:order",
+      "admin:dashboard:commerce:order_move",
       "admin:dashboard:commerce:delivery"
     ],
     support: [
       "admin:dashboard:commerce:order",
+      "admin:dashboard:commerce:order_move",
+      "admin:dashboard:commerce:order_place",
+      "admin:dashboard:commerce:order_cancel",
       "admin:dashboard:commerce:refund",
       "admin:dashboard:commerce:return",
       "admin:dashboard:commerce:customer"
@@ -97,6 +115,9 @@ defmodule MishkaCommerce.Permissions do
           :catalogue
           | :stock
           | :order
+          | :order_move
+          | :order_place
+          | :order_cancel
           | :refund
           | :delivery
           | :return

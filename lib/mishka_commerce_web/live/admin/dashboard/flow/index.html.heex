@@ -1,0 +1,277 @@
+<%!--
+SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+
+SPDX-License-Identifier: Apache-2.0
+--%>
+
+<div class="mk-page flex flex-col gap-4" data-testid="commerce-flow">
+  <Components.design_styles nonce={assigns[:csp_nonce]} user={@current_user} />
+  <Components.page_head
+    title={gettext("Order flow")}
+    live_held={(@store? && assigns[:live_held]) || (!@store? && :off) || nil}
+    crumbs={[
+      %{label: gettext("Commerce"), navigate: path(@socket, "/admin/dashboard/commerce")},
+      %{label: gettext("Order flow")}
+    ]}
+  >
+    <:sub>
+      <span data-testid="commerce-flow-scope">{said_of(assigns)}</span>
+    </:sub>
+    <:actions :if={@store?}>
+      <Components.action_button
+        variant={:primary}
+        icon="plus"
+        phx-click={FormWindow.open(@windows.add)}
+        data-testid="commerce-flow-add-open"
+      >
+        {gettext("Add a step")}
+      </Components.action_button>
+    </:actions>
+  </Components.page_head>
+
+  <StorePick.card :if={!@site_id} id="commerce-flow-store-pick" current_user={@current_user} />
+
+  <Components.banner
+    :if={@site_id && !@store?}
+    title={gettext("This site is not a store yet.")}
+    testid="commerce-flow-no-store"
+  >
+    <:action>
+      <Components.action_button
+        variant={:primary}
+        navigate={path(@socket, "/admin/dashboard/commerce")}
+      >
+        {gettext("Set it up")}
+      </Components.action_button>
+    </:action>
+  </Components.banner>
+
+  <Components.head_cards :if={@store?} cards={stats(assigns)} testid="commerce-flow-stats" />
+
+  <Components.card
+    :if={@store?}
+    title={gettext("The steps of an order in {$store}", store: @site_name)}
+    sub={
+      gettext(
+        "From the first to the last. Press a step to change it. Its number is the orders that reached it and wait for the next one."
+      )
+    }
+    testid="commerce-flow-steps-card"
+  >
+    <:tools>
+      <span class="flex flex-wrap items-center gap-1.5">
+        <span :for={entry <- legend()} title={entry.about}>
+          <Components.pill entry={entry.pill} />
+          <span class="sr-only">{entry.about}</span>
+        </span>
+      </span>
+    </:tools>
+    <.live_component
+      module={Table}
+      id={@table}
+      resource={FlowRow}
+      current_user={@current_user}
+      url_state={%{path_params: %{"step" => @step.key}}}
+    />
+  </Components.card>
+
+  <div
+    :if={@store?}
+    class="grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] items-start gap-4 max-[980px]:grid-cols-1"
+  >
+    <div class="flex min-w-0 flex-col gap-4">
+      <Components.card
+        title={"#{FlowWords.number(@place + 1)}. #{@step.label}"}
+        icon={@step.icon || "flag"}
+        tone={FlowEntry.tone(@step.kind)}
+        testid="commerce-flow-step"
+      >
+        <:tools>
+          <span class="flex flex-wrap items-center justify-end gap-1.5">
+            <Components.action_button
+              icon="edit"
+              phx-click={FormWindow.open(@windows.edit, record_id: @step.id)}
+              data-testid="commerce-flow-step-edit"
+            >
+              {gettext("Change")}
+            </Components.action_button>
+            <Components.action_button
+              :if={@step.kind == :store}
+              phx-click="step_remove"
+              icon="trash"
+              variant={:danger}
+              data-testid="commerce-flow-step-remove"
+            >
+              {gettext("Delete")}
+            </Components.action_button>
+          </span>
+        </:tools>
+
+        <div
+          :if={@step.name}
+          class="mb-3 flex flex-wrap items-center gap-2 text-[12.5px] font-medium text-[#5c5a54]"
+          data-testid="commerce-flow-step-renamed"
+        >
+          <span>{gettext("This step first was {$name}.", name: @step.first_label)}</span>
+          <Components.action_button
+            variant={:small}
+            phx-click="step_first_name"
+            data-testid="commerce-flow-step-first-name"
+          >
+            {gettext("Use the first name")}
+          </Components.action_button>
+        </div>
+
+        <p
+          :if={@step.kind != :store}
+          class="mt-0 mb-3.5 flex items-start gap-2 text-[12.5px] font-medium text-[#5c5a54]"
+          data-testid="commerce-flow-step-fixed"
+        >
+          <Components.glyph name="lock" size={14} class="mt-0.5 flex-none text-[#6f6d68]" />
+          <span>{FlowWords.fixed(@step)}</span>
+        </p>
+
+        <dl class="m-0 grid grid-cols-4 gap-2.5 max-[760px]:grid-cols-2">
+          <div
+            :for={{label, value, note} <- facts(assigns)}
+            class="min-w-0 rounded-xl bg-[#faf9f6] px-3 py-2.5"
+          >
+            <dt class="text-[11px] font-semibold text-[#6f6d68]">{label}</dt>
+            <dd class="m-0 mt-0.5 text-[14px] font-bold text-[#17161a]">{value}</dd>
+            <dd class="m-0 text-[11px] font-medium text-[#6f6d68]">{note}</dd>
+          </div>
+        </dl>
+
+        <div class="mt-3 border-t border-[#f0efea] pt-1">
+          <Components.toggle_row
+            on={@step.buyer_sees}
+            title={gettext("The buyer sees this step")}
+            help={
+              if @step.buyer_sees,
+                do:
+                  gettext(
+                    "Where they follow their order it reads {$step}, with the time it was reached.",
+                    step: @step.label
+                  ),
+                else:
+                  gettext(
+                    "Hidden where they follow their order. They read the step before it until the next one they can see."
+                  )
+            }
+            phx-click="step_sees"
+            testid="commerce-flow-step-sees"
+          />
+        </div>
+      </Components.card>
+
+      <Components.card
+        title={gettext("What the buyer follows")}
+        sub={
+          gettext("They see {$seen} of {$all}, with the names you gave the steps.",
+            seen: FlowWords.number(length(seen(@steps))),
+            all: FlowWords.steps(length(@steps))
+          )
+        }
+        more={gettext("The orders")}
+        more_navigate={Pages.path("/commerce/orders")}
+        testid="commerce-flow-buyer"
+      >
+        <Components.steps_strip
+          :if={seen(@steps) != []}
+          steps={followed(@steps)}
+          label={gettext("The steps the buyer sees")}
+          testid="commerce-flow-buyer-steps"
+        />
+        <Components.banner
+          :if={seen(@steps) == []}
+          title={gettext("The buyer sees no step, so they cannot follow their order.")}
+          testid="commerce-flow-buyer-none"
+        />
+      </Components.card>
+    </div>
+
+    <Components.card
+      title={gettext("How the flow does")}
+      sub={
+        gettext(
+          "The last 30 days: how long an order really waited for each step, against its target."
+        )
+      }
+      testid="commerce-flow-times"
+    >
+      <ul class="m-0 flex list-none flex-col gap-3.5 p-0">
+        <li :for={row <- times(@steps)} data-testid={"commerce-flow-time-#{row.key}"}>
+          <div class="flex items-baseline justify-between gap-3">
+            <span class="min-w-0 truncate text-[12.5px] font-bold text-[#17161a]">{row.name}</span>
+            <span class="flex-none text-[11.5px] font-semibold text-[#5c5a54]">
+              {row.real} · {row.target}
+            </span>
+          </div>
+          <div class="relative mt-1.5">
+            <Components.meter
+              value={row.value}
+              max={row.max}
+              label={row.name}
+              shown={"#{row.real}. #{row.target}"}
+              tone={row.tone}
+            />
+            <span
+              :if={row.mark}
+              aria-hidden="true"
+              class="absolute -top-[3px] h-3.5 w-0.5 rounded-full bg-[#17161a]"
+              style={"inset-inline-start: #{row.mark}%"}
+            ></span>
+          </div>
+        </li>
+      </ul>
+      <% slow = slowest(@steps) %>
+      <div class="mt-4 flex items-start gap-2.5" data-testid="commerce-flow-tip">
+        <Components.tile icon="spark" tone={if slow, do: :warn, else: :ok} size={28} />
+        <div class="min-w-0">
+          <p class="m-0 text-[12.5px] font-semibold text-[#3a382f]">{tip(slow, @steps)}</p>
+          <Components.action_button
+            :if={slow && slow.id != @step.id}
+            variant={:small}
+            class="mt-2"
+            phx-click="step_open"
+            phx-value-key={slow.key}
+            data-testid="commerce-flow-open-slow"
+          >
+            {gettext("Open {$step}", step: slow.label)}
+          </Components.action_button>
+        </div>
+      </div>
+    </Components.card>
+  </div>
+
+  <.live_component
+    :if={@store?}
+    module={FormWindow}
+    id={@windows.add}
+    resource={FlowStep}
+    current_user={@current_user}
+    defaults={defaults(assigns)}
+    title={gettext("Add a step")}
+    sub={
+      gettext("A step of {$store} only. An order waits at it until somebody marks it done.",
+        store: @site_name
+      )
+    }
+    icon="flag"
+    save={gettext("Add the step")}
+  />
+  <.live_component
+    :if={@store?}
+    module={FormWindow}
+    id={@windows.edit}
+    resource={FlowStep}
+    current_user={@current_user}
+    title={gettext("Change the step {$step}", step: @step.label)}
+    sub={edit_sub(@step, @site_name)}
+    icon="edit"
+    width={520}
+  />
+
+  <Ask.window question={@question} />
+  <Toast.toasts toasts={@gervaz_toasts} ui={UIAdapter} />
+</div>

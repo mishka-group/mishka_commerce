@@ -50,6 +50,7 @@ plugin is for.
 | a price for the delivery | `MishkaCommerce.Test.RateCase` |
 | a courier | `MishkaCommerce.Test.CarrierCase` |
 | what measures a distance | `MishkaCommerce.Test.PluginCase`, with `MishkaCommerce.Test.Delivery` |
+| a step of an order | `MishkaCommerce.Test.FlowStepCase` |
 
 ## A test is one pipe
 

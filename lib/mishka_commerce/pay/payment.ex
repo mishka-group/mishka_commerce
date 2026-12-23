@@ -29,6 +29,9 @@ defmodule MishkaCommerce.Pay.Payment do
   that sends it back (`MishkaCommerce.Pay.SendingBack`); it moves money, so it asks for the permission "Give money back to
   a buyer" beside the one of this area.
 
+  Money that arrives for an order after it was cancelled is `:order_ended`. `late_order_id` says which order it came for: that
+  order does not count it as paid, and nobody can accept it, so it is given back.
+
   A payment that names no attempt of this store is `:not_from_shop`: it was made elsewhere with the same keys, by
   another store or another copy of this one. Nobody here can accept it or give it back.
 
@@ -73,7 +76,7 @@ defmodule MishkaCommerce.Pay.Payment do
   @acceptable [:no_order, :superseded, :closed]
   @reasons @acceptable ++
              [:paid_twice, :another_amount, :another_currency, :another_key_set] ++
-             [:another_provider, :not_from_shop, :money_gone]
+             [:another_provider, :not_from_shop, :money_gone, :order_ended]
 
   # The two a person settles a payment with are newer than mishka_pay 0.0.4.
   @actions Enum.filter(
@@ -94,6 +97,7 @@ defmodule MishkaCommerce.Pay.Payment do
       index [:site_id, :order_id]
       index [:site_id, :needs]
       index [:site_id, :reference]
+      index [:late_order_id], where: "late_order_id IS NOT NULL", all_tenants?: true
     end
 
     check_constraints do
@@ -174,6 +178,14 @@ defmodule MishkaCommerce.Pay.Payment do
       accept []
       change set_attribute(:order_id, nil)
       change set_attribute(:needs, :paid_twice)
+      change set_attribute(:needs_since, &DateTime.utc_now/0)
+    end
+
+    update :system_order_ended do
+      description "Its order was cancelled before it came, so it is money with no order that goes back."
+      accept [:late_order_id]
+      change set_attribute(:order_id, nil)
+      change set_attribute(:needs, :order_ended)
       change set_attribute(:needs_since, &DateTime.utc_now/0)
     end
 
@@ -290,6 +302,7 @@ defmodule MishkaCommerce.Pay.Payment do
              :sync,
              :system_link_order,
              :system_unlink_order,
+             :system_order_ended,
              :system_needs,
              :system_sent_back
            ]) do
@@ -325,6 +338,11 @@ defmodule MishkaCommerce.Pay.Payment do
     attribute :order_id, :uuid do
       public? true
       description "The order it pays for, once the order is placed."
+    end
+
+    attribute :late_order_id, :uuid do
+      public? true
+      description "The order it came for, when that was cancelled before."
     end
 
     attribute :needs, :atom do

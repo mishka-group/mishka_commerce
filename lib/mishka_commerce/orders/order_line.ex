@@ -1,0 +1,169 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerce.Orders.OrderLine do
+  @moduledoc """
+  One line of an order, as it was sold: the name, the options, the price, the discount and the tax of that day. The product
+  may change or go; the line stays, so it keeps the ids of the product and the variant and no key to them.
+
+  `product_data` and `variant_data` are what the product's kind kept with them when it was sold: which file, which licence.
+  Lines are written with their order and changed by no action. The database holds that a line adds up.
+  """
+
+  use Ash.Resource,
+    otp_app: :mishka_commerce,
+    domain: MishkaCommerce,
+    fragments: [
+      MishkaCommerce.Resources.Fragments.OrderPolicies,
+      MishkaCommerce.Orders.Fragments.OfOrder
+    ]
+
+  alias MishkaCmsCore.Accounts.Checks.AccessPermissions
+
+  @names ["admin:dashboard:commerce:order", "admin:api:commerce:order"]
+  @staff_only [:product_data, :variant_data, :custom]
+
+  postgres do
+    table "mishka_commerce_order_lines"
+
+    custom_indexes do
+      index [:order_id, :position]
+      index [:site_id, :product_id, :placed_at], where: "product_id IS NOT NULL"
+      index [:site_id, "lower(sku)"], name: "mishka_commerce_order_lines_sku_index"
+    end
+
+    check_constraints do
+      check_constraint :total_minor, "order_line_adds_up",
+        check:
+          "quantity > 0 AND unit_minor >= 0 AND discount_minor >= 0 AND total_minor >= 0 AND total_minor = unit_minor * quantity - discount_minor",
+        message: "a line costs its unit times its quantity, less its discount"
+    end
+  end
+
+  actions do
+    read :my_lines do
+      description "The lines of one order of the signed-in buyer."
+      argument :order_id, :uuid, allow_nil?: false
+      filter expr(order_id == ^arg(:order_id) and order.named)
+      prepare build(sort: [position: :asc])
+    end
+
+    create :system_write do
+      primary? true
+
+      accept [
+        :order_id,
+        :position,
+        :placed_at,
+        :reference,
+        :product_id,
+        :variant_id,
+        :name,
+        :variant_name,
+        :sku,
+        :kind,
+        :image,
+        :option_values,
+        :product_data,
+        :variant_data,
+        :custom,
+        :weight_grams,
+        :delivered,
+        :currency,
+        :quantity,
+        :unit_minor,
+        :discount_minor,
+        :tax_minor,
+        :total_minor
+      ]
+    end
+  end
+
+  policies do
+    policy action(:my_lines) do
+      forbid_unless actor_present()
+      authorize_if expr(order.customer.user_id == ^actor(:id))
+    end
+
+    policy action(:system_write) do
+      forbid_if always()
+    end
+  end
+
+  field_policies do
+    field_policy @staff_only do
+      authorize_if {AccessPermissions, permissions: @names}
+    end
+
+    field_policy :* do
+      authorize_if always()
+    end
+  end
+
+  attributes do
+    attribute :position, :integer, allow_nil?: false, public?: true
+
+    attribute :placed_at, :utc_datetime_usec do
+      allow_nil? false
+
+      description "When its order was placed, so what a product sold is counted from the lines alone."
+    end
+
+    attribute :reference, :string do
+      allow_nil? false
+      public? true
+      constraints max_length: 100
+      description "What names the line in the cart and in the answer of the tax."
+    end
+
+    attribute :product_id, :uuid, public?: true
+    attribute :variant_id, :uuid, public?: true
+    attribute :name, :string, allow_nil?: false, public?: true
+    attribute :variant_name, :string, public?: true
+    attribute :sku, :string, public?: true, constraints: [max_length: 120]
+    attribute :kind, :string, public?: true, constraints: [max_length: 60]
+    attribute :image, :string, public?: true, constraints: [max_length: 2000]
+
+    attribute :option_values, :map do
+      allow_nil? false
+      default %{}
+      public? true
+      description "What the buyer picked, by the name of the option: Size is 250 ml."
+    end
+
+    for name <- @staff_only do
+      attribute name, :map,
+        allow_nil?: false,
+        default: %{},
+        public?: true,
+        filterable?: false,
+        sortable?: false
+    end
+
+    attribute :weight_grams, :integer, public?: true
+
+    attribute :delivered, :boolean do
+      allow_nil? false
+      default true
+      public? true
+      description "Whether it has to be sent or picked up. A file has not."
+    end
+
+    attribute :currency, :string do
+      allow_nil? false
+      public? true
+      constraints min_length: 3, max_length: 3
+    end
+
+    attribute :quantity, :integer, allow_nil?: false, public?: true
+    attribute :unit_minor, :integer, allow_nil?: false, public?: true
+    attribute :discount_minor, :integer, allow_nil?: false, default: 0, public?: true
+    attribute :tax_minor, :integer, allow_nil?: false, default: 0, public?: true
+    attribute :total_minor, :integer, allow_nil?: false, public?: true
+  end
+
+  identities do
+    identity :one_per_store, [:id]
+  end
+end

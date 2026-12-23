@@ -204,7 +204,8 @@ and gitignored.
 25. **Every store is isolated by `site_id`** (#1): attribute multitenancy on a private `site_id`, given to a resource by one
     policy fragment per permission area. A master reads All stores through `:master_read` and changes one store; every form
     works for a master (with a store choice) and for a store admin. The tenant test covers a resource from its first commit. A
-    store's keys are never used for another.
+    store's keys are never used for another. A tenant narrows only what an action reads: a query from `data_layer_query` names
+    its store in the filter (`site_id == ^site_id`), and each such report has a test with two stores.
     **What a visitor is not shown, no answer tells**: a filter, a sort, a relationship or a count gives a hidden value away
     too, and Ash does not hold one that goes through a relationship to the field policies at its end. Before a resource gets a
     `public_` or `my_` read, or is reached from one: `docs/agents/ash.md`, "What a visitor is not shown".

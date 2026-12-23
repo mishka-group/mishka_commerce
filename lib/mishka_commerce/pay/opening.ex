@@ -54,13 +54,14 @@ defmodule MishkaCommerce.Pay.Opening do
   end
 
   defp for_order(site_id, %{id: order_id, total: total}, terms, attempts) do
-    %{to_ask: %{minor: minor}} = Figures.of(site_id, order_id, total)
+    %{to_ask: %{minor: minor}} = Figures.of(site_id, order_id, total, terms.key_set)
     terms = Map.merge(terms, %{for_order_id: order_id, total_minor: minor, cart_version: "order"})
     open = Enum.filter(attempts, &Moves.payable?/1)
     names = Map.keys(Map.delete(terms, :hold))
     same = Enum.find(open, &(Map.take(&1, names) == Map.take(terms, names)))
 
     cond do
+      Enum.any?(attempts, & &1.ended_order_id) -> {:error, Pay.cancelled()}
       minor == 0 -> {:error, gettext("There is nothing to pay.")}
       Enum.any?(open, &Settling.money_on?/1) -> {:error, on_its_way()}
       same != nil -> {:ok, same}
@@ -121,7 +122,7 @@ defmodule MishkaCommerce.Pay.Opening do
   def order_changed(site_id, %{id: order_id, total: total}) do
     ends(site_id, group(site_id, order_id), fn attempt ->
       attempt.for_order_id == order_id and
-        Figures.of(site_id, order_id, total).to_ask != Checkout.total(attempt)
+        Figures.of(site_id, order_id, total, attempt.key_set).to_ask != Checkout.total(attempt)
     end)
   end
 

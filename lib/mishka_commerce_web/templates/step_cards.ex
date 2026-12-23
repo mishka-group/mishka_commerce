@@ -13,6 +13,9 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
         target: "Within 1 hour", waiting: "3 orders", waiting_path: "/…", source: "Core",
         plugin: false, share: 62}
 
+  With `selected?: true` a card of `look: :flow` is drawn as the open one, for a page that shows the step under the cards;
+  `quiet?: true` greys its count, and `source_tone` colours where it comes from.
+
   A line may also say how well it does, `rate: %{text: "94.2%", tone: :ok, label: "94.2% go through"}`, and be drawn
   quiet with `off?: true`.
 
@@ -85,13 +88,19 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
     <div id={@static.id}>
       <Parts.list table={@table} surface={false} filters={false}>
         <ol class={[
-          "m-0 flex list-none p-0",
-          (@flow? && "flex-wrap items-stretch gap-y-3 max-[640px]:flex-col") || "flex-col gap-1.5"
+          "m-0 list-none p-0",
+          (@flow? &&
+             "grid grid-cols-[repeat(auto-fill,minmax(196px,1fr))] gap-y-3 max-[640px]:grid-cols-1 max-[640px]:gap-y-0") ||
+            "flex flex-col gap-1.5"
         ]}>
           <li
             :for={step <- @steps}
             id={"#{@static.id}-step-#{step.record.id}"}
-            class={(@flow? && "flex min-w-0 items-center max-[640px]:flex-col") || "min-w-0"}
+            class={[
+              "min-w-0",
+              @flow? && "flex items-center max-[640px]:flex-col",
+              @flow? && step.last? && "pe-6 max-[640px]:pe-0"
+            ]}
             data-testid={@table.testid <> "-step"}
           >
             <.flow_card :if={@flow?} step={step} table={@table} />
@@ -115,10 +124,19 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
 
   defp flow_card(assigns) do
     ~H"""
-    <div class="relative flex w-[206px] flex-1 flex-col gap-1.5 self-stretch rounded-[14px] border-[1.5px] border-[#ecebe6] bg-white p-3.5 max-[640px]:w-full">
+    <div
+      aria-current={@step.entry[:selected?] && "true"}
+      class={[
+        "mk-card relative flex min-w-0 flex-1 flex-col gap-1.5 self-stretch rounded-[14px] border-[1.5px] p-3.5 max-[640px]:w-full",
+        (@step.entry[:selected?] && "border-[#5b57d6] bg-[#faf9ff]") || "border-[#ecebe6] bg-white"
+      ]}
+    >
       <Parts.open_link table={@table} record={@step.record} />
       <div class="flex items-center gap-2">
-        <span class="flex size-[22px] items-center justify-center rounded-full bg-[#f1f0ec] text-[11px] font-extrabold text-[#5c5a54]">
+        <span class={[
+          "flex size-[22px] items-center justify-center rounded-full text-[11px] font-extrabold",
+          (@step.entry[:selected?] && "bg-[#5b57d6] text-white") || "bg-[#f1f0ec] text-[#5c5a54]"
+        ]}>
           {@step.place + 1}
         </span>
         <Components.tile
@@ -128,7 +146,7 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
           size={28}
         />
         <span class="ms-auto">
-          <.moves step={@step} table={@table} />
+          <.moves step={@step} table={@table} flow />
         </span>
       </div>
       <div class="text-sm font-bold text-[#17161a]">{@step.entry.name}</div>
@@ -138,15 +156,31 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
       <div :if={@step.entry[:target]} class="text-[11px] font-semibold text-[#6f6d68]">
         {@step.entry.target}
       </div>
+      <span
+        :if={@step.entry[:waiting] && !@step.entry[:waiting_path]}
+        class={[
+          "text-xs font-extrabold",
+          (@step.entry[:quiet?] && "text-[#6f6d68]") || "text-[#4f4bcc]"
+        ]}
+      >
+        {@step.entry.waiting}
+      </span>
       <.link
-        :if={@step.entry[:waiting]}
+        :if={@step.entry[:waiting] && @step.entry[:waiting_path]}
         navigate={@step.entry[:waiting_path]}
         class="relative z-[1] inline-flex w-fit items-center text-xs font-extrabold text-[#4f4bcc] no-underline max-[640px]:min-h-11 hover:underline"
       >
         {@step.entry.waiting}
       </.link>
       <div class="mt-auto flex flex-wrap items-center gap-1.5 pt-1">
-        <Components.chip :if={@step.entry[:source]} plugin={@step.entry[:plugin] == true}>
+        <Components.pill
+          :if={@step.entry[:source_tone]}
+          entry={Design.pill(@step.entry.source_tone, @step.entry.source)}
+        />
+        <Components.chip
+          :if={@step.entry[:source] && !@step.entry[:source_tone]}
+          plugin={@step.entry[:plugin] == true}
+        >
           {@step.entry.source}
         </Components.chip>
         <span :if={@step.entry[:note]} class="text-[11px] font-medium text-[#6f6d68]">
@@ -262,6 +296,7 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
 
   attr(:step, :map, required: true)
   attr(:table, :map, required: true)
+  attr(:flow, :boolean, default: false)
 
   defp moves(assigns) do
     ~H"""
@@ -273,7 +308,8 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
         to={to}
         off={off?}
         way={way}
-        label={move_words(way, @step.entry.name)}
+        flow={@flow}
+        label={move_words(way, @step.entry.name, @flow)}
         testid={"#{@table.testid}-#{way}"}
       />
     </span>
@@ -288,6 +324,7 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
   attr(:to, :integer, required: true)
   attr(:off, :boolean, required: true)
   attr(:way, :atom, required: true)
+  attr(:flow, :boolean, required: true)
   attr(:label, :string, required: true)
   attr(:testid, :string, required: true)
 
@@ -302,7 +339,11 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
       class="mk-b2 inline-flex size-[26px] cursor-pointer items-center justify-center rounded-lg border border-[#ecebe6] bg-white text-[#5c5a54] disabled:cursor-default disabled:opacity-40 max-[640px]:size-11"
       data-testid={@testid}
     >
-      <Components.glyph name="chevd" size={12} class={@way == :up && "rotate-180"} />
+      <Components.glyph
+        name={if @flow, do: "chevr", else: "chevd"}
+        size={12}
+        class={turned(@way, @flow)}
+      />
     </button>
     """
   end
@@ -310,8 +351,17 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
   defp moved(table, id, to),
     do: %{event: "move", values: Jason.encode!(%{list: table.static.id, id: id, to: to})}
 
-  defp move_words(:up, name), do: gettext("Move {$name} up", name: name)
-  defp move_words(:down, name), do: gettext("Move {$name} down", name: name)
+  defp turned(:up, true),
+    do: "rotate-180 rtl:rotate-0 max-[640px]:-rotate-90 max-[640px]:rtl:-rotate-90"
+
+  defp turned(:down, true), do: "rtl:rotate-180 max-[640px]:rotate-90 max-[640px]:rtl:rotate-90"
+  defp turned(:up, false), do: "rotate-180"
+  defp turned(:down, false), do: nil
+
+  defp move_words(:up, name, true), do: gettext("Move {$name} earlier", name: name)
+  defp move_words(:down, name, true), do: gettext("Move {$name} later", name: name)
+  defp move_words(:up, name, false), do: gettext("Move {$name} up", name: name)
+  defp move_words(:down, name, false), do: gettext("Move {$name} down", name: name)
 
   @impl true
   def render_item(assigns) do

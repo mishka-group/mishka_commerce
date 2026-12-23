@@ -16,6 +16,9 @@ defmodule MishkaCommerce.Pay.Driving do
   good, the payment has its reason and waits for a person. A part that a person took by hand is not the end of what
   is waited for, and a time the provider's word set meanwhile is kept.
 
+  Every change of a payment that has an order is told to who writes orders too, so the order counts its money again
+  (`c:MishkaCommerce.Pay.Placing.money_moved/2`).
+
   Money a person gives back is brought to its buyer in the same way (`MishkaCommerce.Pay.SendingBack`): tried again while
   what is wrong may pass by itself, and otherwise left with the reason on it until a person presses "Try again".
 
@@ -41,7 +44,7 @@ defmodule MishkaCommerce.Pay.Driving do
   @event [:mishka_cms, :commerce_pay, :drive]
   @longest 360
 
-  @type outcome :: :done | :later | :not_owed | {:refused, String.t()}
+  @type outcome :: :done | :later | :not_owed | :order_ended | {:refused, String.t()}
 
   @doc "Does what `payment` still needs. `placing` are the modules that write orders."
   @spec drive(Payment.t(), [module()]) :: outcome()
@@ -52,8 +55,25 @@ defmodule MishkaCommerce.Pay.Driving do
     case now(payment) do
       nil -> :done
       %{given_back_at: %DateTime{}} = now -> now |> SendingBack.run() |> sent_back(now)
-      now -> now |> driven(placing) |> said(now)
+      now -> now |> driven(placing) |> counted(now, placing) |> said(now)
     end
+  end
+
+  defp counted(outcome, %{id: id, site_id: site_id}, placing) do
+    case Settling.payment(id, site_id) do
+      %{order_id: "" <> _ = order_id} ->
+        if Enum.all?(placing, &heard?(&1, order_id, site_id)), do: outcome, else: :later
+
+      _no_order ->
+        outcome
+    end
+  end
+
+  defp heard?(module, order_id, site_id) do
+    if Code.ensure_loaded?(module) and function_exported?(module, :money_moved, 2),
+      do:
+        match?({:ok, {:ok, _counted}}, Failure.guarded(module, :money_moved, [order_id, site_id])),
+      else: true
   end
 
   defp now(%{id: id, site_id: site_id}), do: Settling.payment(id, site_id)
@@ -84,6 +104,7 @@ defmodule MishkaCommerce.Pay.Driving do
       case asked(module, checkout, payment) do
         {:refuse, sentence} -> {:halt, {:refused, sentence}}
         {:error, :paid_twice} -> {:halt, :not_owed}
+        {:error, :order_ended} -> {:halt, :order_ended}
         {:error, _reason} -> {:cont, :later}
         {_state, %Checkout{}} -> {:halt, :done}
       end
@@ -109,6 +130,7 @@ defmodule MishkaCommerce.Pay.Driving do
 
   defp after_all(outcome, %{id: id, site_id: site_id} = payment, sent) do
     if outcome == :not_owed, do: Settling.not_owed(payment)
+    if outcome == :order_ended, do: Settling.came_late(payment)
 
     left = id |> Settling.payment(site_id) |> todo()
 

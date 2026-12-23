@@ -56,6 +56,7 @@ defmodule MishkaCommerce.Offers.DiscountUse do
         :discount_id,
         :code_id,
         :customer_id,
+        :named,
         :currency,
         :amount_minor,
         :delivery_minor,
@@ -91,6 +92,14 @@ defmodule MishkaCommerce.Offers.DiscountUse do
 
   attributes do
     attribute :order_id, :uuid, allow_nil?: false, public?: true
+
+    attribute :named, :boolean do
+      allow_nil? false
+      default false
+      public? true
+
+      description "Whether the shop knew the buyer, or somebody typed the email. Each is counted against its own kind."
+    end
 
     attribute :currency, :string do
       allow_nil? false
