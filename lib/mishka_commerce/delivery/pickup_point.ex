@@ -69,10 +69,12 @@ defmodule MishkaCommerce.Delivery.PickupPoint do
   end
 
   validations do
-    validate present([:name, :address, :hours]),
-      on: [:create, :update],
-      where: action_is([:create, :master_create, :update]),
-      message: @needed
+    for field <- [:name, :address, :hours] do
+      validate present(field),
+        on: [:create, :update],
+        where: action_is([:create, :master_create, :update]),
+        message: @needed
+    end
 
     validate NotTheLast,
       on: [:update],

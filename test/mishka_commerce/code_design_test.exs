@@ -85,6 +85,14 @@ defmodule MishkaCommerce.CodeDesignTest do
              "`authorize?: false`: #{said(lines)}"
   end
 
+  test "each needed field has its own validation", %{code: code} do
+    wrong = found(code, &many_needed/1)
+
+    assert wrong == [],
+           "`present/1` of a list says it of every field in it, the filled ones too. Write " <>
+             "`for field <- fields, do: validate(present(field), message: @needed)`: #{said(wrong)}"
+  end
+
   test "a map of a resource has a shape" do
     loose =
       for resource <- Domain.resources(MishkaCommerce) -- @brought,
@@ -147,13 +155,18 @@ defmodule MishkaCommerce.CodeDesignTest do
     import Ecto.Query
     Ash.read!(Product, authorize?: false)
     @right [:mishka_cms, :commerce_stock, :held]
+    validate present([:name, :slug]), message: "is required"
+    validate present([:line1, :city], at_least: 1)
+    for field <- @needed, do: validate(present(field), message: "is required")
+    validate present(@needed), message: "is required"
     """
 
     for {rule, lines} <- [
           {&event/1, [1, 2]},
           {&asks/1, [3, 4]},
           {&handmade/1, [5]},
-          {&behind/1, [6, 7]}
+          {&behind/1, [6, 7]},
+          {&many_needed/1, [9, 12]}
         ],
         do: assert(lines(parsed(code), rule) == lines)
   end
@@ -225,4 +238,8 @@ defmodule MishkaCommerce.CodeDesignTest do
   defp behind({:__aliases__, _, [:Ecto, :Query | _rest]}), do: true
   defp behind({:authorize?, false}), do: true
   defp behind(_other), do: false
+
+  defp many_needed({:present, _, [[_one, _two | _more]]}), do: true
+  defp many_needed({:present, _, [{:@, _, _fields}]}), do: true
+  defp many_needed(_other), do: false
 end

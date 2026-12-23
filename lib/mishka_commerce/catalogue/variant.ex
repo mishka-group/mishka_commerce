@@ -133,7 +133,7 @@ defmodule MishkaCommerce.Catalogue.Variant do
       description "Changes the price of one variant, from a list."
       require_atomic? false
       accept [:price_minor, :compare_at_minor]
-      validate present([:price_minor])
+      validate present(:price_minor)
       validate OwnPrice
       validate {TenantContext, require_master: false}
       change Version

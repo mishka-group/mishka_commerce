@@ -73,7 +73,7 @@ defmodule MishkaCommerce.Store.StoreStateTest do
     as = [actor: Test.actor(store, @keeper), tenant: store.site.id]
 
     assert {:error, refused} = MishkaCommerce.open_store(new, as)
-    assert Exception.message(refused) =~ "needs its legal name and its address first"
+    assert Exception.message(refused) =~ "needs its legal name first"
 
     details = %{legal_name: "Kiln Ltd", address: "1 Clay St"}
     named = MishkaCommerce.update_store_profile!(new, details, as)
