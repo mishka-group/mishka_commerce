@@ -155,7 +155,7 @@ defmodule MishkaCommerce.Pay.Settling do
   Says what a payment that was just written is: the money of an order to place, or why it is not. When it is the
   payment of an order that waits, and it failed, the attempt is closed and a person is told.
 
-  One that names no attempt of this store was made elsewhere with the same keys.
+  One that names no attempt of this store and has no order here was made elsewhere with the same keys.
   """
   @spec arrived(Payment.t()) :: :ok
   def arrived(%Payment{} = payment) do
@@ -169,9 +169,14 @@ defmodule MishkaCommerce.Pay.Settling do
 
       :ok
     else
-      _not_ours -> needs(payment, :not_from_shop)
+      _no_attempt -> stranger(payment)
     end
   end
+
+  defp stranger(%{order_id: nil, late_order_id: nil} = payment),
+    do: needs(payment, :not_from_shop)
+
+  defp stranger(_of_an_order), do: :ok
 
   @doc """
   The gate said that the order of `payment` owes nothing any more, which only the order's own total tells. Whoever wrote

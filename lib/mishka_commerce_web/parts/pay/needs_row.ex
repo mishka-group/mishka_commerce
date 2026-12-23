@@ -10,6 +10,7 @@ defmodule MishkaCommerceWeb.Parts.Pay.NeedsRow do
 
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Localized
+  alias MishkaCommerce.{Money, Pay}
   alias MishkaCommerce.Pay.Trouble
   alias MishkaCommerce.Permissions
   alias MishkaCommerceWeb.Parts.Pay.Words
@@ -29,8 +30,20 @@ defmodule MishkaCommerceWeb.Parts.Pay.NeedsRow do
   def may_give_back?(actor),
     do: AccessPermissions.match?(actor, %{}, permissions: Permissions.names(:refund))
 
-  @doc "Whether `payment` can be given back, and nobody decided so yet."
+  @doc "What the page of an order says of it first: it is gone, or it came and is not needed."
+  @spec title(map()) :: String.t()
+  def title(%{needs: :money_gone} = payment),
+    do: gettext("{$amount} of this order is gone", amount: Money.format(Pay.amount(payment)))
+
+  def title(payment),
+    do:
+      gettext("{$amount} came that this order does not need",
+        amount: Money.format(Pay.amount(payment))
+      )
+
+  @doc "Whether `payment` can be given back, and nobody decided so yet. Never what an order has."
   @spec returnable?(map()) :: boolean()
+  def returnable?(%{order_id: "" <> _}), do: false
   def returnable?(payment), do: payment.needs != :money_gone and payment.given_back_at == nil
 
   @doc "Whether giving `payment` back met a trouble, so a person may have it tried now."
