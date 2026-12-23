@@ -11,7 +11,7 @@ defmodule MishkaCommerceWeb.Parts.Delivery.Fields do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerce.Delivery
-  alias MishkaCommerce.Delivery.{Kinds, Places}
+  alias MishkaCommerce.Delivery.{Kinds, Places, Rates}
   alias MishkaCommerce.Helpers.{FormStore, Reader}
   alias MishkaCommerceWeb.FieldTypes.{Countries, Measure, Money, StructFields}
   alias MishkaCommerceWeb.Parts.Delivery.Words
@@ -108,6 +108,7 @@ defmodule MishkaCommerceWeb.Parts.Delivery.Fields do
 
     [
       only: Countries.codes() -- Map.keys(held),
+      held: Map.new(held, fn {code, zone} -> {code, zone.name} end),
       rest: not Map.has_key?(held, Places.rest()),
       home: home(state)
     ]
@@ -132,9 +133,9 @@ defmodule MishkaCommerceWeb.Parts.Delivery.Fields do
   @spec distance(map()) :: keyword()
   def distance(state), do: state |> unit() |> Measure.distance(min: 1, max: 100)
 
-  @doc "The two ways to say who is near."
-  @spec areas() :: [map()]
-  def areas do
+  @doc "By postcodes or by a distance, which says whether anything in the store measures one, since without it nobody is near."
+  @spec areas(map()) :: [map()]
+  def areas(state) do
     [
       %{
         label: gettext("A list of postcodes"),
@@ -146,9 +147,18 @@ defmodule MishkaCommerceWeb.Parts.Delivery.Fields do
         label: gettext("A distance from the shop"),
         value: :distance,
         icon: "pin",
-        description: gettext("Only for a checkout that measures how far the buyer is.")
+        description: measured(FormStore.store(state))
       }
     ]
+  end
+
+  defp measured(site_id) do
+    if is_binary(site_id) and Rates.measures?(site_id),
+      do: gettext("A plugin of this store measures how far the buyer is."),
+      else:
+        gettext(
+          "Needs a plugin that measures how far the buyer is. This store has none, so no buyer would be offered it."
+        )
   end
 
   @spec by_postcode?(map()) :: boolean()

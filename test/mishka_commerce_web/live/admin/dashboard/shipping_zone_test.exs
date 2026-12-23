@@ -151,6 +151,18 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingZoneTest do
     refute now(store, zone).paused
   end
 
+  test "pausing the home zone says that what needs no courier goes on", context do
+    at_home!(context.store)
+    home = zone!(context.store, "Home", ["US"])
+    MishkaCommerce.create_local_delivery!(%{postcodes: ["97214"]}, by(context.store))
+    view = open(context.keeper, home)
+    press(view, "commerce-zone-pause")
+    assert unmarked(render(view)) =~ "What you do without a courier goes on."
+    agree(view)
+    at_rest(view)
+    assert words(view, "commerce-zone-paused") =~ "is still offered to buyers there"
+  end
+
   test "a zone gets another name", %{store: store, zone: zone} = context do
     view = open(context.keeper, zone)
     press(view, "commerce-zone-rename-open")

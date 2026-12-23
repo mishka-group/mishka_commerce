@@ -138,13 +138,35 @@ defmodule MishkaCommerce.Delivery.ZoneTest do
       assert [{"Post", 600}] = prices(offers(world, country: "DE"))
     end
 
-    test "is not undone once another zone has one of its countries", %{world: world} do
+    test "is undone without the country another zone took meanwhile", %{world: world} do
+      world = rate(world, :post, :europe)
+
+      world =
+        world
+        |> does(:europe, "deletes it", &MishkaCommerce.remove_shipping_zone/2)
+        |> takes_in(:home, "FR")
+        |> assert_ok()
+
+      back = MishkaCommerce.restore_shipping_zone!(thing(world, :europe), as(world))
+      assert back.__metadata__.stayed_away == ["FR"]
+      assert in_zone(world, :europe) == ["DE"]
+      assert "FR" in in_zone(world, :home)
+      assert [{"Post", 600}] = prices(offers(world, country: "DE"))
+
+      world
+      |> thing(:europe, back)
+      |> lets_out(:europe, "DE")
+      |> assert_refused("Germany is the only country of Europe")
+    end
+
+    test "is not undone once other zones have all of its countries", %{world: world} do
       world
       |> does(:europe, "deletes it", &MishkaCommerce.remove_shipping_zone/2)
+      |> takes_in(:home, "DE")
       |> takes_in(:home, "FR")
       |> assert_ok()
       |> does(:europe, "undoes it", &MishkaCommerce.restore_shipping_zone/2)
-      |> assert_refused("France is in the zone Home already")
+      |> assert_refused("Germany is in the zone Home already")
       |> tap(&assert(in_zone(&1, :europe) == []))
       |> takes_in(:europe, "ES")
       |> assert_refused("deleted meanwhile")
@@ -204,6 +226,35 @@ defmodule MishkaCommerce.Delivery.ZoneTest do
       |> zone(:home, ["JP"])
       |> adds(zone_id: id)
       |> assert_refused("Pick a zone")
+    end
+
+    test "costs at most what its currency makes a large price" do
+      for {currency, price, free_from, too_much} <- [
+            {"IRR", 250_000_000, 5_000_000_000, 100_000_000_000_000},
+            {"VND", 2_500_000, 50_000_000, 10_000_000_000},
+            {"JPY", 120_000, 5_000_000, 1_000_000_000}
+          ] do
+        world =
+          world()
+          |> store(:shop, currency: currency)
+          |> person(:owner)
+          |> zone(:home, ["US"])
+          |> adds(price_minor: price, free_from_minor: free_from)
+          |> assert_ok()
+
+        assert [{"Post", ^price}] = prices(offers(world, country: "US"))
+        world |> adds(price_minor: too_much) |> assert_refused("at most")
+      end
+    end
+
+    test "is one of twenty in its zone", %{world: world} do
+      world = Enum.reduce(1..20, world, &rate(&2, String.to_atom("way_#{&1}"), :home))
+
+      world
+      |> adds(name: "One more")
+      |> assert_refused("at most 20 rates")
+      |> adds(zone_id: thing(world, :europe).id)
+      |> assert_ok()
     end
 
     test "keeps the store from another currency", %{world: world} do
@@ -305,15 +356,27 @@ defmodule MishkaCommerce.Delivery.ZoneTest do
       assert usual.() == ["Large"]
     end
 
+    test "a box says its three sides with their unit", %{world: world} do
+      adds = fn world, size ->
+        facts = %{name: "Small", size: size, weight_grams: 100}
+        act(world, "adds a box", &MishkaCommerce.create_box(facts, as(&1)), keep: :small)
+      end
+
+      world = world |> adds.("20 x 15 x 10 cm") |> assert_ok()
+      assert %{length_mm: 200, width_mm: 150, height_mm: 100} = thing(world, :small)
+      world |> adds.("20 x 15 x 10") |> assert_refused()
+      world |> adds.("large") |> assert_refused()
+    end
+
     test "its own delivery says to whom", %{world: world} do
       for {facts, words} <- [
             {%{by: :postcode}, "at least one postcode"},
             {%{postcodes: ["9"]}, "2 to 10 letters"},
-            {%{postcodes: ["a_b"]}, "2 to 10 letters"},
+            {%{postcodes: ["97214", "a_b!"]}, "A_B! is no postcode"},
             {%{postcodes: Enum.map(100..160, &to_string/1)}, "At most 60"},
             {%{by: :distance}, "required"},
             {%{by: :distance, distance: 101}, "less than or equal to"},
-            {%{postcodes: ["97214"], price_minor: 999_901}, "more than a delivery can cost"}
+            {%{postcodes: ["97214"], price_minor: 9_999_901}, "more than a delivery can cost"}
           ] do
         world
         |> act("delivers", &MishkaCommerce.create_local_delivery(facts, as(&1)))

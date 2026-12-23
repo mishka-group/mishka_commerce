@@ -4,8 +4,8 @@
 
 defmodule MishkaCommerce.Delivery.Validations.Fits do
   @moduledoc """
-  That a rate belongs to a zone the store has, and that it says how long it takes in whole days or hours: "3 to 5
-  days".
+  That a rate belongs to a zone the store has, one of at most 20, and that it says how long it takes in whole days or hours:
+  "3 to 5 days".
   """
 
   use Ash.Resource.Validation
@@ -14,7 +14,9 @@ defmodule MishkaCommerce.Delivery.Validations.Fits do
   require Ash.Query
 
   alias Ash.Changeset
-  alias MishkaCommerce.Delivery.ShippingZone
+  alias MishkaCommerce.Delivery.{ShippingRate, ShippingZone}
+
+  @most 20
 
   @impl true
   def validate(changeset, _opts, _context) do
@@ -53,10 +55,24 @@ defmodule MishkaCommerce.Delivery.Validations.Fits do
     |> Ash.exists?(tenant: site_id, authorize?: false)
     |> case do
       true ->
-        :ok
+        room(zone_id, site_id)
 
       false ->
         {:error, field: :zone_id, message: dgettext_noop("errors", "Pick a zone of this store.")}
+    end
+  end
+
+  defp room(zone_id, site_id) do
+    ShippingRate
+    |> Ash.Query.filter(zone_id == ^zone_id and is_nil(removed_at))
+    |> Ash.count!(tenant: site_id, authorize?: false)
+    |> case do
+      count when count < @most ->
+        :ok
+
+      _full ->
+        message = dgettext_noop("errors", "A zone has at most 20 rates. Delete one first.")
+        {:error, field: :zone_id, message: message}
     end
   end
 end

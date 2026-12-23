@@ -15,7 +15,8 @@ defmodule MishkaCommerce.Test.Delivery do
       |> offers(country: "US", subtotal_minor: 4_800)
       #=> %MishkaCommerce.Delivery.Answer{offers: [%{name: "Post", price_minor: 600}]}
 
-  `courier/2` and `own_rate/3` put a courier and a rate of a plugin in that do what a function says, for this store alone.
+  `courier/2`, `own_rate/4` and `measured/2` put a courier, a rate and a map of a plugin in that do what a function says, for this
+  store alone.
 
   A store of the kit is at home in the country of its profile (`home/1`). `offers/3` asks the one call everybody asks
   (`MishkaCommerce.Delivery.offers/2`) for a cart of one item of 500 g and 48.00.
@@ -29,7 +30,7 @@ defmodule MishkaCommerce.Test.Delivery do
   alias MishkaCommerce.Delivery.{ShippingRate, ShippingZone}
   alias MishkaCommerce.Test
   alias MishkaCommerce.Test.{Desk, World}
-  alias MishkaCommerce.Test.Kinds.{AnyCourier, AnyRate}
+  alias MishkaCommerce.Test.Kinds.{AnyCourier, AnyMap, AnyRate}
 
   @cart %{items: 1, subtotal_minor: 4_800, weight_grams: 500}
 
@@ -83,11 +84,16 @@ defmodule MishkaCommerce.Test.Delivery do
     rate(world, name, zone, kind: AnyRate.__contract_values__().key)
   end
 
+  @doc "What says how far a buyer of the store is: `fun` is given the request, and answers as `MishkaCommerce.Plugin.Distance` does."
+  @spec measured(World.t(), (Delivery.Request.t() -> term())) :: World.t()
+  def measured(world, fun), do: stand_in(world, AnyMap, fun)
+
   defp stand_in(world, plugin, fun) do
     {id, event} = {site_id(world), plugin.config(:__event__)}
     :ok = Test.plug_in(store(world), plugin)
     :ok = Desk.keep(id, event, fun)
     ExUnit.Callbacks.on_exit({plugin, id}, fn -> Desk.forget(id, event) end)
+    world
   end
 
   @doc "The country the current store is at home in."

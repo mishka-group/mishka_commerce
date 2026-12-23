@@ -67,9 +67,11 @@ SPDX-License-Identifier: Apache-2.0
     </:actions>
   </Components.page_head>
 
+  <Weightless.banner found={@weightless} socket={@socket} testid="commerce-zone-weightless" />
+
   <Components.head_cards cards={stats(assigns)} testid="commerce-zone-stats" />
 
-  <div class="grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] items-start gap-4 max-[980px]:grid-cols-1">
+  <div class="grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] items-start gap-4 max-[1240px]:grid-cols-1">
     <div class="flex min-w-0 flex-col gap-4">
       <Components.card
         title={gettext("Rates of this zone")}
@@ -97,7 +99,9 @@ SPDX-License-Identifier: Apache-2.0
             title={gettext("The zone is paused, so none of its rates is offered.")}
             testid="commerce-zone-paused"
           >
-            {gettext("Buyers there are told the store does not deliver to them for now.")}
+            {(near?(assigns) &&
+                gettext("What you do without a courier is still offered to buyers there.")) ||
+              gettext("Buyers there are told the store does not deliver to them for now.")}
           </Components.banner>
           <Components.banner
             :if={!@zone.paused && @zone.offered_count == 0}

@@ -7,36 +7,73 @@ defmodule MishkaCommerceWeb.Parts.Delivery.TryOut do
   "Try a cart" of the Shipping page: what a buyer would see at the delivery step, asked of the same call the checkout asks
   (`MishkaCommerce.Delivery.offers/2`). A courier may take a moment, so the page asks away from itself.
 
-  The carts are those a discount is tried on (`MishkaCommerce.Offers.Examples`), of the store's own prices, with an example
-  weight.
+  The carts are those a discount is tried on (`MishkaCommerce.Offers.Examples`), of the store's own products with their own
+  weights, so a product with no weight shows here before a buyer has it. A store that sells nothing yet gets an example weight.
   """
 
   use Phoenix.Component
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Localized
+  alias MishkaCommerce.Catalogue
   alias MishkaCommerce.Delivery
   alias MishkaCommerce.Delivery.{Kinds, Places}
   alias MishkaCommerce.Offers.Examples
+  alias MishkaCommerce.Plugin.ProductKind.Sold
   alias MishkaCommerceWeb.{Components, Design}
   alias MishkaCommerceWeb.FieldTypes.Countries
   alias MishkaCommerceWeb.Parts.Catalogue.Margin
   alias MishkaCommerceWeb.Parts.Delivery.Words
 
-  @weights %{small: 400, usual: 1_100, big: 3_400}
+  @weight 400
   @abroad 2
 
-  @doc "The three carts by their key, each with what it comes to, how many things are in it and what it weighs."
-  @spec carts(String.t(), String.t()) :: %{String.t() => map()}
-  def carts(site_id, currency) do
-    Map.new(Examples.carts(site_id, currency), fn %{key: key, lines: lines} ->
-      {to_string(key),
-       %{
-         items: Enum.sum_by(lines, & &1.quantity),
-         subtotal_minor: Enum.sum_by(lines, &(&1.quantity * &1.unit_minor)),
-         weight_grams: @weights[key]
-       }}
-    end)
+  @typedoc "Where a cart is sent. No country is a buyer who did not say one."
+  @type place :: %{country: String.t() | nil, postcode: String.t() | nil}
+
+  @typedoc "A cart: how many things are in it, what it comes to, its lines, what it weighs and what has no weight."
+  @type cart :: %{
+          items: pos_integer(),
+          subtotal_minor: non_neg_integer(),
+          lines: [map()],
+          weight_grams: non_neg_integer(),
+          unweighed: [String.t()]
+        }
+
+  @doc "The cart of `size`, as the store's products are now."
+  @spec cart(String.t(), String.t(), String.t()) :: cart()
+  def cart(site_id, currency, size) do
+    %{lines: picked} =
+      site_id |> Examples.carts(currency) |> Enum.find(&(to_string(&1.key) == size))
+
+    lines = Enum.map(picked, &line/1)
+    weighed = Enum.filter(lines, &(&1.delivered and is_integer(&1.weight_grams)))
+    unweighed = Enum.filter(lines, &(&1.delivered and is_nil(&1.weight_grams)))
+
+    %{
+      items: Enum.sum_by(lines, & &1.quantity),
+      subtotal_minor: Enum.sum_by(lines, &(&1.quantity * &1.unit_minor)),
+      lines: Enum.map(lines, &Map.delete(&1, :name)),
+      weight_grams: Enum.sum_by(weighed, &(&1.quantity * &1.weight_grams)),
+      unweighed: unweighed |> Enum.map(& &1.name) |> Enum.uniq()
+    }
+  end
+
+  defp line(%{variant: nil} = thing) do
+    thing
+    |> Map.take([:name, :quantity, :unit_minor])
+    |> Map.merge(%{weight_grams: @weight, delivered: true})
+  end
+
+  defp line(%{variant: %{product: product} = variant} = thing) do
+    thing
+    |> Map.take([:name, :quantity, :unit_minor])
+    |> Map.merge(%{
+      variant_id: variant.id,
+      kind: product.kind,
+      weight_grams: variant.weight_grams,
+      delivered: Catalogue.Kinds.needs_delivery?(Sold.of(product, variant))
+    })
   end
 
   @doc "The countries to try: home, two of another zone, and one the store does not deliver to."
@@ -65,10 +102,17 @@ defmodule MishkaCommerceWeb.Parts.Delivery.TryOut do
 
   defp known(codes), do: Enum.filter(@large, &(&1 in codes)) ++ codes
 
-  @doc "Asks the call of the checkout for a cart that goes to `country`."
-  @spec ask(String.t(), String.t() | nil, map()) :: {:ok, map()} | {:error, term()}
-  def ask(site_id, country, cart),
-    do: cart |> Map.merge(%{site_id: site_id, country: country}) |> Delivery.offers()
+  @doc "Makes the cart of `size` and asks the call of the checkout for it, sent to `place`."
+  @spec ask(String.t(), String.t(), String.t(), place()) ::
+          {:ok, {Delivery.Answer.t(), cart()}} | {:error, term()}
+  def ask(site_id, currency, size, place) do
+    %{lines: lines} = cart = cart(site_id, currency, size)
+
+    facts =
+      place |> Map.take([:country, :postcode]) |> Map.merge(%{site_id: site_id, lines: lines})
+
+    with {:ok, answer} <- Delivery.offers(facts), do: {:ok, {answer, cart}}
+  end
 
   @doc "The sizes of the cart, to pick from."
   @spec sizes() :: [%{value: String.t(), label: String.t()}]
@@ -85,7 +129,8 @@ defmodule MishkaCommerceWeb.Parts.Delivery.TryOut do
     doc: "nil while it is asked, `:error`, or the `Delivery.Answer`"
   )
 
-  attr(:cart, :map, required: true)
+  attr(:cart, :any, required: true, doc: "what `cart/3` made, nil while it is asked")
+  attr(:postcode, :string, default: nil)
   attr(:currency, :string, required: true)
   attr(:unit, :atom, required: true)
   attr(:local, :any, default: nil)
@@ -101,9 +146,21 @@ defmodule MishkaCommerceWeb.Parts.Delivery.TryOut do
       data-testid="commerce-shipping-try-answer"
     >
       <div class="flex justify-between gap-2.5 border-b border-[#f0efea] bg-[#faf9f6] px-3.5 py-2.5 text-xs font-semibold text-[#5c5a54]">
-        <span>{items(@cart.items)} · {Kinds.amount(@cart.subtotal_minor, @currency)}</span>
-        <span class={Components.mono_font()}>{Margin.weight(@cart.weight_grams, @unit)}</span>
+        <span :if={@cart}>{items(@cart.items)} · {Kinds.amount(@cart.subtotal_minor, @currency)}</span>
+        <span :if={@cart} class={Components.mono_font()}>
+          {weight(@cart, @unit)}
+        </span>
+        <span :if={is_nil(@cart)}>{gettext("The cart")}</span>
       </div>
+      <p
+        :if={is_map(@cart) && @cart.unweighed != []}
+        class="m-0 border-b border-[#f0efea] px-3.5 py-2.5 text-[11.5px] font-semibold [overflow-wrap:anywhere] text-[#8a5a12]"
+        data-testid="commerce-shipping-try-weightless"
+      >
+        {gettext("With no weight: {$products}. No price that goes by the weight can be made.",
+          products: Localized.list(@cart.unweighed)
+        )}
+      </p>
       <div :if={is_nil(@answer)} class="p-3.5">
         <div class="mk-skel h-16 w-full rounded"></div>
       </div>
@@ -162,11 +219,20 @@ defmodule MishkaCommerceWeb.Parts.Delivery.TryOut do
         </div>
         <div class="bg-[#faf9f6] px-3.5 py-[9px] text-[11.5px] font-medium text-[#6f6d68]">
           {note(@answer)}
+          <span
+            :if={@answer.asks_postcode && is_nil(@postcode)}
+            data-testid="commerce-shipping-try-ask-postcode"
+          >
+            {gettext("Something here goes by the postcode: type one to see it.")}
+          </span>
         </div>
       <% end %>
     </div>
     """
   end
+
+  defp weight(%{unweighed: []} = cart, unit), do: Margin.weight(cart.weight_grams, unit)
+  defp weight(_not_whole, _unit), do: gettext("Weight not known")
 
   defp items(count) do
     gettext(".input {$count :number}\n.match $count\none {{{$count} item}}\n* {{{$count} items}}",
@@ -186,8 +252,20 @@ defmodule MishkaCommerceWeb.Parts.Delivery.TryOut do
   defp why(%{why: :slow}, _currency), do: gettext("it did not answer in time")
   defp why(%{why: :refused}, _currency), do: gettext("it does not take this parcel")
   defp why(%{why: :off}, _currency), do: gettext("its plugin is off or not connected")
+  defp why(%{why: :no_weight}, _currency), do: gettext("something in the cart has no weight")
+  defp why(%{why: :needs_address}, _currency), do: gettext("it needs more of the address")
+
+  defp why(%{why: :not_measured}, _currency),
+    do: gettext("nothing measured how far the buyer is")
+
+  defp why(%{why: :wrong_answer, detail: part}, _currency) when is_binary(part),
+    do: gettext("its answer was no price: {$part} is wrong", part: part)
+
   defp why(%{why: :wrong_answer}, _currency), do: gettext("its answer was no price")
   defp why(_failed, _currency), do: gettext("it does not work right now")
+
+  defp none(%{status: :nothing_to_send}),
+    do: gettext("Nothing in this cart goes in a parcel, so no delivery is asked for.")
 
   defp none(%{status: :zone_paused, zone: %{name: zone}} = answer) do
     gettext("The zone {$zone} is paused. The buyer reads: \"{$words}\"",
@@ -214,6 +292,7 @@ defmodule MishkaCommerceWeb.Parts.Delivery.TryOut do
     do: gettext("Zone: {$zone}. The first one is picked for the buyer.", zone: zone)
 
   defp note(%{status: :offered}), do: gettext("The first one is picked for the buyer.")
+  defp note(%{status: :nothing_to_send}), do: gettext("The buyer skips the delivery step.")
   defp note(%{status: :zone_paused}), do: gettext("Let the zone deliver again on its page.")
   defp note(%{status: :no_rate}), do: gettext("Offer a rate of the zone, or add one.")
   defp note(_no_zone), do: gettext("Add the country to a zone to deliver there.")

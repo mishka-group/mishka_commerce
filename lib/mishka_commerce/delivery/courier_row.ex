@@ -5,7 +5,7 @@
 defmodule MishkaCommerce.Delivery.CourierRow do
   @moduledoc """
   Couriers a store can ask for a price, one for each plugin that is on (`MishkaCommerce.Plugin.Carrier`), with whether it
-  can answer now. It has no table: what is installed says what is here.
+  can answer now. They are asked together, for half a second at most, so one that hangs holds no page up. It has no table: what is installed says what is here.
   """
 
   use Ash.Resource,
@@ -15,11 +15,14 @@ defmodule MishkaCommerce.Delivery.CourierRow do
 
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
-  alias MishkaCommerce.{Failure, Plugins}
+  alias MishkaCommerce.{Failure, PluginRun, Plugins}
   alias MishkaCommerce.Helpers.FormStore
   alias MishkaCommerce.Plugin.Carrier
   alias MishkaCommerceWeb.Parts.Delivery.CourierEntry
   alias MishkaCommerceWeb.Templates.Cards.CarrierCard
+  alias MishkaGervaz.Messages
+
+  @limit 500
 
   mishka_gervaz do
     table do
@@ -115,26 +118,24 @@ defmodule MishkaCommerce.Delivery.CourierRow do
   end
 
   defp rows(site_id) do
-    for {plugin, place} <- Carrier |> Plugins.all(site_id) |> Enum.with_index() do
-      info = plugin.info()
+    plugins = Plugins.all(Carrier, site_id)
 
-      struct!(
-        __MODULE__,
-        Map.merge(state(plugin, site_id), %{
-          id: info.key,
-          place: place,
-          name: info.label,
-          summary: info.summary
-        })
-      )
-    end
+    plugins
+    |> Enum.map(fn plugin ->
+      ask = Messages.in_caller_locale(fn -> Failure.guarded(plugin, :state, [site_id]) end)
+      Task.Supervisor.async_nolink(PluginRun.supervisor(), ask)
+    end)
+    |> Task.yield_many(timeout: @limit, on_timeout: :kill_task)
+    |> Enum.zip(plugins)
+    |> Enum.with_index(fn {{_task, said}, plugin}, place -> row(plugin, state(said), place) end)
   end
 
-  defp state(plugin, site_id) do
-    case Failure.guarded(plugin, :state, [site_id]) do
-      {:ok, :on} -> %{state: :on}
-      {:ok, {:off, why}} when is_binary(why) -> %{state: :off, why: why}
-      _failed_or_no_answer -> %{state: :failed}
-    end
+  defp row(plugin, state, place) do
+    %{key: key, label: label, summary: summary} = plugin.info()
+    struct!(__MODULE__, Map.merge(state, %{id: key, place: place, name: label, summary: summary}))
   end
+
+  defp state({:ok, {:ok, :on}}), do: %{state: :on}
+  defp state({:ok, {:ok, {:off, why}}}) when is_binary(why), do: %{state: :off, why: why}
+  defp state(_failed_or_no_answer), do: %{state: :failed}
 end
