@@ -6,9 +6,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.LanguagesTest do
   # Not async: `localhost` is served from the node's site cache (`MishkaCommerce.ConnCase`).
   use MishkaCommerce.ConnCase, async: false
 
+  alias MishkaCmsCore.Runtime.{Languages, Translation, Translations}
   alias MishkaCmsCore.Runtime.States.SettingsState
   alias MishkaCommerce.{Settings, Test}
   alias MishkaCommerce.Test.Hooks
+
+  require Ash.Query
 
   @moduletag :store
   @path "/admin/dashboard/commerce/languages"
@@ -253,6 +256,75 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.LanguagesTest do
     Test.plug_in(store, Hooks.CardTexts)
     at_rest(view)
     assert words(view, "commerce-languages-stat-written") =~ "1 of 3"
+  end
+
+  test "the words of the pages are counted beside the fixed texts, and one that is written shows at once",
+       %{site: site} do
+    view = opened(site)
+    assert words(view, "commerce-languages-words") =~ "no words of their own yet"
+    refute has_element?(view, "[data-testid=commerce-languages-translations]")
+
+    Application.put_env(:mishka_commerce, :words, ["Shop", "Sold out"])
+    on_exit(fn -> Application.delete_env(:mishka_commerce, :words) end)
+    :ok = Translations.register(site.id, ["Shop", "Sold out"])
+
+    view = opened(site, @keeper ++ ["admin:dashboard:runtime:translation"])
+    assert words(view, "commerce-languages-words-en") =~ "All of them"
+    assert words(view, "commerce-languages-words-ar") =~ "2 of 2 in English"
+
+    assert has_element?(
+             view,
+             "a[data-testid=commerce-languages-translations][href='/admin/dashboard/runtime/translations']"
+           )
+
+    write(site, "Shop", "ar", "المتجر")
+    at_rest(view)
+    assert words(view, "commerce-languages-words-ar") =~ "1 of 2 in English"
+
+    write(Test.store().site, "Sold out", "ar", "نفد")
+    at_rest(view)
+    assert words(view, "commerce-languages-words-ar") =~ "1 of 2 in English"
+  end
+
+  defp write(site, key, language, value) do
+    :ok = Translations.register(site.id, [key])
+
+    Translation
+    |> Ash.Query.for_read(:read_any, %{}, authorize?: false)
+    |> Ash.Query.filter(site_id == ^site.id and key == ^key and language == ^language)
+    |> Ash.read_one!(authorize?: false)
+    |> case do
+      nil ->
+        :ok
+
+      row ->
+        row
+        |> Ash.Changeset.for_update(:master_update, %{value: value}, authorize?: false)
+        |> Ash.update!(authorize?: false)
+    end
+  end
+
+  test "a card names a language in the reader's own, so it is not marked as that language", %{
+    site: site
+  } do
+    refute has_element?(opened(site), "[data-testid=commerce-language-ar] [lang=ar]")
+  end
+
+  @tag skip: "needs mishka_cms_core ec1a4ade, which lets the message through"
+  test "a language the site takes is there while the page is open", %{site: site} do
+    view = opened(site)
+    refute has_element?(view, "[data-testid=commerce-language-de]")
+    SettingsState.put(site.id, "site.languages", %{"value" => ["en", "ar", "de"]})
+
+    Phoenix.PubSub.broadcast(
+      MishkaCmsCore.PubSub,
+      Languages.topic(),
+      {:site_languages_changed, site.id}
+    )
+
+    at_rest(view)
+    assert has_element?(view, "[data-testid=commerce-language-de]")
+    assert has_element?(view, "[data-testid=commerce-languages-words]")
   end
 
   test "a master on All stores picks one first, and a packer never opens it", %{

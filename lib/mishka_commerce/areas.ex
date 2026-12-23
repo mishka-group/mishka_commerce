@@ -74,6 +74,10 @@ defmodule MishkaCommerce.Areas do
   @spec listeners() :: [module()]
   def listeners, do: fold(:listeners)
 
+  @doc "The words the pages of every area say to a visitor, or those of `config :mishka_commerce, words: [...]` instead, for a test."
+  @spec words() :: [String.t()]
+  def words, do: Application.get_env(:mishka_commerce, :words) || fold(:words)
+
   @doc """
   The modules that write the order of a payment: the areas', or those of `config :mishka_commerce, placing: [...]` instead, for
   a host or a test that keeps orders of its own.

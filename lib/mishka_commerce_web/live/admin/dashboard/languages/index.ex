@@ -10,15 +10,17 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
       of the store is written in it. What counts is a plugin list, `commerce:languages:texts`
       (`MishkaCommerce.Plugin.Texts`), so each area brings its own bar.
     * **Texts that are missing**, one language at a time, drawn once something is counted.
-    * **Fixed texts**: how many of the words Commerce ships with are in the site's catalogue
-      (`MishkaCommerce.Store.Helpers.FixedTexts`), counted away from the page.
+    * **Where each word lives**: your texts, which are rows of the store; the words the pages of the shop say, which are rows of the
+      site and are written on the CMS page Translations (`MishkaCommerce.Store.Helpers.RuntimeWords`); and the fixed texts, which are
+      in the site's catalogue (`MishkaCommerce.Store.Helpers.FixedTexts`). The last two are counted away from the page.
     * **Money**: the currency the store charges in, and the ones a visitor may read prices in, each with its rate
       (`MishkaCommerce.Store.ShownCurrency`, `MishkaCommerce.Store.Helpers.Rates`). A plugin gives rates, or draws a
       part of its own, at `commerce:languages:markets` (`MishkaCommerce.Plugin.Market`).
 
   Its two lists read a changed row again where it stands, so the keyboard stays on the switch that was pressed.
 
-  They are one store's, so a master on All stores is asked which one first. A change of anybody shows at once.
+  They are one store's, so a master on All stores is asked which one first. A change of anybody shows at once, also a
+  language the site takes and a word somebody writes on the page Translations.
   """
 
   use MishkaCmsCore.ExtensionLiveView
@@ -36,14 +38,17 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
   alias MishkaCommerce.Helpers.Currencies
   alias MishkaCommerce.{Money, Permissions, Plugins, Settings, Topics}
   alias MishkaCommerce.Plugin.Market
-  alias MishkaCommerce.Store.Helpers.{FixedTexts, Rates, ShopLanguages, ShopTexts}
+  alias MishkaCommerce.Store.Helpers.{FixedTexts, Rates, RuntimeWords, ShopLanguages, ShopTexts}
   alias MishkaCommerce.Store.{MissingText, ShopLanguage, ShownCurrency}
   alias MishkaCommerceWeb.{Components, UIAdapter}
   alias MishkaCommerceWeb.Shared.{FormWindow, Refusal, StoreName, StorePick}
+  alias MishkaGervaz.Messages
   alias MishkaGervaz.Table.Web.Live, as: Table
   alias MishkaGervaz.Toast
 
   @path "/admin/dashboard/commerce/languages"
+  @translations "/admin/dashboard/runtime/translations"
+  @words ["translation:updated", "translation:destroyed"]
   @add "commerce-languages-add-currency"
   @rate "commerce-languages-rate"
   @languages "commerce-languages-languages"
@@ -56,7 +61,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
   def mount(_params, _session, %{assigns: %{current_user: user}} = socket) do
     if connected?(socket) do
       Topics.subscribe(["store", "products", "plugins"], user.site_id)
-      Phoenix.PubSub.subscribe(MishkaCmsCore.PubSub, Languages.topic())
+
+      for topic <- [Languages.topic() | words_topics(user.site_id)],
+          do: Phoenix.PubSub.subscribe(MishkaCmsCore.PubSub, topic)
     end
 
     new_socket =
@@ -67,6 +74,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
         site_name: StoreName.of(user.site_id),
         language: nil,
         fixed: nil,
+        said: nil,
         rated: nil,
         drawn: nil,
         ids: %{add: @add, rate: @rate, languages: @languages, currencies: @currencies}
@@ -74,6 +82,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
       |> read()
       |> drawn()
       |> count_fixed()
+      |> count_words()
       |> Ask.attach()
       |> Windows.attach()
       |> FormWindow.attach()
@@ -118,10 +127,22 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
   defp count_fixed(%{assigns: %{site_id: nil}} = socket), do: socket
 
   defp count_fixed(%{assigns: %{languages: languages}} = socket) do
-    start_async(socket, :fixed, fn -> Map.new(languages, &{&1, FixedTexts.count(&1)}) end)
+    Messages.start_async(socket, :fixed, fn -> Map.new(languages, &{&1, FixedTexts.count(&1)}) end)
   end
 
+  defp count_words(%{assigns: %{site_id: nil}} = socket), do: socket
+
+  defp count_words(%{assigns: %{site_id: site_id, languages: languages}} = socket) do
+    Messages.start_async(socket, :said, fn -> RuntimeWords.counts(site_id, languages) end)
+  end
+
+  defp words_topics(nil), do: []
+  defp words_topics(_site_id), do: @words
+
   @impl true
+  def handle_async(:said, {:ok, counted}, socket), do: {:noreply, assign(socket, :said, counted)}
+  def handle_async(:said, {:exit, _reason}, socket), do: {:noreply, assign(socket, :said, %{})}
+
   def handle_async(:fixed, {:ok, counted}, socket),
     do: {:noreply, assign(socket, :fixed, counted)}
 
@@ -229,11 +250,21 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
   end
 
   def handle_info({:site_languages_changed, _site_id}, socket) do
-    new_socket = socket |> read() |> refresh() |> count_fixed()
+    new_socket = socket |> read() |> refresh() |> count_fixed() |> count_words()
     {:noreply, new_socket}
   end
 
+  def handle_info(%Phoenix.Socket.Broadcast{topic: topic, payload: payload}, socket)
+      when topic in @words do
+    if concerns?(payload, socket.assigns.site_id),
+      do: {:noreply, count_words(socket)},
+      else: {:noreply, socket}
+  end
+
   def handle_info(_not_ours, socket), do: {:noreply, socket}
+
+  defp concerns?(%{data: %{site_id: site_id}}, ours), do: site_id in [nil, ours]
+  defp concerns?(_another, _ours), do: false
 
   # The row is read again as the person who pressed, so an id of another store finds nothing.
   defp with_currency(socket, id, fun) do
@@ -302,7 +333,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
       %{
         label: gettext("Languages"),
         value: Localized.number(length(shown)),
-        note: Enum.map_join(shown, ", ", &Languages.name/1),
+        note: shown |> Enum.map(&Languages.name/1) |> Localized.list(),
         icon: "lang",
         testid: "commerce-languages-stat-languages"
       }
@@ -320,7 +351,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
         %{
           label: gettext("Also shown in"),
           value: Localized.number(length(codes)),
-          note: if(codes == [], do: gettext("no other currency"), else: Enum.join(codes, ", ")),
+          note: if(codes == [], do: gettext("no other currency"), else: Localized.list(codes)),
           icon: "globe",
           tone: :ok,
           testid: "commerce-languages-stat-shown"
@@ -351,11 +382,46 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
     ]
   end
 
+  attr(:row, :map, required: true)
+  attr(:words, :string, required: true)
+  attr(:testid, :string, required: true)
+
+  @spec counted_row(map()) :: Phoenix.LiveView.Rendered.t()
+  defp counted_row(assigns) do
+    ~H"""
+    <div
+      class="grid grid-cols-[110px_minmax(0,1fr)_auto] items-center gap-3 border-b border-[#f0efea] py-[9px] last:border-b-0"
+      data-testid={@testid}
+    >
+      <span class="text-[12.5px] font-bold text-[#17161a]">{@row.name}</span>
+      <Components.meter
+        value={@row.done}
+        max={@row.all}
+        label={@row.name}
+        shown={@words}
+        tone={if @row.done == @row.all, do: :ok, else: :warn}
+        class="h-1.5 w-full"
+      />
+      <span class={[
+        "text-xs font-medium",
+        (@row.done == @row.all && "text-[#177a53]") || "text-[#8a5a00]"
+      ]}>
+        {@words}
+      </span>
+    </div>
+    """
+  end
+
   defp fixed_rows(languages, fixed) do
     for language <- languages, {done, all} <- [Map.get(fixed, language, {0, 0})], all > 0 do
       %{code: language, name: Languages.name(language), done: done, all: all}
     end
   end
+
+  defp words_said(%{done: all, all: all}), do: gettext("All of them")
+
+  defp words_said(%{done: done, all: all}),
+    do: gettext("{$count} of {$all} in English", count: all - done, all: all)
 
   defp fixed_said(%{done: all, all: all}),
     do:
@@ -370,6 +436,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
   defp example(%{base: base}), do: base |> Rates.example() |> Money.format()
 
   defp cms_settings?(user), do: may?(user, ["admin:dashboard:setting"])
+  defp translations?(user), do: may?(user, ["admin:dashboard:runtime:translation"])
+  defp translations, do: @translations
   defp settings?(user), do: may?(user, Permissions.names(:settings))
   defp may?(user, names), do: MishkaCmsCore.Settings.permitted?(%{permission: names}, user)
 
