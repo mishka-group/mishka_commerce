@@ -26,7 +26,12 @@ defmodule MishkaCommerce.Storefront.Pages do
       title: "Shop",
       path: @shop,
       description: "Every product of the shop, with its search and its filters",
-      blocks: ["commerce-search-box", "commerce-filters", "commerce-product-list"]
+      blocks: [
+        "commerce-search-box",
+        "commerce-filters",
+        "commerce-product-list",
+        "commerce-collection-list"
+      ]
     },
     %{
       record: "commerce:product",
@@ -87,6 +92,7 @@ defmodule MishkaCommerce.Storefront.Pages do
       </header>
     #{block("commerce-filters", site, :visitor)}
     #{block("commerce-product-list", site, :visitor)}
+    #{block("commerce-collection-list", site, :visitor, ~s| which="menu" heading={t("Collections")}|)}
     #{foot(site)}
     </div>
     """
@@ -126,11 +132,11 @@ defmodule MishkaCommerce.Storefront.Pages do
 
   defp block(name, site), do: ~s(  <.component component_name="#{name}" site="#{site}" />)
 
-  defp block(name, site, :visitor) do
+  defp block(name, site, :visitor, more \\ "") do
     """
       <.component
         component_name="#{name}"
-        site="#{site}"
+        site="#{site}"#{more}
         language={@page.language}
         params={@query_params}
         current_user={assigns[:current_user]}
