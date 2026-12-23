@@ -76,6 +76,7 @@ defmodule MishkaCommerce.Catalogue.Fragments.VariantAdmin do
             extra %{
               phone: :title,
               plain: true,
+              stays: true,
               sub: {VariantRow, :sub},
               mark: {VariantRow, :mark}
             }

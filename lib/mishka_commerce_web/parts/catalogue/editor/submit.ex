@@ -44,6 +44,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Submit do
       wrong ->
         errors = Map.merge(typed.errors, wrong)
         refused = State.update(typed, errors: errors, failed_saves: typed.failed_saves + 1)
+        look_at_problems()
         Component.assign(socket, :form_state, refused)
     end
   end
@@ -98,11 +99,15 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Submit do
   @doc "The form's `on_error` hook: each refusal at its cell, and what somebody else saved in between taken in."
   @spec on_error(Phoenix.HTML.Form.t(), map()) :: map()
   def on_error(%{source: source} = form, state) do
+    look_at_problems()
+
     case Meanwhile.on_error(form, state) do
       ^state -> placed(source, state)
       fresh -> taken_in(source, fresh)
     end
   end
+
+  defp look_at_problems, do: send(self(), {:editor_look, "commerce-editor-problems"})
 
   defp placed(source, state) do
     {of_parts, others} = Enum.split_with(source.source.errors, &Check.of_parts?/1)

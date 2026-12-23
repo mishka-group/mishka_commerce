@@ -66,6 +66,8 @@ defmodule MishkaCommerce.Pay.Domain do
       define :tax_places, action: :of_mode, args: [:key_set]
       define :collect_tax, action: :collect
       define :stop_collecting_tax, action: :stop
+      define :try_tax_place_again, action: :try_again
+      define :forget_tax_place, action: :forget
       define :write_tax_number, action: :write_number, args: [:tax_number]
     end
 

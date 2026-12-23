@@ -11,6 +11,7 @@ defmodule MishkaCommerce.Stock.ShelfTest do
   @numbers [:on_shelf, :held, :to_sell, :state, :coming, :waiting, :lasts, :is_set]
 
   alias MishkaCommerce.{Events, Stock, Test}
+  alias MishkaCommerce.Helpers.TimeZones
   alias MishkaCommerce.Stock.{Batch, Location, Shelf, StockMove}
   alias MishkaCommerce.Test.World
 
@@ -345,7 +346,7 @@ defmodule MishkaCommerce.Stock.ShelfTest do
         |> assert_stock(:mug, coming: 6, on_shelf: 0)
 
       {:ok, batch} = world.last
-      assert batch.expected_on == Date.add(Date.utc_today(), 2)
+      assert batch.expected_on == batch.site_id |> TimeZones.today() |> Date.add(2)
 
       world =
         world

@@ -16,6 +16,9 @@ defmodule MishkaCommerce.Pay.Driving do
   good, the payment has its reason and waits for a person. A part that a person took by hand is not the end of what
   is waited for, and a time the provider's word set meanwhile is kept.
 
+  Money a person gives back is brought to its buyer in the same way (`MishkaCommerce.Pay.SendingBack`): tried again while
+  what is wrong may pass by itself, and otherwise left with the reason on it until a person presses "Try again".
+
   ## Telemetry
 
   `[:mishka_cms, :commerce_pay, :drive]`, `%{count: 1, tries: n}`, `%{site_id:, provider:, payment_id:, outcome:}`: the
@@ -23,7 +26,17 @@ defmodule MishkaCommerce.Pay.Driving do
   """
 
   alias MishkaCommerce.{Areas, Failure}
-  alias MishkaCommerce.Pay.{Checkout, Figures, Moves, Payment, Refunding, Settling}
+
+  alias MishkaCommerce.Pay.{
+    Checkout,
+    Figures,
+    Moves,
+    Payment,
+    Refunding,
+    SendingBack,
+    Settling,
+    Trouble
+  }
 
   @event [:mishka_cms, :commerce_pay, :drive]
   @longest 360
@@ -34,12 +47,34 @@ defmodule MishkaCommerce.Pay.Driving do
   @spec drive(Payment.t(), [module()]) :: outcome()
   def drive(%Payment{} = payment, placing \\ Areas.placing()) do
     Moves.outside!("drive")
-    :ok = Settling.arrived(payment)
+    :ok = payment |> now() |> arrived()
 
-    case Settling.payment(payment.id, payment.site_id) do
+    case now(payment) do
       nil -> :done
+      %{given_back_at: %DateTime{}} = now -> now |> SendingBack.run() |> sent_back(now)
       now -> now |> driven(placing) |> said(now)
     end
+  end
+
+  defp now(%{id: id, site_id: site_id}), do: Settling.payment(id, site_id)
+
+  defp arrived(%{given_back_at: nil} = payment), do: Settling.arrived(payment)
+  defp arrived(_decided_or_gone), do: :ok
+
+  defp sent_back({outcome, trouble}, payment) do
+    Settling.locked(payment, fn now ->
+      if now.status in [:refunded, :canceled],
+        do: wrote(now, :done, nil),
+        else: wrote(now, outcome, trouble)
+    end)
+
+    told(outcome, payment)
+    if outcome == :refused, do: {:refused, Trouble.sentence(trouble)}, else: outcome
+  end
+
+  defp wrote(payment, outcome, trouble) do
+    attrs = outcome |> next(payment) |> Map.put(:give_back_trouble, trouble)
+    Settling.write(payment, :system_sent_back, attrs)
   end
 
   @doc "Has the order of an attempt written or settled, with its payment or with none when it costs nothing."
@@ -119,27 +154,30 @@ defmodule MishkaCommerce.Pay.Driving do
   end
 
   defp said(outcome, payment) do
-    tries = payment.drive_tries + 1
+    :ok = Settling.driven(payment, next(outcome, payment))
+    told(outcome, payment)
+    outcome
+  end
 
-    attrs =
-      case outcome do
-        :done ->
-          %{drive_at: nil, drive_tries: 0}
+  defp next(:done, _payment), do: %{drive_at: nil, drive_tries: 0}
+  defp next(:refused, _payment), do: %{drive_at: nil, drive_tries: 0}
 
-        _again ->
-          %{drive_at: DateTime.add(DateTime.utc_now(), wait(tries), :minute), drive_tries: tries}
-      end
+  defp next(_again, %{drive_tries: before}) do
+    tries = before + 1
+    %{drive_at: next_at(tries), drive_tries: tries}
+  end
 
-    :ok = Settling.driven(payment, attrs)
+  @doc "When to try once more after `tries` that did not end it: a minute at first, at most six hours."
+  @spec next_at(pos_integer()) :: DateTime.t()
+  def next_at(tries), do: DateTime.add(DateTime.utc_now(), wait(tries), :minute)
 
-    :telemetry.execute(@event, %{count: 1, tries: tries}, %{
+  defp told(outcome, payment) do
+    :telemetry.execute(@event, %{count: 1, tries: payment.drive_tries + 1}, %{
       site_id: payment.site_id,
       provider: payment.provider,
       payment_id: payment.id,
       outcome: word(outcome)
     })
-
-    outcome
   end
 
   defp word({:refused, _sentence}), do: :refused
