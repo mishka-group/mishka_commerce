@@ -47,6 +47,7 @@ defmodule MishkaCommerce.Stock.StockLevel do
 
     custom_indexes do
       index [:location_id], where: "on_shelf > 0"
+      index [:variant_id], all_tenants?: true, include: ["on_shelf", "held", "pre_ordered"]
     end
   end
 

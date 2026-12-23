@@ -6,8 +6,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collections.Index do
   @moduledoc """
   The collections of a store, `/admin/dashboard/commerce/collections` (#32): groups of products, each a page of the site.
 
-    * **The gallery** is `MishkaCommerce.Catalogue.Fragments.CollectionList`, one card for each collection, with what it holds
-      counted in the database as the page is read.
+    * **The gallery** is `MishkaCommerce.Catalogue.Fragments.CollectionList`, one card for each collection, and what it holds
+      counted once the cards are there (`MishkaCommerceWeb.Shared.Counting`).
     * **In the menu of the site** is `MishkaCommerce.Catalogue.MenuEntry`, in the order buyers see. On All stores a master picks
       a store first, as each has a menu of its own.
     * **What a rule can look at** lists the built-in fields and those of `commerce:collections:rules`.
@@ -15,7 +15,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collections.Index do
 
   TODO: Import comes with lane 8.1.
 
-  Any product may move the count of any collection, so the page reads all again, at most once for a burst.
+  Any product may move the count of any collection, so the page reads its cards again, at most once for a burst, and counts
+  again at most once a minute.
   """
 
   use MishkaCmsCore.ExtensionLiveView
@@ -38,9 +39,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collections.Index do
     MenuEntry
   }
 
+  alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerceWeb.{Components, UIAdapter}
   alias MishkaCommerceWeb.Parts.Catalogue.{CollectionCards, CollectionMoves}
-  alias MishkaCommerceWeb.Shared.{FormWindow, LiveSwitch, StoreName}
+  alias MishkaCommerceWeb.Shared.{Counting, FormWindow, LiveSwitch, StoreName}
   alias MishkaGervaz.Table.Web.{Live, UrlSync}
   alias MishkaGervaz.Toast
 
@@ -65,8 +67,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collections.Index do
       |> Windows.attach()
       |> FormWindow.attach()
       |> Toast.attach()
-      |> LiveSwitch.tables(["products", "stock", "plugins"], &all_again/1)
+      |> Counting.attach()
+      |> LiveSwitch.tables(["products", "stock", "plugins"], &heard/1)
       |> counted()
+      |> Counting.ask(:loose, fn -> user |> Reader.opts() |> Collections.loose() end)
 
     {:ok, new_socket}
   end
@@ -76,9 +80,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collections.Index do
     do: {:noreply, assign(socket, :url_state, UrlSync.decode(params, uri, Collection))}
 
   defp counted(%{assigns: %{current_user: user}} = socket),
-    do: assign(socket, :numbers, Collections.numbers(user))
+    do: assign(socket, :numbers, Collections.counts(user))
 
-  defp all_again(%{assigns: %{current_user: user}} = socket) do
+  defp heard(socket), do: socket |> read_again() |> Counting.again()
+  defp all_again(socket), do: socket |> read_again() |> Counting.now()
+
+  defp read_again(%{assigns: %{current_user: user}} = socket) do
     for id <- [@list | if(user.site_id, do: [@menu], else: [])],
         do: send_update(Live, id: id, gervaz_refresh: true)
 
@@ -90,7 +97,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collections.Index do
 
   @impl true
   def handle_info({:commerce, _area, _moment, _about} = message, socket),
-    do: {:noreply, LivePage.heard_row(socket, message, %{}, &all_again/1)}
+    do: {:noreply, LivePage.heard_row(socket, message, %{}, &heard/1)}
 
   def handle_info({:row_action, "move", %{"list" => @menu, "id" => id, "to" => to}}, socket)
       when is_integer(to),
@@ -115,7 +122,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collections.Index do
 
   ## The words of the page
 
-  defp tiles(numbers) do
+  defp tiles(numbers, loose) do
     [
       %{
         label: gettext("Collections"),
@@ -141,14 +148,25 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collections.Index do
         tone: :blue,
         testid: "commerce-collections-tile-rule"
       },
-      loose(numbers.loose)
+      loose(loose)
     ]
   end
 
   defp hidden(0), do: gettext("all on the site")
   defp hidden(count), do: gettext("{$count} hidden from the site", count: Localized.number(count))
 
-  defp loose(0) do
+  defp loose(nil) do
+    %{
+      label: gettext("Live products in none"),
+      value: "…",
+      note: gettext("being counted"),
+      icon: "search",
+      tone: :mute,
+      testid: "commerce-collections-tile-loose"
+    }
+  end
+
+  defp loose({:exact, 0}) do
     %{
       label: gettext("Live products in none"),
       value: Localized.number(0),
@@ -162,7 +180,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collections.Index do
   defp loose(count) do
     %{
       label: gettext("Live products in none"),
-      value: Localized.number(count),
+      value: CollectionCards.number(count),
       note: gettext("found by search only"),
       icon: "search",
       tone: :warn,
@@ -170,7 +188,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collections.Index do
     }
   end
 
-  defp loose_words(count) do
+  defp loose?(count), do: count not in [nil, {:exact, 0}]
+
+  defp loose_words({:at_least, _count} = more),
+    do: gettext("{$count} products in no collection", count: CollectionCards.number(more))
+
+  defp loose_words({:exact, count}) do
     gettext(
       """
       .input {$count :number}

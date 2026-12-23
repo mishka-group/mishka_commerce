@@ -7,13 +7,14 @@ defmodule MishkaCommerce.Catalogue.Changes.SaveContent do
   Writes the parts of a product with the product (`MishkaCommerce.Catalogue.Content`): the plan is made
   and checked before the product's own row is written, and carried out after it, in one transaction. A
   set that follows its parts gets its price at the end, and so does each set one of the variants is in
-  (`MishkaCommerce.Catalogue.SetPrice`).
+  (`MishkaCommerce.Catalogue.SetPrice`). Last comes what the product keeps of its variants
+  (`MishkaCommerce.Catalogue.OnSale`).
   """
 
   use Ash.Resource.Change
 
   alias Ash.Changeset
-  alias MishkaCommerce.Catalogue.{Content, Kinds, SetPrice}
+  alias MishkaCommerce.Catalogue.{Content, Kinds, OnSale, SetPrice}
 
   @impl true
   def change(changeset, _opts, context) do
@@ -31,12 +32,17 @@ defmodule MishkaCommerce.Catalogue.Changes.SaveContent do
 
   defp plan(changeset) do
     with {:ok, changeset} <- with_kind(changeset),
-         {:ok, state} <- changeset |> facts() |> Content.plan() do
+         facts = facts(changeset),
+         :ok <- facts.given |> parts() |> OnSale.hold_parts(facts.site_id),
+         {:ok, state} <- Content.plan(facts) do
       Changeset.put_context(changeset, :content, state)
     else
       {:error, errors} -> Changeset.add_error(changeset, errors)
     end
   end
+
+  defp parts(%{parts: [_ | _] = parts}), do: Enum.map(parts, & &1.part_variant_id)
+  defp parts(_no_set), do: []
 
   defp with_kind(changeset) do
     kind = Changeset.get_attribute(changeset, :kind)
@@ -83,6 +89,7 @@ defmodule MishkaCommerce.Catalogue.Changes.SaveContent do
 
     with {:ok, repriced} <- Content.write(state, opts),
          :ok <- SetPrice.follow(product, repriced, context.actor),
-         do: {:ok, product}
+         :ok <- OnSale.of_products([product.id], product.site_id),
+         do: {:ok, OnSale.fresh(product)}
   end
 end

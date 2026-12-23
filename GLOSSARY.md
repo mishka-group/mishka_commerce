@@ -141,6 +141,11 @@ One thing a product must be to be in it, such as a price under an amount: a fiel
 a plugin's own). Whether a product has to fit all of them or any is the collection's `match`.
 _Avoid_: condition (that is a segment's), rule alone where the Rules page (#55) could be meant
 
+**Kept fact**:
+What a product would have to work out of its variants and their stock, and keeps instead: whether it is **sold out** and its
+least price (`Catalogue.OnSale`). It is written with the change that moves it.
+_Avoid_: cache (nothing is ever late)
+
 **In no collection**:
 A live product that buyers find by search alone.
 
