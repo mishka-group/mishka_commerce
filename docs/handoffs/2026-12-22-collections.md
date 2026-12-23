@@ -12,7 +12,9 @@ pages that were there before.
 - **The site**: in the menu with its place, on the home page, hidden; a name and a line in each language; an address that stays.
 - **Products**: a column, a filter, a tile, a ready view "In no collection", and "Add to a collection" for the ticked rows.
 - **One product**: its collections, and "Shown with this product" goes on with the same collections.
-- **The editor**: ticks for the collections by hand, saved with the product, and the automatic ones it is in now.
+- **The editor**: ticks for the collections by hand, saved with the product, and the automatic ones it is in now. What somebody
+  else did to its collections meanwhile stays, and the Undo of a save leaves only the collection that save put it in. A save that
+  took it out of one offers no Undo, since its place in the order is gone.
 - **Discounts**: collections and products are picked in the form, checked to be of the store, and named on One discount. A cart's
   line names its product alone; `Offers` reads the collections.
 - **Files** of the products of one collection and of all collections (CSV).
