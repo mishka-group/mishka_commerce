@@ -10,7 +10,10 @@ SPDX-License-Identifier: Apache-2.0
     title={gettext("Languages and currencies")}
     crumbs={[
       %{label: gettext("Commerce"), navigate: path(@socket, "/admin/dashboard/commerce")},
-      %{label: gettext("Storefront")},
+      %{
+        label: gettext("Storefront"),
+        navigate: path(@socket, "/admin/dashboard/commerce/storefront")
+      },
       %{label: gettext("Languages and currencies")}
     ]}
   >
@@ -313,6 +316,47 @@ SPDX-License-Identifier: Apache-2.0
             id={"commerce-market-" <> market.key}
             context={%{site_id: @site_id, site_name: @site_name, actor: @current_user}}
           />
+        </div>
+      </Components.card>
+
+      <Components.card
+        title={gettext("Who sees what")}
+        sub={gettext("How the shop chooses for a visitor.")}
+        testid="commerce-languages-who"
+      >
+        <Components.facts lines>
+          <:fact label={gettext("Language")}>
+            {gettext("Of the address, else the main one")}
+          </:fact>
+          <:fact label={gettext("Currency shown")}>
+            {gettext("Yours, until they pick another")}
+          </:fact>
+          <:fact label={gettext("Can be changed")}>
+            {gettext("At the foot of each page of the shop")}
+          </:fact>
+          <:fact label={gettext("Remembered")}>
+            {gettext("In the address, so a link they send shows the same")}
+          </:fact>
+        </Components.facts>
+      </Components.card>
+
+      <Components.card
+        title={gettext("Also in each language")}
+        testid="commerce-languages-also"
+      >
+        <div class="flex flex-wrap gap-2">
+          <Components.action_button
+            :for={
+              {label, page} <- [
+                {gettext("Shop pages"), "/commerce/storefront"},
+                {gettext("Products"), "/commerce/products"}
+              ]
+            }
+            variant={:small}
+            navigate={path(@socket, "/admin/dashboard" <> page)}
+          >
+            {label}
+          </Components.action_button>
         </div>
       </Components.card>
     </div>
