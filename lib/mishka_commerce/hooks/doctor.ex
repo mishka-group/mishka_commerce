@@ -7,14 +7,17 @@ defmodule MishkaCommerce.Hooks.Doctor do
   Commerce's checks in the CMS's "check and repair" window (`"doctor:checks"`,
   `MishkaCmsCore.Install.DoctorChecks`): that the site has its store profile, which every amount and
   every order number is read from, that the numbers of its stock add up
-  (`MishkaCommerce.Stock.Check`), and that each product keeps what its variants come to
-  (`MishkaCommerce.Catalogue.OnSale`). The repair of the first makes it again (`MishkaCommerce.Provision`), that
-  of the second believes the shelf and writes a line for the difference, that of the third works them out again.
+  (`MishkaCommerce.Stock.Check`), that each product keeps what its variants come to
+  (`MishkaCommerce.Catalogue.OnSale`), and that nobody is two customers by the spelling of their email
+  (`MishkaCommerce.Buyers.Spellings`). The repair of the first makes it again (`MishkaCommerce.Provision`), that
+  of the second believes the shelf and writes a line for the difference, that of the third works them out again, and
+  that of the last writes the emails one way and leaves a merge to the seller.
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
   use MishkaInstaller.Event.Hook, event: "doctor:checks", initial: %{priority: 60}
 
+  alias MishkaCommerce.Buyers.{Helpers, Spellings}
   alias MishkaCommerce.Catalogue.OnSale
   alias MishkaCommerce.Provision
   alias MishkaCommerce.Stock.Check
@@ -22,7 +25,7 @@ defmodule MishkaCommerce.Hooks.Doctor do
 
   @impl true
   def call(%{app: :mishka_commerce, checks: checks} = data),
-    do: {:reply, %{data | checks: checks ++ [profile(), stock(), on_sale()]}}
+    do: {:reply, %{data | checks: checks ++ [profile(), stock(), on_sale(), mailboxes()]}}
 
   def call(data), do: {:reply, data}
 
@@ -111,6 +114,63 @@ defmodule MishkaCommerce.Hooks.Doctor do
   defp worked_out(site_id, _actor, _problem) do
     OnSale.mend(site_id)
     {:ok, gettext("Every product says what its variants come to again.")}
+  end
+
+  defp mailboxes do
+    %{
+      id: "one_mailbox",
+      label: gettext("One customer for each mailbox"),
+      permission: "admin:dashboard:commerce:customer",
+      group: gettext("Commerce"),
+      group_id: "commerce",
+      run: &one_mailbox/2,
+      repair: %{label: gettext("Write the emails one way"), run: &respell/3}
+    }
+  end
+
+  defp one_mailbox(site_id, _actor) do
+    case respellable(Spellings.left(site_id)) ++ Enum.map(Spellings.twins(site_id), &twins/1) do
+      [] -> :ok
+      problems -> {:problems, problems}
+    end
+  end
+
+  defp respellable(0), do: []
+
+  defp respellable(count) do
+    text =
+      gettext(
+        """
+        .input {$count :number}
+        .match $count
+        one {{{$count} customer has an email whose domain is written the older way.}}
+        *   {{{$count} customers have an email whose domain is written the older way.}}\
+        """,
+        count: count
+      )
+
+    [%{id: "older", text: text, repair: gettext("Write them one way")}]
+  end
+
+  defp twins({older, kept}) do
+    %{
+      id: older.id,
+      text:
+        gettext(
+          "{$one} and {$other} have one mailbox, {$email}, written in two ways. Tick both under Customers and merge them.",
+          one: older.name,
+          other: kept.name,
+          email: Helpers.readable(kept.email)
+        ),
+      repair: nil
+    }
+  end
+
+  defp respell(site_id, _actor, _problem) do
+    Spellings.mend(site_id)
+
+    {:ok,
+     gettext("Every email is written one way. Two customers of one mailbox are yours to merge.")}
   end
 
   # The window asks for the site's own permission, which its holder may have without the shop's, so

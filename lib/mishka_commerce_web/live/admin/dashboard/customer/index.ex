@@ -47,6 +47,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
     Customer,
     CustomerEvent,
     CustomerNote,
+    Helpers,
     MergeForm,
     StoreCredit,
     TagForm,
@@ -372,7 +373,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
 
   defp called(%{is_erased: true}), do: gettext("Erased customer")
   defp called(%{name: name}) when is_binary(name) and name != "", do: name
-  defp called(%{email: email}), do: email
+  defp called(%{email: email}), do: Helpers.readable(email)
 
   defp since(%{inserted_at: at}, zone), do: gettext("Here since {$day}", day: day(at, zone))
 

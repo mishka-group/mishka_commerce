@@ -46,7 +46,7 @@ defmodule MishkaCommerce.Buyers.Customer do
     domain: MishkaCommerce,
     data_layer: AshPostgres.DataLayer,
     notifiers: [Ash.Notifier.PubSub],
-    extensions: [GuardedStruct.AshResource],
+    extensions: [AshOban, GuardedStruct.AshResource],
     fragments: [
       MishkaCommerce.Resources.Fragments.CustomerPolicies,
       MishkaCommerce.Resources.Fragments.EditedByPeople,
@@ -55,6 +55,7 @@ defmodule MishkaCommerce.Buyers.Customer do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
+  alias AshOban.Checks.AshObanInteraction
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Accounts.User
   alias MishkaCmsCore.Runtime.Resources.Changes.TenantFromSite
@@ -69,10 +70,13 @@ defmodule MishkaCommerce.Buyers.Customer do
     Merge,
     SegmentMember,
     Signals,
+    Spellings,
     StoreCredit
   }
 
+  alias MishkaCommerce.Buyers.Calculations.InOtherLetters
   alias MishkaCommerce.Buyers.Changes.{FirstFacts, Happened, StillHere, Tagged}
+  alias MishkaCommerce.Buyers.Types.Email
   alias MishkaCommerce.Buyers.Validations.EmailIsTheirs
   alias MishkaCommerce.Events
   alias MishkaCommerce.Resources.Changes.Ask
@@ -109,6 +113,17 @@ defmodule MishkaCommerce.Buyers.Customer do
       index [:inserted_at]
       index [:merged_into_id]
       index [:tags], using: "gin", all_tenants?: true
+    end
+  end
+
+  oban do
+    scheduled_actions do
+      schedule :mend_emails, "@reboot" do
+        action :system_mend_emails
+        queue :commerce
+        max_attempts 3
+        worker_module_name MishkaCommerce.Buyers.Customer.MendEmailsWorker
+      end
     end
   end
 
@@ -339,6 +354,16 @@ defmodule MishkaCommerce.Buyers.Customer do
       change {Happened, kind: :changed}
     end
 
+    update :system_respell do
+      description "Writes the email as it is kept now, for a row from before (`MishkaCommerce.Buyers.Spellings`)."
+      accept [:email]
+    end
+
+    action :system_mend_emails do
+      description "Writes the emails of every store as they are kept now, once a node starts."
+      run fn _input, _context -> Spellings.mend_all() end
+    end
+
     update :system_give_way do
       description "Marks the row as merged into another, inside the merge."
       require_atomic? false
@@ -353,6 +378,10 @@ defmodule MishkaCommerce.Buyers.Customer do
   end
 
   policies do
+    bypass AshObanInteraction do
+      authorize_if always()
+    end
+
     policy action([:my_profile, :my_update]) do
       forbid_unless actor_present()
       authorize_if expr(user_id == ^actor(:id))
@@ -362,6 +391,8 @@ defmodule MishkaCommerce.Buyers.Customer do
              :system_enter,
              :system_claim,
              :system_new_email,
+             :system_respell,
+             :system_mend_emails,
              :system_give_way,
              :system_follow
            ]) do
@@ -398,13 +429,14 @@ defmodule MishkaCommerce.Buyers.Customer do
   attributes do
     uuid_v7_primary_key :id
 
-    attribute :email, :string do
+    attribute :email, Email do
       public? true
       sensitive? true
       filterable? false
       sortable? false
       constraints max_length: 254
-      description "In small letters. Nothing once the person was erased."
+
+      description "As it is compared: `MishkaCommerce.Buyers.Helpers.email/1`. Nothing once the person was erased."
     end
 
     attribute :name, :string do
@@ -573,6 +605,10 @@ defmodule MishkaCommerce.Buyers.Customer do
 
     calculate :email_is, :string, expr(email) do
       description "The email as Commerce's own lookups compare it."
+    end
+
+    calculate :in_other_letters, :boolean, InOtherLetters do
+      description "Whether its email has letters beside a to z."
     end
 
     calculate :has_credit, :boolean, expr(credit_minor > 0) do

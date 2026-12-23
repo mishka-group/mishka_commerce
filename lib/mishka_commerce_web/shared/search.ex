@@ -14,12 +14,14 @@ defmodule MishkaCommerceWeb.Shared.Search do
 
   require Ash.Query
 
+  alias MishkaCommerce.Buyers.Helpers
+
   @doc "The rows that hold the text. An empty box asks nothing."
   @spec by(Ash.Query.t(), term(), map()) :: Ash.Query.t()
   def by(query, text, _state) when is_binary(text) do
     case text |> String.trim() |> String.slice(0, 200) do
       "" -> query
-      text -> Ash.Query.filter(query, found_by(text: ^text))
+      text -> Ash.Query.filter(query, found_by(text: ^Helpers.sought(text)))
     end
   end
 

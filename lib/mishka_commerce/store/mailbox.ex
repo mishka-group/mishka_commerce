@@ -69,9 +69,9 @@ defmodule MishkaCommerce.Store.Mailbox do
     end
 
     update :system_set do
-      description "Writes down a stop, its end, or one more email."
+      description "Writes down a stop, its end, one more email, or the address by the spelling it is kept by now."
       primary? true
-      accept [:stopped_at, :asks, :asks_since]
+      accept [:address_hash, :stopped_at, :asks, :asks_since]
     end
 
     destroy :system_forget do

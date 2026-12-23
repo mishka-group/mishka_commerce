@@ -48,6 +48,8 @@ defmodule MishkaCommerce.Stock.BackInStockRequest do
     fragments: [MishkaCommerce.Resources.Fragments.StockPolicies]
 
   alias AshOban.Checks.AshObanInteraction
+  alias MishkaCmsCore.Accounts.Types.Email
+  alias MishkaCommerce.Buyers.Calculations.InOtherLetters
   alias MishkaCommerce.Events
   alias MishkaCommerce.Resources.Changes.{LinkKey, Tell}
   alias MishkaCommerce.Stock.Actions.BackInStock
@@ -125,7 +127,7 @@ defmodule MishkaCommerce.Stock.BackInStockRequest do
       description "Asks to be told when a variant is back."
       argument :variant_id, :uuid, allow_nil?: false
 
-      argument :email, :ci_string,
+      argument :email, Email,
         allow_nil?: false,
         sensitive?: true,
         constraints: [max_length: 160, match: ~r/\A[^\s@]+@[^\s@]+\.[^\s@]+\z/]
@@ -180,6 +182,11 @@ defmodule MishkaCommerce.Stock.BackInStockRequest do
       change {Tell, notice: Events.stock_back_for_buyer(), payload: &__MODULE__.to_write/1}
     end
 
+    update :system_respell do
+      description "Writes the email as it is kept now, for a request from before (`MishkaCommerce.Buyers.Spellings`)."
+      accept [:email]
+    end
+
     destroy :system_forget do
       description "Deletes a request that is over."
       primary? true
@@ -197,6 +204,7 @@ defmodule MishkaCommerce.Stock.BackInStockRequest do
 
     policy action([
              :system_waiting,
+             :system_respell,
              :system_ask,
              :system_wait,
              :system_confirm,
@@ -217,7 +225,7 @@ defmodule MishkaCommerce.Stock.BackInStockRequest do
 
   attributes do
     uuid_v7_primary_key :id
-    attribute :email, :ci_string, allow_nil?: false, sensitive?: true
+    attribute :email, Email, allow_nil?: false, sensitive?: true
 
     attribute :language, :string do
       public? true
@@ -267,6 +275,12 @@ defmodule MishkaCommerce.Stock.BackInStockRequest do
     belongs_to :shelf, MishkaCommerce.Stock.Shelf do
       source_attribute :variant_id
       define_attribute? false
+    end
+  end
+
+  calculations do
+    calculate :in_other_letters, :boolean, InOtherLetters do
+      description "Whether its email has letters beside a to z."
     end
   end
 
