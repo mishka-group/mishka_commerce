@@ -27,4 +27,6 @@ from it, never from the cart as it is by then.
    [0033](../adr/0033-an-order-takes-only-what-is-its-own.md)).
 6. A delivery that is not known to be settled is refused: an estimate, one that still `depends_on` something, a key of no known kind, or
    one that is sent and has no address. Pickup needs none.
-7. A plugin's own data goes into `custom`, whose names are kept as they were given.
+7. What has to be sent has a delivery. A line is `delivered` unless its cart says it is not, and with no delivery nothing is asked for one.
+8. What is off is what `discounts` takes off, for these lines and in this currency.
+9. A plugin's own data goes into `custom`, whose names are kept as they were given.

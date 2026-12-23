@@ -12,5 +12,7 @@ its own after Paid and before Delivered.
 **A person moves an order one step at a time.** Money and couriers may bring it further, since what they say is true already. The first money
 brings it to Paid without asking a plugin, for the same reason.
 
-**"Who does it" is a word on the step, not a permission.** Moving any order needs the permission of orders. A store that wants one team to
+**"Who does it" is a word on the step, not a permission.** Moving any order needs `order_move`, whatever the step. It is apart from reading
+an order, from making one by hand (`order_place`, which can spend a customer's store credit) and from ending one (`order_cancel`), so
+who packs can do no more than that. A store that wants one team to
 do one step says so with a plugin on `commerce:order:before_step`.

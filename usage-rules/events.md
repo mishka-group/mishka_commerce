@@ -35,7 +35,7 @@ A module that is a plain mishka_installer hook on the event runs too, for every 
 | `commerce:tax:before_calculate` | now | `lines`: each with `reference`, `amount` and `quantity`; `address`; `currency` | `lines` | the tax is not worked out, so the checkout stops with the sentence |
 | `commerce:order:before_place` | now | `order`: the facts of the order, with no number yet | nothing | no order is made. A payment that is there waits for a person of the store, who reads the sentence |
 | `commerce:order:before_step` | now | `order`; `step`: the key of the step it is about to reach | nothing | refused on `step_key`; the order stays where it is. Not asked when the money brings it to Paid |
-| `commerce:order:before_change` | now | `order`; `change`: `:hold`, `:release` or `:cancel` | nothing | refused on `state`; the order stays as it is |
+| `commerce:order:before_change` | now | `order`; `change`: `:hold`, `:release`, `:go_on_unpaid` or `:cancel` | nothing | refused on `state`; the order stays as it is |
 
 `order` is a `MishkaCommerce.Orders.Facts`: its ids, amounts, states and lines, the country it goes to and the key of the way it is sent. It
 never has a name, an email, an address or what a buyer wrote. Who may see those reads the order as a person who may.
@@ -45,6 +45,9 @@ never has a name, an email, an address or what a buyer wrote. Who may see those 
 - A snapshot (`MishkaCommerce.Carts.Snapshot`) names a customer by `customer_id` only when you know who it is: the account that is
   signed in, or the one a person of the store picked. Never look one up by a typed email. Store credit and a discount for one segment are
   refused without it.
+- What you take off comes with the `discounts` that take it off (`MishkaCommerce.Offers.price/3`), and a line that has to be sent comes with a
+  delivery. A line with nothing to send says `delivered: false`. The currency is the store's. Anything else builds no snapshot or no order.
+- An order that was cancelled takes no money. What arrives late waits for a person of the store, who gives it back.
 - A test order is paid with test keys and a real order with live ones. Say `test: order.test` to `MishkaCommerce.Pay.checkout_order/3`.
   Money of the other kind pays nothing: it waits for a person of the store.
 

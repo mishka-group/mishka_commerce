@@ -231,7 +231,13 @@ What happened to it, line by line, each with who did it. Lines are only added.
 
 **Named customer**:
 The customer an order names by `customer_id`: the account that is signed in, or the one a person of the store picked. An email
-somebody typed names nobody.
+somebody typed names nobody. The order keeps which of the two it was (`named`).
+
+**Late money**:
+Money that arrives for an order after it was cancelled. It is not the order's, and a person gives it back.
+
+**Missing** (of an order):
+What of its total never came. An order that is paid in part goes no further until a person who works on payments lets it go on.
 
 **Test order**:
 An order paid with test keys: marked, with a number of its own row (`KC-T0001`). It holds no stock and counts in no number.
