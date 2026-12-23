@@ -328,7 +328,7 @@ defmodule MishkaCommerceWeb.Parts.Stock.List do
   def count_cancel, do: gettext("Cancel")
 
   @doc "What it runs: the page's own list again."
-  @spec count_over(map()) :: JS.t()
+  @spec count_over(map()) :: struct()
   def count_over(_state), do: JS.push("stock_count_over")
 
   @doc "The button of the count's bar."
