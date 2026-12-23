@@ -48,6 +48,7 @@ plugin is for.
 | a tax service | `MishkaCommerce.Test.TaxServiceCase` |
 | a price for the delivery | `MishkaCommerce.Test.RateCase` |
 | a courier | `MishkaCommerce.Test.CarrierCase` |
+| a step of an order | `MishkaCommerce.Test.FlowStepCase` |
 
 ## A test is one pipe
 

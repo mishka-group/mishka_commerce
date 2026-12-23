@@ -5,7 +5,7 @@ store's switch, the event and the checks come with it.
 
 | List | Status | Contract |
 |---|---|---|
-| `commerce:order:steps` | not yet | - |
+| `commerce:order:steps` | now | `MishkaCommerce.Plugin.FlowStep` |
 | `commerce:order:documents` | not yet | - |
 | `commerce:product_edit:kinds` | now | `MishkaCommerce.Plugin.ProductKind` |
 | `commerce:collections:rules` | not yet | - |
@@ -386,6 +386,44 @@ defmodule MyShop.ByItemTest do
     plugin: MyShop.ByItem,
     data: %{"each_minor" => 200, "most" => 20},
     async: true
+end
+```
+
+## A step orders go through
+
+```elixir
+defmodule MyShop.Picked do
+  @moduledoc "The goods are off the shelf, before they are packed."
+
+  use MishkaCommerce.Plugin.FlowStep,
+    key: "my_shop.picked",
+    label: "Picked",
+    summary: "Adds the step Picked between Paid and Packed.",
+    after: "paid",
+    who: "warehouse",
+    target_hours: 4
+
+  @impl true
+  def ready(%{lines: lines}, _site_id) do
+    if Enum.all?(lines, & &1.sku),
+      do: :ok,
+      else: {:refuse, "A line of this order has no SKU, so nobody can pick it."}
+  end
+end
+```
+
+- The step joins the flow of a store after the step `after:` names, once your plugin is on there, and never before Paid or
+  after the last one. It keeps its place; the store may rename it, say who does it and how long it may take.
+- `ready/2` is asked before an order reaches the step, whoever moves it, with the facts of the order
+  (`MishkaCommerce.Orders.Facts`): no name, no address, no email. A step without it lets every order on.
+- It has 2 seconds. One that raises, is slow or answers anything else refuses, and the order stays where it is.
+- Switched off, the step leaves the flow. An order that stands on it goes on to the next step, and nothing is lost.
+- Say that something outside brought the order there with `MishkaCommerce.Orders.reached/3`. What you do once it is there
+  hears `commerce:order:step_done`.
+
+```elixir
+defmodule MyShop.PickedTest do
+  use MishkaCommerce.Test.FlowStepCase, plugin: MyShop.Picked, async: true
 end
 ```
 

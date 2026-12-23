@@ -1,0 +1,128 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerce.Orders.Counting do
+  @moduledoc """
+  How the money of an order stands, always counted again from its payments (`MishkaCommerce.Pay.figures/3`) and never added up
+  from messages, so one that comes twice, late or in another order changes nothing.
+
+  | `payment_state` | When |
+  |---|---|
+  | `:awaiting` | nothing came yet, a transfer for example |
+  | `:on_delivery` | nothing came, and it is paid at the door or at the pickup |
+  | `:held` | the money is held on the card |
+  | `:part_paid` | less came than the order costs |
+  | `:paid` | all of it is there, or it costs nothing |
+  | `:partly_refunded`, `:refunded` | a part or all of what came went back |
+  | `:failed` | nothing came and nothing will |
+
+  The first money that lets an order go on brings it to the step Paid, whoever counts first
+  (`MishkaCommerce.Orders.Helpers.Path.cleared?/1`).
+  """
+
+  require Ash.Query
+
+  alias MishkaCommerce.{Events, Money, Pay}
+  alias MishkaCommerce.Orders.Helpers.Path
+  alias MishkaCommerce.Orders.Order
+  alias MishkaCommerce.Pay.Checkout
+  alias MishkaCommerce.Resources.Changes.Ask
+
+  @at_the_door ~w(cash_on_delivery pay_at_pickup)
+
+  @doc "What the buyer pays for the order."
+  @spec total(struct()) :: Money.t()
+  def total(%{total_minor: minor, currency: currency}) do
+    {:ok, total} = Money.new(minor, currency)
+    total
+  end
+
+  @doc "Counts the money of an order and writes it, in one transaction. nil for an order the store has not."
+  @spec count(String.t(), String.t()) :: {:ok, Order.t() | nil} | {:error, term()}
+  def count(order_id, site_id) do
+    Ash.transact(Order, fn ->
+      case locked(order_id, site_id) do
+        nil -> nil
+        order -> counted(order)
+      end
+    end)
+  end
+
+  @doc "The order as it is now, locked until the transaction ends, or nil."
+  @spec locked(String.t(), String.t()) :: Order.t() | nil
+  def locked(order_id, site_id) do
+    Ash.get!(Order, order_id,
+      tenant: site_id,
+      authorize?: false,
+      not_found_error?: false,
+      lock: :for_update
+    )
+  end
+
+  defp counted(%{id: id, site_id: site_id} = order) do
+    figures = Pay.figures(site_id, id, total(order))
+
+    counted = %{
+      payment_state: state(order, figures),
+      paid_minor: figures.paid.minor,
+      refunded_minor: figures.refunded.minor,
+      disputed: figures.disputed
+    }
+
+    with {:ok, order} <- written(order, :system_count, counted),
+         {:ok, order} <- on_its_way(order),
+         do: order
+  end
+
+  defp on_its_way(%{step_key: "placed", state: :open} = order) do
+    if Path.cleared?(order),
+      do: written(order, :system_reach, %{to: "paid"}, Ask.told(Events.order_before_step())),
+      else: {:ok, order}
+  end
+
+  defp on_its_way(order), do: {:ok, order}
+
+  defp written(order, action, input, context \\ %{}) do
+    Ash.update(order, input,
+      action: action,
+      tenant: order.site_id,
+      authorize?: false,
+      context: context
+    )
+  end
+
+  defp state(%{total_minor: 0}, %{paid: %{minor: 0}}), do: :paid
+
+  defp state(order, %{paid: %{minor: 0}} = figures) do
+    cond do
+      figures.coming.minor > 0 and held?(order) -> :held
+      figures.coming.minor > 0 and at_the_door?(order) -> :on_delivery
+      figures.coming.minor > 0 -> :awaiting
+      attempts?(order, [:closed]) -> :failed
+      true -> :awaiting
+    end
+  end
+
+  defp state(%{total_minor: total}, %{paid: %{minor: paid}, refunded: %{minor: refunded}}) do
+    cond do
+      refunded >= paid -> :refunded
+      refunded > 0 -> :partly_refunded
+      paid < total -> :part_paid
+      true -> :paid
+    end
+  end
+
+  defp held?(order), do: attempts?(order, [:held])
+
+  defp attempts?(%{id: id, site_id: site_id}, states) do
+    Checkout
+    |> Ash.Query.filter(order_id == ^id and state in ^states)
+    |> Ash.exists?(tenant: site_id, authorize?: false)
+  end
+
+  defp at_the_door?(%{payment_way: "" <> way}),
+    do: way |> String.split(":") |> List.last() |> Kernel.in(@at_the_door)
+
+  defp at_the_door?(_free), do: false
+end

@@ -12,6 +12,9 @@ defmodule MishkaCommerce.Test.Orders do
   The price is worked out from what the buyer had in the cart, never from the attempt that is settled.
   `next/2` says how the next order goes: `:crash` (after the settling, before the commit), `:another` (it forgets the
   order the cart has) or `{:refuse, sentence}`.
+
+  A test that wants the shop's own orders says so with `real/1`: `MishkaCommerce.Orders.Placing` then writes them. One that says
+  neither has a shop where nobody writes any.
   """
 
   @behaviour MishkaCommerce.Pay.Placing
@@ -19,16 +22,25 @@ defmodule MishkaCommerce.Test.Orders do
   import MishkaCommerce.Test.World, only: [site_id: 1]
 
   alias MishkaCommerce.Carts.Snapshot
+  alias MishkaCommerce.Orders
   alias MishkaCommerce.Pay
   alias MishkaCommerce.Pay.{Checkout, Placing}
   alias MishkaCommerce.Test.Desk
 
   @desk "test:orders"
+  @moved "test:orders:money"
 
   def open(world, price) do
     {:ok, agent} = Agent.start_link(fn -> %{orders: %{}, said: [], next: nil} end)
     :ok = Desk.keep(site_id(world), @desk, &write(agent, price, &1))
     agent
+  end
+
+  @doc "The orders of the current store are the shop's own."
+  def real(world) do
+    :ok = Desk.keep(site_id(world), @desk, &Orders.Placing.place(&1.checkout, &1.payment))
+    :ok = Desk.keep(site_id(world), @moved, &Orders.Placing.money_moved(&1, site_id(world)))
+    world
   end
 
   @doc "The orders by their cart: `%{id:, total:}`."
@@ -47,6 +59,14 @@ defmodule MishkaCommerce.Test.Orders do
     case Desk.kept(site_id, @desk) do
       nil -> {:error, :nobody_writes_orders}
       write -> write.(%{checkout: checkout, payment: payment})
+    end
+  end
+
+  @impl true
+  def money_moved(order_id, site_id) do
+    case Desk.kept(site_id, @moved) do
+      nil -> {:ok, :nobody_counts}
+      count -> count.(order_id)
     end
   end
 

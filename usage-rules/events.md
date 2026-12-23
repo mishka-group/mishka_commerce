@@ -32,6 +32,12 @@ A module that is a plain mishka_installer hook on the event runs too, for every 
 | `commerce:customer:before_merge` | now | `customer`: who stays; `other`: who is merged into them | nothing | refused on `id`; both stay |
 | `commerce:discount:before_apply` | now | `discount`: its `id`, `name` and `kind`; `cart`; `amount_minor`: what it takes off | `amount_minor` | this discount takes nothing off, and the buyer reads the sentence |
 | `commerce:tax:before_calculate` | now | `lines`: each with `reference`, `amount` and `quantity`; `address`; `currency` | `lines` | the tax is not worked out, so the checkout stops with the sentence |
+| `commerce:order:before_place` | now | `order`: the facts of the order, with no number yet | nothing | no order is made. A payment that is there waits for a person of the store, who reads the sentence |
+| `commerce:order:before_step` | now | `order`; `step`: the key of the step it is about to reach | nothing | refused on `step_key`; the order stays where it is. Not asked when the money brings it to Paid |
+| `commerce:order:before_change` | now | `order`; `change`: `:hold`, `:release` or `:cancel` | nothing | refused on `state`; the order stays as it is |
+
+`order` is a `MishkaCommerce.Orders.Facts`: its ids, amounts, states and lines, the country it goes to and the key of the way it is sent. It
+never has a name, an email, an address or what a buyer wrote. Who may see those reads the order as a person who may.
 
 `move` is a map with `variant_ids`, `kind` and `actor_id`, and what the change is about:
 
@@ -51,9 +57,6 @@ What an order takes, ships or gives back is not asked here.
 | `commerce:product:before_show` | not yet | 4.3 storefront | nothing |
 | `commerce:cart:before_add` | not yet | 5.1 cart and checkout | `unit_price_minor` |
 | `commerce:checkout:before_start` | not yet | 5.1 cart and checkout | nothing |
-| `commerce:order:before_place` | not yet | 5.1 cart and checkout | nothing |
-| `commerce:order:before_step` | not yet | 4.4 order flow | nothing |
-| `commerce:order:before_change` | not yet | 5.2 orders | nothing |
 | `commerce:order:before_refund` | not yet | 6.2 refunds | nothing |
 | `commerce:refund:before_send` | not yet | 6.2 refunds | nothing |
 | `commerce:return:before_accept` | not yet | 6.2 returns | nothing |
@@ -117,6 +120,11 @@ Commerce's own for this.
 | `commerce:stock:came_back` | now | the same, `state` `:in_stock` or `:low` | it was sold out and is no more |
 | `commerce:stock:back_for_buyer` | now | `request_id`, `variant_id` | a buyer who asked is to be written to |
 | `commerce:stock:confirm_buyer` | now | `request_id`, `variant_id` | an address that was typed is to be asked if it is its owner's wish |
+| `commerce:order:placed` | now | `order`: the facts of the order | an order was made, paid or not. Once, however often the payment is told |
+| `commerce:order:paid` | now | `order` | its money is all there |
+| `commerce:order:step_done` | now | `order`; `step`: the one it reached; `from`: the one before | it moved on |
+| `commerce:order:changed` | now | `order` | it was held, let go, cancelled, or went a step back |
+| `commerce:order:refunded` | now | `order` | more of its money went back, `refunded_minor` in all |
 | `commerce:store:created` | now | `store` | a site was made a store |
 | `commerce:store:paused` | now | `store` | the store stopped selling |
 | `commerce:store:opened` | now | `store` | it sells |
@@ -136,11 +144,6 @@ Commerce's own for this.
 | `commerce:collection:deleted` | not yet | 3.3 collections |
 | `commerce:cart:left` | not yet | 6.3 abandoned carts |
 | `commerce:checkout:paid` | not yet | 5.1 cart and checkout |
-| `commerce:order:placed` | not yet | 5.1 cart and checkout |
-| `commerce:order:paid` | not yet | 5.1 cart and checkout |
-| `commerce:order:changed` | not yet | 5.2 orders |
-| `commerce:order:step_done` | not yet | 4.4 order flow |
-| `commerce:order:refunded` | not yet | 6.2 refunds |
 | `commerce:refund:sent` | not yet | 6.2 refunds |
 | `commerce:payout:paid` | not yet | 7.1 payouts |
 | `commerce:payout:failed` | not yet | 7.1 payouts |

@@ -1,0 +1,144 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerce.Orders.Changes.Reach do
+  @moduledoc """
+  Moves an order to a step of its store's flow: `how: :next` for a person, `:back` for Undo, `:any` for what a courier or the
+  money says (`MishkaCommerce.Orders.Helpers.Path.plan/4`).
+
+  Before the transaction the order is read, and the plugins are asked: the plugin whose step it is
+  (`c:MishkaCommerce.Plugin.FlowStep.ready/2`), then everybody who answers `commerce:order:before_step`. In it the order is
+  locked and judged again, so of two who move it at once one does, and the other finds it there and changes nothing. One that
+  stands somewhere else by then is refused.
+
+  A step back asks nobody: it only takes back what was just done. Nor is anybody asked about the money
+  (`MishkaCommerce.Resources.Changes.Ask.told/1`): it is there already.
+  """
+
+  use Ash.Resource.Change
+
+  alias Ash.Changeset
+  alias Ash.Error.Changes.InvalidChanges
+  alias MishkaCommerce.Events
+  alias MishkaCommerce.Orders.Changes.{Happened, Now}
+  alias MishkaCommerce.Orders.{Facts, Flow, Signals}
+  alias MishkaCommerce.Orders.Helpers.Path
+  alias MishkaCommerce.Plugin.FlowStep
+  alias MishkaCommerce.Resources.Changes.Ask
+
+  @impl true
+  def change(changeset, opts, %{actor: actor}) do
+    how = opts[:how]
+
+    changeset
+    |> asks(how)
+    |> Changeset.before_action(&reached(&1, how, actor))
+    |> Changeset.after_action(&written/2)
+  end
+
+  defp asks(%{context: %{commerce_asked: _question}} = changeset, _how), do: changeset
+  defp asks(changeset, how), do: Changeset.before_transaction(changeset, &asked(&1, how))
+
+  defp asked(changeset, how) do
+    order = Ash.get!(changeset.resource, changeset.data.id, opts(changeset))
+
+    case {how, Path.plan(how, Flow.steps_with(order), order, to(changeset))} do
+      {_how, {:refuse, sentence}} -> refused(changeset, sentence)
+      {_how, :there} -> changeset
+      {:back, {:ok, _step}} -> changeset
+      {_on, {:ok, step}} -> may(changeset, order, step)
+    end
+  end
+
+  defp may(changeset, %{site_id: site_id} = order, %{key: key} = step) do
+    facts = Facts.of(order)
+
+    with :ok <- FlowStep.ready(step, facts, site_id),
+         {:ok, _context} <-
+           Ask.ask(Events.order_before_step(), %{order: facts, step: key}, site_id, :step_key) do
+      changeset
+    else
+      {:refuse, sentence} -> refused(changeset, sentence)
+      {:error, error} -> Changeset.add_error(changeset, error)
+    end
+  end
+
+  defp reached(changeset, how, actor) do
+    %{data: order} = changeset = Now.locked(changeset)
+    steps = Flow.steps_with(order)
+
+    case Path.plan(how, steps, order, to(changeset)) do
+      {:ok, step} -> stands(changeset, step, steps, about(how, order, step, actor))
+      :there -> Changeset.set_context(changeset, %{order_step: :there})
+      {:refuse, sentence} -> refused(changeset, sentence)
+    end
+  end
+
+  defp about(how, order, step, actor) do
+    now = DateTime.utc_now()
+
+    actor
+    |> Happened.done_by()
+    |> Map.merge(%{
+      kind: if(how == :back, do: :step_back, else: :step),
+      from_step_key: order.step_key,
+      step_key: step.key,
+      waited_seconds: max(DateTime.diff(now, order.step_since), 0),
+      at: now
+    })
+    |> money(step)
+  end
+
+  defp money(%{by: :system} = about, %{key: "paid"}), do: %{about | by: :money}
+  defp money(about, _step), do: about
+
+  defp stands(%{data: order} = changeset, step, steps, about) do
+    last? = Path.last?(steps, order, step.key)
+
+    changeset
+    |> Changeset.set_context(%{order_step: about})
+    |> Changeset.force_change_attributes(%{
+      step_id: step.id,
+      step_key: step.key,
+      step_since: about.at,
+      done_at: if(last?, do: about.at)
+    })
+    |> AshStateMachine.transition_state(if(last?, do: :done, else: :open))
+  end
+
+  defp written(%{context: %{order_step: %{kind: kind} = about}} = changeset, order) do
+    with {:ok, _event} <- Happened.write(order, kind, Map.delete(about, :kind)),
+         :ok <- told(changeset, order, about) do
+      {:ok, Ash.Resource.put_metadata(order, :moved, {kind, about.from_step_key})}
+    end
+  end
+
+  defp written(_there_already, order), do: {:ok, order}
+
+  defp told(changeset, order, about) do
+    signal = %{
+      order_id: order.id,
+      test: order.test,
+      from: about.from_step_key,
+      to: order.step_key,
+      at: about.at
+    }
+
+    Ash.Signals.emit(changeset, Signals, :order_moved, signal, authorize?: false)
+  end
+
+  defp to(%{action: %{name: :step_back}} = changeset),
+    do: Changeset.get_argument(changeset, :from)
+
+  defp to(changeset), do: Changeset.get_argument(changeset, :to)
+
+  defp opts(%{data: %{site_id: site_id}}), do: [tenant: site_id, authorize?: false]
+
+  defp refused(changeset, sentence) do
+    Changeset.add_error(
+      changeset,
+      InvalidChanges.exception(fields: [:step_key], message: sentence)
+    )
+  end
+end
