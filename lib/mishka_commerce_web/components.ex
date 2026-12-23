@@ -27,6 +27,7 @@ defmodule MishkaCommerceWeb.Components do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Runtime.Authoring.Icons, as: Library
+  alias MishkaCmsCore.Runtime.Media.Derivatives
   alias MishkaCmsCoreWeb.Live.Admin.LivePage
   alias MishkaCommerce.Catalogue.Look
   alias MishkaCommerce.Money
@@ -180,7 +181,8 @@ defmodule MishkaCommerceWeb.Components do
 
   `look` is what a read loaded as `look`, or what an order kept of it, and with none the tile is a quiet one with `icon`.
   `photo` alone draws a picture that is of no product. Below 24 pixels it is a colour or a photo with no icon. It is decoration: the
-  name always stands beside it, since a colour alone tells nothing to who does not see it.
+  name always stands beside it, since a colour alone tells nothing to who does not see it. A photo of the library is loaded in a small
+  square size, never the file that was uploaded.
 
   The CMS turns the whole admin over for the dark theme. A look is turned back, so Moss is the same green in both.
   """
@@ -197,7 +199,7 @@ defmodule MishkaCommerceWeb.Components do
 
     assigns =
       assign(assigns,
-        photo: (look && look.photo) || assigns.photo,
+        photo: small((look && look.photo) || assigns.photo, size),
         icon: (look && look.icon) || assigns.icon,
         own?: look != nil,
         style: styled(size, look),
@@ -217,7 +219,7 @@ defmodule MishkaCommerceWeb.Components do
     >
       <img
         :if={@photo}
-        src={at(@photo)}
+        src={@photo}
         alt=""
         loading="lazy"
         class={[
@@ -229,6 +231,13 @@ defmodule MishkaCommerceWeb.Components do
     </span>
     """
   end
+
+  defp small(nil, _size), do: nil
+
+  defp small(photo, size) when is_integer(size) and size <= 48,
+    do: photo |> at() |> Derivatives.url(:tiny)
+
+  defp small(photo, _size), do: photo |> at() |> Derivatives.url(:thumb)
 
   defp styled(nil, nil), do: nil
   defp styled(size, nil), do: "width: #{size}px; height: #{size}px"
