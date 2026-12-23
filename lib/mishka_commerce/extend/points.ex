@@ -50,6 +50,8 @@ defmodule MishkaCommerce.Extend.Points do
     "commerce:reports:splits" => gettext_noop("A way to split a report"),
     "commerce:live:events" => gettext_noop("A line of the live view"),
     "commerce:live:boxes" => gettext_noop("A box of the live view"),
+    "commerce:emails:kinds" => gettext_noop("An email the store sends"),
+    "commerce:emails:words" => gettext_noop("A word in the text of an email"),
     "commerce:emails:channels" => gettext_noop("A way to write to a buyer"),
     "commerce:fields:kinds" => gettext_noop("A kind of custom field"),
     "commerce:fields:records" => gettext_noop("A record with custom fields"),
@@ -157,16 +159,16 @@ defmodule MishkaCommerce.Extend.Points do
   @not_yet ~w(
     commerce:overview:cards commerce:overview:needs commerce:shipment:actions commerce:shipment:side
     commerce:returns:filters commerce:return:actions commerce:return:money commerce:return:side
-    commerce:carts:recovery commerce:cart:actions commerce:cart:side commerce:emails:campaigns
+    commerce:carts:recovery commerce:cart:actions commerce:cart:side
     commerce:stores:columns commerce:store:cards commerce:mobile:tabs commerce:mobile:return
     commerce:mobile:cart commerce:mobile:customer commerce:mobile:discount commerce:mobile:couriers
     commerce:mobile:providers commerce:mobile:plugin
     commerce:returns:reasons commerce:returns:ways commerce:payments:providers commerce:payouts:exports
     commerce:reports:kinds commerce:reports:splits commerce:live:events commerce:live:boxes
-    commerce:emails:channels commerce:fields:kinds commerce:fields:records commerce:rules:parts
+    commerce:fields:kinds commerce:fields:records commerce:rules:parts
     commerce:io:formats commerce:io:sources commerce:plan:meters
     commerce:cart:before_add commerce:checkout:before_start commerce:refund:before_send
-    commerce:return:before_accept commerce:shipment:before_label commerce:email:before_send
+    commerce:return:before_accept commerce:shipment:before_label
     commerce:fields:before_save commerce:io:before_import commerce:io:before_export
     commerce:store:before_close commerce:plan:before_change
     commerce:cart:left commerce:checkout:paid commerce:refund:sent commerce:payout:paid

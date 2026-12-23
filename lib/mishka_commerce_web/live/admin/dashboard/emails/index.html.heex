@@ -1,0 +1,512 @@
+<%!--
+SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+
+SPDX-License-Identifier: Apache-2.0
+--%>
+
+<div class="mk-page flex flex-col gap-4" data-testid="commerce-emails">
+  <Components.design_styles nonce={assigns[:csp_nonce]} user={@current_user} />
+  <Components.page_head
+    title={gettext("Emails")}
+    crumbs={[
+      %{label: gettext("Commerce"), navigate: path(@socket, "/admin/dashboard/commerce")},
+      %{
+        label: gettext("Storefront"),
+        navigate: path(@socket, "/admin/dashboard/commerce/storefront")
+      },
+      %{label: gettext("Emails")}
+    ]}
+  >
+    <:sub><span data-testid="commerce-emails-scope">{said_of(assigns)}</span></:sub>
+    <:actions :if={@store?}>
+      <IoButton.button what="emails" only={:export} />
+      <Components.action_button
+        variant={:primary}
+        icon="send"
+        phx-click={FormWindow.open(@windows.trial)}
+        aria-haspopup="dialog"
+        data-testid="commerce-emails-try"
+      >
+        {gettext("Send a test")}
+      </Components.action_button>
+    </:actions>
+  </Components.page_head>
+
+  <StorePick.card :if={!@site_id} id="commerce-emails-store-pick" current_user={@current_user} />
+
+  <Components.banner
+    :if={@site_id && !@store?}
+    title={gettext("This site is not a store yet.")}
+    testid="commerce-emails-no-store"
+  >
+    <:action>
+      <Components.action_button
+        variant={:primary}
+        navigate={path(@socket, "/admin/dashboard/commerce")}
+      >
+        {gettext("Set it up")}
+      </Components.action_button>
+    </:action>
+  </Components.banner>
+
+  <%= if @store? do %>
+    <Components.head_cards cards={stats(@numbers)} testid="commerce-emails-stats" />
+
+    <div class="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] items-start gap-4 max-[1100px]:grid-cols-1">
+      <div class="flex min-w-0 flex-col gap-4 max-[1100px]:contents">
+        <Components.card
+          title={gettext("What the shop sends")}
+          sub={
+            gettext(
+              "Each email goes out in the language of the order. Press one to see how it looks."
+            )
+          }
+          class="max-[1100px]:order-1"
+          testid="commerce-emails-kinds"
+        >
+          <div class="max-[980px]:[&_.mk-row>:last-child]:ms-auto max-[980px]:[&_.mk-row>:last-child]:basis-auto [&_[role=row]:has([aria-pressed=true])]:bg-[#f7f6ff] [&_[role=row]:has([aria-pressed=true])]:shadow-[inset_3px_0_0_#5b57d6] rtl:[&_[role=row]:has([aria-pressed=true])]:shadow-[inset_-3px_0_0_#5b57d6]">
+            <.live_component
+              module={Table}
+              id={@list_id}
+              resource={EmailRow}
+              current_user={@current_user}
+            />
+          </div>
+          <p class="mt-3 mb-0 text-[11.5px] font-medium text-[#6f6d68]">
+            {gettext(
+              "The numbers are the last 30 days of {$store}. An email that is off is not sent and nothing else changes.",
+              store: @site_name
+            )}
+          </p>
+        </Components.card>
+
+        <section
+          :if={@automation}
+          class="flex flex-wrap items-center gap-4 rounded-[16px] bg-[#17161a] p-5 max-[1100px]:order-4"
+          data-testid="commerce-emails-automation"
+        >
+          <span class="flex size-11 flex-none items-center justify-center rounded-xl bg-white/10 text-white">
+            <Components.glyph name="bolt" size={20} />
+          </span>
+          <div class="min-w-0 flex-[1_1_240px]">
+            <h2 class="m-0 text-sm font-bold text-white">
+              {gettext("With Mishka Automation the shop can write more")}
+            </h2>
+            <p class="mt-[3px] mb-0 text-xs leading-normal text-white/75">
+              {gettext(
+                "Add a wait, a condition or another channel in a workflow of your own. The emails of this list go out by themselves."
+              )}
+            </p>
+          </div>
+          <Components.action_button navigate={path(@socket, @automation)}>
+            {gettext("Open Automation")}
+          </Components.action_button>
+        </section>
+
+        <Components.card
+          title={gettext("Notices for your team")}
+          sub={
+            gettext(
+              "These do not go by email from here. They go to the notification centre of the CMS, where each person picks email, the bell or both."
+            )
+          }
+          class="max-[1100px]:order-5"
+          testid="commerce-emails-notices"
+        >
+          <div class="divide-y divide-[#f0efea]">
+            <Components.toggle_row
+              :for={key <- @notices}
+              on={@told[key]}
+              title={@rules[key].title}
+              help={@rules[key].help}
+              phx-click="setting"
+              phx-value-key={key}
+              testid={"commerce-emails-" <> String.replace(key, ".", "-")}
+            />
+          </div>
+          <Components.action_button
+            variant={:small}
+            icon="bell"
+            class="mt-3"
+            navigate={path(@socket, "/admin/dashboard/notifications")}
+          >
+            {gettext("Open the notification centre")}
+          </Components.action_button>
+        </Components.card>
+
+        <Components.card
+          title={gettext("Newsletters and campaigns")}
+          sub={
+            gettext(
+              "Not part of Commerce. Commerce sends the emails above: about an order, a cart or an account, to the one buyer they are about."
+            )
+          }
+          class="max-[1100px]:order-6"
+          testid="commerce-emails-campaigns"
+        >
+          <div class="flex flex-col gap-2">
+            <div class="flex flex-wrap items-center gap-[11px] rounded-xl border border-[#ecebe6] bg-[#faf9f6] px-3 py-2.5">
+              <Components.tile icon="mail" tone={:mute} size={32} />
+              <div class="min-w-0 flex-[1_1_200px]">
+                <h3 class="m-0 text-[12.5px] font-bold text-[#17161a]">
+                  {gettext("A newsletter is a plugin")}
+                </h3>
+                <p class="m-0 text-[11.5px] font-medium text-[#6f6d68]">
+                  {gettext(
+                    "Such as the newsletter of the CMS. It writes only to the buyers who said yes at the checkout."
+                  )}
+                </p>
+              </div>
+              <Components.action_button
+                :if={@extend}
+                variant={:small}
+                navigate={path(@socket, @extend)}
+              >
+                {gettext("Open Extend")}
+              </Components.action_button>
+            </div>
+            <Slots.place name={Events.emails_campaigns()} user={@current_user} />
+          </div>
+        </Components.card>
+      </div>
+
+      <div class="flex min-w-0 flex-col gap-4 max-[1100px]:contents">
+        <Components.card
+          title={Cells.words(@shown.kind.label)}
+          class="max-[1100px]:order-2"
+          testid="commerce-emails-preview"
+        >
+          <:tools :if={length(@languages) > 1}>
+            <Components.segmented
+              options={languages(@languages)}
+              value={@language}
+              event="language"
+              label={gettext("Which language")}
+              testid="commerce-emails-language"
+            />
+          </:tools>
+          <p
+            :if={!@shown.written?}
+            class="mt-0 mb-3 flex items-start gap-2.5 rounded-[10px] bg-[#fdf3dc] px-3 py-2.5 text-xs font-semibold text-[#6b4700]"
+            data-testid="commerce-emails-not-written"
+          >
+            <Components.glyph name="warn" size={15} class="flex-none" />
+            <span>{not_written(assigns)}</span>
+          </p>
+          <Preview.mail
+            id="commerce-emails-mail"
+            sheet={@shown.sheet}
+            sender={@sender}
+            nonce={assigns[:csp_nonce]}
+          />
+          <p
+            class="mt-3 mb-0 text-[11.5px] font-medium text-[#6f6d68]"
+            data-testid="commerce-emails-source"
+          >
+            {source(@shown.words.source)}
+          </p>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <Components.action_button
+              variant={:small}
+              icon="edit"
+              phx-click={FormWindow.open(@windows.text)}
+              aria-haspopup="dialog"
+              data-testid="commerce-emails-change"
+            >
+              {gettext("Change the text")}
+            </Components.action_button>
+            <Components.action_button
+              :if={@shown.written? && @shown.words.source == :own}
+              variant={:small}
+              icon="undo"
+              phx-click="text_ours"
+              data-testid="commerce-emails-ours"
+            >
+              {gettext("Take your text away")}
+            </Components.action_button>
+            <Components.action_button
+              :if={@translations}
+              variant={:small}
+              icon="globe"
+              phx-click="translations"
+              data-testid="commerce-emails-translations"
+            >
+              {gettext("Open Translations")}
+            </Components.action_button>
+            <Components.action_button
+              :if={@look}
+              variant={:small}
+              icon="layout"
+              navigate={path(@socket, @look)}
+              data-testid="commerce-emails-look"
+            >
+              {gettext("Change the logo and the colour")}
+            </Components.action_button>
+          </div>
+        </Components.card>
+
+        <Components.card
+          title={gettext("Who it comes from")}
+          class="max-[1100px]:order-3"
+          testid="commerce-emails-sender"
+        >
+          <:tools :if={@sender?}>
+            <Components.action_button
+              variant={:small}
+              phx-click={FormWindow.open(@windows.sender)}
+              aria-haspopup="dialog"
+              data-testid="commerce-emails-sender-change"
+            >
+              {gettext("Change")}
+            </Components.action_button>
+          </:tools>
+          <Components.facts lines testid="commerce-emails-sender-lines">
+            <:fact label={gettext("Name")}><bdi>{@sender.name}</bdi></:fact>
+            <:fact label={gettext("Address")}>
+              <bdi class="[overflow-wrap:anywhere]">{@sender.address}</bdi>
+            </:fact>
+            <:fact label={gettext("Replies go to")}>
+              <bdi class="[overflow-wrap:anywhere]">{@sender.reply}</bdi>
+            </:fact>
+            <:fact label={gettext("Sent by")}>{gettext("The mailer of the CMS")}</:fact>
+          </Components.facts>
+          <div class="mt-3 flex flex-col gap-1.5" aria-busy={is_nil(@records) && "true"}>
+            <div :if={is_nil(@records)} class="mk-skel h-28 w-full rounded-xl"></div>
+            <button
+              :for={record <- @records || []}
+              type="button"
+              phx-click="record"
+              phx-value-kind={record.kind}
+              aria-haspopup="dialog"
+              class="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-xl border border-[#ecebe6] bg-white px-3 py-[9px] text-start hover:border-[#dcdaf7] max-[640px]:min-h-11"
+              data-testid={"commerce-emails-record-#{record.kind}"}
+            >
+              <span class={[
+                "w-[52px] flex-none text-[11px] font-bold text-[#17161a]",
+                Components.mono_font()
+              ]}>
+                {record_name(record.kind)}
+              </span>
+              <span class="min-w-0 flex-1 text-[11.5px] font-medium text-[#6f6d68]">
+                {record_says(record.kind, Domains.of(@sender.address))}
+              </span>
+              <Components.pill entry={record_pill(record.state)} />
+            </button>
+            <p
+              :if={@records == []}
+              class="m-0 text-[11.5px] font-medium text-[#6f6d68]"
+              data-testid="commerce-emails-no-records"
+            >
+              {gettext(
+                "{$domain} is not a public domain, so there is nothing to check. Set the address the shop writes from.",
+                domain: Domains.of(@sender.address)
+              )}
+            </p>
+          </div>
+          <div class="mt-3 flex flex-wrap items-center gap-2.5 border-t border-[#f0efea] pt-3">
+            <div class="min-w-0 flex-[1_1_180px]">
+              <h3 class="m-0 text-[12.5px] font-bold text-[#17161a]">
+                {gettext("Emails of test orders")}
+              </h3>
+              <p
+                class="m-0 text-[11.5px] font-medium text-[#6f6d68] [overflow-wrap:anywhere]"
+                data-testid="commerce-emails-test-address"
+              >
+                {if @test_address == "",
+                  do: gettext("They go to nobody."),
+                  else: gettext("They go to {$address}.", address: @test_address)}
+              </p>
+            </div>
+            <Components.action_button
+              variant={:small}
+              phx-click={FormWindow.open(@windows.test)}
+              aria-haspopup="dialog"
+              aria-label={gettext("Change where the emails of test orders go")}
+              data-testid="commerce-emails-test-address-change"
+            >
+              {gettext("Change")}
+            </Components.action_button>
+          </div>
+          <div
+            :if={@channels != []}
+            class="mt-3 border-t border-[#f0efea] pt-3"
+            data-testid="commerce-emails-channels"
+          >
+            <h3 class="m-0 text-[10.5px] font-bold text-[#6f6d68]">
+              {gettext("The same messages go by")}
+            </h3>
+            <div class="mt-1.5 flex flex-col gap-1.5">
+              <div :for={channel <- @channels} class="flex items-center gap-2.5">
+                <Components.tile icon={channel.icon} size={28} />
+                <span class="min-w-0 text-[11.5px] font-medium text-[#6f6d68]">
+                  <b class="block text-[12.5px] text-[#17161a]">{Cells.words(channel.label)}</b>
+                  {Cells.words(channel.summary)}
+                </span>
+              </div>
+            </div>
+          </div>
+        </Components.card>
+      </div>
+    </div>
+
+    <Components.card
+      title={gettext("What was sent")}
+      sub={
+        gettext(
+          "Each email to a buyer, for a year: what it was, how it went, and why one did not go. Its text is not kept."
+        )
+      }
+      testid="commerce-emails-sent"
+    >
+      <.live_component
+        module={Table}
+        id={@letters_id}
+        resource={Letter}
+        current_user={@current_user}
+        fixed_filters={%{channel: "all"}}
+      />
+    </Components.card>
+
+    <.live_component
+      module={FormWindow}
+      id={@windows.text}
+      resource={EmailText}
+      current_user={@current_user}
+      defaults={text_defaults(assigns)}
+      title={gettext("Change the text")}
+      sub={
+        gettext(
+          "{$email}, in {$language}. The order, the items and the button are filled in for each buyer.",
+          email: Cells.words(@shown.kind.label),
+          language: Languages.name(@language)
+        )
+      }
+      icon="edit"
+      width={1040}
+      save={gettext("Save")}
+    >
+      <:body :let={%{state: %{form: form}}}>
+        <Preview.mail
+          id="commerce-emails-typed"
+          sheet={Preview.typed(@shown, form)}
+          sender={@sender}
+          nonce={assigns[:csp_nonce]}
+          height={460}
+        />
+      </:body>
+    </.live_component>
+    <.live_component
+      module={FormWindow}
+      id={@windows.trial}
+      resource={Letter}
+      current_user={@current_user}
+      defaults={trial_defaults(assigns)}
+      title={gettext("Send a test")}
+      sub={
+        gettext(
+          "A real email with a sample in it, to your own address: {$address}. Nothing is sent to a buyer.",
+          address: to_string(@current_user.email)
+        )
+      }
+      icon="send"
+      width={500}
+      save={gettext("Send the test")}
+      saving={gettext("Sending…")}
+    />
+    <.live_component
+      :if={@sender?}
+      module={FormWindow}
+      id={@windows.sender}
+      resource={SenderForm}
+      current_user={@current_user}
+      defaults={@sender}
+      title={gettext("Who the emails come from")}
+      sub={
+        gettext(
+          "Buyers see this name and address, on every email of the site. Answers go to the reply address."
+        )
+      }
+      icon="mail"
+      width={520}
+      save={gettext("Save")}
+    />
+    <.live_component
+      module={FormWindow}
+      id={@windows.test}
+      resource={TestAddressForm}
+      current_user={@current_user}
+      defaults={%{address: @test_address}}
+      title={gettext("Emails of test orders")}
+      sub={gettext("Each says that it is a test.")}
+      icon="beaker"
+      width={480}
+      save={gettext("Save")}
+    />
+    <IoForm.window
+      what="emails"
+      title={gettext("Export the texts of the emails")}
+      current_user={@current_user}
+      only={:export}
+      formats={[{"CSV", "csv"}]}
+      columns={TextsExport.columns()}
+      counts={%{all: length(@kinds) * length(@languages)}}
+    />
+
+    <Windows.drawer
+      id={@windows.record}
+      ui={UIAdapter}
+      show={false}
+      title={
+        (@record &&
+           gettext("{$record} of {$domain}",
+             record: record_name(@record.kind),
+             domain: Domains.of(@sender.address)
+           )) || gettext("Record")
+      }
+      sub={@record && record_says(@record.kind, Domains.of(@sender.address))}
+      icon="shield"
+      tone={if @record && @record.state == :passes, do: :ok, else: :warn}
+    >
+      <div :if={@record} class="flex flex-col gap-4">
+        <Components.drawer_section title={gettext("The record")}>
+          <Components.facts lines>
+            <:fact label={gettext("Kind")}>TXT</:fact>
+            <:fact label={gettext("Name")}>
+              <bdi class="[overflow-wrap:anywhere]">{@record.name}</bdi>
+            </:fact>
+            <:fact label={gettext("Value")}>
+              <bdi class="[overflow-wrap:anywhere]">{@record.value || "–"}</bdi>
+            </:fact>
+            <:fact label={gettext("State")}>
+              <Components.pill entry={record_pill(@record.state)} />
+            </:fact>
+          </Components.facts>
+        </Components.drawer_section>
+        <p class="m-0 text-xs font-medium text-[#6f6d68]">{record_help(@record)}</p>
+      </div>
+      <:footer>
+        <Components.action_button
+          :if={@record && @record.state != :passes}
+          variant={:primary}
+          phx-click="records_again"
+          phx-disable-with={gettext("Checking…")}
+          data-testid="commerce-emails-records-again"
+        >
+          {gettext("Check again")}
+        </Components.action_button>
+      </:footer>
+    </Windows.drawer>
+
+    <iframe
+      :if={@download}
+      id={"commerce-emails-download-#{:erlang.phash2(@download)}"}
+      src={@download}
+      class="hidden"
+      title={gettext("Download")}
+      data-testid="commerce-emails-download"
+    ></iframe>
+  <% end %>
+
+  <Ask.window question={@question} />
+  <Toast.toasts toasts={@gervaz_toasts} ui={UIAdapter} />
+</div>

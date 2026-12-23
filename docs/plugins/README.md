@@ -19,6 +19,9 @@ turns it on and off on the page Extend, for each store. Commerce is not changed.
 | [collection_rule.md](collection_rule.md) | A rule for a collection | `MishkaCommerce.Plugin.CollectionRule` |
 | [discount_kind.md](discount_kind.md) | A kind of discount | `MishkaCommerce.Plugin.DiscountKind` |
 | [distance.md](distance.md) | A way to measure a distance | `MishkaCommerce.Plugin.Distance` |
+| [email.md](email.md) | An email the store sends | `MishkaCommerce.Plugin.Email` |
+| [email_channel.md](email_channel.md) | A way to write to a buyer | `MishkaCommerce.Plugin.EmailChannel` |
+| [email_word.md](email_word.md) | A word in the text of an email | `MishkaCommerce.Plugin.EmailWord` |
 | [feed.md](feed.md) | A product feed | `MishkaCommerce.Plugin.Feed` |
 | [flow_step.md](flow_step.md) | A step of the order flow | `MishkaCommerce.Plugin.FlowStep` |
 | [market.md](market.md) | A source of exchange rates | `MishkaCommerce.Plugin.Market` |

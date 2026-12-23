@@ -76,17 +76,17 @@ in a production build (`MishkaCmsCore.Install.Seeds.production_build?/0`).
 What only your plugin reads needs no key of its own: name a guarded_struct, and a store fills it in on your plugin's page.
 
 ```elixir
-defmodule MyShop.Points do
+defmodule MyShop.Rewards do
   @moduledoc "Gives a buyer points once an order is paid, as many as the store said."
 
   use MishkaCommerce.Plugin.Notice,
     on: MishkaCommerce.Events.order_paid(),
-    key: "my_shop.points",
-    label: "Points",
+    key: "my_shop.rewards",
+    label: "Rewards",
     summary: "Gives a buyer points for each order.",
     maker: "My Shop",
     mark: %{icon: "gift", colour: "#fdf3dc", ink: "#8a5a00"},
-    settings: MyShop.Points.Settings
+    settings: MyShop.Rewards.Settings
 
   alias MishkaCommerce.Plugins
 
@@ -119,25 +119,25 @@ end
 Its test:
 
 ```elixir
-defmodule MyShop.PointsTest do
+defmodule MyShop.RewardsTest do
   use MishkaCommerce.Test.Case, async: true
 
   alias MishkaCommerce.{Plugins, Test}
 
   test "each store fills in its own" do
-    kiln = world() |> store(:kiln) |> plug_in(MyShop.Points) |> person(:owner)
+    kiln = world() |> store(:kiln) |> plug_in(MyShop.Rewards) |> person(:owner)
     values = %{"rate" => 9}
 
     assert_ok(
       act(
         kiln,
         "saves",
-        &MishkaCommerce.keep_plugin_settings(%{plugin: "my_shop.points", values: values}, as(&1))
+        &MishkaCommerce.keep_plugin_settings(%{plugin: "my_shop.rewards", values: values}, as(&1))
       )
     )
 
-    assert %{rate: 9} = Plugins.settings(MyShop.Points, site_id(kiln))
-    assert %{rate: 5} = Plugins.settings(MyShop.Points, Test.store().site.id)
+    assert %{rate: 9} = Plugins.settings(MyShop.Rewards, site_id(kiln))
+    assert %{rate: 5} = Plugins.settings(MyShop.Rewards, Test.store().site.id)
   end
 end
 ```

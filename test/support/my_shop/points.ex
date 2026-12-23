@@ -3,40 +3,17 @@
 # SPDX-License-Identifier: Apache-2.0
 
 defmodule MyShop.Points do
-  @moduledoc "Gives a buyer points once an order is paid, as many as the store said."
+  @moduledoc "The loyalty points of the buyer, as a word in the text of an email."
 
-  use MishkaCommerce.Plugin.Notice,
-    on: MishkaCommerce.Events.order_paid(),
+  use MishkaCommerce.Plugin.EmailWord,
     key: "my_shop.points",
-    label: "Points",
-    summary: "Gives a buyer points for each order.",
-    maker: "My Shop",
-    mark: %{icon: "gift", colour: "#fdf3dc", ink: "#8a5a00"},
-    settings: MyShop.Points.Settings
-
-  alias MishkaCommerce.Plugins
-
-  defmodule Settings do
-    @moduledoc "What a store fills in."
-    use GuardedStruct
-
-    guardedstruct do
-      field :rate, integer(),
-        default: 5,
-        derives: "validate(integer, min_len=1, max_len=50)",
-        hint: "Points for each order"
-
-      field :api_token, String.t(), derives: "validate(string, max_len=100)"
-    end
-
-    @doc "What is kept sealed."
-    @spec secrets() :: [atom()]
-    def secrets, do: [:api_token]
-  end
+    label: "Loyalty points",
+    summary: "How many points the buyer has.",
+    word: "points",
+    example: "120",
+    emails: ["confirm"]
 
   @impl true
-  def heard(_payload, site_id) do
-    %Settings{rate: _rate} = Plugins.settings(__MODULE__, site_id)
-    :ok
-  end
+  def value(%{customer_id: nil}, _site_id), do: {:ok, "0"}
+  def value(_known, _site_id), do: {:ok, MishkaCmsCore.Localized.number(1200)}
 end

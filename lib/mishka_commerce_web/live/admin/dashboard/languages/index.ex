@@ -11,8 +11,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
       (`MishkaCommerce.Plugin.Texts`), so each area brings its own bar.
     * **Texts that are missing**, one language at a time, drawn once something is counted.
     * **Where each word lives**: your texts, which are rows of the store; the words the pages of the shop say, which are rows of the
-      site and are written on the CMS page Translations (`MishkaCommerce.Store.Helpers.RuntimeWords`); and the fixed texts, which are
-      in the site's catalogue (`MishkaCommerce.Store.Helpers.FixedTexts`). The last two are counted away from the page.
+      site and are translated on the CMS page Translations (`MishkaCommerce.Store.Helpers.RuntimeWords`); and the fixed texts, which
+      whoever runs the site translates in its catalogue (`MishkaCommerce.Store.Helpers.FixedTexts`). Commerce is in English and brings
+      no other language. The last two are counted away from the page.
     * **Money**: the currency the store charges in, and the ones a visitor may read prices in, each with its rate
       (`MishkaCommerce.Store.ShownCurrency`, `MishkaCommerce.Store.Helpers.Rates`). A plugin gives rates, or draws a
       part of its own, at `commerce:languages:markets` (`MishkaCommerce.Plugin.Market`).
@@ -40,7 +41,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
   alias MishkaCommerce.Plugin.Market
   alias MishkaCommerce.Store.Helpers.{FixedTexts, Rates, RuntimeWords, ShopLanguages, ShopTexts}
   alias MishkaCommerce.Store.{MissingText, ShopLanguage, ShownCurrency}
-  alias MishkaCommerce.Storefront.Kit
   alias MishkaCommerceWeb.{Components, UIAdapter}
   alias MishkaCommerceWeb.Shared.{FormWindow, Refusal, StoreName, StorePick}
   alias MishkaGervaz.Messages
@@ -426,16 +426,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
   defp words_said(%{done: done, all: all}),
     do: gettext("{$count} of {$all} in English", count: all - done, all: all)
 
-  defp unshipped?(%{done: all, all: all}), do: false
-  defp unshipped?(%{code: language}), do: not Kit.ships?(language)
-
-  defp unshipped_said(%{name: name, done: done, all: all}) do
+  defp untranslated(%{name: name, done: done, all: all}) do
     gettext(
       """
       .input {$count :number}
       .match $count
-      one {{Commerce brings no words of the pages in {$language}. {$count} is not written yet and shows in another language.}}
-      *   {{Commerce brings no words of the pages in {$language}. {$count} are not written yet and show in another language.}}\
+      one {{{$count} word is in English for who reads {$language}. It is translated on the page Translations of the CMS, live at once.}}
+      *   {{{$count} words are in English for who reads {$language}. They are translated on the page Translations of the CMS, live at once.}}\
       """,
       count: all - done,
       language: name

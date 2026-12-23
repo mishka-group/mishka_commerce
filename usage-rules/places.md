@@ -106,7 +106,7 @@ The page, or the spot on it, is not built. The names are fixed.
 | `commerce:carts:recovery` | not yet |
 | `commerce:cart:actions` | not yet |
 | `commerce:cart:side` | not yet |
-| `commerce:emails:campaigns` | not yet |
+| `commerce:emails:campaigns` | now |
 | `commerce:stores:columns` | not yet |
 | `commerce:store:cards` | not yet |
 | `commerce:extend:cards` | now |

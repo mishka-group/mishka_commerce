@@ -42,6 +42,7 @@ defmodule MishkaCommerce.Storefront.FreshStoreTest do
 
   require Ash.Query
 
+  alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.{Languages, LiveViewHelpers, Page, Translations}
   alias MishkaCmsCore.Runtime.States.TranslationsState
   alias MishkaCommerce.{Provision, Repo}
@@ -137,6 +138,12 @@ defmodule MishkaCommerce.Storefront.FreshStoreTest do
              "Show every product"
   end
 
+  test "a price a visitor asked for is said in a word of its own" do
+    world = world() |> store(:kiln) |> set_up() |> live(:mug, price: 2800)
+    html = draw(world, "commerce-filters", %{params: %{"min" => "5", "max" => "30"}})
+    assert Localized.unmark(text(html)) =~ ~r/Remove From 5 .*Remove Up to 30 /
+  end
+
   test "the page of a product says what it is, what it costs and whether it is there" do
     world = world() |> store(:kiln) |> set_up()
 
@@ -184,6 +191,7 @@ defmodule MishkaCommerce.Storefront.FreshStoreTest do
 
   test "speaks the language of the page, right to left too" do
     world = world() |> store(:tea, languages: ["en", "fa"]) |> set_up()
+    translated(world, "fa", "%{count} products", "%{count} کالا")
 
     texts = [
       Map.put(words(world, :mug), :state, :live),
@@ -251,6 +259,27 @@ defmodule MishkaCommerce.Storefront.FreshStoreTest do
 
     assert {:ok, _page} = Policies.publish(master, page)
     assert {:live, _page} = Policies.state(site_id, "refunds")
+  end
+
+  test "a page of rules is in English, and says so, where the catalogue of the site has no words of the shop's language" do
+    english = world() |> store(:kiln) |> set_up()
+    actor = Test.actor(store(english), :master)
+    assert {:ok, %{english?: false} = text} = Policies.text(actor, site_id(english), "refunds")
+    assert text.title == "Refunds and returns"
+    assert [%{title: "Sending something back"}, _money, %{text: broken}] = text.parts
+    assert broken =~ "write to #{store(english).site.name} with a photo"
+
+    arabic = world() |> store(:tea, languages: ["ar", "en"]) |> set_up()
+    actor = Test.actor(store(arabic), :master)
+
+    for slug <- ~w(refunds privacy terms delivery) do
+      assert {:ok, %{english?: true, language: "ar"} = text} =
+               Policies.text(actor, site_id(arabic), slug)
+
+      assert text.title =~ "[ar] "
+      assert Enum.all?(text.parts, &(&1.title =~ "[ar] " and &1.text =~ "[ar] "))
+      refute Enum.any?(text.parts, &(&1.text =~ ~r/[{}\x{2068}]/u))
+    end
   end
 
   test "who does not keep the storefront reads, starts and publishes no page of rules" do

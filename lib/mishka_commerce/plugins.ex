@@ -119,7 +119,7 @@ defmodule MishkaCommerce.Plugins do
   What the store filled in on the page of the plugin, as the struct the plugin named (`settings:`), its secrets opened, and
   the struct's own defaults for what nobody filled in. Nil for a plugin without settings, or while they do not fit the struct.
 
-      %MyShop.Points.Settings{rate: rate} = MishkaCommerce.Plugins.settings(__MODULE__, site_id)
+      %MyShop.Rewards.Settings{rate: rate} = MishkaCommerce.Plugins.settings(__MODULE__, site_id)
 
   It reads the row, so ask once and hand it on. Never put it in a log or an assign of a page.
   """

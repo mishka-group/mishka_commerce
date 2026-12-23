@@ -18,7 +18,7 @@ Beside `key`, `label`, `summary` and [what every plugin may say](README.md#what-
 
 | Callback | Needed | What it does |
 |---|---|---|
-| `text/1` | yes | The text to start from, in the language asked, or in English. |
+| `text/1` | yes | The text to start from, said with gettext in the language that is spoken. |
 
 ## An example, and its test
 

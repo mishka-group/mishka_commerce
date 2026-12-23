@@ -46,6 +46,7 @@ defmodule MishkaCommerce.TenantTest do
   alias MishkaCommerce.Delivery.{Box, LocalDelivery, PickupPoint}
   alias MishkaCommerce.Delivery.{ShippingRate, ShippingZone, ZoneCountry}
   alias MishkaCommerce.Extend.{ApiKey, PluginDay, PluginSettings, Webhook, WebhookDelivery}
+  alias MishkaCommerce.Mail
   alias MishkaCommerce.Offers.{Discount, DiscountCode, DiscountUse}
   alias MishkaCommerce.Orders.{Flow, FlowStep, Order, OrderEvent, OrderLine, Placing}
   alias MishkaCommerce.Pay
@@ -297,8 +298,8 @@ defmodule MishkaCommerce.TenantTest do
   end
 
   def row(PluginSettings, store) do
-    Test.plug_in(store, MyShop.Points)
-    Factory.create!(store, PluginSettings, %{plugin: "my_shop.points", values: %{"rate" => 9}})
+    Test.plug_in(store, MyShop.Rewards)
+    Factory.create!(store, PluginSettings, %{plugin: "my_shop.rewards", values: %{"rate" => 9}})
   end
 
   def row(ApiKey, store),
@@ -404,6 +405,11 @@ defmodule MishkaCommerce.TenantTest do
   end
 
   # Written only from a provider's word, which `test/mishka_commerce/pay` proves.
+  defp seeded(Mail.EmailTemplate, _now), do: %{email: "confirm", on: true}
+
+  defp seeded(Mail.Letter, _now),
+    do: %{email: "confirm", once: "one", channel: "email", language: "en", key: "k", words: %{}}
+
   defp seeded(Pay.Payment, now) do
     %{
       provider: "stripe",
