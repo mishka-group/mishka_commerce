@@ -1,0 +1,298 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+name: Masters
+
+# Every step of `mix ci` against the masters of the public Mishka packages, for a work branch before it
+# lands. ci.yml checks the same against their Hex releases. The shared workflow cannot do this one: it
+# checks out no sibling, and its custom jobs have no Postgres and no cache.
+#
+# A branch may restore only its own caches and those of master, so master runs too and is the only one
+# that saves: every branch starts from its deps, build and PLT, and the caches stay few.
+on:
+  push:
+    branches: [master, "wt/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: masters-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+    working-directory: mishka_commerce
+
+jobs:
+  # Asked once, so every job of a run stands beside the same commits.
+  siblings:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      list: ${{ steps.ask.outputs.list }}
+      hash: ${{ steps.ask.outputs.hash }}
+    steps:
+      - id: ask
+        name: Ask each sibling for its master
+        working-directory: .
+        run: |
+          list=""
+          printf '### Against these commits\n\n| Package | master |\n|---|---|\n' >> "$GITHUB_STEP_SUMMARY"
+          for name in guarded_struct mishka_installer mishka_slug mishka_gervaz mishka_pay mishka_cms_core; do
+            commit=$(git ls-remote "https://github.com/mishka-group/$name.git" refs/heads/master | cut -f1)
+            [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::$name gave no master"; exit 1; }
+            list+="$name $commit"$'\n'
+            echo "| $name | [\`${commit:0:8}\`](https://github.com/mishka-group/$name/commit/$commit) |" >> "$GITHUB_STEP_SUMMARY"
+          done
+          { echo "list<<END"; printf '%s' "$list"; echo "END"; } >> "$GITHUB_OUTPUT"
+          echo "hash=$(printf '%s' "$list" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: siblings
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      plt: ${{ steps.key.outputs.lock }}
+      tools: ${{ steps.key.outputs.tools }}
+      lock: ${{ steps.lock.outputs.newer }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: mishka_commerce
+          persist-credentials: false
+
+      - uses: ./mishka_commerce/.github/actions/beside-masters
+        with:
+          siblings: ${{ needs.siblings.outputs.list }}
+
+      - id: key
+        env:
+          TOOLS: ${{ runner.os }}-${{ hashFiles('mishka_commerce/.tool-versions') }}
+          LOCK: ${{ hashFiles('mishka_commerce/mix.lock') }}
+          SIBLINGS: ${{ needs.siblings.outputs.hash }}
+        run: |
+          {
+            echo "tools=$TOOLS-"
+            echo "lock=$TOOLS-$LOCK-"
+            echo "mix=masters-mix-$TOOLS-$LOCK-$SIBLINGS"
+          } >> "$GITHUB_OUTPUT"
+
+      # The nearest one is taken: other commits of the siblings, then another lock. Mix renews what differs.
+      - id: mix
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            mishka_commerce/deps
+            mishka_commerce/_build
+          key: ${{ steps.key.outputs.mix }}
+          restore-keys: |
+            masters-mix-${{ steps.key.outputs.lock }}
+            masters-mix-${{ steps.key.outputs.tools }}
+
+      # The committed lock names the siblings' Hex releases. Beside their checkouts Hex would let go of
+      # everything those releases ask for and take the newest, so their lines are taken out first: what is
+      # left is held as it is locked. What still moves is a package a master needs newer than the lock
+      # has; the job "lock" is red then, and the rest is checked with the newer one.
+      - id: lock
+        name: Fetch what the committed lock says
+        run: |
+          mkdir -p _build
+          sed -E '/^  "(guarded_struct|mishka_[a-z_]+)": /d' mix.lock > "$RUNNER_TEMP/held.lock"
+          cp "$RUNNER_TEMP/held.lock" mix.lock
+          mix deps.get
+          if moved=$(diff "$RUNNER_TEMP/held.lock" mix.lock); then
+            git checkout -q mix.lock
+          else
+            { echo "newer<<END"; grep -E '^[<>]' <<< "$moved" | sed -E 's/^([<>])  *"([^"]+)": \{:([a-z]+), [^,]+, "([^"]+)".*/\1 \2 \4/'; echo "END"; } >> "$GITHUB_OUTPUT"
+          fi
+
+      - run: MIX_ENV=test mix compile --warnings-as-errors
+
+      # The languages amounts are written in. A test fetches nothing (`config/test.exs`), so they go along in the build.
+      - run: MIX_ENV=test mix localize.download_locales ar de fa
+
+      - name: Pack the build for the other jobs
+        run: tar --zstd -cf "$RUNNER_TEMP/build.tar.zst" deps _build mix.lock
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: build
+          path: ${{ runner.temp }}/build.tar.zst
+          compression-level: 0
+          retention-days: 1
+          overwrite: true
+
+      - if: github.ref == 'refs/heads/master' && steps.mix.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            mishka_commerce/deps
+            mishka_commerce/_build
+          key: ${{ steps.key.outputs.mix }}
+
+  lock:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: The committed mix.lock holds what the masters need
+        working-directory: .
+        env:
+          NEWER: ${{ needs.build.outputs.lock }}
+        run: |
+          if [ -z "$NEWER" ]; then
+            echo "Everything ran on the committed mix.lock, with the siblings' own lines aside." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          printf '### mix.lock is behind the masters\n\n`<` is locked, `>` is what a master needs; the other jobs ran with it.\n\n```\n%s\n```\n' "$NEWER" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "::error::A sibling's master needs a package newer than mix.lock has; update and commit it"
+          exit 1
+
+  # One red step hides none of the others.
+  quick:
+    needs: [siblings, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      MIX_ENV: test
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: mishka_commerce
+          persist-credentials: false
+
+      - id: ready
+        uses: ./mishka_commerce/.github/actions/beside-masters
+        with:
+          siblings: ${{ needs.siblings.outputs.list }}
+          build: true
+
+      - run: mix format --check-formatted
+
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: mix ex_dna --max-clones 0
+
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: mix sobelow --config
+
+      # Through eval: with a `hex.*` argument mix.exs takes the Hex releases in place of the siblings.
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        name: mix hex.audit
+        run: mix eval --no-compile 'Mix.Local.append_archives(); Mix.Task.run("hex.audit")'
+
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: mix deps.audit
+
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: mix deps.unlock --check-unused
+
+  lint:
+    needs: [siblings, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      MIX_ENV: test
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: mishka_commerce
+          persist-credentials: false
+
+      - id: ready
+        uses: ./mishka_commerce/.github/actions/beside-masters
+        with:
+          siblings: ${{ needs.siblings.outputs.list }}
+          build: true
+
+      - run: mix credo --strict
+
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: mix mishka_commerce.credence
+
+      - if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: mix mishka_commerce.authorizers
+
+  dialyzer:
+    needs: [siblings, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      MIX_ENV: test
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: mishka_commerce
+          persist-credentials: false
+
+      - uses: ./mishka_commerce/.github/actions/beside-masters
+        with:
+          siblings: ${{ needs.siblings.outputs.list }}
+          build: true
+
+      # Beside other commits of the siblings the nearest PLT is taken, and dialyzer renews what differs.
+      - id: plt
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.mix/dialyxir_*
+            mishka_commerce/_build/test/dialyxir_*
+          key: masters-plt-${{ needs.build.outputs.plt }}${{ needs.siblings.outputs.hash }}
+          restore-keys: |
+            masters-plt-${{ needs.build.outputs.plt }}
+            masters-plt-${{ needs.build.outputs.tools }}
+
+      - run: mix dialyzer --plt
+
+      # Saved before the analysis, so a warning does not cost the next run its PLT.
+      - if: github.ref == 'refs/heads/master' && steps.plt.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.mix/dialyxir_*
+            mishka_commerce/_build/test/dialyxir_*
+          key: masters-plt-${{ needs.build.outputs.plt }}${{ needs.siblings.outputs.hash }}
+
+      - run: mix dialyzer
+
+  test:
+    needs: [siblings, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        partition: [1, 2, 3, 4]
+
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+
+    env:
+      POSTGRES_HOST: localhost
+      MIX_TEST_PARTITION: ${{ matrix.partition }}
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: mishka_commerce
+          persist-credentials: false
+
+      - uses: ./mishka_commerce/.github/actions/beside-masters
+        with:
+          siblings: ${{ needs.siblings.outputs.list }}
+          build: true
+
+      - run: MIX_ENV=test mix ash.codegen ci
+
+      # `mix test`, not `MIX_ENV=test mix test`: an exported MIX_ENV outranks a dep's project_env.
+      - run: mix test --warnings-as-errors --partitions 4

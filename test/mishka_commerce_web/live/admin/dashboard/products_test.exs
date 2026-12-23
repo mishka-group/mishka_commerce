@@ -205,10 +205,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
       menu = site |> opened() |> element("#{row(world, :mug)} [popover]") |> render()
 
       if Code.ensure_loaded?(Tailwind) and function_exported?(Tailwind, :menu_hook, 0),
-        do:
-          assert(menu =~ ~s(phx-hook="#{Function.capture(Tailwind, :menu_hook, 0).()}"),
-            else: refute(menu =~ "phx-hook")
-          )
+        do: assert(menu =~ ~s(phx-hook="#{Function.capture(Tailwind, :menu_hook, 0).()}")),
+        else: refute(menu =~ "phx-hook")
     end
 
     test "each move of the menu says what it does, in a line", %{site: site, world: world} do

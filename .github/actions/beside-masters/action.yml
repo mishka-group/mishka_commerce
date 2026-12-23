@@ -1,0 +1,55 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+name: Beside the masters
+description: >-
+  The start of every job of masters.yml, once Commerce is checked out in ./mishka_commerce: the public
+  siblings beside it at the given commits, Elixir and OTP, and the deps and build the build job saved.
+
+inputs:
+  siblings:
+    description: One "name commit" per line, each a public repository of mishka-group
+    required: true
+  build:
+    description: Takes the deps and the build of this run's build job; empty for the build job itself
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    # mix.exs takes `../<name>` when it is a git checkout, so each one keeps its .git.
+    - name: Check the siblings out
+      shell: bash
+      env:
+        SIBLINGS: ${{ inputs.siblings }}
+      run: |
+        while read -r name commit; do
+          [ -n "$name" ] || continue
+          git init -q "$name"
+          git -C "$name" fetch -q --depth 1 "https://github.com/mishka-group/$name.git" "$commit"
+          git -C "$name" -c advice.detachedHead=false checkout -q FETCH_HEAD
+          [ "$(git -C "$name" rev-parse HEAD)" = "$commit" ]
+          echo "$name $commit"
+        done <<< "$SIBLINGS"
+
+    - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+      with:
+        version-file: mishka_commerce/.tool-versions
+        version-type: strict
+        hexpm-mirrors: |
+          https://builds.hex.pm
+          https://cdn.jsdelivr.net/hex
+
+    - if: inputs.build != ''
+      uses: actions/download-artifact@v8
+      with:
+        name: build
+        path: ${{ runner.temp }}/build
+
+    # Its lock is the one the deps were fetched with: the committed one, unless the job "lock" is red.
+    - if: inputs.build != ''
+      shell: bash
+      run: |
+        tar --zstd -xf "$RUNNER_TEMP/build/build.tar.zst" -C mishka_commerce
+        rm "$RUNNER_TEMP/build/build.tar.zst"
