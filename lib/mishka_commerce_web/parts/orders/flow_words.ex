@@ -33,7 +33,7 @@ defmodule MishkaCommerceWeb.Parts.Orders.FlowWords do
   def target(hours), do: gettext("Within {$time}", time: took(hours * 3_600))
 
   defp tenth(number) do
-    rounded = Float.round(number * 1.0, 1)
+    rounded = Float.round(number, 1)
     if rounded == trunc(rounded), do: trunc(rounded), else: rounded
   end
 
