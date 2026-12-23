@@ -33,6 +33,14 @@ defmodule MishkaCommerce.PluginRunNodeTest do
     refute Plugins.on?(Hooks.QuietCard, site_id)
   end
 
+  test "a plugin put in for every store is off again for the tests that follow", %{
+    site_id: site_id
+  } do
+    on_exit(fn -> refute Plugins.on?(Hooks.SideCard, site_id) end)
+    Test.plug_in(Hooks.SideCard)
+    assert Plugins.on?(Hooks.SideCard, site_id)
+  end
+
   test "a question is refused when the plugin takes too long", %{site_id: site_id} do
     Test.plug_in(Hooks.Asked)
 

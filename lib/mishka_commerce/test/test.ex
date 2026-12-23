@@ -162,9 +162,7 @@ defmodule MishkaCommerce.Test do
   end
 
   def plug_in(plugin, attrs) when is_atom(plugin) and is_map(attrs) do
-    if Plugins.contract?(plugin),
-      do: SettingsState.delete(nil, plugin |> Plugins.plugin_key() |> switch_key())
-
+    if Plugins.contract?(plugin), do: on_everywhere(plugin, Plugins.plugin_key(plugin))
     Installer.register!(plugin, plugin.config(:__event__), Map.merge(priority(plugin), attrs))
   end
 
@@ -175,6 +173,13 @@ defmodule MishkaCommerce.Test do
   """
   @spec plug_in(module()) :: :ok
   def plug_in(plugin) when is_atom(plugin), do: plug_in(plugin, %{})
+
+  defp on_everywhere(plugin, key) do
+    :ok = SettingsState.delete(nil, switch_key(key))
+
+    if plugin not in MishkaCommerce.Application.plugins(),
+      do: on_exit(fn -> SettingsState.put(nil, switch_key(key), %{"value" => false}) end)
+  end
 
   defp join_off(plugin, key) do
     :ok = SettingsState.put(nil, switch_key(key), %{"value" => false})
