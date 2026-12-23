@@ -39,6 +39,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentProvider.Index do
   alias MishkaCommerce.{Events, Money, Settings, Topics}
   alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerce.Pay.{Connection, HeardRow, Keys, Report, Setup, Way, WayInfo, WayRow}
+  alias MishkaCommerce.Plugin.PayWay
   alias MishkaCommerceWeb.{Components, Design, Slots, UIAdapter}
   alias MishkaCommerceWeb.Parts.Pay.{Asked, Can, ConnectWords, ProviderEntry, Words}
   alias MishkaCommerceWeb.Shared.{FormWindow, Paced, Refusal, StoreHost, StoreName, StorePick}
@@ -375,7 +376,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentProvider.Index do
         label: gettext("Of the money of the store"),
         value: ProviderEntry.of_the_money(provider),
         note: gettext("{$amount} in 30 days", amount: Money.format(sums.paid)),
-        icon: ProviderEntry.icon(provider),
+        icon: PayWay.look(provider.id).icon,
         testid: "commerce-provider-stat-share"
       },
       %{

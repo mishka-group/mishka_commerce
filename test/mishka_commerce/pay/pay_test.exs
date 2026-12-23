@@ -6,9 +6,12 @@ defmodule MishkaCommerce.PayTest do
   use MishkaCommerce.Test.Case, async: true
 
   import MishkaCommerce.Test.Pay
+  import Phoenix.LiveViewTest, only: [render_component: 2]
 
   alias MishkaCommerce.{Money, Pay}
   alias MishkaCommerce.Pay.Way
+  alias MishkaCommerce.Plugin.PayWay
+  alias MishkaCommerceWeb.Components
 
   @paid "payment_intent.succeeded"
 
@@ -317,6 +320,27 @@ defmodule MishkaCommerce.PayTest do
       world
       |> act("offers it", &MishkaCommerce.offer_pay_way(way(&1, "stripe:card"), as(&1)))
       |> assert_refused("Stripe is not connected. Connect it first.")
+    end
+
+    test "give their provider its look: its first way's, and a card when nobody described it" do
+      defmodule Marked do
+        use MishkaCommerce.Plugin.PayWay,
+          key: "test_marked",
+          label: "Marked",
+          summary: "With a mark of its own.",
+          provider: "test_bank",
+          tone: :warn,
+          image: "/images/bank.svg"
+      end
+
+      world() |> store(:kiln) |> plug_in(Marked)
+
+      assert PayWay.look("test_bank") == %{icon: "card", tone: :warn, image: "/images/bank.svg"}
+      assert PayWay.look("nobody") == %{icon: "card", tone: :info, image: nil}
+      assert PayWay.look("stripe") != PayWay.look("paypal")
+
+      tile = render_component(&Components.tile/1, PayWay.look("test_bank"))
+      assert tile =~ ~s(src="/images/bank.svg")
     end
 
     test "a plugin's way that cannot pay a sale is left out, and one that fails too" do

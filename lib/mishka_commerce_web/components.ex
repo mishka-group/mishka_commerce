@@ -145,9 +145,10 @@ defmodule MishkaCommerceWeb.Components do
     """
   end
 
-  @doc "An icon on a tinted square tile, the mark of a card or a row."
+  @doc "An icon on a tinted square tile, or a picture in its place: the mark of a card or a row."
   attr(:icon, :string, required: true)
   attr(:tone, :atom, default: :info, values: @tones)
+  attr(:image, :string, default: nil, doc: "the address of a picture drawn instead of the icon")
   attr(:size, :integer, default: 34)
   attr(:class, :any, default: nil)
 
@@ -156,14 +157,15 @@ defmodule MishkaCommerceWeb.Components do
     ~H"""
     <span
       class={[
-        "inline-flex flex-none items-center justify-center rounded-[10px]",
-        Design.tone(@tone).bg,
-        Design.tone(@tone).fg,
+        "inline-flex flex-none items-center justify-center overflow-hidden rounded-[10px]",
+        !@image && Design.tone(@tone).bg,
+        !@image && Design.tone(@tone).fg,
         @class
       ]}
       style={"width: #{@size}px; height: #{@size}px"}
     >
-      <.glyph name={@icon} size={div(@size, 2)} />
+      <img :if={@image} src={@image} alt="" class="size-full object-contain" />
+      <.glyph :if={!@image} name={@icon} size={div(@size, 2)} />
     </span>
     """
   end

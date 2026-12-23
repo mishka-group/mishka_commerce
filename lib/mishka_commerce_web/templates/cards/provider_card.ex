@@ -29,7 +29,12 @@ defmodule MishkaCommerceWeb.Templates.Cards.ProviderCard do
       class={["flex h-full flex-col gap-3 p-4", @entry[:ready?] == false && "bg-[#faf9f6]"]}
     >
       <div class="flex items-start gap-3">
-        <Components.tile icon={@entry[:icon] || "plug"} tone={@entry[:tone] || :info} size={38} />
+        <Components.tile
+          icon={@entry[:icon] || "plug"}
+          tone={@entry[:tone] || :info}
+          image={@entry[:image]}
+          size={38}
+        />
         <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center gap-2">
             <span class="text-[13.5px] font-bold text-[#17161a]">{@entry.name}</span>
