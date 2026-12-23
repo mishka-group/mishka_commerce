@@ -35,6 +35,7 @@ current. A page that is not reachable from here fails `test/mishka_commerce/agen
 | [agents/money.md](agents/money.md) | every amount: its type, sums, filters, rounding, words, and the traps | current; an area moves to it one at a time |
 | [agents/store.md](agents/store.md) | the store, settings, languages, currencies | current |
 | [agents/storefront.md](agents/storefront.md) | what a visitor sees: blocks, pages, search, feeds, SEO, and what the cart gets | current |
+| [agents/mail.md](agents/mail.md) | the emails: which there are, how one is sent once, the page Emails | current |
 | [agents/tables-and-forms.md](agents/tables-and-forms.md) | our gervaz adapter, templates, field types, windows | current |
 | [agents/events-and-plugins.md](agents/events-and-plugins.md) | firing an event, adding a place or a kind | current |
 | [agents/test-kit.md](agents/test-kit.md) | what a test has at hand | current |
@@ -91,6 +92,7 @@ line here, under its area.
 | discounts and segments | [data and pages](handoffs/2026-12-22-discounts-segments.md) |
 | delivery | [data and pages](handoffs/2026-12-22-shipping.md) |
 | orders | [data, placing and the flow](handoffs/2026-12-23-orders.md), [the pages](handoffs/2026-12-23-order-pages.md) |
+| emails | [the emails and their page](handoffs/2026-12-23-emails.md) |
 | storefront | [what a visitor sees, and its admin page](handoffs/2026-12-23-storefront.md) |
 | stock | [data and page](handoffs/2026-12-22-stock.md) |
 | store, settings, languages | [settings](handoffs/2026-12-22-settings.md) |

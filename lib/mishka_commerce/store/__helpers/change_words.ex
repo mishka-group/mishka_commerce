@@ -52,6 +52,7 @@ defmodule MishkaCommerce.Store.Helpers.ChangeWords do
       ["commerce", "orders" | _key] -> gettext("Orders")
       ["commerce", "buyers" | _key] -> gettext("Customers")
       ["commerce", "delivery" | _key] -> gettext("Shipping")
+      ["commerce", area | _key] when area in ["emails", "notices"] -> gettext("Emails")
       _rule -> gettext("Settings")
     end
   end

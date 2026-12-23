@@ -16,7 +16,8 @@ defmodule MishkaCommerce.Storefront.Words do
 
   alias MishkaCmsCore.Runtime.States.SiteState
   alias MishkaCmsCore.Runtime.{Translation, Translations}
-  alias MishkaCommerce.Storefront.{Area, Pages}
+  alias MishkaCommerce.{Areas, Mail}
+  alias MishkaCommerce.Storefront.Pages
 
   @tax %{included: "Tax included", added: "Plus tax"}
   @stock %{
@@ -86,14 +87,15 @@ defmodule MishkaCommerce.Storefront.Words do
   end
 
   @doc """
-  Makes every word of the shop a row of the site in each of its languages, empty until a person translates it on the page
+  Makes every word of the shop and of its emails a row of the site in each of its languages, empty until a person translates it on the page
   Translations. A row that is there stays as it is, so a second run changes nothing.
 
   A word that counts has its one and its many in the row of English too, which is written where it is empty: "1 product".
   """
   @spec ensure!(String.t()) :: :ok
   def ensure!(site_id) do
-    :ok = Translations.register(site_id, Area.words())
+    said = Areas.words() ++ Mail.Words.brought(site_id)
+    :ok = Translations.register(site_id, Enum.uniq(said))
 
     Translation
     |> Ash.Query.for_read(:read_any, %{}, authorize?: false)

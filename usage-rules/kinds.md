@@ -32,7 +32,9 @@ store's switch, the event and the checks come with it.
 | `commerce:reports:splits` | not yet | - |
 | `commerce:live:events` | not yet | - |
 | `commerce:live:boxes` | not yet | - |
-| `commerce:emails:channels` | not yet | - |
+| `commerce:emails:kinds` | now | `MishkaCommerce.Plugin.Email` |
+| `commerce:emails:words` | now | `MishkaCommerce.Plugin.EmailWord` |
+| `commerce:emails:channels` | now | `MishkaCommerce.Plugin.EmailChannel` |
 | `commerce:fields:kinds` | not yet | - |
 | `commerce:fields:records` | not yet | - |
 | `commerce:rules:parts` | not yet | - |
@@ -991,6 +993,112 @@ end
 
 **To draw a product or a variant yourself**, read it with `load: [:look]` and hand the look on: `<Components.swatch look={@variant.look} />` of
 `MishkaCommerceWeb.Components`. No page works out a photo or a colour.
+
+## An email of your own
+
+```elixir
+defmodule MyShop.HowDoYouLikeIt do
+  @moduledoc "Asks a buyer how they like what they bought, a while after it arrived."
+
+  use MishkaCommerce.Plugin.Email,
+    key: "my_shop.review",
+    label: "How do you like it?",
+    summary: "Seven days after delivery",
+    icon: "star",
+    group: "buyers",
+    button: "Write a review",
+    advert: true
+
+  @impl true
+  def words do
+    %{
+      heading: "How do you like it, {name}?",
+      text: "Two minutes of your time help the next buyer a lot."
+    }
+  end
+end
+```
+
+- It is a row of the page Emails, switched, worded and tried out like Commerce's own. What `words/0` and `button` say is English and
+  nothing else: each is a key of the site, translated on the CMS page Translations. What the seller writes on the page Emails wins over both.
+- Whoever knows the moment has it sent, as often as they like. It goes once for each `once`, in the language of its reader:
+  `MishkaCommerce.Mail.post(site_id, "my_shop.review", %{once: order.id, order_id: order.id, link: address})`.
+- `advert: true` is for anything the buyer did not need: it goes only to a customer who said yes, with a link that stops it in one press. Say it
+  honestly, since the store answers for it. `needed: true` asks the seller once more before it is switched off.
+
+```elixir
+defmodule MyShop.HowDoYouLikeItTest do
+  use MishkaCommerce.Test.EmailCase, plugin: MyShop.HowDoYouLikeIt, async: true
+end
+```
+
+## A word in the text of an email
+
+```elixir
+defmodule MyShop.Points do
+  @moduledoc "The loyalty points of the buyer, as a word in the text of an email."
+
+  use MishkaCommerce.Plugin.EmailWord,
+    key: "my_shop.points",
+    label: "Loyalty points",
+    summary: "How many points the buyer has.",
+    word: "points",
+    example: "120",
+    emails: ["confirm"]
+
+  @impl true
+  def value(%{customer_id: nil}, _site_id), do: {:ok, "0"}
+  def value(_known, _site_id), do: {:ok, MishkaCmsCore.Localized.number(1200)}
+end
+```
+
+- The seller writes `{points}`. A text with a word the email does not know is not saved, so a word that leaves with your plugin is taken out of
+  the text that had it, with the blank before it.
+- `value/2` runs in the language of the email, in its job. It answers text and never HTML. One that fails is asked again later, and the email
+  waits for it.
+
+```elixir
+defmodule MyShop.PointsTest do
+  use MishkaCommerce.Test.EmailWordCase, plugin: MyShop.Points, async: true
+end
+```
+
+## Another way than by email
+
+```elixir
+defmodule MyShop.Texting do
+  @moduledoc "Tells a buyer on the phone that a parcel left. The gateway of a test is the process that `told_to/1` names."
+
+  use MishkaCommerce.Plugin.EmailChannel,
+    key: "my_shop.sms",
+    label: "SMS",
+    summary: "A short message to the phone of the order.",
+    icon: "phone"
+
+  @impl true
+  def takes?(message, _site_id), do: message.phone != nil and message.email == "shipped"
+
+  @impl true
+  def send(%{phone: "+1 555 0199"}, _site_id), do: {:refused, "The number does not exist."}
+  def send(%{phone: "+1 555 0198"}, _site_id), do: {:error, "The gateway did not answer."}
+
+  def send(message, _site_id) do
+    Kernel.send(self(), {:texted, message})
+    {:ok, "sms-" <> message.id}
+  end
+end
+```
+
+- Each message is sent by a job of its own beside the email. Hand the gateway `message.id`, the same at each try, so nobody is told twice.
+- `{:error, sentence}` is tried again, `{:refused, sentence}` is final. Both are read by the seller in "What was sent": write no phone and no name in them.
+- An advert comes only for a customer who said yes to text messages. A test order never comes.
+- A provider that says later what became of an email (it came back, it was opened) is written in with `MishkaCommerce.Mail.heard/3`.
+
+```elixir
+defmodule MyShop.TextingTest do
+  use MishkaCommerce.Test.EmailChannelCase, plugin: MyShop.Texting, async: true
+end
+```
 
 ## Your own settings in a plugin
 

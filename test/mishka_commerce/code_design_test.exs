@@ -16,6 +16,8 @@ defmodule MishkaCommerce.CodeDesignTest do
 
   @asks_itself %{
     "lib/mishka_commerce/buyers/segments.ex" => "a job tells of many customers who moved at once",
+    "lib/mishka_commerce/mail/sending.ex" =>
+      "the plugin may change the words of an email, outside the transaction that hands it over",
     "lib/mishka_commerce/offers/offers.ex" =>
       "the plugin may change the amount, which is read back",
     "lib/mishka_commerce/pay/pay.ex" => "money that is not ours yet has no action to tell it",
@@ -36,6 +38,8 @@ defmodule MishkaCommerce.CodeDesignTest do
     {MishkaCommerce.Buyers.Customer, :custom} => "the admin's own fields: a schema as data (#56)",
     {MishkaCommerce.Buyers.Segment, :conditions} =>
       "`Condition.builder/1` with the fields of the store",
+    {MishkaCommerce.Mail.Letter, :words} =>
+      "its names are the words in braces a plugin gives, each a text (`Mail.post/3`)",
     {MishkaCommerce.Orders.ChangeForm, :units} =>
       "a form with no table: `Orders.Changing` checks each count",
     {MishkaCommerce.Orders.Order, :custom} => "the admin's own fields: a schema as data (#56)",
