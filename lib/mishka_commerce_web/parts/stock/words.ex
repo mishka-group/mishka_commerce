@@ -22,6 +22,11 @@ defmodule MishkaCommerceWeb.Parts.Stock.Words do
   defp values(%{option_values: %{} = values}), do: values |> Enum.sort() |> Enum.map(&elem(&1, 1))
   defp values(_plain), do: []
 
+  @doc "What it is beside the others of its product: its options, or what stands for them when there are none."
+  @spec kind_of(map()) :: String.t()
+  def kind_of(%{is_set: true} = shelf), do: options(shelf) || gettext("One set")
+  def kind_of(shelf), do: options(shelf) || gettext("One size")
+
   @doc "The product and its options on one line, each kept in its own direction: an Arabic name, then \"250 g\"."
   @spec variant(map() | nil) :: String.t()
   def variant(nil), do: gettext("A variant that is gone")

@@ -12,17 +12,17 @@ defmodule MishkaCommerceWeb.Parts.Stock.BatchCard do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Localized
-  alias MishkaCmsCoreWeb.Templates.SiteCell
   alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerceWeb.{Components, Design}
   alias MishkaCommerceWeb.Parts.Stock.{List, Words}
+  alias MishkaCommerceWeb.Shared.StoreName
   alias MishkaCommerceWeb.Templates.Parts
 
   @doc "What the card draws."
   @spec entry(map(), map()) :: map()
   def entry(batch, %{current_user: user}) do
     days = batch.due_in
-    store = if is_nil(user.site_id), do: SiteCell.name(batch)
+    store = if is_nil(user.site_id), do: StoreName.of(batch.site_id)
 
     %{
       name: batch.name,
@@ -85,7 +85,7 @@ defmodule MishkaCommerceWeb.Parts.Stock.BatchCard do
           :for={line <- @entry.lines}
           class="flex items-center gap-2 text-xs font-semibold text-[#3a382f]"
         >
-          <Components.swatch icon="box" size={18} class="rounded-[5px]!" />
+          <Components.swatch look={line.shelf && line.shelf.look} size={16} class="rounded-[5px]!" />
           <span class="min-w-0 flex-1 truncate">{Words.variant(line.shelf)}</span>
           <span class="font-extrabold text-[#177a53]">{Words.signed(line.quantity)}</span>
         </div>

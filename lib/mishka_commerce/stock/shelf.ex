@@ -200,6 +200,14 @@ defmodule MishkaCommerce.Stock.Shelf do
   end
 
   calculations do
+    calculate :look, :struct, {MishkaCommerce.Catalogue.Calculations.Look, of: :variant} do
+      public? true
+      filterable? false
+      sortable? false
+      constraints instance_of: MishkaCommerce.Catalogue.Look
+      description "Its photo, or its tile: what every page draws of it."
+    end
+
     calculate :units, :integer, expr(on_shelf - held - pre_ordered)
 
     calculate :to_sell,

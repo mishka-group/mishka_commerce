@@ -9,6 +9,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
   import Ecto.Query, only: [from: 2]
   import MishkaCommerce.Test.Stock
 
+  alias MishkaCmsCore.Runtime.Media
   alias MishkaCommerce.{Repo, Settings, Test}
   alias MishkaCommerce.Test.{Catalogue, World}
   alias MishkaCommerce.Test.Hooks.{StockFilter, StockPlaces}
@@ -733,6 +734,47 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
       view
       |> element("[data-testid=commerce-stock-grid]")
       |> render_change(%{"rows" => %{id => %{"to_sell" => units}}})
+    end
+  end
+
+  describe "what each thing looks like" do
+    test "a row, its drawer, a batch and the log show the colour and the icon of the variant", %{
+      site: site,
+      world: world
+    } do
+      glaze = [%{name: "Glaze", values: ["Moss"], looks: %{"Moss" => %{color: "#8f9f7c"}}}]
+      world = sells(world, :mug, "Mug", options: glaze, icon: "cup") |> stocked(:mug, 3)
+      %{media_id: id} = world |> Catalogue.read(:mug, :photos) |> hd()
+      Media |> Ash.get!(id, tenant: site.id, authorize?: false) |> Ash.destroy!(authorize?: false)
+      %{id: variant} = Catalogue.variant(world, :mug)
+
+      MishkaCommerce.expect_batch!(
+        %{name: "Kiln load", arrives_in: 3, lines: [%{variant_id: variant, quantity: 5}]},
+        tenant: site.id,
+        authorize?: false
+      )
+
+      view = list(admin_conn(site, @keeper))
+      tile = "[style*='#8f9f7c']"
+      assert has_element?(view, "#commerce-stock #{tile} svg")
+      assert has_element?(view, "[data-testid=commerce-stock-coming] #{tile}")
+      assert has_element?(view, "[data-testid=commerce-stock-log] #{tile}")
+
+      render_click(view, "stock_open", %{"id" => variant})
+      at_rest(view)
+      assert has_element?(view, "[data-testid=commerce-stock-variant-look] #{tile}")
+    end
+
+    test "a draft and a product with no option are in the list, and say so", %{
+      site: site,
+      world: world
+    } do
+      texts = [%{language: Catalogue.main(world), name: "Bud vase"}]
+      Catalogue.draft(world, :vase, texts: texts)
+      html = site |> admin_conn(@keeper) |> list() |> render()
+      assert html =~ "Bud vase"
+      assert html =~ "One size"
+      assert html =~ "draft"
     end
   end
 
