@@ -61,6 +61,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Shipping.Index do
     StoreSwitch
   }
 
+  alias MishkaGervaz.Messages
   alias MishkaGervaz.Table.Web.Live, as: Table
   alias MishkaGervaz.Toast
 
@@ -176,7 +177,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Shipping.Index do
     new_socket = assign(socket, :try, try)
 
     if connected?(socket),
-      do: start_async(new_socket, :try, fn -> TryOut.ask(site_id, currency, size, place) end),
+      do:
+        Messages.start_async(new_socket, :try, fn ->
+          TryOut.ask(site_id, currency, size, place)
+        end),
       else: new_socket
   end
 
@@ -411,7 +415,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Shipping.Index do
   defp cover_said(assigns) do
     gettext("{$countries} of {$all} in the list",
       countries: Words.countries(covered(assigns)),
-      all: Localized.number(length(Countries.codes()))
+      all: length(Countries.codes())
     )
   end
 
@@ -461,7 +465,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Shipping.Index do
   defp paused_said(0), do: gettext("all of them deliver")
 
   defp paused_said(count),
-    do: gettext("{$count} paused", count: Localized.number(count))
+    do: gettext("{$count} paused", count: count)
 
   defp gap_note([]), do: gettext("every country is in a zone")
 
