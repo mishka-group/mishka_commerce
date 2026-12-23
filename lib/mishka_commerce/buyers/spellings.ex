@@ -19,7 +19,7 @@ defmodule MishkaCommerce.Buyers.Spellings do
   alias MishkaCommerce.Buyers.{Customer, Helpers}
   alias MishkaCommerce.Orders.Order
   alias MishkaCommerce.Stock.BackInStockRequest
-  alias MishkaCommerce.Store.StoreProfile
+  alias MishkaCommerce.Store.Helpers.EveryStore
 
   @respelled [:mishka_cms, :commerce_buyers, :respelled]
 
@@ -78,14 +78,7 @@ defmodule MishkaCommerce.Buyers.Spellings do
 
   @doc "Runs at the start of a node: `mend/1` for every store, one after the other."
   @spec mend_all() :: :ok
-  def mend_all do
-    StoreProfile
-    |> Ash.Query.set_context(%{shared: %{private: %{multitenancy: :bypass_all}}})
-    |> Ash.Query.select([:site_id])
-    |> Ash.Query.sort(:site_id)
-    |> Ash.read!(authorize?: false)
-    |> Enum.each(&mend(&1.site_id))
-  end
+  def mend_all, do: EveryStore.each(&mend/1)
 
   defp as_system(site_id), do: [tenant: site_id, authorize?: false]
 end
