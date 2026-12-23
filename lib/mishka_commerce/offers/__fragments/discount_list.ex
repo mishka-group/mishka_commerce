@@ -228,7 +228,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
 
       row_actions do
         actions_layout do
-          width "198px"
+          width "150px"
         end
 
         action :mend do
@@ -316,8 +316,9 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
         template MishkaCommerceWeb.Templates.Rows
 
         template_options dense: true,
-                         min_width: 1090,
+                         min_width: 948,
                          testid: "commerce-discounts",
+                         found: &List.found/1,
                          more: &List.more/0,
                          empty_text: &List.empty_text/0
       end

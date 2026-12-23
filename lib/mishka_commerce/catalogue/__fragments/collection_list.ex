@@ -112,7 +112,7 @@ defmodule MishkaCommerce.Catalogue.Fragments.CollectionList do
 
         template_options card: Cards.CollectionCard,
                          entry: {CollectionCards, :card},
-                         card_width: 340,
+                         card_width: 300,
                          surface: true,
                          testid: "commerce-collections",
                          found: &CollectionCards.found/1,

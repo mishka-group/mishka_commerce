@@ -268,6 +268,20 @@ defmodule MishkaCommerceWeb.Parts.Offers.List do
 
   def by_kind(query, _any, _state), do: query
 
+  @doc "How many the list holds with the filters as they are, beside the filters."
+  @spec found(non_neg_integer()) :: String.t()
+  def found(count) do
+    gettext(
+      """
+      .input {$count :number}
+      .match $count
+      one {{{$count} discount}}
+      *   {{{$count} discounts}}\
+      """,
+      count: count
+    )
+  end
+
   @doc "The orders the list can be put in, beside its own: the running first, the drafts last."
   @spec order_options() :: [{String.t(), String.t()}]
   def order_options do

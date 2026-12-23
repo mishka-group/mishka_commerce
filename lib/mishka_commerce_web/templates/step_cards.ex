@@ -218,14 +218,19 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
     """
   end
 
+  @icons "[&_.lbl]:sr-only min-[641px]:[&_button:not([role=switch])]:size-[26px] min-[641px]:[&_button:not([role=switch])]:p-0"
+
   attr(:step, :map, required: true)
   attr(:table, :map, required: true)
   attr(:head, :boolean, required: true)
 
   defp line_card(assigns) do
+    assigns = assign(assigns, :icons, @icons)
+
     ~H"""
     <div class={[
-      "relative flex items-center gap-3 rounded-[10px] bg-[#faf9f6] py-1.5 ps-3 pe-2",
+      "relative flex items-center rounded-[10px] bg-[#faf9f6] py-1.5 ps-3 pe-2",
+      (@step.entry[:icons?] && "gap-2.5") || "gap-3",
       @step.entry[:icons?] && "max-[640px]:flex-wrap max-[640px]:justify-end"
     ]}>
       <Parts.open_link table={@table} record={@step.record} />
@@ -270,7 +275,7 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
       <span
         :if={@step.entry[:price]}
         class={[
-          "w-[110px] flex-none text-end text-[12.5px] font-semibold text-[#17161a] max-[760px]:hidden",
+          "w-[110px] flex-none text-[12.5px] font-semibold text-[#17161a] max-[760px]:hidden",
           Components.space_font()
         ]}
       >
@@ -279,7 +284,7 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
       <span
         :if={@step.entry[:stock]}
         class={[
-          "w-[100px] flex-none text-[11.5px] font-semibold max-[760px]:hidden",
+          "w-[82px] flex-none text-[11.5px] font-semibold max-[760px]:hidden",
           stock_color(@step.entry)
         ]}
       >
@@ -335,7 +340,7 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
         :if={@table.actions?}
         table={@table}
         record={@step.record}
-        class={(@step.entry[:icons?] && "[&_.lbl]:sr-only") || ""}
+        class={(@step.entry[:icons?] && @icons) || ""}
       />
     </div>
     """

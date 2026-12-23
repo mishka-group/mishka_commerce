@@ -329,7 +329,8 @@ defmodule MishkaCommerceWeb.Templates.Parts do
       id={"#{@table.static.id}-filters"}
       class={[
         "mk-filters flex flex-wrap items-end gap-2 px-5 pt-2.5 pb-3 max-[980px]:px-0",
-        @table.options[:filter_labels] && "mk-labelled"
+        @table.options[:filter_labels] && "mk-labelled",
+        match?([%{type: :text}], @others) && "min-[641px]:[&>form>div:last-child]:max-w-[280px]"
       ]}
       data-testid={@table.testid <> "-filters"}
     >

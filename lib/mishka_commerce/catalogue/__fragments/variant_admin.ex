@@ -80,7 +80,7 @@ defmodule MishkaCommerce.Catalogue.Fragments.VariantAdmin do
               phone: :title,
               stays: true,
               tile: 30,
-              look: {VariantRow, :look},
+              look: {VariantRow, :tile},
               sub: {VariantRow, :sub},
               mark: {VariantRow, :mark}
             }
