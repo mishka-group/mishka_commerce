@@ -3,6 +3,7 @@
     "key": "guji",
     "status": "live",
     "type": "Coffee",
+    "icon": "cup",
     "customs_code": "0901.21",
     "sold": 1730,
     "added_days_ago": 520,
@@ -36,7 +37,8 @@
         "cost_minor": 2852,
         "weight_grams": 270,
         "stock": 48,
-        "tile": "#6b4a3a"
+        "tile": "#6b4a3a",
+        "waiting": 0
       },
       {
         "sku": "DB-GUJ-250-FL",
@@ -50,7 +52,8 @@
         "cost_minor": 2852,
         "weight_grams": 270,
         "stock": 20,
-        "tile": "#6b4a3a"
+        "tile": "#6b4a3a",
+        "waiting": 0
       },
       {
         "sku": "DB-GUJ-1K-WB",
@@ -64,7 +67,8 @@
         "cost_minor": 9890,
         "weight_grams": 1040,
         "stock": 6,
-        "tile": "#6b4a3a"
+        "tile": "#6b4a3a",
+        "waiting": 0
       }
     ]
   },
@@ -72,6 +76,7 @@
     "key": "haraz",
     "status": "live",
     "type": "Coffee",
+    "icon": "cup",
     "customs_code": "0901.21",
     "sold": 402,
     "added_days_ago": 300,
@@ -105,7 +110,8 @@
         "cost_minor": 6490,
         "weight_grams": 270,
         "stock": 9,
-        "tile": "#7a4f3c"
+        "tile": "#7a4f3c",
+        "waiting": 0
       },
       {
         "sku": "DB-HRZ-250-FL",
@@ -119,7 +125,8 @@
         "cost_minor": 6490,
         "weight_grams": 270,
         "stock": 3,
-        "tile": "#7a4f3c"
+        "tile": "#7a4f3c",
+        "waiting": 0
       }
     ]
   },
@@ -127,6 +134,7 @@
     "key": "blend",
     "status": "live",
     "type": "Coffee",
+    "icon": "cup",
     "customs_code": "0901.21",
     "sold": 2480,
     "added_days_ago": 700,
@@ -158,7 +166,8 @@
         "cost_minor": 2160,
         "weight_grams": 270,
         "stock": 70,
-        "tile": "#3d2b24"
+        "tile": "#3d2b24",
+        "waiting": 0
       },
       {
         "sku": "DB-ESP-1K",
@@ -171,7 +180,8 @@
         "cost_minor": 7560,
         "weight_grams": 1040,
         "stock": 12,
-        "tile": "#3d2b24"
+        "tile": "#3d2b24",
+        "waiting": 0
       }
     ]
   },
@@ -179,6 +189,7 @@
     "key": "qahwa",
     "status": "live",
     "type": "Coffee",
+    "icon": "leaf",
     "customs_code": "0901.21",
     "sold": 1190,
     "added_days_ago": 640,
@@ -206,7 +217,8 @@
         "cost_minor": 1824,
         "weight_grams": 520,
         "stock": 33,
-        "tile": "#c9a96a"
+        "tile": "#c9a96a",
+        "waiting": 0
       }
     ]
   },
@@ -214,6 +226,7 @@
     "key": "dallah",
     "status": "live",
     "type": "Serving",
+    "icon": "pot",
     "customs_code": "7418.10",
     "sold": 214,
     "added_days_ago": 240,
@@ -245,7 +258,8 @@
         "cost_minor": 12000,
         "weight_grams": 850,
         "stock": 4,
-        "tile": "#c8a14d"
+        "tile": "#c8a14d",
+        "waiting": 0
       },
       {
         "sku": "DB-DLH-STL",
@@ -258,7 +272,8 @@
         "cost_minor": 9000,
         "weight_grams": 800,
         "stock": 11,
-        "tile": "#b9bcc2"
+        "tile": "#b9bcc2",
+        "waiting": 0
       }
     ]
   },
@@ -266,6 +281,7 @@
     "key": "finjan",
     "status": "live",
     "type": "Serving",
+    "icon": "cup",
     "customs_code": "6911.10",
     "sold": 356,
     "added_days_ago": 280,
@@ -297,7 +313,8 @@
         "cost_minor": 4275,
         "weight_grams": 420,
         "stock": 15,
-        "tile": "#f1efe9"
+        "tile": "#f1efe9",
+        "waiting": 3
       },
       {
         "sku": "DB-FNJ-GLD-6",
@@ -310,7 +327,8 @@
         "cost_minor": 5400,
         "weight_grams": 420,
         "stock": 0,
-        "tile": "#e2c98a"
+        "tile": "#e2c98a",
+        "waiting": 6
       }
     ]
   }

@@ -97,6 +97,7 @@ defmodule MishkaCommerce.Events do
     "commerce:order:steps",
     "commerce:order:documents",
     "commerce:product_edit:kinds",
+    "commerce:product_edit:palettes",
     "commerce:collections:rules",
     "commerce:shipping:rates",
     "commerce:shipping:carriers",

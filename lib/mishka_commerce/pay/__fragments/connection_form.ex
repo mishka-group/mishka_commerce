@@ -16,6 +16,7 @@ defmodule MishkaCommerce.Pay.Fragments.ConnectionForm do
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerceWeb.FieldTypes.{ChoiceCards, StructFields}
+  alias MishkaCommerceWeb.FormTemplates.Chosen
   alias MishkaCommerceWeb.Parts.Pay.ConnectWords
 
   mishka_gervaz do
@@ -113,6 +114,10 @@ defmodule MishkaCommerce.Pay.Fragments.ConnectionForm do
             label fn -> dgettext("mishka_gervaz", "Live keys: real money") end
           end
         end
+      end
+
+      events do
+        submit Chosen.Submit
       end
 
       presentation do

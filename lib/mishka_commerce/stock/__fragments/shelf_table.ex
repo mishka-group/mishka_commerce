@@ -48,7 +48,8 @@ defmodule MishkaCommerce.Stock.Fragments.ShelfTable do
             :draft,
             :all_gone,
             :pre_ordered,
-            :by_place
+            :by_place,
+            :look
           ]
 
           master [:site]
@@ -75,6 +76,7 @@ defmodule MishkaCommerce.Stock.Fragments.ShelfTable do
             :all_gone,
             :is_set,
             :waiting,
+            :look,
             :site_id
           ]
 

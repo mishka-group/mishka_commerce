@@ -13,8 +13,9 @@ defmodule MishkaCommerceWeb.Parts.Offers.Words do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Localized
+  alias MishkaCommerce.Buyers.Segments
   alias MishkaCommerce.Helpers.FormStore
-  alias MishkaCommerce.Money
+  alias MishkaCommerce.{Money, Offers}
   alias MishkaCommerce.Offers.{Apply, Cart, Kinds, Offer, Offered}
   alias MishkaCommerceWeb.Parts.Offers.Fields
 
@@ -59,6 +60,63 @@ defmodule MishkaCommerceWeb.Parts.Offers.Words do
   def called(%{code: code}) when is_binary(code), do: code
   def called(%{name: name}), do: name
 
+  @doc """
+  Why a discount gives nothing, nil while something it is for is there: "Gives nothing: the collection it was for is
+  deleted". It needs `for_nothing` and `for_nobody`.
+  """
+  @spec gone(map()) :: String.t() | nil
+  def gone(%{for_nothing: true, product_ids: [], collection_ids: collections}) do
+    gettext(
+      """
+      .input {$count :number}
+      .match $count
+      one {{Gives nothing: the collection it was for is deleted}}
+      *   {{Gives nothing: the collections it was for are deleted}}\
+      """,
+      count: length(collections)
+    )
+  end
+
+  def gone(%{for_nothing: true, product_ids: products, collection_ids: []}) do
+    gettext(
+      """
+      .input {$count :number}
+      .match $count
+      one {{Gives nothing: the product it was for is deleted}}
+      *   {{Gives nothing: the products it was for are deleted}}\
+      """,
+      count: length(products)
+    )
+  end
+
+  def gone(%{for_nothing: true}), do: gettext("Gives nothing: all it was for is deleted")
+  def gone(%{for_nobody: true}), do: gettext("Gives nothing: the segment it was for is deleted")
+  def gone(_something_is_there), do: nil
+
+  @doc """
+  What deleting this product or this collection does to the discounts that are only for it, to end the question before
+  it: " One discount is only for it, and gives nothing after that." Empty when there is none.
+  """
+  @spec only_for(struct()) :: String.t()
+  def only_for(thing) do
+    case Offers.only_for(thing) do
+      0 -> ""
+      count -> " " <> only_for_it(count)
+    end
+  end
+
+  defp only_for_it(count) do
+    gettext(
+      """
+      .input {$count :number}
+      .match $count
+      one {{{$count} discount is only for it, and gives nothing after that.}}
+      *   {{{$count} discounts are only for it, and give nothing after that.}}\
+      """,
+      count: count
+    )
+  end
+
   @doc "When it runs."
   @spec runs(map()) :: String.t()
   def runs(%{state: :draft}), do: gettext("not started")
@@ -94,19 +152,28 @@ defmodule MishkaCommerceWeb.Parts.Offers.Words do
 
     case offer(state) do
       {:ok, offer} ->
-        [
-          how(state),
-          first_order(state),
-          example(offer, currency),
-          beginning(state),
-          limits(state)
-        ]
-        |> Enum.reject(&is_nil/1)
-        |> Enum.join(" ")
+        if Fields.for_what_is_gone?(state),
+          do:
+            gettext(
+              "What it was for is deleted, so no cart gets it until you pick something else."
+            ),
+          else: promise(state, offer, currency)
 
       :not_yet ->
         ""
     end
+  end
+
+  defp promise(state, offer, currency) do
+    [
+      how(state),
+      first_order(state),
+      example(offer, currency),
+      beginning(state),
+      limits(state)
+    ]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.join(" ")
   end
 
   defp offer(state) do
@@ -173,9 +240,10 @@ defmodule MishkaCommerceWeb.Parts.Offers.Words do
   defp segment(state) do
     case Fields.value(state, :segment_id) do
       id when is_binary(id) ->
-        Enum.find_value(Fields.segments(state), :gone, fn {name, one} ->
-          one == id && {:in, name}
-        end)
+        state
+        |> FormStore.store()
+        |> Segments.names()
+        |> Enum.find_value(:gone, fn {name, one} -> one == id && {:in, name} end)
 
       _none ->
         :everybody

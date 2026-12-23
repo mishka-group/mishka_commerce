@@ -33,7 +33,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
 
   A key or a password that a plugin's kind asks for is never kept: the page says that it must be typed again.
 
-  `?language=` opens it on a language, and `?at=sold_out` at the rule for a variant that is sold out.
+  `?language=` opens it on a language, `?at=sold_out` at the rule for a variant that is sold out, and `?at=weight` at the
+  first weight that is missing. The form comes after the page, so it says when it is drawn, and the page looks there then.
 
   Four places take a plugin's sections: `commerce:product_edit:sections`, `commerce:product_edit:set`,
   `commerce:product_edit:related` and `commerce:product_edit:sold_out`. The kinds of a product come from
@@ -63,8 +64,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
   alias MishkaCommerce.{Failure, Limits}
   alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerceWeb.{Components, UIAdapter}
+  alias MishkaCommerceWeb.FieldTypes.ProductDraft
   alias MishkaCommerceWeb.Parts.Catalogue.Editor.{Cards, Draft, Held, TakeBack}
   alias MishkaCommerceWeb.Parts.Catalogue.ProductRow
+  alias MishkaCommerceWeb.Parts.Offers.Words
   alias MishkaCommerceWeb.Shared.{LiveSwitch, Refusal, StoreName, StorePick}
   alias MishkaGervaz.Form.Web.Live, as: Form
   alias MishkaGervaz.Toast
@@ -93,7 +96,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
         saved: nil,
         newer?: false,
         looks: 0,
-        look_at: nil
+        look_at: nil,
+        opens_at: nil
       )
       |> Ask.attach()
       |> LiveSwitch.tables("products", &heard/1)
@@ -127,7 +131,19 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
     {:noreply, new_socket}
   end
 
-  defp at(socket, "sold_out"), do: look(socket, "#{@form}-form_sold_out_way")
+  defp at(socket, "sold_out"), do: assign(socket, :opens_at, "#{@form}-form_sold_out_way")
+
+  defp at(%{assigns: %{product: %{variants: variants}}} = socket, "weight") do
+    case Enum.find(variants, &(&1.active and is_nil(&1.weight_grams))) do
+      nil ->
+        socket
+
+      %{id: id} ->
+        cell = ProductDraft.cell_id("#{@form}-form_variants_grid", "#{id}.grams")
+        assign(socket, :opens_at, cell)
+    end
+  end
+
   defp at(socket, _nowhere), do: socket
 
   defp store(%{assigns: %{current_user: user}} = socket, site_id) do
@@ -248,7 +264,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
       body:
         gettext(
           "It leaves the site and every list for good. Orders that were placed keep its name and price. To delete it, type its name."
-        ),
+        ) <> Words.only_for(product),
       tone: :danger,
       answer: name,
       answer_label: gettext("Name of the product"),

@@ -113,4 +113,45 @@ defmodule MishkaCommerce.Storefront.ItemTest do
     assert Storefront.policies(site, %{}) == []
     assert %{price?: false} = Storefront.filters(site, %{})
   end
+
+  @glaze [%{name: "Glaze", values: ["Oat", "Moss"], looks: %{"Moss" => %{color: "#8f9f7c"}}}]
+
+  test "a value shows the colour a seller gave it, beside its word" do
+    world = world() |> store(:plain) |> shop_pages() |> live(:mug, options: @glaze)
+    assert [%{values: values}] = page(world, :mug).page.options
+
+    assert [%{value: "Oat", swatch: nil}, %{value: "Moss", swatch: %{color: "#8f9f7c"}}] = values
+  end
+
+  test "a photo of one variant is not shown for another" do
+    world = world() |> store(:plain) |> shop_pages()
+
+    photos = [
+      %{media_id: picture(world), variant: %{"Glaze" => "Moss"}},
+      %{media_id: picture(world)}
+    ]
+
+    world = live(world, :mug, options: @glaze, photos: photos)
+    %{photo: %{picture: %{relative_path: moss}}} = card(world, :mug)
+
+    shown = fn value ->
+      for photo <- page(world, :mug, variant(world, :mug, %{"Glaze" => value}).id).page.photos,
+          do: photo.picture.relative_path
+    end
+
+    assert [^moss, all] = shown.("Moss")
+    assert shown.("Oat") == [all, moss]
+  end
+
+  test "one whose picture was thrown away stands as its tile, on a card and on its page" do
+    world = world() |> store(:plain) |> shop_pages() |> live(:mug, color: "#a05a42", icon: "cup")
+    assert %{photo: %{}, look: nil} = card(world, :mug)
+
+    MishkaCmsCore.Runtime.Media
+    |> Ash.read!(tenant: site_id(world), authorize?: false, page: false)
+    |> Enum.each(&Ash.destroy!(&1, tenant: site_id(world), authorize?: false))
+
+    assert %{photo: nil, look: %{color: "#a05a42", icon: "cup"}} = card(world, :mug)
+    assert %{photo: nil, look: %{color: "#a05a42"}, page: %{photos: []}} = page(world, :mug)
+  end
 end

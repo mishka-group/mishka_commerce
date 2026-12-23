@@ -12,7 +12,7 @@ defmodule MishkaCommerce.Delivery.Fragments.RateList do
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerceWeb.FieldTypes.{Money, PriceSteps, StructFields}
-  alias MishkaCommerceWeb.FormTemplates.TypedPick
+  alias MishkaCommerceWeb.FormTemplates.{Chosen, TypedPick}
   alias MishkaCommerceWeb.Parts.Delivery.{Fields, RateCells}
   alias MishkaCommerceWeb.Templates.{Actions, MiniRows}
 
@@ -325,7 +325,7 @@ defmodule MishkaCommerce.Delivery.Fragments.RateList do
       events do
         relation TypedPick.Relation
         validation TypedPick.Validation
-        submit TypedPick.Submit
+        submit Chosen.Submit
       end
 
       hooks do

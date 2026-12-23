@@ -61,7 +61,7 @@ defmodule MishkaCommerce.Catalogue.Fragments.VariantAdmin do
           ui do
             type Columns.Product
             width "minmax(180px,1.3fr)"
-            extra %{phone: :title, photo: {VariantRow, :photo}}
+            extra %{phone: :title, look: {VariantRow, :look}}
           end
         end
 

@@ -7,9 +7,13 @@ defmodule MishkaCommerce.Catalogue.Samples do
   The products of a sample store (`MishkaCommerce.Dev.Samples`), each made and set live through the
   catalogue's own actions, as the store's owner.
 
-  A product is known again by the SKU of its first variant. The design has no photos, so each gets one
-  or two of the pictures the CMS's own seed put in the site's library. A site with no picture gets its
-  products as drafts, since none goes live without one.
+  A product is known again by the SKU of its first variant. Each has the design's icon, and each value of its options the
+  design's colour. The product has that of its first variant.
+
+  The design has no photos, and none goes live without one, so each gets a picture the CMS's own seed put in the site's
+  library (no portrait and no logo), and a site with no picture gets its products as drafts. Once it is live most give it back, as if it was thrown
+  out of the library: they are drawn as the design has them. Every fifth keeps its photo, and the next has one of a single
+  variant, so a person sees all there is.
 
   The matcha store's starter set is a set: its parts are the tea, the whisk, the scoop and the first bowl.
   Kiln's teapot is sold ahead. A language with no name in the design is not translated yet, and one with no description is a
@@ -19,11 +23,13 @@ defmodule MishkaCommerce.Catalogue.Samples do
   require Ash.Query
 
   alias MishkaCmsCore.Runtime.{Languages, Media}
-  alias MishkaCommerce.Catalogue.Variant
+  alias MishkaCommerce.Catalogue.{Photo, Variant}
   alias MishkaCommerce.Dev.{Sample, Samples}
   alias MishkaCommerce.Helpers.TimeZones
 
   @variant ["sku", "price_minor", "compare_at_minor", "cost_minor", "weight_grams"]
+  @photo 0
+  @one_variant 1
   @sets %{"MD-SET-1" => ["MD-MAT-30", "MD-CHS", "MD-CSK", "MD-CWN-SHI"]}
   @ahead %{"teapot" => 21}
 
@@ -38,7 +44,7 @@ defmodule MishkaCommerce.Catalogue.Samples do
     missing
     |> Enum.with_index()
     |> Enum.sort_by(fn {row, _index} -> is_map_key(@sets, sku(row)) end)
-    |> Enum.each(fn {row, index} -> make(row, chosen(pictures, index), sample) end)
+    |> Enum.each(fn {row, index} -> make(row, index, chosen(pictures, index), sample) end)
 
     filled = %{made: length(missing), kept: length(kept)}
 
@@ -58,13 +64,29 @@ defmodule MishkaCommerce.Catalogue.Samples do
     |> MapSet.new(& &1.sku)
   end
 
-  defp make(row, pictures, sample) do
+  defp make(row, index, pictures, sample) do
     opts = [tenant: sample.site_id, actor: sample.actor]
 
     row
-    |> facts(pictures, sample)
+    |> facts(index, pictures, sample)
     |> MishkaCommerce.create_product!(opts)
     |> publish(row["status"], pictures, opts)
+    |> bare(rem(index, 5), opts)
+  end
+
+  defp bare(_product, index, _opts) when index in [@photo, @one_variant], do: :ok
+
+  defp bare(%{id: id}, _index, opts) do
+    Photo
+    |> Ash.Query.filter(product_id == ^id)
+    |> Ash.read!(tenant: opts[:tenant], authorize?: false)
+    |> Enum.each(
+      &Ash.destroy!(&1,
+        action: :destroy,
+        tenant: opts[:tenant],
+        authorize?: false
+      )
+    )
   end
 
   defp publish(product, "live", [_photo | _more], opts),
@@ -72,20 +94,35 @@ defmodule MishkaCommerce.Catalogue.Samples do
 
   defp publish(product, _draft, _pictures, _opts), do: product
 
-  defp facts(row, pictures, sample) do
+  defp facts(row, index, pictures, sample) do
     content = %{
       texts: texts(row, sample.site_id),
       options: options(row),
       variants: Enum.map(row["variants"], &variant(&1, row["options"])),
-      photos: Enum.map(pictures, &%{media_id: &1}),
+      photos: photos(row, rem(index, 5), pictures),
       parts: parts(sku(row), sample.site_id)
     }
 
     Map.merge(
-      %{type: row["type"], customs_code: row["customs_code"], content: content},
+      %{
+        type: row["type"],
+        icon: row["icon"],
+        color: hd(row["variants"])["tile"],
+        customs_code: row["customs_code"],
+        content: content
+      },
       sold_out(row, sample.site_id)
     )
   end
+
+  defp photos(
+         %{"options" => [_one | _more] = names, "variants" => [variant | _others]},
+         @one_variant,
+         [picture | _more_of_them]
+       ),
+       do: [%{media_id: picture, variant: values(names, variant)}]
+
+  defp photos(_row, _index, pictures), do: Enum.map(pictures, &%{media_id: &1})
 
   defp sold_out(%{"key" => key}, site_id) when is_map_key(@ahead, key) do
     %{
@@ -115,16 +152,33 @@ defmodule MishkaCommerce.Catalogue.Samples do
     names
     |> Enum.with_index()
     |> Enum.map(fn {name, index} ->
-      %{name: name, values: variants |> Enum.map(&Enum.at(&1["options"], index)) |> Enum.uniq()}
+      values = variants |> Enum.map(&Enum.at(&1["options"], index)) |> Enum.uniq()
+      %{name: name, values: values, looks: looks(variants, index, values)}
     end)
+  end
+
+  defp looks(variants, index, values) do
+    for value <- values,
+        [tile] <- [tiles(variants, index, value)],
+        into: %{},
+        do: {value, %{color: tile}}
+  end
+
+  defp tiles(variants, index, value) do
+    for %{"options" => options, "tile" => tile} <- variants,
+        Enum.at(options, index) == value,
+        uniq: true,
+        do: tile
   end
 
   defp variant(row, names) do
     row
     |> Map.take(@variant)
     |> Map.new(fn {key, value} -> {String.to_existing_atom(key), value} end)
-    |> Map.put(:option_values, names |> Enum.zip(row["options"]) |> Map.new())
+    |> Map.put(:option_values, values(names, row))
   end
+
+  defp values(names, %{"options" => values}), do: names |> Enum.zip(values) |> Map.new()
 
   defp parts(sku, site_id) do
     skus = Map.get(@sets, sku, [])
@@ -149,6 +203,7 @@ defmodule MishkaCommerce.Catalogue.Samples do
     |> Ash.Query.select([:id, :name])
     |> Ash.Query.sort(:name)
     |> Ash.read!(page: false)
+    |> Enum.reject(&String.starts_with?(&1.name, ["avatar-", "mishka-logo"]))
     |> Enum.map(& &1.id)
   end
 end

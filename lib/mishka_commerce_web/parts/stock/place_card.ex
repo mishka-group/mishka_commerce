@@ -11,15 +11,15 @@ defmodule MishkaCommerceWeb.Parts.Stock.PlaceCard do
   use Phoenix.Component
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  alias MishkaCmsCoreWeb.Templates.SiteCell
   alias MishkaCommerceWeb.Parts.Stock.Words
+  alias MishkaCommerceWeb.Shared.StoreName
 
   @doc "What the card draws."
   @spec entry(map(), map()) :: map()
   def entry(place, %{current_user: user}) do
     %{
       name: place.name,
-      store: if(is_nil(user.site_id), do: SiteCell.name(place)),
+      store: if(is_nil(user.site_id), do: StoreName.of(place.site_id)),
       note: gettext("in {$variants}", variants: Words.variants(place.variant_count)),
       units: Words.units(place.units)
     }

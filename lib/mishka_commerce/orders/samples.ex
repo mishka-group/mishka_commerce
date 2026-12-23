@@ -20,7 +20,7 @@ defmodule MishkaCommerce.Orders.Samples do
   require Ash.Query
 
   alias MishkaCommerce.Buyers.Customer
-  alias MishkaCommerce.Catalogue.Variant
+  alias MishkaCommerce.Catalogue.{Look, Variant}
   alias MishkaCommerce.Delivery.ShippingZone
   alias MishkaCommerce.Dev.{Sample, Samples}
   alias MishkaCommerce.Helpers.Shapes
@@ -77,7 +77,8 @@ defmodule MishkaCommerce.Orders.Samples do
       profile: profile,
       steps: Flow.steps(site_id),
       customers: by(Customer, site_id, &to_string(&1.email), :main_address),
-      variants: by(Variant, site_id, & &1.sku, name_in: %{language: hd(sample.store.languages)}),
+      variants:
+        by(Variant, site_id, & &1.sku, [:look, name_in: %{language: hd(sample.store.languages)}]),
       zones: by(ShippingZone, site_id, & &1.name)
     }
 
@@ -300,6 +301,7 @@ defmodule MishkaCommerce.Orders.Samples do
       option_values: options,
       product_id: variant.product_id,
       variant_id: variant.id,
+      look: Look.keep(variant.look),
       weight_grams: variant.weight_grams
     }
   end

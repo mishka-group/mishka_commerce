@@ -274,7 +274,7 @@ defmodule MishkaCommerce.Storefront.Feeds do
     base = Address.base(visitor.site_id)
 
     for variant <- product.public_variants, is_binary(link) do
-      %{photo: photo, price: price} = Items.sold(product, variant, visitor)
+      %{picture: picture, price: price} = Items.sold(product, variant, visitor)
 
       %Thing{
         id: variant.sku || variant.id,
@@ -283,7 +283,7 @@ defmodule MishkaCommerce.Storefront.Feeds do
         text: text.description || text.tagline || "",
         options: variant.option_values,
         link: Seo.absolute(link, base),
-        picture: photo && Seo.absolute(photo.picture.relative_path, base),
+        picture: picture && Seo.absolute(picture, base),
         currency: visitor.charged,
         sku: variant.sku,
         barcode: variant.barcode,

@@ -33,7 +33,8 @@ defmodule MishkaCommerce.Stock.Sheet do
     :is_set,
     :live,
     :sold_lately,
-    :sold_out_way
+    :sold_out_way,
+    :look
   ]
 
   @typedoc """
@@ -117,7 +118,7 @@ defmodule MishkaCommerce.Stock.Sheet do
     shelves =
       Shelf
       |> Ash.Query.filter(id in ^ids)
-      |> Ash.Query.load([:name, :to_sell])
+      |> Ash.Query.load([:name, :to_sell, :look])
       |> Ash.read!(opts)
       |> Map.new(&{&1.id, &1})
 
@@ -142,7 +143,7 @@ defmodule MishkaCommerce.Stock.Sheet do
     |> Ash.Query.filter(location_id == ^id and on_shelf > 0)
     |> Ash.Query.sort(on_shelf: :desc)
     |> Ash.Query.limit(@most_of)
-    |> Ash.Query.load(shelf: [:name])
+    |> Ash.Query.load(shelf: [:name, :look])
     |> Ash.read!(opts)
   end
 end

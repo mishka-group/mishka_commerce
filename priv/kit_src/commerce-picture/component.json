@@ -1,6 +1,6 @@
 {
   "name": "commerce-picture",
-  "description": "The picture of a product, filling the box it is put in: its photo, or its name while it has none. Every block of the shop draws a product's picture with it.",
+  "description": "The picture of a product, filling the box it is put in: its photo, or the colour and the icon a seller gave it while it has none. Every block of the shop draws a product's picture with it.",
   "type": "content",
   "icon": "image",
   "visitor": false,
@@ -12,10 +12,16 @@
       "doc": "The photo, as the shop answers it: the picture and the words to read out."
     },
     {
+      "name": "look",
+      "type": "any",
+      "default": null,
+      "doc": "What the product looks like with no photo, as the shop answers it."
+    },
+    {
       "name": "name",
       "type": "string",
       "default": "",
-      "doc": "The name of the product, drawn while it has no photo."
+      "doc": "The name of the product, drawn when there is neither."
     },
     {
       "name": "quiet",

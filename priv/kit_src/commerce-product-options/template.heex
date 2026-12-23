@@ -28,6 +28,20 @@
           value.gone? && "text-dim line-through dark:text-dim-dark"
         ]}
       >
+        <img
+          :if={value.swatch && value.swatch.photo}
+          src={MishkaCommerceWeb.Components.at(value.swatch.photo)}
+          alt=""
+          data-role="commerce-swatch"
+          class="me-2 size-6 flex-none rounded-full object-cover ring-1 ring-edge dark:ring-edge-dark"
+        />
+        <span
+          :if={value.swatch && is_nil(value.swatch.photo)}
+          aria-hidden="true"
+          data-role="commerce-swatch"
+          class="me-2 size-6 flex-none rounded-full ring-1 ring-edge dark:ring-edge-dark"
+          style={"background: #{value.swatch.color}"}
+        ></span>
         {value.value}
         <span :if={value.gone?} class="sr-only">{t("Sold out")}</span>
       </.link>

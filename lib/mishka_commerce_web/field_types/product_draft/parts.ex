@@ -10,6 +10,7 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Parts do
 
   use MishkaCommerceWeb.FieldTypes.ProductDraft
 
+  alias MishkaCommerceWeb.Components
   alias MishkaCommerceWeb.UIAdapter.Pieces
 
   alias MishkaCommerceWeb.Parts.Catalogue.Editor.SetWords
@@ -48,7 +49,7 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Parts do
           disabled={@disabled}
           class="w-[52px]! text-center"
         />
-        <.thumb photo={part["photo"]} />
+        <Components.swatch look={part["look"]} size={36} />
         <span class="min-w-0 flex-[1_1_140px]">
           <bdi class="block text-[12.5px] leading-[1.4] font-bold text-[#17161a]">{part["name"]}</bdi>
           <span class="block text-[11.5px] font-medium text-[#6f6d68]">

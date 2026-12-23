@@ -43,19 +43,31 @@ defmodule MishkaCommerceWeb.FormTemplates.Editor do
         fields={%{"op" => "value_add", "key" => key}}
         myself={@myself}
       />
+      <.beside
+        :for={%{"key" => key} <- @options}
+        id={"#{@static.id}-names-#{key}"}
+        fields={%{}}
+        myself={@myself}
+        submit="typing"
+      />
       <.beside id={"#{@static.id}-apply"} fields={%{"op" => "apply"}} myself={@myself} />
     </div>
     """
   end
 
   defp beside(assigns) do
+    assigns =
+      assign_new(assigns, :submit, fn %{id: id, myself: myself} ->
+        "editor" |> JS.push(target: myself) |> JS.dispatch("click", to: "##{id}-empty")
+      end)
+
     ~H"""
     <form
       id={@id}
       hidden
       phx-change="typing"
       phx-target={@myself}
-      phx-submit={JS.push("editor", target: @myself) |> JS.dispatch("click", to: "##{@id}-empty")}
+      phx-submit={@submit}
     >
       <UIAdapter.hidden_input :for={{name, value} <- @fields} name={name} value={value} />
       <button type="reset" id={@id <> "-empty"}></button>

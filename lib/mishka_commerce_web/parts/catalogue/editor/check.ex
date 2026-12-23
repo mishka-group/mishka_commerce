@@ -22,6 +22,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
 
   alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.Languages
+  alias MishkaCommerce.Catalogue.Look
   alias MishkaCommerce.Helpers.TypedNumber
   alias MishkaCommerceWeb.FieldTypes.{Money, StructFields}
   alias MishkaCommerceWeb.FormTemplates.Meanwhile
@@ -71,6 +72,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
     said =
       words(draft, about, moment) ++
         options(draft, moment) ++
+        Enum.flat_map(draft["options"], &colors/1) ++
         Enum.flat_map(draft["variants"], &variant(&1, about)) ++
         Enum.flat_map(draft["parts"], &part/1)
 
@@ -137,6 +139,15 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
           []
       end
     end)
+  end
+
+  defp colors(%{"key" => key, "looks" => looks}) do
+    for {value, %{"color" => typed}} <- looks,
+        not Draft.blank?(typed),
+        Look.color(typed) == :error,
+        do:
+          {:options,
+           {key, gettext("The colour of {$value}: six digits, such as #8f9f7c.", value: value)}}
   end
 
   defp variant(%{"key" => key} = row, about) do
@@ -207,13 +218,22 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
 
     %{
       texts: Enum.map(written(draft, about), &text(&1, draft["texts"], about)),
-      options: Enum.map(options, &given(&1, %{name: &1["name"], values: &1["values"]})),
+      options: Enum.map(options, &given(&1, option(&1))),
       variants: Enum.map(draft["variants"], &sold(&1, values, about)),
       photos: Enum.map(draft["photos"], &photo(&1, values)),
       parts:
         Enum.map(draft["parts"], &%{part_variant_id: &1["key"], quantity: number(&1["quantity"])}),
       related: Enum.map(draft["related"], &%{related_product_id: &1["key"]})
     }
+  end
+
+  defp option(%{"name" => name, "values" => values, "looks" => looks}) do
+    looks =
+      Map.new(looks, fn {value, look} ->
+        {value, %{color: typed(look["color"]), media_id: look["media_id"]}}
+      end)
+
+    %{name: name, values: values, looks: looks}
   end
 
   @doc "The key of each row of the content, in the order the save is given them, so its errors find their cell."
@@ -434,6 +454,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
   def label("stock"), do: gettext("Stock")
   def label("grams"), do: gettext("Weight")
   def label("values"), do: gettext("Values")
+  def label("looks"), do: gettext("Colours and pictures")
   def label("options"), do: gettext("Options")
   def label("variants"), do: gettext("Variants")
   def label("photos"), do: gettext("Photos")

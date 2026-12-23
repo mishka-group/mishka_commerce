@@ -109,6 +109,12 @@ defmodule MishkaCommerceWeb.Parts.Stock.Drawer do
     assigns = assign(assigns, shelf: shelf, lasts: shelf |> Words.lasts() |> elem(0))
 
     ~H"""
+    <div class="mb-4 flex items-center gap-3.5" data-testid="commerce-stock-variant-look">
+      <Components.swatch look={@shelf.look} size={64} class="rounded-[14px]!" />
+      <span class="min-w-0 text-[12.5px] font-semibold text-[#3a382f]">
+        <bdi>{Words.kind_of(@shelf)}</bdi>
+      </span>
+    </div>
     <Components.drawer_section title={gettext("Stock")} testid="commerce-stock-variant-numbers">
       <Components.facts lines>
         <:fact label={gettext("To sell now")}>{Localized.number(@shelf.to_sell || 0)}</:fact>
@@ -155,6 +161,7 @@ defmodule MishkaCommerceWeb.Parts.Stock.Drawer do
         <:fact
           :for={{quantity, part, enough?} <- @variant.parts}
           label={Words.times(quantity, part)}
+          look={part.look}
         >
           <span class={(enough? && "text-[#177a53]") || "text-[#a23a52]"}>
             {gettext("{$count} to sell", count: Localized.number(part.to_sell || 0))}
@@ -263,7 +270,11 @@ defmodule MishkaCommerceWeb.Parts.Stock.Drawer do
     </Components.drawer_section>
     <Components.drawer_section title={gettext("The most of")} testid="commerce-stock-place-most">
       <Components.facts :if={@place.most != []} lines>
-        <:fact :for={level <- @place.most} label={Words.variant(level.shelf)}>
+        <:fact
+          :for={level <- @place.most}
+          label={Words.variant(level.shelf)}
+          look={level.shelf && level.shelf.look}
+        >
           {Words.units(level.on_shelf)}
         </:fact>
       </Components.facts>

@@ -3,16 +3,25 @@
   {@rest}
   data-role="commerce-product"
   data-product={item.id}
-  class={[
-    "grid gap-8 text-fg lg:gap-14 dark:text-fg-dark",
-    item.page.photos != [] && "lg:grid-cols-2"
-  ]}
+  class="grid gap-8 text-fg lg:grid-cols-2 lg:gap-14 dark:text-fg-dark"
 >
   <.component
     component_name="commerce-product-photos"
     site={site_name()}
     photos={item.page.photos}
   />
+  <div
+    :if={item.page.photos == []}
+    class="relative aspect-[4/3] self-start overflow-hidden rounded-2xl bg-sunk lg:aspect-square dark:bg-sunk-dark"
+  >
+    <.component
+      component_name="commerce-picture"
+      site={site_name()}
+      look={item.look}
+      name={item.name}
+      quiet={true}
+    />
+  </div>
 
   <div class="flex flex-col gap-6">
     <header class="flex flex-col gap-2">

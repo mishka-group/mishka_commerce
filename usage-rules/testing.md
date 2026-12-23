@@ -41,6 +41,7 @@ plugin is for.
 | a question, a notice, a part of a page | `MishkaCommerce.Test.PluginCase` |
 | a kind of product | `MishkaCommerce.Test.ProductKindCase` |
 | a source of rates | `MishkaCommerce.Test.MarketCase` |
+| the colours of the tiles | `MishkaCommerce.Test.PaletteCase` |
 | texts to translate | `MishkaCommerce.Test.TextsCase` |
 | a kind of discount | `MishkaCommerce.Test.DiscountKindCase` |
 | a field of a segment | `MishkaCommerce.Test.SegmentFieldCase` |

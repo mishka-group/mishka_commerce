@@ -16,11 +16,11 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
 
   alias MishkaCommerce.Helpers.StoreField
   alias MishkaCommerceWeb.FieldTypes.{Money, StructFields}
-  alias MishkaCommerceWeb.FormTemplates.TypedPick
+  alias MishkaCommerceWeb.FormTemplates.{Chosen, TypedPick}
   alias MishkaCommerceWeb.Parts.Catalogue.CollectionForms
   alias MishkaCommerceWeb.Parts.Offers.{Fields, List, Words}
   alias MishkaCommerceWeb.Shared.Search
-  alias MishkaCommerceWeb.Templates.Columns
+  alias MishkaCommerceWeb.Templates.{Actions, Columns}
 
   mishka_gervaz do
     table do
@@ -46,7 +46,9 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
             :month_uses,
             :month_sales,
             :month_given,
-            :segment_name
+            :segment_name,
+            :for_nothing,
+            :for_nobody
           ]
 
           master [:site, :month_in_dollars]
@@ -94,7 +96,11 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
             :once_per_customer,
             :limit_total,
             :segment_id,
-            :segment_name
+            :segment_name,
+            :product_ids,
+            :collection_ids,
+            :for_nothing,
+            :for_nobody
           ]
 
           label fn -> dgettext("mishka_gervaz", "Gives") end
@@ -213,6 +219,18 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
       row_actions do
         actions_layout do
           width "198px"
+        end
+
+        action :mend do
+          type Actions.Opens
+          event "mend"
+          payload fn discount -> %{id: discount.id, window: "commerce-discount-edit"} end
+          visible &List.gone?/2
+
+          ui do
+            label fn -> dgettext("mishka_gervaz", "Edit") end
+            icon "edit"
+          end
         end
 
         action :copy do
@@ -341,8 +359,10 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
           fields [
             :cart_from_minor,
             :segment_id,
+            :for_everybody,
             :collection_ids,
             :product_ids,
+            :for_everything,
             :limit_total,
             :first_order_only,
             :once_per_customer,
@@ -541,12 +561,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
             span 2
             label fn -> dgettext("mishka_gervaz", "Only for these collections") end
 
-            description fn ->
-              dgettext(
-                "mishka_gervaz",
-                "Tick none, and pick no product below, and it is for everything you sell."
-              )
-            end
+            description &Fields.collections_help/1
           end
         end
 
@@ -556,6 +571,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
           page_size 20
           load_action {:master_read, :read}
           load &CollectionForms.products/2
+          visible &Fields.picks?/1
           search_field :known_as
           display_field &CollectionForms.product/1
 
@@ -564,6 +580,44 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
             label fn -> dgettext("mishka_gervaz", "Only for these products") end
             placeholder fn -> dgettext("mishka_gervaz", "Part of a name") end
             empty_text fn -> dgettext("mishka_gervaz", "No product fits") end
+          end
+        end
+
+        field :for_everything, :toggle do
+          virtual true
+          show_on :update
+          default false
+          visible &Fields.lost_what?/1
+
+          ui do
+            span 2
+            label fn -> dgettext("mishka_gervaz", "For everything you sell") end
+
+            description fn ->
+              dgettext(
+                "mishka_gervaz",
+                "What it was for is deleted, so it gives nothing now. Turn this on to give it on every product."
+              )
+            end
+          end
+        end
+
+        field :for_everybody, :toggle do
+          virtual true
+          show_on :update
+          default false
+          visible &Fields.lost_who?/1
+
+          ui do
+            span 2
+            label fn -> dgettext("mishka_gervaz", "For every buyer") end
+
+            description fn ->
+              dgettext(
+                "mishka_gervaz",
+                "Its segment is deleted, so nobody gets it now. Turn this on to give it to every buyer."
+              )
+            end
           end
         end
 
@@ -663,7 +717,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
       events do
         relation TypedPick.Relation
         validation TypedPick.Validation
-        submit TypedPick.Submit
+        submit Chosen.Submit
       end
 
       hooks do

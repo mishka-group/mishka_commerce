@@ -59,9 +59,14 @@ defmodule MishkaCommerceWeb.Parts.Storefront.Looks do
           />
           <span
             :if={!item.photo}
-            class="absolute inset-0 flex items-center justify-center text-[#a8a5a0]"
+            class="absolute inset-0"
           >
-            <Components.glyph name="photo" size={22} />
+            <Components.swatch
+              look={item.look}
+              size={nil}
+              icon_size={34}
+              class="size-full rounded-none border-0"
+            />
           </span>
         </div>
         <div class={(@look.card == "plain" && "px-0.5 pt-2") || "px-2 pt-2 pb-2"}>

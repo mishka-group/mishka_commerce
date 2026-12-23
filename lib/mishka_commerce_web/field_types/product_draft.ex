@@ -178,33 +178,4 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft do
     </button>
     """
   end
-
-  attr(:photo, :string, default: nil)
-  attr(:class, :any, default: "size-9 rounded-[10px]")
-
-  @doc "The photo of a row, or a quiet tile while it has none."
-  def thumb(assigns) do
-    ~H"""
-    <img
-      :if={@photo}
-      src={at(@photo)}
-      alt=""
-      loading="lazy"
-      class={["flex-none bg-[#f2f1ec] object-cover", @class]}
-    />
-    <span
-      :if={!@photo}
-      aria-hidden="true"
-      class={["grid flex-none place-items-center bg-[#f2f1ec] text-[#8a877f]", @class]}
-    >
-      <UIAdapter.glyph name="box" size={15} />
-    </span>
-    """
-  end
-
-  @doc "The address of a file of the media library."
-  @spec at(String.t()) :: String.t()
-  def at("/" <> _rest = path), do: path
-  def at("http" <> _rest = url), do: url
-  def at(path), do: "/" <> path
 end

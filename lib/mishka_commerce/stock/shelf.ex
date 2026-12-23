@@ -200,6 +200,14 @@ defmodule MishkaCommerce.Stock.Shelf do
   end
 
   calculations do
+    calculate :look, :struct, {MishkaCommerce.Catalogue.Calculations.Look, of: :variant} do
+      public? true
+      filterable? false
+      sortable? false
+      constraints instance_of: MishkaCommerce.Catalogue.Look
+      description "The look of the variant it is the shelf of."
+    end
+
     calculate :units, :integer, expr(on_shelf - held - pre_ordered)
 
     calculate :to_sell,
@@ -244,13 +252,14 @@ defmodule MishkaCommerce.Stock.Shelf do
               :integer,
               expr(
                 cond do
-                  not live -> 3
-                  state == :sold_out -> 0
-                  state == :low -> 1
-                  true -> 2
+                  state == :sold_out and live -> 0
+                  state == :sold_out -> 1
+                  not live -> 4
+                  state == :low -> 2
+                  true -> 3
                 end
               ) do
-      description "What needs somebody first: sold out, then low, then the rest."
+      description "What needs somebody first: sold out (a draft after what is for sale), then low, then the rest."
     end
 
     calculate :name, :string, Called do

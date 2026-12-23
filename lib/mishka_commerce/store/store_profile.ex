@@ -362,8 +362,11 @@ defmodule MishkaCommerce.Store.StoreProfile do
       validate attribute_in(:state, [:setting_up, :paused]),
         message: dgettext_noop("errors", "The store is open, or closed for good.")
 
-      validate present([:legal_name, :address]),
-        message: dgettext_noop("errors", "The store needs its legal name and its address first.")
+      validate present(:legal_name),
+        message: dgettext_noop("errors", "The store needs its legal name first.")
+
+      validate present(:address),
+        message: dgettext_noop("errors", "The store needs its address first.")
 
       validate {TenantContext, require_master: false}
       change set_attribute(:state, :open)
@@ -393,7 +396,8 @@ defmodule MishkaCommerce.Store.StoreProfile do
       require_atomic? false
       accept @facts
       validate attribute_equals(:state, :setting_up)
-      validate present([:legal_name, :address])
+      validate present(:legal_name)
+      validate present(:address)
       change set_attribute(:state, :open)
     end
   end

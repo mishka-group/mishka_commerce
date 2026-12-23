@@ -52,4 +52,3 @@ The cart and the checkout: "What the cart gets" in the guide. Emails (5.3): `Pol
 
 ## Next
 
-1. The shared look of products in `Storefront.Look` and `commerce-picture`, with swatches for an option's values.

@@ -63,7 +63,7 @@ defmodule MishkaCommerce.Catalogue.Fragments.ProductAdmin do
               phone: :title,
               sub: {ProductRow, :sub},
               mark: {ProductRow, :mark},
-              photo: {ProductRow, :photo}
+              look: {ProductRow, :look}
             }
           end
         end

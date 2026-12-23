@@ -6,8 +6,8 @@ defmodule MishkaCommerce.Offers.WhyNot do
   @moduledoc """
   Why a code does not count, in plain words.
 
-  A code the store has not, one that is a draft, one that is switched off and one that has not started all say the
-  same `sentence`, so who guesses codes learns nothing from the answer. `told_staff` is the whole reason, for the page
+  A code the store has not, one that is a draft, one that is switched off, one that has not started and one whose
+  collection or segment is deleted all say the same `sentence`, so who guesses codes learns nothing from the answer. `told_staff` is the whole reason, for the page
   of the discount alone.
   """
 
@@ -18,7 +18,7 @@ defmodule MishkaCommerce.Offers.WhyNot do
   alias MishkaCommerce.Money
   alias MishkaCommerce.Offers.Offer
 
-  @unsaid [:unknown, :draft, :off, :scheduled]
+  @unsaid [:unknown, :draft, :off, :scheduled, :idle]
 
   guardedstruct do
     field :reason, atom(), enforce: true
@@ -50,6 +50,10 @@ defmodule MishkaCommerce.Offers.WhyNot do
     do: gettext("This code starts on {$day}.", day: Localized.date(day))
 
   defp words(:scheduled, _offer, _short), do: gettext("This code is not started yet.")
+
+  defp words(:idle, _offer, _short),
+    do: gettext("This code gives nothing: what it was for is deleted.")
+
   defp words(:ended, _offer, _short), do: gettext("This code has ended.")
   defp words(:used_up, _offer, _short), do: gettext("This code was used up.")
   defp words(:code_used, _offer, _short), do: gettext("This code was used already.")

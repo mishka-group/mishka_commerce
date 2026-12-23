@@ -175,7 +175,7 @@ defmodule MishkaCommerce.Offers.Figures do
     end)
   end
 
-  @states [:draft, :on, :off, :scheduled, :used_up, :ended]
+  @states [:draft, :on, :off, :scheduled, :idle, :used_up, :ended]
   @together [none: :with_none, delivery: :with_delivery, any: :with_any]
 
   defp standing(actor) do

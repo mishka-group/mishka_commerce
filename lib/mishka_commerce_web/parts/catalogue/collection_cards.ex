@@ -14,12 +14,12 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionCards do
 
   alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.{Languages, Seo}
-  alias MishkaCmsCoreWeb.Templates.SiteCell
   alias MishkaCommerce.Catalogue.Collections
   alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerce.Storefront.Address
   alias MishkaCommerceWeb.Design
   alias MishkaCommerceWeb.Parts.Catalogue.CollectionCount
+  alias MishkaCommerceWeb.Shared.StoreName
   alias MishkaGervaz.Table.Templates.Shared
 
   @collections "/admin/dashboard/commerce/collections"
@@ -46,7 +46,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionCards do
       note: line(collection),
       tiles: CollectionCount.of(collection, :tiles),
       chips: chips(collection),
-      store: if(Shared.across_tenants?(state), do: SiteCell.name(collection)),
+      store: if(Shared.across_tenants?(state), do: StoreName.of(collection.site_id)),
       dim?: collection.hidden
     }
   end

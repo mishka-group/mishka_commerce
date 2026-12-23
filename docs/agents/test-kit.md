@@ -65,7 +65,7 @@ names of what is found, `shop_pages/1` gives the store its pages.
 A product kind is proved with `use MishkaCommerce.Test.ProductKindCase, plugin: MyShop.Voucher`.
 
 A source of texts is proved with `MishkaCommerce.Test.TextsCase`, a source of rates with
-`MishkaCommerce.Test.MarketCase`. `MishkaCommerce.DataCase.rules!/0` defines a few switches for the card "Rules of the
+`MishkaCommerce.Test.MarketCase`, a palette with `MishkaCommerce.Test.PaletteCase`. `MishkaCommerce.DataCase.rules!/0` defines a few switches for the card "Rules of the
 store". A name in a sentence stands between marks of direction: compare it with `ConnCase.unmarked/1`.
 
 ## Products in a test

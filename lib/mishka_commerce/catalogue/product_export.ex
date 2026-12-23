@@ -24,7 +24,7 @@ defmodule MishkaCommerce.Catalogue.ProductExport do
   alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerce.Money
 
-  @columns ~w(id name status type sku options price price_before cost on_shelf to_sell barcode weight_grams)
+  @columns ~w(id name status type sku options price price_before cost on_shelf to_sell barcode weight_grams icon color option_looks)
   @filters [:state, :type, :collection, :q, :mark]
   @batch 200
 
@@ -68,7 +68,7 @@ defmodule MishkaCommerce.Catalogue.ProductExport do
     |> ticked(wanted[:ids])
     |> ProductList.shown(values)
     |> Ash.Query.sort(product_id: :desc, position: :asc)
-    |> Ash.Query.load([:listed, product: [:type]])
+    |> Ash.Query.load([:listed, product: [:type, :icon, :color, options: [:name, :looks]]])
   end
 
   defp ticked(query, nil), do: query
@@ -94,6 +94,15 @@ defmodule MishkaCommerce.Catalogue.ProductExport do
   defp value("to_sell", _not_counted), do: nil
   defp value("barcode", variant), do: variant.barcode
   defp value("weight_grams", variant), do: variant.weight_grams
+
+  defp value("icon", %{product: product}), do: product.icon
+  defp value("color", %{product: product}), do: product.color
+
+  defp value("option_looks", %{product: %{options: options}, option_values: values}) do
+    Enum.find_value(options, fn %{name: name, looks: looks} ->
+      get_in(looks, [Access.key(values[name], %{}), "color"])
+    end)
+  end
 
   defp typed(nil), do: nil
 
@@ -132,4 +141,7 @@ defmodule MishkaCommerce.Catalogue.ProductExport do
   defp label("to_sell"), do: gettext("To sell")
   defp label("barcode"), do: gettext("Barcode")
   defp label("weight_grams"), do: gettext("Weight in grams")
+  defp label("icon"), do: gettext("Icon")
+  defp label("color"), do: gettext("Colour")
+  defp label("option_looks"), do: gettext("Colour of the option")
 end

@@ -22,6 +22,10 @@ defmodule MishkaCommerce.Storefront.Item do
     field :tagline, String.t()
     field :href, String.t(), doc: "Nil while the store shows no page of a product."
     field :photo, map(), doc: "`%{picture:, alt:}`, or nil."
+
+    field :look, struct(),
+      doc: "`MishkaCommerce.Catalogue.Look`, what is drawn while it has no photo."
+
     field :price, struct(), doc: "`MishkaCommerce.Storefront.Price`."
     field :note, atom(), doc: "What `MishkaCommerce.Stock.notes/2` tells of it."
     field :stock, String.t(), doc: "The same in words."
@@ -45,6 +49,10 @@ defmodule MishkaCommerce.Storefront.Item do
         sub_field :values, list(struct()), structs: true do
           field :value, String.t(), enforce: true
           field :href, String.t(), doc: "The page with this value chosen."
+
+          field :swatch, map(),
+            doc: "Its colour or the address of its picture, nil for a word alone."
+
           field :chosen?, boolean(), default: false
           field :gone?, boolean(), default: false, doc: "Whether none of it is left."
         end

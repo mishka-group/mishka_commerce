@@ -14,9 +14,9 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductRow do
   import MishkaGervaz.Helpers, only: [resolve_label: 1]
 
   alias MishkaCmsCore.Localized
-  alias MishkaCmsCoreWeb.Templates.SiteCell
   alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerceWeb.Shared.Money, as: MoneyWords
+  alias MishkaCommerceWeb.Shared.StoreName
   alias MishkaCommerceWeb.UIAdapter
   alias MishkaGervaz.Table.Templates.Shared
 
@@ -51,9 +51,9 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductRow do
     """
   end
 
-  @doc "Its photo."
-  @spec photo(map()) :: String.t() | nil
-  def photo(%{listed: %{photo: photo}}), do: photo
+  @doc "Its photo, or its tile."
+  @spec look(map()) :: MishkaCommerce.Catalogue.Look.t()
+  def look(%{listed: %{look: look}}), do: look
 
   @doc "What stands before the line, in colour: the buyers who asked to be told."
   @spec mark(map()) :: String.t() | nil
@@ -150,14 +150,14 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductRow do
       name: name(product),
       sub: sub(product),
       mark: mark(product),
-      photo: photo(product),
+      look: look(product),
       state: product.status,
       price: price(product),
       stock: stock.title,
       stock_note: note,
       stock_tone: stock.tone,
       stock_states: stock.states,
-      store: if(Shared.across_tenants?(state), do: SiteCell.name(product))
+      store: if(Shared.across_tenants?(state), do: StoreName.of(product.site_id))
     }
   end
 end

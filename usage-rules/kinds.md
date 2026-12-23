@@ -8,6 +8,7 @@ store's switch, the event and the checks come with it.
 | `commerce:order:steps` | now | `MishkaCommerce.Plugin.FlowStep` |
 | `commerce:order:documents` | not yet | - |
 | `commerce:product_edit:kinds` | now | `MishkaCommerce.Plugin.ProductKind` |
+| `commerce:product_edit:palettes` | now | `MishkaCommerce.Plugin.Palette` |
 | `commerce:collections:rules` | now | `MishkaCommerce.Plugin.CollectionRule` |
 | `commerce:shipping:rates` | now | `MishkaCommerce.Plugin.Rate` |
 | `commerce:shipping:carriers` | now | `MishkaCommerce.Plugin.Carrier` |
@@ -101,6 +102,8 @@ and hands a line out once, whoever asks and how often:
   end
 ```
 
+- `icon:` is what its products are drawn with until a seller picks another: one of Commerce's, such as `gift`, or `hero-ticket` of the
+  core's library. Without one it is a box.
 - **Every call after the sale is idempotent on `line.id`.** A job runs again when it was stopped.
 - `can_sell/2` gets `sold` as plain text keys in `product_data` and `variant_data`, and refuses with a sentence for the
   buyer. It is asked while a page is drawn: no write, no call to the outside.
@@ -900,6 +903,37 @@ defmodule MyShop.GiftTextsTest do
   use MishkaCommerce.Test.TextsCase, plugin: MyShop.GiftTexts, async: true
 end
 ```
+
+## The colours of the tiles
+
+A product with no photo is drawn as a tile, its colour with its icon (`MishkaCommerce.Catalogue.Look`). What nobody gave a
+colour gets one of the palette, the same one each time, and the product editor offers the palette to press.
+
+```elixir
+defmodule MyShop.Autumn do
+  @moduledoc "Gives the products of the shop the colours of the season."
+
+  use MishkaCommerce.Plugin.Palette,
+    key: "my_shop.autumn",
+    label: "Autumn colours",
+    summary: "Gives the products of the store the colours of the season."
+
+  @impl true
+  def colors(_site_id), do: ["#c98a6b", "#8f6b4a", "#d8c49a"]
+end
+```
+
+`colors/1` is asked while a page is drawn, so it reads nothing. The first palette that is on answers, up to 24 colours. What
+is no colour is left out, and the ink on each is worked out, so any colour will do.
+
+```elixir
+defmodule MyShop.AutumnTest do
+  use MishkaCommerce.Test.PaletteCase, plugin: MyShop.Autumn, async: true
+end
+```
+
+**To draw a product or a variant yourself**, read it with `load: [:look]` and hand the look on: `<Components.swatch look={@variant.look} />` of
+`MishkaCommerceWeb.Components`. No page works out a photo or a colour.
 
 ## Your own settings in a plugin
 

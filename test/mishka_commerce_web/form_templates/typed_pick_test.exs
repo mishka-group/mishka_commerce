@@ -7,7 +7,7 @@ defmodule MishkaCommerceWeb.FormTemplates.TypedPickTest do
 
   alias Ash.Domain.Info, as: DomainInfo
   alias MishkaCommerce.Catalogue.{Collection, Product}
-  alias MishkaCommerceWeb.FormTemplates.TypedPick
+  alias MishkaCommerceWeb.FormTemplates.{Chosen, TypedPick}
   alias MishkaCommerceWeb.Parts.Catalogue.{CollectionForms, Editor}
   alias MishkaGervaz.Resource.Info.Form
 
@@ -43,7 +43,7 @@ defmodule MishkaCommerceWeb.FormTemplates.TypedPickTest do
     for resource <- searching do
       handlers = Map.take(Form.events(resource), [:relation, :validation, :submit])
 
-      assert handlers == Map.get(@own, resource, stock),
+      assert handlers in [Map.get(@own, resource, stock), %{stock | submit: Chosen.Submit}],
              "#{inspect(resource)} drops what is typed in its picker"
     end
   end

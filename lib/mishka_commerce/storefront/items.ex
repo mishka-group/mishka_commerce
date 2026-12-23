@@ -53,10 +53,10 @@ defmodule MishkaCommerce.Storefront.Items do
   @spec cards([Product.t()], Visitor.t()) :: [Item.t()]
   def cards(products, %Visitor{} = visitor) do
     shown = Shown.keep(products, visitor)
-    notes = notes(shown, visitor)
+    read = {notes(shown, visitor), looks(shown, visitor)}
 
     for %{public_texts: [text | _]} = product <- shown,
-        do: product |> card(text, notes, visitor) |> built()
+        do: product |> card(text, read, visitor) |> built()
   end
 
   defp notes([], _visitor), do: %{}
@@ -65,7 +65,14 @@ defmodule MishkaCommerce.Storefront.Items do
     products |> Enum.flat_map(& &1.public_variants) |> Enum.map(& &1.id) |> Stock.notes(site_id)
   end
 
-  defp card(product, text, notes, visitor) do
+  defp looks(products, %{site_id: site_id}) do
+    Look.of(
+      for(%{id: id, public_photos: photos} <- products, !Look.picture(photos, nil, ""), do: id),
+      site_id
+    )
+  end
+
+  defp card(product, text, {notes, looks}, visitor) do
     note = best(product.public_variants, notes)
 
     %{
@@ -74,6 +81,7 @@ defmodule MishkaCommerce.Storefront.Items do
       tagline: text.tagline,
       href: Address.product(visitor, text.slug),
       photo: Look.picture(product.public_photos, nil, text.name),
+      look: looks[product.id],
       price: Price.of(visitor, product.public_variants, product.tax_kind),
       note: note,
       stock: Words.stock(note),
@@ -123,7 +131,7 @@ defmodule MishkaCommerce.Storefront.Items do
     texts = ProductText |> Ash.Query.filter(language == ^language) |> Ash.Query.select(@text)
 
     [
-      :public_options,
+      public_options: [:swatches],
       public_texts: Ash.Query.select(texts, [:description | @text]),
       public_variants: Ash.Query.select(Variant, [:barcode | @variant]),
       public_photos: photos(),
@@ -138,15 +146,15 @@ defmodule MishkaCommerce.Storefront.Items do
     for %{public_texts: [_ | _]} = product <- products, do: {product, notes}
   end
 
-  @doc "One variant of a product read with `whole/1`: its price and its photo, the product's first when it has none."
+  @doc "One variant of a product read with `whole/1`: its price and the address of its picture."
   @spec sold(Product.t(), Variant.t(), Visitor.t()) :: %{
           price: Price.t() | nil,
-          photo: map() | nil
+          picture: String.t() | nil
         }
   def sold(product, variant, visitor) do
     %{
       price: Price.of(visitor, [variant], product.tax_kind),
-      photo: Look.picture(product.public_photos, variant, "")
+      picture: Look.address(product.public_photos, product.public_options, variant)
     }
   end
 
@@ -155,20 +163,22 @@ defmodule MishkaCommerce.Storefront.Items do
     notes = notes([product], visitor)
     chosen = chosen(variants, asked, notes)
     note = chosen && notes[chosen.id]
+    photos = Look.pictures(product.public_photos, chosen, text.name)
 
     %{
       id: product.id,
       name: text.name,
       tagline: text.tagline,
       href: Address.product(visitor, text.slug),
-      photo: Look.picture(product.public_photos, nil, text.name),
+      photo: List.first(photos),
+      look: if(photos == [], do: Look.of_variant(product.id, chosen, visitor.site_id)),
       price: Price.of(visitor, List.wrap(chosen), product.tax_kind),
       note: note || :sold_out,
       stock: Words.stock(note || :sold_out),
       buy: %{variant_id: chosen && chosen.id, way: Item.way(note)},
       page: %{
         description: paragraphs(text.description),
-        photos: Look.pictures(product.public_photos, chosen, text.name),
+        photos: photos,
         sku: chosen && chosen.sku,
         barcode: chosen && chosen.barcode,
         ship_by: ship_by(product, note),
@@ -193,7 +203,7 @@ defmodule MishkaCommerce.Storefront.Items do
   defp ship_by(_product, _note), do: nil
 
   defp options(product, chosen, notes, text, visitor) do
-    for %{name: name, values: values} <- product.public_options do
+    for %{name: name, values: values} = option <- product.public_options do
       sold =
         Enum.filter(values, fn value ->
           Enum.any?(product.public_variants, &has?(&1, name, value))
@@ -204,19 +214,19 @@ defmodule MishkaCommerce.Storefront.Items do
       %{
         name: name,
         chosen: now,
-        values: Enum.map(sold, &value(&1, name, now, {product, chosen, notes, text, visitor}))
+        values: Enum.map(sold, &value(&1, option, now, {product, chosen, notes, text, visitor}))
       }
     end
   end
 
   defp has?(%{option_values: values}, name, value), do: values[name] == value
 
-  defp value(value, name, now, {product, chosen, notes, text, visitor}) do
+  defp value(value, %{name: name} = option, now, {product, chosen, notes, text, visitor}) do
     with_it = Enum.filter(product.public_variants, &has?(&1, name, value))
     wanted = Map.put((chosen && chosen.option_values) || %{}, name, value)
     leads_to = Enum.find(with_it, List.first(with_it), &(&1.option_values == wanted))
 
-    name
+    option
     |> Look.choice(value)
     |> Map.merge(%{
       chosen?: value == now,

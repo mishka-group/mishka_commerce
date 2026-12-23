@@ -22,7 +22,7 @@ defmodule MishkaCommerceWeb.Templates.Cards.StoreCard do
   def card(assigns) do
     ~H"""
     <div class="flex flex-wrap items-center gap-3 px-5 pt-4">
-      <Components.swatch swatch={@entry[:swatch]} icon="store" size={42} />
+      <Components.swatch look={@entry[:look]} icon="store" size={42} />
       <div class="min-w-0 flex-1 basis-48">
         <div class="flex flex-wrap items-center gap-2">
           <span class={["text-[15.5px] font-semibold text-[#17161a]", Components.space_font()]}>
