@@ -57,6 +57,7 @@ plugin is for.
 | a product feed | `MishkaCommerce.Test.FeedCase` |
 | a tag of another company | `MishkaCommerce.Test.TagCase` |
 | a block for the page builder | `MishkaCommerce.Test.BlockCase` |
+| a paper of an order | `MishkaCommerce.Test.OrderDocumentCase` |
 
 ## A test is one pipe
 

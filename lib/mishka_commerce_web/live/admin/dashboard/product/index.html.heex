@@ -208,6 +208,13 @@ SPDX-License-Identifier: Apache-2.0
 
       <ProductCards.parts :if={@product.is_set} product={@product} />
 
+      <OrdersOf.card
+        id={@orders}
+        user={@current_user}
+        about={{:bought, @product.id}}
+        title={gettext("Latest orders with it")}
+      />
+
       <Slots.place name="commerce:product:main" user={@current_user} record={@product} />
 
       <Components.card title={gettext("What happened")} testid="commerce-product-happened">
@@ -225,6 +232,7 @@ SPDX-License-Identifier: Apache-2.0
     </div>
 
     <div class="flex min-w-0 flex-col gap-4">
+      <OrdersOf.sales :if={@sold} sold={@sold} />
       <ProductCards.photos product={@product} />
       <ProductCards.site product={@product} />
       <ProductCards.related product={@product} same={@same} />

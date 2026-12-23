@@ -8,7 +8,7 @@ defmodule MishkaCommerce.Stock.BackInStockTest do
   import MishkaCommerce.Test.Catalogue
   import MishkaCommerce.Test.Stock
 
-  alias MishkaCommerce.{Events, Repo}
+  alias MishkaCommerce.{Catalogue, Events, Repo}
   alias MishkaCommerce.Stock
   alias MishkaCommerce.Stock.BackInStockRequest
   alias MishkaCommerce.Store.{Mailbox, Mailboxes}
@@ -87,6 +87,8 @@ defmodule MishkaCommerce.Stock.BackInStockTest do
       |> confirms(:pot, "ana@example.com")
       |> assert_ok()
       |> assert_stock(:pot, waiting: 1)
+
+    assert %{waiting: 1} = Catalogue.counts(as(person(world, :owner)))
 
     assert %{state: :waiting, consented_at: %DateTime{}} =
              request(world, :pot, "ana@example.com")

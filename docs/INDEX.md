@@ -10,6 +10,7 @@ current. A page that is not reachable from here fails `test/mishka_commerce/agen
 | [../AGENTS.md](../AGENTS.md) | the agent rules: what to read first, the hard rules, the loop | current |
 | [the `mishka-code-design` skill](../.claude/skills/mishka-code-design/SKILL.md) | how Mishka code is written; comes before everything else | current |
 | [the `verify` skill](../.claude/skills/verify/SKILL.md) | see a change working as a person would | current; its start from nothing was not run yet |
+| [the `mishka-localize-image` skill](../.claude/skills/mishka-localize-image/SKILL.md) | languages and pictures: which call of the core, Localize, localize_web and Image, and how to test it | current |
 | [../REVIEW.md](../REVIEW.md) | what matters in a review here | current |
 | [../dependency-rules.md](../dependency-rules.md) | links to the usage rules of every dependency; made by a tool | current |
 | [contracts.md](contracts.md) | fixed shapes: when a landing is done, report, commit, PR, issue, handoff | current |
@@ -83,12 +84,12 @@ line here, under its area.
 | Area | Handoffs |
 |---|---|
 | the project and its skeleton | [project setup](handoffs/2026-12-21-project-setup.md), [skeleton](handoffs/2026-12-21-skeleton.md) |
-| catalogue | [data](handoffs/2026-12-22-catalogue-data.md), [pages](handoffs/2026-12-22-products.md), [the edit grid put right](handoffs/2026-12-22-gridfix.md), [the product editor](handoffs/2026-12-22-product-editor.md), [collections](handoffs/2026-12-22-collections.md), [collections made fast and tight](handoffs/2026-12-23-collections-fast.md), [what each looks like](handoffs/2026-12-23-looks.md) |
+| catalogue | [data](handoffs/2026-12-22-catalogue-data.md), [pages](handoffs/2026-12-22-products.md), [the edit grid put right](handoffs/2026-12-22-gridfix.md), [the product editor](handoffs/2026-12-22-product-editor.md), [collections](handoffs/2026-12-22-collections.md), [collections made fast and tight](handoffs/2026-12-23-collections-fast.md), [the counts of Products made fast](handoffs/2026-12-23-products-fast.md), [what each looks like](handoffs/2026-12-23-looks.md) |
 | buyers | [data and pages](handoffs/2026-12-22-buyers.md) |
 | getting paid | [the core](handoffs/2026-12-22-getting-paid.md), [the pages put right](handoffs/2026-12-22-payfix.md) |
 | discounts and segments | [data and pages](handoffs/2026-12-22-discounts-segments.md) |
 | delivery | [data and pages](handoffs/2026-12-22-shipping.md) |
-| orders | [data, placing and the flow](handoffs/2026-12-23-orders.md) |
+| orders | [data, placing and the flow](handoffs/2026-12-23-orders.md), [the pages](handoffs/2026-12-23-order-pages.md) |
 | storefront | [what a visitor sees, and its admin page](handoffs/2026-12-23-storefront.md) |
 | stock | [data and page](handoffs/2026-12-22-stock.md) |
 | store, settings, languages | [settings](handoffs/2026-12-22-settings.md) |

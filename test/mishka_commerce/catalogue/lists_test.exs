@@ -6,7 +6,8 @@ defmodule MishkaCommerce.Catalogue.ListsTest do
   use MishkaCommerce.Test.Case, async: true
 
   import MishkaCommerce.Test.Catalogue
-  import MishkaCommerce.Test.Stock, only: [stocked: 3]
+  import MishkaCommerce.Test.Sales, only: [now: 2, sold: 3]
+  import MishkaCommerce.Test.Stock, only: [assert_adds_up: 1, hold: 3, shelf: 2, stocked: 3]
 
   require Ash.Query
 
@@ -28,7 +29,7 @@ defmodule MishkaCommerce.Catalogue.ListsTest do
     |> person(:owner)
   end
 
-  test "the tabs and the tiles are counted in four queries, for one store and for all" do
+  test "the tabs and the tiles are counted in five queries, for one store and for all" do
     world = shop() |> store(:tea) |> live(:bowl) |> store(:kiln) |> person(:owner)
     world = world |> stocked({:mug, %{"Glaze" => "Oat"}}, 30)
 
@@ -50,13 +51,104 @@ defmodule MishkaCommerce.Catalogue.ListsTest do
 
     {counts, queries} = Test.queries(fn -> Catalogue.counts(as(world)) end)
     assert counts == counted
-    assert queries <= 4
+    assert queries <= 5
 
     master = Catalogue.counts(actor: world |> person(:master) |> person())
     assert master.live >= 3
 
-    # A packer keeps the shelf, so the variants are theirs to count and the products are not.
-    assert %{all: 0, low: 0, variants: 3} = Catalogue.counts(as(person(world, :packer)))
+    assert %{all: 0, low: 0, variants: 0} = Catalogue.counts(as(person(world, :packer)))
+  end
+
+  describe "the counts stay right in their own store" do
+    @oat {:mug, %{"Glaze" => "Oat"}}
+
+    setup do
+      world = shop() |> stocked(@oat, 30) |> stocked(:vase, 1)
+      other = world() |> store(:tea) |> live(:mug, price: 900) |> stocked(:mug, 1)
+      %{world: world, other: person(other, :owner)}
+    end
+
+    defp counts(world, keys), do: world |> as() |> Catalogue.counts() |> Map.take(keys)
+
+    defp assert_counts(world, counts) do
+      assert counts(world, Keyword.keys(counts)) == Map.new(counts)
+      assert_adds_up(world)
+    end
+
+    defp line(world, name) do
+      %{id: id, product_id: product} = variant(world, name)
+      costs = %{quantity: 1, unit_minor: 5000, total_minor: 5000}
+      Map.merge(costs, %{reference: "one", name: "A", product_id: product, variant_id: id})
+    end
+
+    defp moved(world, name, action) do
+      ids = [thing(world, name).id]
+      assert %{done: ^ids, refused: []} = Catalogue.each_product(ids, action, as(world))
+      world
+    end
+
+    test "after an order and its cancel", %{world: world, other: other} do
+      world
+      |> assert_counts(low: 2, sold_out: 0, low_variants: 2, sold_out_variants: 1)
+      |> sold(:sale, paid: false, lines: [line(world, :vase)])
+      |> assert_counts(low: 2, sold_out: 1, low_variants: 2, sold_out_variants: 2)
+      |> tap(fn world ->
+        order = now(world, :sale)
+        {:ok, _ended} = MishkaCommerce.cancel_order(order, %{end_reason: "No"}, as(world))
+      end)
+      |> assert_counts(low: 2, sold_out: 0, low_variants: 2, sold_out_variants: 1)
+
+      assert_counts(other, live: 1, low: 1, sold_out: 0, variants: 1, sold_out_variants: 0)
+    end
+
+    test "after a checkout, units that come, and another number to be low from", context do
+      %{world: world, other: other} = context
+      {:ok, _hold} = hold(world, :ana, vase: 1)
+      assert_counts(world, sold_out: 1, sold_out_variants: 2)
+      world |> stocked(:vase, 50) |> assert_counts(low: 1, low_variants: 1, sold_out_variants: 1)
+
+      {:ok, _shelf} = MishkaCommerce.set_low_from(shelf(world, :vase), 60, as(world))
+      assert_counts(world, low: 2, low_variants: 2, sold_out_variants: 1)
+
+      {:ok, _variant} = MishkaCommerce.set_low_mark(variant(world, :vase), 5, as(world))
+      assert_counts(world, low: 1, low_variants: 1)
+      assert_counts(other, low: 1, low_variants: 1, sold_out: 0)
+    end
+
+    test "after a product is archived, back, hidden and live again", %{world: world, other: other} do
+      world
+      |> moved(:mug, :archive)
+      |> assert_counts(all: 2, live: 1, archived: 1, low: 1, variants: 1, sold_out_variants: 0)
+      |> moved(:mug, :restore)
+      |> assert_counts(all: 3, archived: 0)
+      |> moved(:mug, :publish)
+      |> assert_counts(live: 2, low: 2, variants: 3, sold_out_variants: 1)
+      |> moved(:mug, :hide)
+      |> assert_counts(all: 3, live: 1, hidden: 1, variants: 1)
+
+      assert_counts(other, all: 1, live: 1, hidden: 0, archived: 0, variants: 1)
+    end
+
+    test "after a price that puts it in a collection, and a stock nobody counts", context do
+      %{world: world, other: other} = context
+      world = world |> collection(:cheap, rules: [{"price", "under", 2000}])
+      assert_counts(world, loose: 2)
+      MishkaCommerce.reprice_variant!(variant(world, :vase), %{price_minor: 1500}, as(world))
+      assert_counts(world, loose: 1)
+
+      {:ok, _mug} = save(world, :mug, %{count_stock: false})
+      assert_counts(world, low: 1, low_variants: 1, sold_out_variants: 0, variants: 3)
+      assert_counts(other, loose: 1, low: 1)
+    end
+
+    test "of sets, which run out with their parts, and of who waits", context do
+      %{world: world, other: other} = context
+      world = live(world, :box, parts: [vase: 1], price: 9000)
+      assert_counts(world, sets: 1, live: 3, low: 3, low_variants: 3, sold_out_variants: 1)
+      {:ok, _hold} = hold(world, :ana, vase: 1)
+      assert_counts(world, sold_out: 2, sold_out_variants: 3)
+      assert_counts(other, sets: 0, sold_out: 0, waiting: 0)
+    end
   end
 
   test "a search looks at every language's name and tagline, the type, the SKU and the values" do

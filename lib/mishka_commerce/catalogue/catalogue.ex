@@ -30,10 +30,9 @@ defmodule MishkaCommerce.Catalogue do
   require Ash.Query
 
   alias MishkaCmsCore.Runtime.{Languages, Media}
-  alias MishkaCommerce.Catalogue.{Collections, Product, ProductType, Variant}
+  alias MishkaCommerce.Catalogue.{Collections, Product, ProductList, ProductType, Variant}
   alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerce.Stock
-  alias MishkaCommerce.Stock.Shelf
 
   @most 100
   @moves [:publish, :unpublish, :hide, :archive, :restore, :destroy]
@@ -47,46 +46,46 @@ defmodule MishkaCommerce.Catalogue do
         }
 
   @doc """
-  How many products there are in each state, and how many variants are on sale, in four queries whatever
-  the number. `all` leaves out the archived. `low` are the live products with a variant that is low or sold
-  out, `sold_out` those with nothing left, `waiting` those buyers asked to be told of, `sets` those made of other products, and `low_variants` and `sold_out_variants` their variants. With no
-  tenant it counts every store, for a master.
+  How many products there are in each state, and how many variants are on sale, in five queries whatever the number, fast for
+  a hundred thousand products: what each keeps of its variants is added up (`MishkaCommerce.Catalogue.OnSale`).
+
+  | Key | Counts |
+  |---|---|
+  | `live`, `draft`, `hidden`, `archived`, and `all` without the archived | the products of a state |
+  | `low`, `sold_out` | live products with a variant that is low or sold out, and with nothing left |
+  | `waiting` | live products buyers asked to be told of |
+  | `sets` | products made of other products, without the archived |
+  | `loose` | live products in no collection |
+  | `variants`, `low_variants`, `sold_out_variants` | the variants of the live products |
+
+  With no tenant it counts every store, for a master. Who may not read products counts none, nor their variants.
   """
   @spec counts(keyword()) :: %{atom() => non_neg_integer()}
   def counts(opts) do
-    states = [:live, :draft, :hidden, :archived]
-    counted = for state <- states, do: {state, :count, query: [filter: [status: state]]}
+    states = for state <- [:live, :draft, :hidden, :archived], do: {state, :count, of(state)}
 
-    left = [
+    facts = [
       {:low, :count, query: [filter: [status: :live, runs_low: true]]},
       {:sold_out, :count, query: [filter: [status: :live, sold_out: true]]},
-      {:waiting, :count, query: [filter: [status: :live, asked_for: true]]},
-      {:sets, :count, query: [filter: [is_set: true, status: [not_eq: :archived]]]}
+      {:variants, :sum, [field: :on_sale_variants, default: 0] ++ of(:live)},
+      {:low_variants, :sum, [field: :low_variants, default: 0] ++ of(:live)},
+      {:sold_out_variants, :sum, [field: :sold_out_variants, default: 0] ++ of(:live)}
     ]
 
-    products = Product |> read(opts) |> Ash.aggregate!(counted ++ left, opts)
-
-    variants =
-      Shelf
-      |> read(opts)
-      |> Ash.Query.filter(active and product.status == :live)
-      |> Ash.aggregate!(
-        [
-          {:variants, :count, []},
-          {:low_variants, :count,
-           query: [filter: [state: [in: [:low, :sold_out]], product: [count_stock: true]]]},
-          {:sold_out_variants, :count,
-           query: [filter: [state: :sold_out, product: [count_stock: true]]]}
-        ],
-        opts
-      )
-
+    products = read(Product, opts)
+    counted = Ash.aggregate!(products, states ++ facts, opts)
     {:exact, loose} = Collections.loose(opts, :every)
 
-    products
-    |> Map.merge(%{all: products.live + products.draft + products.hidden, loose: loose})
-    |> Map.merge(variants)
+    Map.merge(counted, %{
+      all: counted.live + counted.draft + counted.hidden,
+      waiting: products |> ProductList.narrow(:mark, "waiting") |> Ash.count!(),
+      sets:
+        products |> ProductList.narrow(:mark, "sets") |> ProductList.shown(%{}) |> Ash.count!(),
+      loose: loose
+    })
   end
+
+  defp of(state), do: [query: [filter: [status: state]]]
 
   defp read(resource, opts),
     do: Ash.Query.for_read(resource, Reader.action(opts[:tenant], :read, :master_read), %{}, opts)

@@ -47,7 +47,6 @@ defmodule MishkaCommerce.Buyers do
   require Ash.Query
 
   alias Ash.Changeset
-  alias Ash.Error.Changes.InvalidChanges
   alias MishkaCmsCore.Accounts.User
   alias MishkaCommerce.Buyers.{Address, Consent, Customer, Helpers, StoreCredit}
   alias MishkaCommerce.Money
@@ -232,9 +231,11 @@ defmodule MishkaCommerce.Buyers do
   what a refund of the order returned as credit already. Inside the caller's transaction. The answer is the line, or nil when there
   is nothing to give, or nobody any more, since they were erased.
 
-  Credit in a currency the store no longer has is refused: a line of another currency would change what it is worth.
+  Credit in a currency the store no longer has has no balance to go back to, and nobody but a person says what it is worth now:
+  `{:by_hand, money}` says how much it was, so whoever asked can tell them.
   """
-  @spec return_credit(String.t(), String.t()) :: {:ok, struct() | nil} | {:error, term()}
+  @spec return_credit(String.t(), String.t()) ::
+          {:ok, struct() | nil} | {:by_hand, MishkaCommerce.Money.t()} | {:error, term()}
   def return_credit(order_id, site_id) do
     lines =
       StoreCredit
@@ -246,7 +247,7 @@ defmodule MishkaCommerce.Buyers do
          %Customer{erased_at: nil} = customer <- stayed(spent.customer_id, site_id) do
       if credit(customer).currency == spent.currency,
         do: refund_as_credit(customer, minor, order_id, order_id),
-        else: {:error, old_currency()}
+        else: {:by_hand, old_money(minor, spent.currency)}
     else
       _nothing_to_give -> {:ok, nil}
     end
@@ -259,15 +260,9 @@ defmodule MishkaCommerce.Buyers do
     end
   end
 
-  defp old_currency do
-    InvalidChanges.exception(
-      fields: [:id],
-      message:
-        dgettext(
-          "errors",
-          "This order was paid with store credit in the currency the store had before."
-        )
-    )
+  defp old_money(minor, currency) do
+    {:ok, money} = Money.new(minor, currency)
+    money
   end
 
   defp line(%{id: id, site_id: site_id}, action, facts) do

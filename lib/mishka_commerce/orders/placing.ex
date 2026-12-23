@@ -56,7 +56,7 @@ defmodule MishkaCommerce.Orders.Placing do
   alias MishkaCommerce.Carts.Snapshot
   alias MishkaCommerce.{Events, Pay}
   alias MishkaCommerce.Helpers.Shapes
-  alias MishkaCommerce.Orders.{Counting, Facts, Flow, Order, Taking, TaxTold}
+  alias MishkaCommerce.Orders.{Counting, Facts, Flow, Order, Taking, TaxTold, Unpaid}
   alias MishkaCommerce.Pay.{Checkout, Placing}
   alias MishkaCommerce.Resources.Changes.Ask
 
@@ -291,6 +291,7 @@ defmodule MishkaCommerce.Orders.Placing do
         step_id: placed.id,
         step_key: placed.key,
         step_since: now,
+        unpaid_until: Unpaid.until(given, snapshot, now),
         lines: Enum.map(snapshot.lines, &Map.from_struct/1),
         no_discount: taken.no_discount
       })

@@ -24,8 +24,13 @@ defmodule MishkaCommerce.Orders.Domain do
       define :step_order_back, action: :step_back, args: [:from]
       define :hold_order, action: :hold, args: [:hold_reason]
       define :release_order, action: :release
+      define :hold_order_for_risk, action: :hold_for_risk
+      define :answer_order_risk, action: :answer_risk
+      define :look_at_order_risk_again, action: :look_again
       define :let_order_go_on, action: :go_on_unpaid
       define :cancel_order, action: :cancel
+      define :give_order_money_back, action: :give_back, args: [:order_id, :press]
+      define :cancel_and_refund_order, action: :cancel_and_give_back, args: [:order_id]
     end
 
     resource MishkaCommerce.Orders.OrderLine do
@@ -50,6 +55,11 @@ defmodule MishkaCommerce.Orders.Domain do
       define :remove_flow_step, action: :remove
       define :restore_flow_step, action: :restore
     end
+
+    resource MishkaCommerce.Orders.NewForm
+    resource MishkaCommerce.Orders.RefundForm
+    resource MishkaCommerce.Orders.ChangeForm
+    resource MishkaCommerce.Orders.PlaceForm
 
     resource MishkaCommerce.Orders.FlowRow do
       define :flow_cards, action: :read

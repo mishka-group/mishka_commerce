@@ -36,6 +36,8 @@ defmodule MishkaCommerce.CodeDesignTest do
     {MishkaCommerce.Buyers.Customer, :custom} => "the admin's own fields: a schema as data (#56)",
     {MishkaCommerce.Buyers.Segment, :conditions} =>
       "`Condition.builder/1` with the fields of the store",
+    {MishkaCommerce.Orders.ChangeForm, :units} =>
+      "a form with no table: `Orders.Changing` checks each count",
     {MishkaCommerce.Orders.Order, :custom} => "the admin's own fields: a schema as data (#56)",
     {MishkaCommerce.Orders.OrderLine, :custom} =>
       "the admin's own fields: a schema as data (#56)",

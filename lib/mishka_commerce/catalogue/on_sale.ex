@@ -4,19 +4,22 @@
 
 defmodule MishkaCommerce.Catalogue.OnSale do
   @moduledoc """
-  The one door to the two facts a product keeps of its variants and their stock, so that a list of a hundred thousand
-  products can be asked by them (ADR 0036):
+  The one door to the facts a product keeps of its variants and their stock, so that a list of a hundred thousand
+  products can be asked by them, and counted (ADR 0036):
 
     * `sold_out`: every variant it sells is sold out, over all the places of the store;
-    * `price_from`: the least price of a variant it sells, in the store's one currency.
+    * `price_from`: the least price of a variant it sells, in the store's one currency;
+    * `on_sale_variants`, `low_variants` and `sold_out_variants`: how many variants it sells, how many of them are low or sold
+      out, and how many are sold out. The last two are 0 for a product whose stock nobody counts.
 
-  Each is what `sold_out_now` and `price_from_now` of `MishkaCommerce.Catalogue.Product` work out, written in the transaction
+  Each is what `sold_out_now`, `price_from_now`, `on_sale_now`, `low_now` and `gone_now` of `MishkaCommerce.Catalogue.Product` work out, written in the transaction
   that moved the stock or the price, so nobody ever reads one that is late. A product is written only when a fact changed, and
   that counts no version up: nobody edited it. Most sales cross no line, so they read and write nothing here.
 
   | Who | Calls |
   |---|---|
   | whatever moved the stock of variants (`MishkaCommerce.Stock.Signals.look/2`, a hold and its end) | `of_variants/2` |
+  | the number a variant is low from | `of_variants/2` |
   | a save of a product, a new price | `of_products/2` |
   | a save of a set, before its own row is written | `hold_parts/2` |
   | the start of a node, and "check and repair" | `mend_all/0`, `mend/1` |
@@ -45,7 +48,7 @@ defmodule MishkaCommerce.Catalogue.OnSale do
   alias MishkaCommerce.Store.StoreProfile
 
   @at_once 500
-  @facts [:sold_out, :price_from]
+  @facts [:sold_out, :price_from, :on_sale_variants, :low_variants, :sold_out_variants]
   @mended [:mishka_cms, :commerce_catalogue, :on_sale_mended]
 
   @doc "Sets right the products of these variants, and the sets they are in."
@@ -86,7 +89,7 @@ defmodule MishkaCommerce.Catalogue.OnSale do
     :ok
   end
 
-  @doc "The product with its two facts as they are now, for who saved it and answers it."
+  @doc "The product with these facts as they are now, for who saved it and answers it."
   @spec fresh(Product.t()) :: Product.t()
   def fresh(%{id: id, site_id: site_id} = product) do
     now =
@@ -141,7 +144,11 @@ defmodule MishkaCommerce.Catalogue.OnSale do
 
   defp stale(query, site_id) do
     query
-    |> Ash.Query.filter(sold_out != sold_out_now or is_distinct_from(price_from, price_from_now))
+    |> Ash.Query.filter(
+      sold_out != sold_out_now or is_distinct_from(price_from, price_from_now) or
+        on_sale_variants != on_sale_now or low_variants != low_now or
+        sold_out_variants != gone_now
+    )
     |> Ash.Query.select([:id, :site_id])
     |> Ash.Query.sort(:id)
     |> Ash.read!(tenant: site_id, authorize?: false)
@@ -149,18 +156,43 @@ defmodule MishkaCommerce.Catalogue.OnSale do
 
   @doc "Which products of a store have a fact that is late: none, unless something wrote past this module."
   @spec off(String.t()) :: [Product.t()]
-  def off(site_id), do: stale(Product, site_id)
+  def off(site_id), do: site_id |> in_parts() |> Enum.flat_map(&late(&1, site_id))
 
-  @doc "Sets right every product of the store that is off, #{@at_once} in a transaction, and answers how many there were."
+  defp late(ids, site_id), do: Product |> Ash.Query.filter(id in ^ids) |> stale(site_id)
+
+  defp in_parts(site_id) do
+    Stream.unfold(nil, fn last ->
+      case next(last, site_id) do
+        [] -> nil
+        ids -> {ids, List.last(ids)}
+      end
+    end)
+  end
+
+  defp next(nil, site_id), do: first(Product, site_id)
+  defp next(last, site_id), do: Product |> Ash.Query.filter(id > ^last) |> first(site_id)
+
+  defp first(query, site_id) do
+    query
+    |> Ash.Query.select([:id])
+    |> Ash.Query.sort(:id)
+    |> Ash.Query.limit(@at_once)
+    |> Ash.read!(tenant: site_id, authorize?: false)
+    |> Enum.map(& &1.id)
+  end
+
+  @doc "Sets right every product of the store that is off, looking at #{@at_once} at a time, and answers how many there were."
   @spec mend(String.t()) :: non_neg_integer()
   def mend(site_id) do
-    ids = site_id |> off() |> Enum.map(& &1.id)
-
-    ids |> Enum.chunk_every(@at_once) |> Enum.each(&of_products(&1, site_id))
-
-    products = length(ids)
+    products = site_id |> in_parts() |> Enum.sum_by(&mended(&1, site_id))
     :telemetry.execute(@mended, %{products: products}, %{site_id: site_id})
     products
+  end
+
+  defp mended(ids, site_id) do
+    late = ids |> late(site_id) |> Enum.map(& &1.id)
+    :ok = of_products(late, site_id)
+    length(late)
   end
 
   @doc "Runs at the start of a node, so a store from before these facts has them too: `mend/1` for each, one after the other."

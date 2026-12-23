@@ -138,6 +138,11 @@ defmodule MishkaCommerce.Orders.Facts do
 
   def step_news(_there_already), do: []
 
+  @doc "The news of an order the area ended by itself. Nothing while it waits on."
+  @spec end_news(struct()) :: [{String.t(), map()}]
+  def end_news(%{state: :ended} = order), do: [{Events.order_changed(), payload(order)}]
+  def end_news(_waits_on), do: []
+
   @doc "The news of money: that the order is paid now, and that something of it went back."
   @spec money_news(struct()) :: [{String.t(), map()}]
   def money_news(%{__metadata__: %{money_before: before}} = order) do

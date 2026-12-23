@@ -38,6 +38,7 @@ A module that is a plain mishka_installer hook on the event runs too, for every 
 | `commerce:order:before_place` | now | `order`: the facts of the order, with no number yet | nothing | no order is made. A payment that is there waits for a person of the store, who reads the sentence |
 | `commerce:order:before_step` | now | `order`; `step`: the key of the step it is about to reach | nothing | refused on `step_key`; the order stays where it is. Not asked when the money brings it to Paid |
 | `commerce:order:before_change` | now | `order`; `change`: `:hold`, `:release`, `:go_on_unpaid` or `:cancel` | nothing | refused on `state`; the order stays as it is |
+| `commerce:order:before_refund` | now | `order`; `amount_minor`: how much is about to go back | nothing | no money goes back, and the person reads the sentence |
 
 `order` is a `MishkaCommerce.Orders.Facts`: its ids, amounts, states and lines, the country it goes to and the key of the way it is sent. It
 never has a name, an email, an address or what a buyer wrote. Who may see those reads the order as a person who may.
@@ -70,7 +71,6 @@ What an order takes, ships or gives back is not asked here.
 |---|---|---|---|
 | `commerce:cart:before_add` | not yet | 5.1 cart and checkout | `unit_price_minor` |
 | `commerce:checkout:before_start` | not yet | 5.1 cart and checkout | nothing |
-| `commerce:order:before_refund` | not yet | 6.2 refunds | nothing |
 | `commerce:refund:before_send` | not yet | 6.2 refunds | nothing |
 | `commerce:return:before_accept` | not yet | 6.2 returns | nothing |
 | `commerce:shipment:before_label` | not yet | 6.1 shipments | nothing |

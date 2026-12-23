@@ -6,7 +6,7 @@ store's switch, the event and the checks come with it.
 | List | Status | Contract |
 |---|---|---|
 | `commerce:order:steps` | now | `MishkaCommerce.Plugin.FlowStep` |
-| `commerce:order:documents` | not yet | - |
+| `commerce:order:documents` | now | `MishkaCommerce.Plugin.OrderDocument` |
 | `commerce:product_edit:kinds` | now | `MishkaCommerce.Plugin.ProductKind` |
 | `commerce:product_edit:palettes` | now | `MishkaCommerce.Plugin.Palette` |
 | `commerce:collections:rules` | now | `MishkaCommerce.Plugin.CollectionRule` |
@@ -250,7 +250,7 @@ end
 - `asks/1` is the one of a field of a segment. It may add an `icon` and a `note`, the sentence that explains it to the seller.
 - `holds/3` is an Ash expression over `MishkaCommerce.Catalogue.Product`. The database asks it each time somebody looks, over every
   product of the store, so it should be one an index can answer. Live products alone are shown, so it need not ask for that.
-- For the stock and the price ask `sold_out` and `price_from`: the product keeps them, always true. Working either out over
+- For the stock and the price ask `sold_out`, `runs_low` and `price_from`: the product keeps them, always true. Working one out over
   `variants` costs seconds in a large store.
 - A number (`kind: :number`) comes to `holds/3` as an integer or a `Decimal` within the `min` and `max` of `asks/1`, from the page
   and from code alike.
@@ -477,6 +477,47 @@ end
 ```elixir
 defmodule MyShop.PickedTest do
   use MishkaCommerce.Test.FlowStepCase, plugin: MyShop.Picked, async: true
+end
+```
+
+## A paper of an order
+
+```elixir
+defmodule MyShop.GiftLetter do
+  @moduledoc "A letter to put in the parcel of an order."
+
+  use Gettext, backend: MishkaCmsCore.Gettext
+
+  use MishkaCommerce.Plugin.OrderDocument,
+    key: "my_shop.gift_letter",
+    label: "Gift letter",
+    summary: "A letter to put in the parcel.",
+    icon: "gift"
+
+  @impl true
+  def of(%{id: id, test: false}, _site_id) do
+    [
+      %{
+        title: gettext("Gift letter"),
+        note: gettext("To print and put in the parcel"),
+        path: "/admin/my_shop/letters/" <> id
+      }
+    ]
+  end
+
+  def of(_test_order, _site_id), do: []
+end
+```
+
+- It stands in "Documents" on the page of the order. `of/2` is asked each time the page is read, has 2 seconds, and answers what is there
+  already: make a paper that takes a while with a job.
+- It gets the facts of the order (`MishkaCommerce.Orders.Facts`): no name, no address. The page behind `path` reads the order as the
+  person who opens it.
+- `path` is an address of this site and begins with one `/`. One that fails has no paper there, and the page says whose are missing.
+
+```elixir
+defmodule MyShop.GiftLetterTest do
+  use MishkaCommerce.Test.OrderDocumentCase, plugin: MyShop.GiftLetter, async: true
 end
 ```
 

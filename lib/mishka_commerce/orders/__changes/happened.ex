@@ -10,7 +10,7 @@ defmodule MishkaCommerce.Orders.Changes.Happened do
       change {Happened, kind: :hold}
 
   Who did it is the actor when they are of the store's staff, and the system otherwise. The words of a hold and of an end are
-  kept with it. `write/3` is for an action that says more.
+  kept with it, and so are the facts an earlier change left on the order as `:facts` of its metadata. `write/3` is for an action that says more.
   """
 
   use Ash.Resource.Change
@@ -22,7 +22,11 @@ defmodule MishkaCommerce.Orders.Changes.Happened do
   def change(changeset, opts, %{actor: actor}) do
     Changeset.after_action(changeset, fn changeset, order ->
       with {:ok, _event} <-
-             write(order, opts[:kind], Map.merge(done_by(actor), %{words: words(changeset)})),
+             write(
+               order,
+               opts[:kind],
+               Map.merge(done_by(actor), %{words: words(changeset), facts: facts(order)})
+             ),
            do: {:ok, order}
     end)
   end
@@ -54,6 +58,8 @@ defmodule MishkaCommerce.Orders.Changes.Happened do
   @spec done_by(map() | nil) :: %{by: atom(), actor_id: String.t() | nil}
   def done_by(%{id: id}) when is_binary(id), do: %{by: :person, actor_id: id}
   def done_by(_nobody), do: %{by: :system, actor_id: nil}
+
+  defp facts(%{__metadata__: metadata}), do: Map.get(metadata, :facts, %{})
 
   defp words(%{action: %{name: :hold}} = changeset),
     do: Changeset.get_attribute(changeset, :hold_reason)

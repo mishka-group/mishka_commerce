@@ -7,7 +7,8 @@ defmodule MishkaCommerce.Delivery.Places do
   The countries of the zones, and the only writer of `MishkaCommerce.Delivery.ZoneCountry`. Every function runs inside
   the action of the zone, so a zone and its countries are saved together or not at all.
 
-  The zones it touches are locked first, before the action writes the zone, in the order of their ids. So two people who move two countries wait for each
+  The zones it touches are locked first, before the action writes the zone and after the event log of the store
+  (`MishkaCommerce.Resources.Helpers.EventLock`), in the order of their ids. So two people who move two countries wait for each
   other instead of leaving a zone with none, and a country that somebody took meanwhile is refused with the name of the
   zone it is in. What slips past the look is refused by the database.
   """
@@ -19,6 +20,7 @@ defmodule MishkaCommerce.Delivery.Places do
   alias Ash.Error.Changes.InvalidAttribute
   alias MishkaCommerce.Countries
   alias MishkaCommerce.Delivery.{ShippingZone, ZoneCountry}
+  alias MishkaCommerce.Resources.Helpers.EventLock
 
   @rest "*"
 
@@ -156,6 +158,8 @@ defmodule MishkaCommerce.Delivery.Places do
   end
 
   defp lock(ids, site_id) do
+    :ok = EventLock.wait(ShippingZone, site_id)
+
     ShippingZone
     |> Ash.Query.filter(id in ^ids)
     |> Ash.Query.sort(:id)

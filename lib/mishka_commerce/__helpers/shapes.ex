@@ -16,6 +16,17 @@ defmodule MishkaCommerce.Helpers.Shapes do
   def to_data(list) when is_list(list), do: Enum.map(list, &to_data/1)
   def to_data(value), do: value
 
+  @doc "A kept map by the names of its fields, those with a value alone, for a caller that reads `map.city`."
+  @spec to_atoms(map() | nil) :: map()
+  def to_atoms(nil), do: %{}
+  def to_atoms(%_shape{} = struct), do: struct |> Map.from_struct() |> to_atoms()
+
+  def to_atoms(%{} = kept) do
+    for {name, value} <- kept, value != nil, into: %{} do
+      {if(is_binary(name), do: String.to_existing_atom(name), else: name), value}
+    end
+  end
+
   @doc "The value of `name` in a kept map, whether it was read from the table, by text, or was just written."
   @spec at(map() | nil, atom()) :: term()
   def at(nil, _name), do: nil

@@ -52,6 +52,20 @@ defmodule MishkaCommerce.Orders.FlowReport do
     Order |> Info.repo(:read) |> then(& &1.all(query)) |> Map.new()
   end
 
+  @doc "The keys of the steps whose orders are counted at the step `key`: its own, and those of steps after it that are off."
+  @spec standing(String.t(), String.t()) :: [String.t()]
+  def standing(key, site_id) do
+    {keys, _last_on} =
+      site_id
+      |> Flow.all()
+      |> Enum.flat_map_reduce(nil, fn step, on ->
+        at = if step.on?, do: step.key, else: on
+        {if(at == key, do: [step.key], else: []), at}
+      end)
+
+    keys
+  end
+
   defp gathered(steps, counts) do
     {waiting, _last_on} =
       Enum.reduce(steps, {%{}, nil}, fn step, {waiting, on} ->

@@ -27,6 +27,9 @@ defmodule MishkaCommerce.Orders.Order do
   | `payment_state`, `paid_minor`, `refunded_minor` | how its money stands | counted again from its payments (`MishkaCommerce.Orders.Counting`) |
   | `state` | `:open`, `:on_hold`, `:done` once the last step is reached, `:ended` when it is cancelled | the state machine |
 
+  `stage` is the last of the five steps every store has that the order reached, whatever steps of its own the store put between
+  them, so the lists of every store count by one word.
+
   ## A test order
 
   One paid with test keys has a number of its own row (`KC-T0001`), takes no stock, no discount and no credit, makes no
@@ -47,11 +50,12 @@ defmodule MishkaCommerce.Orders.Order do
     domain: MishkaCommerce,
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer],
-    notifiers: [Ash.Notifier.PubSub],
-    extensions: [AshStateMachine, GuardedStruct.AshResource],
+    notifiers: [Ash.Notifier.PubSub, MishkaCommerce.Orders.Notifiers.CountToShip],
+    extensions: [AshStateMachine, AshOban, GuardedStruct.AshResource],
     fragments: [
       MishkaCommerce.Resources.Fragments.OrderPolicies,
-      MishkaCommerce.Orders.Fragments.OrderMoves
+      MishkaCommerce.Orders.Fragments.OrderMoves,
+      MishkaCommerce.Orders.Fragments.OrderTable
     ]
 
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
@@ -60,6 +64,7 @@ defmodule MishkaCommerce.Orders.Order do
   alias MishkaCommerce.Events
   alias MishkaCommerce.Offers.Applied
   alias MishkaCommerce.Orders.Actions.MadeByHand
+  alias MishkaCommerce.Orders.Calculations.StepLabel
   alias MishkaCommerce.Orders.Changes.Bought
   alias MishkaCommerce.Orders.{Facts, FlowStep, OrderEvent, OrderLine, Signals}
   alias MishkaCommerce.Permissions
@@ -77,6 +82,9 @@ defmodule MishkaCommerce.Orders.Order do
     :refunded,
     :failed
   ]
+
+  @stages [:placed, :paid, :packed, :shipped, :delivered]
+  @risks [:normal, :elevated, :highest]
 
   @frozen [
     :id,
@@ -108,7 +116,8 @@ defmodule MishkaCommerce.Orders.Order do
     :placed_at,
     :step_id,
     :step_key,
-    :step_since
+    :step_since,
+    :unpaid_until
   ]
 
   @staff_only [
@@ -120,7 +129,11 @@ defmodule MishkaCommerce.Orders.Order do
     :channel,
     :version,
     :end_reason,
-    :goes_on_unpaid_at
+    :goes_on_unpaid_at,
+    :risk,
+    :risk_answered_at,
+    :held_for,
+    :unpaid_until
   ]
 
   postgres do
@@ -140,6 +153,14 @@ defmodule MishkaCommerce.Orders.Order do
 
     custom_indexes do
       index [:site_id, :placed_at]
+      index [:site_id, :stage, :placed_at], where: "NOT test"
+      index [:site_id, :payment_way]
+
+      index [:unpaid_until],
+        name: "mishka_commerce_orders_overdue_index",
+        where: "unpaid_until IS NOT NULL AND state = 'open' AND paid_minor = 0",
+        all_tenants?: true
+
       index [:site_id, :payment_state, :placed_at]
       index [:customer_id, :placed_at], where: "customer_id IS NOT NULL", all_tenants?: true
 
@@ -180,11 +201,38 @@ defmodule MishkaCommerce.Orders.Order do
 
     transitions do
       transition :hold, from: :open, to: :on_hold
+      transition :hold_for_risk, from: :open, to: :on_hold
       transition :release, from: :on_hold, to: :open
+      transition :system_end_unpaid, from: :open, to: [:open, :ended]
       transition :cancel, from: [:open, :on_hold], to: :ended
       transition :move, from: [:open, :done], to: [:open, :done]
       transition :step_back, from: [:open, :done], to: :open
       transition :system_reach, from: [:open, :done], to: [:open, :done]
+    end
+  end
+
+  oban do
+    triggers do
+      trigger :end_unpaid do
+        action :system_end_unpaid
+        where expr(overdue)
+        queue :commerce
+        scheduler_cron "*/10 * * * *"
+        max_attempts 3
+        read_action :system_overdue
+        use_tenant_from_record? true
+        worker_module_name __MODULE__.EndUnpaidWorker
+        scheduler_module_name __MODULE__.EndUnpaidScheduler
+      end
+    end
+
+    scheduled_actions do
+      schedule :count_to_ship, "@reboot" do
+        action :system_count_to_ship
+        queue :commerce
+        max_attempts 3
+        worker_module_name MishkaCommerce.Orders.Order.CountToShipWorker
+      end
     end
   end
 
@@ -237,6 +285,13 @@ defmodule MishkaCommerce.Orders.Order do
       filter expr(customer_id == ^arg(:customer_id))
     end
 
+    read :system_overdue do
+      description "The orders of every store whose first money never came in time."
+      multitenancy :bypass_all
+      filter expr(overdue)
+      pagination keyset?: true, required?: false
+    end
+
     create :system_place do
       description "Writes the order as it was bought (`MishkaCommerce.Orders.Placing`)."
       accept @frozen
@@ -258,6 +313,15 @@ defmodule MishkaCommerce.Orders.Order do
       change {Tell, notice: Events.order_placed(), payload: &Facts.placed/1}
     end
 
+    action :system_count_to_ship do
+      description "Puts every store's number of orders to ship beside the menu entry, once a node starts."
+
+      run fn _input, _context ->
+        MishkaCommerce.Orders.Notifiers.CountToShip.count_all()
+        :ok
+      end
+    end
+
     action :place_by_hand, :struct do
       description "An order a person of the store makes (`MishkaCommerce.Orders.Placing.by_hand/3`)."
       constraints instance_of: __MODULE__
@@ -269,6 +333,10 @@ defmodule MishkaCommerce.Orders.Order do
   end
 
   policies do
+    bypass AshOban.Checks.AshObanInteraction do
+      authorize_if always()
+    end
+
     policy action(:place_by_hand) do
       authorize_if {AccessPermissions, permissions: Permissions.names(:order_place)}
     end
@@ -278,7 +346,7 @@ defmodule MishkaCommerce.Orders.Order do
       authorize_if expr(customer.user_id == ^actor(:id))
     end
 
-    policy action([:system_of_customer, :system_place]) do
+    policy action([:system_of_customer, :system_overdue, :system_place, :system_count_to_ship]) do
       forbid_if always()
     end
   end
@@ -405,7 +473,8 @@ defmodule MishkaCommerce.Orders.Order do
     attribute :payment_way, :string do
       public? true
       constraints max_length: 60
-      description "The key of the way the buyer picked. None for an order that costs nothing."
+
+      description "The key of the way the buyer picked, or of the first that paid an order made by hand. None for an order that costs nothing."
     end
 
     attribute :placed_at, :utc_datetime_usec do
@@ -443,6 +512,21 @@ defmodule MishkaCommerce.Orders.Order do
       description "Whether a buyer's bank asks for its money back."
     end
 
+    attribute :risk, :atom do
+      constraints one_of: @risks
+      public? true
+      filterable? false
+      sortable? false
+      description "How risky the provider finds its money. Nothing when no provider said so."
+    end
+
+    attribute :risk_answered_at, :utc_datetime_usec do
+      public? true
+      filterable? false
+      sortable? false
+      description "When a person looked at the risk and let the order go on."
+    end
+
     attribute :tax_told_at, :utc_datetime_usec do
       description "When the service that counted the tax was told of the sale."
     end
@@ -455,6 +539,16 @@ defmodule MishkaCommerce.Orders.Order do
     end
 
     attribute :step_since, :utc_datetime_usec, allow_nil?: false, public?: true
+
+    attribute :stage, :atom do
+      allow_nil? false
+      default :placed
+      writable? false
+      public? true
+      constraints one_of: @stages
+      description "The last of the core's steps it reached. The tabs and the figures count by it."
+    end
+
     attribute :done_at, :utc_datetime_usec, public?: true
 
     attribute :held_at, :utc_datetime_usec, public?: true, filterable?: false, sortable?: false
@@ -465,6 +559,23 @@ defmodule MishkaCommerce.Orders.Order do
       sortable? false
       constraints max_length: 200
       description "Why it waits, for the store's people alone."
+    end
+
+    attribute :held_for, :atom do
+      public? true
+      filterable? false
+      sortable? false
+      constraints one_of: [:person, :risk]
+
+      description "Who holds it: a person, whose words are `hold_reason`, or the risk of its payment."
+    end
+
+    attribute :unpaid_until, :utc_datetime_usec do
+      public? true
+      filterable? false
+      sortable? false
+
+      description "Till when the store waits for its first money (`MishkaCommerce.Orders.Unpaid`). None for one that waits for ever."
     end
 
     attribute :ended_at, :utc_datetime_usec, public?: true
@@ -504,11 +615,81 @@ defmodule MishkaCommerce.Orders.Order do
   end
 
   calculations do
+    calculate :step_label, :string, StepLabel do
+      public? true
+
+      description "What the store calls the step it stands on, for everybody who may read the order."
+    end
+
     calculate :missing_minor,
               :integer,
               expr(fragment("GREATEST(?, 0)", total_minor - paid_minor)) do
       public? true
       description "What of its total never came."
+    end
+
+    calculate :cleared,
+              :boolean,
+              expr(
+                payment_state in [:paid, :held, :on_delivery] or
+                  (payment_state in [:part_paid, :partly_refunded] and
+                     (not is_nil(goes_on_unpaid_at) or paid_minor >= total_minor))
+              ) do
+      description "Whether its money lets it go on, as `MishkaCommerce.Orders.Helpers.Path.cleared?/1` says of one order."
+    end
+
+    calculate :kept_minor, :integer, expr(paid_minor - refunded_minor) do
+      description "What the store has of its money."
+    end
+
+    calculate :picked_up,
+              :boolean,
+              expr(not is_nil(fragment("(? ->> 'pickup_point_id')", delivery))) do
+      description "Whether the buyer picks it up."
+    end
+
+    calculate :found_by, :boolean do
+      description "Whether `text` is in its number, its buyer's name, email or city, or in the name or the SKU of a line."
+      argument :text, :string, allow_nil?: false, constraints: [max_length: 200]
+
+      calculation expr(
+                    contains(string_downcase(number), string_downcase(^arg(:text))) or
+                      contains(string_downcase(customer_name), string_downcase(^arg(:text))) or
+                      contains(email, string_downcase(^arg(:text))) or
+                      contains(
+                        string_downcase(fragment("(? ->> 'city')", ship_to)),
+                        string_downcase(^arg(:text))
+                      ) or
+                      exists(
+                        lines,
+                        contains(string_downcase(name), string_downcase(^arg(:text))) or
+                          contains(string_downcase(sku), string_downcase(^arg(:text)))
+                      )
+                  )
+    end
+
+    calculate :troubled,
+              :boolean,
+              expr((payment_state == :failed and state != :ended) or disputed) do
+      description "Whether its payment failed or a buyer's bank asks for it back."
+    end
+
+    calculate :worrying,
+              :boolean,
+              expr(risk in [:elevated, :highest] and is_nil(risk_answered_at) and state != :ended) do
+      description "Whether somebody has to look at the risk of its payment."
+    end
+
+    calculate :overdue,
+              :boolean,
+              expr(
+                not is_nil(unpaid_until) and unpaid_until <= now() and state == :open and
+                  paid_minor == 0 and
+                  (payment_state in [:awaiting, :failed] or
+                     (payment_state == :on_delivery and payment_way == "offline:pay_at_pickup" and
+                        stage in [:placed, :paid]))
+              ) do
+      description "Whether its first money should have come by now."
     end
   end
 

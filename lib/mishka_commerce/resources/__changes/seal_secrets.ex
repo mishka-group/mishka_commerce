@@ -41,6 +41,7 @@ defmodule MishkaCommerce.Resources.Changes.SealSecrets do
   alias Ash.Changeset
   alias Ash.Resource.Info
   alias MishkaCommerce.Helpers.Secret
+  alias MishkaCommerce.Resources.Helpers.EventLock
 
   @unsealed dgettext_noop("errors", "could not be sealed, so nothing was saved")
 
@@ -166,19 +167,21 @@ defmodule MishkaCommerce.Resources.Changes.SealSecrets do
   defp plain?(_value, _where), do: false
 
   defp now(%{action_type: :update, resource: resource, data: data} = changeset, attribute) do
+    tenant = changeset.tenant || Map.get(data, Info.multitenancy_attribute(resource))
+    key = Map.take(data, Info.primary_key(resource))
     lock = if Ash.DataLayer.data_layer_can?(resource, {:lock, :for_update}), do: :for_update
+    :ok = events_first(lock, resource, tenant)
 
-    read =
-      Ash.get(resource, Map.take(data, Info.primary_key(resource)),
-        tenant: changeset.tenant || Map.get(data, Info.multitenancy_attribute(resource)),
-        authorize?: false,
-        lock: lock
-      )
-
-    with {:ok, row} <- read, do: {:ok, Map.get(row, attribute)}
+    with {:ok, row} <- Ash.get(resource, key, tenant: tenant, authorize?: false, lock: lock),
+         do: {:ok, Map.get(row, attribute)}
   end
 
   defp now(_new_row, _attribute), do: {:ok, %{}}
+
+  defp events_first(:for_update, resource, "" <> _ = site_id),
+    do: EventLock.wait(resource, site_id)
+
+  defp events_first(_no_lock, _resource, _site_id), do: :ok
 
   defp texts(%{} = map), do: Map.new(map, fn {name, value} -> {to_string(name), value} end)
   defp texts(_none), do: %{}
