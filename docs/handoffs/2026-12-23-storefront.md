@@ -37,10 +37,12 @@ One product with one variant, one text, one photo each, and 30,000 sales, read b
 | the shop, by newest or by price, page 1 to 40 | 0.16 to 0.3 s |
 | the shop by name | 0.6 to 1.0 s |
 | filters: price, stock, an option | 0.13 to 0.35 s |
-| a search: a common word (9,750 found), two words, a SKU, nothing found | 0.25 s, 0.18 s, 0.01 s, 0.01 s |
+| a search: a common word (9,750 found), two words, a SKU, nothing found | 0.35 s, 0.3 s, 0.02 s, 0.02 s |
+| a search: Japanese 抹茶, a word that is in every product, one letter | 0.3 s, 1.0 s, 0.75 s |
+| a search in the admin's products | 0.4 to 0.6 s |
 | a collection of all of them, in its order, best sellers first or newest | 0.2 to 0.5 s |
 | a collection of 2,000 by hand | 0.1 s |
-| a search in one, filled a moment ago and not yet known to the database | 2.3 s |
+| a search in one of 50,000, filled a moment ago and not yet known to the database | 0.5 to 0.8 s |
 | the page of a product; the products beside it | 0.09 s; 0.56 s |
 | the feed, built by a job, 65 MB read out; a file of it sent | 117 s; 0.34 s |
 
@@ -57,6 +59,8 @@ every product that fits.
   says who sells (`terms`, or a plugin's with `seller: true`) reads the settings of the store as the actor: a keeper who may not open
   them gets a line in place of the details, and cannot start or publish that page, a draft by somebody else either. The phone goes in
   only when a holder of the settings turns it on.
+
+The searches are of 23 December, after ADR 0048, with a Japanese text for each product too and three other builds on the same laptop.
 
 ## Files for agents
 
