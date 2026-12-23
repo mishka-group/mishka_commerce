@@ -101,6 +101,7 @@ defmodule MishkaCommerce.Events do
     "commerce:collections:rules",
     "commerce:shipping:rates",
     "commerce:shipping:carriers",
+    "commerce:shipping:distances",
     "commerce:returns:reasons",
     "commerce:returns:ways",
     "commerce:segments:fields",

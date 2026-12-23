@@ -17,8 +17,8 @@ defmodule MishkaCommerce.Test.RateCase do
 
     * what the seller fills in is a guarded struct that takes the data given and holds no secret, or nothing;
     * it says its price in words;
-    * it answers a whole number, or that it does not take the cart, for a light cart and a heavy one, of a currency
-      with cents and of one without;
+    * it answers a whole number, or that it does not take the cart, for a light cart, a heavy one and one with a product that
+      has no weight, of a currency with cents and of one without;
     * the same cart costs the same twice.
   """
 
@@ -61,28 +61,29 @@ defmodule MishkaCommerce.Test.RateCase do
   end
 
   defp price(%{plugin: plugin, store: store} = checked) do
-    for currency <- ["USD", "JPY"], grams <- [200, 12_000] do
+    for currency <- ["USD", "JPY"], grams <- [200, 12_000, nil] do
       request = request(store, currency, grams)
       answer = plugin.price(data(checked), request)
       assert answer == plugin.price(data(checked), request)
 
       case answer do
         :none -> :ok
+        {:needs, what} -> assert what in [:postcode, :address]
         {:ok, minor} -> assert is_integer(minor) and minor >= 0
       end
     end
   end
 
-  @doc "A request of the store for two items, of a weight."
-  @spec request(map(), String.t(), non_neg_integer()) :: Request.t()
+  @doc "A request of the store for two items, of a weight together, or of none that anybody wrote."
+  @spec request(map(), String.t(), non_neg_integer() | nil) :: Request.t()
   def request(%{site: %{id: site_id}}, currency, grams) do
     {:ok, request} =
-      Request.new(%{
+      Request.builder(%{
         site_id: site_id,
         currency: currency,
         country: "US",
         postcode: "97214",
-        lines: [%{quantity: 2, unit_minor: 2_400, weight_grams: div(grams, 2)}]
+        lines: [%{quantity: 2, unit_minor: 2_400, weight_grams: grams && div(grams, 2)}]
       })
 
     request

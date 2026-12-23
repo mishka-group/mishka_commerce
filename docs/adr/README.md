@@ -48,6 +48,9 @@ first ones were written with the plan in `docs/plan/`.
 | [0030](0030-one-call-says-what-a-cart-may-choose.md) | One call says what a cart may choose, and a price nobody gave is no price | delivery, orders |
 | [0031](0031-a-person-decides-and-a-job-asks-the-provider.md) | A person decides, and a job asks the provider | payments, tax |
 | [0032](0032-what-is-in-a-collection-is-asked-each-time.md) | What is in a collection is asked each time, and never kept | catalogue |
+| [0033](0033-an-order-takes-only-what-is-its-own.md) | An order takes only money of its own kind, and gives what is somebody's only to who is named | orders, payments, buyers |
+| [0034](0034-an-order-is-what-was-bought-whole.md) | An order is what was bought, whole, and its money is counted again each time | orders, delivery |
+| [0035](0035-a-step-of-the-flow-is-a-row-that-is-never-lost.md) | A step of the order flow is a row that is never lost | orders |
 | [0036](0036-a-product-keeps-whether-it-is-sold-out-and-its-least-price.md) | A product keeps whether it is sold out and its least price | catalogue, stock |
 
 Take the highest number you can see on every open branch and add one.

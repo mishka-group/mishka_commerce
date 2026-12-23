@@ -52,6 +52,8 @@ defmodule MishkaCommerce.Offers do
     * It holds the row of the customer, then the row of each discount in the order of their ids, and judges **every rule
       again** for the customer of the order: that it runs, its days, its limits, the segment, a first order, once for
       each buyer. A price made for a guest gives a returning customer nothing they may not have.
+    * Once for each buyer is once for a customer who is named, and once for an email that is only typed. So nobody uses up the
+      code of somebody else by typing their email.
     * Then it **works the whole price out again**, from those rows and the order's own cart, and compares the answer with
       the one the buyer saw. Whatever is different, a line, a rule or a switch of the store, the order is not placed.
     * `orders_before` is asked while the customer is held, with every id the person has in the store. Whoever places another
@@ -123,6 +125,8 @@ defmodule MishkaCommerce.Offers do
     * `:address` - the client's address as the CMS reads it behind its proxies (`client_request.remote_ip`), never a
       header; nil when there is none. It has to come with a code too
     * `:user` - the person who is signed in **in this session**, never one that was looked up by what was typed
+    * `:named` - true when a person of the store picked the customer. A `user` who is the account of `customer` says it too. It decides
+      which uses count against "once for each buyer", and has to be what `take/3` is told
     * `:code_id` - in place of a code: the `code_id` of an answer before, as the cart's own row keeps it
   """
   @spec price(Cart.t(), String.t(), keyword()) :: Applied.t()
@@ -134,9 +138,8 @@ defmodule MishkaCommerce.Offers do
     {:ok, offered} =
       Offered.builder(%{with_free_delivery: Settings.get(@with_free_delivery, site_id)})
 
-    offered = %{offered | automatic: Facts.automatic(site_id, customer, before)}
-
-    buyer = {site_id, customer, before}
+    buyer = {site_id, customer, before, named?(customer, opts)}
+    offered = %{offered | automatic: Facts.automatic(buyer)}
 
     case {typed(opts[:code]), opts[:code_id]} do
       {nil, nil} -> asked(cart, offered, site_id)
@@ -152,7 +155,7 @@ defmodule MishkaCommerce.Offers do
   @spec try_out(Cart.t(), struct(), String.t() | nil) :: Applied.t()
   def try_out(%Cart{} = cart, %Discount{site_id: site_id} = discount, code \\ nil) do
     cart = Facts.gathered(cart, site_id)
-    others = site_id |> Facts.automatic(nil, 0) |> Enum.reject(&(&1.id == discount.id))
+    others = {site_id, nil, 0, false} |> Facts.automatic() |> Enum.reject(&(&1.id == discount.id))
     mine = Facts.of_discount(discount, code)
 
     {:ok, offered} =
@@ -183,7 +186,7 @@ defmodule MishkaCommerce.Offers do
     end
   end
 
-  defp tried(cart, offered, code, {site_id, customer, _before} = buyer, opts) do
+  defp tried(cart, offered, code, {site_id, customer, _before, _named} = buyer, opts) do
     limits = Guesses.limits(site_id, who(customer, opts))
 
     case Guesses.count(limits) do
@@ -211,18 +214,18 @@ defmodule MishkaCommerce.Offers do
   end
 
   defp who(customer, opts) do
-    account =
-      case {customer, opts[:user]} do
-        {%{user_id: id}, %{id: id}} when is_binary(id) -> id
-        _stranger -> nil
-      end
-
     %{
       visitor: Keyword.fetch!(opts, :visitor),
       address: Keyword.fetch!(opts, :address),
-      account: account
+      account: account(customer, opts[:user])
     }
   end
+
+  defp account(%{user_id: id}, %{id: id}) when is_binary(id), do: id
+  defp account(_customer, _stranger), do: nil
+
+  defp named?(customer, opts),
+    do: opts[:named] == true or account(customer, opts[:user]) != nil
 
   defp with_code(cart, offered, offer, site_id) do
     applied = asked(cart, %{offered | code: offer}, site_id)
@@ -299,6 +302,8 @@ defmodule MishkaCommerce.Offers do
   What `take/3` needs of the order that is being placed:
 
     * `customer` - whose order it is (`MishkaCommerce.Buyers.enter/3` with the email of the order)
+    * `named` - whether the shop knows that it is them: the account that is signed in, or the one a person of the store picked. False for
+      a customer who was found by an email somebody typed
     * `cart` - its lines and its delivery as the order writes them, read from the shop's own rows in this transaction
     * `sales_minor` - what the buyer pays for it in all
     * `orders_before` - given every id the buyer has in the store, how many orders of theirs count as placed, without
@@ -307,6 +312,7 @@ defmodule MishkaCommerce.Offers do
   @type order :: %{
           required(:id) => String.t(),
           required(:customer) => struct(),
+          required(:named) => boolean(),
           required(:cart) => Cart.t(),
           required(:sales_minor) => non_neg_integer(),
           required(:orders_before) => ([String.t()] -> non_neg_integer())
@@ -342,7 +348,7 @@ defmodule MishkaCommerce.Offers do
     before = order.orders_before.(Buyers.ids(customer))
     parts = Enum.sort_by(applied.parts, & &1.discount_id)
 
-    with {:ok, held} <- held(parts, customer, before, site_id),
+    with {:ok, held} <- held(parts, {site_id, customer, before, order.named}),
          offers = Enum.map(held, fn {_part, _discount, offer} -> offer end),
          :ok <- each_counts(offers, cart),
          :ok <- same_price(applied, offers, cart, site_id),
@@ -402,11 +408,11 @@ defmodule MishkaCommerce.Offers do
     applied |> Map.drop(@shown_only) |> Map.put(:parts, parts)
   end
 
-  defp held(parts, customer, before, site_id) do
+  defp held(parts, {site_id, _customer, _before, _named} = buyer) do
     Enum.reduce_while(parts, {:ok, []}, fn part, {:ok, held} ->
       with {:ok, %{removed_at: nil} = discount} <- now(part.discount_id, site_id),
            %Offer{automatic: way} = offer when way == part.automatic <-
-             Facts.of_order(discount, part.code_id, customer, before) do
+             Facts.of_order(discount, part.code_id, buyer) do
         {:cont, {:ok, held ++ [{part, discount, offer}]}}
       else
         _gone -> {:halt, {:refused, part, WhyNot.new(:unknown)}}
@@ -467,6 +473,7 @@ defmodule MishkaCommerce.Offers do
           discount_id: discount.id,
           code_id: part.code_id,
           customer_id: order.customer.id,
+          named: order.named,
           currency: applied.currency,
           amount_minor: part.amount_minor,
           delivery_minor: part.delivery_minor,

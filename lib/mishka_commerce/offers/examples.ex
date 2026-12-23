@@ -25,7 +25,14 @@ defmodule MishkaCommerce.Offers.Examples do
   @type example :: %{
           key: :small | :usual | :big,
           cart: Cart.t(),
-          lines: [%{name: String.t() | nil, quantity: pos_integer(), unit_minor: pos_integer()}]
+          lines: [
+            %{
+              name: String.t() | nil,
+              quantity: pos_integer(),
+              unit_minor: pos_integer(),
+              variant: Variant.t() | nil
+            }
+          ]
         }
 
   @doc "The three carts, the small one first."
@@ -49,19 +56,32 @@ defmodule MishkaCommerce.Offers.Examples do
     |> Ash.Query.filter(
       active and not is_nil(price_minor) and price_minor > 0 and product.status == :live
     )
-    |> Ash.Query.select([:id, :price_minor, :product_id])
+    |> Ash.Query.select([
+      :id,
+      :sku,
+      :price_minor,
+      :weight_grams,
+      :option_values,
+      :kind_data,
+      :product_id
+    ])
     |> Ash.Query.load(product: [name_in: %{language: main}])
     |> Ash.Query.sort(price_minor: :asc, id: :asc)
     |> Ash.Query.limit(500)
     |> Ash.read!(tenant: site_id, authorize?: false)
     |> case do
       [] ->
-        Enum.map(@things, &%{name: nil, unit_minor: &1, product_id: nil})
+        Enum.map(@things, &%{name: nil, unit_minor: &1, product_id: nil, variant: nil})
 
       variants ->
         Enum.map(
           variants,
-          &%{name: &1.product.name_in, unit_minor: &1.price_minor, product_id: &1.product_id}
+          &%{
+            name: &1.product.name_in,
+            unit_minor: &1.price_minor,
+            product_id: &1.product_id,
+            variant: &1
+          }
         )
     end
   end

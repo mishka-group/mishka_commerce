@@ -19,7 +19,8 @@ defmodule MishkaCommerce.Pay.Report do
 
   Only real money of this store counts (the calculation `sale?` of `MishkaCommerce.Pay.Payment`). An amount in a
   currency the store charged in before is counted as a payment and left out of the sums. One query answers all of it. It
-  is written with Ecto over the action's own query, since Ash has no "group by".
+  is written with Ecto over a query of Ash, since Ash has no "group by". Such a query is of every store until its filter names
+  one: a tenant alone narrows only what an action reads.
   """
 
   import Ecto.Query, only: [exclude: 2, from: 2]
@@ -64,7 +65,7 @@ defmodule MishkaCommerce.Pay.Report do
   defp groups(site_id) do
     {:ok, sales} =
       Payment
-      |> Ash.Query.filter(sale?)
+      |> Ash.Query.filter(site_id == ^site_id and sale?)
       |> Ash.Query.set_tenant(site_id)
       |> Ash.Query.unset(:sort)
       |> Ash.Query.data_layer_query()

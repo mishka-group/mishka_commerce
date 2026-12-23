@@ -112,6 +112,7 @@ defmodule MishkaCommerce.Pay.Samples do
       status: status,
       refunded_minor: row["refunded_minor"],
       failure_code: if(status == :failed, do: "insufficient_funds"),
+      disputed: row["payment"] == "disputed",
       order_id: order_id(sample.site_id, number),
       needs: nil,
       provider_created_at: at

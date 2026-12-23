@@ -195,5 +195,17 @@ defmodule MishkaCommerceWeb.Parts.Buyers.MergeWords do
     )
   end
 
+  defp move(%{key: :orders, count: count}) do
+    gettext(
+      """
+      .input {$count :number}
+      .match $count
+      one {{{$count} order}}
+      *   {{{$count} orders}}\
+      """,
+      count: count
+    )
+  end
+
   defp move(%{label: label}) when is_binary(label), do: label
 end

@@ -7,6 +7,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingTest do
   use MishkaCommerce.ConnCase, async: false
 
   alias MishkaCommerce.{Delivery, Settings, Test}
+  alias MishkaCommerce.Test.{Catalogue, World}
   alias MyShop.FastPost
 
   @moduletag :store
@@ -54,6 +55,20 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingTest do
     |> LazyHTML.query("[data-role=gervaz-toast]")
     |> LazyHTML.text()
     |> unmarked()
+  end
+
+  defp sells(store, called) do
+    world = %{World.world() | here: :here, stores: %{here: store}}
+    texts = [%{language: Catalogue.main(world), name: called}]
+    Catalogue.live(world, :thing, texts: texts)
+  end
+
+  defp amounts(view, window) do
+    view
+    |> render()
+    |> LazyHTML.from_document()
+    |> LazyHTML.query("##{window} [data-role=commerce-price-steps] input[type=text]")
+    |> LazyHTML.attribute("value")
   end
 
   defp at_home!(%{site: site, profile: profile}) do
@@ -147,6 +162,93 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingTest do
       assert [%{price_minor: 650}] = rates(store, zone)
     end
 
+    test "two amounts of the cart keep what is typed in them, and both are saved", context do
+      %{store: store, zone: zone} = context
+      view = open(context.keeper)
+      press(view, "commerce-shipping-rate-new-open")
+
+      typed = fn rows ->
+        %{
+          "zone_id" => zone.id,
+          "kind" => "by_total",
+          "name" => "Post",
+          "takes" => "3 to 5 days",
+          "price_minor" => "9",
+          "steps" => rows
+        }
+      end
+
+      change = fn window, rows ->
+        view |> element("##{window} form") |> render_change(%{"form" => typed.(rows)})
+        at_rest(view)
+      end
+
+      row = &%{"from_minor" => &1, "price_minor" => &2}
+      new = "commerce-shipping-rate-new"
+      change.(new, %{"0" => row.("10", "3")})
+      assert amounts(view, new) == ["10.00", "3.00"]
+      change.(new, %{"0" => row.("10", "3"), "1" => row.("30", "2")})
+      assert amounts(view, new) == ["10.00", "3.00", "30.00", "2.00"]
+      fill(view, new, typed.(%{"0" => row.("10", "3"), "1" => row.("30", "2")}))
+
+      assert [%{steps: [%{"from_minor" => 1_000}, %{"from_minor" => 3_000}]} = rate] =
+               rates(store, zone)
+
+      view
+      |> element(
+        "[data-testid='commerce-shipping-zones'] [data-testid='commerce-shipping-rate-edit-#{rate.id}']"
+      )
+      |> render_click()
+
+      edit = "commerce-shipping-rate-edit"
+      change.(edit, %{"0" => row.("10", "4"), "1" => row.("30", "2")})
+      assert amounts(view, edit) == ["10.00", "4.00", "30.00", "2.00"]
+    end
+
+    test "Undo of a rate that somebody saved again leaves theirs alone", context do
+      %{store: store, zone: zone} = context
+      rate = rate!(store, zone, "Post")
+      view = open(context.keeper)
+
+      view
+      |> element(
+        "[data-testid='commerce-shipping-zones'] [data-testid='commerce-shipping-rate-edit-#{rate.id}']"
+      )
+      |> render_click()
+
+      fill(view, "commerce-shipping-rate-edit", %{"name" => "Letter", "price_minor" => "6"})
+      [mine] = rates(store, zone)
+      MishkaCommerce.update_shipping_rate!(mine, %{price_minor: 1_200}, by(store))
+      at_rest(view)
+      undo(view)
+      assert said(view) =~ "Somebody changed it after you"
+      assert [%{name: "Letter", price_minor: 1_200}] = rates(store, zone)
+    end
+
+    test "a zone that comes back without a country says which", %{store: store} = context do
+      zone = zone!(store, "Far", ["FR", "BE"])
+      MishkaCommerce.remove_shipping_zone!(zone, by(store))
+      MishkaCommerce.take_country_in!(context.zone, "BE", by(store))
+      view = open(context.keeper, "#{@path}?deleted=#{zone.id}")
+      undo(view)
+      assert said(view) =~ "Far is back, without Belgium"
+      assert [%{countries: ["FR"]}] = zones(store, "Far")
+    end
+
+    test "a search for a country of another zone says where it is", context do
+      view = open(context.keeper)
+      press(view, "commerce-shipping-zone-new-open")
+
+      view
+      |> element("#commerce-shipping-zone-new form")
+      |> render_change(%{"form" => %{"countries_search" => "united sta"}})
+
+      at_rest(view)
+      window = view |> element("#commerce-shipping-zone-new") |> render() |> unmarked()
+      assert window =~ "United States is in Home. Move it on the page of a zone."
+      refute window =~ "No country is called that"
+    end
+
     test "a rate is taken off the checkout, and Undo puts it back", context do
       %{store: store, zone: zone} = context
       rate = rate!(store, zone, "Post")
@@ -208,6 +310,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingTest do
       })
 
       assert [%{name: "The shop"} = place] = MishkaCommerce.list_pickup_points!(by(store))
+      assert has_element?(view, "[data-role=gervaz-toast] button", "Undo")
       assert Delivery.on?(:pickup, site.id)
 
       row(view, "place_ask_remove", place)
@@ -245,6 +348,18 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingTest do
                MishkaCommerce.local_delivery!(by(store))
 
       assert words(view, "commerce-shipping-local-facts") =~ "$4.00"
+      undo(view)
+      assert %{offered: false} = MishkaCommerce.local_delivery!(by(store))
+      press(view, "commerce-shipping-switch-local")
+      press(view, "commerce-shipping-local-open")
+      fill(view, "commerce-shipping-local", %{"by" => "postcode", "price_minor" => "7"})
+      assert %{price_minor: 700} = MishkaCommerce.local_delivery!(by(store))
+      view |> element("[data-role=gervaz-toast]:last-child button", "Undo") |> render_click()
+      at_rest(view)
+
+      assert %{price_minor: 400, postcodes: ["97201", "97202"]} =
+               MishkaCommerce.local_delivery!(by(store))
+
       press(view, "commerce-shipping-switch-local")
       assert %{offered: false} = MishkaCommerce.local_delivery!(by(store))
       press(view, "commerce-shipping-switch-local")
@@ -252,7 +367,64 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingTest do
     end
   end
 
+  test "local delivery by a distance that nothing measures says so", %{store: store} = context do
+    MishkaCommerce.create_local_delivery!(%{by: :distance, distance: 5}, by(store))
+    view = open(context.keeper)
+    assert has_element?(view, "[data-testid=commerce-shipping-local-unmeasured]")
+    assert words(view, "commerce-shipping-try-left-out") =~ "nothing measured how far"
+  end
+
+  describe "products with no weight" do
+    test "are named where a price goes by the weight, and in a cart to try", context do
+      %{store: store, zone: zone} = context
+      sells(store, "Moss Mug")
+      view = open(context.keeper)
+      refute has_element?(view, "[data-testid=commerce-shipping-weightless]")
+
+      rate!(store, zone, "Post", %{per_kg_minor: 200})
+      at_rest(view)
+      assert words(view, "commerce-shipping-weightless") =~ "1 product has no weight"
+      assert words(view, "commerce-shipping-weightless") =~ "Moss Mug"
+      assert words(view, "commerce-shipping-try-weightless") =~ "With no weight: Moss Mug."
+
+      assert words(view, "commerce-shipping-try-left-out") =~
+               "something in the cart has no weight"
+
+      refute has_element?(view, "[data-testid=commerce-shipping-try-offer]")
+      assert {:unweighed, %{count: 1}} = Delivery.ready(store.site.id)
+    end
+  end
+
   describe "try a cart" do
+    defp places(view, place) do
+      view
+      |> element("[data-testid=commerce-shipping-try-place] form")
+      |> render_change(%{"form" => place, "_target" => ["form", "postcode"]})
+
+      at_rest(view)
+    end
+
+    test "goes to any country and postcode", %{store: store, zone: zone} = context do
+      rate!(store, zone, "Post")
+      zone!(store, "Everywhere", ["*"]) |> then(&rate!(store, &1, "World post"))
+      MishkaCommerce.create_local_delivery!(%{postcodes: ["97214"], price_minor: 400}, by(store))
+      view = open(context.keeper)
+      assert has_element?(view, "[data-testid=commerce-shipping-try-ask-postcode]")
+
+      places(view, %{"country" => "US", "postcode" => "97214"})
+      assert words(view, "commerce-shipping-try-answer") =~ "Local delivery"
+      refute has_element?(view, "[data-testid=commerce-shipping-try-left-out]")
+      refute has_element?(view, "[data-testid=commerce-shipping-try-ask-postcode]")
+
+      places(view, %{"country" => "US", "postcode" => "10001"})
+      assert words(view, "commerce-shipping-try-left-out") =~ "outside its area"
+
+      places(view, %{"country" => "NP", "postcode" => ""})
+      assert words(view, "commerce-shipping-try-offer") =~ "World post"
+      press(view, "commerce-shipping-try-country-US")
+      assert words(view, "commerce-shipping-try-answer") =~ "Zone: Home."
+    end
+
     test "shows what the checkout would, for a country and a size", context do
       %{store: store, zone: zone} = context
       rate!(store, zone, "Post", %{per_kg_minor: 200})

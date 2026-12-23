@@ -29,7 +29,7 @@ defmodule MishkaCommerce.Delivery.Fragments.LocalForm do
       fields do
         field :by, :choice_cards do
           default :postcode
-          options &Fields.areas/0
+          options &Fields.areas/1
 
           ui do
             span 2
@@ -48,7 +48,7 @@ defmodule MishkaCommerce.Delivery.Fragments.LocalForm do
             description fn ->
               dgettext(
                 "mishka_gervaz",
-                "A comma between them. The first signs are enough: 972 is every postcode that begins with 972."
+                "A comma between them. 972 is every postcode that begins with 972. One with letters is a whole part: E1 is E1 6AN, and not E10 5AB."
               )
             end
           end
@@ -73,7 +73,7 @@ defmodule MishkaCommerce.Delivery.Fragments.LocalForm do
 
         field :price_minor, Money do
           default 0
-          options &Fields.per_kg/1
+          options &Fields.price/1
 
           ui do
             label fn -> dgettext("mishka_gervaz", "Price") end
@@ -83,7 +83,7 @@ defmodule MishkaCommerce.Delivery.Fragments.LocalForm do
 
         field :from_minor, Money do
           default 0
-          options &Fields.price/1
+          options &Fields.cart/1
 
           ui do
             label fn -> dgettext("mishka_gervaz", "Smallest order") end

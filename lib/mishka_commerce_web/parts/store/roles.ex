@@ -89,7 +89,13 @@ defmodule MishkaCommerceWeb.Parts.Store.Roles do
 
   defp area(:catalogue), do: gettext("Products, their variants and collections")
   defp area(:stock), do: gettext("Stock, its places and its moves")
-  defp area(:order), do: gettext("Orders and carts, and the overview of the shop")
+  defp area(:order), do: gettext("Orders and carts with the buyer's address, and the overview")
+  defp area(:order_move), do: gettext("Bring an order along its steps, hold it and release it")
+
+  defp area(:order_place),
+    do: gettext("Make an order by hand, also with a customer's store credit")
+
+  defp area(:order_cancel), do: gettext("Cancel an order")
   defp area(:refund), do: gettext("Give money back to a buyer")
   defp area(:delivery), do: gettext("Packing, labels, shipments and delivery rates")
   defp area(:return), do: gettext("Returns buyers ask for")

@@ -31,6 +31,10 @@ defmodule MishkaCommerce.Pay.Placing do
       pressed Accept reads the sentence, and the money can still be given back.
 
   The payment is `nil` for an order that costs nothing.
+
+  `money_moved/2` is optional. It is told each time a payment that has an order changed, whatever changed: it was taken, given
+  back or asked for by a bank. It counts the money of the order again (`MishkaCommerce.Pay.figures/3`). When it does not
+  answer `{:ok, _}` it is told again later.
   """
 
   alias MishkaCommerce.Pay.{Checkout, Payment, Settling}
@@ -38,15 +42,20 @@ defmodule MishkaCommerce.Pay.Placing do
   @type answer :: Settling.answer() | {:refuse, String.t()}
 
   @callback place(Checkout.t(), Payment.t() | nil) :: answer()
+  @callback money_moved(order_id :: String.t(), site_id :: String.t()) ::
+              {:ok, term()} | {:error, term()}
+  @optional_callbacks money_moved: 2
 
   @doc """
   Runs `fun` in one transaction and gives its answer as it is. `{:error, _}` and `{:refuse, _}` take back everything
-  that was written in it.
+  that was written in it. An action inside that fails ends the transaction at once, and its error is the answer.
   """
-  @spec all_or_nothing(module(), (-> answer())) :: answer()
+  @spec all_or_nothing(module(), (-> said)) :: said | {:error, term()} when said: tuple()
   def all_or_nothing(resource, fun) do
-    {:ok, {:kept, answer}} = Ash.transaction(resource, fn -> kept(fun.()) end)
-    answer
+    case Ash.transaction(resource, fn -> kept(fun.()) end) do
+      {:ok, {:kept, answer}} -> answer
+      {:error, error} -> {:error, error}
+    end
   catch
     {__MODULE__, refused} -> refused
   end

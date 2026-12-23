@@ -18,8 +18,9 @@ defmodule MishkaCommerceWeb.Parts.Delivery.Moves do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
+  alias MishkaCmsCore.Localized
   alias MishkaCommerce.Delivery
-  alias MishkaCommerce.Delivery.{Box, PickupPoint, ShippingRate, ShippingZone}
+  alias MishkaCommerce.Delivery.{Box, LocalDelivery, PickupPoint, ShippingRate, ShippingZone}
   alias MishkaCommerceWeb.FieldTypes.Countries
   alias MishkaCommerceWeb.Parts.Delivery.Words
   alias MishkaCommerceWeb.Shared.Refusal
@@ -32,6 +33,7 @@ defmodule MishkaCommerceWeb.Parts.Delivery.Moves do
     "zone_pause" => {ShippingZone, &MishkaCommerce.pause_shipping_zone/2},
     "zone_resume" => {ShippingZone, &MishkaCommerce.resume_shipping_zone/2},
     "zone_remove" => {ShippingZone, &MishkaCommerce.remove_shipping_zone/2},
+    "local_withhold" => {LocalDelivery, &MishkaCommerce.withhold_local_delivery/2},
     "place_remove" => {PickupPoint, &MishkaCommerce.remove_pickup_point/2},
     "box_usual" => {Box, &MishkaCommerce.make_box_usual/2},
     "box_remove" => {Box, &MishkaCommerce.remove_box/2}
@@ -42,6 +44,12 @@ defmodule MishkaCommerceWeb.Parts.Delivery.Moves do
     ShippingZone => &MishkaCommerce.restore_shipping_zone/2,
     PickupPoint => &MishkaCommerce.restore_pickup_point/2,
     Box => &MishkaCommerce.restore_box/2
+  }
+
+  @saves %{
+    ShippingRate => &MishkaCommerce.update_shipping_rate/3,
+    ShippingZone => &MishkaCommerce.rename_shipping_zone/3,
+    LocalDelivery => &MishkaCommerce.update_local_delivery/3
   }
 
   @typedoc "What takes a move back, for `take_back/2`."
@@ -57,8 +65,8 @@ defmodule MishkaCommerceWeb.Parts.Delivery.Moves do
   @spec find(module(), String.t() | nil, keyword()) :: struct() | nil
   def find(resource, id, scope) do
     case any(resource, id, scope) do
-      %{removed_at: nil} = row -> row
-      _gone -> nil
+      %{removed_at: %DateTime{}} -> nil
+      row -> row
     end
   end
 
@@ -98,6 +106,8 @@ defmodule MishkaCommerceWeb.Parts.Delivery.Moves do
   defp undo("zone_pause", %{id: id}, _scope), do: {:move, id, "zone_resume"}
   defp undo("zone_resume", %{id: id}, _scope), do: {:move, id, "zone_pause"}
 
+  defp undo("local_withhold", _local, _scope), do: nil
+
   defp undo("box_usual", _box, scope) do
     case MishkaCommerce.list_boxes!([query: [filter: [usual: true]]] ++ scope) do
       [%{id: id}] -> {:move, id, "box_usual"}
@@ -118,6 +128,8 @@ defmodule MishkaCommerceWeb.Parts.Delivery.Moves do
 
   defp said("zone_pause", %{name: name}), do: gettext("{$zone} is paused.", zone: name)
   defp said("zone_resume", %{name: name}), do: gettext("{$zone} delivers again.", zone: name)
+
+  defp said("local_withhold", _local), do: gettext("Local delivery is no longer offered.")
 
   defp said("place_remove", %{name: name}),
     do: gettext("{$place} is no pickup place any more.", place: name)
@@ -151,12 +163,16 @@ defmodule MishkaCommerceWeb.Parts.Delivery.Moves do
   defp moved(zone, code, true, scope), do: MishkaCommerce.take_country_in(zone, code, scope)
   defp moved(zone, code, false, scope), do: MishkaCommerce.let_country_out(zone, code, scope)
 
-  @doc "What brings the facts `names` of `row` back after a form was saved over them."
-  @spec before(struct(), [atom()]) :: undo()
-  def before(%resource{id: id} = row, names), do: {:facts, id, {resource, Map.take(row, names)}}
+  @doc """
+  What brings the facts `names` of `row` back after a form was saved over them as `saved`. It counts for that save alone: once
+  somebody saved again, it is refused rather than undo theirs too.
+  """
+  @spec before(struct(), [atom()], struct()) :: undo()
+  def before(%resource{id: id} = row, names, %{version: version}),
+    do: {:facts, id, {resource, Map.take(row, names), version}}
 
-  @doc "Takes a move back."
-  @spec take_back(undo(), keyword()) :: :ok | {:error, String.t()}
+  @doc "Takes a move back. A zone that comes back without one of its countries says so."
+  @spec take_back(undo(), keyword()) :: :ok | {:ok, String.t()} | {:error, String.t()}
   def take_back({:move, id, move}, scope) do
     with {:ok, _words, _undo} <- run(move, id, scope), do: :ok
   end
@@ -177,24 +193,41 @@ defmodule MishkaCommerceWeb.Parts.Delivery.Moves do
     )
   end
 
-  def take_back({:facts, id, {ShippingRate, facts}}, scope),
-    do: back(ShippingRate, id, scope, &MishkaCommerce.update_shipping_rate(&1, facts, &2))
+  def take_back({:facts, id, {resource, facts, version}}, scope) do
+    save = Map.fetch!(@saves, resource)
 
-  def take_back({:facts, id, {ShippingZone, facts}}, scope),
-    do: back(ShippingZone, id, scope, &MishkaCommerce.rename_shipping_zone(&1, facts, &2))
+    case any(resource, id, scope) do
+      %{version: ^version} = row ->
+        row |> save.(facts, scope) |> said_back()
+
+      nil ->
+        {:error, gone()}
+
+      _saved_again ->
+        {:error, gettext("Somebody changed it after you, so it stays as it is now.")}
+    end
+  end
 
   def take_back({:restore, id, resource}, scope),
     do: back(resource, id, scope, Map.fetch!(@restores, resource))
 
   defp back(resource, id, scope, change) do
-    with %{} = row <- any(resource, id, scope),
-         {:ok, _back} <- change.(row, scope) do
-      :ok
-    else
+    case any(resource, id, scope) do
       nil -> {:error, gone()}
-      {:error, error} -> {:error, Refusal.sentence(error)}
+      row -> row |> change.(scope) |> said_back()
     end
   end
+
+  defp said_back({:ok, %{name: name, __metadata__: %{stayed_away: [_ | _] = codes}}}) do
+    {:ok,
+     gettext("{$zone} is back, without {$countries}: another zone has it now.",
+       zone: name,
+       countries: codes |> Enum.map(&Countries.name/1) |> Localized.list()
+     )}
+  end
+
+  defp said_back({:ok, _back}), do: :ok
+  defp said_back({:error, error}), do: {:error, Refusal.sentence(error)}
 
   @doc "What is said of a rate that was just made."
   @spec made(map(), map()) :: String.t()
@@ -248,19 +281,29 @@ defmodule MishkaCommerceWeb.Parts.Delivery.Moves do
     ]
   end
 
-  @doc "What is asked before a zone is paused."
-  @spec ask_pause(map()) :: keyword()
-  def ask_pause(%{name: name, countries: countries}) do
+  @doc "What is asked before a zone is paused. `near?` is whether pickup or the store's own delivery is offered to its buyers."
+  @spec ask_pause(map(), boolean()) :: keyword()
+  def ask_pause(%{name: name, countries: countries}, near?) do
     [
       title: gettext("Pause {$zone}?", zone: name),
-      body:
-        gettext(
-          "Buyers in {$countries} are told that the store does not deliver there for now. Orders that are placed still go out.",
-          countries: Words.named(countries)
-        ),
+      body: paused(near?, Words.named(countries)),
       tone: :warn,
       confirm_label: gettext("Pause")
     ]
+  end
+
+  defp paused(true, countries) do
+    gettext(
+      "Buyers in {$countries} are offered none of its rates and no courier for now. What you do without a courier goes on. Orders that are placed still go out.",
+      countries: countries
+    )
+  end
+
+  defp paused(false, countries) do
+    gettext(
+      "Buyers in {$countries} are told that the store does not deliver there for now. Orders that are placed still go out.",
+      countries: countries
+    )
   end
 
   @doc "What is asked before a zone is deleted, with all that goes with it."

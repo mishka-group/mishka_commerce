@@ -5,7 +5,8 @@
 defmodule MishkaCommerce.Delivery.Box do
   @moduledoc """
   A box the store packs in. The `usual` one, of which there is one at most, adds its own weight to a cart before the
-  delivery is worked out (`MishkaCommerce.Delivery.Rates`).
+  delivery is worked out (`MishkaCommerce.Delivery.Rates`). Its `size` is what a person wrote, and `length_mm`, `width_mm` and
+  `height_mm` are the same for a courier that counts by volume (`MishkaCommerce.Delivery.Size`).
   """
 
   use Ash.Resource,
@@ -25,7 +26,7 @@ defmodule MishkaCommerce.Delivery.Box do
   alias MishkaCmsCore.Runtime.Resources.Changes.TenantFromSite
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
   alias MishkaCommerce.Delivery.Calculations.WeightUnit
-  alias MishkaCommerce.Delivery.Changes.TheUsual
+  alias MishkaCommerce.Delivery.Changes.{Sized, TheUsual}
 
   @needed dgettext_noop("errors", "is required")
   @fields [:name, :size, :weight_grams]
@@ -56,6 +57,7 @@ defmodule MishkaCommerce.Delivery.Box do
         validate {TenantContext, require_master: master?}
         validate present([:name, :size, :weight_grams]), message: @needed
         change TenantFromSite
+        change Sized
         change {TheUsual, way: :first}
       end
     end
@@ -67,6 +69,7 @@ defmodule MishkaCommerce.Delivery.Box do
       accept @fields
       validate {TenantContext, require_master: false}
       validate present([:name, :size, :weight_grams]), message: @needed
+      change Sized
     end
 
     update :make_usual do
@@ -105,6 +108,9 @@ defmodule MishkaCommerce.Delivery.Box do
       constraints max_length: 24
       description "As the store writes it: \"20 × 15 × 10 cm\"."
     end
+
+    for side <- [:length_mm, :width_mm, :height_mm],
+        do: attribute(side, :integer, public?: true, writable?: false, constraints: [min: 1])
 
     attribute :weight_grams, :integer do
       allow_nil? false

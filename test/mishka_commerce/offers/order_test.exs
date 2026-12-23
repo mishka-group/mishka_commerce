@@ -74,6 +74,33 @@ defmodule MishkaCommerce.Offers.OrderTest do
       assert price(world, "FIRST", by: :mara).off_minor == 480
     end
 
+    test "once is once for who is named, and once for who only typed the email", %{world: world} do
+      world = discount(world, :once, code: "ONCE", once_per_customer: true)
+      named = [by: :mara, named: true]
+
+      world = world |> buys(:stranger, "ONCE", by: :mara) |> assert_ok()
+      assert reason(price(world, "ONCE", by: :mara)) == :used_before
+      assert reason(price(world, "ONCE", named)) == nil
+
+      world = world |> buys(:hers, "ONCE", named) |> assert_ok()
+      assert reason(price(world, "ONCE", named)) == :used_before
+
+      world = cancels(world, :stranger)
+      assert reason(price(world, "ONCE", by: :mara)) == nil
+      assert reason(price(world, "ONCE", named)) == :used_before
+    end
+
+    test "an account that is signed in is named, and nobody else's account", %{world: world} do
+      world = discount(world, :once, code: "ONCE", once_per_customer: true)
+      world = world |> account(:ada) |> signs_in(:ada)
+      ada = [by: :ada, user: person(world)]
+      world = world |> buys(:hers, "ONCE", [named: true] ++ ada) |> assert_ok()
+
+      assert reason(price(world, "ONCE", ada)) == :used_before
+      assert reason(price(world, "ONCE", by: :ada)) == nil
+      assert reason(price(world, "ONCE", by: :ada, user: %{id: Ash.UUID.generate()})) == nil
+    end
+
     test "with the store's switch off, a cart with free delivery takes no code", %{world: world} do
       world =
         world
@@ -433,6 +460,7 @@ defmodule MishkaCommerce.Offers.OrderTest do
       order = %{
         id: Ash.UUID.generate(),
         customer: thing(world, :mara),
+        named: false,
         cart: cart(world),
         sales_minor: 0,
         orders_before: fn _ids -> 0 end

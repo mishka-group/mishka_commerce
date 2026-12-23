@@ -341,13 +341,13 @@ defmodule MishkaCommerce.Stock.ShelfTest do
       log =
         capture_log(fn ->
           shop()
-          |> answer(Events.stock_before_move(), fn _payload -> raise "secret" end)
+          |> answer(Events.stock_before_move(), fn _payload -> raise "of pallet 4711" end)
           |> changes(:mug, units: 4)
           |> assert_refused("stopped with an error")
           |> assert_stock(:mug, on_shelf: 0)
         end)
 
-      refute log =~ "secret"
+      refute log =~ "pallet 4711"
     end
   end
 

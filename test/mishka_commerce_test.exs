@@ -6,15 +6,16 @@ defmodule MishkaCommerceTest do
   use MishkaCommerce.DataCase, async: true
 
   alias MishkaCmsCore.Runtime.Handlers.BootHandler
+  alias MishkaCommerce.Delivery.Told
   alias MishkaCommerce.{PluginRun, Repo}
 
-  test "everything the extension ships is supervised, with the process group plugins run in" do
+  test "everything the extension ships is supervised, with the process group plugins run in and what remembers a delivery promise" do
     running =
       for {plugin, _pid, _type, _mods} <- Supervisor.which_children(MishkaCommerce.Supervisor),
           do: plugin
 
     assert Enum.sort(running) ==
-             Enum.sort([PluginRun.supervisor() | MishkaCommerce.Application.plugins()])
+             Enum.sort([PluginRun.supervisor(), Told | MishkaCommerce.Application.plugins()])
   end
 
   test "the CMS's Oban gets the queues the extension's jobs run in" do

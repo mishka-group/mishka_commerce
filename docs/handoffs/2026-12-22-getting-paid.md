@@ -100,6 +100,7 @@ The provider's next word (the dispute is won, say) starts it again.
 | `paid_twice` | the cart has an order paid by another payment, or the order owes nothing more | no | yes |
 | `another_amount`, `another_currency`, `another_key_set`, `another_provider` | not what was asked | no | yes |
 | `not_from_shop` | names no attempt of this store: another store's, or made elsewhere on the same account. Kept, not in the list, and no refund | no | no |
+| `order_ended` | the order was cancelled before the money came. `late_order_id` names it | no | yes |
 | `money_gone` | the payment of an order that waited was canceled or failed | no | no; "Put away" |
 
 ### Every event, in every state
@@ -125,6 +126,7 @@ The provider's next word (the dispute is won, say) starts it again.
 | What hears of a payment dies | the job places the order | the same | the job settles or closes it | - | the notice is there |
 | A part of the held money is taken | - | - | settled, `:part`; the order owes the rest | - | - |
 | The order costs something else (`order_changed/2`) | an attempt for the order is superseded when it asks for another sum | the same | stays | stays | stays |
+| The order is cancelled (`order_ended/2`) | superseded | the same | waiting: closed, and what a person marks as arrived later is `order_ended`. held: the cancel is refused | stays | stays; a payment on it is `order_ended` |
 | No webhook ever came | the next press | looked at every 15 minutes for 3 days | the same, then every 6 hours when held | - | the same |
 | Provider down as we close it | - | - | - | - | `to_close` stays; tried again every 5 minutes |
 | The provider cannot close (PayPal) | - | - | - | - | stays payable there; a payment is a notice |

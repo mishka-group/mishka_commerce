@@ -221,8 +221,31 @@ _Avoid_: order status list (the list is not fixed)
 **Step**:
 One stage of the order flow, with who does it and a target time.
 
+**Step that is off**:
+A step a store took out, or one of a plugin that is off. Its row and its place stay, and orders on it go on to the next step.
+_Avoid_: deleted step
+
+**First name** (of a step):
+The name a step came with, in the reader's language. A store's own name stands in its place until it is taken off.
+
+**Waits**:
+An order waits at the last step it reached, until it reaches the next. One that ended, was given back whole or is a test waits nowhere.
+
+**History** (of an order):
+What happened to it, line by line, each with who did it. Lines are only added.
+
+**Named customer**:
+The customer an order names by `customer_id`: the account that is signed in, or the one a person of the store picked. An email
+somebody typed names nobody. The order keeps which of the two it was (`named`).
+
+**Late money**:
+Money that arrives for an order after it was cancelled. It is not the order's, and a person gives it back.
+
+**Missing** (of an order):
+What of its total never came. An order that is paid in part goes no further until a person who works on payments lets it go on.
+
 **Test order**:
-An order paid in the provider's test mode: marked, holds no stock and counts in no number.
+An order paid with test keys: marked, with a number of its own row (`KC-T0001`). It holds no stock and counts in no number.
 
 **Credit note**:
 The numbered document a refund makes beside the invoice.
@@ -251,7 +274,10 @@ A buyer collects the order at a pickup place of the store; it never needs a labe
 The store brings the order itself, by postcode or distance.
 
 **Offer (of the delivery)**:
-One line a buyer may pick at the delivery step, with its price and its `key`. Worked out for a cart, kept nowhere. Not a discount's offer.
+One line a buyer may pick at the delivery step, with its price and its `key`. Worked out for a cart, kept nowhere until it is chosen. Not a discount's offer.
+
+**Estimate (of the delivery)**:
+What a buyer who said no country reads, worked out for one at home. It cannot be chosen.
 
 **Usual box**:
 The box whose weight is added to every cart, so a price by weight is right.

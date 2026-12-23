@@ -5,12 +5,13 @@ store's switch, the event and the checks come with it.
 
 | List | Status | Contract |
 |---|---|---|
-| `commerce:order:steps` | not yet | - |
+| `commerce:order:steps` | now | `MishkaCommerce.Plugin.FlowStep` |
 | `commerce:order:documents` | not yet | - |
 | `commerce:product_edit:kinds` | now | `MishkaCommerce.Plugin.ProductKind` |
 | `commerce:collections:rules` | now | `MishkaCommerce.Plugin.CollectionRule` |
 | `commerce:shipping:rates` | now | `MishkaCommerce.Plugin.Rate` |
 | `commerce:shipping:carriers` | now | `MishkaCommerce.Plugin.Carrier` |
+| `commerce:shipping:distances` | now | `MishkaCommerce.Plugin.Distance` |
 | `commerce:returns:reasons` | not yet | - |
 | `commerce:returns:ways` | not yet | - |
 | `commerce:segments:fields` | now | `MishkaCommerce.Plugin.SegmentField` |
@@ -420,6 +421,9 @@ end
   kept as a plain map with string keys. They hold no secret: a key belongs in your plugin's settings.
 - `price/2` gets the cart as a `MishkaCommerce.Delivery.Request`: country, postcode, items, what they come to and their weight
   with the box. It answers a whole number of the currency's smallest unit, or `:none` for a cart it does not take.
+- `weight_grams` is `nil` while one product of the cart has no weight. A price by weight answers `:none` then, and never 0. With no
+  address yet `estimate` is true; one that needs more of it answers `{:needs, :postcode}` or `{:needs, :address}`.
+- A request may gain fields, so match on those you read and never on the whole.
 - It is asked while a buyer waits, in a process of its own with a limit. One that is slow, raises or answers anything else is
   left out for this buyer, and the other rates stay.
 
@@ -429,6 +433,44 @@ defmodule MyShop.ByItemTest do
     plugin: MyShop.ByItem,
     data: %{"each_minor" => 200, "most" => 20},
     async: true
+end
+```
+
+## A step orders go through
+
+```elixir
+defmodule MyShop.Picked do
+  @moduledoc "The goods are off the shelf, before they are packed."
+
+  use MishkaCommerce.Plugin.FlowStep,
+    key: "my_shop.picked",
+    label: "Picked",
+    summary: "Adds the step Picked between Paid and Packed.",
+    after: "paid",
+    who: "warehouse",
+    target_hours: 4
+
+  @impl true
+  def ready(%{lines: lines}, _site_id) do
+    if Enum.all?(lines, & &1.sku),
+      do: :ok,
+      else: {:refuse, "A line of this order has no SKU, so nobody can pick it."}
+  end
+end
+```
+
+- The step joins the flow of a store after the step `after:` names, once your plugin is on there, and never before Paid or
+  after the last one. It keeps its place; the store may rename it, say who does it and how long it may take.
+- `ready/2` is asked before an order reaches the step, whoever moves it, with the facts of the order
+  (`MishkaCommerce.Orders.Facts`): no name, no address, no email. A step without it lets every order on.
+- It has 2 seconds. One that raises, is slow or answers anything else refuses, and the order stays where it is.
+- Switched off, the step leaves the flow. An order that stands on it goes on to the next step, and nothing is lost.
+- Say that something outside brought the order there with `MishkaCommerce.Orders.reached/3`. What you do once it is there
+  hears `commerce:order:step_done`.
+
+```elixir
+defmodule MyShop.PickedTest do
+  use MishkaCommerce.Test.FlowStepCase, plugin: MyShop.Picked, async: true
 end
 ```
 
@@ -467,8 +509,13 @@ end
 - It is asked only in a store that turned "Ask the courier for the price of each cart" on, and only for a country that is in a zone that delivers.
 - Ask your account in `rates/1`, with a time limit below the 2.5 seconds a buyer waits. An answer in another currency, or one wrong
   offer, makes the whole answer wrong: nobody can say which of the others is right.
+- An offer is a `MishkaCommerce.Plugin.Carrier.Offer`, with names of atoms or, as decoded JSON has them, of text. `ref` is what you call the price
+  and `valid_until` how long you hold it: the order keeps both, for the label. `needs_label: false` and a `place` are for a locker.
+- You are given the whole address, the size and the weight of the box and who sends it, and you write none of it down. You are asked only for a
+  buyer who said a country, and only when every product has a weight. Need the postcode? Answer `{:needs, :postcode}`.
+- You are asked again as the buyer presses the button. Another price than before is shown to them as a change.
 - `state/1` says in one sentence why it cannot answer, for the seller. It is asked while the page of Shipping is drawn, so it
-  reads what you kept and calls nobody.
+  reads what you kept and calls nobody. After half a second it counts as broken.
 - Buying a label and following a parcel join this contract with the fulfilment.
 
 ```elixir
@@ -479,6 +526,59 @@ defmodule MyShop.FastPostTest do
     async: true
 
   def ready(_store), do: :ok
+end
+```
+
+## How far a buyer is
+
+```elixir
+defmodule MyShop.ByMap do
+  @moduledoc "Measures by a list of postcodes, where a real one asks a map."
+
+  use MishkaCommerce.Plugin.Distance,
+    key: "my_shop.by_map",
+    label: "Distances by map",
+    summary: "Looks an address up on a map."
+
+  @far %{"97214" => 2.5, "97230" => 14}
+
+  @impl true
+  def distance(%{postcode: postcode}, unit) do
+    case @far do
+      %{^postcode => miles} -> {:ok, if(unit == :miles, do: miles, else: miles * 1.609)}
+      _nowhere_on_it -> :unknown
+    end
+  end
+end
+```
+
+- It lets a store's own delivery go by a distance from the shop. Without one such a delivery is offered to nobody.
+- Answer `:unknown` for an address you cannot find. No address is taken for near.
+- It is asked while a buyer waits, under the limit of the couriers, and never for a buyer who said only a country.
+
+```elixir
+defmodule MyShop.ByMapTest do
+  use MishkaCommerce.Test.PluginCase, plugin: MyShop.ByMap, async: true
+
+  import MishkaCommerce.Test.{Delivery, World}
+
+  alias MishkaCommerce.Test
+
+  test "a buyer near the shop is offered the store's own delivery" do
+    world =
+      world()
+      |> store(:kiln)
+      |> person(:owner)
+      |> zone(:here, ["US"])
+      |> near(by: :distance, distance: 5)
+
+    Test.plug_in(store(world), MyShop.ByMap)
+
+    assert [{"Local delivery", 500}] =
+             prices(offers(world, country: "US", postcode: "97214"))
+
+    assert [] = prices(offers(world, country: "US", postcode: "97230"))
+  end
 end
 ```
 
