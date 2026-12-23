@@ -161,7 +161,7 @@ defmodule MishkaCommerce.Orders.WhoseMoneyTest do
          } do
       facts = [customer_id: id, minor: 1000, credit_minor: 1000, total_minor: 0]
       assert {:ok, order} = by_hand(world, facts)
-      Ash.Seed.update!(profile(world), %{currency: "EUR"}, tenant: site_id(world))
+      Ash.Seed.update!(profile(world), %{currency: "EUR", goal: nil}, tenant: site_id(world))
       assert {:ok, %{state: :ended}} = cancels(world, order)
       line = world |> thing(:sale, order) |> history(:sale) |> List.last()
       assert %{kind: :cancelled, facts: %{"credit_minor" => 1000, "currency" => "USD"}} = line

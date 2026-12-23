@@ -35,7 +35,7 @@ defmodule MishkaCommerce.Store.Validations.OfStore do
           %Money{currency: currency} <- [Changeset.get_attribute(changeset, field)],
           do: {field, to_string(currency)}
 
-    if given == [], do: :ok, else: of_store(given, charged_in(changeset.tenant))
+    if given == [], do: :ok, else: of_store(given, charged_in(changeset))
   end
 
   defp of_store(given, charged_in) do
@@ -50,7 +50,10 @@ defmodule MishkaCommerce.Store.Validations.OfStore do
     end
   end
 
-  defp charged_in(site_id) do
+  defp charged_in(%{resource: StoreProfile} = changeset),
+    do: Changeset.get_attribute(changeset, :currency)
+
+  defp charged_in(%{tenant: site_id}) do
     StoreProfile
     |> Ash.Query.filter(site_id == ^site_id)
     |> Ash.Query.select([:currency])

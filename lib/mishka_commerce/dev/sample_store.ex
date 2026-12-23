@@ -10,6 +10,8 @@ defmodule MishkaCommerce.Dev.SampleStore do
 
   use GuardedStruct
 
+  alias MishkaCommerce.Amount
+
   @facts [
     :currency,
     :time_zone,
@@ -20,7 +22,7 @@ defmodule MishkaCommerce.Dev.SampleStore do
     :phone,
     :order_prefix,
     :plan,
-    :goal_minor
+    :goal
   ]
 
   guardedstruct enforce: true do
@@ -47,10 +49,14 @@ defmodule MishkaCommerce.Dev.SampleStore do
       doc: "Whether its prices hold the tax."
 
     field :plan, String.t(), derives: "validate(string, not_empty)"
-    field :goal_minor, integer(), derives: "validate(integer)"
+
+    field :goal, String.t(),
+      derives: "validate(string, not_empty)",
+      doc: "What it wants to sell in a month, as `52000`."
   end
 
   @doc "What of it the store's profile holds (`MishkaCommerce.Store.StoreProfile`, `:system_set_up`)."
   @spec facts(t()) :: map()
-  def facts(%__MODULE__{} = store), do: Map.take(store, @facts)
+  def facts(%__MODULE__{currency: currency, goal: goal} = store),
+    do: store |> Map.take(@facts) |> Map.put(:goal, Amount.of(currency, goal))
 end
