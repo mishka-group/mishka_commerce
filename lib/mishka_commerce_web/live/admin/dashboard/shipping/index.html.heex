@@ -68,11 +68,18 @@ SPDX-License-Identifier: Apache-2.0
     </:action>
   </Components.banner>
 
+  <Weightless.banner
+    :if={@store?}
+    found={@weightless}
+    socket={@socket}
+    testid="commerce-shipping-weightless"
+  />
+
   <Components.head_cards :if={@store?} cards={stats(assigns)} testid="commerce-shipping-stats" />
 
   <div
     :if={@store?}
-    class="grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] items-start gap-4 max-[980px]:grid-cols-1"
+    class="grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] items-start gap-4 max-[1240px]:grid-cols-1"
   >
     <div class="flex min-w-0 flex-col gap-4">
       <Components.card
@@ -118,7 +125,7 @@ SPDX-License-Identifier: Apache-2.0
         </Components.block>
       </Components.card>
 
-      <div class="grid grid-cols-2 items-start gap-4 max-[760px]:grid-cols-1">
+      <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] items-start gap-4">
         <Components.card
           title={gettext("Pickup at the shop")}
           sub={gettext("The buyer comes for the order. Always free, and no label is bought.")}
@@ -197,6 +204,14 @@ SPDX-License-Identifier: Apache-2.0
               </Components.chip>
             </div>
           </div>
+          <Components.banner
+            :if={@local && @local.by == :distance && !@measured?}
+            tone={:warn}
+            title={gettext("Nothing measures how far a buyer is, so nobody is offered this.")}
+            testid="commerce-shipping-local-unmeasured"
+          >
+            {gettext("Turn on a plugin that measures distances, or list the postcodes.")}
+          </Components.banner>
           <Components.action_button
             variant={:small}
             icon="edit"
@@ -233,6 +248,19 @@ SPDX-License-Identifier: Apache-2.0
             testid="commerce-shipping-try-country"
           />
         </div>
+        <div
+          class="mb-3 [&_[data-role=gervaz-form-submit]]:hidden"
+          data-testid="commerce-shipping-try-place"
+        >
+          <.live_component
+            module={MishkaGervaz.Form.Web.Live}
+            id={"commerce-shipping-try-form-#{@try_round}"}
+            resource={TryPlace}
+            current_user={@current_user}
+            defaults={Map.take(@try, [:country, :postcode])}
+            submit={:external}
+          />
+        </div>
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2.5">
           <span class="text-[11px] font-bold text-[#6f6d68]">{gettext("The cart")}</span>
           <Components.segmented
@@ -245,7 +273,8 @@ SPDX-License-Identifier: Apache-2.0
         </div>
         <TryOut.step
           answer={@answer}
-          cart={@carts[@try.size]}
+          cart={@cart}
+          postcode={@try.postcode}
           currency={@currency}
           unit={@unit}
           local={@local}

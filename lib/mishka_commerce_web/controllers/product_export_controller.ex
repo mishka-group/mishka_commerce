@@ -8,15 +8,17 @@ defmodule MishkaCommerceWeb.ProductExportController do
   frame, so the page stays where it is.
 
   Everything is read as the person signed in: their own store, and for a master the one the page was on (`site`), or every
-  store. Who may not read the products gets the 404 of a missing page.
+  store. Who may not read the products gets the 404 of a missing page. It is read whole before it is sent, so a read that
+  fails is an error page and never half a file. Its name has the day of the store, and the one in UTC over every store.
   """
 
   use Phoenix.Controller, formats: [:html]
 
   alias MishkaCmsCore.ErrorsExceptions.NotFoundError
   alias MishkaCommerce.Catalogue.ProductExport
+  alias MishkaCommerce.Helpers.TimeZones
 
-  @filters ~w(state type q mark)
+  @filters ~w(state type collection q mark)
 
   @doc "The address of the file of what is asked for."
   @spec path(ProductExport.wanted(), String.t() | nil) :: String.t()
@@ -57,7 +59,11 @@ defmodule MishkaCommerceWeb.ProductExportController do
         missing()
 
       {:ok, site_id} ->
-        send_file(conn, ProductExport.stream(wanted, actor: user, tenant: site_id))
+        hand_over(
+          conn,
+          ProductExport.stream(wanted, actor: user, tenant: site_id),
+          today(site_id)
+        )
     end
   end
 
@@ -79,10 +85,12 @@ defmodule MishkaCommerceWeb.ProductExportController do
   defp uuids(nil), do: nil
   defp uuids(text), do: for(id <- listed(text) || [], {:ok, id} <- [Ecto.UUID.cast(id)], do: id)
 
-  # Read whole before it is sent, so a read that fails is an error page and never half a file.
-  defp send_file(conn, lines) do
+  defp today(nil), do: Date.utc_today()
+  defp today(site_id), do: TimeZones.today(site_id)
+
+  defp hand_over(conn, lines, day) do
     send_download(conn, {:binary, Enum.join(lines)},
-      filename: "products-#{Date.to_iso8601(Date.utc_today())}.csv",
+      filename: "products-#{Date.to_iso8601(day)}.csv",
       content_type: "text/csv"
     )
   end

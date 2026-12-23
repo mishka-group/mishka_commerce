@@ -23,7 +23,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductTiles do
 
     ~H"""
     <div class="mb-4">
-      <Components.head_cards cards={@cards} waiting={3} testid="commerce-products-stats" />
+      <Components.head_cards cards={@cards} waiting={4} testid="commerce-products-stats" />
     </div>
     """
   end
@@ -73,6 +73,14 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductTiles do
         icon: "warn",
         tone: low_tone(counts),
         testid: "commerce-products-stat-low"
+      },
+      %{
+        label: gettext("In no collection"),
+        value: Localized.number(counts["loose"]),
+        note: loose(counts["loose"]),
+        icon: "search",
+        tone: if(counts["loose"] == 0, do: :ok, else: :warn),
+        testid: "commerce-products-stat-loose"
       }
     ]
   end
@@ -80,6 +88,9 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductTiles do
   defp low_tone(%{"sold_out_variants" => sold_out}) when sold_out > 0, do: :bad
   defp low_tone(%{"low" => low}) when low > 0, do: :warn
   defp low_tone(_enough), do: :ok
+
+  defp loose(0), do: gettext("every live product has a page to be found on")
+  defp loose(_some), do: gettext("live, and found by search only")
 
   defp drafts(0), do: gettext("no draft waits")
 

@@ -6,15 +6,16 @@ defmodule MishkaCommerceTest do
   use MishkaCommerce.DataCase, async: true
 
   alias MishkaCmsCore.Runtime.Handlers.BootHandler
+  alias MishkaCommerce.Delivery.Told
   alias MishkaCommerce.{PluginRun, Repo}
 
-  test "everything the extension ships is supervised, with the process group plugins run in" do
+  test "everything the extension ships is supervised, with the process group plugins run in and what remembers a delivery promise" do
     running =
       for {plugin, _pid, _type, _mods} <- Supervisor.which_children(MishkaCommerce.Supervisor),
           do: plugin
 
     assert Enum.sort(running) ==
-             Enum.sort([PluginRun.supervisor() | MishkaCommerce.Application.plugins()])
+             Enum.sort([PluginRun.supervisor(), Told | MishkaCommerce.Application.plugins()])
   end
 
   test "the CMS's Oban gets the queues the extension's jobs run in" do
@@ -28,6 +29,19 @@ defmodule MishkaCommerceTest do
              commerce_numbers: 2,
              commerce_pay: 5
            ]
+  end
+
+  test "every job runs in a queue the extension declares, so the host names none" do
+    declared = :mishka_commerce |> Application.get_env(:oban_queues) |> Keyword.keys()
+
+    jobs =
+      for resource <- Ash.Domain.Info.resources(MishkaCommerce),
+          %{name: name, queue: queue} <-
+            AshOban.Info.oban_triggers_and_scheduled_actions(resource),
+          do: {{resource, name}, queue}
+
+    assert {{MishkaCommerce.Pay.InboxEvent, :process}, :commerce_pay} in jobs
+    assert Enum.reject(jobs, fn {_job, queue} -> queue in declared end) == []
   end
 
   test "each table is what its resource says" do

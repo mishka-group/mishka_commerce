@@ -47,7 +47,9 @@ defmodule MishkaCommerceWeb.Templates.EditGrid do
   What was typed stays while a filter takes its row out of sight, and is saved with the rest. Leaving with changes is asked
   first; a page with a grid attaches `MishkaCommerceWeb.Templates.EditGrid.Leaving.attach/1` for the links around it.
 
-  `grid_title` heads the bar, `save_label` names its button.
+  `grid_title` heads the bar, a text or `{module, function}` of the table's state, and `save_label` names its button.
+  `changes_label` says how many cells were typed over, given their number, and `close_label` names the button that closes a
+  grid with none.
 
   Its resource says `keep_loaded_records true`. As one of the page's `switchable_templates` it is reached
   by "Edit in a grid" (`edit_template: :commerce_edit_grid`), and Cancel goes back to the first other one. A

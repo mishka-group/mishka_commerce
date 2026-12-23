@@ -90,6 +90,7 @@ defmodule MishkaCommerce.Buyers.CustomerTest do
             {%{tag: "one; two"}, "without commas"},
             {%{tag: String.duplicate("a", 25)}, "24 letters"},
             {%{city: "Portland"}, "needed with a city"},
+            {%{country: "US"}, "Add a city to keep the country."},
             {%{city: "Portland", country: "ZZ"}, "not a country"},
             {%{phone: String.duplicate("1", 33)}, "phone"}
           ] do

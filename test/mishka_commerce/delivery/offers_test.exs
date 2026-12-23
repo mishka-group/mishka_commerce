@@ -115,7 +115,7 @@ defmodule MishkaCommerce.Delivery.OffersTest do
 
     test "the lines of a cart make its sums", %{world: world} do
       {:ok, request} =
-        Request.new(%{
+        Request.builder(%{
           site_id: site_id(world),
           lines: [
             %{quantity: 2, unit_minor: 2_400, discount_minor: 300, weight_grams: 350},
@@ -159,7 +159,7 @@ defmodule MishkaCommerce.Delivery.OffersTest do
 
     test "a distance counts for a caller that knows it", %{world: world} do
       world = near(world, by: :distance, distance: 5)
-      assert %{offers: [%{depends_on: :distance}]} = offers(world)
+      assert %{offers: [], left_out: [%{why: :not_measured}]} = offers(world)
       at = [country: "US", postcode: "97214"]
       assert %{offers: [%{key: "local", depends_on: nil}]} = offers(world, [distance: 5] ++ at)
       assert %{offers: []} = offers(world, [distance: 5.1] ++ at)
@@ -206,7 +206,7 @@ defmodule MishkaCommerce.Delivery.OffersTest do
                        %{weight_grams: 600, currency: "USD", country: "US", postcode: "97214"}}
 
       world = setting(world, Delivery.key(:live_prices), false)
-      assert [{"Post", 600}] = prices(offers(world))
+      assert [{"Post", 600}] = prices(offers(world, country: "US"))
       refute_received {:asked, _request}
     end
 
@@ -230,7 +230,7 @@ defmodule MishkaCommerce.Delivery.OffersTest do
         log =
           capture_log(fn ->
             assert %{status: :offered, offers: [%{name: "Post"}], left_out: [left]} =
-                     offers(world)
+                     offers(world, country: "US")
 
             assert %{name: "Any courier", why: ^why} = left
           end)
@@ -245,7 +245,7 @@ defmodule MishkaCommerce.Delivery.OffersTest do
         |> own_rate(:bike, :here, fn _request -> {:ok, 300} end)
         |> courier(fn _request -> Process.sleep(:infinity) end)
 
-      answer = offers(world, [], limit: 200)
+      answer = offers(world, [country: "US"], limit: 200)
       assert prices(answer) == [{"Bike", 300}]
       assert [%{name: "Any courier", why: :slow}] = answer.left_out
     end
@@ -309,12 +309,15 @@ defmodule MishkaCommerce.Delivery.OffersTest do
       key = "rate:" <> thing(world, :fast).id
       facts = facts(world, country: "US")
 
-      assert {:ok, %{name: "Fast", price_minor: 1_800}} = Delivery.choose(facts, key)
+      seen = [seen_minor: 1_800]
+      assert {:ok, %{name: "Fast", price_minor: 1_800}} = Delivery.choose(facts, key, seen)
 
       MishkaCommerce.withhold_shipping_rate!(thing(world, :fast), as(world))
-      assert {:refuse, "This way of delivery is not offered" <> _} = Delivery.choose(facts, key)
 
-      assert {:refuse, sentence} = Delivery.choose(%{facts | country: "BR"}, key)
+      assert {:refuse, "This way of delivery is not offered" <> _} =
+               Delivery.choose(facts, key, seen)
+
+      assert {:refuse, sentence} = Delivery.choose(%{facts | country: "BR"}, key, seen)
       assert unmarked(sentence) == "We do not deliver to Brazil yet."
     end
 
@@ -322,7 +325,7 @@ defmodule MishkaCommerce.Delivery.OffersTest do
       world = pickup(world, :studio)
       id = thing(world, :studio).id
       facts = facts(world, country: "US")
-      assert {:ok, offer} = Delivery.choose(facts, "pickup:" <> id)
+      assert {:ok, offer} = Delivery.choose(facts, "pickup:" <> id, seen_minor: 0)
 
       cart =
         Map.merge(Answer.to_snapshot(offer), %{
@@ -345,7 +348,7 @@ defmodule MishkaCommerce.Delivery.OffersTest do
       assert {:ok, %{delivery: %{pickup_point_id: ^id}} = snapshot} = Snapshot.builder(cart)
 
       assert {:ok, %{items: 2, weight_grams: 700, subtotal_minor: 4_800, postcode: "97214"}} =
-               snapshot |> Request.of_snapshot(site_id(world)) |> Request.new()
+               snapshot |> Request.of_snapshot(site_id(world)) |> Request.builder()
     end
   end
 
@@ -358,13 +361,13 @@ defmodule MishkaCommerce.Delivery.OffersTest do
              today?: true,
              free_from_minor: 8_000,
              missing_minor: 1_600
-           } = Delivery.promise(id, 6_400)
+           } = Delivery.promise(%{site_id: id, subtotal_minor: 6_400})
 
     for switch <- [:show_takes, :same_day, :free_line],
         do: setting(world, Delivery.key(switch), false)
 
     assert %{takes: nil, today?: false, free_from_minor: nil, missing_minor: nil} =
-             Delivery.promise(id, 6_400)
+             Delivery.promise(%{site_id: id, subtotal_minor: 6_400})
   end
 
   test "whether a store can deliver at home, for its checks before it opens", %{world: world} do
@@ -372,7 +375,7 @@ defmodule MishkaCommerce.Delivery.OffersTest do
     world = rate(world, :post, :here)
     assert Delivery.ready(site_id(world)) == :ok
     MishkaCommerce.pause_shipping_zone!(thing(world, :here), as(world))
-    assert Delivery.ready(site_id(world)) == {:missing, :no_zone}
+    assert Delivery.ready(site_id(world)) == {:missing, :zone_paused}
   end
 
   test "an answer is counted, without where it goes", %{world: world} do

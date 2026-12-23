@@ -8,9 +8,10 @@ store's switch, the event and the checks come with it.
 | `commerce:order:steps` | now | `MishkaCommerce.Plugin.FlowStep` |
 | `commerce:order:documents` | not yet | - |
 | `commerce:product_edit:kinds` | now | `MishkaCommerce.Plugin.ProductKind` |
-| `commerce:collections:rules` | not yet | - |
+| `commerce:collections:rules` | now | `MishkaCommerce.Plugin.CollectionRule` |
 | `commerce:shipping:rates` | now | `MishkaCommerce.Plugin.Rate` |
 | `commerce:shipping:carriers` | now | `MishkaCommerce.Plugin.Carrier` |
+| `commerce:shipping:distances` | now | `MishkaCommerce.Plugin.Distance` |
 | `commerce:returns:reasons` | not yet | - |
 | `commerce:returns:ways` | not yet | - |
 | `commerce:segments:fields` | now | `MishkaCommerce.Plugin.SegmentField` |
@@ -217,6 +218,45 @@ defmodule MishkaCommerce.Test.Kinds.EmailAtTest do
     async: true
 ```
 
+## A rule of a collection
+
+```elixir
+defmodule MishkaCommerce.Test.Kinds.Begins do
+  @moduledoc """
+  A rule of a collection to test and to copy from: how the name begins, in any language. It is the smallest whole
+  `MishkaCommerce.Plugin.CollectionRule`.
+  """
+
+  use MishkaCommerce.Plugin.CollectionRule,
+    key: "test.begins",
+    label: "Begins",
+    summary: "Products whose name begins with some letters."
+
+  import Ash.Expr
+
+  @impl true
+  def asks(_site_id), do: %{kind: :text, ops: [{"with", "with"}]}
+
+  @impl true
+  def holds("with", letters, _site_id),
+    do: expr(exists(texts, string_starts_with(name, ^letters)))
+end
+```
+
+- `asks/1` is the one of a field of a segment. It may add an `icon` and a `note`, the sentence that explains it to the seller.
+- `holds/3` is an Ash expression over `MishkaCommerce.Catalogue.Product`. The database asks it each time somebody looks, over every
+  product of the store, so it should be one an index can answer. Live products alone are shown, so it need not ask for that.
+- One that raises, or is switched off, fits no product, and the page of the collection says so.
+
+```elixir
+defmodule MishkaCommerce.Test.Kinds.BeginsTest do
+  use MishkaCommerce.Test.CollectionRuleCase,
+    plugin: MishkaCommerce.Test.Kinds.Begins,
+    op: "with",
+    value: "Mu",
+    async: true
+```
+
 ## A way to pay
 
 ```elixir
@@ -377,6 +417,9 @@ end
   kept as a plain map with string keys. They hold no secret: a key belongs in your plugin's settings.
 - `price/2` gets the cart as a `MishkaCommerce.Delivery.Request`: country, postcode, items, what they come to and their weight
   with the box. It answers a whole number of the currency's smallest unit, or `:none` for a cart it does not take.
+- `weight_grams` is `nil` while one product of the cart has no weight. A price by weight answers `:none` then, and never 0. With no
+  address yet `estimate` is true; one that needs more of it answers `{:needs, :postcode}` or `{:needs, :address}`.
+- A request may gain fields, so match on those you read and never on the whole.
 - It is asked while a buyer waits, in a process of its own with a limit. One that is slow, raises or answers anything else is
   left out for this buyer, and the other rates stay.
 
@@ -462,8 +505,13 @@ end
 - It is asked only in a store that turned "Ask the courier for the price of each cart" on, and only for a country that is in a zone that delivers.
 - Ask your account in `rates/1`, with a time limit below the 2.5 seconds a buyer waits. An answer in another currency, or one wrong
   offer, makes the whole answer wrong: nobody can say which of the others is right.
+- An offer is a `MishkaCommerce.Plugin.Carrier.Offer`, with names of atoms or, as decoded JSON has them, of text. `ref` is what you call the price
+  and `valid_until` how long you hold it: the order keeps both, for the label. `needs_label: false` and a `place` are for a locker.
+- You are given the whole address, the size and the weight of the box and who sends it, and you write none of it down. You are asked only for a
+  buyer who said a country, and only when every product has a weight. Need the postcode? Answer `{:needs, :postcode}`.
+- You are asked again as the buyer presses the button. Another price than before is shown to them as a change.
 - `state/1` says in one sentence why it cannot answer, for the seller. It is asked while the page of Shipping is drawn, so it
-  reads what you kept and calls nobody.
+  reads what you kept and calls nobody. After half a second it counts as broken.
 - Buying a label and following a parcel join this contract with the fulfilment.
 
 ```elixir
@@ -474,6 +522,59 @@ defmodule MyShop.FastPostTest do
     async: true
 
   def ready(_store), do: :ok
+end
+```
+
+## How far a buyer is
+
+```elixir
+defmodule MyShop.ByMap do
+  @moduledoc "Measures by a list of postcodes, where a real one asks a map."
+
+  use MishkaCommerce.Plugin.Distance,
+    key: "my_shop.by_map",
+    label: "Distances by map",
+    summary: "Looks an address up on a map."
+
+  @far %{"97214" => 2.5, "97230" => 14}
+
+  @impl true
+  def distance(%{postcode: postcode}, unit) do
+    case @far do
+      %{^postcode => miles} -> {:ok, if(unit == :miles, do: miles, else: miles * 1.609)}
+      _nowhere_on_it -> :unknown
+    end
+  end
+end
+```
+
+- It lets a store's own delivery go by a distance from the shop. Without one such a delivery is offered to nobody.
+- Answer `:unknown` for an address you cannot find. No address is taken for near.
+- It is asked while a buyer waits, under the limit of the couriers, and never for a buyer who said only a country.
+
+```elixir
+defmodule MyShop.ByMapTest do
+  use MishkaCommerce.Test.PluginCase, plugin: MyShop.ByMap, async: true
+
+  import MishkaCommerce.Test.{Delivery, World}
+
+  alias MishkaCommerce.Test
+
+  test "a buyer near the shop is offered the store's own delivery" do
+    world =
+      world()
+      |> store(:kiln)
+      |> person(:owner)
+      |> zone(:here, ["US"])
+      |> near(by: :distance, distance: 5)
+
+    Test.plug_in(store(world), MyShop.ByMap)
+
+    assert [{"Local delivery", 500}] =
+             prices(offers(world, country: "US", postcode: "97214"))
+
+    assert [] = prices(offers(world, country: "US", postcode: "97230"))
+  end
 end
 ```
 

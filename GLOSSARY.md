@@ -136,6 +136,14 @@ What keeps a variant from being taken off, such as an open order (`Catalogue.Hol
 A group of products with a page on the site, kept **by hand** (a person picks them and their order) or
 **by rule** (every live product that fits is in it).
 
+**Rule of a collection**:
+One thing a product must be to be in it, such as a price under an amount: a field, how it is compared and a value (`CollectionRule` is
+a plugin's own). Whether a product has to fit all of them or any is the collection's `match`.
+_Avoid_: condition (that is a segment's), rule alone where the Rules page (#55) could be meant
+
+**In no collection**:
+A live product that buyers find by search alone.
+
 **Custom field**:
 A field a store adds to its records on the Custom fields page (#56), beside **record types** of its own.
 
@@ -255,7 +263,10 @@ A buyer collects the order at a pickup place of the store; it never needs a labe
 The store brings the order itself, by postcode or distance.
 
 **Offer (of the delivery)**:
-One line a buyer may pick at the delivery step, with its price and its `key`. Worked out for a cart, kept nowhere. Not a discount's offer.
+One line a buyer may pick at the delivery step, with its price and its `key`. Worked out for a cart, kept nowhere until it is chosen. Not a discount's offer.
+
+**Estimate (of the delivery)**:
+What a buyer who said no country reads, worked out for one at home. It cannot be chosen.
 
 **Usual box**:
 The box whose weight is added to every cart, so a price by weight is right.

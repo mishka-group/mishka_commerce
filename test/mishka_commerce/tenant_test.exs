@@ -28,6 +28,10 @@ defmodule MishkaCommerce.TenantTest do
 
   alias MishkaCommerce.Catalogue.{
     Bundle,
+    Collection,
+    CollectionItem,
+    CollectionRow,
+    MenuEntry,
     OptionType,
     Photo,
     Product,
@@ -101,7 +105,7 @@ defmodule MishkaCommerce.TenantTest do
     do: Factory.create!(store, LocalDelivery, %{postcodes: ["97214"]})
 
   def row(Box, store),
-    do: Factory.create!(store, Box, %{name: "Small", size: "20 cm", weight_grams: 100})
+    do: Factory.create!(store, Box, %{name: "Small", size: "20 × 15 × 10 cm", weight_grams: 100})
 
   def row(Customer, store), do: customer(store)
 
@@ -138,6 +142,30 @@ defmodule MishkaCommerce.TenantTest do
   def row(RelatedProduct, store) do
     %{id: id} = product(store)
     part(store, :related, %{related: [%{related_product_id: id}]})
+  end
+
+  def row(Collection, store), do: Factory.create!(store, Collection, %{name: "Tenant"})
+
+  def row(CollectionItem, store) do
+    %{id: id} = product = product(store)
+    collection = Factory.create!(store, Collection, %{name: "Tenant", product_ids: [id]})
+
+    CollectionItem
+    |> Ash.Query.for_read(:read, %{}, tenant: product.site_id, authorize?: false)
+    |> Ash.read_one!()
+    |> tap(fn item -> true = item.collection_id == collection.id end)
+  end
+
+  def row(MenuEntry, store) do
+    %{id: id, site_id: site_id} =
+      Factory.create!(store, Collection, %{name: "Tenant", in_menu: true})
+
+    Ash.get!(MenuEntry, id, tenant: site_id, authorize?: false)
+  end
+
+  def row(CollectionRow, store) do
+    %{id: id, site_id: site_id} = product(store)
+    Ash.get!(CollectionRow, id, tenant: site_id, authorize?: false)
   end
 
   def row(Discount, store), do: discount(store)

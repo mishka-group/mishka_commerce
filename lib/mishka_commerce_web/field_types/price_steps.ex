@@ -12,7 +12,8 @@ defmodule MishkaCommerceWeb.FieldTypes.PriceSteps do
       end
 
   `options` are the `:currency`, and the most a `:cart` and a `:price` may be, in its smallest unit. A row that is not right
-  stays as it was typed with a sentence under it, and a new row with nothing in it is dropped on save.
+  stays as it was typed with a sentence under it, and a new row with nothing in it is dropped on save. The rows are drawn
+  the same with names of text and of atoms, which is what the guarded struct of a resource makes of them.
   """
 
   @behaviour MishkaGervaz.Form.Behaviours.FieldType
@@ -20,6 +21,7 @@ defmodule MishkaCommerceWeb.FieldTypes.PriceSteps do
   use Phoenix.Component
   use Gettext, backend: MishkaCmsCore.Gettext
 
+  alias MishkaCommerce.Helpers.Shapes
   alias MishkaCommerceWeb.FieldTypes.{Money, Options}
   alias MishkaCommerceWeb.UIAdapter
   alias MishkaGervaz.Form.Types.Field.KeyList
@@ -89,6 +91,8 @@ defmodule MishkaCommerceWeb.FieldTypes.PriceSteps do
   end
 
   defp drawn(row, index, currency, assigns) do
+    row = Shapes.to_data(row)
+
     %{
       index: index,
       id: "#{assigns.id}-#{index}",

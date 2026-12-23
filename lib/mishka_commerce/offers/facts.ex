@@ -22,7 +22,23 @@ defmodule MishkaCommerce.Offers.Facts do
 
   alias MishkaCommerce.Buyers
   alias MishkaCommerce.Buyers.{Customer, Segments}
-  alias MishkaCommerce.Offers.{Codes, Discount, DiscountCode, DiscountUse, Kinds, Offer}
+  alias MishkaCommerce.Catalogue.Collections
+  alias MishkaCommerce.Offers.{Cart, Codes, Discount, DiscountCode, DiscountUse, Kinds, Offer}
+
+  @doc "The cart with the collections of each line that came without them, as they are at this moment."
+  @spec gathered(Cart.t(), String.t()) :: Cart.t()
+  def gathered(%Cart{lines: lines} = cart, site_id) do
+    ids =
+      for %{product_id: id, collection_ids: []} when is_binary(id) <- lines, uniq: true, do: id
+
+    found = Collections.ids_of(ids, site_id)
+    %{cart | lines: Enum.map(lines, &in_collections(&1, found))}
+  end
+
+  defp in_collections(%{collection_ids: []} = line, found),
+    do: %{line | collection_ids: Map.get(found, line.product_id, [])}
+
+  defp in_collections(line, _found), do: line
 
   @doc "The offers every cart of the store gets by itself, for this buyer."
   @spec automatic(String.t(), Customer.t() | nil, non_neg_integer()) :: [Offer.t()]

@@ -36,7 +36,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingZone.Index do
   alias MishkaCommerce.Delivery.{CountryRow, Kinds, ShippingRate, ShippingZone}
   alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerceWeb.{Components, Design, Slots, UIAdapter}
-  alias MishkaCommerceWeb.Parts.Delivery.{Moves, Words}
+  alias MishkaCommerceWeb.Parts.Delivery.{Moves, Weightless, Words}
   alias MishkaCommerceWeb.Shared.{FormWindow, LiveSwitch, StoreName}
   alias MishkaGervaz.Table.Web.Live, as: Table
   alias MishkaGervaz.Toast
@@ -115,7 +115,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingZone.Index do
           do: MishkaCommerce.list_pickup_points!(scope),
           else: []
         ),
-      local: MishkaCommerce.local_delivery!(scope)
+      local: MishkaCommerce.local_delivery!(scope),
+      weightless: if(zone.paused, do: nil, else: Weightless.find(zone.rates, site_id))
     )
   end
 
@@ -124,7 +125,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingZone.Index do
   @impl true
   def handle_event(ask, _params, %{assigns: %{zone: %{} = zone}} = socket)
       when is_map_key(@asked, ask) do
-    words = if ask == "ask_pause", do: Moves.ask_pause(zone), else: Moves.ask_remove(zone)
+    words =
+      if ask == "ask_pause",
+        do: Moves.ask_pause(zone, near?(socket.assigns)),
+        else: Moves.ask_remove(zone)
+
     {:noreply, Ask.ask(socket, words, nil, @asked[ask])}
   end
 
@@ -195,14 +200,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingZone.Index do
   def handle_info({:form_saved, :create, %ShippingRate{} = rate}, socket),
     do: {:noreply, said(socket, :ok, Moves.made(rate, socket.assigns.zone))}
 
-  def handle_info({:form_saved, :update, %ShippingRate{id: id, name: name}}, socket) do
+  def handle_info({:form_saved, :update, %ShippingRate{id: id, name: name} = rate}, socket) do
     before = Enum.find(socket.assigns.zone.rates, &(&1.id == id))
     words = gettext("{$rate} is saved. New carts get the new price.", rate: name)
-    {:noreply, said(socket, :ok, words, undo: before && Moves.before(before, @rate_facts))}
+    {:noreply, said(socket, :ok, words, undo: before && Moves.before(before, @rate_facts, rate))}
   end
 
-  def handle_info({:form_saved, :update, %ShippingZone{name: name}}, socket) do
-    undo = Moves.before(socket.assigns.zone, [:name])
+  def handle_info({:form_saved, :update, %ShippingZone{name: name} = zone}, socket) do
+    undo = Moves.before(socket.assigns.zone, [:name], zone)
     words = gettext("The zone is called {$zone} now.", zone: name)
     {:noreply, said(socket, :ok, words, undo: undo)}
   end
@@ -211,6 +216,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingZone.Index do
     new_socket =
       case Moves.take_back(undo, scope) do
         :ok -> said(socket, :info, gettext("It is as it was before."))
+        {:ok, words} -> said(socket, :info, words)
         {:error, words} -> said(socket, :error, words)
       end
 
@@ -331,6 +337,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingZone.Index do
       }
     ]
   end
+
+  defp near?(%{home?: home?, pickup: pickup, local: local}),
+    do: home? and (pickup != [] or local?(local))
 
   defp local?(%{offered: true}), do: true
   defp local?(_off_or_not_set), do: false

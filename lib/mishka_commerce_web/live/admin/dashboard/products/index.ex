@@ -17,8 +17,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Products.Index do
   A master on All stores sees the store of each row, and a change is made in the row's own store. Three places take a plugin's
   parts: `commerce:products:filters`, `commerce:products:columns` and `commerce:products:grid_columns`.
 
-  TODO: "Best selling first", "Units sold" and sales in money come with the orders lane; the collections filter, tile and bulk
-  action with lane 3.3; Import with lane 8.1.
+  "Add to a collection" puts the ticked rows at the end of one kept by hand (`MishkaCommerce.Catalogue.AddForm`).
+
+  TODO: "Best selling first", "Units sold" and sales in money come with the orders lane; Import with lane 8.1.
   """
 
   use MishkaCmsCore.ExtensionLiveView
@@ -32,10 +33,18 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Products.Index do
 
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, Windows}
   alias MishkaCommerce.Catalogue
-  alias MishkaCommerce.Catalogue.{Product, ProductExport, Variant}
+  alias MishkaCommerce.Catalogue.{AddForm, Collections, Product, ProductExport, Variant}
   alias MishkaCommerce.Store.IoRequest
   alias MishkaCommerceWeb.{Components, ProductExportController, UIAdapter}
-  alias MishkaCommerceWeb.Parts.Catalogue.{Moves, ProductTiles, VariantCells}
+
+  alias MishkaCommerceWeb.Parts.Catalogue.{
+    CollectionCards,
+    CollectionMoves,
+    Moves,
+    ProductTiles,
+    VariantCells
+  }
+
   alias MishkaCommerceWeb.Shared.{FormWindow, IoForm, LiveSwitch, Pages, SavedViews, StoreName}
   alias MishkaCommerceWeb.Templates.EditGrid
   alias MishkaCommerceWeb.Templates.EditGrid.Leaving
@@ -46,6 +55,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Products.Index do
 
   @table "commerce-products-table"
   @grid "commerce-products-grid"
+  @collect "commerce-products-collect"
 
   @impl true
   def mount(_params, _session, %{assigns: %{current_user: user}} = socket) do
@@ -54,9 +64,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Products.Index do
       |> assign(
         page_title: gettext("Products"),
         site_name: StoreName.of(user.site_id),
-        ids: %{table: @table, grid: @grid},
+        ids: %{table: @table, grid: @grid, collect: @collect},
         grid?: false,
         ticked: nil,
+        into: %{},
         export: %{all: 0, shown: nil, filters: %{}},
         download: nil
       )
@@ -90,6 +101,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Products.Index do
         note: gettext("Sold out, and buyers asked to be told when it is back."),
         filters: %{"mark" => "waiting"},
         counted: "waiting"
+      },
+      %{
+        name: gettext("In no collection"),
+        note: gettext("Live, and found by search only."),
+        filters: %{"state" => "live", "collection" => "none"},
+        counted: "loose"
       },
       %{
         name: gettext("Sets"),
@@ -160,6 +177,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Products.Index do
     {:noreply, new_socket}
   end
 
+  def handle_info({:products_picked, :collection, ids}, socket) when is_list(ids),
+    do: {:noreply, into_collection(socket, ids)}
+
   def handle_info({:products_picked, move, ids}, socket) do
     new_socket = Moves.run(socket, move, ids)
     if is_list(ids), do: Table.touch(@table, ids)
@@ -169,6 +189,18 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Products.Index do
   def handle_info({:toast_undo, {:product_moves, moves}}, socket) do
     new_socket = Moves.undo(socket, moves)
     Table.reorder(@table, Moves.records(moves, socket.assigns.current_user))
+    {:noreply, new_socket}
+  end
+
+  def handle_info({:toast_undo, {:collection_take_out, _id, ids} = undo}, socket) do
+    new_socket = told(socket, CollectionMoves.take_back(undo, socket.assigns.current_user))
+    Table.touch(@table, ids)
+    {:noreply, new_socket}
+  end
+
+  def handle_info({:form_saved, :create, %AddForm{added: added} = form}, socket) do
+    new_socket = told(socket, CollectionMoves.added(form))
+    Table.touch(@table, added)
     {:noreply, new_socket}
   end
 
@@ -193,6 +225,40 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Products.Index do
   end
 
   def handle_info(_not_ours, socket), do: {:noreply, socket}
+
+  defp told(socket, {tone, words, opts}), do: Toast.push(socket, tone, words, opts)
+
+  defp into_collection(%{assigns: %{current_user: user}} = socket, ids) do
+    case Moves.store(ids, user) do
+      :none ->
+        Toast.push(socket, :warn, gettext("Those products are not here any more."))
+
+      :several ->
+        Toast.push(
+          socket,
+          :warn,
+          gettext("A collection is of one store. Tick products of one store, then add them.")
+        )
+
+      site_id ->
+        if Collections.names(site_id, :hand) == [],
+          do: no_collection(socket),
+          else:
+            socket
+            |> assign(:into, %{site_id: site_id, product_ids: ids})
+            |> FormWindow.show(@collect)
+    end
+  end
+
+  defp no_collection(socket) do
+    Toast.push(
+      socket,
+      :warn,
+      gettext("The store has no collection kept by hand yet. Make one first."),
+      navigate: CollectionCards.path(),
+      link_label: gettext("Open Collections")
+    )
+  end
 
   defp views(views, state) do
     counts = ProductTiles.counts(state) || %{}

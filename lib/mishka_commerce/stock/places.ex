@@ -12,6 +12,7 @@ defmodule MishkaCommerce.Stock.Places do
 
   require Ash.Query
 
+  alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerce.Stock.Location
 
   @most 6
@@ -40,6 +41,19 @@ defmodule MishkaCommerce.Stock.Places do
     Location
     |> Ash.Query.filter(id == ^id and active)
     |> Ash.exists?(tenant: site_id, authorize?: false)
+  end
+
+  @doc "The store of the place `id`, for a master who counts it from All stores."
+  @spec store_of(String.t()) :: String.t() | nil
+  def store_of(id) do
+    Location
+    |> Reader.over(nil)
+    |> Ash.Query.filter(id == ^id and active)
+    |> Ash.read_one!(authorize?: false)
+    |> case do
+      nil -> nil
+      %Location{site_id: site_id} -> site_id
+    end
   end
 
   defp make(site_id) do

@@ -10,7 +10,7 @@ defmodule MishkaCommerce.Offers.AtOnceTest do
   import MishkaCommerce.Test.Offers
   import MishkaCommerce.Test.World
 
-  alias MishkaCommerce.Offers.DiscountUse
+  alias MishkaCommerce.Offers.{DiscountUse, MoreCodes}
   alias MishkaCommerce.Test.AtOnce
 
   @buyers 8
@@ -55,6 +55,30 @@ defmodule MishkaCommerce.Offers.AtOnceTest do
 
       assert done(answers) == 1
       assert {counted(world), kept(world)} == {1, 1}
+    end)
+  end
+
+  test "an order goes through between two batches of the codes a job makes" do
+    AtOnce.committed(fn ->
+      world = ready(code: "MEANWHILE")
+      spring = thing(world, :spring)
+      MishkaCommerce.make_discount_codes!(spring, 1, %{prefix: "MANY"}, as(world))
+      Ash.Seed.update!(spring, %{codes_waiting: 1_000})
+      applied = price(world, "MEANWHILE")
+
+      orders = fn _event, %{count: 500}, _store, test ->
+        [answer] = AtOnce.run(1, fn _n -> order(applied, buyer(world, 1), cart(world)) end)
+        send(test, {:meanwhile, answer})
+      end
+
+      event = [:mishka_cms, :commerce_offers, :codes]
+      :telemetry.attach(event, event, orders, self())
+      on_exit(fn -> :telemetry.detach(event) end)
+
+      assert MoreCodes.make(spring, person(world).id) == :ok
+      assert_received {:meanwhile, {:ok, _order}}
+      assert counted(world) >= 1
+      assert thing(again(world, :spring), :spring).batch_count == 1_001
     end)
   end
 

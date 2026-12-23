@@ -11,6 +11,9 @@ defmodule MishkaCommerce.Offers.Changes.Runs do
     * `now: true` starts it at this moment and keeps its last day;
     * `back: true` puts the status and the first day of an undone start back.
 
+  An end before the start is refused while the form is still open, once the store is known: a person reads it under the
+  field and not after the press.
+
   Only a draft may have no first day. A percent typed before another kind was picked is not kept, so the row says one
   thing.
   """
@@ -19,6 +22,8 @@ defmodule MishkaCommerce.Offers.Changes.Runs do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias Ash.Changeset
+  alias Ash.Error.Changes.InvalidAttribute
+  alias MishkaCmsCore.Localized
   alias MishkaCommerce.Helpers.TimeZones
   alias MishkaCommerce.Offers.{Days, Kinds}
 
@@ -32,8 +37,45 @@ defmodule MishkaCommerce.Offers.Changes.Runs do
   @every [:percent, :amount_minor, :buy_count, :get_count]
 
   @impl true
-  def change(changeset, opts, _context),
-    do: Changeset.before_action(changeset, &run(&1, opts), prepend?: false)
+  def change(changeset, opts, _context) do
+    changeset
+    |> in_order(opts)
+    |> Changeset.before_action(&run(&1, opts), prepend?: false)
+  end
+
+  defp in_order(%{tenant: site_id} = changeset, []) when is_binary(site_id),
+    do: end_after(changeset, first_day(changeset))
+
+  defp in_order(changeset, _opts), do: changeset
+
+  defp first_day(%{action_type: :create} = changeset) do
+    case Changeset.get_argument(changeset, :start) do
+      :draft -> nil
+      :later -> Changeset.get_attribute(changeset, :starts_on)
+      _now -> TimeZones.today(changeset.tenant)
+    end
+  end
+
+  defp first_day(changeset), do: Changeset.get_attribute(changeset, :starts_on)
+
+  defp end_after(changeset, first) do
+    last = Changeset.get_attribute(changeset, :ends_on)
+
+    if is_nil(first) or is_nil(last) or not Date.before?(last, first),
+      do: changeset,
+      else: before_start(changeset, first)
+  end
+
+  defp before_start(changeset, first) do
+    error =
+      InvalidAttribute.exception(
+        field: :ends_on,
+        message: dgettext_noop("errors", "The end cannot be before the start (%{day})."),
+        vars: [day: Localized.date(first)]
+      )
+
+    Changeset.add_error(changeset, error)
+  end
 
   defp run(%{valid?: false} = changeset, _opts), do: changeset
 
@@ -122,7 +164,7 @@ defmodule MishkaCommerce.Offers.Changes.Runs do
         Changeset.force_change_attribute(changeset, :ends_at, nil)
 
       not is_nil(first) and Date.before?(last, first) ->
-        wrong(changeset, :ends_on, dgettext_noop("errors", "cannot be before the first day"))
+        before_start(changeset, first)
 
       true ->
         Changeset.force_change_attribute(changeset, :ends_at, Days.over(last, changeset.tenant))

@@ -50,7 +50,7 @@ defmodule MishkaCommerce.Pay.Placing do
   Runs `fun` in one transaction and gives its answer as it is. `{:error, _}` and `{:refuse, _}` take back everything
   that was written in it. An action inside that fails ends the transaction at once, and its error is the answer.
   """
-  @spec all_or_nothing(module(), (-> answer())) :: answer()
+  @spec all_or_nothing(module(), (-> said)) :: said | {:error, term()} when said: tuple()
   def all_or_nothing(resource, fun) do
     case Ash.transaction(resource, fn -> kept(fun.()) end) do
       {:ok, {:kept, answer}} -> answer

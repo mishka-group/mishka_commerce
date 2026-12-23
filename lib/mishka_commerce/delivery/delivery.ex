@@ -20,19 +20,29 @@ defmodule MishkaCommerce.Delivery do
   are those of `MishkaCommerce.Delivery.Request`; `Request.of_snapshot/3` makes them from a cart's snapshot. A buyer with
   no address yet gives no `country`, and reads an estimate for a buyer at home.
 
-  It writes nothing. It asks the couriers and the plugins, so it runs **before** a transaction opens. One that is slow or
-  broken is left out, and no price is made up for it.
+  It writes nothing. It asks the couriers and the plugins, so it runs **before** a transaction opens, and raises inside one when
+  there is a plugin to ask. One that is slow or broken is left out, and no price is made up for it.
 
   ## What was picked: `choose/3`
 
-  The checkout sends the key of an offer. `choose/3` works the whole answer out again, for the address and the cart as they
-  are by then, and answers the offer or a sentence. `Delivery.Answer.to_snapshot/1` is what the cart keeps of it. Whoever
-  places the order compares the price with the one the buyer saw.
+  The checkout sends the key of an offer and the price the buyer saw. `choose/3` works the whole answer out again, for the
+  address and the cart as they are by then:
 
-  ## What a visitor is told: `promise/2`
+      case Delivery.choose(facts, key, seen_minor: 600) do
+        {:ok, offer} -> freeze(Answer.to_snapshot(offer))
+        {:changed, %{offer: offer, sentence: sentence}} -> show_again(offer, sentence)
+        {:again, sentence} -> let_them_press_again(sentence)
+        {:refuse, sentence} -> back_to_the_delivery_step(sentence)
+      end
+
+  Only `:ok` is a price the buyer agreed to. An estimate, and an offer that still depends on a postcode, are refused. A buyer
+  who fetches the order needs no address, so a pickup is no estimate.
+
+  ## What a visitor is told: `promise/1`
 
   How long it takes, whether an order leaves today and how much is missing for a free delivery, each only when the store
-  shows it.
+  shows it. It is asked for each product page, so what the store set up is kept in memory until it changes
+  (`MishkaCommerce.Delivery.Told`).
 
   ## Telemetry
 
@@ -45,6 +55,11 @@ defmodule MishkaCommerce.Delivery do
 
   require Ash.Query
 
+  alias MishkaCmsCore.Runtime.Languages
+  alias MishkaCommerce.Catalogue
+  alias MishkaCommerce.Catalogue.Product
+  alias MishkaCommerce.Countries
+
   alias MishkaCommerce.Delivery.{
     Answer,
     Facts,
@@ -53,11 +68,12 @@ defmodule MishkaCommerce.Delivery do
     Rates,
     Request,
     ShippingZone,
+    Told,
     ZoneCountry
   }
 
-  alias MishkaCommerce.Settings
-  alias MishkaCommerceWeb.FieldTypes.Countries
+  alias MishkaCommerce.Plugin.Carrier
+  alias MishkaCommerce.{Plugins, Settings}
 
   @switches %{
     pickup: "commerce.delivery.pickup",
@@ -81,24 +97,71 @@ defmodule MishkaCommerce.Delivery do
   @doc "What a cart may choose, and what each costs."
   @spec offers(map(), keyword()) :: {:ok, Answer.t()} | {:error, term()}
   def offers(facts, opts \\ []) do
-    with {:ok, request} <- Request.new(facts), do: Rates.offers(request, opts)
+    with {:ok, request} <- Request.builder(facts), do: Rates.offers(request, opts)
   end
 
-  @doc "The offer a buyer picked by its `key`, worked out again, or a sentence that says it is gone."
+  @doc """
+  The offer a buyer picked by its `key`, worked out again. `seen_minor:` is the price they saw, and is required: a price that
+  is another one now, higher or lower, is `:changed` with both. `:again` is a courier that did not answer this time, whose offer is not
+  gone. The other options are those of `offers/2`.
+  """
   @spec choose(map(), String.t(), keyword()) ::
-          {:ok, struct()} | {:refuse, String.t()} | {:error, term()}
-  def choose(facts, key, opts \\ []) do
-    with {:ok, answer} <- offers(facts, opts), do: chosen(Answer.fetch(answer, key), answer)
+          {:ok, struct()}
+          | {:changed, %{offer: struct(), seen_minor: non_neg_integer(), sentence: String.t()}}
+          | {:again, String.t()}
+          | {:refuse, String.t()}
+          | {:error, term()}
+  def choose(facts, key, opts) do
+    {seen, opts} = Keyword.pop!(opts, :seen_minor)
+    with {:ok, answer} <- offers(facts, opts), do: chosen(answer, key, seen)
   end
 
-  defp chosen({:ok, offer}, _answer), do: {:ok, offer}
+  defp chosen(answer, key, seen) do
+    case Answer.fetch(answer, key) do
+      {:ok, %{estimate: true}} ->
+        {:refuse, gettext("Say where your order goes first.")}
 
-  defp chosen(:error, %{status: :offered}) do
+      {:ok, %{depends_on: nil, price_minor: ^seen} = offer} ->
+        {:ok, offer}
+
+      {:ok, %{depends_on: nil} = offer} ->
+        {:changed, %{offer: offer, seen_minor: seen, sentence: changed(offer, seen, answer)}}
+
+      {:ok, _depends} ->
+        {:refuse, gettext("Write your postcode first: this delivery goes by it.")}
+
+      :error ->
+        answer |> Answer.missing(key) |> gone(answer)
+    end
+  end
+
+  defp changed(%{name: name, price_minor: minor}, seen, %{currency: currency}) do
+    gettext("{$delivery} costs {$now} now. It was {$before} when you picked it.",
+      delivery: name,
+      now: Kinds.amount(minor, currency),
+      before: Kinds.amount(seen, currency)
+    )
+  end
+
+  defp gone(%{why: why, name: name}, _answer) when why in [:slow, :failed] do
+    {:again,
+     gettext("{$delivery} did not answer in time. Try again, or pick another way.",
+       delivery: name
+     )}
+  end
+
+  defp gone(%{why: :outside}, _answer),
+    do: {:refuse, gettext("Your address is outside the area of this delivery. Pick another way.")}
+
+  defp gone(%{why: :needs_address}, _answer),
+    do: {:refuse, gettext("Write your whole address first: this delivery goes by it.")}
+
+  defp gone(_not_offered, %{status: :offered}) do
     {:refuse,
      gettext("This way of delivery is not offered for your order any more. Pick another one.")}
   end
 
-  defp chosen(:error, answer), do: {:refuse, why_none(answer)}
+  defp gone(_not_offered, answer), do: {:refuse, why_none(answer)}
 
   @doc "What a buyer reads when there is nothing to choose."
   @spec why_none(Answer.t()) :: String.t()
@@ -116,24 +179,28 @@ defmodule MishkaCommerce.Delivery do
   What a visitor may be told before there is an address: `takes` of the first rate at home, `today?` for a store that
   sends the same day, and for a cart of `subtotal_minor` how much is `missing_minor` for a free delivery. Each is nil
   when the store does not show it, or has nothing to say.
+
+      Delivery.promise(%{site_id: site_id, subtotal_minor: 6_400})
   """
-  @spec promise(String.t(), non_neg_integer()) :: %{
+  @spec promise(%{:site_id => String.t(), optional(:subtotal_minor) => non_neg_integer()}) :: %{
           takes: String.t() | nil,
           today?: boolean(),
           free_from_minor: pos_integer() | nil,
           missing_minor: non_neg_integer() | nil
         }
-  def promise(site_id, subtotal_minor \\ 0) do
-    zone = home_zone(site_id)
-    free = if on?(:free_line, site_id), do: free_from(zone)
+  def promise(%{site_id: site_id} = asked) do
+    %{takes: takes, free: free} = Told.of(site_id, fn -> told(home_zone(site_id)) end)
+    free = if on?(:free_line, site_id), do: free
 
     %{
-      takes: if(on?(:show_takes, site_id), do: takes(zone)),
+      takes: if(on?(:show_takes, site_id), do: takes),
       today?: on?(:same_day, site_id),
       free_from_minor: free,
-      missing_minor: free && max(0, free - subtotal_minor)
+      missing_minor: free && max(0, free - Map.get(asked, :subtotal_minor, 0))
     }
   end
+
+  defp told(zone), do: %{takes: takes(zone), free: free_from(zone)}
 
   defp takes(%{paused: false, rates: [%{takes: takes} | _]}), do: takes
   defp takes(_nothing_offered), do: nil
@@ -170,16 +237,63 @@ defmodule MishkaCommerce.Delivery do
   defp costs?(%{kind: kind}), do: kind in Kinds.built_in()
 
   @doc """
-  Whether a buyer at home can pick a delivery: the check of a store that is about to open. `:no_zone` and `:no_rate` say what is
-  missing.
+  Whether a buyer at home can pick a delivery: the check of a store that is about to open. `:missing` keeps every buyer from the
+  checkout. `:unweighed` keeps those who buy one of its products from the prices that go by the weight.
   """
-  @spec ready(String.t()) :: :ok | {:missing, :no_zone | :no_rate}
+  @spec ready(String.t()) ::
+          :ok | {:missing, :no_zone | :zone_paused | :no_rate} | {:unweighed, unweighed()}
   def ready(site_id) do
     case home_zone(site_id) do
-      %{paused: false, rates: [_rate | _]} -> :ok
-      %{paused: false} -> {:missing, :no_rate}
-      _no_zone -> {:missing, :no_zone}
+      nil -> {:missing, :no_zone}
+      %{paused: true} -> {:missing, :zone_paused}
+      %{rates: []} -> {:missing, :no_rate}
+      %{rates: rates} -> weighed(rates, site_id)
     end
+  end
+
+  defp weighed(rates, site_id) do
+    if by_weight?(rates, site_id) do
+      case unweighed(site_id) do
+        %{count: 0} -> :ok
+        found -> {:unweighed, found}
+      end
+    else
+      :ok
+    end
+  end
+
+  @doc "Whether one of the prices goes by the weight of a parcel: a rate on offer that says so, or a courier that is asked live."
+  @spec by_weight?([struct()], String.t()) :: boolean()
+  def by_weight?(rates, site_id) do
+    Enum.any?(rates, &(&1.offered and Kinds.by_weight?(&1))) or
+      (on?(:live_prices, site_id) and Plugins.all(Carrier, site_id) != [])
+  end
+
+  @typedoc "The products on sale that go in a parcel and have no weight: how many, and the first by name."
+  @type unweighed :: %{count: non_neg_integer(), products: [%{id: String.t(), name: String.t()}]}
+
+  @unweighed 3
+
+  @doc "What a price by weight and a courier cannot be asked about, for the seller to put right. Only of the kind every store has: a plugin's own kind may be a file."
+  @spec unweighed(String.t()) :: unweighed()
+  def unweighed(site_id) do
+    [main | _others] = Languages.site(site_id)
+
+    %{results: products, count: count} =
+      Product
+      |> Ash.Query.filter(
+        status == :live and kind == ^Catalogue.Kinds.physical() and
+          exists(variants, active and is_nil(weight_grams))
+      )
+      |> Ash.Query.load(name_in: %{language: main})
+      |> Ash.Query.sort(:id)
+      |> Ash.read!(
+        tenant: site_id,
+        authorize?: false,
+        page: [limit: @unweighed, count: true]
+      )
+
+    %{count: count, products: Enum.map(products, &%{id: &1.id, name: &1.name_in})}
   end
 
   @doc "The countries that are in no zone of the store, by code. None when a zone has every other country."

@@ -12,7 +12,8 @@ defmodule MishkaCommerceWeb.Parts.Offers.Fields do
 
   alias Ash.Changeset
   alias MishkaCommerce.Buyers.Segments
-  alias MishkaCommerce.Helpers.FormStore
+  alias MishkaCommerce.Catalogue.Collections
+  alias MishkaCommerce.Helpers.{FormStore, TimeZones}
   alias MishkaCommerce.Offers.Kinds
   alias MishkaCommerceWeb.FieldTypes.{Money, StructFields}
 
@@ -24,6 +25,28 @@ defmodule MishkaCommerceWeb.Parts.Offers.Fields do
     do: Enum.any?(errors, &(Map.get(&1, :field) == field))
 
   def refused?(_state, _field), do: false
+
+  @doc """
+  The first day a discount can end: the day it starts, or today in its store when that is later. One that has ended already
+  keeps its own last day. `nil` while no store is picked.
+  """
+  @spec first_end(map()) :: Date.t() | nil
+  def first_end(state) do
+    case FormStore.store(state) do
+      nil -> nil
+      site_id -> state |> starts() |> later(TimeZones.today(site_id)) |> or_kept(state)
+    end
+  end
+
+  defp starts(state), do: if(day_asked?(state), do: value(state, :starts_on))
+
+  defp later(%Date{} = day, today), do: Enum.max([day, today], Date)
+  defp later(_none, today), do: today
+
+  defp or_kept(first, %{form: %{source: %{data: %{ends_on: %Date{} = kept}}}}),
+    do: Enum.min([first, kept], Date)
+
+  defp or_kept(first, _state), do: first
 
   @doc "The two ways a buyer gets a discount."
   @spec how() :: [map()]
@@ -133,6 +156,23 @@ defmodule MishkaCommerceWeb.Parts.Offers.Fields do
   @doc "The segments of the store. Their names alone: who is in one is for who may see the buyers."
   @spec segments(map()) :: [{String.t(), String.t()}]
   def segments(state), do: state |> FormStore.store() |> Segments.names()
+
+  @doc """
+  The collections of the store. One the discount is for and that was deleted since stays in the list, so a save does not drop
+  it without a word: with nothing left to be for, the discount would be for everything.
+  """
+  @spec collections(map()) :: [{String.t(), String.t()}]
+  def collections(state) do
+    known = state |> FormStore.store() |> Collections.names()
+    ids = Enum.map(known, &elem(&1, 1))
+    known ++ for id <- kept(state), id not in ids, do: {gettext("A deleted collection"), id}
+  end
+
+  defp kept(%{form: %{data: %{collection_ids: ids}}}) when is_list(ids), do: ids
+  defp kept(_new), do: []
+
+  @spec collections?(map()) :: boolean()
+  def collections?(state), do: collections(state) != []
 
   @doc "What a discount may count beside."
   @spec together() :: [map()]

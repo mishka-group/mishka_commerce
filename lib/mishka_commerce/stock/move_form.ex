@@ -94,7 +94,7 @@ defmodule MishkaCommerce.Stock.MoveForm do
           load_action {:master_list, :list}
           load &Change.variants_there/2
           search_field :known_as
-          display_field &Change.variant_label/1
+          display_field &Change.there_label/1
 
           ui do
             span 2

@@ -38,6 +38,7 @@ defmodule MishkaCommerce.Stock.Shelf do
   alias MishkaCommerce.Events
   alias MishkaCommerce.Resources.Changes.Ask
   alias MishkaCommerce.Stock.Actions.{ByHand, LowFrom}
+  alias MishkaCommerce.Stock.Calculations.{ByPlace, Called}
   alias MishkaCommerce.Stock.Preparations.ShelfList
 
   @catalogue ["admin:dashboard:commerce:catalogue", "admin:api:commerce:catalogue"]
@@ -252,16 +253,25 @@ defmodule MishkaCommerce.Stock.Shelf do
       description "What needs somebody first: sold out, then low, then the rest."
     end
 
-    calculate :name,
-              :string,
-              expr(
-                first(product.texts,
-                  field: :name,
-                  query: [filter: expr(not is_nil(name)), sort: [inserted_at: :asc]],
-                  authorize?: false
-                )
-              ) do
-      description "What its product is called, in the language it was first written in."
+    calculate :name, :string, Called do
+      description "What its product is called, in the main language of its store."
+    end
+
+    calculate :by_place, {:array, :map}, ByPlace do
+      description "What of it is in each place of the store, the Shop first."
+    end
+
+    calculate :there, :integer do
+      description "What of it is in the place `location_id` and no order holds."
+      argument :location_id, :uuid, allow_nil?: false
+
+      calculation expr(
+                    first(levels,
+                      field: :free,
+                      query: [filter: expr(location_id == ^arg(:location_id))],
+                      authorize?: false
+                    ) || 0
+                  )
     end
 
     calculate :found_by, :boolean do

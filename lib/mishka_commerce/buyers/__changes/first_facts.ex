@@ -7,7 +7,7 @@ defmodule MishkaCommerce.Buyers.Changes.FirstFacts do
   What the staff fills in as they add a customer beside who it is: a city and a country, which become the first
   address, one tag, and whether the person said yes to news by email. All in the transaction of the customer.
 
-  A country alone is no address, and a city alone needs its country.
+  Neither a city nor a country is an address alone, so one without the other is refused and never dropped.
 
   The yes is written under the person who ticked it.
   """
@@ -46,6 +46,12 @@ defmodule MishkaCommerce.Buyers.Changes.FirstFacts do
         Changeset.add_error(changeset,
           field: :country,
           message: dgettext_noop("errors", "is needed with a city")
+        )
+
+      {nil, country} when is_binary(country) ->
+        Changeset.add_error(changeset,
+          field: :city,
+          message: dgettext_noop("errors", "Add a city to keep the country.")
         )
 
       _whole_or_none ->

@@ -21,12 +21,18 @@ grep -rn "# TODO" lib
 - "Languages and currencies" stands under Commerce until Storefront exists: the storefront lane (4.3) gives it
   `parent: "commerce.storefront"` with its page, and takes it out of `@before_its_parent` in `areas_test.exs` (#38, #39).
 - Each lane puts its own pages under the parent of #3's table: Live view and Reports under Overview; Fulfilment,
-  Returns and Abandoned carts under Orders; Collections under Products; Segments under Customers; Tax and Payouts under
+  Returns and Abandoned carts under Orders; Segments under Customers; Tax and Payouts under
   Payments; Emails under Storefront; Order flow, Rules, Custom fields and Developers under Extend; Stores and Plan and
   usage under Settings.
 - Who may open Stock and not Products (the ready set `packer`) has no Stock in the menu with the core of Hex (0.0.10);
   the page opens by its address. The core's next release moves it up (mishka_cms_core #235): then raise the
   requirement in `mix.exs` and take the other branch out of `areas_test.exs`.
+
+## Every page
+
+- With the core of Hex (0.0.10) a busy shop's page reads its numbers once for each burst. The core's next release keeps
+  two reads five seconds apart (`every:` of `LivePage.follow/3`, mishka_cms_core #235), which `LiveSwitch.tables/3` asks
+  for already: then raise the requirement in `mix.exs`.
 
 ## Overview
 
@@ -51,14 +57,14 @@ grep -rn "# TODO" lib
 
 - With the orders lane: "Units sold, 30 days", the sales in money, "Best selling first" (#29); "Sales" and "Latest orders
   with it" (#30). Until then the list counts the units sent.
-- With Collections (lane 3.3): their filter, tile, bulk action and chips, and "same collection" of the related ones.
+- "Same collection" of the related products (#31): the ways to fill them are hand and best sold.
 - With the Io lane (8.1): Import, and an export as Excel or JSON that runs in the background.
 - With the storefront: "View on the site" and the whole address. Now the card shows, and copies, the last part of it.
 - The colour of an option value, so a card, a variant and the editor show their swatches (#29, #30, #31). The editor shows a
   variant's photo until then.
 - The editor has no box for a variant's barcode or its low mark (both are kept, and Stock sets the low mark), and an option
   value cannot be renamed: it is removed and added (#31).
-- Draw when their lanes land, in the editor: collections, custom fields, "Ask Automation" (#31).
+- Draw when their lanes land, in the editor: custom fields, "Ask Automation" (#31).
 - A plugin's kind cannot keep a key on a product: `kind_data` is not sealed, so the save refuses it. Sealing it needs
   `SealSecrets` for the product and for its variants, inside the save of `content:`.
 - With their lanes: the custom fields' card, the payment fee of "Money on one unit", "Ask Automation".
@@ -84,8 +90,6 @@ grep -rn "# TODO" lib
 
 ## Payments, One provider and Tax
 
-- The queue `mishka_pay_inbox` of mishka_pay's own retry job has to be named in the host's Oban config, beside
-  `commerce_pay`. Without it a message that failed once is not tried again by mishka_pay; our own jobs still find the money.
 - With mishka_pay 0.0.4 of Hex there is no way to pay by hand, and a live key pasted among the test keys is not refused:
   that release cannot say which set a key is of. Raise the requirement in `mix.exs` with mishka_pay's next release.
 - Drawn when their lane lands, and by nothing until then. Payouts (7.1): "Ready for the bank", "To the bank". Orders (4.4):
@@ -144,6 +148,8 @@ grep -rn "# TODO" lib
   and Arabic digits: move each to `MishkaCommerceWeb.FieldTypes.Whole` with its own lane.
 - With gervaz 0.0.16 of Hex the keyboard falls to the page's start after Escape on a page of several windows, and F8 does not
   reach an Undo. Both come with its next release (mishka_gervaz #83): then `@undo_ms` of the Stock page goes too.
+- With the same gervaz "Set to" says "Units is required" before anything was typed: a form of a record that is there showed every
+  error at its first change. Its next release waits with a field nobody was in yet (mishka_gervaz #83).
 - A stock change saved from a row's window leaves the keyboard at the page's start: the news of the change reads the list again
   (`gervaz_refresh`), which draws every row as a new element, and a sale elsewhere does the same to who stands in the list.
   `Table.touch/2` keeps the row, once the news of a level names its variant and the sets it is in. F8 still reaches the Undo.
@@ -175,7 +181,6 @@ grep -rn "# TODO" lib
 - "Try it on a cart" counts with an example delivery of 7.00. `MishkaCommerce.Delivery.offers/2` has the store's real prices now:
   the lane that next opens One discount asks it.
 - `?code=` in the shop's address is read by nobody until the cart's pages (5.1).
-- A discount for some products or collections works (`product_ids`, `collection_ids`) and has no field in the form.
 - The page tests of products, stock, customers, languages and settings wait by a number of renders: `ConnCase.at_rest/1` is there for them.
 
 ## Shipping and One shipping zone
@@ -184,7 +189,11 @@ grep -rn "# TODO" lib
   the postage cost, the days promised and real, "Latest parcels", the card "A parcel to", the cost of a label in "Try a cart", the
   card about customs, "Buy label" and "Open Fulfilment" of a courier, "Insure parcels". Emails (5.3): the message "Ready for pickup".
   Import / Export (8.1). How many visitors come from a country with no zone: the numbers lane.
-- A distance for local delivery needs the address on a map. Commerce has no such service, so `offers/2` offers it by distance only
-  to a caller that gives `distance`; without one it says `depends_on: :distance`.
-- Nothing calls `MishkaCommerce.Delivery.choose/3` until the checkout (5.1). `Delivery.promise/2` is for the product page and the cart
+- "Picked %" of a rate, the share of buyers who took it, needs orders: lane 5.4 counts `delivery.key` of the snapshots. The line
+  "Courier" of the card "This zone" needs a courier of a zone, and a rate has none (ADR 0030): lane 6.1, once a label is bought for it.
+- No plugin that measures a distance ships with Commerce, so local delivery by a distance waits for one
+  (`MishkaCommerce.Plugin.Distance`).
+- `parcels` and `way: :back` of `Delivery.Request` are for a caller that splits an order or takes it back: 6.1 and the returns.
+- Nothing calls `MishkaCommerce.Delivery.choose/3` until the checkout (5.1), which hands `seen_minor:` to it, `off_minor:` to
+  `Answer.to_snapshot/2` for a free delivery of a discount, and `:delivery` to `Pay.Tax.calculate/3`. `Delivery.promise/1` is for the product page and the cart
   of the shop, and `Delivery.ready/1` for the checks of the Overview.

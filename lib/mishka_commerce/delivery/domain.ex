@@ -29,6 +29,7 @@ defmodule MishkaCommerce.Delivery.Domain do
     resource MishkaCommerce.Delivery.ZoneCountry
     resource MishkaCommerce.Delivery.CountryRow
     resource MishkaCommerce.Delivery.CourierRow
+    resource MishkaCommerce.Delivery.TryPlace
 
     resource MishkaCommerce.Delivery.ShippingRate do
       define :list_shipping_rates, action: :list

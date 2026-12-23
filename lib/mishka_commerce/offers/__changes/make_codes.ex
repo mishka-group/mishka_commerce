@@ -6,26 +6,28 @@ defmodule MishkaCommerce.Offers.Changes.MakeCodes do
   @moduledoc """
   Makes many codes of a discount at once, each for one order. The first time the prefix is given; more start the same
   way. The row of the discount is locked first, so two people who press at once never pass the most one can carry.
+
+  The first 500 are there as it is saved. The others wait for a job (`MishkaCommerce.Offers.MoreCodes`), which tells who asked.
   """
 
   use Ash.Resource.Change
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias Ash.Changeset
-  alias MishkaCommerce.Offers.{Codes, Discount, Helpers}
+  alias MishkaCommerce.Offers.{Codes, Discount, Helpers, MoreCodes}
 
   @impl true
-  def change(changeset, _opts, _context) do
-    changeset |> Changeset.before_action(&ready/1) |> Changeset.after_action(&made/2)
+  def change(changeset, _opts, %{actor: actor}) do
+    changeset |> Changeset.before_action(&ready/1) |> Changeset.after_action(&made(&1, &2, actor))
   end
 
   defp ready(%{data: %{id: id}, tenant: site_id} = changeset) do
-    %{batch: batch, batch_count: had} = locked(id, site_id)
+    %{batch: batch, batch_count: had, codes_waiting: waiting} = locked(id, site_id)
     prefix = batch || changeset |> Changeset.get_argument(:prefix) |> Codes.read()
     more = Changeset.get_argument(changeset, :count)
 
     cond do
-      had + more > Codes.most() ->
+      had + waiting + more > Codes.most() ->
         Codes.wrong(changeset, :count, most())
 
       is_nil(prefix) or not (prefix =~ ~r/\A[A-Z0-9]{2,10}\z/) ->
@@ -54,12 +56,23 @@ defmodule MishkaCommerce.Offers.Changes.MakeCodes do
     Ash.get!(Discount, id, load: [:batch, :batch_count], tenant: site_id, authorize?: false)
   end
 
-  defp made(%{context: %{prefix: prefix}} = changeset, discount) do
-    count = Changeset.get_argument(changeset, :count)
+  defp made(%{context: %{prefix: prefix}} = changeset, discount, actor) do
+    asked = Changeset.get_argument(changeset, :count)
+    count = min(asked, Codes.at_once())
 
     with :ok <- prefix |> Codes.made(count) |> Codes.write(discount, %{batch: prefix, limit: 1}) do
       Helpers.count(:codes, discount.site_id, %{}, count)
-      {:ok, discount}
+      the_rest(discount, asked - count, actor)
+    end
+  end
+
+  defp the_rest(discount, 0, _actor), do: {:ok, discount}
+
+  defp the_rest(%{site_id: site_id} = discount, count, actor) do
+    with {:ok, waits} <- MoreCodes.wait(discount, count) do
+      asked_by = %{asked_by: actor && actor.id}
+      AshOban.run_trigger(waits, :make_rest, tenant: site_id, action_arguments: asked_by)
+      {:ok, waits}
     end
   end
 end

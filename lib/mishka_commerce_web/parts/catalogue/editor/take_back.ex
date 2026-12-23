@@ -13,7 +13,8 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.TakeBack do
 
   It is offered for a save that can be taken back whole. One that took a variant away is not: its stock numbers went with
   it. Neither is one that changed where the product stands (`status`) or what its kind keeps, which have presses of their
-  own. Nor is one that took somebody else's save in with it, since theirs would go too.
+  own. Nor is one that took the product out of a collection, where its place in the order is gone, or one that took somebody
+  else's save in with it, since theirs would go too. A collection the save put it in is left again, and no other.
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
@@ -22,12 +23,12 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.TakeBack do
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCommerce.Catalogue.{Product, ProductSheet}
   alias MishkaCommerce.Helpers.Reader
-  alias MishkaCommerceWeb.Parts.Catalogue.Editor.{Check, Draft}
+  alias MishkaCommerceWeb.Parts.Catalogue.Editor.{Check, Draft, Words}
 
   @same [:status, :kind, :kind_data]
 
-  @typedoc "The product before the save, and the version the save gave it."
-  @type t :: {:product_save, Product.t(), pos_integer()}
+  @typedoc "The product before the save, and as the save left it."
+  @type t :: {:product_save, Product.t(), Product.t()}
 
   @doc "What the Undo of the save from `before` to `now` stands for, or nothing when it cannot be taken back whole."
   @spec offer(Product.t() | nil, Product.t()) :: t() | nil
@@ -41,16 +42,21 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.TakeBack do
 
     same? = Map.take(before, @same) == Map.take(now, @same)
 
-    if whole? and same? and now.version == before.version + 1,
-      do: {:product_save, before, now.version}
+    left = Words.in_collections(before) -- Words.in_collections(now)
+
+    if whole? and same? and left == [] and now.version == before.version + 1,
+      do: {:product_save, before, now}
   end
 
   @doc "Takes the save back as `user`, or says why it stays."
   @spec run(t(), map()) :: {:ok, Product.t()} | {:error, String.t() | Ash.Error.t()}
-  def run({:product_save, %{id: id, site_id: site_id} = before, version}, user) do
+  def run(
+        {:product_save, %{id: id, site_id: site_id} = before, %{version: version} = saved},
+        user
+      ) do
     case ProductSheet.read(id, user) do
       {:ok, %{version: ^version} = now} ->
-        MishkaCommerce.update_product(now, as_it_was(before),
+        MishkaCommerce.update_product(now, before |> as_it_was() |> out_of(before, saved, now),
           tenant: site_id,
           actor: Keyword.fetch!(Reader.acting(user, site_id), :actor)
         )
@@ -61,6 +67,14 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.TakeBack do
       :none ->
         {:error, gettext("This product is not here any more.")}
     end
+  end
+
+  defp out_of(facts, before, saved, now) do
+    [was, became, here] = Enum.map([before, saved, now], &Words.in_collections/1)
+
+    if Enum.sort(was) == Enum.sort(became),
+      do: facts,
+      else: Map.put(facts, :collection_ids, Words.together(was, became, here))
   end
 
   defp as_it_was(%{site_id: site_id, listed: %{currency: currency}} = before) do

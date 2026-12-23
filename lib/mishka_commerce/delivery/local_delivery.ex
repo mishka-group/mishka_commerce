@@ -7,8 +7,8 @@ defmodule MishkaCommerce.Delivery.LocalDelivery do
   How a store brings orders near it itself, one row a store: to whom (`by` its postcodes or a distance), for how much
   (0 is free), from which cart on and when it arrives.
 
-  A postcode ends in anything: `D02` is every code that begins with it. A distance counts only for a caller that knows
-  how far the buyer is (`MishkaCommerce.Delivery.Request`), since Commerce looks no address up on a map (ADR 0030).
+  What a postcode of the list takes is said in `MishkaCommerce.Delivery.Near`. A distance counts only where a plugin measures how
+  far the buyer is (`MishkaCommerce.Plugin.Distance`), since Commerce looks no address up on a map (ADR 0030).
   """
 
   use Ash.Resource,
