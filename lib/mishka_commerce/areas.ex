@@ -13,7 +13,6 @@ defmodule MishkaCommerce.Areas do
 
   @areas [
     MishkaCommerce.Store.Area,
-    MishkaCommerce.Orders.Area,
     MishkaCommerce.Catalogue.Area,
     MishkaCommerce.Stock.Area,
     MishkaCommerce.Pay.Area,
@@ -23,6 +22,7 @@ defmodule MishkaCommerce.Areas do
     MishkaCommerce.Returns.Area,
     MishkaCommerce.Buyers.Area,
     MishkaCommerce.Offers.Area,
+    MishkaCommerce.Orders.Area,
     MishkaCommerce.Numbers.Area,
     MishkaCommerce.Mail.Area,
     MishkaCommerce.Custom.Area,
@@ -75,11 +75,11 @@ defmodule MishkaCommerce.Areas do
   def listeners, do: fold(:listeners)
 
   @doc """
-  The modules that write the order of a payment: the areas' and those of `config :mishka_commerce, placing: [...]`, for a
-  host or a test that keeps orders of its own.
+  The modules that write the order of a payment: the areas', or those of `config :mishka_commerce, placing: [...]` instead, for
+  a host or a test that keeps orders of its own.
   """
   @spec placing() :: [module()]
-  def placing, do: fold(:placing) ++ Application.get_env(:mishka_commerce, :placing, [])
+  def placing, do: Application.get_env(:mishka_commerce, :placing) || fold(:placing)
 
   defp fold(callback, args \\ []),
     do: @having |> Map.fetch!(callback) |> Enum.flat_map(&apply(&1, callback, args))

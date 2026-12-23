@@ -16,6 +16,9 @@ defmodule MishkaCommerce.Pay.Driving do
   good, the payment has its reason and waits for a person. A part that a person took by hand is not the end of what
   is waited for, and a time the provider's word set meanwhile is kept.
 
+  Every change of a payment that has an order is told to who writes orders too, so the order counts its money again
+  (`c:MishkaCommerce.Pay.Placing.money_moved/2`).
+
   ## Telemetry
 
   `[:mishka_cms, :commerce_pay, :drive]`, `%{count: 1, tries: n}`, `%{site_id:, provider:, payment_id:, outcome:}`: the
@@ -38,8 +41,25 @@ defmodule MishkaCommerce.Pay.Driving do
 
     case Settling.payment(payment.id, payment.site_id) do
       nil -> :done
-      now -> now |> driven(placing) |> said(now)
+      now -> now |> driven(placing) |> counted(now, placing) |> said(now)
     end
+  end
+
+  defp counted(outcome, %{id: id, site_id: site_id}, placing) do
+    case Settling.payment(id, site_id) do
+      %{order_id: "" <> _ = order_id} ->
+        if Enum.all?(placing, &heard?(&1, order_id, site_id)), do: outcome, else: :later
+
+      _no_order ->
+        outcome
+    end
+  end
+
+  defp heard?(module, order_id, site_id) do
+    if Code.ensure_loaded?(module) and function_exported?(module, :money_moved, 2),
+      do:
+        match?({:ok, {:ok, _counted}}, Failure.guarded(module, :money_moved, [order_id, site_id])),
+      else: true
   end
 
   @doc "Has the order of an attempt written or settled, with its payment or with none when it costs nothing."

@@ -12,8 +12,9 @@ defmodule MishkaCommerce.Store.StoreProfile do
   A plain switch or number of the store is a setting, not a column (ADR 0010,
   `MishkaCommerce.Settings`).
 
-  The three `last_..._number` counters move only by an atomic update inside the action that uses the
-  number, so two orders never get one. No action accepts them.
+  The `last_..._number` counters move only by an atomic update inside the action that uses the number
+  (`:system_next_number`), so two orders never get one. No action accepts them, and no page is told: an order that is placed is
+  its own news.
 
   ## What a person changes
 
@@ -76,6 +77,7 @@ defmodule MishkaCommerce.Store.StoreProfile do
     :home_country,
     :order_prefix,
     :last_order_number,
+    :last_test_number,
     :last_invoice_number,
     :last_credit_note_number,
     :paused_reason,
@@ -370,6 +372,22 @@ defmodule MishkaCommerce.Store.StoreProfile do
       change after_transaction(&__MODULE__.sidebar/3)
     end
 
+    update :system_next_number do
+      description "Takes the next number of an order, or of a test order, whose numbers are their own."
+      accept []
+      argument :test, :boolean, allow_nil?: false
+
+      change atomic_update(
+               :last_order_number,
+               expr(if ^arg(:test), do: last_order_number, else: last_order_number + 1)
+             )
+
+      change atomic_update(
+               :last_test_number,
+               expr(if ^arg(:test), do: last_test_number + 1, else: last_test_number)
+             )
+    end
+
     update :system_set_up do
       description "Gives a store that is being set up its details, the currency too, and opens it."
       require_atomic? false
@@ -385,7 +403,7 @@ defmodule MishkaCommerce.Store.StoreProfile do
       authorize_if always()
     end
 
-    policy action(:system_set_up) do
+    policy action([:system_set_up, :system_next_number]) do
       forbid_if always()
     end
   end
@@ -406,8 +424,11 @@ defmodule MishkaCommerce.Store.StoreProfile do
 
     publish_all :create, ["store_profile", [nil, :site_id], "created"]
     publish_all :create, ["area", "store", "created"]
-    publish_all :update, ["store_profile", [nil, :site_id], "updated"]
-    publish_all :update, ["area", "store", "changed"]
+
+    publish_all :update, ["store_profile", [nil, :site_id], "updated"],
+      except: [:system_next_number]
+
+    publish_all :update, ["area", "store", "changed"], except: [:system_next_number]
   end
 
   attributes do
@@ -480,6 +501,14 @@ defmodule MishkaCommerce.Store.StoreProfile do
     attribute :last_order_number, :integer do
       allow_nil? false
       default 1000
+      public? true
+      filterable? false
+      sortable? false
+    end
+
+    attribute :last_test_number, :integer do
+      allow_nil? false
+      default 0
       public? true
       filterable? false
       sortable? false

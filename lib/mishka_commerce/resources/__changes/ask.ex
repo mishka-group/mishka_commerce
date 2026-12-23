@@ -60,12 +60,19 @@ defmodule MishkaCommerce.Resources.Changes.Ask do
     end
   end
 
+  @doc """
+  The context of an action that tells what happened already, such as money that came, so nobody can refuse it and nobody is
+  asked: `told(Events.order_before_step())`.
+  """
+  @spec told(String.t()) :: map()
+  def told(question) when question in @questions, do: %{commerce_asked: question}
+
   @doc "Asks about `payload` in the store `site_id`: the context of the actions that follow, or the refusal on `field`."
   @spec ask(String.t(), map(), String.t(), atom()) :: {:ok, map()} | {:error, Exception.t()}
   def ask(question, payload, site_id, field) do
     case PluginRun.ask(question, payload, site_id) do
       {:ok, _payload} ->
-        {:ok, %{commerce_asked: question}}
+        {:ok, told(question)}
 
       {:refuse, sentence} ->
         {:error, InvalidChanges.exception(fields: [field], message: sentence)}
