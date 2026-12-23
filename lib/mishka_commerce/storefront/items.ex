@@ -12,9 +12,12 @@ defmodule MishkaCommerce.Storefront.Items do
   """
 
   alias MishkaCmsCore.Localized
+  alias MishkaCmsCore.Runtime.Languages
+  alias MishkaCommerce.Catalogue.Helpers.OptionWords
   alias MishkaCommerce.Catalogue.{Photo, Product, ProductText, Variant}
   alias MishkaCommerce.Catalogue.Preparations.FirstText
   alias MishkaCommerce.Stock
+  alias MishkaCommerce.Store.Helpers.ShopLanguages
   alias MishkaCommerce.Storefront.{Address, Item, Look, Price, Shown, Visitor, Words}
 
   @text [:id, :site_id, :product_id, :language, :name, :tagline, :slug]
@@ -212,7 +215,11 @@ defmodule MishkaCommerce.Storefront.Items do
   defp ship_by(_product, _note), do: nil
 
   defp options(product, chosen, notes, text, visitor) do
+    languages = option_languages(visitor, text)
+
     for %{name: name, values: values} = option <- product.public_options do
+      words = OptionWords.in_language(option, languages)
+
       sold =
         Enum.filter(values, fn value ->
           Enum.any?(product.public_variants, &has?(&1, name, value))
@@ -221,16 +228,28 @@ defmodule MishkaCommerce.Storefront.Items do
       now = chosen && chosen.option_values[name]
 
       %{
-        name: name,
-        chosen: now,
-        values: Enum.map(sold, &value(&1, option, now, {product, chosen, notes, text, visitor}))
+        name: words.name,
+        chosen: words.values[now],
+        values:
+          for value <- sold do
+            option
+            |> value(value, now, {product, chosen, notes, text, visitor})
+            |> Map.put(:value, words.values[value])
+          end
       }
     end
   end
 
+  defp option_languages(%{site_id: site_id, language: language}, text) do
+    site_id
+    |> ShopLanguages.to_read(language)
+    |> Enum.drop_while(&(&1 != text.language))
+    |> OptionWords.up_to(Languages.primary(site_id))
+  end
+
   defp has?(%{option_values: values}, name, value), do: values[name] == value
 
-  defp value(value, %{name: name} = option, now, {product, chosen, notes, text, visitor}) do
+  defp value(%{name: name} = option, value, now, {product, chosen, notes, text, visitor}) do
     with_it = Enum.filter(product.public_variants, &has?(&1, name, value))
     wanted = Map.put((chosen && chosen.option_values) || %{}, name, value)
     leads_to = Enum.find(with_it, List.first(with_it), &(&1.option_values == wanted))

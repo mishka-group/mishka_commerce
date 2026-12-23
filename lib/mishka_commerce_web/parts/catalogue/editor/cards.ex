@@ -77,7 +77,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Cards do
             testid="commerce-editor-card-words"
           >
             <:tools>
-              <.languages :if={@many?} about={@about} texts={@draft["texts"]} />
+              <.languages :if={@many?} about={@about} draft={@draft} />
             </:tools>
             <Live.group form={@form} name={:words} />
           </Components.card>
@@ -375,9 +375,11 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Cards do
   end
 
   attr(:about, :map, required: true)
-  attr(:texts, :map, required: true)
+  attr(:draft, :map, required: true)
 
   defp languages(assigns) do
+    assigns = assign(assigns, :texts, assigns.draft["texts"])
+
     ~H"""
     <div
       role="group"
@@ -402,10 +404,11 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Cards do
         />
         {Languages.name(language)}
         <span
-          :if={language != hd(@about.languages) and Words.lacks(words) > 0}
+          :for={lacks <- [Words.lacks(words) + Draft.unworded(@draft, language)]}
+          :if={language != hd(@about.languages) and lacks > 0}
           class="rounded-[20px] bg-[#fdf3dc] px-1.5 text-[10.5px] font-bold text-[#8a5a00]"
         >
-          {gettext("{$count} missing", count: Words.lacks(words))}
+          {gettext("{$count} missing", count: lacks)}
         </span>
       </button>
     </div>

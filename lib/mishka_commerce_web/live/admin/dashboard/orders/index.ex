@@ -33,6 +33,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Orders.Index do
   alias MishkaCommerce.Buyers.Helpers
   alias MishkaCommerce.Events
   alias MishkaCommerce.Orders.{NewForm, Order}
+  alias MishkaCommerce.Pay.Keys
   alias MishkaCommerceWeb.{Components, PackingSlipController, Slots, UIAdapter}
   alias MishkaCommerceWeb.Parts.Orders.{OrderMoves, OrderTiles, OrderWords}
   alias MishkaCommerceWeb.Shared.{FormWindow, LiveSwitch, SavedViews, StoreName}
@@ -73,7 +74,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Orders.Index do
 
   defp for_buyer(socket, _params), do: socket
 
-  defp ready do
+  defp ready,
+    do: Enum.reject(views(), &(&1.counted == "cod_on_its_way" and not Keys.by_hand?("offline")))
+
+  defp views do
     [
       %{
         name: gettext("To ship, placed today"),
@@ -83,7 +87,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Orders.Index do
       },
       %{
         name: gettext("On hold this week"),
-        note: gettext("Placed in the last seven days, and somebody has to look."),
+        note: gettext("Placed in the last seven days. Release them or cancel them."),
         filters: %{"lane" => "on_hold", "period" => "week"},
         counted: "on_hold_week"
       },
@@ -107,7 +111,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Orders.Index do
       },
       %{
         name: gettext("Test orders"),
-        note: gettext("Made with test keys. They are in no sum."),
+        note: gettext("Made with test keys. No total counts them."),
         filters: %{"mark" => "test"},
         counted: "tests"
       }

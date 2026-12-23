@@ -16,6 +16,7 @@ defmodule MishkaCommerce.Orders.Paying do
 
   alias MishkaCommerce.Orders.{Counting, GivingBack, Order}
   alias MishkaCommerce.Pay
+  alias MishkaCommerce.Pay.Trouble
 
   @doc "The ways of the store that can pay `order` now: `:by_hand`, or `:link` for one a buyer pays on a page."
   @spec ways(struct(), :by_hand | :link) :: [struct()]
@@ -105,7 +106,21 @@ defmodule MishkaCommerce.Orders.Paying do
       Ash.get(Order, id, tenant: site_id, authorize?: false)
     else
       nil -> {:error, gettext("No money is waited for on this order.")}
-      {:error, error} -> {:error, error}
+      {:error, error} -> {:error, not_taken(error)}
+    end
+  end
+
+  defp not_taken(%Ash.Error.Forbidden{} = refused), do: refused
+
+  defp not_taken(error) do
+    case Trouble.of(error) do
+      passes when passes in [:busy, :no_answer] ->
+        Trouble.sentence(passes)
+
+      _not_in_the_book ->
+        gettext(
+          "Nothing was changed: the store's book does not have this payment as one it waits for, so it cannot be marked as paid here. If you have the money, cancel this order and make it again under New order, as paid already."
+        )
     end
   end
 end

@@ -13,6 +13,7 @@ defmodule MishkaCommerce.Storefront.Fragments.OnTheShelves do
 
   alias MishkaCommerce.Catalogue.Calculations.NameIn
   alias MishkaCommerce.Stock.Preparations.OnTheSite
+  alias MishkaCommerce.Storefront.Calculations.NamedSo
   alias MishkaCommerce.Storefront.Preparations.Asked
 
   actions do
@@ -23,8 +24,8 @@ defmodule MishkaCommerce.Storefront.Fragments.OnTheShelves do
 
       argument :language, :string, allow_nil?: false, constraints: [max_length: 35]
 
-      argument :terms, :string do
-        constraints max_length: 2_000
+      argument :terms, {:array, {:array, {:array, :string}}} do
+        constraints max_length: 8
         description "What is searched, as `MishkaCommerce.Storefront.Terms.query/2` writes it."
       end
 
@@ -68,33 +69,10 @@ defmodule MishkaCommerce.Storefront.Fragments.OnTheShelves do
   end
 
   calculations do
-    calculate :named_so, :boolean do
-      description "Whether its name, and not only its text, has the words of a search."
+    calculate :named_so, :integer, NamedSo do
+      description "How much a search is in its name: 2 has the words themselves, 1 a part of each, 0 none."
       argument :languages, {:array, :string}, allow_nil?: false
-      argument :terms, :string, allow_nil?: false, constraints: [max_length: 2_000]
-
-      calculation expr(
-                    exists(
-                      texts,
-                      state == :live and language in ^arg(:languages) and
-                        not exists(
-                          product.texts,
-                          state == :live and
-                            fragment(
-                              "array_position(?::text[], ?::text) < array_position(?::text[], ?::text)",
-                              ^arg(:languages),
-                              language,
-                              ^arg(:languages),
-                              parent(language)
-                            )
-                        ) and
-                        fragment(
-                          "setweight(to_tsvector('simple', coalesce(?, '')), 'A') @@ to_tsquery('simple', ?)",
-                          name,
-                          ^arg(:terms)
-                        )
-                    )
-                  )
+      argument :terms, :string, allow_nil?: false, constraints: [max_length: 10_000]
     end
 
     calculate :shown_as, :string, {NameIn, live?: true} do

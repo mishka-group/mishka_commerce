@@ -70,7 +70,7 @@ defmodule MishkaCommerce.Catalogue.Changes.Duplicate do
 
     %{
       texts: Enum.map(product.texts, &text/1),
-      options: Enum.map(product.options, &Map.take(&1, [:name, :values, :looks])),
+      options: Enum.map(product.options, &Map.take(&1, [:name, :values, :looks, :texts])),
       variants:
         Enum.map(product.variants, &(&1 |> Map.take(@variant) |> Map.put(:sku, skus[&1.id]))),
       photos:

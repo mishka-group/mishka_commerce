@@ -132,7 +132,8 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderBanner do
       ),
       rest(order, can),
       [
-        button(can.link, "payment_link", gettext("Make a payment link"), true),
+        button(can.came, "ask_came", gettext("The rest came"), true),
+        button(can.link, "payment_link", gettext("Make a payment link"), not can.came),
         button(can.go_on, "ask_go_on", gettext("Let it go on"), false)
       ]
     )
@@ -146,7 +147,10 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderBanner do
       "play",
       gettext("It goes on, though {$missing} is not paid", missing: Money.format(money.missing)),
       gettext("Somebody of your team decided so. You can still ask for the rest."),
-      [button(can.link, "payment_link", gettext("Make a payment link"), false)]
+      [
+        button(can.came, "ask_came", gettext("The rest came"), true),
+        button(can.link, "payment_link", gettext("Make a payment link"), false)
+      ]
     )
   end
 

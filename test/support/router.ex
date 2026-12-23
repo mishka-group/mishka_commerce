@@ -6,7 +6,8 @@ defmodule MishkaCommerce.TestRouter do
   @moduledoc """
   The routes this extension's suite drives: its admin pages behind the CMS's own entry gate (anything
   held under `admin:dashboard`), and its webhooks with no sign-in and no CSRF check,
-  mirroring the scopes the CMS mounts them in (`docs/agents/extension-wiring.md`).
+  mirroring the scopes the CMS mounts them in (`docs/agents/extension-wiring.md`), with the formats a route says it
+  answers read by the CMS's own plug (`MishkaCmsCore.ExtensionRouter.route_accepts/2`).
   """
 
   use Phoenix.Router
@@ -18,7 +19,7 @@ defmodule MishkaCommerce.TestRouter do
   import MishkaCmsCore.Runtime.Plugs.SiteLookupPlug, only: [confirm_tenant: 2]
 
   pipeline :browser do
-    plug(:accepts, ["html"])
+    plug(:route_accepts, ["html"])
     plug(:fetch_session)
     plug(:fetch_live_flash)
     plug(:put_root_layout, html: {MishkaCommerce.TestLayouts, :root})
@@ -45,6 +46,7 @@ defmodule MishkaCommerce.TestRouter do
   end
 
   pipeline :extension_api do
+    plug(:route_accepts, ["json"])
     plug(:fetch_session)
     plug(MishkaCmsCore.Runtime.Plugs.SiteLookupPlug)
   end

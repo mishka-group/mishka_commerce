@@ -195,13 +195,13 @@ defmodule MishkaCommerceWeb.Parts.Offers.Cards do
             {Words.money(-part.amount_minor, @applied.currency)}
           </:fact>
           <:fact label={gettext("Delivery")}>
-            {(@applied.delivery_minor == 0 && gettext("Free")) ||
+            {(@applied.delivery_minor == 0 && free(@applied)) ||
               Words.money(@applied.delivery_minor, @applied.currency)}
           </:fact>
+          <:fact :if={@saved > 0} label={gettext("Without any discount")}>
+            {Words.money(@before, @applied.currency)}
+          </:fact>
           <:fact label={gettext("Total")}>
-            <s :if={@saved > 0} class="me-1.5 font-medium text-[#6f6d68]">
-              {Words.money(@before, @applied.currency)}
-            </s>
             <span
               class={["text-[15px]", Components.space_font()]}
               data-testid="commerce-discount-total"
@@ -214,6 +214,11 @@ defmodule MishkaCommerceWeb.Parts.Offers.Cards do
     </Components.block>
     """
   end
+
+  defp free(%{delivery_off_minor: off, currency: currency}) when off > 0,
+    do: gettext("Free, {$amount} less", amount: Words.money(off, currency))
+
+  defp free(_never_charged), do: gettext("Free")
 
   defp said(%{why_not: %{reason: reason}}, _counts?, %{automatic: true} = discount)
        when reason in [:draft, :off, :scheduled, :idle, :ended, :used_up],

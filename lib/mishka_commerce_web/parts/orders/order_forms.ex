@@ -13,7 +13,7 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderForms do
   require Ash.Query
 
   alias MishkaCmsCore.Runtime.Languages
-  alias MishkaCommerce.Helpers.{Bidi, FormStore}
+  alias MishkaCommerce.Helpers.{Bidi, FormStore, Shapes}
   alias MishkaCommerce.{Money, Pay}
   alias MishkaCommerceWeb.FieldTypes
 
@@ -84,6 +84,65 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderForms do
   @spec sent?(map()) :: boolean()
   def sent?(state), do: to_string(FormStore.value(state, :send)) == "sent"
 
+  @doc "Whether a tax service of the form's store is asked for a new order."
+  @spec taxed?(map()) :: boolean()
+  def taxed?(state) do
+    case FormStore.store(state) do
+      nil -> false
+      site_id -> service?(site_id)
+    end
+  end
+
+  defp service?(site_id), do: not match?({:off, _none}, Pay.Tax.service(site_id))
+
+  @doc "Whether the form asks where the buyer gets a new order: what is sent, and what has a tax."
+  @spec placed?(map()) :: boolean()
+  def placed?(state), do: sent?(state) or taxed?(state)
+
+  @doc "What a person chooses about the tax of a new order."
+  @spec taxes() :: [map()]
+  def taxes do
+    [
+      %{
+        label: gettext("As at your checkout"),
+        value: :service,
+        description: gettext("Your tax service works it out")
+      },
+      %{
+        label: gettext("No tax on this order"),
+        value: :none,
+        description: gettext("Tax you still owe is paid by you")
+      }
+    ]
+  end
+
+  @doc "Whether the tax service of the store is asked again when `order` changes. One made without tax stays so."
+  @spec taxed_again?(struct()) :: boolean()
+  def taxed_again?(%{site_id: site_id, tax: tax}),
+    do: Shapes.at(tax, :left_out) != true and service?(site_id)
+
+  @doc "Whether the page said that the tax is asked again."
+  @spec asked_again?(map()) :: boolean()
+  def asked_again?(%{defaults: %{taxed?: taxed?}}), do: taxed?
+  def asked_again?(_state), do: false
+
+  @doc "What a person chooses about the tax of an order that changes."
+  @spec taxes_again() :: [map()]
+  def taxes_again do
+    [
+      %{
+        label: gettext("Work it out again"),
+        value: :service,
+        description: gettext("Your tax service is asked")
+      },
+      %{
+        label: gettext("As this order was taxed"),
+        value: :kept,
+        description: gettext("At the same rate as before")
+      }
+    ]
+  end
+
   @doc "How a new order can be paid in the form's store."
   @spec pays(map()) :: [{String.t(), String.t()}]
   def pays(state) do
@@ -97,15 +156,23 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderForms do
     {hand, page} = Enum.split_with(ways, & &1.by_hand)
 
     paid =
-      for way <- hand, do: {gettext("Paid already: {$way}", way: way.label), "paid:" <> way.key}
+      for way <- hand,
+          do: {gettext("{$way}: you have the money already", way: way.label), "paid:" <> way.key}
 
-    waits = for way <- hand, do: {way.label, way.key}
+    waits =
+      for way <- hand,
+          do: {gettext("{$way}: the order waits for the money", way: way.label), way.key}
 
     link =
       if page != [], do: [{gettext("A payment link you send the buyer"), "link"}], else: []
 
-    paid ++ link ++ waits ++ [{gettext("Decide later"), "later"}]
+    paid ++ link ++ waits ++ [{later(ways), "later"}]
   end
+
+  defp later([]),
+    do: gettext("Decide later: no way to take real money is on yet, see Payments")
+
+  defp later(_ways), do: gettext("Decide later")
 
   ## On the page of one order
 

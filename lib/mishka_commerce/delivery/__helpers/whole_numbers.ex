@@ -5,7 +5,7 @@
 defmodule MishkaCommerce.Delivery.Helpers.WholeNumbers do
   @moduledoc """
   What the carts and the orders still say in whole numbers of the smallest unit, as the amounts the delivery takes. It goes when
-  they keep amounts themselves (ADR 0047).
+  they keep amounts themselves (ADR 0050).
   """
 
   alias MishkaCommerce.Money, as: Old

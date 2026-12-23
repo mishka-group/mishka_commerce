@@ -28,7 +28,7 @@ defmodule MishkaCommerce.Test.Pay do
   import MishkaCommerce.Test.World
 
   alias MishkaCommerce.Carts.Snapshot
-  alias MishkaCommerce.Pay.{InboxEvent, Payment, TaxRegistration, Tenant}
+  alias MishkaCommerce.Pay.{InboxEvent, Keys, Payment, TaxRegistration, Tenant}
   alias MishkaCommerce.Test.World
   alias MishkaPay.Test, as: PayTest
 
@@ -56,6 +56,13 @@ defmodule MishkaCommerce.Test.Pay do
     id = site_id(world)
     world |> thing({:keys, id, provider}, keys) |> thing({:connection, id, provider}, connection)
   end
+
+  @doc """
+  Whether the mishka_pay under test has a payment by hand. The lab tests an unreleased one that does and CI the release, so a test that
+  connects `"offline"` stands in `if by_hand?() do`.
+  """
+  @spec by_hand?() :: boolean()
+  def by_hand?, do: Keys.by_hand?("offline")
 
   @doc "Keys nobody has: random, and written as the provider writes its own."
   @spec made_up(String.t(), :test | :live) :: map()

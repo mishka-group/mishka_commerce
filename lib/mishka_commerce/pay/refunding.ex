@@ -24,6 +24,7 @@ defmodule MishkaCommerce.Pay.Refunding do
 
   alias MishkaCommerce.{Money, Pay}
   alias MishkaCommerce.Pay.{Figures, GoingBack, Keys, Payment, Settling, Tending, Trouble}
+  alias MishkaPay.Errors.MissingCredentials
   alias MishkaPay.Provider
 
   @failed [:failed, :canceled]
@@ -38,9 +39,17 @@ defmodule MishkaCommerce.Pay.Refunding do
     reference = Keyword.fetch!(opts, :reference)
 
     case ask(payment, money, reference) do
-      {:ask, minor} -> sent(payment, minor, reference, opts)
-      {:done, refund} -> {:ok, refund}
-      {:error, sentence} -> {:error, sentence}
+      {:ask, minor} ->
+        sent(payment, minor, reference, opts)
+
+      {:ask_first, minor} ->
+        payment |> sent(minor, reference, opts) |> never_asked(payment, reference)
+
+      {:done, refund} ->
+        {:ok, refund}
+
+      {:error, sentence} ->
+        {:error, sentence}
     end
   end
 
@@ -63,6 +72,11 @@ defmodule MishkaCommerce.Pay.Refunding do
       answered(payment, reference, MishkaPay.refund(attrs))
     end)
   end
+
+  defp never_asked({:error, %MissingCredentials{} = error}, payment, reference),
+    do: {:error, forgotten(payment, reference, error)}
+
+  defp never_asked(answer, _payment, _reference), do: answer
 
   defp by_hand(%{provider: provider}, opts) do
     if Keys.by_hand?(provider),
@@ -118,7 +132,7 @@ defmodule MishkaCommerce.Pay.Refunding do
   defp asked(payment, reference, minor) do
     outside = GoingBack.outside(payment, Pay.refunded(payment).minor)
     write(payment, reference, %{minor: minor, outside: outside})
-    {:ask, minor}
+    {:ask_first, minor}
   end
 
   defp again(_payment, %{state: "asked", minor: minor}), do: {:ask, minor}
@@ -167,7 +181,8 @@ defmodule MishkaCommerce.Pay.Refunding do
         refund -> answered(payment, reference, {:ok, refund})
       end
     else
-      _nobody_knows -> {:error, :no_answer}
+      _nobody_knows ->
+        {:error, if(is_struct(error, MissingCredentials), do: error, else: :no_answer)}
     end
   end
 

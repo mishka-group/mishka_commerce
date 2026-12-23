@@ -33,6 +33,7 @@ defmodule MishkaCommerceWeb.Templates.Parts do
     * `columns_place`, `filters_place`, `bulk_place`: the places of `MishkaCommerce.Events` whose
       parts join the columns, the filters and the bar of picked rows, or `{module, function}` that gives one
       from the table's state
+    * `picked_note`: `{module, function}` of the table's state that says, beside the number of picked rows, what can be done to them
     * `surface`: whether the list stands in a white card of its own, or `{module, function}` that says so from
       the table's state, for a list that is on a page of its own and in a card of another
     * `edit_template`: the name of the switchable template drawn as "Edit in a grid", off the switcher;
@@ -468,6 +469,7 @@ defmodule MishkaCommerceWeb.Templates.Parts do
       assign(assigns,
         picked?: is_nil(count) or count > 0,
         count: count,
+        note: if(count != 0, do: picked_note(assigns.table)),
         bulk: Enum.map(assigns.table.bulk, &dark/1)
       )
 
@@ -483,6 +485,13 @@ defmodule MishkaCommerceWeb.Templates.Parts do
       data-testid={@table.testid <> "-picked"}
     >
       <span class="text-[13px] font-bold" role="status">{picked_words(@count)}</span>
+      <span
+        :if={@note}
+        class="text-[12px] font-semibold text-[#b9b7c0]"
+        data-testid={@table.testid <> "-picked-note"}
+      >
+        {@note}
+      </span>
       <span class="flex-1"></span>
       <.dynamic_component
         :for={action <- @bulk}
@@ -516,6 +525,11 @@ defmodule MishkaCommerceWeb.Templates.Parts do
     </div>
     """
   end
+
+  defp picked_note(%{options: %{picked_note: {module, function}}, state: state}),
+    do: apply(module, function, [state])
+
+  defp picked_note(_says_nothing), do: nil
 
   defp dark_button, do: @dark_button
 

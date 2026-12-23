@@ -350,7 +350,9 @@ defmodule MishkaCommerce.Catalogue.Variant do
     end
 
     calculate :options_label, :string, MishkaCommerce.Catalogue.Calculations.OptionsLabel do
-      description "Its values on one line, in the order of the product's options."
+      argument :language, :string
+
+      description "Its values on one line, in the order of the product's options, in the words of `language` when it is given."
     end
 
     calculate :look, :struct, {MishkaCommerce.Catalogue.Calculations.Look, of: :variant} do

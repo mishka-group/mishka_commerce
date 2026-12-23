@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-if Code.ensure_loaded?(MishkaCommerce.Test.Bank) do
+if MishkaCommerce.Test.Pay.by_hand?() do
   defmodule MishkaCommerce.Pay.ByHandTest do
     # A provider of another package joins the node's list of providers, so this module is not async.
     use MishkaCommerce.Test.Case, async: false

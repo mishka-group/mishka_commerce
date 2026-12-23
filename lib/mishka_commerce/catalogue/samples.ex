@@ -35,6 +35,37 @@ defmodule MishkaCommerce.Catalogue.Samples do
   @sets %{"MD-SET-1" => ["MD-MAT-30", "MD-CHS", "MD-CSK", "MD-CWN-SHI"]}
   @ahead %{"teapot" => 21}
 
+  # The design writes the options in English only.
+  @said %{
+    "es" => %{
+      "Glaze" => "Esmalte",
+      "Ink" => "Tinta",
+      "Large" => "Grande",
+      "Medium" => "Mediano",
+      "Moss" => "Musgo",
+      "Oat" => "Avena",
+      "Size" => "Tamaño",
+      "Small" => "Pequeño"
+    },
+    "ar" => %{
+      "Brass" => "نحاسي",
+      "Filter" => "للترشيح",
+      "Finish" => "اللون",
+      "Gold rim" => "حافة ذهبية",
+      "Grind" => "الطحن",
+      "Size" => "الحجم",
+      "Steel" => "فولاذي",
+      "White" => "أبيض",
+      "Whole bean" => "حبوب كاملة"
+    },
+    "ja" => %{
+      "Glaze" => "釉薬",
+      "Shino white" => "志野の白",
+      "Size" => "サイズ",
+      "Tenmoku black" => "天目の黒"
+    }
+  }
+
   @doc "Makes the products the store has not yet, its sets last."
   @spec run(Sample.t()) :: Samples.filled()
   def run(%Sample{site_id: site_id} = sample) do
@@ -97,11 +128,14 @@ defmodule MishkaCommerce.Catalogue.Samples do
   defp publish(product, _draft, _pictures, _opts), do: product
 
   defp facts(row, index, pictures, sample) do
+    main = sample.site_id |> Languages.site() |> hd()
+
     content = %{
       texts: texts(row, sample.site_id),
-      options: options(row),
-      variants: Enum.map(row["variants"], &variant(&1, row["options"], sample.store.currency)),
-      photos: photos(row, rem(index, 5), pictures),
+      options: options(row, sample.site_id),
+      variants:
+        Enum.map(row["variants"], &variant(&1, row["options"], main, sample.store.currency)),
+      photos: photos(row, rem(index, 5), pictures, main),
       parts: parts(sku(row), sample.site_id)
     }
 
@@ -120,11 +154,12 @@ defmodule MishkaCommerce.Catalogue.Samples do
   defp photos(
          %{"options" => [_one | _more] = names, "variants" => [variant | _others]},
          @one_variant,
-         [picture | _more_of_them]
+         [picture | _more_of_them],
+         main
        ),
-       do: [%{media_id: picture, variant: values(names, variant)}]
+       do: [%{media_id: picture, variant: values(names, variant, main)}]
 
-  defp photos(_row, _index, pictures), do: Enum.map(pictures, &%{media_id: &1})
+  defp photos(_row, _index, pictures, _main), do: Enum.map(pictures, &%{media_id: &1})
 
   defp sold_out(%{"key" => key}, site_id) when is_map_key(@ahead, key) do
     %{
@@ -150,14 +185,33 @@ defmodule MishkaCommerce.Catalogue.Samples do
     end
   end
 
-  defp options(%{"options" => names, "variants" => variants}) do
+  defp options(%{"options" => names, "variants" => variants}, site_id) do
+    [main | others] = Languages.site(site_id)
+
     names
     |> Enum.with_index()
     |> Enum.map(fn {name, index} ->
       values = variants |> Enum.map(&Enum.at(&1["options"], index)) |> Enum.uniq()
-      %{name: name, values: values, looks: looks(variants, index, values)}
+
+      texts =
+        for language <- others do
+          values = Map.new(values, &{said(&1, main), said(&1, language)})
+          %{language: language, name: said(name, language), values: values}
+        end
+
+      looks =
+        Map.new(looks(variants, index, values), fn {value, look} -> {said(value, main), look} end)
+
+      %{
+        name: said(name, main),
+        values: Enum.map(values, &said(&1, main)),
+        looks: looks,
+        texts: texts
+      }
     end)
   end
+
+  defp said(word, language), do: get_in(@said, [language, word]) || word
 
   defp looks(variants, index, values) do
     for value <- values,
@@ -173,17 +227,21 @@ defmodule MishkaCommerce.Catalogue.Samples do
         do: tile
   end
 
-  defp variant(row, names, currency) do
+  defp variant(row, names, main, currency) do
     amounts = for name <- @amounts, amount = row[name], do: {name, Amount.of(currency, amount)}
 
     row
     |> Map.take(@variant)
     |> Enum.concat(amounts)
     |> Map.new(fn {key, value} -> {String.to_existing_atom(key), value} end)
-    |> Map.put(:option_values, values(names, row))
+    |> Map.put(:option_values, values(names, row, main))
   end
 
-  defp values(names, %{"options" => values}), do: names |> Enum.zip(values) |> Map.new()
+  defp values(names, %{"options" => values}, main) do
+    names
+    |> Enum.zip(values)
+    |> Map.new(fn {name, value} -> {said(name, main), said(value, main)} end)
+  end
 
   defp parts(sku, site_id) do
     skus = Map.get(@sets, sku, [])

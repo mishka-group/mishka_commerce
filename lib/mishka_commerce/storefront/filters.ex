@@ -9,11 +9,15 @@ defmodule MishkaCommerce.Storefront.Filters do
   products have.
 
   `of/1` is what the form of a list draws: each filter with its choices. The options and their values are the same for every
-  visitor and change seldom, so they are kept in memory (`MishkaCommerce.Storefront.Kept`), read from the newest five thousand.
+  visitor and change seldom, so they are kept in memory (`MishkaCommerce.Storefront.Kept`), read from the newest five thousand. An address names an option and a value by
+  what they are in the main language, whatever the visitor reads. A word two products say in two ways is that of the newest.
   """
 
+  alias MishkaCmsCore.Runtime.Languages
+  alias MishkaCommerce.Catalogue.Helpers.{CollectionWords, OptionWords}
   alias MishkaCommerce.Catalogue.OptionType
   alias MishkaCommerce.Settings
+  alias MishkaCommerce.Store.Helpers.ShopLanguages
   alias MishkaCommerce.Storefront.{Kept, Visitor}
 
   @setting "commerce.storefront.filters"
@@ -32,32 +36,62 @@ defmodule MishkaCommerce.Storefront.Filters do
     end)
   end
 
-  @doc "The options to choose from in a list, each with its values, in the order the store has them."
-  @spec of(Visitor.t()) :: [%{name: String.t(), values: [String.t()]}]
-  def of(%Visitor{site_id: site_id}) do
-    all = Map.new(options(site_id))
+  @doc "The options to choose from in a list, each with its values, in the order the store has them, and in the words of the visitor."
+  @spec of(Visitor.t()) :: [
+          %{
+            name: String.t(),
+            label: String.t(),
+            values: [%{value: String.t(), label: String.t()}]
+          }
+        ]
+  def of(%Visitor{site_id: site_id, language: language}) do
+    all = Map.new(kept(site_id), &{&1.name, &1})
 
-    for "option:" <> name <- offered(site_id),
-        values = all[name],
-        do: %{name: name, values: values}
+    languages =
+      site_id |> ShopLanguages.to_read(language) |> OptionWords.up_to(Languages.primary(site_id))
+
+    for "option:" <> name <- offered(site_id), option = all[name] do
+      words = OptionWords.in_language(option, languages)
+      values = Enum.map(option.values, &%{value: &1, label: words.values[&1]})
+      %{name: name, label: words.name, values: values}
+    end
   end
 
   @doc "Every option of the live products with its values, the one most products have first."
   @spec options(String.t()) :: [{String.t(), [String.t()]}]
-  def options(site_id), do: Kept.of(site_id, :options, fn -> counted(site_id) end)
+  def options(site_id), do: Enum.map(kept(site_id), &{&1.name, &1.values})
+
+  defp kept(site_id), do: Kept.of(site_id, :options, fn -> counted(site_id) end)
 
   defp counted(site_id) do
     OptionType
     |> Ash.Query.for_read(:public_read, %{}, tenant: site_id)
-    |> Ash.Query.select([:id, :site_id, :name, :values])
+    |> Ash.Query.select([:id, :site_id, :name, :values, :texts])
     |> Ash.Query.unset(:sort)
     |> Ash.Query.sort(id: :desc)
     |> Ash.Query.limit(@most_read)
     |> Ash.read!()
-    |> Enum.group_by(& &1.name, & &1.values)
-    |> Enum.sort_by(fn {name, lists} -> {-length(lists), name} end)
-    |> Enum.map(fn {name, lists} -> {name, values(lists)} end)
+    |> Enum.group_by(& &1.name)
+    |> Enum.sort_by(fn {name, options} -> {-length(options), name} end)
+    |> Enum.map(fn {name, options} ->
+      %{name: name, values: values(options), texts: texts(options)}
+    end)
   end
 
-  defp values(lists), do: lists |> Enum.concat() |> Enum.uniq() |> Enum.take(@most_values)
+  defp values(options),
+    do: options |> Enum.flat_map(& &1.values) |> Enum.uniq() |> Enum.take(@most_values)
+
+  defp texts(options) do
+    options
+    |> Enum.flat_map(& &1.texts)
+    |> Enum.group_by(&CollectionWords.language/1)
+    |> Enum.map(fn {language, texts} ->
+      %{
+        language: language,
+        name: Enum.find_value(texts, &CollectionWords.word(&1, :name)),
+        values:
+          texts |> Enum.reverse() |> Enum.reduce(%{}, &Map.merge(&2, OptionWords.values(&1)))
+      }
+    end)
+  end
 end

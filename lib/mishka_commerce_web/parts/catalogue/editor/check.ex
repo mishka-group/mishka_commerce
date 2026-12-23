@@ -223,7 +223,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
 
     %{
       texts: Enum.map(written(draft, about), &text(&1, draft["texts"], about)),
-      options: Enum.map(options, &given(&1, option(&1))),
+      options: Enum.map(options, &given(&1, option(&1, about))),
       variants: Enum.map(draft["variants"], &sold(&1, values, about)),
       photos: Enum.map(draft["photos"], &photo(&1, values)),
       parts:
@@ -232,13 +232,19 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
     }
   end
 
-  defp option(%{"name" => name, "values" => values, "looks" => looks}) do
+  defp option(%{"name" => name, "values" => values, "looks" => looks, "words" => words}, about) do
     looks =
       Map.new(looks, fn {value, look} ->
         {value, %{color: typed(look["color"]), media_id: look["media_id"]}}
       end)
 
-    %{name: name, values: values, looks: looks}
+    texts =
+      for language <- Enum.drop(about.languages, 1), said = words[language] do
+        said_values = Map.reject(said["values"], fn {_value, word} -> Draft.blank?(word) end)
+        %{language: language, name: typed(said["name"]), values: said_values}
+      end
+
+    %{name: name, values: values, looks: looks, texts: texts}
   end
 
   @doc "The key of each row of the content, in the order the save is given them, so its errors find their cell."

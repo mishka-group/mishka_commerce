@@ -97,7 +97,7 @@ defmodule MishkaCommerce.Catalogue.Product do
     Variant
   }
 
-  alias MishkaCommerce.Catalogue.Calculations.NameIn
+  alias MishkaCommerce.Catalogue.Calculations.{Called, NameIn}
 
   alias MishkaCommerce.Catalogue.Changes.{
     Duplicate,
@@ -777,22 +777,13 @@ defmodule MishkaCommerce.Catalogue.Product do
                   )
     end
 
-    calculate :called, :boolean do
-      description "Whether `text` is in a name or a tagline of any language, or in the type."
+    calculate :called, :boolean, Called do
+      description "Whether `text` is in the words of any language, or in the type."
       argument :text, :string, allow_nil?: false, constraints: [max_length: 200]
-
-      calculation expr(
-                    contains(string_downcase(type), string_downcase(^arg(:text))) or
-                      exists(
-                        texts,
-                        contains(string_downcase(name), string_downcase(^arg(:text))) or
-                          contains(string_downcase(tagline), string_downcase(^arg(:text)))
-                      )
-                  )
     end
 
     calculate :found_by, :boolean do
-      description "Whether `text` is in a name or a tagline of any language, the type, a SKU or an option's value."
+      description "Whether `text` is in the words of any language, the type, a SKU or an option's value."
       argument :text, :string, allow_nil?: false, constraints: [max_length: 200]
 
       calculation expr(

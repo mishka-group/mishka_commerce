@@ -660,6 +660,9 @@ defmodule MyShop.CookiePolicy do
 end
 ```
 
+A page that has to name who sells declares `seller: true`, and `text/1` is given `seller`, the lines to write there. Without it you
+get none. Who may not open the settings of the store reads a line that says so, and cannot publish the page.
+
 `text/1` is asked once for each language of the store, and answers a list of a `title` and a `text`. The page is the seller's
 from then on: no upgrade of your plugin writes it again.
 

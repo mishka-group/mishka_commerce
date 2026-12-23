@@ -195,6 +195,11 @@ defmodule MishkaCommerce.Carts.Snapshot do
       field :provider, String.t(), derives: "validate(optional=[string])"
       field :ref, String.t(), derives: "validate(optional=[string])"
       field :free, boolean(), default: false, derives: "validate(boolean)"
+
+      field :left_out, boolean(),
+        default: false,
+        derives: "validate(boolean)",
+        doc: "Whether a person of the store made the order with no tax, and nobody was asked."
     end
 
     field :items_minor, integer(), enforce: true, derives: "validate(integer, min_len=0)"

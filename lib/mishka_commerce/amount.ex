@@ -4,7 +4,7 @@
 
 defmodule MishkaCommerce.Amount do
   @moduledoc """
-  The type of every amount of money, and the few things ex_money leaves to a shop (ADR 0047).
+  The type of every amount of money, and the few things ex_money leaves to a shop (ADR 0050).
 
   An amount is ex_money's `Money`, stored by ash_money. This type is `AshMoney.Types.Money` with a check before it, so a
   row, an argument and a calculation never hold what cannot be charged:

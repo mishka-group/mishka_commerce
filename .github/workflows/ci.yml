@@ -33,3 +33,4 @@ jobs:
       pre-test: |
         mix ash.codegen ci
         mix localize.download_locales ar de fa
+      partitions: 3

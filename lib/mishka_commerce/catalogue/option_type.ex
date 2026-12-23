@@ -12,6 +12,10 @@ defmodule MishkaCommerce.Catalogue.OptionType do
   the site's library. A value that is not in it has nothing of its own (`MishkaCommerce.Catalogue.Look`). `swatches` is the
   same with the picture's address, for whoever draws the choice.
 
+  `texts` says what the option and its values are called in the other languages of the site, one a language:
+  `%{language: "es", name: "Talla", values: %{"Large" => "Grande"}}` (`MishkaCommerce.Catalogue.Helpers.OptionWords`). The name and
+  the values stay what everything else names them by, whatever the language.
+
   Written from the product only (`MishkaCommerce.Catalogue.Fragments.Part`).
   """
 
@@ -26,7 +30,7 @@ defmodule MishkaCommerce.Catalogue.OptionType do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  @fields [:name, :values, :looks, :position]
+  @fields [:name, :values, :looks, :texts, :position]
 
   postgres do
     table "mishka_commerce_option_types"
@@ -35,6 +39,14 @@ defmodule MishkaCommerce.Catalogue.OptionType do
   guardedstruct do
     auto_wire true
     dynamic_field :looks, validator: {MishkaCommerce.Catalogue.Content.Swatches, :looks_field}
+
+    sub_field :texts, {:array, :map}, structs: true, authorized_fields: true do
+      field :language, :string, enforce: true, derives: "validate(string, not_empty, max_len=35)"
+      field :name, :string, derives: "validate(optional=[string, max_len=40])"
+
+      dynamic_field :values,
+        validator: {MishkaCommerce.Catalogue.Content.OptionTexts, :values_field}
+    end
   end
 
   actions do
@@ -84,6 +96,15 @@ defmodule MishkaCommerce.Catalogue.OptionType do
       description "The colour or the picture of a value, by the value."
     end
 
+    attribute :texts, {:array, :map} do
+      allow_nil? false
+      default []
+      public? true
+      constraints max_length: 40
+
+      description "`language`, `name`, and the word for each of `values`, in the other languages of the site."
+    end
+
     attribute :position, :integer do
       allow_nil? false
       default 0
@@ -92,6 +113,27 @@ defmodule MishkaCommerce.Catalogue.OptionType do
   end
 
   calculations do
+    calculate :written_in, :boolean do
+      description "Whether its name, and each value that is more than a number or a short size, has a word in `language`."
+      argument :language, :string, allow_nil?: false
+
+      calculation expr(
+                    fragment(
+                      """
+                      EXISTS (
+                        SELECT 1 FROM unnest(?) AS t WHERE t ->> 'language' = ? AND t ->> 'name' IS NOT NULL AND NOT EXISTS (
+                          SELECT 1 FROM unnest(?) AS v
+                          WHERE v ~ '[\\u0370-\\u1FFF\\u3040-\\uD7FF]|[A-Za-z\\u00C0-\\u024F]{3}' AND t #>> ARRAY['values', v] IS NULL
+                        )
+                      )
+                      """,
+                      texts,
+                      ^arg(:language),
+                      values
+                    )
+                  )
+    end
+
     calculate :swatches, :map, MishkaCommerce.Catalogue.Calculations.Swatches do
       public? true
       filterable? false

@@ -64,7 +64,15 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
 
   alias MishkaCommerceWeb.{Components, Design, PackingSlipController, Slots, UIAdapter}
 
-  alias MishkaCommerceWeb.Parts.Orders.{Desk, OrderBanner, OrderMoves, OrderRow, OrderWords}
+  alias MishkaCommerceWeb.Parts.Orders.{
+    Desk,
+    OrderBanner,
+    OrderForms,
+    OrderMoves,
+    OrderRow,
+    OrderWords
+  }
+
   alias MishkaCommerceWeb.Parts.Pay.NeedsRow
   alias MishkaCommerceWeb.Shared.{FormWindow, LiveSwitch, Refusal, StoreHost, StoreName}
   alias MishkaGervaz.Messages
@@ -156,6 +164,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
 
   defp handed(%{assigns: %{order: order, desk: desk}} = socket) do
     about = %{order_id: order.id, site_id: order.site_id, seen: order.version}
+    taxed? = (desk.can.change or desk.can.place) and OrderForms.taxed_again?(order)
 
     assign(socket,
       note: %{order_id: order.id},
@@ -169,9 +178,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
         Map.merge(about, %{
           lines: for(line <- order.lines, do: {line_label(line), line.id}),
           units: Map.new(order.lines, &{&1.id, &1.quantity}),
-          deliveries: if(desk.can.change, do: deliveries(order), else: [])
+          deliveries: if(desk.can.change, do: deliveries(order), else: []),
+          taxed?: taxed?
         }),
-      place: Map.merge(about, place(order))
+      place: about |> Map.merge(place(order)) |> Map.put(:taxed?, taxed?)
     )
   end
 
@@ -303,8 +313,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
 
     if Map.take(asked, ["how", "money"]) == said_then(:go_on, desk.money.missing) do
       done = MishkaCommerce.let_order_go_on(order, %{why: why}, as(socket))
-      words = gettext("{$number} goes on.", number: order.number)
-      words = words <> " " <> OrderWords.let_through(order)
+
+      words =
+        "{$number} goes on."
+        |> gettext(number: order.number)
+        |> OrderWords.let_through(order)
+
       {:noreply, answered(socket, done, words)}
     else
       {:noreply, moved_on(socket)}
@@ -546,7 +560,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
   defp done(socket, what, {:ok, _done}),
     do: tells(socket, :ok, done_words(what, socket.assigns.order))
 
-  defp done(socket, _what, {refused, "" <> sentence}) when refused in [:error, :refuse],
+  defp done(socket, _what, {refused, "" <> sentence}) when refused in [:error, :refuse, :untaxed],
     do: tells(socket, :error, sentence, ms: 12_000)
 
   defp done(socket, _what, {:error, error}),
@@ -562,7 +576,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
     do: gettext("{$number} is canceled. Its items are for sale again.", number: number)
 
   defp done_words(:came, %{number: number} = order),
-    do: gettext("{$number} is paid.", number: number) <> " " <> OrderWords.let_through(order)
+    do: "{$number} is paid." |> gettext(number: number) |> OrderWords.let_through(order)
 
   defp done_words(:give_back, _order), do: gettext("The money goes back to the buyer.")
 
@@ -745,7 +759,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
     |> Enum.filter(&elem(&1, 2))
   end
 
-  defp delivery_price(%{delivery_minor: 0}), do: gettext("Free")
+  defp nothing_came?(money),
+    do: money.paid.minor == 0 and money.held.minor == 0 and money.refunded.minor == 0
+
+  defp delivery_price(%{delivery_minor: 0}), do: gettext("Nothing, it is free")
   defp delivery_price(order), do: OrderWords.money(order, order.delivery_minor)
 
   defp discount(%{discount_code: "" <> code}), do: gettext("Discount, {$code}", code: code)
@@ -813,7 +830,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
   defp busy_words({:refund, _money}), do: gettext("Giving the money back…")
   defp busy_words(_another), do: gettext("One moment…")
 
-  defp tax_kept(%{tax_minor: 0}), do: gettext("This order has no tax.")
+  defp tax_kept(%{tax_minor: 0} = order) do
+    if Shapes.at(order.tax, :left_out) == true,
+      do: gettext("Your team made this order without tax."),
+      else: gettext("This order has no tax.")
+  end
+
   defp tax_kept(%{tax_included: true}), do: gettext("It is inside the prices.")
   defp tax_kept(_added), do: gettext("It was added to the prices.")
 end

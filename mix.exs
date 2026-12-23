@@ -82,7 +82,10 @@ defmodule MishkaCommerce.MixProject do
       mod: {MishkaCommerce.Application, []},
       env: [
         oban_queues: oban_queues(),
-        postgres_extensions: [AshMoney.AshPostgresExtension]
+        postgres_extensions: [
+          AshMoney.AshPostgresExtension,
+          MishkaCommerce.Storefront.SearchFunctions
+        ]
       ]
     ]
   end

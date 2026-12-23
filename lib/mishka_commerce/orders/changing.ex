@@ -19,7 +19,7 @@ defmodule MishkaCommerce.Orders.Changing do
   ## What it costs
 
   The delivery is asked again for what is sent now, and the tax by the store's service. A store with none keeps the rate each line was
-  taxed with. `bill/2` says all of it before anything is written.
+  taxed with, and so does a person who chooses that while the service does not answer. An order made with no tax stays so. `bill/2` says all of it before anything is written.
 
   ## The money
 
@@ -39,7 +39,7 @@ defmodule MishkaCommerce.Orders.Changing do
   alias MishkaCommerce.Buyers.Customer
   alias MishkaCommerce.Carts.Snapshot
   alias MishkaCommerce.Helpers.Shapes
-  alias MishkaCommerce.Orders.{Bill, Counting, GivingBack, Order, Paying}
+  alias MishkaCommerce.Orders.{Bill, Counting, GivingBack, Making, Order, Paying}
   alias MishkaCommerce.Pay
 
   guardedstruct authorized_fields: true do
@@ -61,6 +61,11 @@ defmodule MishkaCommerce.Orders.Changing do
 
     field :delivery, String.t(), doc: "The key of another way to send it."
     field :place, struct(), struct: Snapshot.Place, doc: "Another address in the same country."
+
+    field :taxed_as_before, boolean(),
+      default: false,
+      doc: "True when the person chose the rate the order has, so no service is asked."
+
     field :seen, integer(), doc: "The `version` of the order when it was read."
   end
 
@@ -107,7 +112,7 @@ defmodule MishkaCommerce.Orders.Changing do
   def may_move(order), do: may(order)
 
   @doc "What the order will be and cost once it is changed. Nothing is written."
-  @spec bill(struct(), t()) :: {:ok, map()} | {:refuse, String.t()}
+  @spec bill(struct(), t()) :: {:ok, map()} | Making.refusal()
   def bill(%{site_id: site_id} = order, %__MODULE__{} = asked) do
     order = Ash.load!(order, :lines, tenant: site_id, authorize?: false)
     place = place(order, asked)
@@ -116,7 +121,7 @@ defmodule MishkaCommerce.Orders.Changing do
          {:ok, added} <- added(asked, order),
          {:ok, lines} <- kept(order, asked, added),
          {:ok, sent} <- sent(order, asked, lines, place),
-         {:ok, taxed} <- taxed(order, lines, sent, place) do
+         {:ok, taxed} <- taxed(order, asked, lines, sent, place) do
       order |> summed(taxed, sent, place) |> same_once_packed(order)
     end
   end
@@ -212,6 +217,12 @@ defmodule MishkaCommerce.Orders.Changing do
     Enum.map(before, &{&1.id, &1.quantity}) == Enum.map(lines, &{Map.get(&1, :id), &1.quantity})
   end
 
+  defp taxed(order, asked, lines, sent, place) do
+    if asked.taxed_as_before or Shapes.at(order.tax, :left_out) == true,
+      do: {:ok, by_rate(order, lines, sent)},
+      else: taxed(order, lines, sent, place)
+  end
+
   defp taxed(%{site_id: site_id} = order, lines, sent, place) do
     about = %{
       site_id: site_id,
@@ -219,7 +230,8 @@ defmodule MishkaCommerce.Orders.Changing do
       currency: order.currency,
       place: place,
       no_tax: no_tax?(order),
-      delivery_minor: sent.delivery_minor
+      delivery_minor: sent.delivery_minor,
+      instead: :kept
     }
 
     case Bill.tax(lines, about) do
@@ -297,7 +309,7 @@ defmodule MishkaCommerce.Orders.Changing do
 
   @doc "Changes the order as the person of `opts`, and gives back what it costs less."
   @spec change(struct(), t(), keyword()) ::
-          {:ok, struct()} | {:refuse, String.t()} | {:error, term()}
+          {:ok, struct()} | Making.refusal() | {:error, term()}
   def change(%{site_id: site_id} = order, %__MODULE__{} = asked, opts) do
     with {:ok, bill} <- bill(order, asked),
          given = bill |> Map.delete(:more_minor) |> Map.put(:seen, asked.seen),

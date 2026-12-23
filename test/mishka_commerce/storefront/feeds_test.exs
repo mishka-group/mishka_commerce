@@ -46,6 +46,11 @@ defmodule MishkaCommerce.Storefront.FeedsTest do
     Enum.join(body)
   end
 
+  test "a product with no page to link to is left out for that reason" do
+    world = world() |> store(:plain) |> live(:mug)
+    assert %{count: 0, left_out: %{"no_page" => 1}} = built(world)
+  end
+
   test "the plain feed has what a guest finds, and nothing a visitor may not see" do
     world =
       world()

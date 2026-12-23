@@ -6,7 +6,7 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
   @moduledoc """
   Keeps `:public_shelf` to what was asked: the language, the words, the price, the stock and the options, in the order asked.
 
-  A search looks in the words of the language of the page and nowhere else, in the parts the store chose
+  A search is made of `MishkaCommerce.Storefront.SearchFunctions`. It looks in the words of the language of the page and nowhere else, in the parts the store chose
   (`commerce.storefront.search_in`), each through an index of its own: the words of a product, its SKUs, its tags. The three are
   put together once and before the products are read, so a search of a hundred thousand products reads what it found and not all,
   in a collection that was filled a moment ago too. A tag is looked for as people write it, since the index holds it so.
@@ -22,7 +22,6 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
   alias MishkaCommerce.Catalogue.Preparations.InCollection
   alias MishkaCommerce.Settings
   alias MishkaCommerce.Store.Helpers.ShopLanguages
-  alias MishkaCommerce.Storefront.Terms
 
   @search_in "commerce.storefront.search_in"
 
@@ -48,7 +47,7 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
   defp in_language(query, %{reads: languages}),
     do: Query.filter(query, exists(texts, language in ^languages and state == :live))
 
-  defp found(query, %{terms: terms} = asked, site_id) when is_binary(terms) do
+  defp found(query, %{terms: terms} = asked, site_id) when is_list(terms) do
     places = Settings.get(@search_in, site_id)
     codes = asked.codes || []
 
@@ -59,8 +58,8 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
         ? IN (WITH found AS MATERIALIZED (
           SELECT t.product_id FROM mishka_commerce_product_texts t
           WHERE t.site_id = ? AND t.language = ANY(?) AND t.state = 'live' AND
-            (setweight(to_tsvector('simple', coalesce(t.name, '')), 'A') || setweight(to_tsvector('simple', coalesce(t.tagline, '') || ' ' || coalesce(t.description, '')), 'B'))
-              @@ to_tsquery('simple', ?) AND NOT EXISTS (
+            mishka_commerce_words(t.language, t.name, t.tagline, t.description)
+              @@ mishka_commerce_query(?::text::jsonb, ?::text[], ?) AND NOT EXISTS (
                 SELECT 1 FROM mishka_commerce_product_texts n
                 WHERE n.site_id = t.site_id AND n.product_id = t.product_id AND n.state = 'live' AND
                   array_position(?::text[], n.language::text) < array_position(?::text[], t.language::text)
@@ -76,7 +75,9 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
         id,
         type(^site_id, :uuid),
         ^asked.reads,
-        ^terms,
+        ^JSON.encode!(terms),
+        ^asked.reads,
+        ^place(places),
         ^asked.reads,
         ^asked.reads,
         type(^site_id, :uuid),
@@ -88,6 +89,15 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
   end
 
   defp found(query, _no_search, _site_id), do: query
+
+  defp place(places) do
+    case {"name" in places, "text" in places} do
+      {true, true} -> "all"
+      {true, false} -> "name"
+      {false, true} -> "text"
+      {false, false} -> nil
+    end
+  end
 
   defp spelled(codes),
     do:
@@ -150,8 +160,8 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
     do: Query.sort(query, [{:place_among, {%{ids: ids}, :asc}}, {:id, :asc}])
 
   defp in_order(query, %{order: :best_match, terms: terms, reads: languages})
-       when is_binary(terms) do
-    named = %{terms: Terms.in_names(terms), languages: languages}
+       when is_list(terms) do
+    named = %{terms: JSON.encode!(terms), languages: languages}
 
     Query.sort(query, [{:named_so, {named, :desc}}, {:published_at, :desc_nils_last}, {:id, :asc}])
   end

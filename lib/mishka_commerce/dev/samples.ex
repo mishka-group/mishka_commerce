@@ -56,6 +56,7 @@ defmodule MishkaCommerce.Dev.Samples do
   alias MishkaCmsCore.Runtime.{Languages, Site}
   alias MishkaCmsCore.Settings
   alias MishkaCommerce.Dev.{Sample, SampleStore}
+  alias MishkaCommerce.Pay.Keys
   alias MishkaCommerce.Permissions
   alias MishkaCommerce.Store.StoreProfile
 
@@ -92,7 +93,7 @@ defmodule MishkaCommerce.Dev.Samples do
       Samples.rows("kiln", "products")
       #=> [%{"key" => "mug", "status" => "live", ...}, ...]
 
-  A file with several lists names the one after a dot: `"offers.discounts"`.
+  An order paid by hand is one paid by card while mishka_pay has no such provider. A file with several lists names the one after a dot: `"offers.discounts"`.
   """
   @spec rows(Sample.t() | String.t(), String.t()) :: [map()] | map()
   def rows(%Sample{store: %{key: key}}, topic), do: rows(key, topic)
@@ -101,8 +102,20 @@ defmodule MishkaCommerce.Dev.Samples do
   def rows(key, topic) when key in @stores do
     [file | parts] = String.split(topic, ".")
     whole = [@data, key, file <> ".json"] |> Path.join() |> File.read!() |> Jason.decode!()
-    Enum.reduce(parts, whole, &Map.fetch!(&2, &1))
+    rows = Enum.reduce(parts, whole, &Map.fetch!(&2, &1))
+
+    if topic == "orders" and not Keys.by_hand?("offline"),
+      do: Enum.map(rows, &by_card/1),
+      else: rows
   end
+
+  defp by_card(%{"payment" => "cod", "total_minor" => whole} = row),
+    do: %{row | "method" => "card", "payment" => "paid", "paid_minor" => whole}
+
+  defp by_card(%{"method" => method} = row) when method in ["bank", "cod"],
+    do: %{row | "method" => "card"}
+
+  defp by_card(row), do: row
 
   @doc "The moment `amount` of `unit` before the seed's now."
   @spec ago(Sample.t(), integer(), :minute | :hour | :day) :: DateTime.t()

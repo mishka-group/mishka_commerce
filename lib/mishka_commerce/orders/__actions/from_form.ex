@@ -24,6 +24,7 @@ defmodule MishkaCommerce.Orders.Actions.FromForm do
   alias MishkaCommerce.Catalogue.Variant
   alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerce.Orders.{Bill, Changing, Making, Order}
+  alias MishkaCommerce.Store.StoreProfile
 
   @place [:line1, :line2, :postcode, :city, :region]
 
@@ -50,6 +51,7 @@ defmodule MishkaCommerce.Orders.Actions.FromForm do
        }}
     else
       {:refuse, sentence} -> {:error, wrong(:variant_id, sentence)}
+      {:untaxed, sentence} -> {:error, wrong(:tax, sentence)}
       {:error, "" <> sentence} -> {:error, wrong(:variant_id, sentence)}
       {:error, error} -> {:error, error}
     end
@@ -59,6 +61,7 @@ defmodule MishkaCommerce.Orders.Actions.FromForm do
     asked = %{
       lines: for({id, quantity} <- form.units || %{}, do: %{line_id: id, quantity: quantity}),
       added: added(form),
+      taxed_as_before: form.tax == :kept,
       seen: form.seen
     }
 
@@ -71,7 +74,8 @@ defmodule MishkaCommerce.Orders.Actions.FromForm do
       |> Map.take([:country, :name, :phone | @place])
       |> Map.reject(fn {_name, value} -> value in [nil, ""] end)
 
-    weighed(form, %{place: place, seen: form.seen}, :line1, actor)
+    asked = %{place: place, taxed_as_before: form.tax == :kept, seen: form.seen}
+    weighed(form, asked, :line1, actor)
   end
 
   defp added(%{variant_id: nil}), do: []
@@ -88,6 +92,9 @@ defmodule MishkaCommerce.Orders.Actions.FromForm do
     else
       {:refuse, sentence} ->
         {:error, wrong(field, sentence)}
+
+      {:untaxed, sentence} ->
+        {:error, wrong(:tax, sentence)}
 
       {:error, _wrong} ->
         {:error,
@@ -114,12 +121,13 @@ defmodule MishkaCommerce.Orders.Actions.FromForm do
       id: form.id,
       lines: [%{variant_id: form.variant_id, quantity: form.quantity || 1}],
       sent: sent?,
-      paid: paid?
+      paid: paid?,
+      untaxed: form.tax == :none
     }
     |> put(:email, form.email)
     |> put(:name, form.name)
     |> put(:pay, way)
-    |> put(:place, if(sent?, do: place(form)))
+    |> put(:place, place(form, site_id))
     |> Making.builder()
     |> case do
       {:ok, wanted} ->
@@ -138,9 +146,25 @@ defmodule MishkaCommerce.Orders.Actions.FromForm do
   defp paid("paid:" <> way), do: {way, true}
   defp paid(way), do: {way, false}
 
-  defp place(form) do
+  defp place(%{send: :sent} = form, _site_id), do: written(form, [:name, :country | @place])
+
+  defp place(form, site_id) do
+    case written(form, [:country, :region, :postcode]) do
+      none when none == %{} -> nil
+      %{country: _country} = place -> place
+      place -> Map.put(place, :country, home(site_id))
+    end
+  end
+
+  defp home(site_id) do
+    StoreProfile
+    |> Ash.read_one!(tenant: site_id, authorize?: false)
+    |> Map.fetch!(:home_country)
+  end
+
+  defp written(form, names) do
     form
-    |> Map.take([:name, :country | @place])
+    |> Map.take(names)
     |> Map.reject(fn {_name, value} -> value in [nil, ""] end)
   end
 
