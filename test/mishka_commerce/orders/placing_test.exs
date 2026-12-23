@@ -104,7 +104,10 @@ defmodule MishkaCommerce.Orders.PlacingTest do
     assert_stock(world, :mug, on_shelf: 5, held: 2, to_sell: 3)
 
     world
-    |> assert_told(Events.order_placed(), &assert(&1.order.id == order.id))
+    |> assert_told(Events.order_placed(), fn %{order: told} ->
+      assert %{payment_state: :paid, paid_minor: 5000, number: number} = told
+      assert {told.id, number} == {order.id, order.number}
+    end)
     |> assert_told(Events.order_paid(), &assert(&1.order.number == order.number))
     |> assert_announced("orders", :created)
   end

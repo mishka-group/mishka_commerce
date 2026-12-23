@@ -335,7 +335,8 @@ defmodule MishkaCommerce.TenantTest do
   end
 
   defp order(%{site: site, profile: profile}) do
-    line = %{reference: "one", name: "Mug", quantity: 1, unit_minor: 100, total_minor: 100}
+    costs = %{quantity: 1, unit_minor: 100, total_minor: 100}
+    line = Map.merge(costs, %{reference: "one", name: "Glaze book", delivered: false})
 
     {:ok, snapshot} =
       Snapshot.builder(%{

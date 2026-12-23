@@ -28,10 +28,18 @@ defmodule MishkaCommerce.Orders.Changes.Now do
 
   defp moved(%{data: %{state: state}} = changeset, action) do
     case {action, state} do
-      {:hold, :open} -> AshStateMachine.transition_state(changeset, :on_hold)
-      {:release, :on_hold} -> AshStateMachine.transition_state(changeset, :open)
-      {:cancel, state} when state in [:open, :on_hold] -> changeset
-      _another -> Changeset.add_error(changeset, field: :state, message: wrong(state))
+      {:hold, :open} ->
+        AshStateMachine.transition_state(changeset, :on_hold)
+
+      {:release, :on_hold} ->
+        AshStateMachine.transition_state(changeset, :open)
+
+      {action, state}
+      when action in [:cancel, :go_on_unpaid] and state in [:open, :on_hold] ->
+        changeset
+
+      _another ->
+        Changeset.add_error(changeset, field: :state, message: wrong(state))
     end
   end
 

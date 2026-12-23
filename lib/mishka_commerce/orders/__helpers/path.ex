@@ -8,14 +8,15 @@ defmodule MishkaCommerce.Orders.Helpers.Path do
   writes nothing.
 
   A step is anything with a `key`, a `label` and `on?`, in the order of the flow. An order that is picked up has no Shipped. An order can stand on a
-  step that is off: it goes on from that place.
+  step that is off: it goes on from that place. What was shipped can be delivered, whatever became of its money since.
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerce.Helpers.Shapes
+  alias MishkaCommerce.Money
 
-  @cleared [:paid, :held, :on_delivery, :part_paid, :partly_refunded]
+  @cleared [:paid, :held, :on_delivery]
 
   @type step :: %{
           :key => String.t(),
@@ -27,6 +28,10 @@ defmodule MishkaCommerce.Orders.Helpers.Path do
           :step_key => String.t(),
           :state => atom(),
           :payment_state => atom(),
+          :total_minor => non_neg_integer(),
+          :paid_minor => non_neg_integer(),
+          :currency => String.t(),
+          :goes_on_unpaid_at => DateTime.t() | nil,
           :delivery => map() | nil,
           optional(atom()) => any()
         }
@@ -34,9 +39,21 @@ defmodule MishkaCommerce.Orders.Helpers.Path do
   @typedoc "Where to: the next step, the one before, or any later one."
   @type how :: :next | :back | :any
 
-  @doc "Whether the money of an order lets it go on: it is there, held on the card, or paid at the door."
+  @doc """
+  Whether the money of an order lets it go on: all of it came, is held on the card, or is paid at the door. That a part went back
+  again keeps nothing. Of an order that is paid in part a person has to say that it goes on.
+  """
   @spec cleared?(order()) :: boolean()
-  def cleared?(%{payment_state: state}), do: state in @cleared
+  def cleared?(%{payment_state: state}) when state in @cleared, do: true
+
+  def cleared?(%{payment_state: state} = order) when state in [:part_paid, :partly_refunded],
+    do: order.goes_on_unpaid_at != nil or missing(order) == 0
+
+  def cleared?(_nothing_came), do: false
+
+  @doc "What of the total never came, in the smallest unit."
+  @spec missing(order()) :: non_neg_integer()
+  def missing(%{total_minor: total, paid_minor: paid}), do: max(total - paid, 0)
 
   @doc "The steps this order goes through, and the one it stands on even when it is off."
   @spec of([step()], order()) :: [step()]
@@ -71,7 +88,7 @@ defmodule MishkaCommerce.Orders.Helpers.Path do
 
   def plan(how, steps, order, key) do
     with :ok <- free(order, how),
-         :ok <- paid(order, key) do
+         :ok <- paid(order, key, steps) do
       ahead(how, steps |> of(order) |> later(order), key)
     end
   end
@@ -85,12 +102,30 @@ defmodule MishkaCommerce.Orders.Helpers.Path do
   defp free(%{state: :ended}, _how), do: {:refuse, gettext("This order is cancelled.")}
   defp free(_order, _how), do: :ok
 
-  defp paid(order, key) do
+  defp paid(order, key, steps) do
     cond do
-      cleared?(order) -> :ok
+      cleared?(order) or left?(steps, order) -> :ok
+      order.payment_state in [:part_paid, :partly_refunded] -> {:refuse, short(order)}
       key == "paid" -> {:refuse, gettext("The money brings an order to this step, nobody else.")}
       true -> {:refuse, gettext("This order is not paid yet.")}
     end
+  end
+
+  defp left?(steps, %{step_key: at}) do
+    steps |> Enum.map(& &1.key) |> Enum.drop_while(&(&1 != "shipped")) |> Enum.member?(at)
+  end
+
+  defp short(%{currency: currency, total_minor: total} = order) do
+    gettext(
+      "{$missing} of {$total} is not paid yet. Somebody who works on payments can let it go on.",
+      missing: worded(missing(order), currency),
+      total: worded(total, currency)
+    )
+  end
+
+  defp worded(minor, currency) do
+    {:ok, money} = Money.new(minor, currency)
+    Money.format(money)
   end
 
   defp ahead(:next, [%{key: key} = step | _later], key), do: {:ok, step}

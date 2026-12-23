@@ -18,7 +18,9 @@ defmodule MishkaCommerce.Orders.Helpers.PathTest do
              do: %{key: key, label: String.capitalize(key), on?: on?}
 
   defp order(at, more \\ %{}) do
-    Map.merge(%{step_key: at, state: :open, payment_state: :paid, delivery: nil}, more)
+    %{step_key: at, state: :open, payment_state: :paid, delivery: nil}
+    |> Map.merge(%{total_minor: 5000, paid_minor: 5000, currency: "USD", goes_on_unpaid_at: nil})
+    |> Map.merge(more)
   end
 
   defp goes(how, order, to), do: Path.plan(how, @steps, order, to)
@@ -63,6 +65,29 @@ defmodule MishkaCommerce.Orders.Helpers.PathTest do
 
     assert {:refuse, "This order is cancelled."} =
              goes(:any, order("paid", %{state: :ended}), "packed")
+  end
+
+  test "a part of the money moves nothing, until a person says so" do
+    part = %{payment_state: :part_paid, paid_minor: 1}
+    assert {:refuse, sentence} = goes(:next, order("paid", part), "packed")
+    assert sentence =~ "49.99" and sentence =~ "50.00"
+    assert {:refuse, _short} = goes(:any, order("placed", part), "shipped")
+
+    assert {:refuse, _short} =
+             goes(:next, order("paid", %{part | payment_state: :partly_refunded}), "packed")
+
+    said = Map.put(part, :goes_on_unpaid_at, DateTime.utc_now())
+    assert {:ok, _step} = goes(:next, order("paid", said), "packed")
+    assert {:ok, _step} = goes(:next, order("paid", %{payment_state: :partly_refunded}), "packed")
+  end
+
+  test "what was shipped is delivered, though its money went back or is short" do
+    for state <- [:refunded, :part_paid],
+        do:
+          assert(
+            {:ok, _step} =
+              goes(:any, order("shipped", %{payment_state: state, paid_minor: 1}), "delivered")
+          )
   end
 
   test "a step back is one step, from where the person saw it, and never before the money" do

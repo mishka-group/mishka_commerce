@@ -9,22 +9,25 @@ defmodule MishkaCommerce.Orders.Fragments.OrderMoves do
 
   | Action | Who | Does |
   |---|---|---|
-  | `:move` | a person | reaches the next step of the flow |
-  | `:step_back` | a person | takes the last step back, for Undo |
+  | `:move` | a person, `order_move` | reaches the next step of the flow |
+  | `:step_back` | a person, `order_move` | takes the last step back, for Undo |
   | `:system_reach` | the area | reaches any later step: the courier, the money |
-  | `:hold`, `:release` | a person | keeps it from moving, and lets it go |
-  | `:cancel` | a person | ends it, once its money is back. The stock and the discounts are free again |
+  | `:hold`, `:release` | a person, `order_move` | keeps it from moving, and lets it go |
+  | `:go_on_unpaid` | a person, `payment` | lets it go on though a part of its money is missing |
+  | `:cancel` | a person, `order_cancel` | ends it, once its money is back. The stock and the discounts are free again |
   | `:system_count` | the area | writes how its money stands |
   """
 
   use Spark.Dsl.Fragment, of: Ash.Resource, authorizers: [Ash.Policy.Authorizer]
   use Gettext, backend: MishkaCmsCore.Gettext
 
+  alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
   alias MishkaCommerce.Buyers.Signals, as: Buyers
   alias MishkaCommerce.Events
-  alias MishkaCommerce.Orders.Changes.{Cancelled, Happened, Money, Now, Reach}
+  alias MishkaCommerce.Orders.Changes.{Cancelled, GoesOn, Happened, Money, Now, OnItsWay, Reach}
   alias MishkaCommerce.Orders.{Facts, Signals}
+  alias MishkaCommerce.Permissions
   alias MishkaCommerce.Resources.Changes.{Ask, Tell}
 
   @needed dgettext_noop("errors", "is required")
@@ -85,6 +88,20 @@ defmodule MishkaCommerce.Orders.Fragments.OrderMoves do
       change set_attribute(:held_at, nil)
       change set_attribute(:hold_reason, nil)
       change {Happened, kind: :release}
+      change OnItsWay
+      change {Tell, notice: Events.order_changed(), payload: &Facts.payload/1}
+    end
+
+    update :go_on_unpaid do
+      description "Lets an order go on of which only a part was paid. Who did it, and what is missing, is in its history."
+      require_atomic? false
+      accept []
+      argument :why, :string, constraints: [max_length: 200]
+      validate {TenantContext, require_master: false}
+      change {Ask, question: Events.order_before_change(), payload: &Facts.asked/2, on: :state}
+      change Now
+      change GoesOn
+      change OnItsWay
       change {Tell, notice: Events.order_changed(), payload: &Facts.payload/1}
     end
 
@@ -126,6 +143,18 @@ defmodule MishkaCommerce.Orders.Fragments.OrderMoves do
   end
 
   policies do
+    policy action([:move, :step_back, :hold, :release]) do
+      authorize_if {AccessPermissions, permissions: Permissions.names(:order_move)}
+    end
+
+    policy action(:cancel) do
+      authorize_if {AccessPermissions, permissions: Permissions.names(:order_cancel)}
+    end
+
+    policy action(:go_on_unpaid) do
+      authorize_if {AccessPermissions, permissions: Permissions.names(:payment)}
+    end
+
     policy action([:system_reach, :system_count, :system_tax_told, :system_move]) do
       forbid_if always()
     end

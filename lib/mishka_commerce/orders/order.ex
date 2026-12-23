@@ -34,7 +34,8 @@ defmodule MishkaCommerce.Orders.Order do
 
   ## Who may
 
-  The store's people with `admin:dashboard:commerce:order`. A buyer reads their own, `:my_orders` and `:my_order`, without what
+  The store's people with `admin:dashboard:commerce:order` read them. Moving one, making one by hand and cancelling one ask for a
+  permission more each (`MishkaCommerce.Permissions`). A buyer reads their own, `:my_orders` and `:my_order`: those where the shop knew it was them (`named`), without what
   the staff wrote. Every `system_` action is run by the area itself. The rows hold a buyer's data, so they join no event log
   (ADR 0012): the history is `MishkaCommerce.Orders.OrderEvent`.
   """
@@ -59,6 +60,7 @@ defmodule MishkaCommerce.Orders.Order do
   alias MishkaCommerce.Orders.Actions.MadeByHand
   alias MishkaCommerce.Orders.Changes.Bought
   alias MishkaCommerce.Orders.{Facts, FlowStep, OrderEvent, OrderLine, Signals}
+  alias MishkaCommerce.Permissions
   alias MishkaCommerce.Resources.Changes.Tell
 
   @names ["admin:dashboard:commerce:order", "admin:api:commerce:order"]
@@ -115,7 +117,8 @@ defmodule MishkaCommerce.Orders.Order do
     :hold_reason,
     :channel,
     :version,
-    :end_reason
+    :end_reason,
+    :goes_on_unpaid_at
   ]
 
   postgres do
@@ -250,7 +253,7 @@ defmodule MishkaCommerce.Orders.Order do
         ],
         description: "With its lines written."
 
-      change {Tell, notice: Events.order_placed(), payload: &Facts.payload/1}
+      change {Tell, notice: Events.order_placed(), payload: &Facts.placed/1}
     end
 
     action :place_by_hand, :struct do
@@ -264,6 +267,10 @@ defmodule MishkaCommerce.Orders.Order do
   end
 
   policies do
+    policy action(:place_by_hand) do
+      authorize_if {AccessPermissions, permissions: Permissions.names(:order_place)}
+    end
+
     policy action([:my_orders, :my_order]) do
       forbid_unless actor_present()
       authorize_if expr(customer.user_id == ^actor(:id))
@@ -418,6 +425,13 @@ defmodule MishkaCommerce.Orders.Order do
     attribute :refunded_minor, :integer, allow_nil?: false, default: 0, public?: true
     attribute :paid_at, :utc_datetime_usec, public?: true
 
+    attribute :goes_on_unpaid_at, :utc_datetime_usec do
+      public? true
+      filterable? false
+      sortable? false
+      description "When a person let it go on though a part of its money is missing."
+    end
+
     attribute :disputed, :boolean do
       allow_nil? false
       default false
@@ -485,6 +499,15 @@ defmodule MishkaCommerce.Orders.Order do
 
     has_many :lines, OrderLine, sort: [position: :asc]
     has_many :events, OrderEvent, sort: [at: :desc, id: :desc]
+  end
+
+  calculations do
+    calculate :missing_minor,
+              :integer,
+              expr(fragment("GREATEST(?, 0)", total_minor - paid_minor)) do
+      public? true
+      description "What of its total never came."
+    end
   end
 
   identities do

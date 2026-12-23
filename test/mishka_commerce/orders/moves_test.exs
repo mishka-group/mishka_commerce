@@ -107,6 +107,7 @@ defmodule MishkaCommerce.Orders.MovesTest do
 
   test "an order that holds the buyer's money is not cancelled", %{world: world} do
     world
+    |> person(:owner)
     |> doing("cancels it", &MishkaCommerce.cancel_order(&1, %{end_reason: "Changed mind"}, &2))
     |> assert_refused(~r/money back/)
     |> sold(:cup, paid: false)
@@ -117,6 +118,103 @@ defmodule MishkaCommerce.Orders.MovesTest do
     |> assert_ok()
     |> act("packs it", &MishkaCommerce.move_order(now(&1, :cup), "packed", as(&1)))
     |> assert_refused(~r/cancelled/)
+  end
+
+  test "one paid while it was on hold goes to Paid as it is released", %{world: world} do
+    world =
+      world
+      |> sold(:cup, paid: false)
+      |> act("holds it", &MishkaCommerce.hold_order(thing(&1, :cup), "Risk", as(&1)))
+
+    pay(world, thing(world, :cup))
+    assert %{payment_state: :paid, step_key: "placed"} = now(world, :cup)
+
+    world
+    |> act("releases it", &MishkaCommerce.release_order(thing(&1, :cup), as(&1)))
+    |> assert_ok()
+    |> assert_at(:cup, "paid")
+  end
+
+  test "a part of the money ships nothing, until somebody who works on payments says so", %{
+    world: world
+  } do
+    goes_on = fn world, more ->
+      act(world, "lets it go on", &MishkaCommerce.let_order_go_on(thing(&1, :cup), more, as(&1)))
+    end
+
+    world = sold(world, :cup, paid: false)
+    pay(world, thing(world, :cup), 1)
+    order = Ash.load!(now(world, :cup), :missing_minor, authorize?: false)
+    assert %{payment_state: :part_paid, step_key: "placed", missing_minor: 4999} = order
+
+    world =
+      world
+      |> moves(:cup, "packed")
+      |> assert_refused(~r/is not paid yet/)
+      |> goes_on.(%{why: "I know them"})
+      |> assert_forbidden()
+      |> person(:cashier, for(area <- ~w(order payment), do: "admin:dashboard:commerce:" <> area))
+      |> goes_on.(%{why: "She pays the rest on Friday"})
+      |> assert_ok()
+      |> assert_at(:cup, "paid")
+
+    me = person(world).id
+
+    assert [%{by: :person, actor_id: ^me, words: "She pays" <> _, facts: facts}] =
+             Enum.filter(history(world, :cup), &(&1.kind == :goes_on_unpaid))
+
+    assert %{"missing_minor" => 4999, "paid_minor" => 1} = facts
+    world |> person(:packer) |> moves(:cup, "packed") |> assert_ok()
+  end
+
+  test "an order that is paid, or not at all, is not one to let go on", %{world: world} do
+    world = world |> person(:owner) |> sold(:cup, paid: false)
+
+    for name <- [:mug, :cup] do
+      world
+      |> act("lets it go on", &MishkaCommerce.let_order_go_on(thing(&1, name), as(&1)))
+      |> assert_refused(~r/a part is paid/)
+    end
+  end
+
+  test "each thing done to an order has its own permission", %{world: world} do
+    all = [
+      order_move: &MishkaCommerce.move_order(now(&1, :mug), "packed", as(&1)),
+      order_move: &MishkaCommerce.step_order_back(now(&1, :mug), "packed", as(&1)),
+      order_move: &MishkaCommerce.hold_order(now(&1, :mug), "Risk", as(&1)),
+      order_move: &MishkaCommerce.release_order(now(&1, :mug), as(&1)),
+      order_place:
+        &MishkaCommerce.place_order_by_hand(Ash.UUIDv7.generate(), snapshot(&1), as(&1)),
+      order_cancel: &MishkaCommerce.cancel_order(now(&1, :cup), %{end_reason: "No"}, as(&1))
+    ]
+
+    world = sold(world, :cup, paid: false)
+    areas = [:order, :order_move, :order_place, :order_cancel]
+
+    for {area, does} <- all do
+      names = for one <- areas, one != area, do: "admin:dashboard:commerce:#{one}"
+      world |> person(:"not_#{area}", names) |> act("may not #{area}", does) |> assert_forbidden()
+
+      holds = Enum.map([:order, area], &"admin:dashboard:commerce:#{&1}")
+      world |> person(area, holds) |> act("may #{area}", does) |> assert_ok()
+    end
+  end
+
+  test "a packer reads the address and moves, and makes and ends no order", %{world: world} do
+    world = person(world, :packer)
+    order = MishkaCommerce.get_order!(thing(world, :mug).id, as(world))
+    assert %{"country" => "US"} = order.ship_to
+
+    world
+    |> moves(:mug, "packed")
+    |> assert_ok()
+    |> act(
+      "makes one",
+      &MishkaCommerce.place_order_by_hand(Ash.UUIDv7.generate(), snapshot(&1), as(&1))
+    )
+    |> assert_forbidden()
+    |> act("ends one", &MishkaCommerce.cancel_order(thing(&1, :mug), %{end_reason: "No"}, as(&1)))
+    |> assert_forbidden()
   end
 
   test "the courier passes steps, and says a thing twice without harm", %{world: world} do

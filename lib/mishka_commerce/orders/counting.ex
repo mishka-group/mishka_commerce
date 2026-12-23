@@ -12,8 +12,8 @@ defmodule MishkaCommerce.Orders.Counting do
   |---|---|
   | `:awaiting` | nothing came yet, a transfer for example |
   | `:on_delivery` | nothing came, and it is paid at the door or at the pickup |
-  | `:held` | the money is held on the card |
-  | `:part_paid` | less came than the order costs |
+  | `:held` | the money is held on the card, all of it or what was missing |
+  | `:part_paid` | less came than the order costs. It goes no further, until a person says so (`:go_on_unpaid`) |
   | `:paid` | all of it is there, or it costs nothing |
   | `:partly_refunded`, `:refunded` | a part or all of what came went back |
   | `:failed` | nothing came and nothing will |
@@ -76,13 +76,15 @@ defmodule MishkaCommerce.Orders.Counting do
          do: order
   end
 
-  defp on_its_way(%{step_key: "placed", state: :open} = order) do
+  @doc "Brings an open order whose money lets it go on from Placed to Paid. Any other stays as it is."
+  @spec on_its_way(Order.t()) :: {:ok, Order.t()} | {:error, term()}
+  def on_its_way(%{step_key: "placed", state: :open} = order) do
     if Path.cleared?(order),
       do: written(order, :system_reach, %{to: "paid"}, Ask.told(Events.order_before_step())),
       else: {:ok, order}
   end
 
-  defp on_its_way(order), do: {:ok, order}
+  def on_its_way(order), do: {:ok, order}
 
   defp written(order, action, input, context \\ %{}) do
     Ash.update(order, input,
@@ -105,10 +107,13 @@ defmodule MishkaCommerce.Orders.Counting do
     end
   end
 
-  defp state(%{total_minor: total}, %{paid: %{minor: paid}, refunded: %{minor: refunded}}) do
+  defp state(%{total_minor: total} = order, %{paid: %{minor: paid}} = figures) do
+    %{refunded: %{minor: refunded}, coming: %{minor: coming}} = figures
+
     cond do
       refunded >= paid -> :refunded
       refunded > 0 -> :partly_refunded
+      paid < total and paid + coming >= total and held?(order) -> :held
       paid < total -> :part_paid
       true -> :paid
     end

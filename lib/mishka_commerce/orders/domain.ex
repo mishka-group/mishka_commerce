@@ -24,6 +24,7 @@ defmodule MishkaCommerce.Orders.Domain do
       define :step_order_back, action: :step_back, args: [:from]
       define :hold_order, action: :hold, args: [:hold_reason]
       define :release_order, action: :release
+      define :let_order_go_on, action: :go_on_unpaid
       define :cancel_order, action: :cancel
     end
 

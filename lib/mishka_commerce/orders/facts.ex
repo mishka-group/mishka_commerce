@@ -18,7 +18,7 @@ defmodule MishkaCommerce.Orders.Facts do
   alias MishkaCommerce.Carts.Snapshot
   alias MishkaCommerce.Events
   alias MishkaCommerce.Helpers.Shapes
-  alias MishkaCommerce.Orders.OrderLine
+  alias MishkaCommerce.Orders.{Order, OrderLine}
 
   guardedstruct do
     field :id, String.t(), enforce: true
@@ -114,6 +114,14 @@ defmodule MishkaCommerce.Orders.Facts do
   @doc "What a notice about the order has."
   @spec payload(struct()) :: map()
   def payload(order), do: %{order: of(order)}
+
+  @doc """
+  What the notice that an order was placed has: the order as it is stored, so one that was paid as it was placed says so. The notice is
+  told after the commit.
+  """
+  @spec placed(struct()) :: map()
+  def placed(%{id: id, site_id: site_id}),
+    do: Order |> Ash.get!(id, tenant: site_id, authorize?: false) |> payload()
 
   @doc "What a question about an action on an order has."
   @spec asked(Ash.Changeset.t(), map() | nil) :: {:ok, map()}
