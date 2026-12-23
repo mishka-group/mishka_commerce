@@ -19,7 +19,6 @@ defmodule MishkaCommerce.Catalogue.MenuEntry do
 
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
-  alias MishkaCommerce.Catalogue.Calculations.MenuShown
   alias MishkaCommerceWeb.Parts.Catalogue.{CollectionCards, CollectionRows}
   alias MishkaCommerceWeb.Templates.StepCards
 
@@ -43,10 +42,6 @@ defmodule MishkaCommerce.Catalogue.MenuEntry do
           get :read
           destroy :read
         end
-
-        preload do
-          always [:shown]
-        end
       end
 
       row do
@@ -57,7 +52,7 @@ defmodule MishkaCommerce.Catalogue.MenuEntry do
         default_sort menu_position: :asc, id: :asc
 
         column :name do
-          requires [:shown]
+          requires [:kind, :match, :rules, :hidden]
           label fn -> dgettext("mishka_gervaz", "Collection") end
         end
       end
@@ -118,9 +113,5 @@ defmodule MishkaCommerce.Catalogue.MenuEntry do
     attribute :hidden, :boolean, public?: true
     attribute :menu_position, :integer, public?: true
     attribute :removed_at, :utc_datetime_usec
-  end
-
-  calculations do
-    calculate :shown, :integer, MenuShown
   end
 end

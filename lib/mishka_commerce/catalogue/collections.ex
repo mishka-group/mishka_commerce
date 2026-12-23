@@ -13,7 +13,9 @@ defmodule MishkaCommerce.Catalogue.Collections do
   Everything here reads as the system: who may ask is the caller's to decide, by the policies of the collection they read.
   A page hands it a collection the person was given.
 
-  Many collections are counted in one query for each 20 of them, however many products there are.
+  A count asks for what fits and never for the order, and stops at a thousand: `{:exact, 18}` or `{:at_least, 1000}`, so a
+  collection of a whole store costs no more than one of a shelf. A page asks it after it is drawn
+  (`MishkaCommerceWeb.Shared.Counting`).
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
@@ -30,12 +32,15 @@ defmodule MishkaCommerce.Catalogue.Collections do
   alias MishkaCommerce.Stock.Preparations.OnTheSite
 
   @at_once 20
-  @names for i <- 1..@at_once, do: {:"in_#{i}", :"shown_#{i}"}
+  @most 1_000
   @flags for i <- 1..@at_once, do: :"flag_#{i}"
   @just_outside 4
 
-  @typedoc "How many products a collection has, and how many of them the site shows."
-  @type standing :: %{count: non_neg_integer(), shown: non_neg_integer()}
+  @typedoc "How many there are, or that there are at least that many."
+  @type count :: {:exact, non_neg_integer()} | {:at_least, pos_integer()}
+
+  @typedoc "All that is in a collection, or what the site shows of it."
+  @type which :: :all | :shown
 
   ## One collection
 
@@ -62,14 +67,37 @@ defmodule MishkaCommerce.Catalogue.Collections do
     do: Query.for_read(Product, :read, %{}, tenant: site_id, authorize?: false)
 
   @doc """
+  How many products are in `collection`, or with `:shown` how many the site shows of it, which is none of a hidden one. It
+  counts to `most` and no further; `:every` counts them all, for a file.
+  """
+  @spec count(Collection.t(), which(), pos_integer() | :every) :: count()
+  def count(collection, which \\ :all, most \\ @most)
+  def count(%{hidden: true}, :shown, _most), do: {:exact, 0}
+
+  def count(%{site_id: site_id} = collection, which, most),
+    do: site_id |> products() |> Query.filter(^seen(collection, which)) |> upto(most)
+
+  defp seen(collection, :all), do: holding(collection)
+
+  defp seen(%{site_id: site_id} = collection, :shown),
+    do: expr(^holding(collection) and ^OnTheSite.shown(site_id))
+
+  defp upto(query, :every), do: {:exact, Ash.count!(query)}
+
+  defp upto(query, most) do
+    case query |> Query.limit(most + 1) |> Ash.count!() do
+      count when count > most -> {:at_least, most}
+      count -> {:exact, count}
+    end
+  end
+
+  @doc """
   A query of products put in the order of `collection`, which is the order of the site. An order by name is by the name in
   `language`, the main one of the site when not said.
   """
   @spec in_order(Query.t(), Collection.t(), String.t() | nil) :: Query.t()
   def in_order(query, collection, language \\ nil),
     do: Query.sort(query, order(collection, language))
-
-  defp order(collection, language \\ nil)
 
   defp order(%{sort: :name, site_id: site_id}, language),
     do: [{:name_in, {%{language: language || main(site_id)}, :asc_nils_last}}, {:id, :asc}]
@@ -110,31 +138,24 @@ defmodule MishkaCommerce.Catalogue.Collections do
 
   @doc """
   For a collection by a rule: how many live products the store has, how many fit, and how many each rule fits alone, in the
-  order of the rules.
+  order of the rules. What fits is counted as `count/3` does.
   """
-  @spec fits(Collection.t()) :: %{
-          live: non_neg_integer(),
-          all: non_neg_integer(),
-          each: [non_neg_integer()]
-        }
+  @spec fits(Collection.t()) :: %{live: non_neg_integer(), all: count(), each: [count()]}
   def fits(%{rules: rules, site_id: site_id} = collection) do
-    named = Enum.zip(@flags, rules)
+    live = live(site_id)
 
-    each =
-      for {name, rule} <- named, do: counting(name, CollectionFields.holds(rule, site_id))
-
-    found =
-      site_id
-      |> live()
-      |> Ash.aggregate!([{:live, :count, []}, counting(:all, holding(collection)) | each])
-
-    %{live: found.live, all: found.all, each: for({name, _rule} <- named, do: found[name])}
+    %{
+      live: Ash.count!(live),
+      all: count(collection),
+      each:
+        for(
+          rule <- rules,
+          do: live |> Query.filter(^CollectionFields.holds(rule, site_id)) |> upto(@most)
+        )
+    }
   end
 
   defp live(site_id), do: site_id |> products() |> Query.filter(status == :live)
-
-  defp counting(name, expression),
-    do: {name, :sum, expr: expr(if ^expression, do: 1, else: 0), expr_type: :integer, default: 0}
 
   @doc """
   The live products that miss one rule and fit all the others, at most #{@just_outside}, each with the rule it misses. None while
@@ -193,47 +214,22 @@ defmodule MishkaCommerce.Catalogue.Collections do
 
   ## Many collections
 
-  @doc "How many products each of `collections` has and the site shows, by its id."
-  @spec standings([Collection.t()]) :: %{String.t() => standing()}
-  def standings(collections) do
+  @doc """
+  The first `count` products of each of `collections`, by the id of the collection, as `Product` with its `listed`: one query
+  for which they are and one read of them, whatever the number of collections. With `:shown` those the site shows.
+  """
+  @spec first([Collection.t()], pos_integer(), which()) :: %{String.t() => [Product.t()]}
+  def first(collections, count, which \\ :all) do
     collections
     |> Enum.group_by(& &1.site_id)
     |> Enum.flat_map(fn {site_id, collections} ->
-      collections |> Enum.chunk_every(@at_once) |> Enum.flat_map(&counted(&1, site_id))
+      first_of(site_id, collections, count, which)
     end)
     |> Map.new()
   end
 
-  defp counted(collections, site_id) do
-    named = Enum.zip(collections, @names)
-    shown = OnTheSite.shown(site_id)
-
-    aggregates =
-      Enum.flat_map(named, fn {collection, {all, seen}} ->
-        holding = holding(collection)
-        [counting(all, holding), counting(seen, expr(^holding and ^shown))]
-      end)
-
-    found = site_id |> products() |> Ash.aggregate!(aggregates)
-
-    for {%{id: id}, {all, seen}} <- named,
-        do: {id, %{count: found[all], shown: found[seen]}}
-  end
-
   @doc """
-  The first `count` products of each of `collections`, by the id of the collection, as `Product` with its `listed`: one query
-  for which they are and one read of them, whatever the number of collections.
-  """
-  @spec first([Collection.t()], pos_integer()) :: %{String.t() => [Product.t()]}
-  def first(collections, count) do
-    collections
-    |> Enum.group_by(& &1.site_id)
-    |> Enum.flat_map(fn {site_id, collections} -> first_of(site_id, collections, count) end)
-    |> Map.new()
-  end
-
-  @doc """
-  Up to `count` live products that share a collection with `product`, in the order of its collections and of each of them: what
+  Up to `count` products the site shows that share a collection with `product`, in the order of its collections and of each of them: what
   the shop shows beside it once nothing more was bought together with it. A hidden collection says nothing to a buyer, so it
   counts for nothing here.
   """
@@ -242,17 +238,17 @@ defmodule MishkaCommerce.Catalogue.Collections do
     collections =
       [id] |> of_products(site_id) |> Map.get(id, []) |> Enum.reject(& &1.hidden)
 
-    found = first(collections, count + 1)
+    found = first(collections, count + 1, :shown)
 
     collections
     |> Enum.flat_map(&Map.get(found, &1.id, []))
-    |> Enum.filter(&(&1.status == :live and &1.id != id))
+    |> Enum.reject(&(&1.id == id))
     |> Enum.uniq_by(& &1.id)
     |> Enum.take(count)
   end
 
-  defp first_of(site_id, collections, count) do
-    pairs = first_ids(site_id, collections, count)
+  defp first_of(site_id, collections, count, which) do
+    pairs = first_ids(site_id, collections, count, which)
     ids = pairs |> Enum.map(&elem(&1, 1)) |> Enum.uniq()
 
     products =
@@ -266,12 +262,12 @@ defmodule MishkaCommerce.Catalogue.Collections do
     Enum.group_by(pairs, &elem(&1, 0), &products[elem(&1, 1)])
   end
 
-  defp first_ids(site_id, collections, count) do
+  defp first_ids(site_id, collections, count, which) do
     [base | more] =
       Enum.map(collections, fn %{id: id} = collection ->
         [
-          filter: expr(site_id == ^site_id and ^holding(collection)),
-          sort: order(collection),
+          filter: expr(site_id == ^site_id and ^seen(collection, which)),
+          sort: order(collection, nil),
           limit: count,
           calculations: %{held_by: calc(^id, type: :string)}
         ]
@@ -306,22 +302,19 @@ defmodule MishkaCommerce.Catalogue.Collections do
     )
   end
 
-  @doc "`counts/1`, and `loose`: the live products in no collection of their store."
-  @spec numbers(map()) :: %{atom() => non_neg_integer()}
-  def numbers(%{site_id: site_id} = actor) do
-    opts = Reader.opts(actor)
+  @doc """
+  How many live products are in no collection, of the store or, for a master on All stores, of every store, as `opts` (`tenant:`
+  and `actor:`) may read them.
+  """
+  @spec loose(keyword(), pos_integer() | :every) :: count()
+  def loose(opts, most \\ @most) do
+    site_id = opts[:tenant]
 
-    loose =
-      Product
-      |> Query.for_read(Reader.action(site_id, :read, :master_read), %{}, opts)
-      |> Ash.aggregate!([loose(site_id)], opts)
-
-    actor |> counts() |> Map.merge(loose)
+    Product
+    |> Query.for_read(Reader.action(site_id, :read, :master_read), %{}, opts)
+    |> Query.filter(status == :live and ^in_none(site_id))
+    |> upto(most)
   end
-
-  @doc "The live products in no collection, as an aggregate among others of a store's products, or of every store's with nil."
-  @spec loose(String.t() | nil) :: tuple()
-  def loose(site_id), do: counting(:loose, expr(status == :live and ^in_none(site_id)))
 
   @doc "The expression over a product that is true for one in no collection of its store, or of every store with nil."
   @spec in_none(String.t() | nil) :: term()

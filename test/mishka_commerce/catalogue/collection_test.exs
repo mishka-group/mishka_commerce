@@ -91,6 +91,12 @@ defmodule MishkaCommerce.Catalogue.CollectionTest do
       world = world |> stocked(:mug, 4)
       found = fits(world, rules)
       assert :mug in found and :bowl not in found
+
+      # A visitor can order one that is sold ahead, so it is in, as it is on the site.
+      {:ok, _saved} =
+        save(world, :bowl, %{sold_out_way: :pre_order, pre_order_ship_by: ~D[2099-01-01]})
+
+      assert :bowl in fits(world, rules)
     end
 
     test "a value that looks like SQL is a value", %{world: world} do
@@ -105,7 +111,9 @@ defmodule MishkaCommerce.Catalogue.CollectionTest do
       world = collection(world, :two, rules: [{"price", "under", 5000}, {"type", "is", "Mugs"}])
       two = thing(world, :two)
 
-      assert Collections.fits(two) == %{live: 3, all: 1, each: [2, 1]}
+      assert Collections.fits(two) ==
+               %{live: 3, all: {:exact, 1}, each: [exact: 2, exact: 1]}
+
       assert [{%{id: id}, %{"field" => "type"}}] = Collections.just_outside(two)
       assert [id] == ids(world, [:bowl])
       assert Collections.just_outside(%{two | match: :any}) == []
@@ -504,6 +512,31 @@ defmodule MishkaCommerce.Catalogue.CollectionTest do
     |> assert_announced("products", :changed)
   end
 
+  # What the database is asked by `fun`, in this process.
+  defp asked(fun) do
+    me = self()
+    id = make_ref()
+    event = MishkaCommerce.Repo.config()[:telemetry_prefix] ++ [:query]
+    :ok = :telemetry.attach(id, event, &__MODULE__.heard/4, me)
+    fun.()
+    :telemetry.detach(id)
+    all_asked([])
+  end
+
+  @doc false
+  def heard(_event, _measurements, %{query: sql}, test) when self() == test,
+    do: send(test, {:asked, sql})
+
+  def heard(_event, _measurements, _metadata, _test), do: :ok
+
+  defp all_asked(found) do
+    receive do
+      {:asked, sql} -> all_asked([sql | found])
+    after
+      0 -> Enum.reverse(found)
+    end
+  end
+
   describe "many at once" do
     test "are counted and pictured in a number of queries that does not grow", %{world: world} do
       world =
@@ -517,12 +550,52 @@ defmodule MishkaCommerce.Catalogue.CollectionTest do
       all = MishkaCommerce.list_collections!(as(world))
 
       load = &Ash.load!(&1, [:listed], as(world))
+      {_few, some} = MishkaCommerce.Test.queries(fn -> load.(few) end)
+      assert_queries(world, some, &tap(&1, fn _world -> load.(all) end))
 
-      assert Enum.map(load.(all), & &1.listed.count) |> Enum.sort() ==
-               List.duplicate(1, 12) ++ List.duplicate(2, 12)
+      assert all |> Enum.map(&Collections.count/1) |> Enum.sort() ==
+               List.duplicate({:exact, 1}, 12) ++ List.duplicate({:exact, 2}, 12)
+    end
 
-      assert_queries(world, 20, &tap(&1, fn _world -> load.(few) end))
-      assert_queries(world, 22, &tap(&1, fn _world -> load.(all) end))
+    test "a count stops at the most it was asked for, and asks for no order", %{world: world} do
+      world =
+        world
+        |> collection(:cheap, rules: [{"price", "under", 9_000}], sort: :best)
+        |> collection(:shut, products: [:mug, :vase], hidden: true)
+
+      cheap = thing(world, :cheap)
+      assert Collections.count(cheap) == {:exact, 3}
+      assert Collections.count(cheap, :all, 3) == {:exact, 3}
+      assert Collections.count(cheap, :all, 2) == {:at_least, 2}
+      assert Collections.count(cheap, :shown, :every) == {:exact, 3}
+      assert Collections.count(thing(world, :shut)) == {:exact, 2}
+      assert Collections.count(thing(world, :shut), :shown) == {:exact, 0}
+
+      [sql] = asked(fn -> Collections.count(cheap) end)
+      assert sql =~ "LIMIT"
+      refute sql =~ "ORDER BY" or sql =~ "CASE" or sql =~ "stock_levels"
+    end
+
+    test "what stands beside a product is what the site shows, and drafts take no place", %{
+      world: world
+    } do
+      world =
+        world
+        |> draft(:first)
+        |> draft(:second)
+        |> collection(:table, products: [:first, :second, :mug, :bowl, :vase])
+
+      beside = fn world ->
+        ids = world |> thing(:mug) |> Collections.beside(2) |> Enum.map(& &1.id)
+        for name <- [:bowl, :vase], thing(world, name).id in ids, do: name
+      end
+
+      assert beside.(world) == [:bowl, :vase]
+
+      assert world
+             |> stocked(:vase, 1)
+             |> setting("commerce.stock.hide_sold_out", true)
+             |> beside.() == [:vase]
     end
 
     test "which collections products are in, and which are in none", %{world: world} do
@@ -542,7 +615,8 @@ defmodule MishkaCommerce.Catalogue.CollectionTest do
                bowl => [table]
              }
 
-      assert %{all: 2, hand: 1, rule: 1, hidden: 0, loose: 1} = Collections.numbers(person(world))
+      assert %{all: 2, hand: 1, rule: 1, hidden: 0} = Collections.counts(person(world))
+      assert Collections.loose(as(world)) == {:exact, 1}
       assert Collections.known?([cheap, cheap, table], site_id)
       refute Collections.known?(ids(world, [:gone]), site_id)
     end

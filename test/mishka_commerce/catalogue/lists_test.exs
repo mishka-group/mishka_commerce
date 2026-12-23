@@ -28,7 +28,7 @@ defmodule MishkaCommerce.Catalogue.ListsTest do
     |> person(:owner)
   end
 
-  test "the tabs and the tiles are counted in three queries, for one store and for all" do
+  test "the tabs and the tiles are counted in four queries, for one store and for all" do
     world = shop() |> store(:tea) |> live(:bowl) |> store(:kiln) |> person(:owner)
     world = world |> stocked({:mug, %{"Glaze" => "Oat"}}, 30)
 
@@ -50,7 +50,7 @@ defmodule MishkaCommerce.Catalogue.ListsTest do
 
     {counts, queries} = Test.queries(fn -> Catalogue.counts(as(world)) end)
     assert counts == counted
-    assert queries <= 3
+    assert queries <= 4
 
     master = Catalogue.counts(actor: world |> person(:master) |> person())
     assert master.live >= 3

@@ -12,6 +12,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CollectionsTest do
   alias MishkaCmsCore.ErrorsExceptions.NotFoundError
   alias MishkaCommerce.Test
   alias MishkaCommerce.Test.World
+  alias MishkaGervaz.Table.Web.Live
 
   defmodule Season do
     @moduledoc false
@@ -44,6 +45,16 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CollectionsTest do
     view
   end
 
+  # The test client draws what a live component in a stream says as its row is drawn again; a browser does at once.
+  defp cards(view) do
+    Phoenix.LiveView.send_update(view.pid, Live,
+      id: "commerce-collections-table",
+      gervaz_refresh: true
+    )
+
+    at_rest(view)
+  end
+
   defp press(view, testid) do
     view |> element("[data-testid=#{testid}]") |> render_click()
     at_rest(view)
@@ -74,7 +85,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CollectionsTest do
     collection(%{world | stores: %{shop: Test.store()}}, :elsewhere)
 
     view = open(keeper)
-    page = render(view)
+    page = cards(view)
     assert page =~ named(world, :table) and page =~ named(world, :cheap)
     refute page =~ "Elsewhere"
     assert page =~ "Picked by hand" and page =~ "2 products"

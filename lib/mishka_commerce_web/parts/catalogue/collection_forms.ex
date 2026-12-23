@@ -19,6 +19,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionForms do
   alias MishkaCommerce.Conditions
   alias MishkaCommerce.Helpers.FormStore
   alias MishkaCommerceWeb.Design
+  alias MishkaCommerceWeb.Parts.Catalogue.{CollectionCards, CollectionCount}
   alias MishkaCommerceWeb.Parts.Offers.Fields
 
   @doc "The two ways a collection is filled."
@@ -126,19 +127,28 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionForms do
   @spec counted?(map()) :: boolean()
   def counted?(state), do: not is_nil(asked(state))
 
-  @doc "How many live products fit the rules of the form right now."
-  @spec fits(map()) :: String.t()
+  @doc "How many live products fit the rules of the form right now, counted once they are drawn."
+  @spec fits(map()) :: String.t() | Phoenix.LiveView.Rendered.t()
   def fits(state) do
     case asked(state) do
       nil -> ""
-      collection -> collection |> Collections.fits() |> said()
+      collection -> CollectionCount.of(collection, :fits)
     end
   end
 
-  defp said(%{all: 0}),
+  @doc "What `Collections.fits/1` found, in a sentence."
+  @spec said(map()) :: String.t()
+  def said(%{all: {:exact, 0}}),
     do: gettext("No live product fits right now. The collection fills by itself when one does.")
 
-  defp said(%{all: all, live: live}) do
+  def said(%{all: {:at_least, _count} = more, live: live}) do
+    gettext("{$count} of the {$live} live products fit right now.",
+      count: CollectionCards.number(more),
+      live: Localized.number(live)
+    )
+  end
+
+  def said(%{all: {:exact, all}, live: live}) do
     gettext(
       """
       .input {$count :number}

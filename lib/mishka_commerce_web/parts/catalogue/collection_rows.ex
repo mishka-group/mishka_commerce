@@ -13,7 +13,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionRows do
   alias MishkaCmsCore.Localized
   alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerceWeb.Design
-  alias MishkaCommerceWeb.Parts.Catalogue.ProductRow
+  alias MishkaCommerceWeb.Parts.Catalogue.{CollectionCount, ProductRow}
 
   @doc "The page of the product."
   @spec path(map()) :: String.t()
@@ -74,20 +74,8 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionRows do
 
   @doc "A collection in the menu."
   @spec menu_entry(map(), map()) :: map()
-  def menu_entry(%{name: name, shown: shown}, _state),
-    do: %{name: name, note: shown_words(shown)}
-
-  defp shown_words(count) do
-    gettext(
-      """
-      .input {$count :number}
-      .match $count
-      one {{{$count} product shown on the site}}
-      *   {{{$count} products shown on the site}}\
-      """,
-      count: count
-    )
-  end
+  def menu_entry(%{name: name} = collection, _state),
+    do: %{name: name, note: CollectionCount.of(collection, :shown)}
 
   @spec menu_empty() :: String.t()
   def menu_empty, do: gettext("Turn on \"Show in the menu\" on the page of a collection.")
