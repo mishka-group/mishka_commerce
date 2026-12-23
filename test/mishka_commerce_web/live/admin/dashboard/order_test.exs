@@ -286,6 +286,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrderTest do
       view = open(site, world)
       banner = words(view, "commerce-order-banner-part_paid")
       assert banner =~ "$30.00 of $50.00 is still to pay"
+      assert banner =~ "Ask the buyer for it"
+      refute banner =~ "link"
       refute there?(view, "next")
       press(view, "banner-ask_go_on")
       yes(view, "They pay at the shop")

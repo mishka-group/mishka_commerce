@@ -216,6 +216,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
     confirm = [
       title: gettext("Mark {$number} as delivered?", number: order.number),
       body: gettext("Only when the buyer has it. The order is done then."),
+      tone: :info,
       confirm_label: gettext("Yes, they have it")
     ]
 
@@ -316,6 +317,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
           "Look at your bank account or your till first. {$number} counts as paid then. This cannot be taken back.",
           number: order.number
         ),
+      tone: :warn,
       confirm_label: gettext("Yes, it is there")
     ]
 

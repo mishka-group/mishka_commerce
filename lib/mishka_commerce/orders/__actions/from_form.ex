@@ -110,7 +110,7 @@ defmodule MishkaCommerce.Orders.Actions.FromForm do
     |> put(:email, form.email)
     |> put(:name, form.name)
     |> put(:pay, way)
-    |> put(:place, sent? && place(form))
+    |> put(:place, if(sent?, do: place(form)))
     |> Making.builder()
     |> case do
       {:ok, wanted} -> sent(wanted, site_id)

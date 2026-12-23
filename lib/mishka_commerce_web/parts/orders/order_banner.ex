@@ -127,13 +127,7 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderBanner do
         missing: Money.format(money.missing),
         total: Money.format(money.total)
       ),
-      if(order.stage == :placed,
-        do:
-          gettext(
-            "The order waits for the rest. Send the buyer a link to pay it, or let the order go on without it."
-          ),
-        else: gettext("Send the buyer a link to pay the rest, or let the order go on without it.")
-      ),
+      rest(order, can),
       [
         button(can.link, "payment_link", gettext("Make a payment link"), true),
         button(can.go_on, "ask_go_on", gettext("Let it go on"), false)
@@ -161,8 +155,12 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderBanner do
       :bad,
       "warn",
       gettext("The payment failed"),
-      gettext(
-        "No money came. Send the buyer a link to pay again, or cancel the order so its stock is for sale."
+      if(can.link,
+        do:
+          gettext(
+            "No money came. Send the buyer a link to pay again, or cancel the order so its stock is for sale."
+          ),
+        else: gettext("No money came. Cancel the order, so its stock is for sale again.")
       ),
       [button(can.link, "payment_link", gettext("Make a payment link"), true), cancel(desk)]
     )
@@ -198,6 +196,24 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderBanner do
   end
 
   defp unpaid(_order, _desk), do: nil
+
+  defp rest(%{stage: :placed}, %{link: true}),
+    do:
+      gettext(
+        "The order waits for the rest. Send the buyer a link to pay it, or let the order go on without it."
+      )
+
+  defp rest(%{stage: :placed}, _no_link),
+    do:
+      gettext(
+        "The order waits for the rest. Ask the buyer for it, or let the order go on without it."
+      )
+
+  defp rest(_on_its_way, %{link: true}),
+    do: gettext("Send the buyer a link to pay the rest, or let the order go on without it.")
+
+  defp rest(_on_its_way, _no_link),
+    do: gettext("Ask the buyer for the rest, or let the order go on without it.")
 
   defp waits(%{link: true}), do: gettext("Send the buyer a link to pay it.")
   defp waits(_no_link), do: gettext("It can be packed once its money is there.")
