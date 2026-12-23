@@ -15,4 +15,9 @@ defmodule MishkaCommerce.Helpers.Shapes do
 
   def to_data(list) when is_list(list), do: Enum.map(list, &to_data/1)
   def to_data(value), do: value
+
+  @doc "The value of `name` in a kept map, whether it was read from the table, by text, or was just written."
+  @spec at(map() | nil, atom()) :: term()
+  def at(nil, _name), do: nil
+  def at(%{} = kept, name), do: Map.get(kept, name) || Map.get(kept, Atom.to_string(name))
 end

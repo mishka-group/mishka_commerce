@@ -82,7 +82,7 @@ defmodule MishkaCommerce.Test.Pay do
     do: thing(world, {:connection, site_id(world), provider})
 
   @doc """
-  What a buyer buys for `minor` in all: one thing, with what `more` says. With `:tax`, an answer of the tax service, the
+  What a buyer buys for `minor` in all: one thing, sent by post, with what `more` says. With `:tax`, an answer of the tax service, the
   tax is on it.
   """
   @spec bought(non_neg_integer(), String.t(), map()) :: Snapshot.t()
@@ -95,6 +95,7 @@ defmodule MishkaCommerce.Test.Pay do
     {:ok, snapshot} =
       %{currency: currency, items_minor: costs, total_minor: minor}
       |> Map.merge(%{lines: [line], tax_minor: counted, tax_included: included})
+      |> Map.merge(%{ship_to: %{country: "US"}, delivery: %{key: "rate:post", name: "By post"}})
       |> Map.merge(more)
       |> Snapshot.builder()
 

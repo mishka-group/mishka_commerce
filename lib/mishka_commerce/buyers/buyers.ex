@@ -42,9 +42,12 @@ defmodule MishkaCommerce.Buyers do
       merge, which may still be rolled back.
   """
 
+  use Gettext, backend: MishkaCmsCore.Gettext
+
   require Ash.Query
 
   alias Ash.Changeset
+  alias Ash.Error.Changes.InvalidChanges
   alias MishkaCmsCore.Accounts.User
   alias MishkaCommerce.Buyers.{Address, Consent, Customer, Helpers, StoreCredit}
   alias MishkaCommerce.Money
@@ -223,6 +226,49 @@ defmodule MishkaCommerce.Buyers do
           {:ok, struct()} | {:error, term()}
   def refund_as_credit(%Customer{} = customer, minor, refund_id, order_id \\ nil),
     do: line(customer, :system_refund, %{amount: minor, refund_id: refund_id, order_id: order_id})
+
+  @doc """
+  Gives the store credit back that the order `order_id` was paid with, once for each order: to who has the customer now, and less
+  what a refund of the order returned as credit already. Inside the caller's transaction. The answer is the line, or nil when there
+  is nothing to give, or nobody any more, since they were erased.
+
+  Credit in a currency the store no longer has is refused: a line of another currency would change what it is worth.
+  """
+  @spec return_credit(String.t(), String.t()) :: {:ok, struct() | nil} | {:error, term()}
+  def return_credit(order_id, site_id) do
+    lines =
+      StoreCredit
+      |> Ash.Query.filter(order_id == ^order_id and kind in [:spent, :refund])
+      |> Ash.read!(tenant: site_id, authorize?: false)
+
+    with minor when minor > 0 <- -Enum.sum_by(lines, & &1.amount_minor),
+         %{} = spent <- Enum.find(lines, &(&1.kind == :spent)),
+         %Customer{erased_at: nil} = customer <- stayed(spent.customer_id, site_id) do
+      if credit(customer).currency == spent.currency,
+        do: refund_as_credit(customer, minor, order_id, order_id),
+        else: {:error, old_currency()}
+    else
+      _nothing_to_give -> {:ok, nil}
+    end
+  end
+
+  defp stayed(id, site_id) do
+    case Ash.get!(Customer, id, tenant: site_id, authorize?: false, not_found_error?: false) do
+      %{merged_into_id: "" <> _ = kept} -> stayed(kept, site_id)
+      customer -> customer
+    end
+  end
+
+  defp old_currency do
+    InvalidChanges.exception(
+      fields: [:id],
+      message:
+        dgettext(
+          "errors",
+          "This order was paid with store credit in the currency the store had before."
+        )
+    )
+  end
 
   defp line(%{id: id, site_id: site_id}, action, facts) do
     StoreCredit

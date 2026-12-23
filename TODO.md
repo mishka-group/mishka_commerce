@@ -70,6 +70,35 @@ grep -rn "# TODO" lib
 - With their lanes: the custom fields' card, the payment fee of "Money on one unit", "Ask Automation".
 - The phone board (#64) has a live switch and one sheet for price and stock. Here the phone has the page in one column.
 
+## Order flow
+
+- Drawn when their lane lands, and by nothing until then. Automation (7.x): the tile and the list of workflows that start at a step, and the
+  line that Automation is off. Import / Export (8.1). The pages of orders (5.2): the links from a step to the orders that wait at it.
+  Extend: "Open the plugin" of a plugin's step (#28).
+- In the place of "Where the steps show" stands "What the buyer follows", until the pages and emails it lists exist (#28).
+- Order flow stands under Commerce until Extend exists: that lane gives it `parent: "commerce.extend"` and takes it out of
+  `@before_its_parent` in `areas_test.exs`.
+
+## Orders
+
+- An order that waits for its first money for days is not ended by itself, and none is put on hold for its risk: rules of lane 5.2
+  (#26, #27).
+- An order made by hand has no page yet: `MishkaCommerce.place_order_by_hand/3` is called by lane 5.2 (#26).
+- What a payment's order is, and the tax collected, on the pages of money: lane 5.2 or the numbers lane.
+- An order paid with store credit in a currency the store no longer has cannot be cancelled: the credit has no currency to go
+  back to. The sentence says so. Lane 5.2: cancel it, and say in the history that a person gives the credit by hand.
+- What a courier says passes the steps between, a plugin's own too: its `ready/2` is not asked, and no history line and no
+  `step_done` tells of a step that was passed. Lane 6.1.
+- An order with nothing to send goes Packed and Shipped all the same. Its lines say `delivered: false`, and `Path.goes?/2` is the one place to
+  change. The lane of digital goods.
+- A cancel is told as `commerce:order:changed`. A notice of its own, `commerce:order:cancelled`: lane 5.3, before the emails.
+- The checkout asks `Buyers.blocked?/2` before it opens a payment, since orders do not. Lane 5.1.
+- A guest has no way to read their order after paying. It needs a random token, kept as a hash, for the thank-you page and the link in the
+  email. Lane 5.1.
+- Money given back as store credit is not counted as given back, so such an order is not cancelled. Lane 6.2.
+- A discount a person gives by hand on a new order has to be a part of `Offers.Applied`. Lane 5.2 (#26).
+- What an order is missing, the button that lets it go on, and money that came after a cancel (`Pay.late/2`) are drawn on One order. Lane 5.2 (#27).
+
 ## Payments, One provider and Tax
 
 - With mishka_pay 0.0.4 of Hex there is no way to pay by hand, and a live key pasted among the test keys is not refused:

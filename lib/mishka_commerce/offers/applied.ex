@@ -10,9 +10,14 @@ defmodule MishkaCommerce.Offers.Applied do
 
   `why_not` says why a typed code does not count. Its `sentence` is for the buyer, `told_staff` for a person
   who may see the discount.
+
+  An attempt to pay keeps it as plain data until its order is placed (`MishkaCommerce.Carts.Snapshot`), and `builder/1`
+  reads that back as the same answer.
   """
 
   use GuardedStruct
+
+  alias MishkaCommerce.Offers.Cart
 
   guardedstruct do
     field :currency, String.t(), enforce: true
@@ -43,7 +48,19 @@ defmodule MishkaCommerce.Offers.Applied do
     field :code_id, String.t(),
       doc: "The typed code by its id, for the cart to keep, once it is said to be one."
 
-    field :cart, struct(), doc: "The cart this is the price of."
-    field :plain, struct(), doc: "The same discounts before a plugin changed an amount."
+    field :cart, struct(), struct: Cart, doc: "The cart this is the price of."
+
+    dynamic_field :plain,
+      validator: {__MODULE__, :plain},
+      doc: "The same discounts before a plugin changed an amount."
   end
+
+  @doc false
+  def plain(field, kept) when kept == %{}, do: {:ok, field, nil}
+
+  def plain(field, %{} = kept) when not is_struct(kept) do
+    with {:ok, applied} <- builder(kept), do: {:ok, field, applied}
+  end
+
+  def plain(field, value), do: {:ok, field, value}
 end

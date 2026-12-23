@@ -123,6 +123,19 @@ defmodule MishkaCommerce.Delivery.SettledTest do
   end
 
   describe "what the order keeps" do
+    defp free_delivery(minor) do
+      part = %{discount_id: "one", name: "Free", kind: "free_delivery", delivery_minor: minor}
+
+      %{
+        currency: "USD",
+        items_minor: 4_800,
+        delivery_off_minor: minor,
+        total_minor: 4_800,
+        plain: nil,
+        parts: [part]
+      }
+    end
+
     test "of a rate: its days, its zone and what it cost before a discount", %{world: world} do
       world = rate(world, :post, :here)
       zone = thing(world, :here).id
@@ -140,7 +153,12 @@ defmodule MishkaCommerce.Delivery.SettledTest do
                }
              } = free = Answer.to_snapshot(offer, off_minor: 600)
 
-      assert {:ok, snapshot} = free |> cart(%{country: "US"}) |> Snapshot.builder()
+      free = cart(free, %{country: "US"})
+      assert {:error, [%{field: :discounts}]} = Snapshot.builder(free)
+
+      assert {:ok, snapshot} =
+               free |> Map.put(:discounts, free_delivery(600)) |> Snapshot.builder()
+
       assert Snapshot.of(%{snapshot: Snapshot.dump(snapshot)}) == snapshot
     end
 
