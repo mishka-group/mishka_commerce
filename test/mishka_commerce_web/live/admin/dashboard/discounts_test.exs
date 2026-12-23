@@ -773,7 +773,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
       press(view, "commerce-discount-make-codes")
       html = fill(view, "commerce-discount-many", %{"count" => "501", "prefix" => "MAKERS"})
       assert unmarked(html) =~ "501 codes are being made"
-      assert words(view, "commerce-discount-codes-waiting") == "1 more are being made."
+      assert words(view, "commerce-discount-codes-waiting") == "1 more is being made."
       refute has_element?(view, "[data-testid=commerce-discount-export-codes]")
       assert_raise NotFoundError, fn -> get(seller, "#{@path}/#{spring.id}/codes") end
 

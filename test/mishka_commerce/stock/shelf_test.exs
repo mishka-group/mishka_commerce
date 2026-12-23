@@ -12,6 +12,7 @@ defmodule MishkaCommerce.Stock.ShelfTest do
 
   @numbers [:on_shelf, :held, :to_sell, :state, :coming, :waiting, :lasts, :is_set]
 
+  alias MishkaCmsCore.Localized
   alias MishkaCommerce.{Events, Stock, Test}
   alias MishkaCommerce.Helpers.TimeZones
   alias MishkaCommerce.Stock.{Batch, Location, Shelf, StockMove}
@@ -262,7 +263,7 @@ defmodule MishkaCommerce.Stock.ShelfTest do
                  Stock.count([%{id: shelf(world, :mug).id, units: 2, seen: 0}], as(world))
 
         assert [{:counted, 2, 0, 2, note}] = log(world)
-        assert note =~ Date.to_iso8601(today)
+        assert note == "Shelf count of #{Localized.date(today)}"
       end
     end
   end

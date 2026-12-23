@@ -11,6 +11,7 @@ defmodule MishkaCommerceWeb.Parts.Buyers.SegmentCells do
   require Ash.Query
 
   alias MishkaCmsCore.Localized
+  alias MishkaCommerce.Buyers.Helpers
   alias MishkaCommerceWeb.Components
   alias MishkaCommerceWeb.Parts.Buyers.{List, SegmentWords}
   alias MishkaCommerceWeb.Parts.Offers
@@ -89,7 +90,7 @@ defmodule MishkaCommerceWeb.Parts.Buyers.SegmentCells do
   defp mail_words(0, _mail), do: gettext("nobody yet")
 
   defp mail_words(now, mail),
-    do: gettext("{$mail} of {$count}", mail: Localized.number(mail), count: Localized.number(now))
+    do: gettext("{$mail} of {$count}", mail: mail, count: now)
 
   @doc "The discounts that are only for it."
   @spec used_in(map()) :: Phoenix.LiveView.Rendered.t()
@@ -117,7 +118,11 @@ defmodule MishkaCommerceWeb.Parts.Buyers.SegmentCells do
 
   @spec buyer(map()) :: Phoenix.LiveView.Rendered.t()
   def buyer(%{customer: customer}) do
-    assigns = %{__changed__: nil, name: customer.name || "", email: customer.email}
+    assigns = %{
+      __changed__: nil,
+      name: customer.name || "",
+      email: Helpers.readable(customer.email)
+    }
 
     ~H"""
     <span class="flex min-w-0 items-center gap-2.5">

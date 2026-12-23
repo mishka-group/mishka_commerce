@@ -3,11 +3,13 @@
   media={@photo.picture}
   alt={(@quiet && "") || @photo.alt}
   sizes={@sizes}
+  loading={(@first && "eager") || "lazy"}
+  fetchpriority={@first && "high"}
   class="absolute inset-0 h-full w-full object-cover"
 />
 <img
   :if={is_nil(@photo) && @look && @look.photo}
-  src={MishkaCommerceWeb.Components.at(@look.photo)}
+  src={MishkaCommerceWeb.Components.at(@look.photo, 640)}
   alt={(@quiet && "") || @name}
   loading="lazy"
   class="absolute inset-0 h-full w-full object-cover"

@@ -58,7 +58,8 @@ defmodule MishkaCommerce.Catalogue.Collection do
     Contents,
     MenuPlace,
     Rules,
-    Shown
+    Shown,
+    TextLanguages
   }
 
   alias MishkaCommerce.Catalogue.{CollectionFields, CollectionItem}
@@ -202,6 +203,7 @@ defmodule MishkaCommerce.Catalogue.Collection do
       validate @conditions, where: [attribute_equals(:kind, :rule)]
       change Rules
       change Address
+      change TextLanguages
       change Shown
       change {Contents, way: :add}
       change {Tell, notice: Events.collection_created(), payload: :collection}
@@ -217,6 +219,7 @@ defmodule MishkaCommerce.Catalogue.Collection do
       validate @conditions, where: [attribute_equals(:kind, :rule)]
       change Rules
       change Address
+      change TextLanguages
       change Shown
       change {Contents, way: :add}
       change {Tell, notice: Events.collection_created(), payload: :collection}
@@ -229,6 +232,7 @@ defmodule MishkaCommerce.Catalogue.Collection do
       accept [:name, :note, :texts]
       validate {TenantContext, require_master: false}
       validate present(:name), message: @needed
+      change TextLanguages
       change @updated
     end
 

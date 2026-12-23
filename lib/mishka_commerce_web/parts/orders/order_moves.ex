@@ -129,7 +129,7 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderMoves do
   @spec too_many() :: String.t()
   def too_many do
     gettext(
-      "That is more than {$most} orders. Pick up to {$most} at once: narrow the list with a filter, or tick them.",
+      ".input {$most :number}\n.match $most\none {{That is more than {$most} order. Pick up to {$most} at once: narrow the list with a filter, or tick them.}}\n* {{That is more than {$most} orders. Pick up to {$most} at once: narrow the list with a filter, or tick them.}}",
       most: @most
     )
   end

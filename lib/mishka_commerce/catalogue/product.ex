@@ -97,6 +97,8 @@ defmodule MishkaCommerce.Catalogue.Product do
     Variant
   }
 
+  alias MishkaCommerce.Catalogue.Calculations.NameIn
+
   alias MishkaCommerce.Catalogue.Changes.{
     Duplicate,
     InCollections,
@@ -725,18 +727,9 @@ defmodule MishkaCommerce.Catalogue.Product do
   end
 
   calculations do
-    calculate :name_in, :string do
-      description "The name in `language`, for a list and its sort."
+    calculate :name_in, :string, NameIn do
+      description "The name in `language`, else the first there is, for a list and its sort. The order is the database's, not the language's own."
       argument :language, :string, allow_nil?: false
-
-      calculation expr(
-                    fragment(
-                      "(SELECT t.name FROM mishka_commerce_product_texts t WHERE t.site_id = ? AND t.product_id = ? AND t.language = ?)",
-                      site_id,
-                      id,
-                      ^arg(:language)
-                    )
-                  )
     end
 
     calculate :sold_lately, :integer do

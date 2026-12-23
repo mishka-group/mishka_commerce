@@ -21,13 +21,15 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
   alias Ash.Query
   alias MishkaCommerce.Catalogue.Preparations.InCollection
   alias MishkaCommerce.Settings
+  alias MishkaCommerce.Store.Helpers.ShopLanguages
   alias MishkaCommerce.Storefront.Terms
 
   @search_in "commerce.storefront.search_in"
 
   @impl true
   def prepare(%{tenant: site_id} = query, _opts, context) when is_binary(site_id) do
-    asked = query.arguments
+    asked =
+      Map.put(query.arguments, :reads, ShopLanguages.to_read(site_id, query.arguments.language))
 
     query
     |> in_language(asked)
@@ -43,8 +45,8 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
 
   def prepare(query, _opts, _context), do: Query.filter(query, false)
 
-  defp in_language(query, %{language: language}),
-    do: Query.filter(query, exists(texts, language == ^language and state == :live))
+  defp in_language(query, %{reads: languages}),
+    do: Query.filter(query, exists(texts, language in ^languages and state == :live))
 
   defp found(query, %{terms: terms} = asked, site_id) when is_binary(terms) do
     places = Settings.get(@search_in, site_id)
@@ -56,9 +58,13 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
         """
         ? IN (WITH found AS MATERIALIZED (
           SELECT t.product_id FROM mishka_commerce_product_texts t
-          WHERE t.site_id = ? AND t.language = ? AND t.state = 'live' AND
+          WHERE t.site_id = ? AND t.language = ANY(?) AND t.state = 'live' AND
             (setweight(to_tsvector('simple', coalesce(t.name, '')), 'A') || setweight(to_tsvector('simple', coalesce(t.tagline, '') || ' ' || coalesce(t.description, '')), 'B'))
-              @@ to_tsquery('simple', ?)
+              @@ to_tsquery('simple', ?) AND NOT EXISTS (
+                SELECT 1 FROM mishka_commerce_product_texts n
+                WHERE n.site_id = t.site_id AND n.product_id = t.product_id AND n.state = 'live' AND
+                  array_position(?::text[], n.language::text) < array_position(?::text[], t.language::text)
+              )
           UNION ALL
           SELECT v.product_id FROM mishka_commerce_variants v
           WHERE v.site_id = ? AND v.active AND lower(v.sku) = ANY(?)
@@ -69,8 +75,10 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
         """,
         id,
         type(^site_id, :uuid),
-        ^asked.language,
+        ^asked.reads,
         ^terms,
+        ^asked.reads,
+        ^asked.reads,
         type(^site_id, :uuid),
         ^if("sku" in places, do: codes, else: []),
         type(^site_id, :uuid),
@@ -138,9 +146,9 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
   defp in_order(query, %{order: :best_match, among: ids}) when is_list(ids),
     do: Query.sort(query, [{:place_among, {%{ids: ids}, :asc}}, {:id, :asc}])
 
-  defp in_order(query, %{order: :best_match, terms: terms, language: language})
+  defp in_order(query, %{order: :best_match, terms: terms, reads: languages})
        when is_binary(terms) do
-    named = %{terms: Terms.in_names(terms), language: language}
+    named = %{terms: Terms.in_names(terms), languages: languages}
 
     Query.sort(query, [{:named_so, {named, :desc}}, {:published_at, :desc_nils_last}, {:id, :asc}])
   end
@@ -152,7 +160,7 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
     do: Query.sort(query, price_from: :desc_nils_last, id: :asc)
 
   defp in_order(query, %{order: :name, language: language}),
-    do: Query.sort(query, [{:name_in, {%{language: language}, :asc_nils_last}}, {:id, :asc}])
+    do: Query.sort(query, [{:shown_as, {%{language: language}, :asc_nils_last}}, {:id, :asc}])
 
   defp in_order(query, _newest),
     do: Query.sort(query, published_at: :desc_nils_last, inserted_at: :desc, id: :asc)

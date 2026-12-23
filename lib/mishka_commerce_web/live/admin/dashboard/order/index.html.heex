@@ -434,7 +434,7 @@ SPDX-License-Identifier: Apache-2.0
               <bdi>{OrderWords.buyer(@order)}</bdi>
             </div>
             <div :if={@order.email} class="truncate text-[12px] font-semibold text-[#6f6d68]">
-              <bdi>{@order.email}</bdi>
+              <bdi>{Helpers.readable(@order.email)}</bdi>
             </div>
           </div>
         </div>

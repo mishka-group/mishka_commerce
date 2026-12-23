@@ -17,6 +17,7 @@ defmodule MishkaCommerce.Storefront.Kit do
   """
 
   alias MishkaCmsCore.Runtime.Handlers.UiKitHandler
+  alias MishkaCmsCore.Runtime.States.TranslationsState
 
   @doc "Where the bundle is."
   @spec bundle_path() :: String.t()
@@ -57,7 +58,7 @@ defmodule MishkaCommerce.Storefront.Kit do
   @spec words() :: %{String.t() => %{String.t() => String.t()}}
   def words, do: read(priv(["storefront", "words.json"]))
 
-  @doc "The text a page of rules starts from, in the language of the store when there is one, else in English."
+  @doc "The text a page of rules starts from, in the language of the store or the nearest there is (`nearest/2`), else in English."
   @spec policy(String.t(), %{
           :name => String.t(),
           :language => String.t(),
@@ -68,9 +69,19 @@ defmodule MishkaCommerce.Storefront.Kit do
   def policy(slug, %{name: name, language: language}) do
     texts = priv(["storefront", "policies.json"]) |> read() |> Map.get(slug, %{})
 
-    for %{"title" => title, "text" => text} <- texts[language] || texts["en"] || [],
+    for %{"title" => title, "text" => text} <- nearest(texts, language) || texts["en"] || [],
         do: %{title: title, text: String.replace(text, "%{store}", name)}
   end
+
+  @doc "What `said`, a map by language, says in `language` or in the first one it falls back to: `es` for `es-MX`, and never `zh` for `zh-Hant`."
+  @spec nearest(%{String.t() => said}, String.t()) :: said | nil when said: term()
+  def nearest(said, language),
+    do: nil |> TranslationsState.chain(language) |> Enum.find_value(&said[&1])
+
+  @doc "Whether Commerce ships every one of `words/0` in `language`, or in one it falls back to. They are written in English."
+  @spec ships?(String.t()) :: boolean()
+  def ships?("en" <> _region), do: true
+  def ships?(language), do: Enum.all?(words(), fn {_key, said} -> nearest(said, language) end)
 
   defp priv(path), do: Path.join([:code.priv_dir(:mishka_commerce) | path])
 

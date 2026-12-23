@@ -115,7 +115,12 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrdersOf do
     ~H"""
     <Components.card
       title={gettext("Sales")}
-      sub={gettext("The last {$days} days", days: @days)}
+      sub={
+        gettext(
+          ".input {$days :number}\n.match $days\none {{The last {$days} day}}\n* {{The last {$days} days}}",
+          days: @days
+        )
+      }
       testid="commerce-product-sales"
     >
       <Components.facts lines>

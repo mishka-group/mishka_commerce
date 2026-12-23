@@ -177,7 +177,12 @@ defmodule MishkaCommerceWeb.FieldTypes.Rate do
   defp bounded({:ok, rate}), do: within(rate)
 
   defp bounded({:error, :too_many_decimals}),
-    do: {:error, gettext("At most {$count} decimals.", count: Rates.decimals())}
+    do:
+      {:error,
+       gettext(
+         ".input {$count :number}\n.match $count\none {{At most {$count} decimal.}}\n* {{At most {$count} decimals.}}",
+         count: Rates.decimals()
+       )}
 
   defp bounded({:error, :not_a_number}),
     do:

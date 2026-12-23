@@ -330,7 +330,11 @@ defmodule MishkaCommerceWeb.FieldTypes.RuleRows do
   def validate(rows, _config) when is_list(rows) do
     cond do
       length(rows) > @most ->
-        {:error, gettext("{$most} conditions at most.", most: @most)}
+        {:error,
+         gettext(
+           ".input {$most :number}\n.match $most\none {{{$most} condition at most.}}\n* {{{$most} conditions at most.}}",
+           most: @most
+         )}
 
       Enum.any?(rows, &is_map_key(&1, "problem")) ->
         {:error, gettext("A condition needs another look.")}

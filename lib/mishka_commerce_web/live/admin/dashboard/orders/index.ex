@@ -30,6 +30,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Orders.Index do
   on_mount(MishkaCmsCore.Accounts.AdminSite)
 
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, Windows}
+  alias MishkaCommerce.Buyers.Helpers
   alias MishkaCommerce.Events
   alias MishkaCommerce.Orders.{NewForm, Order}
   alias MishkaCommerceWeb.{Components, PackingSlipController, Slots, UIAdapter}
@@ -178,7 +179,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Orders.Index do
   defp made_words(%{email: email, number: number, site_id: site_id}) do
     gettext("The order {$number} for {$email} is created in {$store}.",
       number: number,
-      email: email,
+      email: Helpers.readable(email),
       store: StoreName.of(site_id)
     )
   end

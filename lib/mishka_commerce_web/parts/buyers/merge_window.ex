@@ -20,7 +20,7 @@ defmodule MishkaCommerceWeb.Parts.Buyers.MergeWindow do
 
   import Phoenix.LiveView, only: [attach_hook: 4]
 
-  alias MishkaCommerce.Buyers.{Merge, MergeForm}
+  alias MishkaCommerce.Buyers.{Helpers, Merge, MergeForm}
   alias MishkaCommerceWeb.Shared.FormWindow
 
   @window "commerce-customer-merge"
@@ -65,7 +65,7 @@ defmodule MishkaCommerceWeb.Parts.Buyers.MergeWindow do
     %{
       id: customer.id,
       name: customer.name,
-      email: customer.email,
+      email: Helpers.readable(customer.email),
       account?: customer.has_account == true,
       moves: Merge.moves(customer, actor: user)
     }

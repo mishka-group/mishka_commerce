@@ -60,7 +60,7 @@ defmodule MishkaCommerce.ProvisionNodeTest do
     master: master
   } do
     Provision.ensure!(site.id, %{}, actor: master)
-    [_profile, _stock, _on_sale, check] = checks(site, master)
+    check = site |> checks(master) |> Enum.find(&(&1.id == "shop_pages"))
     assert check.run.(site.id, master) == :ok
 
     %{page: page} = Enum.find(Pages.all(site.id), &(&1.record == "commerce:shop"))

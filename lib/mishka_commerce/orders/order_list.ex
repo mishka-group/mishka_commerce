@@ -26,6 +26,7 @@ defmodule MishkaCommerce.Orders.OrderList do
   require Ash.Query
 
   alias Ash.Query
+  alias MishkaCommerce.Buyers.Helpers
   alias MishkaCommerce.Orders.{FlowReport, Order}
   alias MishkaCommerce.Orders.Helpers.Days
 
@@ -110,7 +111,7 @@ defmodule MishkaCommerce.Orders.OrderList do
   defp found(text) do
     case text |> String.trim() |> String.trim_leading("#") |> String.slice(0, 200) do
       "" -> nil
-      text -> expr(found_by(text: ^text))
+      text -> expr(found_by(text: ^Helpers.sought(text)))
     end
   end
 

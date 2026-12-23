@@ -69,12 +69,12 @@ defmodule MishkaCommerceWeb.Parts.Stock.Drawer do
     do: Bidi.dotted([Words.variant(shelf), of_store(store, user)])
 
   defp now(shelf, 0),
-    do: gettext("{$count} to sell now", count: Localized.number(shelf.to_sell || 0))
+    do: gettext("{$count} to sell now", count: shelf.to_sell || 0)
 
   defp now(shelf, held) do
     gettext("{$count} to sell now, {$held} more held by open orders",
-      count: Localized.number(shelf.to_sell || 0),
-      held: Localized.number(held)
+      count: shelf.to_sell || 0,
+      held: held
     )
   end
 
@@ -164,7 +164,7 @@ defmodule MishkaCommerceWeb.Parts.Stock.Drawer do
           look={part.look}
         >
           <span class={(enough? && "text-[#177a53]") || "text-[#a23a52]"}>
-            {gettext("{$count} to sell", count: Localized.number(part.to_sell || 0))}
+            {gettext("{$count} to sell", count: part.to_sell || 0)}
           </span>
         </:fact>
       </Components.facts>

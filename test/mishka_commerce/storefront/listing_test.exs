@@ -65,14 +65,15 @@ defmodule MishkaCommerce.Storefront.ListingTest do
       end
     end
 
-    test "a language of a product that is not finished" do
+    test "the words of a language that are not finished" do
       world = world() |> store(:tea, languages: ["en", "es"])
       english = Map.put(words(world, :mug), :state, :live)
       spanish = %{language: "es", name: unique("Taza"), state: :draft}
       world = live(world, :mug, texts: [english, spanish])
 
       assert sees(world, "", language: "en") == [:mug]
-      assert sees(world, "", language: "es") == []
+      assert sees(world, "", language: "es") == [:mug]
+      assert [%{name: "Mug" <> _rest}] = listing(world, "", language: "es").items
       assert sees(world, "q=taza", language: "es") == []
     end
 

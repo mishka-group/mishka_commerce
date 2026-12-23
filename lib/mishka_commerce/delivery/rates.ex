@@ -350,7 +350,9 @@ defmodule MishkaCommerce.Delivery.Rates do
 
   @doc "When the store's own delivery arrives, in words."
   @spec arrives(:same | :next | :pick) :: String.t()
-  def arrives(:same), do: gettext("the same day, for an order before 14:00")
+  def arrives(:same),
+    do: gettext("the same day, for an order before {$time}", time: Localized.time(~T[14:00:00]))
+
   def arrives(:next), do: gettext("the next working day")
   def arrives(:pick), do: gettext("on a day the buyer picks")
 

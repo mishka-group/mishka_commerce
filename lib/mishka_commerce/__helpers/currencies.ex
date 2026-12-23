@@ -5,12 +5,18 @@
 defmodule MishkaCommerce.Helpers.Currencies do
   @moduledoc """
   The currencies as the choices of a field, in people's words: "Euro (EUR)" in the reader's language
-  (Unicode CLDR, through `Localize`). They are the ones in use today; a row keeps the ISO 4217 code.
+  (Unicode CLDR, through `Localize`). They are the ones in use today that a shop can charge in; a row keeps the ISO 4217 code.
+
+  A code that begins with X belongs to no country: gold, a test, a unit of account. Five of them are the money of several
+  countries, and are here.
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
+  alias MishkaCmsCore.Localized
   alias MishkaCommerce.Money
+
+  @shared ~w(XAF XCD XCG XOF XPF)
 
   @doc "Every currency in use, `{name, code}` by name. Made once for each language and kept."
   @spec options() :: [{String.t(), String.t()}]
@@ -51,8 +57,11 @@ defmodule MishkaCommerce.Helpers.Currencies do
         Localize.Currency.unannotated?(currency)
     end)
     |> Enum.map(fn {code, _currency} -> to_string(code) end)
-    |> Enum.filter(&match?({:ok, _money}, Money.zero(&1)))
+    |> Enum.filter(&(money?(&1) and match?({:ok, _money}, Money.zero(&1))))
     |> Enum.map(&{"#{Money.currency_name(&1)} (#{&1})", &1})
-    |> Enum.sort_by(&elem(&1, 0))
+    |> Localized.sort_by(&elem(&1, 0))
   end
+
+  defp money?("X" <> _rest = code), do: code in @shared
+  defp money?(_code), do: true
 end

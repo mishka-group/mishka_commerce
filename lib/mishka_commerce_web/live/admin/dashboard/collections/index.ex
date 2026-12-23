@@ -153,7 +153,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collections.Index do
   end
 
   defp hidden(0), do: gettext("all on the site")
-  defp hidden(count), do: gettext("{$count} hidden from the site", count: Localized.number(count))
+  defp hidden(count), do: gettext("{$count} hidden from the site", count: count)
 
   defp loose(nil) do
     %{
@@ -190,8 +190,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collections.Index do
 
   defp loose?(count), do: count not in [nil, {:exact, 0}]
 
-  defp loose_words({:at_least, _count} = more),
-    do: gettext("{$count} products in no collection", count: CollectionCards.number(more))
+  defp loose_words({:at_least, count}),
+    do:
+      gettext(
+        ".input {$count :number}\n.match $count\none {{{$count}+ product in no collection}}\n* {{{$count}+ products in no collection}}",
+        count: count
+      )
 
   defp loose_words({:exact, count}) do
     gettext(

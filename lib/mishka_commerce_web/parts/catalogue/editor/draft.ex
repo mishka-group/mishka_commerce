@@ -326,7 +326,10 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
 
       length(options) >= Content.limits().options ->
         {:refuse,
-         gettext("A product has {$most} options at most.", most: Content.limits().options)}
+         gettext(
+           ".input {$most :number}\n.match $most\none {{A product has {$most} option at most.}}\n* {{A product has {$most} options at most.}}",
+           most: Content.limits().options
+         )}
 
       true ->
         row = %{
@@ -368,7 +371,10 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
         gettext("A value can't hold a slash: it parts the values of a variant.")
 
       String.length(value) > @longest_value ->
-        gettext("A value has {$most} characters at most.", most: @longest_value)
+        gettext(
+          ".input {$most :number}\n.match $most\none {{A value has {$most} character at most.}}\n* {{A value has {$most} characters at most.}}",
+          most: @longest_value
+        )
 
       true ->
         nil
@@ -392,7 +398,8 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
     case options |> live() |> Enum.reduce(1, &(length(&1["values"]) * &2)) do
       made when made > most ->
         {:refuse,
-         gettext("That makes {$made} variants, and a product has {$most} at most.",
+         gettext(
+           ".input {$made :number}\n.match $made\none {{That makes {$made} variant, and a product has {$most} at most.}}\n* {{That makes {$made} variants, and a product has {$most} at most.}}",
            made: made,
            most: most
          )}
@@ -576,7 +583,11 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
         {:refuse, gettext("That photo is here already.")}
 
       length(photos) >= most ->
-        {:refuse, gettext("A product has {$most} photos at most.", most: most)}
+        {:refuse,
+         gettext(
+           ".input {$most :number}\n.match $most\none {{A product has {$most} photo at most.}}\n* {{A product has {$most} photos at most.}}",
+           most: most
+         )}
 
       true ->
         row = %{
@@ -608,8 +619,20 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
     end
   end
 
-  defp too_many("parts", most), do: gettext("A set has {$most} parts at most.", most: most)
-  defp too_many("related", most), do: gettext("Up to {$most} products.", most: most)
+  defp too_many("parts", most),
+    do:
+      gettext(
+        ".input {$most :number}\n.match $most\none {{A set has {$most} part at most.}}\n* {{A set has {$most} parts at most.}}",
+        most: most
+      )
+
+  defp too_many("related", most),
+    do:
+      gettext(
+        ".input {$most :number}\n.match $most\none {{Up to {$most} product.}}\n* {{Up to {$most} products.}}",
+        most: most
+      )
+
   defp no_options, do: gettext("A set has no options. Take the options away first.")
 
   @doc "Takes a row off a list of the draft."

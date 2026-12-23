@@ -271,7 +271,7 @@ defmodule MishkaCommerce.Storefront.Feeds do
     [text | _] = product.public_texts
 
     link =
-      Address.plain(visitor.site_id, "commerce:product", visitor.language, %{"slug" => text.slug})
+      Address.plain(visitor.site_id, "commerce:product", text.language, %{"slug" => text.slug})
 
     base = Address.base(visitor.site_id)
 

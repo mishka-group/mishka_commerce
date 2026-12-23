@@ -54,6 +54,13 @@ defmodule MishkaCommerce.Storefront.Editions do
         do: {language, said}
   end
 
+  @doc "The language of the edition the visitor reads: their own, else the nearest there is."
+  @spec nearest([t()], Visitor.t()) :: String.t()
+  def nearest(editions, %{reads: languages, main: main}) do
+    there = MapSet.new(editions, & &1.language)
+    Enum.find(languages, main, &(&1 in there))
+  end
+
   @doc "The `alternate` links of a head, one a language. None for what is in one language alone."
   @spec tags([t()], Visitor.t(), String.t() | nil) :: [map()]
   def tags(editions, %{site_id: site_id}, base), do: Seo.alternate_links(editions, base, site_id)

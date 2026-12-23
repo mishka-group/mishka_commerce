@@ -12,7 +12,7 @@ defmodule MishkaCommerce.Storefront.Area do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerce.Settings
-  alias MishkaCommerce.Storefront.{Hooks, PlainFeed, Terms}
+  alias MishkaCommerce.Storefront.{Hooks, Kit, PlainFeed, Terms, Words}
   alias MishkaCommerceWeb.{FeedController, ShopPagesExportController}
   alias MishkaCommerceWeb.Live.Admin.Dashboard
 
@@ -63,6 +63,9 @@ defmodule MishkaCommerce.Storefront.Area do
       }
     ]
   end
+
+  @impl true
+  def words, do: Enum.uniq(Words.all() ++ Map.keys(Kit.words()))
 
   @impl true
   def settings do

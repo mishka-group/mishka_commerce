@@ -91,22 +91,13 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductWords do
     do: %{kind: :sold_out, tone: :bad, icon: "warn", title: title, text: text}
 
   defp some(out) do
-    names = out |> Enum.take(3) |> Enum.map_join(", ", &VariantRow.label/1)
-    more = length(out) - 3
+    {named, more} = Enum.split(out, 3)
 
-    if more > 0,
-      do:
-        gettext("{$count} variants are sold out: {$names} and {$more} more",
-          count: length(out),
-          names: names,
-          more: more
-        ),
-      else:
-        gettext(
-          ".input {$count :number}\n.match $count\none {{{$count} variant is sold out: {$names}}}\n* {{{$count} variants are sold out: {$names}}}",
-          count: length(out),
-          names: names
-        )
+    gettext(
+      ".input {$count :number}\n.match $count\none {{{$count} variant is sold out: {$names}}}\n* {{{$count} variants are sold out: {$names}}}",
+      count: length(out),
+      names: named |> Enum.map(&VariantRow.label/1) |> Bidi.named(length(more))
+    )
   end
 
   defp whole(%{sold_out_way: :stop}), do: gettext("Buyers cannot order it until units come in.")
@@ -120,7 +111,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductWords do
   def options(%{options: []}), do: gettext("One variant, no options.")
 
   def options(%{options: options}),
-    do: options |> Enum.map(&"#{&1.name}: #{Enum.join(&1.values, ", ")}") |> Bidi.dotted()
+    do: options |> Enum.map(&"#{&1.name}: #{Bidi.listed(&1.values)}") |> Bidi.dotted()
 
   @doc "The sums under the variants."
   @spec sums(map()) :: String.t()
@@ -137,7 +128,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductWords do
       gettext("{$variants}, {$units}, {$held} held by open orders.",
         variants: ProductRow.variants_words(length(variants)),
         units: ProductRow.to_sell(units),
-        held: Localized.number(held)
+        held: held
       )
 
     case worth(product) do
@@ -180,7 +171,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductWords do
   defp can_sell(%{listed: %{units: nil}}), do: nil
 
   defp can_sell(%{listed: %{units: units}}),
-    do: gettext("It can sell {$count} now: what its parts allow.", count: Localized.number(units))
+    do: gettext("It can sell {$count} now: what its parts allow.", count: units)
 
   defp holds_back(parts) do
     case Enum.filter(parts, & &1.makes) do

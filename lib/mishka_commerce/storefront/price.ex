@@ -20,6 +20,7 @@ defmodule MishkaCommerce.Storefront.Price do
 
   use GuardedStruct
 
+  alias MishkaCmsCore.Localized
   alias MishkaCommerce.Money
   alias MishkaCommerce.Store.Helpers.Rates
   alias MishkaCommerce.Storefront.Visitor
@@ -28,6 +29,7 @@ defmodule MishkaCommerce.Storefront.Price do
     field :now, String.t(), enforce: true, doc: "The price as the visitor reads it."
     field :before, String.t(), doc: "The price before a sale."
     field :percent_off, integer(), default: 0
+    field :off, String.t(), doc: "The same as the visitor reads it, `-25%`, nil without a sale."
     field :from?, boolean(), default: false, doc: "Whether another variant costs more."
     field :up_to, String.t(), doc: "The highest price, when it is not the only one."
     field :tax, atom()
@@ -52,11 +54,13 @@ defmodule MishkaCommerce.Storefront.Price do
     most = money(highest.price_minor, visitor)
     before = before(lowest, visitor)
     several? = most.minor > amount.minor
+    percent_off = percent_off(before, amount)
 
     struct!(__MODULE__,
       now: shown(visitor, amount),
       before: before && shown(visitor, before),
-      percent_off: percent_off(before, amount),
+      percent_off: percent_off,
+      off: off(percent_off),
       from?: several?,
       up_to: if(several?, do: shown(visitor, most)),
       tax: tax(visitor, tax_kind),
@@ -78,6 +82,9 @@ defmodule MishkaCommerce.Storefront.Price do
   defp percent_off(nil, _now), do: 0
 
   defp percent_off(%{minor: before}, %{minor: now}), do: div((before - now) * 100, before)
+
+  defp off(0), do: nil
+  defp off(percent), do: Localized.number(-percent / 100, format: :percent)
 
   defp shown(%{rates: rates, currency: currency}, money) do
     case Rates.show(rates, money, currency) do

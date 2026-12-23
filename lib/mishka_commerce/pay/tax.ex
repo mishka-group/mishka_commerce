@@ -51,6 +51,7 @@ defmodule MishkaCommerce.Pay.Tax do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
+  alias MishkaCmsCore.Localized
   alias MishkaCommerce.{Events, Failure, PluginRun, Plugins, Settings}
   alias MishkaCommerce.Pay.{Checkout, Connection, TaxAnswer, TaxRequest}
   alias MishkaCommerce.Plugin.TaxService
@@ -191,7 +192,9 @@ defmodule MishkaCommerce.Pay.Tax do
   end
 
   defp counts?(%{provider: provider}), do: match?({:ok, _}, Provider.capable(provider, :tax))
-  defp names(connections), do: Enum.map_join(connections, ", ", &Provider.label_of(&1.provider))
+
+  defp names(connections),
+    do: connections |> Enum.map(&Provider.label_of(&1.provider)) |> Localized.list()
 
   defp lines(site_id, asked) do
     payload = %{lines: asked.lines, address: asked.address, currency: asked.currency}

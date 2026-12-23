@@ -84,19 +84,24 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionCards do
   @doc "The rules in one sentence."
   @spec rules(map()) :: String.t()
   def rules(%{match: :any, listed: %{words: words}}),
-    do: words |> Bidi.isolated() |> Enum.join(" #{gettext("or")} ")
+    do: words |> Bidi.isolated() |> Localized.list(list_style: :or)
 
   def rules(%{listed: %{words: words}}),
-    do: words |> Bidi.isolated() |> Enum.join(" #{gettext("and")} ")
+    do: words |> Bidi.isolated() |> Localized.list()
 
   @doc "A count as it is written: 18, or 1,000+ when there are more than were counted."
   @spec number(Collections.count()) :: String.t()
   def number({:exact, count}), do: Localized.number(count)
-  def number({:at_least, count}), do: gettext("{$count}+", count: Localized.number(count))
+  def number({:at_least, count}), do: gettext("{$count}+", count: count)
 
   @doc "A number of products in words."
   @spec products(Collections.count()) :: String.t()
-  def products({:at_least, _count} = more), do: gettext("{$count} products", count: number(more))
+  def products({:at_least, count}),
+    do:
+      gettext(
+        ".input {$count :number}\n.match $count\none {{{$count}+ product}}\n* {{{$count}+ products}}",
+        count: count
+      )
 
   def products({:exact, count}) do
     gettext(
@@ -149,7 +154,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionCards do
     )
   end
 
-  defp archived(count), do: gettext("{$count} archived", count: Localized.number(count))
+  defp archived(count), do: gettext("{$count} archived", count: count)
 
   defp unnamed(nil), do: []
 

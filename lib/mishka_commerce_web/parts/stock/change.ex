@@ -54,7 +54,7 @@ defmodule MishkaCommerceWeb.Parts.Stock.Change do
   @doc "What can be sold after the change."
   @spec after_words(map()) :: String.t()
   def after_words(state),
-    do: gettext("After this: {$count} to sell.", count: Localized.number(after_units(state) || 0))
+    do: gettext("After this: {$count} to sell.", count: after_units(state) || 0)
 
   defp after_units(%{form: %{source: %AshPhoenix.Form{data: %{levels: levels}} = form}})
        when is_list(levels) do
@@ -233,7 +233,7 @@ defmodule MishkaCommerceWeb.Parts.Stock.Change do
       Bidi.dotted([
         Words.variant(shelf),
         sku,
-        gettext("{$count} here", count: Localized.number(units))
+        gettext("{$count} here", count: units)
       ])
 
   def there_label(shelf), do: variant_label(shelf)
@@ -241,7 +241,7 @@ defmodule MishkaCommerceWeb.Parts.Stock.Change do
   @doc "How a variant reads in a picker."
   @spec variant_label(map()) :: String.t()
   def variant_label(%{sku: sku, to_sell: units} = shelf) when is_integer(units) do
-    to_sell = gettext("{$count} to sell", count: Localized.number(units))
+    to_sell = gettext("{$count} to sell", count: units)
     Bidi.dotted([Words.variant(shelf), sku, to_sell])
   end
 

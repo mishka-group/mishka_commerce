@@ -71,6 +71,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
     StoreSwitch
   }
 
+  alias MishkaGervaz.Messages
   alias MishkaGervaz.Table.Web.Live, as: Table
   alias MishkaGervaz.Toast
 
@@ -179,7 +180,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
   defp count(%{assigns: %{store?: false}} = socket), do: socket
 
   defp count(%{assigns: %{site_id: site_id}} = socket),
-    do: start_async(socket, :numbers, fn -> numbers(site_id) end)
+    do: Messages.start_async(socket, :numbers, fn -> numbers(site_id) end)
 
   defp numbers(site_id) do
     site_id
@@ -646,8 +647,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
         label: gettext("Pages of the shop"),
         value:
           gettext("{$count} of {$all}",
-            count: Localized.number(Enum.count(pages, &(&1.state == :shown))),
-            all: Localized.number(length(pages))
+            count: Enum.count(pages, &(&1.state == :shown)),
+            all: length(pages)
           ),
         note: gettext("shown to visitors"),
         icon: "doc",
@@ -664,7 +665,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
       %{
         label: gettext("Languages"),
         value: Localized.number(length(languages)),
-        note: Enum.map_join(languages, ", ", &Languages.name/1),
+        note: Languages.names(languages),
         icon: "lang",
         tone: :mute,
         testid: "commerce-storefront-stat-languages"

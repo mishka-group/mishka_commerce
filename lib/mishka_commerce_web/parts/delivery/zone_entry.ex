@@ -7,7 +7,6 @@ defmodule MishkaCommerceWeb.Parts.Delivery.ZoneEntry do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  alias MishkaCmsCore.Localized
   alias MishkaCommerce.Delivery.Kinds
   alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerceWeb.Parts.Delivery.Words
@@ -19,7 +18,7 @@ defmodule MishkaCommerceWeb.Parts.Delivery.ZoneEntry do
       look: zone.look,
       places: places(countries),
       count: Words.rates(length(rates)),
-      note: gettext("{$count} offered", count: Localized.number(zone.offered_count)),
+      note: gettext("{$count} offered", count: zone.offered_count),
       on?: not zone.paused,
       blocked?: not zone.paused and zone.offered_count == 0,
       rates: Enum.map(rates, &rate(&1, zone))
