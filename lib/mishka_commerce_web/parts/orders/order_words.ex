@@ -105,7 +105,7 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderWords do
   end
 
   @doc "Whether somebody should have packed it by now, and how long it waits."
-  @spec age(map()) :: {:late | :ok, String.t()}
+  @spec age(map()) :: {:late, String.t()} | {:ok, nil}
   def age(%{state: state, stage: stage, paid_at: %DateTime{} = at})
       when state in [:open, :on_hold] do
     late? = state == :on_hold or DateTime.diff(DateTime.utc_now(), at, :day) >= @late

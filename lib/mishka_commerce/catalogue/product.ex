@@ -73,7 +73,8 @@ defmodule MishkaCommerce.Catalogue.Product do
       MishkaCommerce.Resources.Fragments.OwnTile,
       MishkaCommerce.Catalogue.Fragments.ProductFilters,
       MishkaCommerce.Catalogue.Fragments.ProductAdmin,
-      MishkaCommerce.Catalogue.Fragments.ProductForm
+      MishkaCommerce.Catalogue.Fragments.ProductForm,
+      MishkaCommerce.Storefront.Fragments.OnTheShelves
     ]
 
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
@@ -731,6 +732,34 @@ defmodule MishkaCommerce.Catalogue.Product do
       argument :language, :string, allow_nil?: false
     end
 
+    calculate :sold_lately, :integer do
+      description """
+      What the store `site_id` sent of it in the last 30 days, counted down as the shelf does: the least is the best. The sales
+      of the store are added up once and not once for each product, so a store of a hundred thousand products is put in order.
+      """
+
+      argument :site_id, :uuid, allow_nil?: false
+
+      calculation expr(
+                    fragment(
+                      """
+                      coalesce(((
+                        SELECT jsonb_object_agg(s.product_id, s.sold) FROM (
+                          SELECT v.product_id, sum(m.quantity) AS sold
+                          FROM mishka_commerce_stock_moves m
+                          JOIN mishka_commerce_variants v ON v.site_id = m.site_id AND v.id = m.variant_id
+                          WHERE m.site_id = ? AND m.kind = 'sold' AND m.inserted_at > ?
+                          GROUP BY v.product_id
+                        ) s
+                      ) ->> ?::text)::bigint, 0)
+                      """,
+                      type(^arg(:site_id), :uuid),
+                      ago(30, :day),
+                      id
+                    )
+                  )
+    end
+
     calculate :place_in, :integer do
       description "Its place in a collection kept by hand."
       argument :collection_id, :uuid, allow_nil?: false
@@ -869,14 +898,6 @@ defmodule MishkaCommerce.Catalogue.Product do
       authorize? false
       multitenancy :bypass
       description "Whether buyers asked to be told when it is back."
-    end
-
-    sum :sold_lately, [:shelf, :late_sales], :quantity do
-      default 0
-      authorize? false
-      multitenancy :bypass
-
-      description "What was sent in the last 30 days, counted down as the shelf does: the least is the best."
     end
   end
 

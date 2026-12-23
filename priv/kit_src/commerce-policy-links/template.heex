@@ -1,0 +1,16 @@
+<nav
+  :for={links <- [links(assigns)]}
+  :if={links != []}
+  {@rest}
+  aria-label={t("Policies")}
+  data-role="commerce-policies"
+>
+  <ul role="list" class="flex flex-wrap gap-x-5 gap-y-1 text-sm text-dim dark:text-dim-dark">
+    <li :for={link <- links}>
+      <.link
+        navigate={link.href}
+        class="inline-flex min-h-11 items-center underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
+      >{link.title}</.link>
+    </li>
+  </ul>
+</nav>

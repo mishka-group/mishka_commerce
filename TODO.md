@@ -18,8 +18,6 @@ grep -rn "# TODO" lib
 
 ## The menu
 
-- "Languages and currencies" stands under Commerce until Storefront exists: the storefront lane (4.3) gives it
-  `parent: "commerce.storefront"` with its page, and takes it out of `@before_its_parent` in `areas_test.exs` (#38, #39).
 - Each lane puts its own pages under the parent of #3's table: Live view and Reports under Overview; Fulfilment,
   Returns and Abandoned carts under Orders; Segments under Customers; Tax and Payouts under
   Payments; Emails under Storefront; Order flow, Rules, Custom fields and Developers under Extend; Stores and Plan and
@@ -43,6 +41,14 @@ grep -rn "# TODO" lib
   button; the "Needs you" line and its "all clear" pill; the empty state in the middle with its 36 px tick; the
   "Settings" button is 32 px high on a phone and should be 44.
 
+## Storefront and the shop
+
+- No tag of another company loads until the CMS has a cookie notice that asks (`Storefront.Tags.allowed/3` waits for its answer) (#38).
+- The switches of "The checkout" are kept, and nothing obeys them until lane 5.1 (#38). The slot `buy` is empty until then.
+- The links of a back in stock email, and the form that asks for one, come with the cart's blocks: lane 5.1.
+- A collection has one address in all languages (#7), and no photo of its own: it borrows one of its products (`Storefront.Groups`).
+- "Visits and tags" has no way to the report of visits until Reports exists (#38). The country of a visit is not counted (ADR 0042).
+
 ## Emails
 
 - The row that is open beside the list has no lilac ground: a table template is not told what the page has
@@ -61,11 +67,10 @@ grep -rn "# TODO" lib
 - The forms of a discount ("abc" as the amount, then percent) and of local delivery ("abc" as the distance, then postcodes) refuse
   the save without a word, for a part that is hidden by then. `CollectionForms.Submit` is the way out; with the next gervaz the
   form at least says it. A shipping rate has the same shape and is not proven.
-- An address of a collection in each language (the storefront), and `opts` for `CollectionRule.holds/3`, before other plugins exist.
+- `opts` for `CollectionRule.holds/3`, before other plugins exist.
 - With the Io lane (8.1): Import, and an export as Excel or JSON that runs in the background.
 - Whether a product may go live with no photo at all, drawn as its tile, is the owner's to say. Now it needs one (`Sellable`), and only one
   whose picture was thrown away stands without.
-- With the storefront: "View on the site" and the whole address. Now the card shows, and copies, the last part of it.
 - The editor has no box for a variant's barcode or its low mark (both are kept, and Stock sets the low mark) (#31).
 - Draw when their lanes land, in the editor: custom fields, "Ask Automation" (#31).
 - A plugin's kind cannot keep a key on a product: `kind_data` is not sealed, so the save refuses it. Sealing it needs
@@ -134,15 +139,12 @@ grep -rn "# TODO" lib
 
 ## Languages and currencies
 
-- "Who sees what" (which language and currency a visitor gets, and where they change it) says what the shop does, so
-  it comes with the shop's pages (lane 4.3), and so does the page "Storefront" its trail names (#39).
 - "Say which currency is charged" is kept, and nothing reads it yet: the cart and the checkout do
   (`commerce.languages.say_charged`, lane 5.1, #39).
 - Import / Export of the texts, for a translator, comes with lane 8.1 (#39).
-- "Shown to": the share of visitors who read each currency needs the counts of the storefront lane (#39).
+- "Shown to": the share of visitors who read each currency is counted now (`Storefront.VisitDay`) and not drawn yet (#39).
 - A language is added, and the main one chosen, in the CMS's own settings: the button leads there (#39).
-- "Addresses keep their script" and "Also in each language" (emails, papers) come with the shop's pages and the
-  emails (#39).
+- "Addresses keep their script", and Emails under "Also in each language", come with the emails (#39).
 
 ## Catalogue
 

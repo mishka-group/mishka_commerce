@@ -1,0 +1,21 @@
+{
+  "name": "commerce-search-box",
+  "description": "The search of the shop: a box and a button that lead to the list of what was found.",
+  "type": "forms",
+  "icon": "search",
+  "visitor": true,
+  "attrs": [],
+  "slots": [],
+  "helpers": [
+    {
+      "name": "shop",
+      "args": "assigns",
+      "code": "\"commerce:shop\" |> then(&MishkaCommerce.Storefront.address(site_id(), %{assigns | params: %{}}, &1))"
+    },
+    {
+      "name": "asked",
+      "args": "params",
+      "code": "case params do\n  %{\"q\" => q} when is_binary(q) -> q\n  _none -> \"\"\nend"
+    }
+  ]
+}

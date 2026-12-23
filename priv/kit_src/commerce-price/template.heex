@@ -1,0 +1,35 @@
+<div
+  :if={@price}
+  {@rest}
+  data-role="commerce-price"
+  class="flex flex-col gap-1 text-fg dark:text-fg-dark"
+>
+  <p class={[
+    "flex flex-wrap items-baseline gap-x-2.5 gap-y-1 font-semibold",
+    (@large && "text-2xl") || "text-base"
+  ]}>
+    <span data-role="commerce-price-now">
+      {(@price.from? && t("From %{price}", price: @price.now)) || @price.now}
+    </span>
+    <s
+      :if={@price.before}
+      data-role="commerce-price-before"
+      class="text-sm font-normal text-dim dark:text-dim-dark"
+    >
+      <span class="sr-only">{t("Before")}</span> {@price.before}
+    </s>
+    <span
+      :if={@price.before && @price.percent_off > 0}
+      data-role="commerce-price-off"
+      class="rounded-full bg-warn-wash px-2 py-0.5 text-xs text-warn-ink dark:bg-warn-wash-dark dark:text-warn-ink-dark"
+    >
+      <bdi>-{@price.percent_off}%</bdi>
+    </span>
+  </p>
+  <p :if={@price.tax || (@large && @price.charged)} class="text-xs text-dim dark:text-dim-dark">
+    <span :if={@price.tax} data-role="commerce-price-tax">{tax(@price.tax)}</span>
+    <span :if={@large && @price.charged} data-role="commerce-price-charged">
+      {t("You pay %{price}", price: @price.charged)}
+    </span>
+  </p>
+</div>

@@ -274,7 +274,10 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionPanels do
   @spec site(map()) :: Phoenix.LiveView.Rendered.t()
   def site(assigns) do
     assigns =
-      assign(assigns, address: address(assigns.collection), host: host(assigns.collection))
+      assign(assigns,
+        address: CollectionCards.address(assigns.collection),
+        host: host(assigns.collection)
+      )
 
     ~H"""
     <Components.card title={gettext("On the site")} icon="globe" testid="commerce-collection-site">
@@ -287,9 +290,10 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionPanels do
           ]}
           data-testid="commerce-collection-address"
         >
-          {@address}
+          {@address || gettext("none yet")}
         </span>
         <Components.action_button
+          :if={@address}
           variant={:small}
           icon="copy"
           phx-click={"mishka:copy" |> JS.dispatch(detail: %{text: @address}) |> JS.push("copied")}
@@ -319,8 +323,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionPanels do
     </Components.card>
     """
   end
-
-  defp address(%{slug: slug}), do: "/collections/" <> slug
 
   defp host(%{site_id: site_id}) do
     case SiteState.get(site_id) do

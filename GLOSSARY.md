@@ -526,6 +526,26 @@ _Avoid_: kitchen sink, styleguide
 What decides, for one reader, what a table shows and which of its events run
 (`MishkaCommerceWeb.Templates.Gate`).
 
+**Block** (of the shop):
+A component of the page builder that draws something of the shop, such as a list of products. It asks and draws, and decides
+nothing.
+_Avoid_: widget, section
+
+**Page of rules**:
+A page of the site the law or a buyer asks of a shop: refunds, privacy, terms, delivery. The admin page calls them "Policy pages".
+_Avoid_: legal page
+
+**Item**:
+A product as the shop shows it to one visitor, with every word and price already worked out.
+
+**Product feed**:
+A file of the products other sites read, made ahead by a job.
+_Avoid_: export (that is a file a person of the store takes)
+
+**Tag** (of another company):
+A script of an analytics or an advertising company, brought by a plugin, that waits for a visitor's yes.
+_Avoid_: pixel; and a product's tags are something else
+
 **Design bar**:
 The dark "DESIGN VIEW" bar and the "Boards" button of the design. Test tools of the design, never
 built.

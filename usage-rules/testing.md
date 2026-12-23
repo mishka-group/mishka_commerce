@@ -52,6 +52,11 @@ plugin is for.
 | a courier | `MishkaCommerce.Test.CarrierCase` |
 | what measures a distance | `MishkaCommerce.Test.PluginCase`, with `MishkaCommerce.Test.Delivery` |
 | a step of an order | `MishkaCommerce.Test.FlowStepCase` |
+| a page of rules | `MishkaCommerce.Test.PolicyPageCase` |
+| a search | `MishkaCommerce.Test.SearchSourceCase` |
+| a product feed | `MishkaCommerce.Test.FeedCase` |
+| a tag of another company | `MishkaCommerce.Test.TagCase` |
+| a block for the page builder | `MishkaCommerce.Test.BlockCase` |
 | a paper of an order | `MishkaCommerce.Test.OrderDocumentCase` |
 
 ## A test is one pipe

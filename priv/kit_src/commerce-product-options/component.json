@@ -1,0 +1,17 @@
+{
+  "name": "commerce-product-options",
+  "description": "The choices of a product, such as its size: each value is a link to the product with it chosen, so it works everywhere. What is sold out can still be looked at.",
+  "type": "forms",
+  "icon": "layers",
+  "visitor": false,
+  "attrs": [
+    {
+      "name": "options",
+      "type": "any",
+      "default": [],
+      "doc": "The options with their values, as the page of a product has them."
+    }
+  ],
+  "slots": [],
+  "helpers": []
+}

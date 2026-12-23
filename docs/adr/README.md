@@ -54,6 +54,13 @@ first ones were written with the plan in `docs/plan/`.
 | [0036](0036-a-product-keeps-whether-it-is-sold-out-and-its-least-price.md) | A product keeps whether it is sold out and its least price | catalogue, stock |
 | [0037](0037-a-person-changes-an-order-by-its-new-bill.md) | A person changes an order by its new bill, and its money follows | orders, payments |
 | [0038](0038-an-order-keeps-how-far-it-is.md) | An order keeps how far it is, so a tab is one filter and one count | orders |
+| [0039](0039-a-block-asks-one-elixir-door.md) | A block of the shop asks one Elixir door, and only draws | storefront |
+| [0040](0040-an-address-holds-all-a-visitor-chose.md) | The address holds all a visitor chose, and a list works without JavaScript | storefront |
+| [0041](0041-a-search-is-the-databases-own.md) | The search of the shop is full text search of PostgreSQL, and a better one is a plugin | storefront, catalogue |
+| [0042](0042-a-visit-is-a-number-and-never-a-person.md) | A visit is a number of a day, and never a person | storefront |
+| [0043](0043-a-feed-is-a-file-made-ahead.md) | A product feed is a file made ahead, in parts | storefront |
+| [0044](0044-a-block-of-a-plugin-is-a-kind-and-falls-silent.md) | A block of a plugin is a kind, and falls silent when it is off | storefront, plugins |
+| [0045](0045-who-keeps-the-storefront-may-show-its-pages.md) | Who keeps the storefront may show, stop and publish its pages | storefront, permissions |
 | [0046](0046-what-a-thing-looks-like-is-worked-out-once.md) | What a product looks like is worked out in one place, and is never a name | catalogue, orders, plugins |
 
 Take the highest number you can see on every open branch and add one.

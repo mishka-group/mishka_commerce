@@ -55,6 +55,16 @@ SPDX-License-Identifier: Apache-2.0
         {gettext("Export")}
       </Components.action_button>
       <Components.action_button
+        :if={shown_at = CollectionCards.shown_at(@collection)}
+        icon="ext"
+        href={shown_at}
+        target="_blank"
+        rel="noopener"
+        data-testid="commerce-collection-view"
+      >
+        {gettext("View on the site")}
+      </Components.action_button>
+      <Components.action_button
         icon="edit"
         phx-click={FormWindow.open(@words, record_id: @collection.id)}
         aria-haspopup="dialog"

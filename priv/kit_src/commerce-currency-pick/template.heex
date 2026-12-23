@@ -1,0 +1,22 @@
+<nav
+  :for={currencies <- [currencies(assigns)]}
+  :if={currencies != []}
+  {@rest}
+  aria-label={t("Currency")}
+  data-role="commerce-currencies"
+  class="flex flex-wrap gap-1"
+>
+  <.link
+    :for={currency <- currencies}
+    patch={currency.href}
+    aria-current={currency.chosen? && "true"}
+    class={[
+      "inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark",
+      (currency.chosen? &&
+         "bg-chip-wash font-semibold text-fg dark:bg-chip-wash-dark dark:text-fg-dark") ||
+        "text-dim hover:text-fg dark:text-dim-dark dark:hover:text-fg-dark"
+    ]}
+  >
+    {currency.code}
+  </.link>
+</nav>

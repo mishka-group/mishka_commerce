@@ -1,0 +1,57 @@
+{
+  "name": "commerce-collection-list",
+  "description": "The collections of the shop, each with a photo out of it, its name and the line under it. It draws nothing while there are none.",
+  "type": "media",
+  "icon": "grid",
+  "visitor": true,
+  "attrs": [
+    {
+      "name": "heading",
+      "type": "string",
+      "default": "",
+      "doc": "The words above the collections. Left empty, none are drawn."
+    },
+    {
+      "name": "which",
+      "type": "string",
+      "default": "home",
+      "doc": "Which collections: those a seller put on the home page, those of the menu, or all.",
+      "values": [
+        "home",
+        "menu",
+        "all"
+      ]
+    },
+    {
+      "name": "how_many",
+      "type": "integer",
+      "default": 6,
+      "doc": "How many collections at most, from 1 to 24."
+    },
+    {
+      "name": "photo",
+      "type": "string",
+      "default": "",
+      "doc": "The shape of the photos, as the store chose when left empty.",
+      "values": [
+        "",
+        "square",
+        "tall",
+        "wide"
+      ]
+    }
+  ],
+  "slots": [],
+  "helpers": [
+    {
+      "name": "groups",
+      "args": "assigns",
+      "code": "which =\n  case assigns.which do\n    \"menu\" -> :menu\n    \"all\" -> :all\n    _home -> :home\n  end\n\nMishkaCommerce.Storefront.collections(site_id(), assigns, which, assigns.how_many)"
+    },
+    {
+      "name": "photo_class",
+      "args": "photo",
+      "code": "case if(photo in [\"\", nil], do: MishkaCommerce.Storefront.look(site_id()).photo, else: photo) do\n  \"tall\" -> \"aspect-[3/4]\"\n  \"wide\" -> \"aspect-[4/3]\"\n  _square -> \"aspect-square\"\nend"
+    }
+  ]
+}

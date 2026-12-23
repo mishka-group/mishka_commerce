@@ -1,0 +1,17 @@
+{
+  "name": "commerce-product-photos",
+  "description": "The photos of a product. On a phone they are swiped, on a wide screen the first is large and the others are under it.",
+  "type": "media",
+  "icon": "image",
+  "visitor": false,
+  "attrs": [
+    {
+      "name": "photos",
+      "type": "any",
+      "default": [],
+      "doc": "The photos, the first one first."
+    }
+  ],
+  "slots": [],
+  "helpers": []
+}

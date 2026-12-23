@@ -1,0 +1,66 @@
+{
+  "name": "commerce-field",
+  "description": "One input of a form of the shop, with its label: a line of text, a search, an amount, a tick or a hidden value. Every form of the shop draws its inputs with it, so changing it here changes them all.",
+  "type": "forms",
+  "icon": "edit",
+  "visitor": false,
+  "attrs": [
+    {
+      "name": "kind",
+      "type": "string",
+      "default": "text",
+      "doc": "text is a line, search a search box, amount a price, tick a box to tick, hidden a value nobody sees.",
+      "values": [
+        "text",
+        "search",
+        "amount",
+        "tick",
+        "hidden"
+      ]
+    },
+    {
+      "name": "name",
+      "type": "string",
+      "default": "",
+      "doc": "The name its value is sent under."
+    },
+    {
+      "name": "value",
+      "type": "any",
+      "default": null,
+      "doc": "What it holds."
+    },
+    {
+      "name": "label",
+      "type": "string",
+      "default": "",
+      "doc": "What it is for. Always read out, also when it is not drawn."
+    },
+    {
+      "name": "quiet",
+      "type": "boolean",
+      "default": false,
+      "doc": "Do not draw the label, only read it out."
+    },
+    {
+      "name": "placeholder",
+      "type": "string",
+      "default": "",
+      "doc": "An example inside the empty field."
+    },
+    {
+      "name": "checked",
+      "type": "boolean",
+      "default": false,
+      "doc": "Whether a tick is on."
+    },
+    {
+      "name": "longest",
+      "type": "integer",
+      "default": 100,
+      "doc": "The most letters it takes."
+    }
+  ],
+  "slots": [],
+  "helpers": []
+}

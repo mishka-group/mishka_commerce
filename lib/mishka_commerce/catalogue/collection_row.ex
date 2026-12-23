@@ -162,7 +162,10 @@ defmodule MishkaCommerce.Catalogue.CollectionRow do
   calculations do
     calculate :listed, :map, OfProduct
     calculate :price_from, :integer, expr(product.price_from)
-    calculate :sold_lately, :integer, expr(product.sold_lately)
+
+    calculate :sold_lately, :integer, expr(product.sold_lately(site_id: ^arg(:site_id))) do
+      argument :site_id, :uuid, allow_nil?: false
+    end
 
     calculate :name_in, :string, expr(product.name_in(language: ^arg(:language))) do
       argument :language, :string, allow_nil?: false

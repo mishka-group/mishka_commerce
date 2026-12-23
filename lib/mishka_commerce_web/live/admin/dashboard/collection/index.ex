@@ -18,7 +18,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collection.Index do
 
   `commerce:collection:side` takes a plugin's cards, each given the collection as its record.
 
-  TODO: "View on the site" comes with the storefront, and "Sales in 30 days" with the orders lane.
+  TODO: "Sales in 30 days" comes with the orders lane.
 
   Any product may come in or go out of it, so the page reads its list again, at most once for a burst. A list that leaves the
   page, as another order or a delete takes it away, is not read again: its read would be stopped half way. What is counted comes

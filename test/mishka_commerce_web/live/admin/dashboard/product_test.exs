@@ -106,7 +106,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductTest do
     world = selling(world, :mug)
     [%{slug: slug} | _others] = read(world, :mug, :texts)
     view = opened(site, world, :mug)
-    assert has_element?(view, "[phx-hook=CopyToClipboard][data-copy='#{slug}']")
+    assert has_element?(view, "[phx-hook=CopyToClipboard][data-copy$='#{slug}']")
   end
 
   test "one unit and many are said apart in what happened", %{site: site, world: world} do
