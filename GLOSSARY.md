@@ -489,6 +489,22 @@ _Avoid_: bulk editor, spreadsheet
 A change of its status that a press does, with an Undo that takes back only that change.
 _Avoid_: transition
 
+**Press**:
+One press of a button that moves money. It has an id of its own, so the same press sent twice moves the money once.
+_Avoid_: request, click
+
+**How far** (`stage` of an order):
+Placed, paid, packed, shipped or delivered: what a step of the store's own flow stands for, kept on the order for lists and counts.
+_Avoid_: status, fulfilment state
+
+**Late money**:
+Money that came for an order that needs none any more. It waits in "Needs you" and on the page of the order until a person gives it back.
+_Avoid_: orphan payment
+
+**Paper**:
+A document of an order: the packing slip, or one a plugin gives (`MishkaCommerce.Plugin.OrderDocument`).
+_Avoid_: attachment, file
+
 **Stand-in**:
 A test's own function in the place of something outside: a plugin's answer, a payment provider.
 _Avoid_: mock, fake

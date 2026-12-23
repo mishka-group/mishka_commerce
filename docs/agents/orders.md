@@ -2,7 +2,8 @@
 
 Read this before you change `lib/mishka_commerce/orders/` or call it. Why it is so: ADR
 [0007](../adr/0007-a-paid-checkout-becomes-an-order-by-one-upsert.md), [0033](../adr/0033-an-order-takes-only-what-is-its-own.md),
-[0034](../adr/0034-an-order-is-what-was-bought-whole.md), [0035](../adr/0035-a-step-of-the-flow-is-a-row-that-is-never-lost.md).
+[0034](../adr/0034-an-order-is-what-was-bought-whole.md), [0035](../adr/0035-a-step-of-the-flow-is-a-row-that-is-never-lost.md),
+[0037](../adr/0037-a-person-changes-an-order-by-its-new-bill.md), [0038](../adr/0038-an-order-keeps-how-far-it-is.md).
 
 ## Where things are
 
@@ -15,6 +16,11 @@ Read this before you change `lib/mishka_commerce/orders/` or call it. Why it is 
 | the steps of a store | `orders/flow.ex`, `flow_step.ex`; every change of the flow `__changes/in_flow.ex`; the way of one order `__helpers/path.ex` |
 | the cards and the figures of the page | `orders/flow_row.ex`, `flow_report.ex`, `__changes/measure.ex` |
 | what a plugin is told | `orders/facts.ex`; its own step `plugin/flow_step.ex` |
+| what the tabs, filters and counts mean | `orders/order_list.ex`, `orders/counts.ex`; the table `__fragments/order_table.ex` |
+| what a person does with its money | `orders/giving_back.ex` (refund, cancel and refund), `orders/paying.ex` (a link, "the money came"), `orders/unpaid.ex` (ends by itself) |
+| changing one, making one | `orders/changing.ex` with `orders/bill.ex`, `orders/making.ex`; their windows `new_form.ex`, `change_form.ex`, `place_form.ex`, `refund_form.ex` |
+| the pages Orders and One order | `live/admin/dashboard/orders/`, `live/admin/dashboard/order/`; `parts/orders/desk.ex` says what a person sees and may press, `order_banner.ex` what waits most, `order_moves.ex` what a press does |
+| what a customer bought, what of a product was sold | `orders/sold.ex`; the cards `parts/orders/orders_of.ex` |
 | the page Order flow | `live/admin/dashboard/flow/`; words, form and moves in `parts/orders/` |
 | the sample stores | `orders/samples.ex` |
 | test verbs | `MishkaCommerce.Test.Sales`, `MishkaCommerce.Test.FlowStepCase` |
@@ -26,6 +32,7 @@ Read this before you change `lib/mishka_commerce/orders/` or call it. Why it is 
 | the checkout (5.1) | `Pay.checkout/2` with a snapshot. It never places an order itself: `Pay.place_order/1` for the buyer who comes back, the provider's word and the job all end in `Orders.Placing` |
 | the pages of orders (5.2) | `MishkaCommerce.list_orders/1`, `get_order/2`, `get_order_by_number/2`, `order_history/2`, `note_on_order/3`, `move_order/3`, `step_order_back/3`, `hold_order/3`, `release_order/2`, `let_order_go_on/3`, `cancel_order/3`, `place_order_by_hand/3`; the calculation `missing_minor`; `Pay.late/2` for money that came after a cancel; `Orders.path/1` and `Orders.next/1` for the steps |
 | to have an order paid | `Pay.checkout_order/3`, with `test: order.test` and `state: order.state`. One that ended is refused |
+| money and changes, from anywhere | `MishkaCommerce.give_order_money_back/4` and `cancel_and_refund_order/3`: one press, one id, never inside a transaction; `Orders.Changing.change/3`; `Orders.Making.make/2`; `Orders.Paying.link/3` and `came/2` |
 | parcels (6.1) | `Orders.reached(order_id, "packed", site_id)`. It passes the steps before it, and said twice it changes nothing |
 | what a buyer follows | `MishkaCommerce.my_orders/1`, `my_order/2`, `my_order_lines/2`, `Orders.progress/1` |
 | returns (6.2) | `Pay.refund/3`: the order counts its money again by itself. A refund kept as credit names the order (`Buyers.refund_as_credit/4`), so cancelling does not give it twice |
@@ -54,7 +61,8 @@ The snapshot is the one gate, and the order says for ever what is in it.
 |---|---|
 | `order` | reads orders with their address and history, and writes a note |
 | `order_move` | moves a step and takes it back, holds, releases |
-| `order_place` | makes an order by hand, also with a customer's store credit |
+| `order_place` | makes an order by hand, also with a customer's store credit, and changes one before it is packed |
+| `refund` | gives money of an order back; with `order_cancel` it cancels one that is paid |
 | `order_cancel` | ends an order |
 | `payment` | lets an order go on of which only a part is paid |
 
@@ -69,7 +77,8 @@ News: `MishkaCommerce.Topics` says `order:<site>` and `area:orders`, with ids al
 3. No plugin and no courier is asked while the transaction is open. `before_place` comes before it, notices after the commit.
 4. Test money pays no real order, and real money for a test order waits for a person (`whose_money_test.exs`).
 5. A typed email opens nothing. Credit and a segment's discount need `customer_id`.
-6. What was bought never changes: no action accepts a name, a price or an address of a placed order.
+6. What was bought changes by `Orders.Changing` alone, whole and of the version the person saw. No other action accepts a name, a price or an
+   address of a placed order.
 7. An order that ended takes no money, stock or discount: `Placing.settled/3` looks at its state under the lock, and `Changes.Cancelled`
    ends the attempts in the same transaction (`late_money_test.exs`, `at_once_test.exs`).
 8. Nothing is sent on a part of the money, until a person who works on payments says so (`Path.cleared?/1`).
@@ -78,6 +87,8 @@ News: `MishkaCommerce.Topics` says `order:<site>` and `area:orders`, with ids al
 
 ## Traps
 
+- The windows Refund, Change and Ship to only weigh what was typed. The page asks with the amount, and then calls.
+- A provider is asked beside the page (`start_async`), never in a press and never in a transaction.
 - `Flow.steps/1` writes the steps of a store that has none yet, so it is no pure read.
 - An order that was read may be old by the time it moves. `__changes/now.ex` reads it again, locked. Use it in every new move.
 - The counts of the flow page are of the orders that wait, over a partial index. Do not count all orders for a figure: page by key.

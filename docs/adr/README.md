@@ -51,5 +51,7 @@ first ones were written with the plan in `docs/plan/`.
 | [0033](0033-an-order-takes-only-what-is-its-own.md) | An order takes only money of its own kind, and gives what is somebody's only to who is named | orders, payments, buyers |
 | [0034](0034-an-order-is-what-was-bought-whole.md) | An order is what was bought, whole, and its money is counted again each time | orders, delivery |
 | [0035](0035-a-step-of-the-flow-is-a-row-that-is-never-lost.md) | A step of the order flow is a row that is never lost | orders |
+| [0037](0037-a-person-changes-an-order-by-its-new-bill.md) | A person changes an order by its new bill, and its money follows | orders, payments |
+| [0038](0038-an-order-keeps-how-far-it-is.md) | An order keeps how far it is, so a tab is one filter and one count | orders |
 
 Take the highest number you can see on every open branch and add one.
