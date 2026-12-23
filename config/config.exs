@@ -59,6 +59,10 @@ config :spark,
     ]
   ]
 
+# A rate is the seller's or a plugin's (`MishkaCommerce.Store.Helpers.Rates`), so ex_money asks nobody for one. The CMS
+# says the same in its own config.
+config :ex_money, auto_start_exchange_rate_service: false
+
 # Which repo the resources write through and which endpoint they broadcast on. Every Ash resource
 # reachable from here reads these with `Application.compile_env!/2`, so they must be set wherever this
 # extension is compiled — the CMS sets them to its own; on its own it uses the ones below. Being

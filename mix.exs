@@ -74,12 +74,16 @@ defmodule MishkaCommerce.MixProject do
     ]
   end
 
-  # Run "mix help compile.app" to learn about applications.
+  # The CMS adds both to its own: the queues below, and the Postgres type an amount is stored in
+  # (`MishkaCmsCore.Runtime.Handlers.BootHandler.postgres_extensions/2`).
   def application do
     [
       extra_applications: [:logger],
       mod: {MishkaCommerce.Application, []},
-      env: [oban_queues: oban_queues()]
+      env: [
+        oban_queues: oban_queues(),
+        postgres_extensions: [AshMoney.AshPostgresExtension]
+      ]
     ]
   end
 

@@ -1,0 +1,151 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerce.Amount do
+  @moduledoc """
+  The type of every amount of money, and the few things ex_money leaves to a shop (ADR 0047).
+
+  An amount is ex_money's `Money`, stored by ash_money. This type is `AshMoney.Types.Money` with a check before it, so a
+  row, an argument and a calculation never hold what cannot be charged:
+
+      attribute :price, MishkaCommerce.Amount, public?: true
+
+  It takes a `Money`, a map with `amount` and `currency` (JSON's, or with atom keys) or `{currency, amount}`. It refuses
+  an unknown currency, a float, and more decimals than the currency has (none for JPY, two for USD and HUF, three for KWD),
+  and it keeps exactly those places. Text is a number with a point in every language, `"1250.50"`: the library would read
+  `"1.250"` dinars as 1,250 for a German reader, and refuse `"1.00"`. An amount may be below zero; a field that may not says
+  `constraints: [min: 0]`. A limit does not hold a sum the database works out (`atomic_update/3`): that needs a check
+  constraint.
+
+  Add, take away, multiply and compare with `Money`'s own functions (`Money.add!/2`, `Money.mult!/2`, `Money.compare!/2`).
+  Two currencies are never added: those raise.
+
+  **Rounding is half up, away from zero**, and is written here alone (`round/1`): 0.5 of a cent becomes 1 and -0.5
+  becomes -1, so a refund takes back what the sale rounded.
+  """
+
+  use Ash.Type.NewType, subtype_of: AshMoney.Types.Money
+
+  import Kernel, except: [round: 1]
+
+  alias MishkaCmsCore.Localized
+  alias MishkaCommerce.Helpers.TypedNumber
+  alias MishkaPay.Money, as: PayMoney
+
+  @typedoc "A percent: whole, exact, or as text (`\"8.25\"`)."
+  @type exact :: integer() | Decimal.t() | String.t()
+
+  @impl Ash.Type
+  def cast_input(value, constraints) do
+    case PayMoney.signed_field(:amount, given(value)) do
+      {:ok, :amount, checked} -> super(checked, constraints)
+      {:error, :amount, sentence} -> {:error, message: sentence}
+    end
+  end
+
+  defp given(nil), do: nil
+  defp given(%Money{} = money), do: money
+  defp given({currency, amount}), do: %{amount: amount, currency: currency}
+  defp given(%{"amount" => amount, "currency" => currency}), do: given({currency, amount})
+  defp given(%{amount: amount, currency: currency}), do: given({currency, amount})
+  defp given(_no_money), do: :no_money
+
+  @doc """
+  The amount with the places of its currency, half a unit rounded away from zero. Once per line, never on a sum of parts.
+
+      :USD |> Money.new(Decimal.new("1.645")) |> Amount.round()
+      #=> Money.new(:USD, "1.65")
+  """
+  @spec round(Money.t()) :: Money.t()
+  def round(%Money{} = money), do: %Money{} = Money.round(money, rounding_mode: :half_up)
+
+  @doc """
+  `percent` hundredths of the amount, rounded.
+
+      :USD |> Money.new(Decimal.new("19.99")) |> Amount.percent("8.25")
+      #=> Money.new(:USD, "1.65")
+  """
+  @spec percent(Money.t(), exact()) :: Money.t()
+  def percent(%Money{} = money, percent) do
+    money
+    |> Money.mult!(percent |> Decimal.new() |> Decimal.div(100))
+    |> round()
+  end
+
+  @doc """
+  The amount shared over lines by `weights`: whole numbers, or amounts of one currency. The parts always add up to it, and
+  which line gets the odd cent is `Money.spread/2`'s to say. Weights that are all zero share it evenly.
+
+      Amount.share(Money.new(:USD, 10), [1, 1, 1])
+      #=> [Money.new(:USD, "3.33"), Money.new(:USD, "3.34"), Money.new(:USD, "3.33")]
+
+  A discount no larger than the lines it comes off never takes more from one than the line has.
+  """
+  @spec share(Money.t(), [non_neg_integer() | Money.t(), ...]) :: [Money.t()]
+  def share(%Money{} = money, [_ | _] = weights) do
+    portions = if Enum.all?(weights, &nothing?/1), do: length(weights), else: weights
+
+    case money |> round() |> Money.spread(portions) do
+      [_ | _] = parts -> parts
+      {:error, {exception, message}} -> raise exception, message
+    end
+  end
+
+  defp nothing?(%Money{} = weight), do: Money.zero?(weight)
+  defp nothing?(weight), do: weight == 0
+
+  @doc """
+  The amount for a person, in their language: `$19.99`, `19,99 $`. `opts` are `MishkaCmsCore.Localized.number/2`'s.
+
+  It has every decimal the currency has, also where a language leaves them out by habit (`HUF 1,250.50`), since that is
+  what is charged. A `Money` is never put into a template or a text bare.
+  """
+  @spec words(Money.t(), keyword()) :: String.t()
+  def words(%Money{amount: amount, currency: currency}, opts \\ []) do
+    as_charged = [currency: currency, fractional_digits: places(currency)]
+    Localized.number(amount, Keyword.merge(opts, as_charged))
+  end
+
+  @doc """
+  The amount as it stands in a box: the digits and the language's decimal mark, with no sign of the currency and no
+  grouping. `1234,50` in German.
+  """
+  @spec typed(Money.t()) :: String.t()
+  def typed(%Money{} = money) do
+    {decimal, _group} = TypedNumber.marks()
+
+    money
+    |> round()
+    |> Map.fetch!(:amount)
+    |> Decimal.to_string(:normal)
+    |> String.replace(".", decimal)
+  end
+
+  @doc """
+  The amount a person meant by `text`, typed as they write money, with or without the grouping, the currency's sign or code
+  and spaces. `opts` are `MishkaCommerce.Helpers.TypedNumber.read/2`'s.
+
+      Amount.read("$1,234.50", "USD")   #=> {:ok, Money.new(:USD, "1234.50")}
+      Amount.read("1234,5", "USD")      #=> {:ok, Money.new(:USD, "1234.50")}
+      Amount.read("1.234", "USD")       #=> {:error, :too_many_decimals}
+      Amount.read("1.250", "KWD")       #=> {:ok, Money.new(:KWD, "1.250")}
+  """
+  @spec read(String.t(), String.t(), keyword()) ::
+          {:ok, Money.t()} | {:error, TypedNumber.unreadable()}
+  def read(text, currency, opts \\ []) when is_binary(text) do
+    {:ok, known} = Localize.Currency.currency_for_code(currency)
+    signs = Enum.filter([known.symbol, known.narrow_symbol, currency], &is_binary/1)
+
+    with {:ok, number} <-
+           TypedNumber.read(text, [signs: signs, decimals: places(currency)] ++ opts) do
+      money = currency |> Money.new(number) |> round()
+      {:ok, money}
+    end
+  end
+
+  defp places(currency) do
+    {:ok, known} = Money.Currency.currency_for_code(currency)
+    known.iso_digits
+  end
+end
