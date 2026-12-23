@@ -512,8 +512,7 @@ defmodule MishkaCommerce.Catalogue.CollectionTest do
     |> assert_announced("products", :changed)
   end
 
-  # What the database is asked by `fun`, in this process.
-  defp asked(fun) do
+  defp sql_of(fun) do
     me = self()
     id = make_ref()
     event = MishkaCommerce.Repo.config()[:telemetry_prefix] ++ [:query]
@@ -571,7 +570,7 @@ defmodule MishkaCommerce.Catalogue.CollectionTest do
       assert Collections.count(thing(world, :shut)) == {:exact, 2}
       assert Collections.count(thing(world, :shut), :shown) == {:exact, 0}
 
-      [sql] = asked(fn -> Collections.count(cheap) end)
+      [sql] = sql_of(fn -> Collections.count(cheap) end)
       assert sql =~ "LIMIT"
       refute sql =~ "ORDER BY" or sql =~ "CASE" or sql =~ "stock_levels"
     end

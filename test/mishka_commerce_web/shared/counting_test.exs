@@ -50,7 +50,6 @@ defmodule MishkaCommerceWeb.Shared.CountingTest do
       {:noreply, socket}
     end
 
-    # The test answers each question itself, so it says when a count is done and what it comes to.
     defp asks(test, key) do
       fn ->
         send(test, {:asked, key, self()})

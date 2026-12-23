@@ -21,7 +21,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collection.Index do
   TODO: "View on the site" comes with the storefront, and "Sales in 30 days" with the orders lane.
 
   Any product may come in or go out of it, so the page reads its list again, at most once for a burst. What is counted comes
-  after the page is drawn, and again at most once a minute (`MishkaCommerceWeb.Shared.Counting`).
+  after the page is drawn, and again at most once a minute (`MishkaCommerceWeb.Shared.Counting`): the news of a product changes the
+  answers and not the questions, which are put anew only when the collection itself changed.
   """
 
   use MishkaCmsCore.ExtensionLiveView
@@ -108,7 +109,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collection.Index do
     |> counted(collection)
   end
 
-  # The news of a product changes the answers and not the questions, and those are asked again once a minute.
   defp counted(socket, collection) do
     asked_of = Map.take(collection, @asked_of)
     if socket.assigns[:asked_of] == asked_of, do: socket, else: ask(socket, collection, asked_of)

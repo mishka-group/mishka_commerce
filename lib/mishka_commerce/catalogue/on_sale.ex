@@ -12,7 +12,7 @@ defmodule MishkaCommerce.Catalogue.OnSale do
 
   Each is what `sold_out_now` and `price_from_now` of `MishkaCommerce.Catalogue.Product` work out, written in the transaction
   that moved the stock or the price, so nobody ever reads one that is late. A product is written only when a fact changed, and
-  that counts no version up: nobody edited it.
+  that counts no version up: nobody edited it. Most sales cross no line, so they read and write nothing here.
 
   | Who | Calls |
   |---|---|
@@ -114,7 +114,6 @@ defmodule MishkaCommerce.Catalogue.OnSale do
     |> Enum.map(& &1.id)
   end
 
-  # Most sales cross no line, so what is held is asked first and written only when it differs.
   defp write(held, site_id) do
     case Product |> Ash.Query.filter(id in ^held) |> stale(site_id) do
       [] -> :ok

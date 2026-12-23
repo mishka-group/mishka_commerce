@@ -49,8 +49,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CollectionsTest do
     view
   end
 
-  # The test client draws what a live component in a stream says as its row is drawn again; a browser does at once.
-  defp cards(view) do
+  defp drawn_again(view) do
     Phoenix.LiveView.send_update(view.pid, Live,
       id: "commerce-collections-table",
       gervaz_refresh: true
@@ -89,7 +88,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CollectionsTest do
     collection(%{world | stores: %{shop: Test.store()}}, :elsewhere)
 
     view = open(keeper)
-    page = cards(view)
+    page = drawn_again(view)
     assert page =~ named(world, :table) and page =~ named(world, :cheap)
     refute page =~ "Elsewhere"
     assert page =~ "Picked by hand" and page =~ "2 products"
@@ -332,7 +331,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CollectionsTest do
         thing(world, name).id |> MishkaCommerce.get_collection!(opts) |> fun.(opts)
     end
 
-    # A page that has not heard of what somebody else did, as a paused one.
     defp paused(view), do: tap(view, &render_hook(&1, "live_hold", %{}))
 
     test "Undo of a switch puts the other ones back too", %{keeper: keeper, world: world} do

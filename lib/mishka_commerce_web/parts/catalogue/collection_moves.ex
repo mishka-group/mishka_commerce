@@ -10,7 +10,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionMoves do
       Toast.push(socket, tone, words, opts)
 
   The collection is read again before each, as the person who pressed, so a press on a page that is behind acts on what is
-  there, and one of another store is "gone".
+  there, and one of another store is "gone". An Undo stays twenty seconds, as in Stock.
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
@@ -220,7 +220,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionMoves do
   defp undo(_way, _id, same, same), do: []
   defp undo(way, id, from, to), do: undoing({:collection_facts, way, id, %{from: from, to: to}})
 
-  # As long as Stock gives: a page that is slow to draw takes its share of it.
   defp undoing(what), do: [undo: what, ms: @undo_ms]
 
   @doc """
