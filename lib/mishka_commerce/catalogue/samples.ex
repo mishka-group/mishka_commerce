@@ -23,11 +23,13 @@ defmodule MishkaCommerce.Catalogue.Samples do
   require Ash.Query
 
   alias MishkaCmsCore.Runtime.{Languages, Media}
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Catalogue.{Photo, Variant}
   alias MishkaCommerce.Dev.{Sample, Samples}
   alias MishkaCommerce.Helpers.TimeZones
 
-  @variant ["sku", "price_minor", "compare_at_minor", "cost_minor", "weight_grams"]
+  @variant ["sku", "weight_grams"]
+  @amounts ["price", "compare_at", "cost"]
   @photo 0
   @one_variant 1
   @sets %{"MD-SET-1" => ["MD-MAT-30", "MD-CHS", "MD-CSK", "MD-CWN-SHI"]}
@@ -98,7 +100,7 @@ defmodule MishkaCommerce.Catalogue.Samples do
     content = %{
       texts: texts(row, sample.site_id),
       options: options(row),
-      variants: Enum.map(row["variants"], &variant(&1, row["options"])),
+      variants: Enum.map(row["variants"], &variant(&1, row["options"], sample.store.currency)),
       photos: photos(row, rem(index, 5), pictures),
       parts: parts(sku(row), sample.site_id)
     }
@@ -171,9 +173,12 @@ defmodule MishkaCommerce.Catalogue.Samples do
         do: tile
   end
 
-  defp variant(row, names) do
+  defp variant(row, names, currency) do
+    amounts = for name <- @amounts, amount = row[name], do: {name, Amount.of(currency, amount)}
+
     row
     |> Map.take(@variant)
+    |> Enum.concat(amounts)
     |> Map.new(fn {key, value} -> {String.to_existing_atom(key), value} end)
     |> Map.put(:option_values, values(names, row))
   end

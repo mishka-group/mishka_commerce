@@ -36,9 +36,9 @@ defmodule MishkaCommerce.Catalogue.Changes.Duplicate do
   @words [:language, :tagline, :description, :seo_title, :seo_description]
   @variant [
     :option_values,
-    :price_minor,
-    :compare_at_minor,
-    :cost_minor,
+    :price,
+    :compare_at,
+    :cost,
     :weight_grams,
     :low_from,
     :active,

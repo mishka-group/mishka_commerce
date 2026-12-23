@@ -24,6 +24,7 @@ defmodule MishkaCommerce.Money do
   use GuardedStruct
 
   alias MishkaCmsCore.Localized
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Helpers.TypedNumber
   alias MishkaPay.Money, as: PayMoney
 
@@ -151,13 +152,20 @@ defmodule MishkaCommerce.Money do
   def from_pay(%Money{currency: currency} = money),
     do: struct!(__MODULE__, minor: PayMoney.to_minor(money), currency: to_string(currency))
 
+  @doc "The amount as `MishkaCommerce.Amount` has it, below zero too. It goes with this module."
+  @spec now(t()) :: Money.t()
+  def now(%__MODULE__{currency: currency} = money), do: Amount.of(currency, amount(money))
+
   @doc """
   The amount written in the reader's language: `$19.99`, `19,99 $`. `opts` are
   `MishkaCmsCore.Localized.number/2`'s. It has every decimal the currency has (`digits/1`), also where the language leaves them out
   by habit: `HUF 1,250.50`, since that is what is charged and what the lines of an order add up to.
   """
-  @spec format(t(), keyword()) :: String.t()
-  def format(%__MODULE__{currency: currency} = money, opts \\ []) do
+  @spec format(t() | Money.t(), keyword()) :: String.t()
+  def format(money, opts \\ [])
+  def format(%Money{} = money, opts), do: Amount.words(money, opts)
+
+  def format(%__MODULE__{currency: currency} = money, opts) do
     as_charged = [currency: currency, fractional_digits: digits(currency)]
     money |> amount() |> Localized.number(Keyword.merge(opts, as_charged))
   end

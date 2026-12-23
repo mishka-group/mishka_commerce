@@ -46,7 +46,7 @@ defmodule MishkaCommerce.Storefront.ListingTest do
             "status=draft",
             "filter[status]=draft",
             "tags=Clay",
-            "sort=cost_minor",
+            "sort=cost",
             "sort=status",
             "option[Size][]=XL",
             "option=x",
@@ -134,7 +134,7 @@ defmodule MishkaCommerce.Storefront.ListingTest do
     end
 
     test "looks at the SKU and the tags as the store chose" do
-      variants = [%{price_minor: 2000, sku: "KIL-900"}]
+      variants = [%{price: 2000, sku: "KIL-900"}]
       world = world() |> store(:plain) |> live(:mug, variants: variants, tags: ["Gift"])
 
       assert sees(world, "q=gift") == [:mug]
@@ -285,8 +285,8 @@ defmodule MishkaCommerce.Storefront.ListingTest do
 
     test "between two prices has what costs that, not what has a cheaper and a dearer choice" do
       cheap_and_dear = [
-        %{price_minor: 1000, option_values: %{"Size" => "S"}},
-        %{price_minor: 5000, option_values: %{"Size" => "L"}}
+        %{price: 1000, option_values: %{"Size" => "S"}},
+        %{price: 5000, option_values: %{"Size" => "L"}}
       ]
 
       world =

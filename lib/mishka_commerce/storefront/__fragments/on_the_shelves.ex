@@ -39,8 +39,8 @@ defmodule MishkaCommerce.Storefront.Fragments.OnTheShelves do
         description "Only these, in this order: what a plugin's search found."
       end
 
-      argument :least, :integer, constraints: [min: 0, max: 2_000_000_000]
-      argument :most, :integer, constraints: [min: 0, max: 2_000_000_000]
+      argument :least, MishkaCommerce.Amount, constraints: [min: 0, max: 2_000_000_000]
+      argument :most, MishkaCommerce.Amount, constraints: [min: 0, max: 2_000_000_000]
       argument :in_stock, :boolean, default: false
 
       argument :options, :map do

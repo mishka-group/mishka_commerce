@@ -20,9 +20,9 @@ defmodule MishkaCommerce.Catalogue.ProductExport do
 
   require Ash.Query
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Catalogue.{ProductList, Variant}
   alias MishkaCommerce.Helpers.Reader
-  alias MishkaCommerce.Money
 
   @columns ~w(id name status type sku options price price_before cost on_shelf to_sell barcode weight_grams icon color option_looks)
   @filters [:state, :type, :collection, :q, :mark]
@@ -83,10 +83,7 @@ defmodule MishkaCommerce.Catalogue.ProductExport do
   defp value("price", %{listed: listed}), do: typed(listed.price)
   defp value("price_before", %{listed: listed}), do: typed(listed.before)
 
-  defp value("cost", %{cost_minor: minor, listed: %{currency: currency}})
-       when is_integer(minor) and is_binary(currency),
-       do: typed(%Money{minor: minor, currency: currency})
-
+  defp value("cost", %{cost: %Money{} = cost}), do: typed(cost)
   defp value("cost", _hidden_or_none), do: nil
   defp value("on_shelf", %{listed: %{counted?: true, set?: false} = listed}), do: listed.on_shelf
   defp value("on_shelf", _not_counted), do: nil
@@ -106,7 +103,7 @@ defmodule MishkaCommerce.Catalogue.ProductExport do
 
   defp typed(nil), do: nil
 
-  defp typed(%Money{} = money), do: Money.plain(money)
+  defp typed(%Money{} = money), do: Amount.plain(money)
 
   defp line(values), do: Enum.map_join(values, ",", &cell/1) <> "\r\n"
 

@@ -53,20 +53,18 @@ defmodule MishkaCommerce.Offers.Examples do
     [main | _others] = Languages.site(site_id)
 
     Variant
-    |> Ash.Query.filter(
-      active and not is_nil(price_minor) and price_minor > 0 and product.status == :live
-    )
+    |> Ash.Query.filter(active and not is_nil(price) and product.status == :live)
     |> Ash.Query.select([
       :id,
       :sku,
-      :price_minor,
+      :price,
       :weight_grams,
       :option_values,
       :kind_data,
       :product_id
     ])
     |> Ash.Query.load(product: [name_in: %{language: main}])
-    |> Ash.Query.sort(price_minor: :asc, id: :asc)
+    |> Ash.Query.sort(price_worth: :asc, id: :asc)
     |> Ash.Query.limit(500)
     |> Ash.read!(tenant: site_id, authorize?: false)
     |> case do
@@ -78,7 +76,7 @@ defmodule MishkaCommerce.Offers.Examples do
           variants,
           &%{
             name: &1.product.name_in,
-            unit_minor: &1.price_minor,
+            unit_minor: MishkaCommerce.Money.from_pay(&1.price).minor,
             product_id: &1.product_id,
             variant: &1
           }

@@ -14,7 +14,7 @@ defmodule MishkaCommerceWeb.Parts.Store.CurrencyCard do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Localized
-  alias MishkaCommerce.Money
+  alias MishkaCommerce.{Amount, Money}
   alias MishkaCommerce.Plugin.Market
   alias MishkaCommerce.Plugins
   alias MishkaCommerceWeb.Components
@@ -30,21 +30,21 @@ defmodule MishkaCommerceWeb.Parts.Store.CurrencyCard do
       code: code,
       on: on,
       name: Money.currency_name(code),
-      price: example && Money.format(example.shown),
+      price: example && Amount.words(example.shown),
       rounded: example && rounded(example),
       rate: used && "1 #{base} = #{Rate.written(used.rate)} #{code}",
       from: from(used, currency.site_id)
     }
   end
 
-  defp rounded(%{comes_to: same, shown: same}), do: nil
+  defp rounded(%{price: price, comes_to: exact, shown: shown}) do
+    said = [price: Amount.words(price), exact: Amount.words(exact)]
 
-  defp rounded(%{price: price, comes_to: %{minor: exact} = comes_to, shown: %{minor: shown}}) do
-    said = [price: Money.format(price), exact: Money.format(comes_to)]
-
-    if shown > exact,
-      do: gettext("{$price} comes to {$exact}, rounded up for visitors.", said),
-      else: gettext("{$price} comes to {$exact}, rounded for visitors.", said)
+    case Amount.compare(shown, exact) do
+      :eq -> nil
+      :gt -> gettext("{$price} comes to {$exact}, rounded up for visitors.", said)
+      :lt -> gettext("{$price} comes to {$exact}, rounded for visitors.", said)
+    end
   end
 
   defp from(nil, _site_id), do: gettext("No rate yet, so visitors do not see it.")

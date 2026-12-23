@@ -110,8 +110,8 @@ defmodule MishkaCommerce.Catalogue.Collections do
     do: [{:sold_lately, {%{site_id: site_id}, :asc}}, {:published_at, :desc_nils_last}]
 
   defp by(:newest, _collection), do: [published_at: :desc_nils_last, inserted_at: :desc]
-  defp by(:price_up, _collection), do: [price_from: :asc_nils_last]
-  defp by(:price_down, _collection), do: [price_from: :desc_nils_last]
+  defp by(:price_up, _collection), do: [price_from_worth: :asc_nils_last]
+  defp by(:price_down, _collection), do: [price_from_worth: :desc_nils_last]
 
   defp main(site_id), do: hd(Languages.site(site_id))
 

@@ -57,7 +57,7 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Parts do
           </span>
         </span>
         <span class={["text-[12.5px] font-bold text-[#17161a]", Pieces.mono_font()]}>
-          {SetWords.together(part, @currency)}
+          {SetWords.together(part)}
         </span>
         <.row_buttons
           list="parts"

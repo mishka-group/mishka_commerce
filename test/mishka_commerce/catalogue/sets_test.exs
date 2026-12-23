@@ -7,6 +7,7 @@ defmodule MishkaCommerce.Catalogue.SetsTest do
 
   import MishkaCommerce.Test.Catalogue
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Catalogue.{Bundle, ToSell}
   alias MishkaCommerce.Events
 
@@ -77,13 +78,17 @@ defmodule MishkaCommerce.Catalogue.SetsTest do
         price: nil
       )
 
-    price = &variant(&1, &2).price_minor
-    assert price.(world, :box) == 10_880
+    price = &Amount.plain(variant(&1, &2).price)
+    assert price.(world, :box) == "10880"
 
     world =
       world
       |> act("a part costs more", fn world ->
-        MishkaCommerce.reprice_variant(variant(world, :tea), %{price_minor: 3333}, as(world))
+        MishkaCommerce.reprice_variant(
+          variant(world, :tea),
+          %{price: money_of(world, 3333)},
+          as(world)
+        )
       end)
       |> assert_ok()
 
@@ -92,24 +97,28 @@ defmodule MishkaCommerce.Catalogue.SetsTest do
     assert [_tea, _box] = for(%{kind: :told, event: ^updated} = told <- world.news, do: told)
 
     # (3333 + 2 * 4800) * 0.85 = 10993.05
-    assert price.(world, :box) == 10_993
-    assert price.(world, :own) == 7000
+    assert price.(world, :box) == "10993"
+    assert price.(world, :own) == "7000"
 
     assert refresh(world, :box) |> thing(:box) |> Map.fetch!(:version) >
              thing(world, :box).version
 
     world =
       act(world, "a part costs less, by its editor", fn world ->
-        rows = [%{id: variant(world, :whisk).id, price_minor: 1000}]
+        rows = [%{id: variant(world, :whisk).id, price: 1000}]
         save(world, :whisk, %{content: %{variants: rows}})
       end)
       |> assert_ok()
 
-    assert price.(world, :box) == 4533
+    assert price.(world, :box) == "4533"
 
     world
     |> act("types a price on the set", fn world ->
-      MishkaCommerce.reprice_variant(variant(world, :box), %{price_minor: 1}, as(world))
+      MishkaCommerce.reprice_variant(
+        variant(world, :box),
+        %{price: money_of(world, 1)},
+        as(world)
+      )
     end)
     |> assert_refused("follows the parts")
   end

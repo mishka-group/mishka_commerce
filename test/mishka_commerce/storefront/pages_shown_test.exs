@@ -144,7 +144,7 @@ defmodule MishkaCommerce.Storefront.PagesShownTest do
     end
 
     test "tells nothing of what is closed" do
-      hidden = [%{price_minor: 2000, cost_minor: 777, sku: "SEEN", low_from: 3}]
+      hidden = [%{price: 2000, cost: 7531, sku: "SEEN", low_from: 3}]
 
       world =
         world() |> store(:plain) |> shop_pages() |> live(:mug, tags: ["Hush"], variants: hidden)
@@ -156,7 +156,7 @@ defmodule MishkaCommerce.Storefront.PagesShownTest do
             inspect(head(world, "commerce:product", of(world, :mug)), limit: :infinity)
           ] do
         assert told =~ "SEEN"
-        refute told =~ "777"
+        refute told =~ "75.31"
         refute told =~ "7.77"
         refute told =~ "Hush"
       end

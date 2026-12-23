@@ -49,8 +49,8 @@ defmodule MishkaCommerce.Offers.Calculations.MonthInDollars do
 
   defp dollars(minor, currency, %Rates{base: currency} = rates) do
     with {:ok, money} <- Money.new(minor, currency),
-         {:ok, %{minor: dollars}} <- Rates.convert(rates, money, @shared) do
-      {:ok, dollars}
+         {:ok, dollars} <- Rates.convert(rates, Money.now(money), @shared) do
+      {:ok, Money.from_pay(dollars).minor}
     else
       _no_rate -> :error
     end

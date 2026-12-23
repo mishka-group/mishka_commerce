@@ -12,7 +12,7 @@ defmodule MishkaCommerce.Catalogue.Content do
   |---|---|---|---|
   | `texts` | `language`, `name`, `tagline`, `description`, `slug`, `seo_title`, `seo_description`, `state` | `language` | the site's languages |
   | `options` | `id`, `name`, `values`, `looks` | `id`, else the name | 3 |
-  | `variants` | `id`, `option_values`, `sku`, `price_minor`, `compare_at_minor`, `cost_minor`, `barcode`, `weight_grams`, `low_from`, `active`, `kind_data` | `id`, else `option_values` | 24 |
+  | `variants` | `id`, `option_values`, `sku`, `price`, `compare_at`, `cost`, `barcode`, `weight_grams`, `low_from`, `active`, `kind_data` | `id`, else `option_values` | 24 |
   | `photos` | `id`, `media_id`, `alt`, `variant_id`, or `variant`, the option values of one | `id`, else `media_id` | 8 |
   | `parts` | `part_variant_id`, `quantity` | `part_variant_id` | 12, of 1 to 99 units |
   | `related` | `related_product_id` | itself | 8 |
@@ -47,6 +47,8 @@ defmodule MishkaCommerce.Catalogue.Content do
   require Ash.Query
 
   alias Ash.Error.Changes.InvalidAttribute
+
+  alias MishkaCommerce.Amount
 
   alias MishkaCommerce.Catalogue.{
     Bundle,
@@ -105,9 +107,9 @@ defmodule MishkaCommerce.Catalogue.Content do
                   id: [type: :uuid],
                   option_values: [type: :map],
                   sku: [type: :string],
-                  price_minor: [type: :integer],
-                  compare_at_minor: [type: :integer],
-                  cost_minor: [type: :integer],
+                  price: [type: Amount],
+                  compare_at: [type: Amount],
+                  cost: [type: Amount],
                   barcode: [type: :string],
                   weight_grams: [type: :integer],
                   low_from: [type: :integer],
@@ -303,10 +305,13 @@ defmodule MishkaCommerce.Catalogue.Content do
   end
 
   defp put({row, attrs}, _resource, _product_id, opts) do
-    if Enum.any?(attrs, fn {key, value} -> Map.fetch!(row, key) != value end),
+    if Enum.any?(attrs, fn {key, value} -> another?(Map.fetch!(row, key), value) end),
       do: row |> Ash.Changeset.for_update(:update, attrs, opts) |> Ash.update(),
       else: :ok
   end
+
+  defp another?(%Money{} = before, now), do: not Amount.same?(before, now)
+  defp another?(before, now), do: before != now
 
   defp made(changeset, nil), do: changeset
   defp made(changeset, id), do: Ash.Changeset.force_change_attribute(changeset, :id, id)
@@ -321,7 +326,9 @@ defmodule MishkaCommerce.Catalogue.Content do
   defp path(list, index), do: [:content, list, index]
 
   defp repriced(%{next: %{variants: rows}}) when is_list(rows) do
-    for {%{id: id, price_minor: before}, %{price_minor: price}} <- rows, price != before, do: id
+    for {%{id: id, price: before}, %{price: price}} <- rows,
+        not Amount.same?(price, before),
+        do: id
   end
 
   defp repriced(_state), do: []

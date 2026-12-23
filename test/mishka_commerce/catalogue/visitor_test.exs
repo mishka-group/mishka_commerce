@@ -7,9 +7,10 @@ defmodule MishkaCommerce.Catalogue.VisitorTest do
 
   import MishkaCommerce.Test.Catalogue
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Catalogue.{Product, Variant}
 
-  @cost [%{price_minor: 2000, cost_minor: 700, low_from: 3}]
+  @cost [%{price: 2000, cost: 700, low_from: 3}]
 
   defp shop do
     world()
@@ -74,24 +75,26 @@ defmodule MishkaCommerce.Catalogue.VisitorTest do
       asked =
         Variant
         |> Ash.Query.for_read(:public_read, %{}, opts)
-        |> Ash.Query.ensure_selected([:cost_minor, :low_from, :kind_data])
+        |> Ash.Query.ensure_selected([:cost, :low_from, :kind_data])
         |> Ash.read_one!()
 
       [%{public_variants: [through]}] =
         MishkaCommerce.public_products!([load: [:public_variants]] ++ opts)
 
-      for variant <- [plain, asked, through], field <- [:cost_minor, :low_from, :kind_data] do
+      for variant <- [plain, asked, through], field <- [:cost, :low_from, :kind_data] do
         assert %struct{} = Map.fetch!(variant, field)
         assert struct in [Ash.ForbiddenField, Ash.NotLoaded]
       end
 
-      assert plain.price_minor == 2000
+      assert plain.price == Amount.of("USD", 20)
     end
 
     owner = world |> person(:owner) |> as()
 
-    assert [%{cost_minor: 700}] =
+    assert [%{cost: cost}] =
              Enum.filter(MishkaCommerce.list_variants!(owner), &(&1.id == id))
+
+    assert cost == Amount.of("USD", 7)
   end
 
   test "a visitor reads the live words, the photos and the parts of a live set, and no draft beside it" do
@@ -128,7 +131,8 @@ defmodule MishkaCommerce.Catalogue.VisitorTest do
              box.public_parts
 
     assert [%{public_related_product: %{id: ^mug}}] = box.public_related
-    assert %{is_set: true, price_from: 2000} = box
+    assert box.is_set
+    assert box.price_from == Amount.of("USD", 20)
   end
 
   test "a store never sees another's product through its own rows" do

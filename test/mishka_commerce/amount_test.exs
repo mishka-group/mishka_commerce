@@ -312,4 +312,47 @@ defmodule MishkaCommerce.AmountTest do
     for name <- [Money.ExchangeRates.Supervisor, Money.ExchangeRates.Retriever],
         do: assert(Process.whereis(name) == nil)
   end
+
+  describe "comparing" do
+    test "is by the worth, and never of two currencies" do
+      nine = Amount.of("USD", "9.00")
+      ten = Amount.of("USD", "10.00")
+
+      assert Amount.compare(nine, ten) == :lt
+      assert Amount.compare(Money.new(:USD, 10), ten) == :eq
+      assert Amount.same?(Money.new(:USD, 10), ten)
+      refute Amount.same?(nil, ten)
+      assert Amount.same?(nil, nil)
+
+      assert Enum.sort([ten, nine], Amount) == [nine, ten]
+      assert Enum.max([nine, ten], Amount) == ten
+      assert_raise ArgumentError, fn -> Amount.compare(nine, Amount.of("EUR", 9)) end
+      assert_raise ArgumentError, fn -> Enum.max([nine, Amount.of("EUR", 9)], Amount) end
+    end
+  end
+
+  describe "an amount of the code" do
+    test "is what the text says in every language, and a wrong one raises" do
+      german = fn fun -> Localize.with_locale("de", fun) end
+      assert german.(fn -> Amount.of("KWD", "1.250") end) == Money.new(:KWD, Decimal.new("1.250"))
+
+      for wrong <- ["1,5", "", "1.005", 1.5],
+          do: assert_raise(ArgumentError, fn -> Amount.of("USD", wrong) end)
+    end
+
+    test "has the smallest one of its currency, and is kept in JSON and read again" do
+      assert for(code <- ["USD", "JPY", "KWD"], do: Amount.plain(Amount.least(code))) ==
+               ["0.01", "1", "0.001"]
+
+      kept = Amount.kept(Amount.of("USD", 40))
+      assert kept == %{"amount" => "40.00", "currency" => "USD"}
+      assert Amount.held(kept) == Amount.of("USD", "40.00")
+
+      assert Enum.map([4000, "40", %{"amount" => "x", "currency" => "USD"}], &Amount.held/1) == [
+               nil,
+               nil,
+               nil
+             ]
+    end
+  end
 end

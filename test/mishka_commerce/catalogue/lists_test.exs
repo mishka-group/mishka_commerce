@@ -11,6 +11,7 @@ defmodule MishkaCommerce.Catalogue.ListsTest do
 
   require Ash.Query
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.{Catalogue, Test}
   alias MishkaCommerce.Catalogue.Product
 
@@ -133,7 +134,13 @@ defmodule MishkaCommerce.Catalogue.ListsTest do
       %{world: world, other: other} = context
       world = world |> collection(:cheap, rules: [{"price", "under", 2000}])
       assert_counts(world, loose: 2)
-      MishkaCommerce.reprice_variant!(variant(world, :vase), %{price_minor: 1500}, as(world))
+
+      MishkaCommerce.reprice_variant!(
+        variant(world, :vase),
+        %{price: money_of(world, 1500)},
+        as(world)
+      )
+
       assert_counts(world, loose: 1)
 
       {:ok, _mug} = save(world, :mug, %{count_stock: false})
@@ -203,8 +210,10 @@ defmodule MishkaCommerce.Catalogue.ListsTest do
     assert [_one, _two, _three] = rows
     assert Enum.sort_by(rows, & &1.name_in) == rows
 
-    assert %{variant_count: 2, price_from: 2800, is_set: false} =
+    assert %{variant_count: 2, price_from: from, is_set: false} =
              Enum.find(rows, &(&1.type == "Drinkware"))
+
+    assert from == Amount.of("USD", 28)
 
     more = world |> live(:cup) |> live(:plate, parts: [vase: 2]) |> person(:owner)
     {_rows, five} = Test.queries(list.(more))
@@ -243,18 +252,25 @@ defmodule MishkaCommerce.Catalogue.ListsTest do
   test "prices typed in a list are saved, but one that somebody changed meanwhile" do
     world = shop()
     [oat, moss] = variants(world, :mug)
-    MishkaCommerce.reprice_variant!(moss, %{price_minor: 100}, as(world))
+    MishkaCommerce.reprice_variant!(moss, %{price: money_of(world, 100)}, as(world))
 
     prices = [
-      %{id: oat.id, version: oat.version, price_minor: 3000, compare_at_minor: 3500},
-      %{id: moss.id, version: moss.version, price_minor: 3000}
+      %{
+        id: oat.id,
+        version: oat.version,
+        price: money_of(world, 3000),
+        compare_at: money_of(world, 3500)
+      },
+      %{id: moss.id, version: moss.version, price: money_of(world, 3000)}
     ]
 
     assert %{done: [done], refused: [%{id: refused}]} = Catalogue.reprice(prices, as(world))
     assert [done, refused] == [oat.id, moss.id]
 
-    assert [%{price_minor: 3000, compare_at_minor: 3500}, %{price_minor: 100}] =
-             variants(world, :mug)
+    assert [saved, kept] = variants(world, :mug)
+
+    assert Enum.map([saved.price, saved.compare_at, kept.price], &Amount.plain/1) ==
+             ["30.00", "35.00", "1.00"]
   end
 
   test "prices of stores in different currencies are put in order currency by currency" do

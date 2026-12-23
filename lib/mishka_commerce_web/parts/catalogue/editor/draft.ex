@@ -30,6 +30,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Runtime.Languages
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Catalogue.{Content, Look}
   alias MishkaCommerce.Catalogue.Content.Options
   alias MishkaCommerce.Helpers.Bidi
@@ -143,9 +144,9 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
     Map.merge(blank(variant.id, values), %{
       "id" => variant.id,
       "sku" => to_string(variant.sku),
-      "price" => money(variant.price_minor, currency),
-      "before" => money(variant.compare_at_minor, currency),
-      "cost" => money(variant.cost_minor, currency),
+      "price" => money(variant.price, currency),
+      "before" => money(variant.compare_at, currency),
+      "cost" => money(variant.cost, currency),
       "grams" => to_string(variant.weight_grams),
       "active" => to_string(variant.active),
       "kind" => variant.kind_data || %{}
@@ -153,7 +154,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
   end
 
   defp money(%Ash.ForbiddenField{}, _currency), do: nil
-  defp money(minor, currency), do: Money.text(minor, currency) || ""
+  defp money(amount, currency), do: Money.text(amount, currency) || ""
 
   defp photo(photo) do
     %{
@@ -171,10 +172,10 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
 
   @doc "The row of a variant as a part of a set, one unit of it."
   @spec part_row(map()) :: map()
-  def part_row(%{id: id, price_minor: price, listed: listed}) do
+  def part_row(%{id: id, price: price, listed: listed}) do
     name = Bidi.listed([listed.product, listed.label])
     row = %{"key" => id, "quantity" => "1", "name" => name, "look" => Look.keep(listed.look)}
-    Map.merge(row, %{"minor" => price, "to_sell" => listed.to_sell})
+    Map.merge(row, %{"price" => price && Amount.kept(price), "to_sell" => listed.to_sell})
   end
 
   @doc "The row of a product shown beside another."

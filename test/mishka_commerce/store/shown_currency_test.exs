@@ -5,7 +5,7 @@
 defmodule MishkaCommerce.Store.ShownCurrencyTest do
   use MishkaCommerce.Test.Case, async: true
 
-  alias MishkaCommerce.Money
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Store.Helpers.Rates
   alias MishkaCommerce.Test.Hooks.{Bank, BrokenBank}
 
@@ -16,14 +16,9 @@ defmodule MishkaCommerce.Store.ShownCurrencyTest do
   defp add(world, code, rate),
     do: MishkaCommerce.show_currency(%{code: code, rate: rate}, as(world))
 
-  defp money(minor, currency \\ "USD") do
-    {:ok, money} = Money.new(minor, currency)
-    money
-  end
-
-  defp read(world, minor, code) do
-    case world |> site_id() |> Rates.of() |> Rates.show(money(minor), code) do
-      {:ok, %{minor: shown}} -> shown
+  defp read(world, price, code) do
+    case world |> site_id() |> Rates.of() |> Rates.show(Amount.of("USD", price), code) do
+      {:ok, shown} -> Amount.plain(shown)
       :error -> :error
     end
   end
@@ -33,45 +28,48 @@ defmodule MishkaCommerce.Store.ShownCurrencyTest do
     {:ok, _euro} = add(world, "EUR", "0.92")
     {:ok, _yen} = add(world, "JPY", "149.3")
 
-    assert read(world, 2_400, "EUR") == 2_299
-    assert read(world, 2_400, "JPY") == 3_590
-    assert read(world, 0, "EUR") == 0
-    assert read(world, 2_400, "USD") == 2_400
-    assert read(world, 2_400, "GBP") == :error
+    assert read(world, "24.00", "EUR") == "22.99"
+    assert read(world, "24.00", "JPY") == "3590"
+    assert read(world, "0.00", "EUR") == "0.00"
+    assert read(world, "24.00", "USD") == "24.00"
+    assert read(world, "24.00", "GBP") == :error
 
     setting(world, "commerce.languages.round_shown", false)
-    assert read(world, 2_400, "EUR") == 2_208
-    assert read(world, 2_400, "JPY") == 3_583
+    assert read(world, "24.00", "EUR") == "22.08"
+    assert read(world, "24.00", "JPY") == "3583"
 
     rates = Rates.of(site_id(world))
-    assert {:ok, %{minor: 1, currency: "EUR"}} = Rates.convert(rates, money(1), "EUR")
+
+    assert Rates.convert(rates, Amount.of("USD", "0.01"), "EUR") ==
+             {:ok, Amount.of("EUR", "0.01")}
+
+    assert Rates.convert(rates, Amount.of("GBP", 1), "EUR") == :error
   end
 
   test "a neat price is never less than nothing and keeps the decimals of its money" do
-    for {minor, currency, neat} <- [
-          {2_134, "USD", 2_199},
-          {2_199, "USD", 2_199},
-          {2_200, "USD", 2_199},
-          {1, "USD", 99},
-          {1_493, "JPY", 1_500},
-          {1_500, "JPY", 1_500},
-          {12_345, "KWD", 12_990},
-          {0, "USD", 0},
-          {-500, "USD", -500}
-        ],
-        do:
-          assert(
-            {minor, currency, Rates.neat(money(minor, currency)).minor} == {minor, currency, neat}
-          )
+    for {price, currency, neat} <- [
+          {"21.34", "USD", "21.99"},
+          {"21.99", "USD", "21.99"},
+          {"22.00", "USD", "21.99"},
+          {"0.01", "USD", "0.99"},
+          {"1493", "JPY", "1500"},
+          {"1500", "JPY", "1500"},
+          {"12.345", "KWD", "12.990"},
+          {"0.00", "USD", "0.00"},
+          {"-5.00", "USD", "-5.00"}
+        ] do
+      shown = currency |> Amount.of(price) |> Rates.neat() |> Amount.plain()
+      assert {price, currency, shown} == {price, currency, neat}
+    end
   end
 
   test "a currency is off, or has no rate of the store's money, and nobody reads it" do
     world = kiln()
     {:ok, euro} = add(world, "EUR", "0.92")
     assert {:ok, off} = MishkaCommerce.switch_currency(euro, %{on: false}, as(world))
-    assert read(world, 2_400, "EUR") == :error
+    assert read(world, "24.00", "EUR") == :error
     assert {:ok, _on} = MishkaCommerce.switch_currency(off, %{on: true}, as(world))
-    assert read(world, 2_400, "EUR") == 2_299
+    assert read(world, "24.00", "EUR") == "22.99"
   end
 
   test "what no price can be shown with is refused in its own words" do
@@ -125,9 +123,9 @@ defmodule MishkaCommerce.Store.ShownCurrencyTest do
       plug_in(world, Bank)
       setting(world, "commerce.languages.round_shown", false)
 
-      assert read(world, 1_000, "EUR") == 900
+      assert read(world, "10.00", "EUR") == "9.00"
       setting(world, "commerce.languages.provider_rates", false)
-      assert read(world, 1_000, "EUR") == 920
+      assert read(world, "10.00", "EUR") == "9.20"
     end
 
     test "tells a slip of the finger" do
@@ -145,7 +143,7 @@ defmodule MishkaCommerce.Store.ShownCurrencyTest do
 
       assert ExUnit.CaptureLog.capture_log(fn ->
                plug_in(world, BrokenBank)
-               assert read(world, 2_400, "EUR") == 2_299
+               assert read(world, "24.00", "EUR") == "22.99"
              end) =~ "BrokenBank"
     end
   end

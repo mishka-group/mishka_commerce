@@ -632,11 +632,11 @@ defmodule MishkaCommerce.Store.StoreProfile do
   end
 
   aggregates do
-    sum :stock_cost_minor, :stock_levels, :cost_minor do
-      default 0
+    sum :stock_cost, :stock_levels, :cost do
       authorize? false
       multitenancy :bypass
-      description "What the units on its shelves cost (`MishkaCommerce.Stock.Figures`)."
+
+      description "What the units on its shelves cost, nothing while no cost is known (`MishkaCommerce.Stock.Figures`)."
     end
   end
 

@@ -22,8 +22,8 @@ defmodule MishkaCommerceWeb.FieldTypes.Rate do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Localized
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Helpers.TypedNumber
-  alias MishkaCommerce.Money
   alias MishkaCommerce.Store.Helpers.Rates
   alias MishkaCommerceWeb.FieldTypes.Options
 
@@ -111,26 +111,25 @@ defmodule MishkaCommerceWeb.FieldTypes.Rate do
     end
   end
 
-  defp said(%{price: price, comes_to: same, shown: same}) do
-    gettext("A price of {$price} is shown as {$shown}.",
-      price: Money.format(price),
-      shown: Money.format(same)
-    )
+  defp said(%{price: price, comes_to: exact, shown: shown}) do
+    case Amount.compare(shown, exact) do
+      :eq ->
+        gettext("A price of {$price} is shown as {$shown}.",
+          price: Amount.words(price),
+          shown: Amount.words(shown)
+        )
+
+      way ->
+        gettext("A price of {$price} comes to {$exact}. {$rounded}",
+          price: Amount.words(price),
+          exact: Amount.words(exact),
+          rounded: rounded(way, Amount.words(shown))
+        )
+    end
   end
 
-  defp said(%{price: price} = worked) do
-    gettext("A price of {$price} comes to {$exact}. {$rounded}",
-      price: Money.format(price),
-      exact: Money.format(worked.comes_to),
-      rounded: rounded(worked)
-    )
-  end
-
-  defp rounded(%{comes_to: %{minor: exact}, shown: %{minor: more} = shown}) when more > exact,
-    do: gettext("Visitors see it rounded up to {$shown}.", shown: Money.format(shown))
-
-  defp rounded(%{shown: shown}),
-    do: gettext("Visitors see it rounded to {$shown}.", shown: Money.format(shown))
+  defp rounded(:gt, shown), do: gettext("Visitors see it rounded up to {$shown}.", shown: shown)
+  defp rounded(:lt, shown), do: gettext("Visitors see it rounded to {$shown}.", shown: shown)
 
   @impl true
   def parse_params(value, _config) do

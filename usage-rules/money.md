@@ -27,9 +27,10 @@ total = Money.add!(three, tax)
 ```
 
 - Add, take away, multiply and compare with `Money`'s own functions. **Two currencies are never added**: it raises. Compare with
-  `Money.compare!/2` or `Money.equal?/2`, never with `==`.
-- **Give `Money.new/2` a `Decimal`, not text.** It reads text as the reader's language does: in German
-  `"1.250"` is 1,250.
+  `Money.compare!/2` or `Amount.same?/2`, never with `==`, `<` or `max/2`: Elixir compares the structs, says that $9.00 is more
+  than $10.00, and raises nothing. The dearest of a list is `Enum.max(prices, Amount)`.
+- **An amount your code writes as text is `Amount.of("USD", "19.99")`**, not `Money.new/2`, which reads text as the reader's
+  language does: in German `"1.250"` is 1,250.
 - **Round once per line**, half up, with `Amount.round/1`. `Amount.percent/2` has done it.
 - **Share a discount with `Amount.share/2`.** The parts always add up to the whole. Do not count on which line gets the odd cent.
 

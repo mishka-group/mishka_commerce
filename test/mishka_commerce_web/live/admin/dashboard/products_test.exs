@@ -11,6 +11,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
   import MishkaCommerce.Test.World, except: [store: 1, store: 2]
 
   alias MishkaCmsCore.Sidebar.Counts
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Catalogue.Notifiers.CountProducts
   alias MishkaCommerce.Catalogue.Product
   alias MishkaCommerce.Test
@@ -50,6 +51,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
     |> LazyHTML.query("select[name=#{filter}] option")
     |> Enum.map(&(&1 |> LazyHTML.text() |> String.trim()))
   end
+
+  defp price(world, name), do: Amount.plain(variant(world, name).price)
 
   defp now(world, name),
     do: Ash.get!(Product, thing(world, name).id, tenant: site_id(world), authorize?: false)
@@ -416,7 +419,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
 
       typed(view, world, :mug, %{"price" => "31.50", "before" => "40", "status" => "hidden"})
       assert unmarked(render(view)) =~ "Saved: 1 variant"
-      assert %{price_minor: 3150, compare_at_minor: 4000} = variant(world, :mug)
+      assert price(world, :mug) == "31.50"
+      assert variant(world, :mug).compare_at == Amount.of("USD", 40)
       assert %{status: :hidden} = now(world, :mug)
     end
 
@@ -440,15 +444,15 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
         at_rest(view)
         box = html |> LazyHTML.from_fragment() |> LazyHTML.query("[name='rows[#{id}][price]']")
         [drawn] = LazyHTML.attribute(box, "value")
-        {drawn, variant(world, :mug).price_minor}
+        {drawn, price(world, :mug)}
       end
 
       # The answer to the save itself draws what was typed: the browser takes that one into a box
       # somebody stands in.
-      assert enter.("31.5") == {"31.5", 3150}
-      assert enter.("28.00") == {"28.00", 2800}
-      assert enter.("28.00") == {"28.00", 2800}
-      assert enter.("29") == {"29", 2900}
+      assert enter.("31.5") == {"31.5", "31.50"}
+      assert enter.("28.00") == {"28.00", "28.00"}
+      assert enter.("28.00") == {"28.00", "28.00"}
+      assert enter.("29") == {"29", "29.00"}
     end
 
     @bar "commerce-variants-grid-count"
@@ -470,7 +474,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
     end
 
     defp reprices(world, name, minor) do
-      MishkaCommerce.reprice_variant!(variant(world, name), %{price_minor: minor},
+      MishkaCommerce.reprice_variant!(variant(world, name), %{price: money_of(world, minor)},
         tenant: site_id(world),
         authorize?: false
       )
@@ -499,12 +503,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
       assert said =~ "1 cell needs a look."
       assert said =~ "Price: needs a number"
       assert said =~ "Nothing is saved yet."
-      assert %{price_minor: 2800} = variant(world, :mug)
+      assert price(world, :mug) == "28.00"
       assert %{status: :live} = now(world, :mug)
 
       types(view, world, :mug, %{"price" => "29"})
       saves(view)
-      assert %{price_minor: 2900} = variant(world, :mug)
+      assert price(world, :mug) == "29.00"
       assert %{status: :hidden} = now(world, :mug)
     end
 
@@ -523,8 +527,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
       narrow(view, %{"q" => "nothing is called this"})
       assert view |> words(@bar) |> unmarked() =~ "2 out of sight"
       saves(view)
-      assert %{price_minor: 3100} = variant(world, :mug)
-      assert %{price_minor: 1200} = variant(world, :bowl)
+      assert price(world, :mug) == "31.00"
+      assert price(world, :bowl) == "12.00"
       assert words(view, @bar) =~ "Nothing changed yet"
     end
 
@@ -541,12 +545,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
       saves(view)
       error = view |> words("commerce-variants-cell-price-error") |> unmarked()
       assert error =~ "Somebody changed this to “13.00” meanwhile. Save again to keep yours."
-      assert %{price_minor: 1300} = variant(world, :mug)
-      assert %{price_minor: 1000} = variant(world, :bowl)
+      assert price(world, :mug) == "13.00"
+      assert price(world, :bowl) == "10.00"
 
       saves(view)
-      assert %{price_minor: 1400} = variant(world, :mug)
-      assert %{price_minor: 1100} = variant(world, :bowl)
+      assert price(world, :mug) == "14.00"
+      assert price(world, :bowl) == "11.00"
     end
 
     test "a box keeps what it showed when somebody saves another price, and a save is held against that",
@@ -571,16 +575,16 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
       # A save of the others sends the old price too: nobody typed it.
       submit.("20.00")
       ready(view)
-      assert %{price_minor: 1300} = variant(world, :mug)
+      assert price(world, :mug) == "13.00"
 
       submit.("14")
       ready(view)
       error = view |> words("commerce-variants-cell-price-error") |> unmarked()
       assert error =~ "Somebody changed this to “13.00” meanwhile."
-      assert %{price_minor: 1300} = variant(world, :mug)
+      assert price(world, :mug) == "13.00"
       submit.("14")
       ready(view)
-      assert %{price_minor: 1400} = variant(world, :mug)
+      assert price(world, :mug) == "14.00"
       refute has_element?(view, "[data-testid=commerce-variants-cell-price-newer]")
 
       reprices(world, :mug, 1500)
@@ -598,7 +602,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
       refute has_element?(view, "[data-testid=commerce-variants-grid-show]")
       submit.("17")
       ready(view)
-      assert %{price_minor: 1700} = variant(world, :mug)
+      assert price(world, :mug) == "17.00"
     end
 
     defp changed(site), do: {:commerce, "products", "changed", %{id: nil, site_id: site.id}}
@@ -633,7 +637,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
       view |> element("[role=alertdialog]") |> render_submit()
       ready(view)
       assert has_element?(view, "[data-testid=commerce-products-stats]")
-      assert %{price_minor: 2000} = variant(world, :mug)
+      assert price(world, :mug) == "20.00"
     end
 
     test "the shelf is not counted under what buyers hold", %{site: site, world: world} do

@@ -17,8 +17,8 @@ defmodule MishkaCommerce.Storefront.Feeds do
 
   alias MishkaCmsCore.Runtime.Seo
   alias MishkaCmsCore.Runtime.States.SiteState
+  alias MishkaCommerce.{Amount, Failure, Plugins, Settings}
   alias MishkaCommerce.Catalogue.Product
-  alias MishkaCommerce.{Failure, Plugins, Settings}
   alias MishkaCommerce.Plugin.Feed
 
   alias MishkaCommerce.Storefront.{
@@ -26,7 +26,6 @@ defmodule MishkaCommerce.Storefront.Feeds do
     FeedPart,
     Items,
     ProductFeed,
-    RichData,
     Shown,
     Thing,
     Visitor
@@ -298,10 +297,10 @@ defmodule MishkaCommerce.Storefront.Feeds do
   defp priced(thing, nil), do: thing
 
   defp priced(thing, %{was: nil, amount: amount}),
-    do: %{thing | price: RichData.number(amount)}
+    do: %{thing | price: Amount.plain(amount)}
 
   defp priced(thing, %{was: was, amount: amount}),
-    do: %{thing | price: RichData.number(was), sale_price: RichData.number(amount)}
+    do: %{thing | price: Amount.plain(was), sale_price: Amount.plain(amount)}
 
   defp grouped(thing, %{public_variants: [_one]}, _variant), do: thing
 

@@ -125,7 +125,11 @@ defmodule MishkaCommerce.Offers.Figures do
   defp converted(_minor, %{rates: nil}, _currency), do: :error
 
   defp converted(minor, %{rates: rates, currency: from}, currency),
-    do: Rates.convert(rates, money(minor, from), currency)
+    do:
+      with(
+        {:ok, money} <- Rates.convert(rates, Money.now(money(minor, from)), currency),
+        do: {:ok, Money.from_pay(money)}
+      )
 
   defp money(minor, currency) do
     {:ok, money} = Money.new(minor, currency)

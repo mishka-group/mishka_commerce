@@ -103,15 +103,18 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
   defp between(query, nil, nil), do: query
 
   defp between(query, least, nil),
-    do: Query.filter(query, exists(variants, active and price_minor >= ^least))
+    do: Query.filter(query, exists(variants, active and price[:amount] >= ^least.amount))
 
-  defp between(query, nil, most), do: Query.filter(query, price_from <= ^most)
+  defp between(query, nil, most), do: Query.filter(query, price_from[:amount] <= ^most.amount)
 
   defp between(query, least, most) do
     Query.filter(
       query,
-      price_from <= ^most and
-        exists(variants, active and price_minor >= ^least and price_minor <= ^most)
+      price_from[:amount] <= ^most.amount and
+        exists(
+          variants,
+          active and price[:amount] >= ^least.amount and price[:amount] <= ^most.amount
+        )
     )
   end
 
@@ -130,7 +133,7 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
   defp with_options(query, _asked), do: query
 
   defp on_sale(query, %{on_sale: true}),
-    do: Query.filter(query, exists(variants, active and compare_at_minor > price_minor))
+    do: Query.filter(query, exists(variants, active and compare_at[:amount] > price[:amount]))
 
   defp on_sale(query, _asked), do: query
 
@@ -154,10 +157,10 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
   end
 
   defp in_order(query, %{order: :price_up}),
-    do: Query.sort(query, price_from: :asc_nils_last, id: :asc)
+    do: Query.sort(query, price_from_worth: :asc_nils_last, id: :asc)
 
   defp in_order(query, %{order: :price_down}),
-    do: Query.sort(query, price_from: :desc_nils_last, id: :asc)
+    do: Query.sort(query, price_from_worth: :desc_nils_last, id: :asc)
 
   defp in_order(query, %{order: :name, language: language}),
     do: Query.sort(query, [{:shown_as, {%{language: language}, :asc_nils_last}}, {:id, :asc}])

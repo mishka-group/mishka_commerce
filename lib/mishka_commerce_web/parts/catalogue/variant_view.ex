@@ -14,7 +14,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.VariantView do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Localized
-  alias MishkaCommerce.Catalogue.Helpers.Stores
   alias MishkaCommerceWeb.Components
   alias MishkaCommerceWeb.Parts.Catalogue.{Margin, StockChanges, VariantRow}
   alias MishkaCommerceWeb.Parts.Stock.Words
@@ -31,8 +30,8 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.VariantView do
       user: user,
       variant: record,
       listed: record.listed,
-      cost: Stores.money(record.cost_minor, record.listed.currency),
-      margin: Margin.of(record.listed.price, record.cost_minor)
+      cost: record.cost,
+      margin: Margin.of(record.listed.price, record.cost)
     }
 
     ~H"""

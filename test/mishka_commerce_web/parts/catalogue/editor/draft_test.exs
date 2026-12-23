@@ -6,6 +6,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.DraftTest do
   use ExUnit.Case, async: true
 
   alias MishkaCmsCore.Localized
+  alias MishkaCommerce.Amount
   alias MishkaCommerceWeb.Parts.Catalogue.Editor.{Check, Draft}
 
   @about %{currency: "USD", languages: ["en", "fa"], variant_kind: nil}
@@ -198,11 +199,12 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.DraftTest do
       content = Check.content(draft, @about)
 
       assert [
-               %{price_minor: 123_450, compare_at_minor: nil, weight_grams: 350, active: false} =
+               %{price: price, compare_at: nil, weight_grams: 350, active: false} =
                  one,
                _m
              ] = content.variants
 
+      assert price == Amount.of("USD", "1234.50")
       assert one.option_values == %{"Size" => "S"}
       refute is_map_key(one, :id)
       assert Check.stock(draft) == %{%{"Size" => "S"} => 7}

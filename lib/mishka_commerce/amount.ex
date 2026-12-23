@@ -52,6 +52,70 @@ defmodule MishkaCommerce.Amount do
   defp given(_no_money), do: :no_money
 
   @doc """
+  The amount of `value` in `currency`: a number, or text with a point in every language. Raises for what is no amount. Nothing
+  a person typed comes here (`read/3`).
+
+      Amount.of("USD", "19.99")   #=> Money.new(:USD, "19.99")
+  """
+  @spec of(String.t() | atom(), integer() | Decimal.t() | String.t()) :: Money.t()
+  def of(currency, value) do
+    case cast_input({currency, value}, []) do
+      {:ok, %Money{} = money} ->
+        money
+
+      {:error, message: sentence} ->
+        raise ArgumentError, "#{inspect(value)} #{currency}: #{sentence}"
+    end
+  end
+
+  @doc """
+  Which of two amounts of one currency is the larger: `:lt`, `:eq` or `:gt`, by their worth, so `10` and `10.00` are equal.
+  Two currencies raise. With it `Amount` orders a list:
+
+      Enum.min_by(variants, & &1.price, Amount)
+      Enum.sort_by(variants, & &1.price, {:desc, Amount})
+
+  `<`, `==`, `max/2` and a match on an amount compare the structs, say nothing and are wrong: `Money.new(:USD, 9) <
+  Money.new(:USD, 10)` is false.
+  """
+  @spec compare(Money.t(), Money.t()) :: :lt | :eq | :gt
+  def compare(%Money{} = one, %Money{} = other), do: Money.compare!(one, other)
+
+  @doc "Whether two amounts are the same, where one or both may be nothing."
+  @spec same?(Money.t() | nil, Money.t() | nil) :: boolean()
+  def same?(%Money{} = one, %Money{} = other), do: compare(one, other) == :eq
+  def same?(one, other), do: is_nil(one) and is_nil(other)
+
+  @doc "What the units of things cost together, `{price, units}` each, all of one currency."
+  @spec sum([{Money.t(), non_neg_integer()}, ...]) :: Money.t()
+  def sum([_one | _more] = priced) do
+    priced
+    |> Enum.map(fn {price, units} -> Money.mult!(price, units) end)
+    |> Enum.reduce(&Money.add!/2)
+  end
+
+  @doc "The smallest amount above nothing that `currency` has: a cent, a yen, a fils."
+  @spec least(String.t() | atom()) :: Money.t()
+  def least(currency), do: of(currency, Decimal.new(1, 1, -places(currency)))
+
+  @doc """
+  The amount as a rule or another record keeps it in JSON, `%{"amount" => "40.00", "currency" => "USD"}`, and `held/1` reads
+  it again, or answers nil for what is no amount.
+  """
+  @spec kept(Money.t()) :: %{String.t() => String.t()}
+  def kept(%Money{currency: currency} = money),
+    do: %{"amount" => plain(money), "currency" => to_string(currency)}
+
+  @doc "What `kept/1` keeps, as an amount."
+  @spec held(term()) :: Money.t() | nil
+  def held(value) do
+    case cast_input(value, []) do
+      {:ok, money} -> money
+      {:error, _no_amount} -> nil
+    end
+  end
+
+  @doc """
   The amount with the places of its currency, half a unit rounded away from zero. Once per line, never on a sum of parts.
 
       :USD |> Money.new(Decimal.new("1.645")) |> Amount.round()
@@ -107,6 +171,11 @@ defmodule MishkaCommerce.Amount do
     Localized.number(amount, Keyword.merge(opts, as_charged))
   end
 
+  @doc "The amount for a file or another program, the same in every language: `1250.50`."
+  @spec plain(Money.t()) :: String.t()
+  def plain(%Money{} = money),
+    do: money |> round() |> Map.fetch!(:amount) |> Decimal.to_string(:normal)
+
   @doc """
   The amount as it stands in a box: the digits and the language's decimal mark, with no sign of the currency and no
   grouping. `1234,50` in German.
@@ -115,11 +184,7 @@ defmodule MishkaCommerce.Amount do
   def typed(%Money{} = money) do
     {decimal, _group} = TypedNumber.marks()
 
-    money
-    |> round()
-    |> Map.fetch!(:amount)
-    |> Decimal.to_string(:normal)
-    |> String.replace(".", decimal)
+    money |> plain() |> String.replace(".", decimal)
   end
 
   @doc """
@@ -144,7 +209,9 @@ defmodule MishkaCommerce.Amount do
     end
   end
 
-  defp places(currency) do
+  @doc "How many decimals `currency` has: 2 for USD, 0 for JPY, 3 for KWD."
+  @spec places(String.t() | atom()) :: non_neg_integer()
+  def places(currency) do
     {:ok, known} = Money.Currency.currency_for_code(currency)
     known.iso_digits
   end

@@ -15,9 +15,9 @@ defmodule MishkaCommerce.Catalogue.CollectionFile do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Catalogue.{Collection, Collections}
   alias MishkaCommerce.Helpers.Csv
-  alias MishkaCommerce.Money
   alias MishkaCommerce.Resources.Preparations.HandedFile
   alias MishkaCommerceWeb.Design
   alias MishkaCommerceWeb.Parts.Catalogue.ProductRow
@@ -90,5 +90,5 @@ defmodule MishkaCommerce.Catalogue.CollectionFile do
   end
 
   defp amount(nil), do: nil
-  defp amount(%Money{} = money), do: Money.plain(money)
+  defp amount(%Money{} = money), do: Amount.plain(money)
 end

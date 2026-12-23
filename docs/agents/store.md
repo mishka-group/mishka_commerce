@@ -24,7 +24,7 @@ and `provision.ex` beside it. Decisions: ADR 0004, 0009, 0010, 0025. Current.
 | `Store.Helpers.ShopLanguages.shown/1` | the languages of the shop. The languages themselves are the site's |
 | `Store.Helpers.ShopLanguages.to_read/2` | the languages whose texts stand in for each other when a buyer reads, in order. Whatever a buyer reads takes the first text there is |
 | `Store.Mailboxes.quiet?/2`, `key/2` | whether an address may be written to, and the key of its stop link. Asked as each email leaves |
-| `Money` | an integer in minor units with its currency; `parse/3`, `format/2`, `allocate/2` for a split with no cent lost |
+| `Amount` | the type of an amount and what a shop does with one: [money.md](money.md) |
 
 ## What must stay true
 

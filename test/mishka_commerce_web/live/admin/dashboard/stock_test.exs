@@ -147,7 +147,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
     test "only whoever keeps the catalogue sees what the stock cost", %{site: site, world: world} do
       world =
         world
-        |> sells(:mug, "Moss Mug", variants: [%{price_minor: 2000, cost_minor: 777}])
+        |> sells(:mug, "Moss Mug", variants: [%{price: 2000, cost: 777}])
         |> stocked(:mug, 2)
 
       %{id: id} = shelf(world, :mug)
@@ -847,7 +847,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
     } do
       two =
         for size <- ["Small", "Large"],
-            do: %{sku: "MUG-#{size}", price_minor: 2000, option_values: %{"Size" => size}}
+            do: %{sku: "MUG-#{size}", price: 2000, option_values: %{"Size" => size}}
 
       sells(world, :mug, "Moss Mug",
         options: [%{name: "Size", values: ["Small", "Large"]}],

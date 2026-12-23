@@ -21,9 +21,12 @@ defmodule MishkaCommerce.Storefront.Price do
   use GuardedStruct
 
   alias MishkaCmsCore.Localized
-  alias MishkaCommerce.Money
+  alias MishkaCommerce.Amount
+  alias MishkaCommerce.Catalogue.Validations.CompareAt
   alias MishkaCommerce.Store.Helpers.Rates
   alias MishkaCommerce.Storefront.Visitor
+
+  @most 2_000_000_000
 
   guardedstruct do
     field :now, String.t(), enforce: true, doc: "The price as the visitor reads it."
@@ -42,18 +45,18 @@ defmodule MishkaCommerce.Storefront.Price do
   @doc "The price of these variants of one product, or nil when none has one."
   @spec of(Visitor.t(), [map()], String.t()) :: t() | nil
   def of(%Visitor{} = visitor, variants, tax_kind) do
-    case Enum.filter(variants, &is_integer(&1.price_minor)) do
+    case Enum.filter(variants, & &1.price) do
       [] -> nil
       priced -> worked_out(visitor, priced, tax_kind)
     end
   end
 
   defp worked_out(visitor, priced, tax_kind) do
-    {lowest, highest} = Enum.min_max_by(priced, & &1.price_minor)
-    amount = money(lowest.price_minor, visitor)
-    most = money(highest.price_minor, visitor)
-    before = before(lowest, visitor)
-    several? = most.minor > amount.minor
+    {lowest, highest} = Enum.min_max_by(priced, & &1.price, Amount)
+    amount = lowest.price
+    most = highest.price
+    before = before(lowest)
+    several? = Amount.compare(most, amount) == :gt
     percent_off = percent_off(before, amount)
 
     struct!(__MODULE__,
@@ -71,58 +74,60 @@ defmodule MishkaCommerce.Storefront.Price do
     )
   end
 
-  defp money(minor, %{charged: currency}), do: struct!(Money, minor: minor, currency: currency)
+  defp before(%{price: now, compare_at: %Money{} = before}),
+    do: if(CompareAt.higher?(before, now), do: before)
 
-  defp before(%{price_minor: now, compare_at_minor: before}, visitor)
-       when is_integer(before) and before > now,
-       do: money(before, visitor)
-
-  defp before(_no_sale, _visitor), do: nil
+  defp before(_no_sale), do: nil
 
   defp percent_off(nil, _now), do: 0
 
-  defp percent_off(%{minor: before}, %{minor: now}), do: div((before - now) * 100, before)
+  defp percent_off(%{amount: before}, %{amount: now}) do
+    before
+    |> Decimal.sub(now)
+    |> Decimal.mult(100)
+    |> Decimal.div_int(before)
+    |> Decimal.to_integer()
+  end
 
   defp off(0), do: nil
   defp off(percent), do: Localized.number(-percent / 100, format: :percent)
 
   defp shown(%{rates: rates, currency: currency}, money) do
     case Rates.show(rates, money, currency) do
-      {:ok, shown} -> Money.format(shown)
-      :error -> Money.format(money)
+      {:ok, shown} -> Amount.words(shown)
+      :error -> Amount.words(money)
     end
   end
 
   defp charged(%{currency: same, charged: same}, _amount), do: nil
-  defp charged(_visitor, amount), do: Money.format(amount)
+  defp charged(_visitor, amount), do: Amount.words(amount)
 
   defp tax(_visitor, "none"), do: nil
   defp tax(%{tax_in?: true}, _kind), do: :included
   defp tax(_visitor, _kind), do: :added
 
   @doc """
-  What a visitor typed as a limit of the price, in the smallest unit of the store's currency; nil for what is no amount. A
-  limit in another currency is turned back at the store's rate, `:least` down and `:most` up, so no product they mean is lost.
+  What a visitor typed as a limit of the price, in the store's currency; nil for what is no amount. A limit in another
+  currency is turned back at the store's rate, `:least` down and `:most` up, so no product they mean is lost.
   """
-  @spec limit(Visitor.t(), term(), :least | :most) :: non_neg_integer() | nil
+  @spec limit(Visitor.t(), term(), :least | :most) :: Money.t() | nil
   def limit(%Visitor{} = visitor, typed, which) when is_binary(typed) and typed != "" do
-    case Money.parse(String.slice(typed, 0, 20), visitor.currency) do
-      {:ok, minor} -> minor |> back(visitor, which) |> min(2_000_000_000)
+    case Amount.read(String.slice(typed, 0, 20), visitor.currency) do
+      {:ok, money} -> back(money, visitor, which)
       {:error, _unreadable} -> nil
     end
   end
 
   def limit(_visitor, _nothing, _which), do: nil
 
-  defp back(minor, %{currency: same, charged: same}, _which), do: minor
+  defp back(money, %{currency: same, charged: same}, _which), do: within(money.amount, same)
 
-  defp back(minor, %{currency: currency, charged: charged, rates: rates}, which) do
-    Money
-    |> struct!(minor: minor, currency: currency)
-    |> Money.amount()
+  defp back(%{amount: amount}, %{currency: currency, charged: charged, rates: rates}, which) do
+    amount
     |> Decimal.div(rates.rates[currency])
-    |> Decimal.mult(Integer.pow(10, Money.digits(charged)))
-    |> Decimal.round(0, if(which == :least, do: :floor, else: :ceiling))
-    |> Decimal.to_integer()
+    |> Decimal.round(Amount.places(charged), if(which == :least, do: :floor, else: :ceiling))
+    |> within(charged)
   end
+
+  defp within(amount, currency), do: Amount.of(currency, Decimal.min(amount, @most))
 end

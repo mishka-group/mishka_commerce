@@ -7,7 +7,7 @@ defmodule MishkaCommerce.Catalogue.CollectionFields do
   What the rule of a collection can look at, and the Ash expression over a product each comes to: the built-in ones and the
   plugins' (`MishkaCommerce.Plugin.CollectionRule`). No caller asks a plugin itself.
 
-  A rule is `%{"field" => "price", "op" => "under", "value" => 4000}` (`MishkaCommerce.Conditions`).
+  A rule is `%{"field" => "price", "op" => "under", "value" => %{"amount" => "40.00", "currency" => "USD"}}` (`MishkaCommerce.Conditions`).
 
   | Field | Fits a product |
   |---|---|
@@ -27,9 +27,9 @@ defmodule MishkaCommerce.Catalogue.CollectionFields do
 
   import Ash.Expr
 
+  alias MishkaCommerce.{Amount, Conditions, Plugins}
   alias MishkaCommerce.Catalogue.Helpers.Stores
   alias MishkaCommerce.Catalogue.Product
-  alias MishkaCommerce.{Conditions, Plugins}
   alias MishkaCommerce.Plugin.CollectionRule
   alias MishkaCommerce.Stock.Preparations.OnTheSite
 
@@ -42,7 +42,7 @@ defmodule MishkaCommerce.Catalogue.CollectionFields do
         key: "price",
         label: gettext("Price"),
         kind: :money,
-        min: 1,
+        min: least(site_id),
         currency: currency(site_id),
         ops: [{gettext("is under"), "under"}, {gettext("is over"), "over"}],
         icon: "coin",
@@ -84,6 +84,8 @@ defmodule MishkaCommerce.Catalogue.CollectionFields do
     ]
   end
 
+  defp least(site_id), do: site_id |> currency() |> Amount.least()
+
   defp currency(nil), do: "USD"
   defp currency(site_id), do: Stores.currencies([site_id])[site_id]
 
@@ -98,13 +100,14 @@ defmodule MishkaCommerce.Catalogue.CollectionFields do
   defp infos(site_id), do: Plugins.infos(CollectionRule, site_id)
 
   @impl true
-  def holds(%{"field" => "price", "op" => "under", "value" => minor}, _site_id)
-      when is_integer(minor),
-      do: expr(price_from < ^minor)
-
-  def holds(%{"field" => "price", "op" => "over", "value" => minor}, _site_id)
-      when is_integer(minor),
-      do: expr(price_from > ^minor)
+  def holds(%{"field" => "price", "op" => op, "value" => value}, _site_id)
+      when op in ["under", "over"] do
+    case {Amount.held(value), op} do
+      {nil, _op} -> expr(false)
+      {%{amount: amount}, "under"} -> expr(price_from[:amount] < ^amount)
+      {%{amount: amount}, "over"} -> expr(price_from[:amount] > ^amount)
+    end
+  end
 
   def holds(%{"field" => "option", "value" => value}, _site_id) when is_binary(value) do
     expr(

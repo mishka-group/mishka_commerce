@@ -23,8 +23,8 @@ defmodule MishkaCommerce.Storefront.Items do
     :site_id,
     :product_id,
     :sku,
-    :price_minor,
-    :compare_at_minor,
+    :price,
+    :compare_at,
     :position,
     :option_values
   ]

@@ -11,7 +11,7 @@ defmodule MishkaCommerce.Stock.FiguresTest do
   alias MishkaCommerce.Money
   alias MishkaCommerce.Stock.Figures
 
-  @costs [variants: [%{price_minor: 2000, cost_minor: 500}]]
+  @costs [variants: [%{price: 2000, cost: 500}]]
 
   defp figures(world), do: world |> person() |> Figures.of()
 

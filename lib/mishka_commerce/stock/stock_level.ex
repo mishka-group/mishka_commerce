@@ -111,8 +111,8 @@ defmodule MishkaCommerce.Stock.StockLevel do
       description "The units there that no order holds."
     end
 
-    calculate :cost_minor, :integer, expr(on_shelf * (shelf.cost_minor || 0)) do
-      description "What the units there cost."
+    calculate :cost, MishkaCommerce.Amount, expr(type(on_shelf, :decimal) * shelf.cost) do
+      description "What the units there cost, nothing for a variant whose cost nobody gave."
     end
   end
 

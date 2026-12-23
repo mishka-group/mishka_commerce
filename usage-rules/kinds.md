@@ -775,7 +775,7 @@ defmodule MyShop.PriceListTest do
       |> store(:kiln)
       |> plug_in(MyShop.PriceList)
       |> shop_pages()
-      |> live(:mug, variants: [%{price_minor: 2800, barcode: "4006381333931"}])
+      |> live(:mug, variants: [%{price: "28.00", barcode: "4006381333931"}])
       |> live(:bowl)
 
     [{_plugin, feed}] = for {MyShop.PriceList, _feed} = one <- Feeds.all(site_id(world)), do: one
