@@ -117,7 +117,8 @@ defmodule MishkaCommerce.Buyers.Helpers do
     lines = Ash.Query.filter(StoreCredit, customer_id == ^customer_id)
     opts = [tenant: site_id, authorize?: false]
 
-    left = Ash.sum!(lines, :worth, opts) || Decimal.new(0)
+    nothing = Decimal.new(0)
+    %{left: left} = Ash.aggregate!(lines, [{:left, :sum, field: :worth, default: nothing}], opts)
 
     if Decimal.eq?(left, 0),
       do: Amount.of(MishkaCommerce.public_store_profile!(opts).currency, 0),
