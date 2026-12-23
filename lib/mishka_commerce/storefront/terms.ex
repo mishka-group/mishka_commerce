@@ -8,7 +8,7 @@ defmodule MishkaCommerce.Storefront.Terms do
 
       Terms.typed("  Blue   MUG ")   #=> "blue mug"
       Terms.query("blue mug", places: ["name", "text"], same: [["mug", "cup"]])
-      #=> "('blue':*AB) & ('mug':*AB | 'cup':*AB)"
+      #=> "('blue':*) & ('mug':* | 'cup':*)"
 
   Every word has to be in the product, in its name or its text, and the start of one is enough. A word of a line of the
   store's words that mean the same (`commerce.storefront.same_words`) finds the others of its line too.
@@ -46,6 +46,8 @@ defmodule MishkaCommerce.Storefront.Terms do
 
   @doc """
   The words as PostgreSQL reads them. `places:` is where to look, `name` and `text`; with neither, nothing is found by a word.
+
+  With both a word names no place, since PostgreSQL reads every product it found again for a word that names one.
   """
   @spec query(String.t(), keyword()) :: String.t()
   def query(typed, opts) do
@@ -53,10 +55,15 @@ defmodule MishkaCommerce.Storefront.Terms do
     typed |> words() |> parts(opts[:same] || []) |> Enum.map_join(" & ", &either(&1, weights))
   end
 
+  @doc "The same search, in the names alone."
+  @spec in_names(String.t()) :: String.t()
+  def in_names(terms), do: String.replace(terms, ~r/':\*(?![ABD])/, "':*A")
+
   defp weights(places) do
     case for(place <- places, weight = @weights[place], do: weight) do
       [] -> "D"
-      some -> some |> Enum.sort() |> Enum.join()
+      [one] -> one
+      _everywhere -> ""
     end
   end
 

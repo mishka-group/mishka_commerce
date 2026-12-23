@@ -18,6 +18,7 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
   alias Ash.Query
   alias MishkaCommerce.Catalogue.Preparations.InCollection
   alias MishkaCommerce.Settings
+  alias MishkaCommerce.Storefront.Terms
 
   @search_in "commerce.storefront.search_in"
 
@@ -138,7 +139,7 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
 
   defp in_order(query, %{order: :best_match, terms: terms, language: language})
        when is_binary(terms) do
-    named = %{terms: String.replace(terms, ":*AB", ":*A"), language: language}
+    named = %{terms: Terms.in_names(terms), language: language}
 
     Query.sort(query, [{:named_so, {named, :desc}}, {:published_at, :desc_nils_last}, {:id, :asc}])
   end
