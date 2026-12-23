@@ -35,8 +35,17 @@ defmodule MishkaCommerce.Carts.Snapshot do
   place it is picked up at with its address and its hours. Rates, zones and places change; this does not. It is one for the
   order, however many parcels it goes in: a parcel has no price of its own for the buyer, whose price is `delivery_minor`.
 
-  It is settled before the money is asked for. One that is an `estimate`, or still `depends_on` a postcode, builds no snapshot, and
-  neither does a way that is sent with no address to send it to.
+  It is settled before the money is asked for, and what is not known to be settled builds no snapshot:
+
+  | `key` | Needs |
+  |---|---|
+  | none, when nothing is delivered | nothing |
+  | `pickup:<id>` | nothing |
+  | `rate:<id>`, `carrier:<key>:<service>` | the country of `ship_to` |
+  | `local` | the postcode or the street (`line1`). What it still lacks to be priced comes as `depends_on` |
+  | any other | is refused |
+
+  An `estimate`, one that still `depends_on` something, and one whose `kind` is not that of its key are refused too.
 
   **The amounts add up**, or it is not built. All of them are of `currency`, in its smallest unit:
 
@@ -131,6 +140,15 @@ defmodule MishkaCommerce.Carts.Snapshot do
         derives: "validate(optional=[string, max_len=200])",
         doc: "What the courier calls the price it gave."
 
+      field :valid_until, String.t(),
+        derives: "validate(optional=[string, max_len=40])",
+        doc: "Till when the courier holds that price, as ISO 8601."
+
+      field :needs_label, boolean(),
+        derives: "validate(optional=[boolean])",
+        doc:
+          "Whether it goes with a courier's label. A locker or a bike is a `carrier` with none, so the `kind` does not say it."
+
       field :pickup_point_id, String.t(), derives: "validate(optional=[uuid])"
 
       sub_field :pickup, struct(), authorized_fields: true do
@@ -181,12 +199,27 @@ defmodule MishkaCommerce.Carts.Snapshot do
 
   def main_validator(_no_line), do: wrong(:lines, "at least one line")
 
-  defp sendable?(%{estimate: true}, _place), do: false
-  defp sendable?(%{depends_on: "" <> _}, _place), do: false
-  defp sendable?(%{key: "local"}, place), do: place[:country] != nil
-  defp sendable?(%{key: "rate:" <> _}, place), do: place[:country] != nil
-  defp sendable?(%{key: "carrier:" <> _}, place), do: place[:country] != nil
-  defp sendable?(_none_or_picked_up, _place), do: true
+  defp sendable?(nil, _nothing_to_deliver), do: true
+
+  defp sendable?(%{key: "" <> key} = delivery, place) do
+    [kind | named] = String.split(key, ":", parts: 2)
+
+    delivery[:depends_on] == nil and delivery[:estimate] in [nil, false] and
+      to_string(delivery[:kind] || kind) == kind and goes?(kind, named, place)
+  end
+
+  defp sendable?(_no_key, _place), do: false
+
+  defp goes?("pickup", [<<_, _::binary>>], _place), do: true
+
+  defp goes?(kind, [<<_, _::binary>>], place) when kind in ["rate", "carrier"],
+    do: said?(place, :country)
+
+  defp goes?("local", [], place), do: said?(place, :postcode) or said?(place, :line1)
+  defp goes?(_unknown, _named, _place), do: false
+
+  defp said?(%{} = place, part), do: place |> Map.get(part) |> to_string() |> String.trim() != ""
+  defp said?(_nowhere, _part), do: false
 
   defp whole?(%{} = amounts) do
     Enum.all?(amounts, fn {name, value} -> name not in @amounts or is_integer(value) end)
