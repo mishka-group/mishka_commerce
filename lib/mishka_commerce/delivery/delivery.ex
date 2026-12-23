@@ -72,8 +72,8 @@ defmodule MishkaCommerce.Delivery do
     ZoneCountry
   }
 
-  alias MishkaCommerce.{Plugins, Settings}
   alias MishkaCommerce.Plugin.Carrier
+  alias MishkaCommerce.{Plugins, Settings}
 
   @switches %{
     pickup: "commerce.delivery.pickup",
@@ -274,7 +274,7 @@ defmodule MishkaCommerce.Delivery do
 
   @unweighed 3
 
-  @doc "The products on sale with a variant that has no weight. Only of the kind every store has: a plugin's own kind may be a file."
+  @doc "What a price by weight and a courier cannot be asked about, for the seller to put right. Only of the kind every store has: a plugin's own kind may be a file."
   @spec unweighed(String.t()) :: unweighed()
   def unweighed(site_id) do
     [main | _others] = Languages.site(site_id)
