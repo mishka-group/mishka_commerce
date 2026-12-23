@@ -131,7 +131,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SampleOrdersTest do
     view |> element(button(name)) |> render_click()
     at_rest(view)
     agreed(view)
-    %{words: said(view), link: has_element?(view, button("link"))}
+
+    %{
+      words: said(view),
+      link: has_element?(view, button("link")),
+      too_much: render(view) =~ "does not need"
+    }
   end
 
   defp shape(order, name) do
@@ -171,9 +176,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SampleOrdersTest do
           do: {number, name, words}
 
     came = for {number, "banner-ask_came", %{words: words}} <- tried, do: {number, words}
+    unwanted = for {number, "banner-ask_came", %{too_much: true}} <- tried, do: number
 
     assert silent == []
     assert odd == []
+    assert unwanted == [], "money of the order itself is called too much"
 
     assert (came != [] or not by_hand?()) and
              Enum.all?(came, fn {_number, words} -> words =~ "paid" end),
