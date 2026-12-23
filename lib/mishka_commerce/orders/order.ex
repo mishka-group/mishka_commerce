@@ -35,9 +35,11 @@ defmodule MishkaCommerce.Orders.Order do
   ## Who may
 
   The store's people with `admin:dashboard:commerce:order` read them. Moving one, making one by hand and cancelling one ask for a
-  permission more each (`MishkaCommerce.Permissions`). A buyer reads their own, `:my_orders` and `:my_order`: those where the shop knew it was them (`named`), without what
-  the staff wrote. Every `system_` action is run by the area itself. The rows hold a buyer's data, so they join no event log
-  (ADR 0012): the history is `MishkaCommerce.Orders.OrderEvent`.
+  permission more each (`MishkaCommerce.Permissions`).
+
+  A buyer reads their own, `:my_orders` and `:my_order`: those where the shop knew it was them (`named`), without what the staff
+  wrote. Every `system_` action is run by the area itself. The rows hold a buyer's data, so they join no event log (ADR 0012): the
+  history is `MishkaCommerce.Orders.OrderEvent`.
   """
 
   use Ash.Resource,
