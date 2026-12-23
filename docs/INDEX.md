@@ -88,7 +88,7 @@ line here, under its area.
 | getting paid | [the core](handoffs/2026-12-22-getting-paid.md), [the pages put right](handoffs/2026-12-22-payfix.md) |
 | discounts and segments | [data and pages](handoffs/2026-12-22-discounts-segments.md) |
 | delivery | [data and pages](handoffs/2026-12-22-shipping.md) |
-| orders | [data, placing and the flow](handoffs/2026-12-23-orders.md) |
+| orders | [data, placing and the flow](handoffs/2026-12-23-orders.md), [the pages](handoffs/2026-12-23-order-pages.md) |
 | stock | [data and page](handoffs/2026-12-22-stock.md) |
 | store, settings, languages | [settings](handoffs/2026-12-22-settings.md) |
 | tables and forms | [tables](handoffs/2026-12-22-tables.md), [forms](handoffs/2026-12-22-forms.md) |

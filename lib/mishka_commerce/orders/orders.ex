@@ -64,7 +64,21 @@ defmodule MishkaCommerce.Orders do
 
   @doc "How far an order is, as its buyer sees it: the steps the store shows them, and when it reached each."
   @spec progress(Order.t()) :: [stop()]
-  def progress(%{id: id, site_id: site_id} = order) do
+  def progress(order) do
+    for %{buyer_sees: true} = stop <- stops(order), do: Map.take(stop, [:key, :label, :at])
+  end
+
+  @doc "Every step of the order for who works on it, with when it was reached and whether the buyer sees it."
+  @spec stops(Order.t()) :: [
+          %{
+            key: String.t(),
+            label: String.t(),
+            at: DateTime.t() | nil,
+            reached: boolean(),
+            buyer_sees: boolean()
+          }
+        ]
+  def stops(%{id: id, site_id: site_id} = order) do
     times =
       OrderEvent
       |> Ash.Query.filter(order_id == ^id and kind in [:placed, :step])
@@ -76,7 +90,16 @@ defmodule MishkaCommerce.Orders do
     {_reached, ahead} = Enum.split(path, Enum.find_index(path, &(&1.key == order.step_key)) + 1)
     ahead = MapSet.new(ahead, & &1.key)
 
-    for %{buyer_sees: true, key: key, label: label} <- path,
-        do: %{key: key, label: label, at: if(key not in ahead, do: times[key])}
+    Enum.map(path, fn %{key: key, label: label, buyer_sees: seen?} ->
+      reached? = key not in ahead
+
+      %{
+        key: key,
+        label: label,
+        at: if(reached?, do: times[key]),
+        reached: reached?,
+        buyer_sees: seen?
+      }
+    end)
   end
 end

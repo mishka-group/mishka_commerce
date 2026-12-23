@@ -137,6 +137,7 @@
     "refund_reason": null,
     "gift_note": null,
     "hold_reason": null,
+    "pickup": "The roastery",
     "risk": null
   },
   {
@@ -294,6 +295,8 @@
     "refund_reason": null,
     "gift_note": null,
     "hold_reason": null,
+    "canceled": true,
+    "late": true,
     "risk": {
       "level": "high",
       "reasons": [

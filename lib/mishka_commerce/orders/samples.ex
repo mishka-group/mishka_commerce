@@ -21,11 +21,12 @@ defmodule MishkaCommerce.Orders.Samples do
 
   alias MishkaCommerce.Buyers.Customer
   alias MishkaCommerce.Catalogue.{Look, Variant}
-  alias MishkaCommerce.Delivery.ShippingZone
+  alias MishkaCommerce.Delivery.{PickupPoint, ShippingZone}
   alias MishkaCommerce.Dev.{Sample, Samples}
   alias MishkaCommerce.Helpers.Shapes
   alias MishkaCommerce.Money
   alias MishkaCommerce.Orders.{Flow, FlowStep, Order, OrderEvent, OrderLine}
+  alias MishkaCommerce.Orders.Helpers.Path
   alias MishkaCommerce.Pay
   alias MishkaCommerce.Pay.{Checkout, Payment}
   alias MishkaCommerce.Store.StoreProfile
@@ -55,6 +56,7 @@ defmodule MishkaCommerce.Orders.Samples do
   @money %{
     "paid" => :paid,
     "disputed" => :paid,
+    "part" => :part_paid,
     "pending" => :awaiting,
     "cod" => :on_delivery,
     "failed" => :failed,
@@ -62,7 +64,7 @@ defmodule MishkaCommerce.Orders.Samples do
     "refunded" => :refunded
   }
   @attempts %{"pending" => :waiting, "cod" => :waiting, "failed" => :closed}
-  @came [:paid, :partly_refunded, :refunded]
+  @came [:paid, :partly_refunded, :refunded, :part_paid]
   @amounts ~w(items_minor discount_minor delivery_minor tax_minor total_minor refunded_minor)
 
   @doc "Writes the orders the store has not yet, and the times its steps take."
@@ -79,7 +81,8 @@ defmodule MishkaCommerce.Orders.Samples do
       customers: by(Customer, site_id, &to_string(&1.email), :main_address),
       variants:
         by(Variant, site_id, & &1.sku, [:look, name_in: %{language: hd(sample.store.languages)}]),
-      zones: by(ShippingZone, site_id, & &1.name)
+      zones: by(ShippingZone, site_id, & &1.name),
+      points: by(PickupPoint, site_id, & &1.name)
     }
 
     filled = Samples.fill(sample, "orders", Order, {"number", :number}, &order(&1, world))
@@ -125,7 +128,9 @@ defmodule MishkaCommerce.Orders.Samples do
 
   defp way(row, placed, %{steps: steps, sample: %{store: %{key: key}, now: now}}) do
     at = Enum.find_index(steps, &(&1.key == Map.fetch!(@reached, row["fulfilment"])))
-    reached = Enum.take(steps, at + 1)
+
+    reached =
+      for step <- Enum.take(steps, at + 1), do: Map.put(step, :stage, Path.stage(steps, step.key))
 
     seconds =
       Enum.map(reached, &round(3600 * Map.get(@hours[key], String.downcase(&1.label), 0)))
@@ -147,14 +152,25 @@ defmodule MishkaCommerce.Orders.Samples do
       state: state(row, done?),
       done_at: if(done?, do: at),
       payment_state: money,
-      paid_minor: if(came?, do: row["total_minor"], else: 0),
-      paid_at: if(came?, do: when_paid(way)),
+      stage: last.stage,
+      paid_minor: if(came?, do: row["paid_minor"] || row["total_minor"], else: 0),
+      paid_at: if(came? and money != :part_paid, do: when_paid(way)),
+      risk: if(came?, do: risk(row)),
       disputed: payment == "disputed",
       hold_reason: row["hold_reason"],
-      held_at: if(row["fulfilment"] == "hold", do: at)
+      held_for: held_for(row),
+      held_at: if(row["fulfilment"] == "hold", do: at),
+      ended_at: if(row["canceled"], do: DateTime.add(at, 20, :minute))
     }
   end
 
+  defp risk(row), do: row |> Pay.Samples.risk() |> String.to_existing_atom()
+
+  defp held_for(%{"fulfilment" => "hold", "hold_reason" => nil}), do: :risk
+  defp held_for(%{"fulfilment" => "hold"}), do: :person
+  defp held_for(_goes_on), do: nil
+
+  defp state(%{"canceled" => true}, _done?), do: :ended
   defp state(%{"fulfilment" => "hold"}, _done?), do: :on_hold
   defp state(_row, true), do: :done
   defp state(_row, false), do: :open
@@ -194,6 +210,19 @@ defmodule MishkaCommerce.Orders.Samples do
   end
 
   defp goes_to(_no_address, %{home_country: country}), do: %{"country" => country}
+
+  defp delivery(%{"pickup" => name, "delivery_minor" => minor}, %{points: points}) do
+    %{id: id, address: address, hours: hours} = Map.fetch!(points, name)
+
+    %{
+      "key" => "pickup:" <> id,
+      "kind" => "pickup",
+      "name" => name,
+      "price_minor" => minor,
+      "pickup_point_id" => id,
+      "pickup" => %{"name" => name, "address" => address, "hours" => hours}
+    }
+  end
 
   defp delivery(%{"rate" => key}, %{sample: sample, zones: zones}) do
     {zone, rate} =
@@ -318,10 +347,19 @@ defmodule MishkaCommerce.Orders.Samples do
       })
     end
 
-    if order.state == :on_hold do
-      told(order, :hold, :person, order.held_at, %{
-        words: row["hold_reason"],
+    if order.state == :ended do
+      told(order, :cancelled, :person, order.ended_at, %{
         actor_id: sample.actor.id,
+        step_key: order.step_key
+      })
+    end
+
+    if order.state == :on_hold do
+      by_risk? = order.held_for == :risk
+
+      told(order, :hold, if(by_risk?, do: :system, else: :person), order.held_at, %{
+        words: row["hold_reason"],
+        actor_id: if(not by_risk?, do: sample.actor.id),
         step_key: order.step_key
       })
     end

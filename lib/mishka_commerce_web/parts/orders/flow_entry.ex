@@ -22,7 +22,10 @@ defmodule MishkaCommerceWeb.Parts.Orders.FlowEntry do
       who: FlowWords.who(row.who),
       target: FlowWords.target(row.target_hours),
       waiting: FlowWords.waiting(row.waiting, row.last),
-      waiting_path: if(row.waiting > 0, do: Pages.path("/commerce/orders")),
+      waiting_path:
+        if(row.waiting > 0,
+          do: Pages.path("/commerce/orders", orders_filter_mark: "step:" <> row.key)
+        ),
       quiet?: row.waiting == 0,
       source: source,
       source_tone: tone(row.kind),

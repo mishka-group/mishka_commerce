@@ -8,6 +8,9 @@ defmodule MishkaCommerce.Orders.Changes.Cancelled do
   is the customer's again, less what a refund of the order returned as credit already. An order that still has the
   buyer's money is refused, so nobody ends one and forgets to pay back. What was opened to pay it is ended with it
   (`MishkaCommerce.Pay.order_ended/2`), so what a buyer pays a moment later is never the order's.
+
+  Store credit in a currency the store no longer has cannot go back by itself. The order ends all the same, and the line of its
+  history says how much a person has to give by hand (`credit_minor`).
   """
 
   use Ash.Resource.Change
@@ -25,9 +28,11 @@ defmodule MishkaCommerce.Orders.Changes.Cancelled do
     |> Changeset.after_action(&freed/2)
   end
 
-  defp ended(%{valid?: false} = changeset), do: changeset
+  @doc "Ends the order of the changeset, already read and locked, or says that its money has to go back first."
+  @spec ended(Changeset.t()) :: Changeset.t()
+  def ended(%{valid?: false} = changeset), do: changeset
 
-  defp ended(%{data: %{id: id, site_id: site_id} = order} = changeset) do
+  def ended(%{data: %{id: id, site_id: site_id} = order} = changeset) do
     if holds_money?(order) do
       Changeset.add_error(changeset,
         field: :state,
@@ -37,7 +42,11 @@ defmodule MishkaCommerce.Orders.Changes.Cancelled do
       :ok = Pay.order_ended(site_id, id)
 
       changeset
-      |> Changeset.force_change_attributes(%{ended_at: DateTime.utc_now(), held_at: nil})
+      |> Changeset.force_change_attributes(%{
+        ended_at: DateTime.utc_now(),
+        held_at: nil,
+        held_for: nil
+      })
       |> AshStateMachine.transition_state(:ended)
     end
   end
@@ -48,14 +57,25 @@ defmodule MishkaCommerce.Orders.Changes.Cancelled do
     kept > 0 or Counting.held?(order)
   end
 
-  defp freed(changeset, %{id: id, site_id: site_id, test: test} = order) do
+  @doc "Gives back what the order that just ended had taken."
+  @spec freed(Changeset.t(), struct()) :: {:ok, struct()} | {:error, term()}
+  def freed(changeset, %{id: id, site_id: site_id, test: test} = order) do
     signal = %{order_id: id, test: test, at: order.ended_at}
 
-    with {:ok, _returned} <- Buyers.return_credit(id, site_id),
+    with {:ok, order} <- credit(order, Buyers.return_credit(id, site_id)),
          {:ok, _given_back} <- Offers.give_back(id, site_id),
          :ok <- Stock.release(site_id, order: id),
          :ok <- Ash.Signals.emit(changeset, Signals, :order_ended, signal, authorize?: false) do
       {:ok, order}
     end
   end
+
+  defp credit(order, {:ok, _returned}), do: {:ok, order}
+
+  defp credit(order, {:by_hand, %{minor: minor, currency: currency}}) do
+    facts = %{"credit_minor" => minor, "currency" => currency}
+    {:ok, Ash.Resource.put_metadata(order, :facts, facts)}
+  end
+
+  defp credit(_order, {:error, error}), do: {:error, error}
 end

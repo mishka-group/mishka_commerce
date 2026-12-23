@@ -98,6 +98,8 @@ SPDX-License-Identifier: Apache-2.0
     {gettext("Nothing is left to change here.")}
   </Components.banner>
 
+  <Components.head_cards :if={@sold != []} cards={@sold} testid="commerce-customer-sold" />
+
   <div
     :if={Slots.parts(Events.customer_tiles(), @user, %{record: @customer}) != []}
     class="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3.5 max-[640px]:grid-cols-2"
@@ -107,6 +109,14 @@ SPDX-License-Identifier: Apache-2.0
 
   <div class="grid grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] items-start gap-4 max-[1180px]:grid-cols-1">
     <div class="flex min-w-0 flex-col gap-4 max-[1180px]:contents">
+      <OrdersOf.card
+        id={@orders}
+        user={@user}
+        about={{:customer, @customer.id}}
+        title={gettext("Orders")}
+        new_for={not @customer.blocked && @customer.email && to_string(@customer.email)}
+      />
+
       <Slots.place name={Events.customer_main()} user={@user} record={@customer} />
 
       <Components.card

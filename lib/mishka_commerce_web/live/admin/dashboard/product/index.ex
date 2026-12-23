@@ -18,7 +18,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Product.Index do
   Five places take a plugin's parts: `commerce:product:actions`, `commerce:product:main`, `commerce:product:timeline`,
   `commerce:product:side`, and `commerce:mobile:product`, under the head on a phone.
 
-  TODO: "Sales" and "Latest orders with it" come with the orders lane, the custom fields with theirs, "View on the site"
+  TODO: the custom fields come with their lane, "View on the site"
   with the storefront, and "Ask Automation" with the job that writes a product's words.
   """
 
@@ -47,12 +47,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Product.Index do
     VariantCells
   }
 
+  alias MishkaCommerceWeb.Parts.Orders.OrdersOf
   alias MishkaCommerceWeb.Shared.{LiveSwitch, Pages, Refusal, StoreName}
   alias MishkaCommerceWeb.Templates.EditGrid.Leaving
   alias MishkaGervaz.Table.Web.Live, as: Table
   alias MishkaGervaz.Toast
 
   @products "/admin/dashboard/commerce/products"
+  @orders "commerce-product-orders"
   @lines 8
   @beside 8
 
@@ -60,11 +62,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Product.Index do
   def mount(_params, _session, socket) do
     new_socket =
       socket
-      |> assign(product: nil, products: @products)
+      |> assign(product: nil, products: @products, orders: @orders)
       |> Ask.attach()
       |> Leaving.attach()
       |> Windows.attach()
-      |> LiveSwitch.tables(["products", "stock"], &load/1)
+      |> LiveSwitch.tables(["products", "stock", "orders"], &heard/1)
       |> Toast.attach()
 
     {:ok, new_socket}
@@ -76,6 +78,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Product.Index do
     {:noreply, new_socket}
   end
 
+  defp heard(socket) do
+    send_update(Table, id: @orders, gervaz_refresh: true)
+    load(socket)
+  end
+
   defp load(%{assigns: %{id: id, current_user: user}} = socket) do
     case ProductSheet.read(id, user) do
       {:ok, product} ->
@@ -83,6 +90,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Product.Index do
         |> assign(
           product: product,
           same: same(product),
+          sold: OrdersOf.of_product(product, user, currency(product)),
           page_title: ProductRow.name(product),
           store: StoreName.of(product.site_id),
           added_at: TimeZones.at(product.inserted_at, product.site_id),
@@ -94,6 +102,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Product.Index do
         assign(socket, product: nil, page_title: gettext("Product"))
     end
   end
+
+  defp currency(%{site_id: site_id}),
+    do: MishkaCommerce.public_store_profile!(tenant: site_id).currency
 
   defp same(%{related_way: :hand}), do: []
   defp same(product), do: Collections.beside(product, @beside)

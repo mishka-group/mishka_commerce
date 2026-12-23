@@ -6,7 +6,7 @@ store's switch, the event and the checks come with it.
 | List | Status | Contract |
 |---|---|---|
 | `commerce:order:steps` | now | `MishkaCommerce.Plugin.FlowStep` |
-| `commerce:order:documents` | not yet | - |
+| `commerce:order:documents` | now | `MishkaCommerce.Plugin.OrderDocument` |
 | `commerce:product_edit:kinds` | now | `MishkaCommerce.Plugin.ProductKind` |
 | `commerce:product_edit:palettes` | now | `MishkaCommerce.Plugin.Palette` |
 | `commerce:collections:rules` | now | `MishkaCommerce.Plugin.CollectionRule` |
@@ -476,6 +476,47 @@ end
 ```elixir
 defmodule MyShop.PickedTest do
   use MishkaCommerce.Test.FlowStepCase, plugin: MyShop.Picked, async: true
+end
+```
+
+## A paper of an order
+
+```elixir
+defmodule MyShop.GiftLetter do
+  @moduledoc "A letter to put in the parcel of an order."
+
+  use Gettext, backend: MishkaCmsCore.Gettext
+
+  use MishkaCommerce.Plugin.OrderDocument,
+    key: "my_shop.gift_letter",
+    label: "Gift letter",
+    summary: "A letter to put in the parcel.",
+    icon: "gift"
+
+  @impl true
+  def of(%{id: id, test: false}, _site_id) do
+    [
+      %{
+        title: gettext("Gift letter"),
+        note: gettext("To print and put in the parcel"),
+        path: "/admin/my_shop/letters/" <> id
+      }
+    ]
+  end
+
+  def of(_test_order, _site_id), do: []
+end
+```
+
+- It stands in "Documents" on the page of the order. `of/2` is asked each time the page is read, has 2 seconds, and answers what is there
+  already: make a paper that takes a while with a job.
+- It gets the facts of the order (`MishkaCommerce.Orders.Facts`): no name, no address. The page behind `path` reads the order as the
+  person who opens it.
+- `path` is an address of this site and begins with one `/`. One that fails has no paper there, and the page says whose are missing.
+
+```elixir
+defmodule MyShop.GiftLetterTest do
+  use MishkaCommerce.Test.OrderDocumentCase, plugin: MyShop.GiftLetter, async: true
 end
 ```
 
