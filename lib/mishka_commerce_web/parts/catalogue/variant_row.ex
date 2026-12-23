@@ -55,14 +55,14 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.VariantRow do
   def product(%{listed: %{product: name}}) when is_binary(name) and name != "", do: name
   def product(_unnamed), do: gettext("No name yet")
 
-  @doc "Its product's photo."
-  @spec photo(map()) :: String.t() | nil
-  def photo(%{listed: %{photo: photo}}), do: photo
+  @doc "Its photo, or its tile."
+  @spec look(map()) :: MishkaCommerce.Catalogue.Look.t()
+  def look(%{listed: %{look: look}}), do: look
 
   @doc "What it is called beside the others of its product."
   @spec label(map()) :: String.t()
   def label(%{listed: %{label: label}}) when is_binary(label), do: label
-  def label(_only), do: gettext("One version")
+  def label(_only), do: gettext("One size")
 
   @doc "Its SKU, and that it is not for sale."
   @spec sub(map()) :: String.t()

@@ -10,7 +10,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
   | Key | What |
   |---|---|
   | `"texts"` | the words of each language of the store, by its code |
-  | `"options"` | rows of `"key"`, `"id"`, `"name"`, `"values"` |
+  | `"options"` | rows of `"key"`, `"id"`, `"name"`, `"values"`, and `"looks"`: by its value, a `"color"` as it was typed, a `"media_id"` and its `"url"` |
   | `"variants"` | rows of `"key"`, `"id"`, `"values"` (the value of each option, by the option's key) and the cells of the grid |
   | `"photos"` | rows of `"key"`, `"id"`, `"media_id"`, `"url"`, `"alt"`, `"shows"` (the key of a variant) |
   | `"parts"` | what a set is made of: `"key"` is the variant's id, with a `"quantity"` |
@@ -30,14 +30,16 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Runtime.Languages
-  alias MishkaCommerce.Catalogue.Content
+  alias MishkaCommerce.Catalogue.{Content, Look}
+  alias MishkaCommerce.Catalogue.Content.Options
   alias MishkaCommerce.Helpers.Bidi
-  alias MishkaCommerceWeb.FieldTypes.{Money, StructFields}
+  alias MishkaCommerceWeb.FieldTypes.{Color, Money, StructFields}
 
   @words ~w(name tagline description slug seo_title seo_description)
   @cells ~w(sku price before cost stock grams)
   @starts ~w(price before cost grams)
   @money ~w(price before cost)
+  @no_look %{"color" => "", "media_id" => nil, "url" => nil}
   @longest 20_000
   @longest_value 60
 
@@ -112,8 +114,24 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
     Map.new(["state" | @words], &{&1, to_string(Map.get(text, String.to_existing_atom(&1)))})
   end
 
-  defp option(%{id: id, name: name, values: values}),
-    do: %{"key" => id, "id" => id, "name" => name, "values" => values}
+  defp option(%{id: id, name: name, values: values, looks: looks, swatches: swatches}) do
+    held =
+      Map.new(looks || %{}, fn {value, look} ->
+        {value,
+         %{
+           "color" => look["color"] || "",
+           "media_id" => look["media_id"],
+           "url" => swatches[value][:photo]
+         }}
+      end)
+
+    looked(%{"key" => id, "id" => id, "name" => name, "values" => values, "looks" => held})
+  end
+
+  defp looked(%{"values" => values} = option) do
+    held = option["looks"] || %{}
+    Map.put(option, "looks", Map.new(values, &{&1, held[&1] || @no_look}))
+  end
 
   defp variant(variant, options, currency) do
     values =
@@ -155,7 +173,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
   @spec part_row(map()) :: map()
   def part_row(%{id: id, price_minor: price, listed: listed}) do
     name = Bidi.listed([listed.product, listed.label])
-    row = %{"key" => id, "quantity" => "1", "name" => name, "photo" => listed.photo}
+    row = %{"key" => id, "quantity" => "1", "name" => name, "look" => Look.keep(listed.look)}
     Map.merge(row, %{"minor" => price, "to_sell" => listed.to_sell})
   end
 
@@ -165,7 +183,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
     do: %{
       "key" => id,
       "name" => listed.name,
-      "photo" => listed.photo,
+      "look" => Look.keep(listed.look),
       "status" => to_string(product.status)
     }
 
@@ -176,7 +194,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
   def merge(draft, %{} = typed) do
     draft
     |> Map.update!("texts", &texts(&1, typed["texts"]))
-    |> Map.update!("options", &cells(&1, typed["options"], ["name"]))
+    |> Map.update!("options", &options(&1, typed["options"]))
     |> Map.update!("variants", &grid(&1, typed["variants"]))
     |> Map.update!("photos", &cells(&1, typed["photos"], ["alt", "shows"]))
     |> Map.update!("parts", &cells(&1, typed["parts"], ["quantity"]))
@@ -192,6 +210,30 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
 
   defp cells(rows, %{} = typed, names), do: Enum.map(rows, &filled(&1, typed[&1["key"]], names))
   defp cells(rows, _none, _names), do: rows
+
+  defp options(rows, %{} = typed) do
+    for %{"key" => key, "looks" => looks} = row <- cells(rows, typed, ["name"]) do
+      case typed[key] do
+        %{"looks" => %{} = colors} -> %{row | "looks" => colored(looks, colors)}
+        _no_looks -> row
+      end
+    end
+  end
+
+  defp options(rows, _none), do: rows
+
+  defp colored(looks, colors) do
+    Map.new(looks, fn {value, look} ->
+      case colors[posted_as(value)] do
+        %{} = chosen -> {value, %{look | "color" => Color.read(chosen)}}
+        _untouched -> {value, look}
+      end
+    end)
+  end
+
+  @doc "The name a value posts its look under: a value is in any language and may hold a bracket."
+  @spec posted_as(String.t()) :: String.t()
+  def posted_as(value), do: Base.url_encode64(value, padding: false)
 
   defp grid(rows, %{} = typed) do
     rows
@@ -232,9 +274,14 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
         is_list(rows),
         into: %{draft | "texts" => texts} do
       there = Enum.map(draft[list], & &1["id"])
-      {list, Enum.map(rows, &if(&1["id"] in there, do: &1, else: Map.replace(&1, "id", nil)))}
+      {list, Enum.map(rows, &back(list, &1, there))}
     end
   end
+
+  defp back("options", row, there), do: row |> looked() |> back(there)
+  defp back(_list, row, there), do: back(row, there)
+  defp back(%{"id" => id} = row, there), do: if(id in there, do: row, else: %{row | "id" => nil})
+  defp back(row, _there), do: row
 
   ## Languages
 
@@ -282,7 +329,14 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
          gettext("A product has {$most} options at most.", most: Content.limits().options)}
 
       true ->
-        row = %{"key" => next(options, "o"), "id" => nil, "name" => "", "values" => []}
+        row = %{
+          "key" => next(options, "o"),
+          "id" => nil,
+          "name" => "",
+          "values" => [],
+          "looks" => %{}
+        }
+
         {:ok, %{draft | "options" => options ++ [row]}}
     end
   end
@@ -297,15 +351,9 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
   def add_values(%{"options" => options} = draft, key, text) when is_binary(text) do
     with %{"values" => held} = option <- row(options, key),
          [_first | _more] = new <- new_values(text, held) do
-      cond do
-        Enum.any?(new, &String.contains?(&1, "/")) ->
-          {:refuse, gettext("A value can't hold a slash: it parts the values of a variant.")}
-
-        Enum.any?(new, &(String.length(&1) > @longest_value)) ->
-          {:refuse, gettext("A value has {$most} characters at most.", most: @longest_value)}
-
-        true ->
-          within(draft, put_row(options, %{option | "values" => held ++ new}))
+      case Enum.find_value(new, &unfit/1) do
+        nil -> within(draft, put_row(options, looked(%{option | "values" => held ++ new})))
+        problem -> {:refuse, problem}
       end
     else
       _nothing_to_add -> {:ok, draft}
@@ -314,10 +362,23 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
 
   def add_values(draft, _key, _hostile), do: {:ok, draft}
 
+  defp unfit(value) do
+    cond do
+      String.contains?(value, "/") ->
+        gettext("A value can't hold a slash: it parts the values of a variant.")
+
+      String.length(value) > @longest_value ->
+        gettext("A value has {$most} characters at most.", most: @longest_value)
+
+      true ->
+        nil
+    end
+  end
+
   defp new_values(text, held) do
     text
     |> String.split([",", "\n", "،", "、"])
-    |> Enum.map(&(&1 |> String.trim() |> String.replace(~r/\s+/u, " ")))
+    |> Enum.map(&Options.tidy/1)
     |> Enum.reject(&(&1 == ""))
     |> Enum.uniq_by(&String.downcase/1)
     |> Enum.reject(fn value ->
@@ -346,10 +407,90 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
   def remove_value(%{"options" => options} = draft, key, value) do
     case row(options, key) do
       %{"values" => values} = option ->
-        refit(draft, put_row(options, %{option | "values" => List.delete(values, value)}))
+        refit(draft, put_row(options, looked(%{option | "values" => List.delete(values, value)})))
 
       nil ->
         {:ok, draft}
+    end
+  end
+
+  @doc "Calls a value of an option by another name. Its variants, their stock and what the value looks like stay."
+  @spec rename_value(t(), String.t(), String.t(), term()) :: step()
+  def rename_value(%{"options" => options} = draft, key, value, typed) when is_binary(typed) do
+    name = Options.tidy(typed)
+
+    with %{"values" => values} = option <- row(options, key),
+         true <- value in values and name not in ["", value] do
+      cond do
+        problem = unfit(name) ->
+          {:refuse, problem}
+
+        Enum.any?(values -- [value], &(String.downcase(&1) == String.downcase(name))) ->
+          {:refuse, gettext("{$value} is there already.", value: name)}
+
+        true ->
+          {:ok, renamed(draft, option, value, name)}
+      end
+    else
+      _nothing_to_rename -> {:ok, draft}
+    end
+  end
+
+  def rename_value(draft, _key, _value, _hostile), do: {:ok, draft}
+
+  defp renamed(draft, %{"key" => key, "values" => values, "looks" => looks} = option, value, name) do
+    {look, others} = Map.pop(looks, value, @no_look)
+
+    named =
+      %{option | "values" => Enum.map(values, &if(&1 == value, do: name, else: &1))}
+      |> Map.put("looks", Map.put(others, name, look))
+
+    variants =
+      Enum.map(draft["variants"], fn %{"values" => held} = variant ->
+        if held[key] == value, do: %{variant | "values" => %{held | key => name}}, else: variant
+      end)
+
+    %{draft | "options" => put_row(draft["options"], named), "variants" => variants}
+  end
+
+  @doc "Gives a value of an option a picture of the library, `%{id:, relative_path:}`, or takes it away with `nil`."
+  @spec value_picture(t(), String.t(), String.t(), map() | nil) :: step()
+  def value_picture(%{"options" => options} = draft, key, value, media) do
+    case row(options, key) do
+      %{"looks" => %{^value => look} = looks} = option ->
+        shown = %{look | "media_id" => media && media.id, "url" => media && media.relative_path}
+
+        {:ok,
+         %{
+           draft
+           | "options" => put_row(options, %{option | "looks" => %{looks | value => shown}})
+         }}
+
+      _no_such_value ->
+        {:ok, draft}
+    end
+  end
+
+  @doc "What the variants of the draft are drawn with now, before a save (`MishkaCommerce.Catalogue.Look.of/3`)."
+  @spec facts(t(), map()) :: Look.facts()
+  def facts(%{"photos" => photos, "options" => options}, chosen) do
+    shown = for %{"url" => url, "shows" => key} when is_binary(url) <- photos, do: {key, url}
+
+    Map.merge(chosen, %{
+      main: List.first(for {_key, url} <- shown, do: url),
+      shared: List.first(for {"", url} <- shown, do: url),
+      photos: shown |> Enum.reverse() |> Map.new() |> Map.delete(""),
+      options:
+        for %{"key" => key, "looks" => looks} <- options do
+          {key, Map.new(looks, fn {value, look} -> {value, seen(look)} end)}
+        end
+    })
+  end
+
+  defp seen(%{"color" => typed, "url" => url}) do
+    case Look.color(typed) do
+      {:ok, color} -> %{color: color, photo: url}
+      :error -> %{color: nil, photo: url}
     end
   end
 

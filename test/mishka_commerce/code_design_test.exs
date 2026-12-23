@@ -35,6 +35,7 @@ defmodule MishkaCommerce.CodeDesignTest do
     {MishkaCommerce.Orders.Order, :custom} => "the admin's own fields: a schema as data (#56)",
     {MishkaCommerce.Orders.OrderLine, :custom} =>
       "the admin's own fields: a schema as data (#56)",
+    {MishkaCommerce.Orders.OrderLine, :look} => "`Catalogue.Look.keep/1`",
     {MishkaCommerce.Orders.OrderLine, :option_values} => "its names are the product's options",
     {MishkaCommerce.Orders.OrderLine, :product_data} =>
       "a copy of what the kind's own module wrote",

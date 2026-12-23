@@ -33,7 +33,8 @@ Read this before you change `lib/mishka_commerce/orders/` or call it. Why it is 
 
 ## What the checkout has to pass
 
-The snapshot is the one gate, and the order says for ever what is in it.
+The snapshot is the one gate, and the order says for ever what is in it. A line keeps its `look` too (ADR 0046): the one it was given, else
+that of the moment it was sold. Draw it with `<Components.swatch look={line.look} />`.
 
 1. `customer_id` comes from the account that is signed in or from a person of the store, never from a typed email. It makes the order `named`:
    its buyer reads it, their credit and their segment's discounts are open, and a code is counted for them. Leave it out for a guest.

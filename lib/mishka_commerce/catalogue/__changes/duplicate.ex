@@ -29,7 +29,9 @@ defmodule MishkaCommerce.Catalogue.Changes.Duplicate do
     :set_percent_off,
     :tags,
     :custom,
-    :kind_data
+    :kind_data,
+    :icon,
+    :color
   ]
   @words [:language, :tagline, :description, :seo_title, :seo_description]
   @variant [
@@ -68,7 +70,7 @@ defmodule MishkaCommerce.Catalogue.Changes.Duplicate do
 
     %{
       texts: Enum.map(product.texts, &text/1),
-      options: Enum.map(product.options, &Map.take(&1, [:name, :values])),
+      options: Enum.map(product.options, &Map.take(&1, [:name, :values, :looks])),
       variants:
         Enum.map(product.variants, &(&1 |> Map.take(@variant) |> Map.put(:sku, skus[&1.id]))),
       photos:

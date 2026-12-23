@@ -82,7 +82,7 @@ defmodule MishkaCommerce.Stock.Batch do
 
         prepare build(
                   sort: [expected_on: :asc, id: :asc],
-                  load: [:units, first_lines: [shelf: [:name]]]
+                  load: [:units, first_lines: [shelf: [:name, :look]]]
                 )
 
         multitenancy if(master?, do: :bypass_all, else: :enforce)

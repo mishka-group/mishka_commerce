@@ -206,7 +206,7 @@ SPDX-License-Identifier: Apache-2.0
     show={false}
     title={(@variant && Words.variant(@variant.shelf)) || gettext("One variant")}
     sub={@variant && Drawer.variant_sub(@variant, @current_user)}
-    icon="box"
+    icon={(@variant && @variant.shelf.look.icon) || "box"}
     tone={(@variant && Drawer.tone(@variant)) || :info}
     chips={(@variant && Drawer.variant_chips(@variant)) || []}
   >
