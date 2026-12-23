@@ -31,6 +31,10 @@ agents read them only. Each agent works in its own clone or worktree (`<repo>_eN
 port, its own database (`DB_NAME`), its own `MIX_TEST_PARTITION`, and its own browser tab, opened
 at `http://127.0.0.1:<port>`. Links given to the owner say `http://localhost:<port>`.
 
+**The two checks on GitHub.** `Masters` (`.github/workflows/masters.yml`, on a push to `wt/**` and `master`) runs every
+step of `mix ci` beside the masters of the public Mishka packages: it proves a branch may land. `CI` (`ci.yml`, on `master`)
+runs against their Hex releases: it proves what a person installs. Red only in `CI` means a package waits for its release.
+
 A task is done when everything it made is committed and pushed: here on `master`, in another repo on its
 PR branch. A worktree is removed only after its commits are proven to be there
 (`git branch --contains <commit>`, `git status` clean, no stash), so no code is lost.
