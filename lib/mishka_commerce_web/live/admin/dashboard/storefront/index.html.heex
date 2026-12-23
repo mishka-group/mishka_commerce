@@ -77,6 +77,61 @@ SPDX-License-Identifier: Apache-2.0
     />
     <Components.head_cards cards={stats(assigns)} testid="commerce-storefront-stats" />
 
+    <Components.banner
+      :for={rows <- [Policies.still_needed(@policies)]}
+      :if={@open? && rows != []}
+      tone={:warn}
+      title={
+        gettext(
+          ".input {$count :number}\n.match $count\none {{The shop is open, and a buyer cannot read {$count} of its rules.}}\n* {{The shop is open, and a buyer cannot read {$count} of its rules.}}",
+          count: length(rows)
+        )
+      }
+      testid="commerce-storefront-rules-missing"
+    >
+      {gettext(
+        "Most countries ask a shop to show these before anybody pays. Read our text and publish it, or write your own."
+      )}
+      <ul class="m-0 mt-2.5 flex list-none flex-col gap-2 p-0">
+        <li
+          :for={row <- rows}
+          class="flex flex-wrap items-center gap-2.5 rounded-xl border border-[#ecebe6] bg-white px-3 py-2"
+          data-testid={"commerce-storefront-rule-#{row.id}"}
+        >
+          <span class="min-w-0 flex-[1_1_140px] text-[12.5px] font-bold text-[#17161a]">
+            {row.name}
+          </span>
+          <Components.pill entry={needed_state(row.state)} />
+          <Components.action_button
+            :if={row.state == :missing}
+            variant={:small}
+            icon="eye"
+            phx-click="policy_read"
+            phx-value-id={row.id}
+          >
+            {gettext("Read and publish")}
+          </Components.action_button>
+          <Components.action_button
+            :if={row.state == :draft && row.edit}
+            variant={:small}
+            icon="edit"
+            navigate={row.edit}
+          >
+            {gettext("Read the draft")}
+          </Components.action_button>
+          <Components.action_button
+            :if={row.state == :draft}
+            variant={:small}
+            icon="check"
+            phx-click="policy_publish_draft"
+            phx-value-id={row.id}
+          >
+            {gettext("Publish")}
+          </Components.action_button>
+        </li>
+      </ul>
+    </Components.banner>
+
     <div class="grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] items-start gap-4 max-[1240px]:grid-cols-1">
       <Components.card
         title={gettext("Pages of the shop")}
@@ -531,6 +586,63 @@ SPDX-License-Identifier: Apache-2.0
           data-testid="commerce-storefront-block-add"
         >
           {gettext("Add it to a page")}
+        </Components.action_button>
+      </:footer>
+    </Windows.drawer>
+
+    <Windows.drawer
+      id={@windows.rules}
+      ui={UIAdapter}
+      show={false}
+      title={(@policy && @policy.title) || gettext("Policy pages")}
+      sub={gettext("A first wording and no legal advice. Read it all before you publish it.")}
+      icon="file"
+      tone={:info}
+    >
+      <article
+        :if={@policy}
+        lang={@policy.language}
+        dir={Languages.direction(@policy.language)}
+        data-testid="commerce-storefront-policy-text"
+      >
+        <Components.drawer_section :for={part <- @policy.parts} title={part.title}>
+          <p class="m-0 text-[12.5px] leading-[1.7] font-medium whitespace-pre-line text-[#3a382f]">
+            {part.text}
+          </p>
+        </Components.drawer_section>
+      </article>
+      <p
+        :if={@policy && @policy.lacks != []}
+        class="mt-3 mb-0 rounded-[10px] bg-[#fdf3dc] px-3 py-2.5 text-xs font-semibold text-[#6b4700]"
+        data-testid="commerce-storefront-policy-lacks"
+      >
+        {gettext(
+          "It has to say who sells. Fill in the legal name and the address of the store first, on the page Commerce."
+        )}
+      </p>
+      <:footer>
+        <Components.action_button
+          :if={@policy && @policy.lacks == []}
+          variant={:primary}
+          icon="check"
+          phx-click="policy_publish_text"
+          data-testid="commerce-storefront-policy-publish"
+        >
+          {gettext("I read it, publish it")}
+        </Components.action_button>
+        <Components.action_button
+          :if={@policy && @policy.lacks != []}
+          variant={:primary}
+          navigate={path(@socket, "/admin/dashboard/commerce")}
+        >
+          {gettext("Fill in the details")}
+        </Components.action_button>
+        <Components.action_button
+          :if={@policy}
+          phx-click="policy_draft"
+          data-testid="commerce-storefront-policy-draft"
+        >
+          {gettext("Make it a draft to change")}
         </Components.action_button>
       </:footer>
     </Windows.drawer>

@@ -78,6 +78,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
   @path "/admin/dashboard/commerce/storefront"
   @search "commerce-storefront-search"
   @block "commerce-storefront-block"
+  @policy "commerce-storefront-policy"
   @blocks "commerce-storefront-blocks"
   @checkout Enum.map(~w(guest phone note terms newsletter), &("commerce.checkout." <> &1))
   @engines Enum.map(~w(rich_data sitemap share_picture), &("commerce.storefront." <> &1))
@@ -107,7 +108,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
         builder?: Section.allowed?(user, :page),
         checkout: @checkout,
         engines: @engines,
-        windows: %{search: @search, block: @block},
+        windows: %{search: @search, block: @block, rules: @policy},
+        policy: nil,
         blocks_id: @blocks
       )
       |> newer()
@@ -154,6 +156,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
           language: language,
           pages: Pages.rows(site_id, language),
           policies: PolicyRow.of(site_id, language, actor),
+          open?: Storefront.open?(site_id),
           blocks: BlockRow.of(site_id),
           feeds: Feeds.all(site_id),
           tags: Plugins.infos(Tag, site_id),
@@ -223,6 +226,48 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
 
   def handle_event("page_stop_now", %{"id" => record}, socket),
     do: {:noreply, show_page(socket, record, false)}
+
+  def handle_event("policy_read", %{"id" => slug}, socket) when is_binary(slug) do
+    new_socket =
+      case Policies.text(socket.assigns.site_id, slug) do
+        {:ok, text} ->
+          policy = Map.put(text, :slug, slug)
+          socket |> assign(:policy, policy) |> Windows.open(@policy, :drawer)
+
+        {:error, :unknown} ->
+          refresh(socket)
+      end
+
+    {:noreply, new_socket}
+  end
+
+  def handle_event("policy_publish_draft", %{"id" => slug}, socket),
+    do: ask_policy(socket, slug)
+
+  def handle_event("policy_publish_text", _params, %{assigns: %{policy: %{} = policy}} = socket) do
+    %{site_id: site_id, current_user: actor} = socket.assigns
+
+    new_socket =
+      case Policies.publish_text(actor, site_id, policy.slug) do
+        {:ok, %{title: title}} ->
+          said = gettext("{$page} is live. The shop links to it now.", page: title)
+          socket |> Windows.close(@policy) |> refresh() |> Toast.push(:ok, said)
+
+        {:error, reason} when reason in [:there, :unknown, :lacks] ->
+          socket |> Windows.close(@policy) |> refresh()
+
+        {:error, error} ->
+          refused(socket, error)
+      end
+
+    {:noreply, new_socket}
+  end
+
+  def handle_event("policy_draft", _params, %{assigns: %{policy: %{slug: slug}}} = socket),
+    do: socket |> Windows.close(@policy) |> then(&start_policy(&1, slug))
+
+  def handle_event(event, _params, socket) when event in ["policy_publish_text", "policy_draft"],
+    do: {:noreply, socket}
 
   def handle_event("policy_publish_now", %{"id" => slug}, socket) do
     new_socket =
@@ -337,49 +382,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
     end
   end
 
-  def handle_info({:row_action, "policy_start", %{"id" => slug}}, socket) do
-    %{site_id: site_id, current_user: actor} = socket.assigns
+  def handle_info({:row_action, "policy_start", %{"id" => slug}}, socket),
+    do: start_policy(socket, slug)
 
-    new_socket =
-      case Policies.start(actor, site_id, slug) do
-        {:ok, %{title: title}} ->
-          said =
-            gettext(
-              "{$page} is made as a draft in the page builder, with a text to start with. Read it, make it yours, then publish it.",
-              page: title
-            )
-
-          socket |> refresh() |> Toast.push(:ok, said)
-
-        {:error, reason} when reason in [:there, :unknown] ->
-          refresh(socket)
-
-        {:error, error} ->
-          refused(socket, error)
-      end
-
-    {:noreply, new_socket}
-  end
-
-  def handle_info({:row_action, "policy_publish", %{"id" => slug}}, socket) do
-    case Enum.find(socket.assigns.policies, &(&1.id == slug)) do
-      %{state: :draft} = row ->
-        question = [
-          title: gettext("Publish {$page}?", page: row.name),
-          body:
-            gettext("Visitors can read it at {$address}, and the shop links to it in: {$places}.",
-              address: row.path,
-              places: Localized.list(PageRow.links(row))
-            ),
-          confirm_label: gettext("Publish")
-        ]
-
-        {:noreply, Ask.ask(socket, question, nil, "policy_publish_now", %{"id" => slug})}
-
-      _another ->
-        {:noreply, refresh(socket)}
-    end
-  end
+  def handle_info({:row_action, "policy_publish", %{"id" => slug}}, socket),
+    do: ask_policy(socket, slug)
 
   def handle_info({:row_action, "block_open", %{"id" => name}}, socket) do
     new_socket =
@@ -674,6 +681,53 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
 
   defp may?(user, area),
     do: MishkaCmsCore.Settings.permitted?(%{permission: Permissions.names(area)}, user)
+
+  defp start_policy(socket, slug) do
+    %{site_id: site_id, current_user: actor} = socket.assigns
+
+    new_socket =
+      case Policies.start(actor, site_id, slug) do
+        {:ok, %{title: title}} ->
+          said =
+            gettext(
+              "{$page} is made as a draft in the page builder, with a text to start with. Read it, make it yours, then publish it.",
+              page: title
+            )
+
+          socket |> refresh() |> Toast.push(:ok, said)
+
+        {:error, reason} when reason in [:there, :unknown] ->
+          refresh(socket)
+
+        {:error, error} ->
+          refused(socket, error)
+      end
+
+    {:noreply, new_socket}
+  end
+
+  defp ask_policy(socket, slug) do
+    case Enum.find(socket.assigns.policies, &(&1.id == slug)) do
+      %{state: :draft} = row ->
+        question = [
+          title: gettext("Publish {$page}?", page: row.name),
+          body:
+            gettext("Visitors can read it at {$address}, and the shop links to it in: {$places}.",
+              address: row.path,
+              places: Localized.list(PageRow.links(row))
+            ),
+          confirm_label: gettext("Publish")
+        ]
+
+        {:noreply, Ask.ask(socket, question, nil, "policy_publish_now", %{"id" => slug})}
+
+      _another ->
+        {:noreply, refresh(socket)}
+    end
+  end
+
+  defp needed_state(:draft), do: Design.pill(:warn, gettext("A draft"))
+  defp needed_state(_missing), do: Design.pill(:bad, gettext("Missing"))
 
   defp not_linked(policies) do
     for %{state: state, links: links, name: name} <- policies,

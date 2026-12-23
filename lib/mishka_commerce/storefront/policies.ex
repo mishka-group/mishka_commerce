@@ -8,8 +8,11 @@ defmodule MishkaCommerce.Storefront.Policies do
   (`MishkaCommerce.Plugin.PolicyPage`). Each is a page of the site at `/policies/<slug>`, found by what it says it shows
   (`"commerce:policy:<slug>"`), so a seller edits it as any page and may move it.
 
-  Commerce never makes one live: `start/3` writes a draft from a text to begin with, and a person reads it, changes it and
-  publishes it. The text is for reading, not advice of a lawyer, and says so on the admin page.
+  Commerce never makes one live by itself: a person reads our text (`text/2`) and publishes it as it is (`publish_text/3`), or starts a
+  draft of it (`start/3`), changes it and publishes that. The text is a first wording and no advice of a lawyer, and says so on the
+  admin page. It names who sells from the details of the store, which are asked for before the text is published.
+
+  A buyer has to find the ones of `needed/0` in most countries. `still_needed/1` says which an open shop has not.
 
   A state is `:missing`, `:draft` or `:live`, and who keeps the storefront sees it without a right to the CMS's own pages. A text of a
   plugin and the name of a store are written as text, never as markup of the page.
@@ -22,6 +25,7 @@ defmodule MishkaCommerce.Storefront.Policies do
   alias MishkaCommerce.{Failure, Plugins}
   alias MishkaCommerce.Plugin.PolicyPage
   alias MishkaCommerce.Store.Helpers.ShopLanguages
+  alias MishkaCommerce.Store.StoreProfile
   alias MishkaCommerce.Storefront.{Address, Kit, Pages, Visitor, Words}
 
   @kind "commerce:policy:"
@@ -53,6 +57,14 @@ defmodule MishkaCommerce.Storefront.Policies do
 
     Enum.map(own, &%{&1 | plugin: texts[&1.slug]}) ++ Enum.reject(brought, &(&1.slug in slugs))
   end
+
+  @doc "The slugs a shop has to show in most countries, whatever it sells."
+  @spec needed() :: [String.t()]
+  def needed, do: Enum.map(@built_in, & &1.slug)
+
+  @doc "The needed pages of `rows`, each with a slug as its `id`, that no visitor can read yet."
+  @spec still_needed([struct()]) :: [struct()]
+  def still_needed(rows), do: Enum.filter(rows, &(&1.id in needed() and &1.state != :live))
 
   @doc "The live pages of rules linked from `place`, in the first language they read that has one."
   @spec links(Visitor.t(), String.t()) :: [%{title: String.t(), href: String.t()}]
@@ -131,12 +143,11 @@ defmodule MishkaCommerce.Storefront.Policies do
   def start(actor, site_id, slug) do
     with %{} = kind <- Enum.find(kinds(site_id), {:error, :unknown}, &(&1.slug == slug)),
          {:missing, nil} <- state(site_id, slug) do
-      language = site_id |> ShopLanguages.shown() |> hd()
-      store = %{name: store_name(site_id), language: language, email: nil}
+      %{language: language} = store = store(site_id)
 
       Pages.write(actor, site_id, %{
         name: "Policy #{slug}",
-        title: Kit.nearest(Kit.words()[kind.label] || %{}, language) || kind.label,
+        title: title(kind, language),
         path: path(slug),
         language: language,
         format: :heex,
@@ -152,9 +163,54 @@ defmodule MishkaCommerce.Storefront.Policies do
     end
   end
 
+  defp title(%{label: label}, language),
+    do: Kit.nearest(Kit.words()[label] || %{}, language) || label
+
+  @doc """
+  The text a page of rules starts with, for a person to read before it is published: `%{title:, language:, parts:, lacks:}`, the
+  last the details of the store it has no words for, `:legal_name` and `:address`.
+  """
+  @spec text(String.t(), String.t()) :: {:ok, map()} | {:error, :unknown}
+  def text(site_id, slug) do
+    with %{} = kind <- Enum.find(kinds(site_id), {:error, :unknown}, &(&1.slug == slug)) do
+      %{language: language} = store = store(site_id)
+      lacks = if slug == "terms", do: store.lacks, else: []
+      title = title(kind, language)
+      {:ok, %{title: title, language: language, parts: parts(kind, store), lacks: lacks}}
+    end
+  end
+
+  @doc "Publishes the text of `text/2` as it is, as `actor`, who read it. `{:error, :lacks}` while the store has to say who sells."
+  @spec publish_text(map(), String.t(), String.t()) :: {:ok, struct()} | {:error, term()}
+  def publish_text(actor, site_id, slug) do
+    with {:ok, %{lacks: []}} <- text(site_id, slug),
+         {:ok, page} <- start(actor, site_id, slug) do
+      publish(actor, page)
+    else
+      {:ok, _lacking} -> {:error, :lacks}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
   @doc "Shows a page of rules to visitors, as `actor`, who keeps the storefront."
   @spec publish(map(), struct()) :: {:ok, struct()} | {:error, term()}
   def publish(actor, %Page{} = page), do: Pages.show(actor, page, true)
+
+  defp store(site_id) do
+    details = Ash.read_one!(StoreProfile, tenant: site_id, authorize?: false) || %{}
+    seller = for key <- [:legal_name, :address, :phone], do: details |> Map.get(key) |> filled()
+
+    %{
+      name: store_name(site_id),
+      language: site_id |> ShopLanguages.shown() |> hd(),
+      email: nil,
+      seller: seller |> Enum.reject(&is_nil/1) |> Enum.join("\n"),
+      lacks: for(key <- [:legal_name, :address], is_nil(filled(Map.get(details, key))), do: key)
+    }
+  end
+
+  defp filled(text) when is_binary(text), do: if(String.trim(text) != "", do: text)
+  defp filled(_nothing), do: nil
 
   defp store_name(site_id) do
     case SiteState.get(site_id) do
@@ -185,7 +241,7 @@ defmodule MishkaCommerce.Storefront.Policies do
     paragraphs =
       text
       |> String.split(~r/\R{2,}/, trim: true)
-      |> Enum.map_join("\n", &~s(    <p class="leading-7">#{plain(&1)}</p>))
+      |> Enum.map_join("\n", &~s(    <p class="whitespace-pre-line leading-7">#{plain(&1)}</p>))
 
     """
       <section class="flex flex-col gap-3">
