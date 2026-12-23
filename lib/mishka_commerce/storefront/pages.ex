@@ -35,6 +35,14 @@ defmodule MishkaCommerce.Storefront.Pages do
       path: "#{@shop}/:slug",
       description: nil,
       blocks: ["commerce-product", "commerce-related-products"]
+    },
+    %{
+      record: "commerce:collection",
+      name: "Shop collection",
+      title: "Collection",
+      path: "#{@shop}/c/:slug",
+      description: nil,
+      blocks: ["commerce-collection", "commerce-filters", "commerce-product-list"]
     }
   ]
 
@@ -90,6 +98,18 @@ defmodule MishkaCommerce.Storefront.Pages do
     #{block("commerce-paused-note", site)}
     #{block("commerce-product", site, :visitor)}
     #{block("commerce-related-products", site, :visitor)}
+    #{foot(site)}
+    </div>
+    """
+  end
+
+  defp template("commerce:collection", site) do
+    """
+    <div class="flex w-full flex-col gap-8 py-12">
+    #{block("commerce-paused-note", site)}
+    #{block("commerce-collection", site, :visitor)}
+    #{block("commerce-filters", site, :visitor)}
+    #{block("commerce-product-list", site, :visitor)}
     #{foot(site)}
     </div>
     """

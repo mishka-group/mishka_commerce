@@ -54,6 +54,10 @@ defmodule MishkaCommerce.Storefront.ListingTest do
             "page=-4",
             "page=zzz",
             "min=%00",
+            "option[Size][]=%00",
+            "sort=featured",
+            "slug=nothing",
+            "collection=nothing",
             "page=99999999999999999999999"
           ] do
         assert sees(world, address) == [:mug], address
@@ -107,7 +111,20 @@ defmodule MishkaCommerce.Storefront.ListingTest do
     test "is no language of its own: nothing typed is a rule of it" do
       world = world() |> store(:plain) |> live(:mug)
 
-      for typed <- ["'", "mug'", "!mug", "mug | plate", "\\", "mug:*", "a & b", "(((", "%", "_"] do
+      for typed <- [
+            "\0",
+            "mug\0",
+            "'",
+            "mug'",
+            "!mug",
+            "mug | plate",
+            "\\",
+            "mug:*",
+            "a & b",
+            "(((",
+            "%",
+            "_"
+          ] do
         assert is_list(sees(world, "q=" <> URI.encode_www_form(typed))), typed
       end
 
@@ -170,6 +187,55 @@ defmodule MishkaCommerce.Storefront.ListingTest do
     end
   end
 
+  describe "the products of a collection" do
+    setup do
+      world = world() |> store(:plain) |> live(:a, price: 3000) |> live(:b, price: 1000)
+      world = world |> live(:c, price: 2000) |> draft(:secret)
+      %{world: collection(world, :gifts, products: [:c, :secret, :a])}
+    end
+
+    defp of(world, name), do: [collection: thing(world, name).slug]
+
+    test "are in the seller's order until a visitor asks for another, without its drafts", %{
+      world: world
+    } do
+      assert sees(world, "", of(world, :gifts)) == [:c, :a]
+      assert sees(world, "sort=price_down", of(world, :gifts)) == [:a, :c]
+      assert sees(world, "sort=name", of(world, :gifts)) == [:a, :c]
+      assert %{asked: %{sort: :featured}, count: 2} = listing(world, "", of(world, :gifts))
+    end
+
+    test "are narrowed and searched as the whole shop is", %{world: world} do
+      assert sees(world, "max=20", of(world, :gifts)) == [:c]
+      assert sees(world, "q=a") == [:a]
+      assert sees(world, "q=a", of(world, :gifts)) == [:a]
+      assert sees(world, "q=b") == [:b]
+      assert sees(world, "q=b", of(world, :gifts)) == []
+    end
+
+    test "are those a rule fits", %{world: world} do
+      world = collection(world, :cheap, rules: [{"price", "under", 2500}], sort: :price_up)
+      assert sees(world, "", of(world, :cheap)) == [:b, :c]
+    end
+
+    test "are none of a hidden one, a deleted one, one nobody made or another store's", %{
+      world: world
+    } do
+      world = world |> collection(:hush, products: [:a], hidden: true) |> person(:owner)
+      gifts = of(world, :gifts)
+      MishkaCommerce.remove_collection!(thing(world, :gifts), %{}, as(world))
+
+      for person <- [:visitor, :owner],
+          asked <- [of(world, :hush), gifts, [collection: "nothing"]] do
+        assert world |> person(person) |> sees("", asked) == [], inspect({person, asked})
+      end
+
+      elsewhere = world |> person(:visitor) |> store(:other) |> live(:theirs)
+      elsewhere = collection(elsewhere, :far, products: [:theirs])
+      assert sees(store(elsewhere, :plain), "", of(elsewhere, :far)) == []
+    end
+  end
+
   describe "a list" do
     test "is ordered as asked" do
       world = world() |> store(:plain)
@@ -202,6 +268,26 @@ defmodule MishkaCommerce.Storefront.ListingTest do
 
       Test.put!(store(world), "commerce.storefront.filters", ["price"])
       assert sees(world, "option[Size][]=XL") == [:bowl, :mug]
+    end
+
+    test "between two prices has what costs that, not what has a cheaper and a dearer choice" do
+      cheap_and_dear = [
+        %{price_minor: 1000, option_values: %{"Size" => "S"}},
+        %{price_minor: 5000, option_values: %{"Size" => "L"}}
+      ]
+
+      world =
+        world()
+        |> store(:plain)
+        |> live(:mug,
+          options: [%{name: "Size", values: ["S", "L"]}],
+          variants: cheap_and_dear
+        )
+        |> live(:bowl, price: 2500)
+
+      assert sees(world, "min=20&max=30") == [:bowl]
+      assert sees(world, "min=20") == [:bowl, :mug]
+      assert sees(world, "max=30") == [:bowl, :mug]
     end
 
     test "leaves out what is sold out when asked" do

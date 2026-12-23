@@ -1,6 +1,6 @@
 {
   "name": "commerce-product-grid",
-  "description": "A few products on any page: the newest, or those on sale. It draws nothing while there are none.",
+  "description": "A few products on any page: the newest, those on sale, or the first of a collection. It draws nothing while there are none.",
   "type": "media",
   "icon": "grid",
   "visitor": true,
@@ -15,11 +15,18 @@
       "name": "which",
       "type": "string",
       "default": "newest",
-      "doc": "Which products: the newest, or those whose price was higher before.",
+      "doc": "Which products: the newest, those whose price was higher before, or the first of a collection.",
       "values": [
         "newest",
-        "on_sale"
+        "on_sale",
+        "collection"
       ]
+    },
+    {
+      "name": "collection",
+      "type": "string",
+      "default": "",
+      "doc": "With which set to collection: the last part of its address, such as under-40."
     },
     {
       "name": "how_many",
@@ -68,7 +75,7 @@
     {
       "name": "products",
       "args": "assigns",
-      "code": "which = if assigns.which == \"on_sale\", do: :on_sale, else: :newest\nMishkaCommerce.Storefront.few(site_id(), assigns, which, assigns.how_many)"
+      "code": "which =\n  case assigns.which do\n    \"on_sale\" -> :on_sale\n    \"collection\" -> {:collection, assigns.collection}\n    _newest -> :newest\n  end\n\nMishkaCommerce.Storefront.few(site_id(), assigns, which, assigns.how_many)"
     },
     {
       "name": "all",

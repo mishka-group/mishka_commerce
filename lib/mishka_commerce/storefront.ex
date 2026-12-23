@@ -20,12 +20,13 @@ defmodule MishkaCommerce.Storefront do
   Its products are shown, `open?/1` is false and no card and no page of a product says it can be bought.
   """
 
-  alias MishkaCommerce.Catalogue.Product
+  alias MishkaCommerce.Catalogue.{Collections, Product}
   alias MishkaCommerce.Settings
 
   alias MishkaCommerce.Storefront.{
     Address,
     Filters,
+    Groups,
     Item,
     Items,
     Listing,
@@ -53,24 +54,47 @@ defmodule MishkaCommerce.Storefront do
 
   @doc """
   A list of products as the address asked for it, in a list of one, or in an empty one on a site that is no store, so a template
-  writes `:for={list <- products(assigns)}`. `opts` are those of `MishkaCommerce.Storefront.Listing.read/3`.
+  writes `:for={list <- products(assigns)}`. `opts` are those of `MishkaCommerce.Storefront.Listing.read/3`; with
+  `collection: ""` it is the collection of the page, and the whole shop on a page of none.
   """
   @spec listing(String.t(), map(), keyword()) :: [Listing.t()]
   def listing(site_id, assigns, opts \\ []) do
     for %Visitor{} = visitor <- [visitor(site_id, assigns)],
-        do: visitor |> Listing.read(params(assigns), opts) |> only_shown(visitor)
+        do:
+          visitor
+          |> Listing.read(params(assigns), within(opts, assigns, visitor))
+          |> only_shown(visitor)
   end
 
-  @doc "A few products for a block on any page, whatever the address asks: `:newest` or `:on_sale`."
-  @spec few(String.t(), map(), :newest | :on_sale, pos_integer()) :: [Item.t()]
+  defp within(opts, assigns, visitor) do
+    case opts[:collection] do
+      "" -> Keyword.put(opts, :collection, of_the_page(assigns, visitor))
+      _named_or_none -> opts
+    end
+  end
+
+  defp of_the_page(assigns, visitor) do
+    with %{slug: slug} <- Source.collection(assigns[:page_source], visitor), do: slug
+  end
+
+  @doc """
+  A few products for a block on any page, whatever the address asks: `:newest`, `:on_sale`, or `{:collection, slug}` for the
+  first of a collection in its own order.
+  """
+  @spec few(String.t(), map(), :newest | :on_sale | {:collection, String.t()}, pos_integer()) ::
+          [Item.t()]
   def few(site_id, assigns, which, how_many) do
-    opts = [on_sale: which == :on_sale, count: false, per_page: how_many |> max(1) |> min(48)]
+    opts = [count: false, per_page: how_many |> max(1) |> min(48)] ++ of(which)
 
     Enum.flat_map(
       listing(site_id, Map.put(assigns, :params, currency(assigns)), opts),
       & &1.items
     )
   end
+
+  defp of(:newest), do: []
+  defp of(:on_sale), do: [on_sale: true]
+  defp of({:collection, slug}), do: [collection: slug]
 
   defp currency(assigns), do: Map.take(params(assigns), ["currency"])
 
@@ -94,7 +118,38 @@ defmodule MishkaCommerce.Storefront do
          do: {:ok, item}
   end
 
-  @doc "The products beside this one, as the seller chose, or as they are bought together."
+  @doc """
+  The collection of the page, or the one at `slug`, as `MishkaCommerce.Storefront.Groups.at/2` has it: in a list of one, or in an
+  empty one when there is none to show.
+  """
+  @spec collection(String.t(), map(), String.t() | nil) :: [Groups.t()]
+  def collection(site_id, assigns, slug \\ nil) do
+    case visitor(site_id, assigns) do
+      nil -> []
+      visitor -> List.wrap(collection_at(slug, assigns, visitor))
+    end
+  end
+
+  defp collection_at(slug, assigns, visitor) when slug in [nil, ""] do
+    Source.collection(assigns[:page_source], visitor) ||
+      Groups.at(visitor, params(assigns)["slug"])
+  end
+
+  defp collection_at(slug, _assigns, visitor), do: Groups.at(visitor, slug)
+
+  @doc "Up to `how_many` collections of the `:menu`, of the `:home` page, or `:all`, with a picture each."
+  @spec collections(String.t(), map(), :menu | :home | :all, pos_integer()) :: [Groups.t()]
+  def collections(site_id, assigns, which, how_many) do
+    case visitor(site_id, assigns) do
+      nil -> []
+      visitor -> Groups.few(visitor, which, how_many |> max(1) |> min(24))
+    end
+  end
+
+  @doc """
+  The products beside this one: as the seller chose, or what is bought together with it and then what shares a collection
+  with it.
+  """
   @spec related(String.t(), map(), Item.t(), pos_integer()) :: [Item.t()]
   def related(site_id, assigns, %{id: id}, how_many) do
     with %Visitor{} = visitor <- visitor(site_id, assigns),
@@ -118,16 +173,22 @@ defmodule MishkaCommerce.Storefront do
     load = [:related_way, :public_related]
 
     case MishkaCommerce.public_product(id, [load: load] ++ Visitor.scope(visitor)) do
-      {:ok, %{public_related: rows, related_way: way}} ->
-        rows
-        |> Enum.filter(&(&1.source == way))
-        |> Enum.take(how_many)
-        |> Enum.map(& &1.related_product_id)
+      {:ok, %{public_related: rows, related_way: way} = product} ->
+        chosen = for %{source: ^way, related_product_id: id} <- rows, do: id
+        chosen |> Enum.take(how_many) |> then(&filled(&1, way, product, how_many))
 
       _not_there ->
         []
     end
   end
+
+  defp filled(chosen, way, product, how_many)
+       when way != :hand and length(chosen) < how_many do
+    same = product |> Collections.beside(how_many) |> Enum.map(& &1.id)
+    (chosen ++ same) |> Enum.uniq() |> Enum.take(how_many)
+  end
+
+  defp filled(chosen, _way, _product, _how_many), do: chosen
 
   @doc "The options that narrow a list, each `%{name:, values:}`, and whether the price and the stock do."
   @spec filters(String.t(), map()) :: %{
@@ -156,7 +217,7 @@ defmodule MishkaCommerce.Storefront do
   def asked(site_id, assigns) do
     case visitor(site_id, assigns) do
       nil -> struct!(Listing.Asked, [])
-      visitor -> Listing.asked(visitor, params(assigns))
+      visitor -> Listing.asked(visitor, params(assigns), of_the_page(assigns, visitor))
     end
   end
 

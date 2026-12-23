@@ -17,14 +17,21 @@ defmodule MishkaCommerceWeb.Parts.Storefront.BlockCard do
 
   @blocks %{
     "commerce-product-grid" =>
-      {gettext_noop("Product grid"), gettext_noop("The newest products, or those on sale"),
-       "grid", :grid},
+      {gettext_noop("Product grid"),
+       gettext_noop("The newest products, those on sale, or a collection's"), "grid", :grid},
+    "commerce-collection-list" =>
+      {gettext_noop("Collection list"),
+       gettext_noop("The collections with a photo each, as links to their pages"), "folder",
+       :grid},
+    "commerce-collection" =>
+      {gettext_noop("Collection"), gettext_noop("The name of a collection and the line under it"),
+       "folder", :list},
     "commerce-product" =>
       {gettext_noop("Product"), gettext_noop("One product with its photos, choices and price"),
        "box", :detail},
     "commerce-product-list" =>
       {gettext_noop("Product list"),
-       gettext_noop("Every product, or what was searched, a page at a time"), "list", :grid},
+       gettext_noop("Every product, a collection's, or what was searched"), "list", :grid},
     "commerce-search-box" =>
       {gettext_noop("Shop search"), gettext_noop("A box that finds products"), "search", :list},
     "commerce-filters" =>

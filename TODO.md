@@ -46,7 +46,7 @@ grep -rn "# TODO" lib
 - No tag of another company loads until the CMS has a cookie notice that asks (`Storefront.Tags.allowed/3` waits for its answer) (#38).
 - The switches of "The checkout" are kept, and nothing obeys them until lane 5.1 (#38). The slot `buy` is empty until then.
 - The links of a back in stock email, and the form that asks for one, come with the cart's blocks: lane 5.1.
-- The page of a collection, its blocks and its part of the sitemap wait for `public_products_in_collection`.
+- A collection has one address in all languages (#7), and no photo of its own: it borrows one of its products (`Storefront.Groups`).
 - "Visits and tags" has no way to the report of visits until Reports exists (#38). The country of a visit is not counted (ADR 0042).
 - A product's picture and an option's choice are the photo and the name (`Storefront.Look`, the block `commerce-picture`) until the
   shared look of products lands.
@@ -71,7 +71,7 @@ grep -rn "# TODO" lib
   form at least says it. A shipping rate has the same shape and is not proven.
 - The tabs and tiles of Products (`Catalogue.counts/1`) take 3 to 4 seconds with 100,000 products, most of it "low": count them after
   the page, as Collections do (`Shared.Counting`).
-- An address of a collection in each language (the storefront), and `opts` for `CollectionRule.holds/3`, before other plugins exist.
+- `opts` for `CollectionRule.holds/3`, before other plugins exist.
 - With the Io lane (8.1): Import, and an export as Excel or JSON that runs in the background.
 - The colour of an option value, so a card, a variant and the editor show their swatches (#29, #30, #31). The editor shows a
   variant's photo until then.

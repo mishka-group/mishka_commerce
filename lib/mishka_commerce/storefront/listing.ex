@@ -49,7 +49,7 @@ defmodule MishkaCommerce.Storefront.Listing do
     Visitor
   }
 
-  @orders ~w(best_match newest price_up price_down name)
+  @orders ~w(best_match featured newest price_up price_down name)
   @per_page 24
   @most 1_000
   @deepest 400
@@ -77,11 +77,12 @@ defmodule MishkaCommerce.Storefront.Listing do
   end
 
   @doc """
-  The list. `opts`: `per_page:`, `on_sale:`, `count: false` for a block with no pages, `log: true` for a search a person made.
+  The list. `opts`: `per_page:`, `on_sale:`, `collection:` with the address of one, `count: false` for a block with no pages,
+  `log: true` for a search a person made.
   """
   @spec read(Visitor.t(), map(), keyword()) :: t()
   def read(%Visitor{} = visitor, params, opts \\ []) do
-    asked = in_address(visitor, params)
+    asked = in_address(visitor, params, opts[:collection])
 
     case searched(asked.q, visitor) do
       {:ok, search} ->
@@ -92,17 +93,18 @@ defmodule MishkaCommerce.Storefront.Listing do
     end
   end
 
-  @doc "What an address asks of a list, read as `read/3` reads it, for what draws the choices."
-  @spec asked(Visitor.t(), map()) :: struct()
-  def asked(%Visitor{} = visitor, params), do: answer(%{asked: in_address(visitor, params)}).asked
+  @doc "What an address asks of a list, of a collection when one is named, read as `read/3` reads it, for what draws the choices."
+  @spec asked(Visitor.t(), map(), String.t() | nil) :: struct()
+  def asked(%Visitor{} = visitor, params, collection \\ nil),
+    do: answer(%{asked: in_address(visitor, params, collection)}).asked
 
   ## What was asked
 
-  defp in_address(visitor, params) do
+  defp in_address(visitor, params, collection) do
     params = if is_map(params), do: params, else: %{}
     offered = Filters.offered(visitor.site_id)
     q = Terms.typed(params["q"])
-    orders = if q == "", do: @orders -- ["best_match"], else: @orders
+    orders = orders(q, collection)
 
     asked = %{
       q: q,
@@ -117,6 +119,10 @@ defmodule MishkaCommerce.Storefront.Listing do
     narrowed? = asked.min != nil or asked.max != nil or asked.stock? or asked.options != %{}
     Map.merge(asked, %{narrowed?: narrowed?, params: params_of(asked, orders)})
   end
+
+  defp orders("", nil), do: @orders -- ["best_match", "featured"]
+  defp orders("", _collection), do: @orders -- ["best_match"]
+  defp orders(_search, _collection), do: @orders -- ["featured"]
 
   defp order(asked, orders),
     do: String.to_existing_atom(if asked in orders, do: asked, else: hd(orders))
@@ -237,6 +243,7 @@ defmodule MishkaCommerce.Storefront.Listing do
         in_stock: asked.stock?,
         options: asked.options,
         on_sale: opts[:on_sale] == true,
+        slug: opts[:collection],
         order: asked.sort
       }
       |> Map.merge(search)

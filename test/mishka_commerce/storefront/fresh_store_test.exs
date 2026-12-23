@@ -169,6 +169,42 @@ defmodule MishkaCommerce.Storefront.FreshStoreTest do
     assert count(html, "a[href^='/fa/shop/']") == 1
   end
 
+  test "a collection has a page of its own, and a card with a photo out of it" do
+    world = world() |> store(:kiln) |> set_up()
+    world = world |> live(:mug) |> live(:bowl) |> draft(:secret)
+    gifts = [products: [:secret, :mug, :bowl], on_home: true, note: "Small things."]
+    world = world |> collection(:gifts, gifts) |> collection(:hush, hidden: true)
+    %{slug: slug, name: name} = thing(world, :gifts)
+
+    top = draw(world, "commerce-collection", %{params: %{"slug" => slug}})
+    assert count(top, "h1") == 1
+    assert text(top) =~ name and text(top) =~ "Small things."
+
+    list = draw(world, "commerce-product-list", %{collection: slug})
+    assert count(list, "[data-role=commerce-card]") == 2
+    assert text(list) =~ "Featured"
+
+    grid = draw(world, "commerce-product-grid", %{which: "collection", collection: slug})
+    assert count(grid, "[data-role=commerce-card]") == 2
+
+    cards = draw(world, "commerce-collection-list")
+    assert count(cards, "a[href='/shop/c/#{slug}']") == 1
+    assert count(cards, "img") == 1
+    refute draw(world, "commerce-collection-list", %{which: "all"}) =~ thing(world, :hush).name
+  end
+
+  test "beside a product stands what shares a collection with it, unless the seller chose" do
+    world = world() |> store(:kiln) |> set_up() |> live(:mug) |> live(:bowl) |> live(:jar)
+    world = world |> draft(:secret) |> collection(:gifts, products: [:mug, :secret, :bowl])
+
+    [%{slug: slug}] =
+      Ash.load!(thing(world, :mug), :texts, tenant: site_id(world), authorize?: false).texts
+
+    html = draw(world, "commerce-related-products", %{params: %{"slug" => slug}})
+    assert count(html, "[data-role=commerce-card]") == 1
+    assert text(html) =~ ~r/Goes well with it .*Bowl/
+  end
+
   test "every block draws with nothing handed to it" do
     world = world() |> store(:kiln) |> set_up()
     for %{name: name} <- Kit.blocks(), do: assert(is_binary(draw(world, name)), name)

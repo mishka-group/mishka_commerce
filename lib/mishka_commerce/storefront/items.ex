@@ -35,14 +35,12 @@ defmodule MishkaCommerce.Storefront.Items do
   @spec loads(Visitor.t()) :: keyword()
   def loads(%Visitor{language: language}) do
     texts = ProductText |> Ash.Query.filter(language == ^language) |> Ash.Query.select(@text)
-    first = photos() |> Ash.Query.limit(1)
-
-    [
-      public_texts: texts,
-      public_variants: Ash.Query.select(Variant, @variant),
-      public_photos: first
-    ]
+    [public_texts: texts, public_variants: Ash.Query.select(Variant, @variant)] ++ first_photo()
   end
+
+  @doc "What a read of products loads for the first photo of each and nothing more."
+  @spec first_photo() :: keyword()
+  def first_photo, do: [public_photos: Ash.Query.limit(photos(), 1)]
 
   defp photos do
     Photo

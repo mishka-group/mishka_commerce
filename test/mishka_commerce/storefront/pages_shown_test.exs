@@ -16,7 +16,17 @@ defmodule MishkaCommerce.Storefront.PagesShownTest do
 
   @shop %{path: "/:lang/shop", section: "commerce", language: nil, title: "Shop"}
   @product %{path: "/:lang/shop/:slug", section: "commerce", language: nil, title: "Product"}
-  @paths %{"commerce:shop" => @shop, "commerce:product" => @product}
+  @collection %{
+    path: "/:lang/shop/c/:slug",
+    section: "commerce",
+    language: nil,
+    title: "Collection"
+  }
+  @paths %{
+    "commerce:shop" => @shop,
+    "commerce:product" => @product,
+    "commerce:collection" => @collection
+  }
 
   defp source(world, record, params, held \\ nil) do
     given =
@@ -178,6 +188,87 @@ defmodule MishkaCommerce.Storefront.PagesShownTest do
     end
   end
 
+  describe "the page of a collection" do
+    setup do
+      names = [%{language: "es", name: "Regalos", note: "Cosas pequeñas."}]
+
+      world =
+        world()
+        |> store(:tea, languages: ["en", "es", "fa"])
+        |> shop_pages()
+        |> live(:mug)
+        |> collection(:gifts,
+          products: [:mug],
+          note: "Small things.",
+          texts: names,
+          in_menu: true
+        )
+
+      %{world: world}
+    end
+
+    test "is not there for a hidden one, a deleted one, another store's or a slug nobody has", %{
+      world: world
+    } do
+      gifts = thing(world, :gifts)
+      asked = &source(world, "commerce:collection", %{"lang" => "en", "slug" => &1})
+      assert %Source{collection: %{name: name}} = asked.(gifts.slug)
+      assert name == gifts.name
+
+      hush = collection(world, :hush, hidden: true)
+      far = world |> store(:other) |> collection(:far)
+      world = person(world, :owner)
+      MishkaCommerce.remove_collection!(gifts, %{}, as(world))
+
+      for slug <- [
+            thing(hush, :hush).slug,
+            thing(far, :far).slug,
+            gifts.slug,
+            "no",
+            "",
+            nil,
+            "\0"
+          ],
+          do: assert(asked.(slug) == PageSource.missing(), inspect(slug))
+    end
+
+    test "tells its words, its address and its languages, and never its rules", %{world: world} do
+      world = collection(world, :cheap, rules: [{"price", "under", 77_777}], texts: [])
+      gifts = thing(world, :gifts)
+      params = %{"lang" => "es", "slug" => gifts.slug}
+      head = head(world, "commerce:collection", params)
+
+      assert %{title: "Regalos", description: "Cosas pequeñas."} = head
+      assert String.ends_with?(head.url, "/es/shop/c/" <> gifts.slug)
+      assert Enum.any?(head.schema, &(&1["@type"] == "BreadcrumbList"))
+
+      assert for(%{attrs: %{"hreflang" => code}} <- head.tags, code != "x-default", do: code) ==
+               ["en", "es"]
+
+      assert %{translations: [%{language: "en"}, %{language: "es"}], section_bar: %{links: links}} =
+               frame(world, "commerce:collection", params)
+
+      assert [%{current: false}, %{label: "Regalos", current: true}] = links
+
+      cheap = %{"lang" => "en", "slug" => thing(world, :cheap).slug}
+
+      for told <- [
+            head(world, "commerce:collection", cheap),
+            frame(world, "commerce:collection", cheap)
+          ],
+          do: refute(inspect(told, limit: :infinity) =~ "77")
+    end
+
+    test "is kept by a search engine plain, and not narrowed", %{world: world} do
+      params = %{"lang" => "en", "slug" => thing(world, :gifts).slug}
+      robots = &for(%{content: "noindex, follow"} = tag <- &1.tags, do: tag)
+      assert world |> head("commerce:collection", params) |> robots.() == []
+
+      assert [_told] =
+               world |> head("commerce:collection", Map.put(params, "max", "3")) |> robots.()
+    end
+  end
+
   describe "the list of the shop" do
     test "is kept by a search engine plain, and neither searched nor narrowed" do
       world = world() |> store(:plain) |> shop_pages() |> live(:mug)
@@ -243,7 +334,7 @@ defmodule MishkaCommerce.Storefront.PagesShownTest do
   end
 
   describe "the sitemap" do
-    test "holds each live product in each of its languages, and nothing else" do
+    test "holds each live product and each collection that is shown, and nothing else" do
       world =
         world()
         |> store(:other)
@@ -252,12 +343,21 @@ defmodule MishkaCommerce.Storefront.PagesShownTest do
         |> shop_pages()
         |> live(:mug)
         |> draft(:secret)
+        |> collection(:gifts, products: [:mug])
+        |> collection(:hush, hidden: true)
 
-      pages = [%{path: @product.path, language: nil, extra: %{"record" => "commerce:product"}}]
+      pages =
+        for {record, %{path: path}} <- @paths,
+            do: %{path: path, language: nil, extra: %{"record" => record}}
+
       asked = %{site: store(world).site, pages: pages, urls: []}
 
       assert {:reply, %{urls: urls}} = Hooks.SitemapUrls.call(asked)
-      assert Enum.map(urls, & &1.path) == ["/shop/" <> slug(world, :mug)]
+
+      assert Enum.map(urls, & &1.path) == [
+               "/shop/c/" <> thing(world, :gifts).slug,
+               "/shop/" <> slug(world, :mug)
+             ]
 
       Test.put!(store(world), "commerce.storefront.sitemap", false)
       assert {:reply, ^asked} = Hooks.SitemapUrls.call(asked)

@@ -49,9 +49,12 @@ defmodule MishkaCommerce.Storefront.Fragments.OnTheShelves do
 
       argument :on_sale, :boolean, default: false
 
+      argument :slug, :string, description: "Only what is in the collection at this address."
+
       argument :order, :atom do
         default :newest
-        constraints one_of: [:best_match, :newest, :price_up, :price_down, :name]
+        constraints one_of: [:best_match, :featured, :newest, :price_up, :price_down, :name]
+        description "`:featured` is the order of the collection itself."
       end
 
       prepare OnTheSite

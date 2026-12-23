@@ -70,14 +70,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StorefrontTest do
     site: site
   } do
     view = open(keeper)
-    assert words(view, "commerce-storefront-scope") =~ "2 pages made by Commerce"
+    assert words(view, "commerce-storefront-scope") =~ "3 pages made by Commerce"
     assert words(view, "commerce-storefront-pages") =~ "/shop/{product}"
     assert words(view, "commerce-storefront-pages") =~ "Product list"
 
     row(view, "page_show", %{"id" => "commerce:shop", "on" => false})
     refute shown?(site, "commerce:shop")
     assert toast(view) =~ "is not shown to visitors any more"
-    assert words(view, "commerce-storefront-stat-pages") =~ "1 of 2"
+    assert words(view, "commerce-storefront-stat-pages") =~ "2 of 3"
 
     undo(view)
     assert shown?(site, "commerce:shop")
@@ -241,7 +241,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StorefrontTest do
       keeper |> get(@path <> "/export?site=#{site.id}&columns=address,state") |> response(200)
 
     assert file =~ "/fa/shop/{product},Shown"
-    assert length(String.split(file, "\r\n", trim: true)) == 5
+    assert length(String.split(file, "\r\n", trim: true)) == 7
   end
 
   test "the file is for who keeps the storefront of that store", %{site: site} do

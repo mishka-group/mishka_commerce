@@ -4,15 +4,16 @@
 
 defmodule MishkaCommerce.Storefront.Hooks.PageRecords do
   @moduledoc """
-  Names what a page of the shop can show, on `runtime:page:records`, for a page's "This page shows each". A product and a
-  collection move: an old address of one leads to where it is now (`MishkaCommerce.Storefront.Hooks.PageMoved`).
+  Names what a page of the shop can show, on `runtime:page:records`, for a page's "This page shows each". A product moves: an
+  old address of one leads to where it is now (`MishkaCommerce.Storefront.Hooks.PageMoved`). A collection keeps the address it
+  was made with.
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
   use MishkaInstaller.Event.Hook, event: "runtime:page:records", initial: %{priority: 60}
 
   alias MishkaCmsCore.Runtime.Languages
-  alias MishkaCommerce.Catalogue.ProductText
+  alias MishkaCommerce.Catalogue.{Collection, ProductText}
 
   @samples 8
 
@@ -27,12 +28,27 @@ defmodule MishkaCommerce.Storefront.Hooks.PageRecords do
       kind("commerce:shop", gettext("Shop"), [], []),
       "commerce:product"
       |> kind(gettext("Product"), ["slug"], products(site_id))
-      |> Map.put(:moves, true)
+      |> Map.put(:moves, true),
+      kind("commerce:collection", gettext("Collection"), ["slug"], collections(site_id))
     ]
   end
 
   defp kind(id, label, captures, samples),
     do: %{id: id, group: gettext("Commerce"), label: label, captures: captures, samples: samples}
+
+  defp collections(nil), do: []
+
+  defp collections(site_id) do
+    [main | _others] = Languages.site(site_id)
+
+    Collection
+    |> Ash.Query.for_read(:public_read, %{}, tenant: site_id)
+    |> Ash.Query.limit(@samples)
+    |> Ash.read!()
+    |> Enum.map(fn %{name: name, slug: slug} ->
+      %{label: name, params: %{"slug" => slug, Languages.capture() => main}}
+    end)
+  end
 
   defp products(nil), do: []
 

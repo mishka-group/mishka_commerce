@@ -1,0 +1,36 @@
+<section
+  :for={groups <- [groups(assigns)]}
+  :if={groups != []}
+  {@rest}
+  data-role="commerce-collections"
+  class="flex flex-col gap-6 text-fg dark:text-fg-dark"
+>
+  <h2 :if={@heading != ""} class="text-2xl leading-tight font-bold">{@heading}</h2>
+  <ul role="list" class="grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-3">
+    <li :for={group <- groups} class="relative flex flex-col gap-3">
+      <div class={["overflow-hidden rounded-2xl bg-sunk dark:bg-sunk-dark", photo_class(@photo)]}>
+        <.component
+          component_name="commerce-picture"
+          site={site_name()}
+          photo={group.photo}
+          name={group.name}
+          quiet={true}
+          sizes="(min-width: 1024px) 380px, 50vw"
+        />
+      </div>
+      <h3 class="text-lg leading-snug font-semibold break-words">
+        <.link
+          :if={group.href}
+          navigate={group.href}
+          class="after:absolute after:inset-0 after:content-[''] rounded-lg hover:text-brand dark:hover:text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
+        >
+          {group.name}
+        </.link>
+        <span :if={is_nil(group.href)}>{group.name}</span>
+      </h3>
+      <p :if={group.note} class="line-clamp-2 text-sm text-dim dark:text-dim-dark">
+        {group.note}
+      </p>
+    </li>
+  </ul>
+</section>

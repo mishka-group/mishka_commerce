@@ -13,10 +13,11 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionCards do
   require Ash.Query
 
   alias MishkaCmsCore.Localized
-  alias MishkaCmsCore.Runtime.Languages
+  alias MishkaCmsCore.Runtime.{Languages, Seo}
   alias MishkaCmsCoreWeb.Templates.SiteCell
   alias MishkaCommerce.Catalogue.Collections
   alias MishkaCommerce.Helpers.Bidi
+  alias MishkaCommerce.Storefront.Address
   alias MishkaCommerceWeb.Design
   alias MishkaCommerceWeb.Parts.Catalogue.CollectionCount
   alias MishkaGervaz.Table.Templates.Shared
@@ -76,6 +77,22 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionCards do
   @spec site_pill(map()) :: map()
   def site_pill(%{hidden: true}), do: Design.pill(:warn, gettext("Hidden"))
   def site_pill(_shown), do: Design.pill(:ok, gettext("On the site"))
+
+  @doc "Where a visitor finds it, whole, nil while it is hidden or the page of collections is not shown."
+  @spec shown_at(map()) :: String.t() | nil
+  def shown_at(%{hidden: false, site_id: site_id} = collection) do
+    with address when is_binary(address) <- address(collection),
+         do: Seo.absolute(address, Address.base(site_id))
+  end
+
+  def shown_at(_hidden), do: nil
+
+  @doc "Its address on the site, in the main language, hidden or not; nil while the shop has no page of a collection."
+  @spec address(map()) :: String.t() | nil
+  def address(%{slug: slug, site_id: site_id}) do
+    [main | _others] = Languages.site(site_id)
+    Address.plain(site_id, "commerce:collection", main, %{"slug" => slug})
+  end
 
   defp line(%{kind: :rule} = collection), do: rules(collection)
   defp line(%{note: note}) when is_binary(note) and note != "", do: note

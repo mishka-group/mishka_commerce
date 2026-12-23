@@ -526,6 +526,23 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CollectionsTest do
       assert %{name: ^name, note: nil} = now.()
     end
 
+    test "leads to where a visitor finds it, once the shop has that page", %{
+      keeper: keeper,
+      world: world
+    } do
+      world = collection(world, :table)
+      refute world |> page_of(keeper) |> has_element?("[data-testid=commerce-collection-view]")
+
+      MishkaCommerce.Test.Storefront.shop_pages(world)
+      address = "/shop/c/" <> thing(world, :table).slug
+
+      assert world
+             |> page_of(keeper)
+             |> has_element?(~s([data-testid="commerce-collection-view"][href$="#{address}"]))
+    end
+
+    defp page_of(world, keeper), do: page(keeper, world, :table)
+
     test "a hidden one says that nobody finds it", %{
       keeper: keeper,
       world: world

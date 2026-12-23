@@ -1,10 +1,16 @@
 {
   "name": "commerce-product-list",
-  "description": "The products of the shop, or of what was searched, a page at a time, with how many there are and the order to choose. It says what to do when nothing was found.",
+  "description": "The products of the shop, of a collection, or of what was searched, a page at a time, with how many there are and the order to choose. It says what to do when nothing was found.",
   "type": "media",
   "icon": "list",
   "visitor": true,
   "attrs": [
+    {
+      "name": "collection",
+      "type": "string",
+      "default": "",
+      "doc": "The last part of a collection's address, such as under-40, for the products of that one. Left empty it is the collection of the page, or the whole shop."
+    },
     {
       "name": "per_page",
       "type": "integer",
@@ -46,7 +52,7 @@
     {
       "name": "list",
       "args": "assigns",
-      "code": "MishkaCommerce.Storefront.listing(site_id(), assigns, per_page: assigns.per_page |> max(4) |> min(48), log: true)"
+      "code": "MishkaCommerce.Storefront.listing(site_id(), assigns, collection: assigns.collection, per_page: assigns.per_page |> max(4) |> min(48), log: true)"
     },
     {
       "name": "counted",
@@ -61,7 +67,7 @@
     {
       "name": "nothing",
       "args": "list",
-      "code": "if list.asked.q == \"\" and not list.asked.narrowed?, do: t(\"There is nothing in the shop yet.\"), else: t(\"Nothing was found.\")"
+      "code": "if list.asked.q == \"\" and not list.asked.narrowed?, do: t(\"There is nothing here yet.\"), else: t(\"Nothing was found.\")"
     },
     {
       "name": "by",

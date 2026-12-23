@@ -7,10 +7,11 @@ cart, the account of a buyer). Why it is so is in ADR 0039 to 0045.
 
 | What | Where |
 |---|---|
-| what a block asks | `storefront.ex`: `listing/3`, `few/4`, `product/3`, `related/4`, `filters/2`, `currencies/2`, `policies/3`, `open?/1` |
+| what a block asks | `storefront.ex`: `listing/3`, `few/4`, `product/3`, `related/4`, `collection/3`, `collections/4`, `filters/2`, `currencies/2`, `policies/3`, `open?/1` |
 | who looks: language, currency, person | `storefront/visitor.ex` |
 | a product as it is shown, everything said | `storefront/item.ex`, made by `items.ex` |
 | the price, its tax words, the sale, "from" | `storefront/price.ex` and `words.ex`: the one place |
+| a collection as it is shown, the bar's and a block's collections | `storefront/groups.ex` |
 | what an address may ask, and its answer | `storefront/listing.ex`, `filters.ex`, `terms.ex`, `__preparations/asked.ex` |
 | where a page of the shop is | `storefront/address.ex`: by the `record` in the page's `extra` |
 | the pages, the blocks and the words of a fresh store | `storefront/pages.ex`, `kit.ex`, `words.ex`, written by `provision.ex` |
@@ -53,6 +54,13 @@ A block has no comparison of money, no rule and no query. When one needs a new f
   Storefront, and nothing obeys them until the checkout does.
 - The pages `commerce:cart` and `commerce:checkout` go into `Pages.kinds/0`. The admin page already asks before it stops one of them.
 - `Address.page(visitor, "commerce:cart")` is the address of each, wherever the seller moved it.
+
+## The products of a collection
+
+A list is the one read `Product :public_shelf`, and `Listing.read(visitor, params, collection: slug)` keeps it to a collection with
+the preparation of `:public_in_collection` (`Catalogue.Preparations.InCollection`): the same rule, so a search, a price or an option
+narrows a collection as it does the shop. Its own order is `:featured`. `MishkaCommerce.public_products_in_collection/3` is for who needs the
+products and no filters. The block `commerce-product-list` takes the collection of the page, or the one a seller names.
 
 ## Traps
 

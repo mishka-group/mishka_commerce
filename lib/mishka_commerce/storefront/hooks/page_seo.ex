@@ -4,8 +4,8 @@
 
 defmodule MishkaCommerce.Storefront.Hooks.PageSeo do
   @moduledoc """
-  The head of a page of the shop, on `runtime:page:seo`: the words, the photo, the one address and the languages of a product,
-  and what a search engine reads of its price (`MishkaCommerce.Storefront.RichData`).
+  The head of a page of the shop, on `runtime:page:seo`: the words, the photo, the one address and the languages of a product
+  or a collection, and what a search engine reads of the price (`MishkaCommerce.Storefront.RichData`).
 
   It says what the page read as its visitor (`MishkaCommerce.Storefront.Source`), and for an editor's preview, which has no
   visitor, what a guest would. What the page sets itself wins, and may name `{{product.name}}`, `{{product.price}}` and
@@ -23,7 +23,7 @@ defmodule MishkaCommerce.Storefront.Hooks.PageSeo do
 
   alias MishkaCmsCore.Runtime.Seo
   alias MishkaCommerce.Settings
-  alias MishkaCommerce.Storefront.{Address, Editions, Listing, RichData, Source, Words}
+  alias MishkaCommerce.Storefront.{Address, Editions, Groups, Listing, RichData, Source, Words}
 
   @impl true
   def call(%{record: "commerce:shop"} = seo) do
@@ -33,6 +33,11 @@ defmodule MishkaCommerce.Storefront.Hooks.PageSeo do
 
   def call(%{record: "commerce:product"} = seo) do
     told = %{seo | var_docs: docs()} |> product() |> kept_to_photo()
+    {:reply, :halt, told}
+  end
+
+  def call(%{record: "commerce:collection"} = seo) do
+    told = %{seo | var_docs: collection_docs()} |> collection() |> kept_to_photo()
     {:reply, :halt, told}
   end
 
@@ -98,12 +103,47 @@ defmodule MishkaCommerce.Storefront.Hooks.PageSeo do
         image: List.first(images),
         type: "product",
         url: url,
-        tags: Editions.tags(product.id, visitor, base),
+        tags: product.id |> Editions.of(visitor) |> Editions.tags(visitor, base),
         vars: vars(item, url),
         schema:
           rich(seo, [
             RichData.product(item, product, visitor, facts),
             RichData.way([shop, {item.name, url}])
+          ])
+    }
+  end
+
+  defp collection(seo) do
+    case source(seo) do
+      %Source{collection: %{} = group, visitor: visitor} -> grouped(seo, group, visitor)
+      _not_there -> seo
+    end
+  end
+
+  defp grouped(seo, group, visitor) do
+    url = plain(seo, "commerce:collection", %{"slug" => group.slug}) || seo.url
+    base = Address.base(seo.site_id)
+    photo = Groups.photo(group, visitor)
+    shop = {Words.said("Shop"), plain(seo, "commerce:shop", %{})}
+
+    %{
+      seo
+      | title: group.name,
+        description: group.note,
+        image: photo && Seo.absolute(photo.picture.relative_path, base),
+        url: url,
+        tags:
+          narrowed(seo.params) ++
+            (group.row |> Editions.of(visitor) |> Editions.tags(visitor, base)),
+        vars: %{
+          "collection.name" => group.name,
+          "collection.note" => group.note,
+          "collection.url" => url
+        },
+        schema:
+          rich(seo, [
+            RichData.list(group.name, group.note, url, visitor.language),
+            RichData.way([shop, {group.name, url}])
           ])
     }
   end
@@ -118,8 +158,18 @@ defmodule MishkaCommerce.Storefront.Hooks.PageSeo do
     }
   end
 
-  defp doc(key, label),
-    do: %{key: key, label: label, help: gettext("From the product of the page.")}
+  defp doc(key, label, help \\ gettext("From the product of the page.")),
+    do: %{key: key, label: label, help: help}
+
+  defp collection_docs do
+    help = gettext("From the collection of the page.")
+
+    [
+      doc("collection.name", gettext("The name of the collection"), help),
+      doc("collection.note", gettext("The line under its name"), help),
+      doc("collection.url", gettext("Its address"), help)
+    ]
+  end
 
   defp docs do
     [

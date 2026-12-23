@@ -5,6 +5,215 @@
       "active": true,
       "attrs": [
         {
+          "name": "heading",
+          "opts": {
+            "default": "",
+            "doc": "The words above the collections. Left empty, none are drawn."
+          },
+          "type": "string"
+        },
+        {
+          "name": "which",
+          "opts": {
+            "default": "home",
+            "doc": "Which collections: those a seller put on the home page, those of the menu, or all.",
+            "values": [
+              "home",
+              "menu",
+              "all"
+            ]
+          },
+          "type": "string"
+        },
+        {
+          "name": "how_many",
+          "opts": {
+            "default": 6,
+            "doc": "How many collections at most, from 1 to 24."
+          },
+          "type": "integer"
+        },
+        {
+          "name": "photo",
+          "opts": {
+            "default": "",
+            "doc": "The shape of the photos, as the store chose when left empty.",
+            "values": [
+              "",
+              "square",
+              "tall",
+              "wide"
+            ]
+          },
+          "type": "string"
+        },
+        {
+          "name": "language",
+          "opts": {
+            "default": "",
+            "doc": "The language to speak. A page hands over its own; left empty, the main one of the shop."
+          },
+          "type": "string"
+        },
+        {
+          "name": "params",
+          "opts": {
+            "default": {},
+            "doc": "What the address asks, as the page has it in @query_params."
+          },
+          "type": "any"
+        },
+        {
+          "name": "current_user",
+          "opts": {
+            "default": null,
+            "doc": "Who is signed in. Everything is read as them, and as a guest without one."
+          },
+          "type": "any"
+        },
+        {
+          "name": "page_source",
+          "opts": {
+            "default": null,
+            "doc": "What the page read already, so the block does not read it again."
+          },
+          "type": "any"
+        },
+        {
+          "name": "rest",
+          "opts": {},
+          "type": "global"
+        }
+      ],
+      "body": null,
+      "dependencies": [
+        "commerce-picture"
+      ],
+      "description": "The collections of the shop, each with a photo out of it, its name and the line under it. It draws nothing while there are none.",
+      "examples": [],
+      "extra": {
+        "icon": "grid",
+        "ui_kit": "mishka_commerce"
+      },
+      "format": "heex",
+      "helpers": [
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site_id])",
+          "name": "site_id"
+        },
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site])",
+          "name": "site_name"
+        },
+        {
+          "args": "assigns",
+          "code": "which =\n  case assigns.which do\n    \"menu\" -> :menu\n    \"all\" -> :all\n    _home -> :home\n  end\n\nMishkaCommerce.Storefront.collections(site_id(), assigns, which, assigns.how_many)",
+          "name": "groups"
+        },
+        {
+          "args": "photo",
+          "code": "case if(photo in [\"\", nil], do: MishkaCommerce.Storefront.look(site_id()).photo, else: photo) do\n  \"tall\" -> \"aspect-[3/4]\"\n  \"wide\" -> \"aspect-[4/3]\"\n  _square -> \"aspect-square\"\nend",
+          "name": "photo_class"
+        }
+      ],
+      "name": "commerce-collection-list",
+      "permissions": [],
+      "precompile": false,
+      "priority": 0,
+      "required": false,
+      "site_id": null,
+      "slots": [],
+      "stateful": false,
+      "type": "media",
+      "template": "<section\n  :for={groups <- [groups(assigns)]}\n  :if={groups != []}\n  {@rest}\n  data-role=\"commerce-collections\"\n  class=\"flex flex-col gap-6 text-fg dark:text-fg-dark\"\n>\n  <h2 :if={@heading != \"\"} class=\"text-2xl leading-tight font-bold\">{@heading}</h2>\n  <ul role=\"list\" class=\"grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-3\">\n    <li :for={group <- groups} class=\"relative flex flex-col gap-3\">\n      <div class={[\"overflow-hidden rounded-2xl bg-sunk dark:bg-sunk-dark\", photo_class(@photo)]}>\n        <.component\n          component_name=\"commerce-picture\"\n          site={site_name()}\n          photo={group.photo}\n          name={group.name}\n          quiet={true}\n          sizes=\"(min-width: 1024px) 380px, 50vw\"\n        />\n      </div>\n      <h3 class=\"text-lg leading-snug font-semibold break-words\">\n        <.link\n          :if={group.href}\n          navigate={group.href}\n          class=\"after:absolute after:inset-0 after:content-[''] rounded-lg hover:text-brand dark:hover:text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\"\n        >\n          {group.name}\n        </.link>\n        <span :if={is_nil(group.href)}>{group.name}</span>\n      </h3>\n      <p :if={group.note} class=\"line-clamp-2 text-sm text-dim dark:text-dim-dark\">{group.note}</p>\n    </li>\n  </ul>\n</section>"
+    },
+    {
+      "active": true,
+      "attrs": [
+        {
+          "name": "collection",
+          "opts": {
+            "default": "",
+            "doc": "The last part of a collection's address, such as under-40. Left empty it is the collection of the page."
+          },
+          "type": "string"
+        },
+        {
+          "name": "language",
+          "opts": {
+            "default": "",
+            "doc": "The language to speak. A page hands over its own; left empty, the main one of the shop."
+          },
+          "type": "string"
+        },
+        {
+          "name": "params",
+          "opts": {
+            "default": {},
+            "doc": "What the address asks, as the page has it in @query_params."
+          },
+          "type": "any"
+        },
+        {
+          "name": "current_user",
+          "opts": {
+            "default": null,
+            "doc": "Who is signed in. Everything is read as them, and as a guest without one."
+          },
+          "type": "any"
+        },
+        {
+          "name": "page_source",
+          "opts": {
+            "default": null,
+            "doc": "What the page read already, so the block does not read it again."
+          },
+          "type": "any"
+        },
+        {
+          "name": "rest",
+          "opts": {},
+          "type": "global"
+        }
+      ],
+      "body": null,
+      "dependencies": [],
+      "description": "The name of a collection and the line under it: the top of the page of a collection, or of a part of any other page.",
+      "examples": [],
+      "extra": {
+        "icon": "folder",
+        "ui_kit": "mishka_commerce"
+      },
+      "format": "heex",
+      "helpers": [
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site_id])",
+          "name": "site_id"
+        },
+        {
+          "args": "assigns",
+          "code": "MishkaCommerce.Storefront.collection(site_id(), assigns, assigns.collection)",
+          "name": "of"
+        }
+      ],
+      "name": "commerce-collection",
+      "permissions": [],
+      "precompile": false,
+      "priority": 0,
+      "required": false,
+      "site_id": null,
+      "slots": [],
+      "stateful": false,
+      "type": "media",
+      "template": "<header\n  :for={group <- of(assigns)}\n  {@rest}\n  data-role=\"commerce-collection\"\n  class=\"flex max-w-2xl flex-col gap-3 text-fg dark:text-fg-dark\"\n>\n  <h1 :if={@collection == \"\"} class=\"text-4xl leading-tight font-bold break-words\">{group.name}</h1>\n  <h2 :if={@collection != \"\"} class=\"text-2xl leading-tight font-bold break-words\">\n    {group.name}\n  </h2>\n  <p :if={group.note} class=\"text-lg leading-relaxed text-dim dark:text-dim-dark\">{group.note}</p>\n</header>"
+    },
+    {
+      "active": true,
+      "attrs": [
+        {
           "name": "language",
           "opts": {
             "default": "",
@@ -616,11 +825,20 @@
           "name": "which",
           "opts": {
             "default": "newest",
-            "doc": "Which products: the newest, or those whose price was higher before.",
+            "doc": "Which products: the newest, those whose price was higher before, or the first of a collection.",
             "values": [
               "newest",
-              "on_sale"
+              "on_sale",
+              "collection"
             ]
+          },
+          "type": "string"
+        },
+        {
+          "name": "collection",
+          "opts": {
+            "default": "",
+            "doc": "With which set to collection: the last part of its address, such as under-40."
           },
           "type": "string"
         },
@@ -710,7 +928,7 @@
       "dependencies": [
         "commerce-product-card"
       ],
-      "description": "A few products on any page: the newest, or those on sale. It draws nothing while there are none.",
+      "description": "A few products on any page: the newest, those on sale, or the first of a collection. It draws nothing while there are none.",
       "examples": [],
       "extra": {
         "icon": "grid",
@@ -730,7 +948,7 @@
         },
         {
           "args": "assigns",
-          "code": "which = if assigns.which == \"on_sale\", do: :on_sale, else: :newest\nMishkaCommerce.Storefront.few(site_id(), assigns, which, assigns.how_many)",
+          "code": "which =\n  case assigns.which do\n    \"on_sale\" -> :on_sale\n    \"collection\" -> {:collection, assigns.collection}\n    _newest -> :newest\n  end\n\nMishkaCommerce.Storefront.few(site_id(), assigns, which, assigns.how_many)",
           "name": "products"
         },
         {
@@ -765,6 +983,14 @@
     {
       "active": true,
       "attrs": [
+        {
+          "name": "collection",
+          "opts": {
+            "default": "",
+            "doc": "The last part of a collection's address, such as under-40, for the products of that one. Left empty it is the collection of the page, or the whole shop."
+          },
+          "type": "string"
+        },
         {
           "name": "per_page",
           "opts": {
@@ -843,7 +1069,7 @@
       "dependencies": [
         "commerce-product-card"
       ],
-      "description": "The products of the shop, or of what was searched, a page at a time, with how many there are and the order to choose. It says what to do when nothing was found.",
+      "description": "The products of the shop, of a collection, or of what was searched, a page at a time, with how many there are and the order to choose. It says what to do when nothing was found.",
       "examples": [],
       "extra": {
         "icon": "list",
@@ -863,7 +1089,7 @@
         },
         {
           "args": "assigns",
-          "code": "MishkaCommerce.Storefront.listing(site_id(), assigns, per_page: assigns.per_page |> max(4) |> min(48), log: true)",
+          "code": "MishkaCommerce.Storefront.listing(site_id(), assigns, collection: assigns.collection, per_page: assigns.per_page |> max(4) |> min(48), log: true)",
           "name": "list"
         },
         {
@@ -878,7 +1104,7 @@
         },
         {
           "args": "list",
-          "code": "if list.asked.q == \"\" and not list.asked.narrowed?, do: t(\"There is nothing in the shop yet.\"), else: t(\"Nothing was found.\")",
+          "code": "if list.asked.q == \"\" and not list.asked.narrowed?, do: t(\"There is nothing here yet.\"), else: t(\"Nothing was found.\")",
           "name": "nothing"
         },
         {

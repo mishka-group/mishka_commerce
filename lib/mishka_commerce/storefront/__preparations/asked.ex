@@ -16,12 +16,13 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
   require Ash.Query
 
   alias Ash.Query
+  alias MishkaCommerce.Catalogue.Preparations.InCollection
   alias MishkaCommerce.Settings
 
   @search_in "commerce.storefront.search_in"
 
   @impl true
-  def prepare(%{tenant: site_id} = query, _opts, _context) when is_binary(site_id) do
+  def prepare(%{tenant: site_id} = query, _opts, context) when is_binary(site_id) do
     asked = query.arguments
 
     query
@@ -32,6 +33,7 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
     |> left(asked)
     |> with_options(asked)
     |> on_sale(asked)
+    |> in_collection(asked, context)
     |> in_order(asked)
   end
 
@@ -85,17 +87,22 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
   defp among(query, %{among: ids}) when is_list(ids), do: Query.filter(query, id in ^ids)
   defp among(query, _asked), do: query
 
-  defp priced(query, asked), do: query |> least(asked[:least]) |> most(asked[:most])
+  defp priced(query, asked), do: between(query, asked[:least], asked[:most])
 
-  defp least(query, nil), do: query
+  defp between(query, nil, nil), do: query
 
-  defp least(query, minor),
-    do: Query.filter(query, exists(variants, active and price_minor >= ^minor))
+  defp between(query, least, nil),
+    do: Query.filter(query, exists(variants, active and price_minor >= ^least))
 
-  defp most(query, nil), do: query
+  defp between(query, nil, most), do: Query.filter(query, price_from <= ^most)
 
-  defp most(query, minor),
-    do: Query.filter(query, exists(variants, active and price_minor <= ^minor))
+  defp between(query, least, most) do
+    Query.filter(
+      query,
+      price_from <= ^most and
+        exists(variants, active and price_minor >= ^least and price_minor <= ^most)
+    )
+  end
 
   defp left(query, %{in_stock: true}), do: Query.filter(query, not sold_out)
   defp left(query, _asked), do: query
@@ -115,6 +122,16 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
     do: Query.filter(query, exists(variants, active and compare_at_minor > price_minor))
 
   defp on_sale(query, _asked), do: query
+
+  # The collection is put in its own order there, which the visitor's takes the place of.
+  defp in_collection(query, %{slug: slug, order: order}, context) when is_binary(slug) do
+    within = InCollection.prepare(query, [], context)
+    if order == :featured, do: within, else: Query.unset(within, :sort)
+  end
+
+  defp in_collection(query, _whole_shop, _context), do: query
+
+  defp in_order(query, %{order: :featured, slug: slug}) when is_binary(slug), do: query
 
   defp in_order(query, %{order: :best_match, among: ids}) when is_list(ids),
     do: Query.sort(query, [{:place_among, {%{ids: ids}, :asc}}, {:id, :asc}])

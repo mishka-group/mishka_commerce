@@ -5,16 +5,20 @@
 defmodule MishkaCommerce.Storefront.Source do
   @moduledoc """
   What a page of the shop read once, for its head, its frame and its blocks (`MishkaCmsCore.Runtime.PageSource`): who looks, and on
-  the page of a product the product. It is read as the visitor and is theirs: a block takes from it only what it would have
+  the page of a product or a collection that one. It is read as the visitor and is theirs: a block takes from it only what it would have
   read itself, for the same site, person, language and currency.
   """
 
   use GuardedStruct
 
   alias MishkaCmsCore.Runtime.PageSource
-  alias MishkaCommerce.Storefront.{Items, Tally, Visitor}
+  alias MishkaCommerce.Storefront.{Groups, Items, Tally, Visitor}
 
-  @kinds %{"commerce:shop" => "shop", "commerce:product" => "product"}
+  @kinds %{
+    "commerce:shop" => "shop",
+    "commerce:product" => "product",
+    "commerce:collection" => "collection"
+  }
 
   guardedstruct do
     field :visitor, struct(), enforce: true
@@ -22,9 +26,12 @@ defmodule MishkaCommerce.Storefront.Source do
     field :variant, String.t()
     field :item, struct(), doc: "`MishkaCommerce.Storefront.Item`, on the page of a product."
     field :product, struct(), doc: "The row, with its words in this language."
+
+    field :collection, map(),
+      doc: "`MishkaCommerce.Storefront.Groups`, on the page of a collection."
   end
 
-  @doc "The source of a page of the shop, `missing/0` of the core when its product is not there, nil for any other page."
+  @doc "The source of a page of the shop, `missing/0` of the core when its product or collection is not there, nil for any other page."
   @spec read(map()) :: t() | :missing | nil
   def read(%{record: record, site_id: site_id} = given)
       when is_map_key(@kinds, record) and is_binary(site_id) do
@@ -57,7 +64,14 @@ defmodule MishkaCommerce.Storefront.Source do
     end
   end
 
-  defp of_page(_a_list, visitor, _params), do: struct!(__MODULE__, visitor: visitor)
+  defp of_page("commerce:collection", visitor, params) do
+    case Groups.at(visitor, params["slug"]) do
+      nil -> PageSource.missing()
+      group -> struct!(__MODULE__, visitor: visitor, slug: group.slug, collection: group)
+    end
+  end
+
+  defp of_page(_the_shop, visitor, _params), do: struct!(__MODULE__, visitor: visitor)
 
   # A patch within a page is no new visit.
   defp counted(%__MODULE__{} = source, visitor, kind, nil) do
@@ -66,6 +80,13 @@ defmodule MishkaCommerce.Storefront.Source do
   end
 
   defp counted(source, _visitor, _kind, _held), do: source
+
+  @doc "The collection of `source` when the page is that of one, for this visitor."
+  @spec collection(term(), Visitor.t()) :: map() | nil
+  def collection(%__MODULE__{collection: %{} = collection, visitor: visitor}, visitor),
+    do: collection
+
+  def collection(_no_source, _visitor), do: nil
 
   @doc "The visitor of `source`, when it is the one who would be read for."
   @spec visitor(term(), String.t(), map()) :: Visitor.t() | nil

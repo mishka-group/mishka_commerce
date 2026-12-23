@@ -184,11 +184,6 @@
     "ar": "عرض كل المنتجات",
     "fa": "نمایش همه محصولات"
   },
-  "There is nothing in the shop yet.": {
-    "es": "Todavía no hay nada en la tienda.",
-    "ar": "لا يوجد شيء في المتجر بعد.",
-    "fa": "هنوز چیزی در فروشگاه نیست."
-  },
   "Nothing was found.": {
     "es": "No se ha encontrado nada.",
     "ar": "لم نجد شيئاً.",
@@ -269,5 +264,10 @@
     "es": ".input {$count :number}\n.match $count\none {{{$count} producto}}\n* {{{$count} productos}}",
     "ar": ".input {$count :number}\n.match $count\nzero {{لا منتجات}}\none {{منتج واحد}}\ntwo {{منتجان}}\nfew {{{$count} منتجات}}\nmany {{{$count} منتجاً}}\n* {{{$count} منتج}}",
     "fa": ".input {$count :number}\n.match $count\n* {{{$count} محصول}}"
+  },
+  "There is nothing here yet.": {
+    "es": "Todavía no hay nada aquí.",
+    "ar": "لا يوجد شيء هنا بعد.",
+    "fa": "هنوز چیزی اینجا نیست."
   }
 }
