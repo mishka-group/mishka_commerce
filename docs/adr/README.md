@@ -19,7 +19,7 @@ first ones were written with the plan in `docs/plan/`.
 | [0001](0001-places-are-page-parts-lists-are-plugin-kinds.md) | A place on a page is a core page part; a list is a plugin kind | events |
 | [0002](0002-guest-cart-by-the-core-visitor-key.md) | A guest cart is known by the core's visitor key | carts |
 | [0003](0003-one-folder-per-area-and-folded-registration.md) | Each area has a folder of its own, folded into the whole | all |
-| [0004](0004-money-is-integer-minor-units.md) | An amount is an integer in minor units with its currency | money |
+| [0004](0004-money-is-integer-minor-units.md) | An amount is an integer in minor units with its currency; replaced by 0047 | money |
 | [0005](0005-the-mishka-pay-tenant-names-commerce.md) | mishka_pay is called with the tenant `commerce:<site>:<key set>` | payments |
 | [0006](0006-stock-is-held-at-checkout-by-an-atomic-update.md) | Stock is held at checkout alone, by an atomic update. The row that holds it: 0024 | stock |
 | [0007](0007-a-paid-checkout-becomes-an-order-by-one-upsert.md) | A paid checkout becomes an order by one upsert | orders |
@@ -62,5 +62,6 @@ first ones were written with the plan in `docs/plan/`.
 | [0044](0044-a-block-of-a-plugin-is-a-kind-and-falls-silent.md) | A block of a plugin is a kind, and falls silent when it is off | storefront, plugins |
 | [0045](0045-who-keeps-the-storefront-may-show-its-pages.md) | Who keeps the storefront may show, stop and publish its pages | storefront, permissions |
 | [0046](0046-what-a-thing-looks-like-is-worked-out-once.md) | What a product looks like is worked out in one place, and is never a name | catalogue, orders, plugins |
+| [0047](0047-money-is-ex-moneys-stored-by-ash-money.md) | Money is ex_money's `Money`, stored by ash_money | money |
 
 Take the highest number you can see on every open branch and add one.
