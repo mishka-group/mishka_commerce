@@ -190,11 +190,18 @@ defmodule MishkaCommerce.Storefront do
 
   defp filled(chosen, _way, _product, _how_many), do: chosen
 
-  @doc "The options that narrow a list, each `%{name:, values:}`, and whether the price and the stock do."
+  @doc "The options that narrow a list, each `%{name:, label:, values: [%{value:, label:}]}`, the label to
+  read and the name and the value for the address, and whether the price and the stock do."
   @spec filters(String.t(), map()) :: %{
           price?: boolean(),
           stock?: boolean(),
-          options: [%{name: String.t(), values: [String.t()]}]
+          options: [
+            %{
+              name: String.t(),
+              label: String.t(),
+              values: [%{value: String.t(), label: String.t()}]
+            }
+          ]
         }
   def filters(site_id, assigns) do
     case visitor(site_id, assigns) do

@@ -13,7 +13,7 @@
     checked={@checked}
     class="size-5 flex-none accent-brand dark:accent-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
   />
-  <span>{@label}</span>
+  <span><bdi>{@label}</bdi></span>
 </label>
 
 <label
@@ -22,7 +22,7 @@
   data-role="commerce-field"
   class="flex min-w-0 flex-1 flex-col gap-1.5 text-sm text-dim dark:text-dim-dark"
 >
-  <span class={@quiet && "sr-only"}>{@label}</span>
+  <span class={@quiet && "sr-only"}><bdi>{@label}</bdi></span>
   <input
     type={(@kind == "search" && "search") || "text"}
     inputmode={(@kind == "amount" && "decimal") || nil}

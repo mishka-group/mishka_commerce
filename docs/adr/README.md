@@ -63,5 +63,7 @@ first ones were written with the plan in `docs/plan/`.
 | [0045](0045-who-keeps-the-storefront-may-show-its-pages.md) | Who keeps the storefront may show, stop and publish its pages | storefront, permissions |
 | [0046](0046-what-a-thing-looks-like-is-worked-out-once.md) | What a product looks like is worked out in one place, and is never a name | catalogue, orders, plugins |
 | [0047](0047-a-seller-may-make-an-order-without-the-tax-service.md) | A seller may make an order while the tax service does not answer | orders, pay |
+| [0048](0048-a-search-reads-every-language-the-same-way.md) | A search reads every language the same way, with functions of our own in the database | storefront, catalogue |
+| [0049](0049-an-option-is-named-once-and-said-in-each-language.md) | An option and its values are named once, and said in each language | catalogue, storefront, orders |
 
 Take the highest number you can see on every open branch and add one.

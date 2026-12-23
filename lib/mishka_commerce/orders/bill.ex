@@ -39,7 +39,7 @@ defmodule MishkaCommerce.Orders.Bill do
     variants =
       Variant
       |> Ash.Query.filter(id in ^ids and active and product.status == :live)
-      |> Ash.Query.load([:product, :options_label, name_in: %{language: main}])
+      |> Ash.Query.load([:product, name_in: %{language: main}, options_label: %{language: main}])
       |> Ash.read!(tenant: site_id, authorize?: false)
       |> Map.new(&{&1.id, &1})
 

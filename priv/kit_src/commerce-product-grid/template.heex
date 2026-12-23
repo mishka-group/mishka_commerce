@@ -6,7 +6,7 @@
   class="flex flex-col gap-6 text-fg dark:text-fg-dark"
 >
   <div class="flex flex-wrap items-baseline justify-between gap-3">
-    <h2 :if={@heading != ""} class="text-2xl font-bold leading-tight">{@heading}</h2>
+    <h2 :if={@heading != ""} class="text-2xl font-bold leading-tight"><bdi>{@heading}</bdi></h2>
     <.link
       :if={@more_text != "" and all(assigns)}
       navigate={all(assigns)}

@@ -23,7 +23,7 @@ defmodule MishkaCommerce.Storefront.Words do
     in_stock: "In stock",
     few_left: "Few left",
     sold_out: "Sold out",
-    pre_order: "Sold ahead",
+    pre_order: "Pre-order",
     tell_me: "Sold out"
   }
   @sorts %{

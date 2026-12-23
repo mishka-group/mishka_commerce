@@ -79,7 +79,10 @@ defmodule MishkaCommerce.MixProject do
     [
       extra_applications: [:logger],
       mod: {MishkaCommerce.Application, []},
-      env: [oban_queues: oban_queues()]
+      env: [
+        oban_queues: oban_queues(),
+        postgres_extensions: [MishkaCommerce.Storefront.SearchFunctions]
+      ]
     ]
   end
 

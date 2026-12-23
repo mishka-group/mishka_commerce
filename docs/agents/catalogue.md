@@ -64,6 +64,8 @@ their parts in `lib/mishka_commerce_web/parts/catalogue/`. Decisions: ADR 0004, 
 
 - **Only a product's own save writes its parts** (`Checks.FromProduct`). Texts, variants, photos and set rows have no
   save of their own.
+- **An option and a value have one identity** (ADR 0049): compare, filter and store the `name` and the `values` of `OptionType`, and show
+  the words of `OptionWords.in_language/2` or `options_label(language: …)`, in the language the name beside it is in.
 - **A stale save is refused**: `version` goes up with each save, and the form says who changed what (`EditedByPeople`).
 - **A product on sale can be sold**: `Sellable.missing/1` runs before it goes live and after each change to a live one.
 - **Cost, tags, the low mark, a kind's data and the draft's step are closed** to filters and sorts for everyone. A page

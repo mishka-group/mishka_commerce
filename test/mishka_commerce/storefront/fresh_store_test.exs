@@ -2,6 +2,31 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+defmodule MishkaCommerce.Storefront.FreshStoreTest.Imprint do
+  @moduledoc false
+  use MishkaCommerce.Plugin.PolicyPage,
+    key: "test.imprint",
+    label: "Imprint",
+    summary: "Who sells.",
+    slug: "imprint",
+    seller: true
+
+  @impl true
+  def text(%{seller: seller}), do: [%{title: "Who sells", text: seller}]
+end
+
+defmodule MishkaCommerce.Storefront.FreshStoreTest.Curious do
+  @moduledoc false
+  use MishkaCommerce.Plugin.PolicyPage,
+    key: "test.curious",
+    label: "Curious",
+    summary: "Says what it is given.",
+    slug: "curious"
+
+  @impl true
+  def text(store), do: [%{title: "Given", text: store |> Map.keys() |> Enum.sort() |> inspect()}]
+end
+
 defmodule MishkaCommerce.Storefront.FreshStoreTest do
   @moduledoc """
   A site the installer made a store: its pages, its blocks and its words are there, drawn by the real runtime of the CMS as a
@@ -19,11 +44,14 @@ defmodule MishkaCommerce.Storefront.FreshStoreTest do
 
   alias MishkaCmsCore.Runtime.{Languages, LiveViewHelpers, Page, Translations}
   alias MishkaCmsCore.Runtime.States.TranslationsState
-  alias MishkaCommerce.Provision
+  alias MishkaCommerce.{Provision, Repo}
+  alias MishkaCommerce.Storefront.FreshStoreTest.{Curious, Imprint}
   alias MishkaCommerce.Storefront.{Kit, Pages, Policies, Words}
   alias MishkaCommerce.Test
 
   @moduletag :integration
+  @keeper ["admin:dashboard:commerce:storefront"]
+  @holder ["admin:dashboard:commerce:settings" | @keeper]
 
   defp again(world),
     do: Provision.ensure!(site_id(world), %{}, actor: Test.actor(store(world), :master))
@@ -225,9 +253,99 @@ defmodule MishkaCommerce.Storefront.FreshStoreTest do
     assert {:live, _page} = Policies.state(site_id, "refunds")
   end
 
-  test "who does not keep the storefront starts no page of rules" do
+  test "who does not keep the storefront reads, starts and publishes no page of rules" do
     world = world() |> store(:kiln) |> set_up()
+    site_id = site_id(world)
+    {:ok, page} = Policies.start(Test.actor(store(world), :master), site_id, "refunds")
     clerk = Test.actor(store(world), ["admin:dashboard:commerce:order"])
-    assert {:error, %Ash.Error.Forbidden{}} = Policies.start(clerk, site_id(world), "refunds")
+    neighbour = world() |> store(:oak) |> store() |> Test.actor(@holder)
+
+    for actor <- [clerk, neighbour, nil] do
+      assert {:error, %Ash.Error.Forbidden{}} = Policies.text(actor, site_id, "terms")
+      assert {:error, %Ash.Error.Forbidden{}} = Policies.start(actor, site_id, "terms")
+      assert {:error, %Ash.Error.Forbidden{}} = Policies.publish_text(actor, site_id, "terms")
+      assert {:error, %Ash.Error.Forbidden{}} = Policies.publish(actor, page)
+    end
+  end
+
+  describe "a page of rules that says who sells" do
+    setup do
+      world = world() |> store(:kiln) |> set_up() |> plug_in(Imprint) |> plug_in(Curious)
+      site_id = site_id(world)
+
+      Repo.query!(
+        "UPDATE mishka_commerce_store_profiles SET legal_name = $1, address = $2, phone = $3 WHERE site_id = $4",
+        ["Kiln Clay BV", "Oude Kade 4, Delft", "+31 15 555 0100", Ecto.UUID.dump!(site_id)]
+      )
+
+      %{
+        site_id: site_id,
+        keeper: Test.actor(store(world), @keeper),
+        holder: Test.actor(store(world), @holder)
+      }
+    end
+
+    test "is not told to a keeper who may not open the settings, who publishes none", context do
+      %{site_id: site_id, keeper: keeper, holder: holder} = context
+
+      for slug <- ["terms", "imprint"] do
+        assert {:ok, %{seller: :hidden, phone?: false} = text} =
+                 Policies.text(keeper, site_id, slug, phone: true)
+
+        refute said(text) =~ ~r/Kiln Clay|Oude Kade|555/
+        assert said(text) =~ "Ask somebody who may open them"
+        assert {:error, :hidden} = Policies.start(keeper, site_id, slug)
+        assert {:error, :hidden} = Policies.publish_text(keeper, site_id, slug)
+        assert {:missing, nil} = Policies.state(site_id, slug)
+
+        {:ok, page} = Policies.start(holder, site_id, slug)
+        assert {:error, :hidden} = Policies.publish(keeper, page)
+        assert {:draft, _page} = Policies.state(site_id, slug)
+      end
+
+      assert {:ok, _page} = Policies.publish_text(keeper, site_id, "refunds")
+    end
+
+    test "names the seller for who may open the settings, and the phone only when asked",
+         context do
+      %{site_id: site_id, holder: holder} = context
+
+      for slug <- ["terms", "imprint"] do
+        assert {:ok, %{seller: :told, phone?: true} = text} = Policies.text(holder, site_id, slug)
+        assert said(text) =~ "Kiln Clay BV\nOude Kade 4, Delft"
+        refute said(text) =~ "555"
+        assert {:ok, text} = Policies.text(holder, site_id, slug, phone: true)
+        assert said(text) =~ "+31 15 555 0100"
+
+        assert {:ok, %{active: true, template: template}} =
+                 Policies.publish_text(holder, site_id, slug)
+
+        assert template =~ "Kiln Clay BV"
+        refute template =~ "555"
+      end
+    end
+
+    test "waits for the details that are not filled in, which is not the same as hidden",
+         context do
+      %{site_id: site_id, keeper: keeper, holder: holder} = context
+
+      Repo.query!("UPDATE mishka_commerce_store_profiles SET address = ' ' WHERE site_id = $1", [
+        Ecto.UUID.dump!(site_id)
+      ])
+
+      assert {:ok, %{seller: :lacks} = text} = Policies.text(holder, site_id, "terms")
+      refute said(text) =~ "Kiln Clay"
+      assert {:error, :lacks} = Policies.publish_text(holder, site_id, "terms")
+      assert {:ok, %{seller: :hidden}} = Policies.text(keeper, site_id, "terms")
+    end
+
+    test "is handed to a plugin only when it declares it", %{site_id: site_id, holder: holder} do
+      assert {:ok, %{seller: :none} = text} =
+               Policies.text(holder, site_id, "curious", phone: true)
+
+      assert said(text) == "[:email, :language, :name]"
+    end
+
+    defp said(%{parts: parts}), do: Enum.map_join(parts, "\n", & &1.text)
   end
 end

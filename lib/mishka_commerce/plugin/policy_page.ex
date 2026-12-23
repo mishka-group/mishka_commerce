@@ -23,6 +23,9 @@ defmodule MishkaCommerce.Plugin.PolicyPage do
   the seller reads it, changes it and publishes it: **a text of a plugin is never live by itself**. A slug Commerce has
   (`refunds`, `privacy`, `terms`, `delivery`) offers the plugin's text for that page.
 
+  A page that has to say who sells declares `seller: true`, and its `text/1` is given `seller`, the lines to write there. They are of
+  the settings of the store: who may not open those reads a line that says so in their place, and cannot publish the page.
+
   The text is plain: a title and its paragraphs, and no HTML of it is kept.
   """
 
@@ -40,8 +43,20 @@ defmodule MishkaCommerce.Plugin.PolicyPage do
       default: ["footer"],
       doc: "Where the shop links to it: `footer`, `checkout`, `emails`."
 
+    field :seller, boolean(),
+      default: false,
+      derives: "validate(boolean)",
+      doc: "Whether the page has to say who sells, by the legal name and the address."
+
     callback :text,
-             [store :: %{name: String.t(), language: String.t(), email: String.t() | nil}],
+             [
+               store :: %{
+                 required(:name) => String.t(),
+                 required(:language) => String.t(),
+                 required(:email) => String.t() | nil,
+                 optional(:seller) => String.t()
+               }
+             ],
              [%{title: String.t(), text: String.t()}],
              doc: "The text to start from, in the language asked, or in English."
   end

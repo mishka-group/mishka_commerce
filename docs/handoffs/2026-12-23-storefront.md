@@ -47,6 +47,17 @@ One product with one variant, one text, one photo each, and 30,000 sales, read b
 Before this lane looked: a common word 1.7 s, best sellers first 1.8 s, beside a product 1.7 s. The order by name still reads the name of
 every product that fits.
 
+## After the first walk
+
+- **Search** reads every language with functions of our own (ADR 0048), in the shop and in the admin's products and stock. A migration
+  brings them, so an installed store runs `mix ash.codegen` and migrates.
+- **Options and values** have words in each language, and one identity (ADR 0049). A draft of the editor kept from before shows no boxes
+  for them until it is opened anew. A site that changes its main language keeps the old identities.
+- **Rules**: the page Storefront names what an open shop has not published. Our text can be read there and published. A page that
+  says who sells (`terms`, or a plugin's with `seller: true`) reads the settings of the store as the actor: a keeper who may not open
+  them gets a line in place of the details, and cannot start or publish that page, a draft by somebody else either. The phone goes in
+  only when a holder of the settings turns it on.
+
 ## Files for agents
 
 The guide of the area, ADR 0039 to 0045, the glossary, the test kit, `usage-rules/` (kinds, events, places, testing), `TODO.md`,

@@ -35,12 +35,12 @@
         navigate={@item.href}
         class="after:absolute after:inset-0 after:content-[''] rounded-lg hover:text-brand dark:hover:text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
       >
-        {@item.name}
+        <bdi>{@item.name}</bdi>
       </.link>
-      <span :if={is_nil(@item.href)}>{@item.name}</span>
+      <span :if={is_nil(@item.href)}><bdi>{@item.name}</bdi></span>
     </h3>
     <p :if={@item.tagline} class="line-clamp-2 text-sm text-dim dark:text-dim-dark">
-      {@item.tagline}
+      <bdi>{@item.tagline}</bdi>
     </p>
     <div class="mt-auto pt-1">
       <.component component_name="commerce-price" site={site_name()} price={@item.price} />
