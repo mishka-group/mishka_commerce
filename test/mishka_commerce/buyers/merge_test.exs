@@ -7,8 +7,8 @@ defmodule MishkaCommerce.Buyers.MergeTest do
 
   import MishkaCommerce.Test.Buyers
 
-  alias MishkaCommerce.Buyers
-  alias MishkaCommerce.Buyers.{Address, CustomerEvent, CustomerNote, Merge, StoreCredit}
+  alias MishkaCommerce.{Amount, Buyers}
+  alias MishkaCommerce.Buyers.{Address, CustomerEvent, CustomerNote, Merge}
   alias MishkaCommerce.Events
 
   defp two(world) do
@@ -51,15 +51,19 @@ defmodule MishkaCommerce.Buyers.MergeTest do
              %{key: :addresses, count: 1},
              %{key: :notes, count: 1},
              %{key: :tags, count: 2},
-             %{key: :credit, count: 1, amount: %{minor: 700}},
+             %{key: :credit, count: 1, amount: seven},
              %{key: :discounts, count: 0},
              %{key: :orders, count: 0}
            ] = Merge.moves(thing(world, :old_mara), as(world))
 
+    assert Amount.plain(seven) == "7.00"
+
     world = world |> act("merges", &merge/1, keep: :mara) |> assert_ok()
 
-    assert %{phone: "+1 503", tags: ["Cafe", "Press"], credit_minor: 1200, notes_count: 1} =
-             known(world, :mara, [:credit_minor, :notes_count])
+    assert %{phone: "+1 503", tags: ["Cafe", "Press"], credit: credit, notes_count: 1} =
+             known(world, :mara, [:credit, :notes_count])
+
+    assert Amount.plain(credit) == "12.00"
 
     addresses = rows(world, Address, :mara)
     assert Enum.sort(Enum.map(addresses, & &1.line1)) == ["1 First", "2 Second"]
@@ -69,7 +73,7 @@ defmodule MishkaCommerce.Buyers.MergeTest do
     for resource <- [Address, CustomerNote, CustomerEvent],
         do: assert(rows(world, resource, :old_mara) == [])
 
-    assert Enum.sum_by(rows(world, StoreCredit, :old_mara), & &1.amount_minor) == 0
+    assert known(world, :old_mara, [:has_credit]).has_credit == false
 
     old = known(world, :old_mara)
     assert old.merged_into_id == thing(world, :mara).id

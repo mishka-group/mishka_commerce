@@ -19,6 +19,7 @@ defmodule MishkaCommerce.Orders.Changes.Cancelled do
 
   alias Ash.Changeset
   alias MishkaCommerce.{Buyers, Offers, Pay, Stock}
+  alias MishkaCommerce.Money, as: Old
   alias MishkaCommerce.Orders.{Counting, Signals}
 
   @impl true
@@ -72,7 +73,8 @@ defmodule MishkaCommerce.Orders.Changes.Cancelled do
 
   defp credit(order, {:ok, _returned}), do: {:ok, order}
 
-  defp credit(order, {:by_hand, %{minor: minor, currency: currency}}) do
+  defp credit(order, {:by_hand, amount}) do
+    %{minor: minor, currency: currency} = Old.from_pay(amount)
     facts = %{"credit_minor" => minor, "currency" => currency}
     {:ok, Ash.Resource.put_metadata(order, :facts, facts)}
   end

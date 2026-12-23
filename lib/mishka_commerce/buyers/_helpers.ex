@@ -13,8 +13,8 @@ defmodule MishkaCommerce.Buyers.Helpers do
   alias Ash.Notifier.Notification
   alias MishkaCmsCore.Accounts.Types.Email
   alias MishkaCmsCore.Runtime.Idna
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Buyers.{Customer, StoreCredit}
-  alias MishkaCommerce.Money
 
   @events [:mishka_cms, :commerce_buyers]
   @separators [",", ";"]
@@ -117,13 +117,18 @@ defmodule MishkaCommerce.Buyers.Helpers do
     lines = Ash.Query.filter(StoreCredit, customer_id == ^customer_id)
     opts = [tenant: site_id, authorize?: false]
 
-    {left, currency} =
-      case Ash.sum!(lines, :amount_minor, [default: 0] ++ opts) do
-        0 -> {0, MishkaCommerce.public_store_profile!(opts).currency}
-        left -> {left, Ash.first!(lines, :currency, opts)}
-      end
+    left = Ash.sum!(lines, :worth, opts) || Decimal.new(0)
 
-    {:ok, money} = Money.new(left, currency)
-    money
+    if Decimal.eq?(left, 0),
+      do: Amount.of(MishkaCommerce.public_store_profile!(opts).currency, 0),
+      else: lines |> last_currency(opts) |> Amount.of(left)
+  end
+
+  defp last_currency(lines, opts) do
+    lines
+    |> Ash.Query.sort(inserted_at: :desc, id: :desc)
+    |> Ash.Query.limit(1)
+    |> Ash.read_one!(opts)
+    |> then(& &1.amount.currency)
   end
 end

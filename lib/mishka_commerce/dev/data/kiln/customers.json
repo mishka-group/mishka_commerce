@@ -139,7 +139,7 @@
     "tax_number": null,
     "credit": [
       {
-        "amount_minor": 2500,
+        "amount": "25.00",
         "kind": "gift",
         "reason": "A thank you for the order of the whole studio.",
         "days_ago": 21

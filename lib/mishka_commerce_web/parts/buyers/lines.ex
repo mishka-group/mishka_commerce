@@ -15,15 +15,15 @@ defmodule MishkaCommerceWeb.Parts.Buyers.Lines do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Localized
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Helpers.Bidi
-  alias MishkaCommerce.Money
   alias MishkaCommerceWeb.FieldTypes.Countries
   alias MishkaCommerceWeb.Shared.DoneBy
 
   @doc "A line of store credit."
   @spec credit(map()) :: map()
-  def credit(%{kind: kind, source: source, amount_minor: minor} = line) do
-    {title, icon, tone} = credit_words(kind, source, minor)
+  def credit(%{kind: kind, source: source, amount: amount} = line) do
+    {title, icon, tone} = credit_words(kind, source, Money.positive?(amount))
 
     %{
       title: title,
@@ -33,32 +33,27 @@ defmodule MishkaCommerceWeb.Parts.Buyers.Lines do
     }
   end
 
-  defp credit_words(:by_hand, :refund, _minor), do: {gettext("A refund"), "undo", :warn}
-  defp credit_words(:by_hand, :gesture, _minor), do: {gettext("A gesture"), "star", :info}
-  defp credit_words(:by_hand, :gift, _minor), do: {gettext("A gift"), "gift", :ok}
-  defp credit_words(:by_hand, _none, _minor), do: {gettext("Taken away"), "x", :bad}
+  defp credit_words(:by_hand, :refund, _added?), do: {gettext("A refund"), "undo", :warn}
+  defp credit_words(:by_hand, :gesture, _added?), do: {gettext("A gesture"), "star", :info}
+  defp credit_words(:by_hand, :gift, _added?), do: {gettext("A gift"), "gift", :ok}
+  defp credit_words(:by_hand, _none, _added?), do: {gettext("Taken away"), "x", :bad}
 
-  defp credit_words(:refund, _source, _minor),
+  defp credit_words(:refund, _source, _added?),
     do: {gettext("A refund on an order"), "undo", :warn}
 
-  defp credit_words(:spent, _source, _minor), do: {gettext("Spent on an order"), "cart", :info}
-  defp credit_words(:expired, _source, _minor), do: {gettext("Its time was over"), "clock", :mute}
+  defp credit_words(:spent, _source, _added?), do: {gettext("Spent on an order"), "cart", :info}
 
-  defp credit_words(:moved, _source, minor) when minor > 0,
+  defp credit_words(:expired, _source, _added?),
+    do: {gettext("Its time was over"), "clock", :mute}
+
+  defp credit_words(:moved, _source, true),
     do: {gettext("From a merged account"), "link", :info}
 
-  defp credit_words(:moved, _source, _minor),
+  defp credit_words(:moved, _source, _added?),
     do: {gettext("Moved to a merged account"), "link", :mute}
 
   defp credited(%{done_by: nil, kind: kind}) when kind in [:refund, :expired], do: :system
   defp credited(%{done_by: person}), do: person
-
-  @doc "What a line of store credit adds or takes, as money."
-  @spec credit_money(map()) :: Money.t()
-  def credit_money(%{amount_minor: minor, currency: currency}) do
-    {:ok, money} = Money.new(minor, currency)
-    money
-  end
 
   @doc "A note of the staff's, with who wrote it and when."
   @spec note(map()) :: map()
@@ -180,10 +175,7 @@ defmodule MishkaCommerceWeb.Parts.Buyers.Lines do
   def event(:address, _facts), do: {gettext("An address was changed"), "home", :mute}
   def event(:merged, _facts), do: {gettext("Merged with another account"), "link", :info}
 
-  defp amount(%{"amount_minor" => minor, "currency" => currency}) do
-    {:ok, money} = Money.new(abs(minor), currency)
-    Money.format(money)
-  end
+  defp amount(%{"amount" => kept}), do: kept |> Amount.held() |> Amount.words()
 
   defp how(:changed, %{"fields" => fields}) when is_list(fields),
     do: fields |> Enum.map(&field/1) |> Enum.reject(&is_nil/1) |> Localized.list()

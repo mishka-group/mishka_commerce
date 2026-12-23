@@ -14,8 +14,8 @@ defmodule MishkaCommerceWeb.Parts.Buyers.MergeWords do
   require Ash.Query
 
   alias MishkaCmsCore.Localized
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Helpers.Bidi
-  alias MishkaCommerce.Money
 
   @doc "The form's `on_validate`: tells the page who was picked. What was sent stays as it is."
   @spec picked(map(), map()) :: map()
@@ -181,7 +181,7 @@ defmodule MishkaCommerceWeb.Parts.Buyers.MergeWords do
   end
 
   defp move(%{key: :credit, amount: %Money{} = amount}),
-    do: gettext("{$amount} of store credit", amount: Money.format(amount))
+    do: gettext("{$amount} of store credit", amount: Amount.words(amount))
 
   defp move(%{key: :discounts, count: count}) do
     gettext(

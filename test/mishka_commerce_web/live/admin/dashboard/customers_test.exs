@@ -8,7 +8,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomersTest do
 
   alias MishkaCmsCore.Accounts.AdminSite
   alias MishkaCmsCore.Test.Text
-  alias MishkaCommerce.{Buyers, Test}
+  alias MishkaCommerce.{Amount, Buyers, Test}
 
   @moduletag :store
   @path "/admin/dashboard/commerce/customers"
@@ -313,8 +313,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomersTest do
     assert id == store.site.id
   end
 
-  defp credit(customer, minor) do
-    {:ok, _line} = Buyers.refund_as_credit(customer, minor, Ash.UUID.generate())
+  defp credit(customer, currency, amount) do
+    amount = Amount.of(currency, amount)
+    {:ok, _line} = Buyers.refund_as_credit(customer, amount, Ash.UUID.generate())
     customer
   end
 
@@ -331,7 +332,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomersTest do
     site: site,
     store: store
   } do
-    store |> customer("Mara Voss") |> credit(1800)
+    store |> customer("Mara Voss") |> credit("USD", "18.00")
     customer(store, "Ada Whitfield")
     view = list(admin_conn(site, @keeper))
     assert words(view, "commerce-customers-found") == "2 customers"
@@ -351,11 +352,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomersTest do
     kiln = Test.store()
     dar = Test.store()
     owner = [tenant: dar.site.id, actor: Test.actor(dar, :owner)]
-    MishkaCommerce.change_store_currency!(dar.profile, %{currency: "AED"}, owner)
-    kiln |> customer("Less Dollars") |> credit(1000)
-    dar |> customer("Few Dirham") |> credit(500)
-    kiln |> customer("Most Dollars") |> credit(2500)
-    dar |> customer("Many Dirham") |> credit(6000)
+    MishkaCommerce.change_store_currency!(dar.profile, %{currency: "KWD"}, owner)
+    kiln |> customer("Less Dollars") |> credit("USD", "9.00")
+    dar |> customer("Few Dirham") |> credit("KWD", "0.500")
+    kiln |> customer("Most Dollars") |> credit("USD", "25.00")
+    dar |> customer("Many Dirham") |> credit("KWD", "6.000")
     customer(kiln, "Nothing Left")
 
     view = list(conn)

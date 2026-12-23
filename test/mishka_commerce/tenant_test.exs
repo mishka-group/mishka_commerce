@@ -127,7 +127,7 @@ defmodule MishkaCommerce.TenantTest do
   end
 
   def row(StoreCredit, store) do
-    given = Map.merge(of(store), %{amount: 500, reason: "A gift", source: :gift})
+    given = Map.merge(of(store), %{amount: Amount.of("USD", 5), reason: "A gift", source: :gift})
     Factory.create!(store, StoreCredit, given, actor: Test.actor(store, :owner))
   end
 

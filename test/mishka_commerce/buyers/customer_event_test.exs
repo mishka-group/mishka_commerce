@@ -24,7 +24,7 @@ defmodule MishkaCommerce.Buyers.CustomerEventTest do
     do: Ash.get!(CustomerEvent, id, tenant: site_id, authorize?: false)
 
   test "what a line is about is read back as it was written, with text keys", %{mara: mara} do
-    given = %{"amount_minor" => 1250, "currency" => "EUR", "source" => "gift"}
+    given = %{"amount" => %{"amount" => "12.50", "currency" => "EUR"}, "source" => "gift"}
     assert {:ok, event} = write(mara, :credit_given, given)
     assert Map.take(read(event).facts, Map.keys(given)) == given
   end

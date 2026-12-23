@@ -5,7 +5,7 @@
 defmodule MishkaCommerce.Buyers.SamplesTest do
   use MishkaCommerce.Test.Case, async: true
 
-  alias MishkaCommerce.Buyers
+  alias MishkaCommerce.{Amount, Buyers}
   alias MishkaCommerce.Dev.{Sample, Samples}
 
   # The store as the seed opens it, with no team and no setting of the node.
@@ -24,6 +24,11 @@ defmodule MishkaCommerce.Buyers.SamplesTest do
     {world, sample, Buyers.Samples.run(sample)}
   end
 
+  defp credit(nil), do: nil
+  defp credit([]), do: nil
+  defp credit([%{"amount" => amount}]), do: amount
+  defp credit(%Money{} = amount), do: Amount.plain(amount)
+
   for name <- [:kiln, :matcha, :dar] do
     test "#{name} has its customers of the design, by the real actions, once" do
       {world, sample, filled} = filled(unquote(name))
@@ -31,7 +36,7 @@ defmodule MishkaCommerce.Buyers.SamplesTest do
       assert filled == %{made: length(rows), kept: 0}
       assert Buyers.Samples.run(sample) == %{made: 0, kept: length(rows)}
 
-      load = [:city, :credit_minor, :takes_emails]
+      load = [:city, :credit, :takes_emails]
       customers = MishkaCommerce.list_customers!([load: load] ++ as(world))
       by_email = Map.new(customers, &{&1.email, &1})
 
@@ -42,8 +47,7 @@ defmodule MishkaCommerce.Buyers.SamplesTest do
         assert customer.city == row["address"]["city"]
         assert customer.takes_emails == "Newsletter" in row["tags"]
 
-        assert customer.credit_minor ==
-                 Enum.sum_by(row["credit"], & &1["amount_minor"])
+        assert credit(customer.credit) == credit(row["credit"])
 
         assert Date.diff(Date.utc_today(), DateTime.to_date(customer.inserted_at)) ==
                  row["since_days"]

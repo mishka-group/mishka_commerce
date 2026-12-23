@@ -50,7 +50,6 @@ defmodule MishkaCommerce.Buyers do
   alias Ash.Changeset
   alias MishkaCmsCore.Accounts.User
   alias MishkaCommerce.Buyers.{Address, Consent, Customer, Helpers, StoreCredit}
-  alias MishkaCommerce.Money
 
   @typed [:name, :local_name, :phone, :language]
 
@@ -216,18 +215,19 @@ defmodule MishkaCommerce.Buyers do
   def credit(%Customer{id: id, site_id: site_id}), do: Helpers.balance(id, site_id)
 
   @doc """
-  Pays `minor` of the order `order_id` with the customer's store credit, once for each order. Inside the
+  Pays `amount` of the order `order_id` with the customer's store credit, once for each order. Inside the
   caller's transaction, it is taken back with it. What the customer does not have is refused.
   """
-  @spec spend_credit(struct(), pos_integer(), String.t()) :: {:ok, struct()} | {:error, term()}
-  def spend_credit(%Customer{} = customer, minor, order_id),
-    do: line(customer, :system_spend, %{amount: minor, order_id: order_id})
+  @spec spend_credit(struct(), Money.t(), String.t()) :: {:ok, struct()} | {:error, term()}
+  def spend_credit(%Customer{} = customer, amount, order_id),
+    do: line(customer, :system_spend, %{amount: amount, order_id: order_id})
 
   @doc "Keeps the refund `refund_id` as store credit, once for each refund."
-  @spec refund_as_credit(struct(), pos_integer(), String.t(), String.t() | nil) ::
+  @spec refund_as_credit(struct(), Money.t(), String.t(), String.t() | nil) ::
           {:ok, struct()} | {:error, term()}
-  def refund_as_credit(%Customer{} = customer, minor, refund_id, order_id \\ nil),
-    do: line(customer, :system_refund, %{amount: minor, refund_id: refund_id, order_id: order_id})
+  def refund_as_credit(%Customer{} = customer, amount, refund_id, order_id \\ nil),
+    do:
+      line(customer, :system_refund, %{amount: amount, refund_id: refund_id, order_id: order_id})
 
   @doc """
   Gives the store credit back that the order `order_id` was paid with, once for each order: to who has the customer now, and less
@@ -238,22 +238,27 @@ defmodule MishkaCommerce.Buyers do
   `{:by_hand, money}` says how much it was, so whoever asked can tell them.
   """
   @spec return_credit(String.t(), String.t()) ::
-          {:ok, struct() | nil} | {:by_hand, MishkaCommerce.Money.t()} | {:error, term()}
+          {:ok, struct() | nil} | {:by_hand, Money.t()} | {:error, term()}
   def return_credit(order_id, site_id) do
     lines =
       StoreCredit
       |> Ash.Query.filter(order_id == ^order_id and kind in [:spent, :refund])
       |> Ash.read!(tenant: site_id, authorize?: false)
 
-    with minor when minor > 0 <- -Enum.sum_by(lines, & &1.amount_minor),
-         %{} = spent <- Enum.find(lines, &(&1.kind == :spent)),
+    with %{} = spent <- Enum.find(lines, &(&1.kind == :spent)),
+         %Money{} = kept <- kept(lines),
          %Customer{erased_at: nil} = customer <- stayed(spent.customer_id, site_id) do
-      if credit(customer).currency == spent.currency,
-        do: refund_as_credit(customer, minor, order_id, order_id),
-        else: {:by_hand, old_money(minor, spent.currency)}
+      if credit(customer).currency == kept.currency,
+        do: refund_as_credit(customer, kept, order_id, order_id),
+        else: {:by_hand, kept}
     else
       _nothing_to_give -> {:ok, nil}
     end
+  end
+
+  defp kept(lines) do
+    kept = lines |> Enum.map(& &1.amount) |> Enum.reduce(&Money.add!/2) |> Money.negate!()
+    if Money.positive?(kept), do: kept
   end
 
   defp stayed(id, site_id) do
@@ -261,11 +266,6 @@ defmodule MishkaCommerce.Buyers do
       %{merged_into_id: "" <> _ = kept} -> stayed(kept, site_id)
       customer -> customer
     end
-  end
-
-  defp old_money(minor, currency) do
-    {:ok, money} = Money.new(minor, currency)
-    money
   end
 
   defp line(%{id: id, site_id: site_id}, action, facts) do

@@ -18,10 +18,11 @@ defmodule MishkaCommerceWeb.Parts.Buyers.List do
   alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCmsCoreWeb.Live.Admin.Picked
+  alias MishkaCommerce.{Amount, Failure}
   alias MishkaCommerce.Buyers.Helpers
-  alias MishkaCommerce.{Failure, Money}
   alias MishkaCommerceWeb.Components
   alias MishkaCommerceWeb.FieldTypes.Countries
+  alias MishkaCommerceWeb.FieldTypes.Money, as: MoneyField
   alias MishkaCommerceWeb.Parts.Buyers.Lines
   alias MishkaGervaz.Table.Templates.Shared
 
@@ -70,11 +71,8 @@ defmodule MishkaCommerceWeb.Parts.Buyers.List do
     """
   end
 
-  defp money(%{credit_minor: minor, credit_currency: currency})
-       when is_integer(minor) and minor > 0 and is_binary(currency) do
-    {:ok, money} = Money.new(minor, currency)
-    Money.format(money)
-  end
+  defp money(%{credit: %Money{} = credit}),
+    do: if(Money.positive?(credit), do: Amount.words(credit))
 
   defp money(_none), do: nil
 
@@ -133,8 +131,11 @@ defmodule MishkaCommerceWeb.Parts.Buyers.List do
 
   @doc "Those who have store credit, or those who have none."
   @spec by_credit(Ash.Query.t(), term(), map()) :: Ash.Query.t()
-  def by_credit(query, "yes", _state), do: Ash.Query.filter(query, credit_minor > 0)
-  def by_credit(query, "no", _state), do: Ash.Query.filter(query, credit_minor <= 0)
+  def by_credit(query, "yes", _state), do: Ash.Query.filter(query, has_credit)
+
+  def by_credit(query, "no", _state),
+    do: Ash.Query.filter(query, is_nil(credit_worth) or not has_credit)
+
   def by_credit(query, _any, _state), do: query
 
   @doc "How many the list holds with the filters as they are, beside the filters."
@@ -168,14 +169,19 @@ defmodule MishkaCommerceWeb.Parts.Buyers.List do
   end
 
   @doc """
-  Puts the list in one of `order_options/1`. Credit is counted in the smallest unit of its currency, and 6000 fils
-  are less than 2500 cents: so the ones who have some come first, currency by currency, the most of each on top.
+  Puts the list in one of `order_options/1`. Two currencies have no order between
+  them: so the ones who have some come first, currency by currency, the most of each on top.
   """
   @spec ordered(Ash.Query.t(), term(), map()) :: Ash.Query.t()
   def ordered(query, "name", _state), do: first(query, by_name: :asc)
 
   def ordered(query, "credit", _state),
-    do: first(query, has_credit: :desc, credit_currency: :asc_nils_last, credit_minor: :desc)
+    do:
+      first(query,
+        has_credit: :desc_nils_last,
+        credit_currency: :asc_nils_last,
+        credit_worth: :desc
+      )
 
   def ordered(query, _newest, _state), do: query
 
@@ -233,6 +239,11 @@ defmodule MishkaCommerceWeb.Parts.Buyers.List do
     do: to_string(AshPhoenix.Form.value(form, :way)) != "take"
 
   def adds_credit?(_state), do: true
+
+  @doc "The `options` of the credit form's amount."
+  @spec credit_bounds(map()) :: keyword()
+  def credit_bounds(state),
+    do: MoneyField.options(state, kept: :amount, min: :above_zero, max: Amount.most())
 
   @doc "Where credit given by hand comes from."
   @spec credit_sources() :: [{String.t(), atom()}]

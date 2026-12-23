@@ -4,15 +4,15 @@
 
 defmodule MishkaCommerce.Buyers.StoreCredit do
   @moduledoc """
-  The store credit of a customer, as a ledger: each line adds or takes an amount in the currency's smallest
-  unit, and what the customer has is the sum of the lines. Lines are only ever added. One that was wrong is
+  The store credit of a customer, as a ledger: each line adds or takes an amount (`MishkaCommerce.Amount`), and
+  what the customer has is the sum of the lines. Lines are only ever added. One that was wrong is
   answered by another, never changed.
 
   ## It never goes below zero
 
   Every line is written while its customer is locked (`MishkaCommerce.Buyers.Changes.Posted`), against the sum
   of the lines at that moment. So of two that spend the last credit at once, one is refused. Each line keeps
-  what was left after it (`balance_after_minor`).
+  what was left after it (`balance_after`).
 
   ## The lines
 
@@ -45,6 +45,7 @@ defmodule MishkaCommerce.Buyers.StoreCredit do
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Accounts.User
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Buyers.Changes.Posted
   alias MishkaCommerce.Buyers.{Helpers, MoveCredit}
   alias MishkaCommerce.Buyers.Signals.CustomerMerged
@@ -52,12 +53,22 @@ defmodule MishkaCommerce.Buyers.StoreCredit do
 
   @needed dgettext_noop("errors", "is required")
   @staff_only [:reason, :source, :actor_id, :done_by, :refund_id]
-  @most 100_000_000_000
+  @given [min: "0.0001", max: Amount.most()]
 
   postgres do
     table "mishka_commerce_store_credits"
 
     identity_wheres_to_sql one_spend_an_order: "kind = 'spent'"
+
+    check_constraints do
+      check_constraint :balance_after, "store_credit_not_below_zero",
+        check: "(balance_after).amount >= 0",
+        message: "cannot be below zero"
+
+      check_constraint :balance_after, "store_credit_one_currency",
+        check: "(balance_after).currency_code = (amount).currency_code",
+        message: "is in another currency than the amount"
+    end
 
     references do
       reference :actor, on_delete: :nilify
@@ -94,17 +105,13 @@ defmodule MishkaCommerce.Buyers.StoreCredit do
       accept [:customer_id, :reason, :source]
       argument :way, :atom, default: :add, constraints: [one_of: [:add, :take]]
 
-      argument :amount, :integer do
-        description "How much, in the currency's smallest unit. Never below one: `way` says the direction."
-        constraints max: @most
+      argument :amount, Amount do
+        description "How much, always more than nothing: `way` says the direction."
+        constraints @given
       end
 
       validate {TenantContext, require_master: false}
       validate present(:amount), message: @needed
-
-      validate compare(:amount, greater_than: 0),
-        message: dgettext_noop("errors", "has to be more than zero"),
-        where: present(:amount)
 
       validate present(:reason), message: @needed
 
@@ -121,7 +128,7 @@ defmodule MishkaCommerce.Buyers.StoreCredit do
     create :system_refund do
       description "Keeps a refund as store credit, once for each refund."
       accept [:customer_id, :order_id, :refund_id]
-      argument :amount, :integer, allow_nil?: false, constraints: [min: 1, max: @most]
+      argument :amount, Amount, allow_nil?: false, constraints: @given
       validate present(:refund_id)
       change set_attribute(:kind, :refund)
       change Posted
@@ -130,7 +137,7 @@ defmodule MishkaCommerce.Buyers.StoreCredit do
     create :system_spend do
       description "Pays an order with store credit, once for each order."
       accept [:customer_id, :order_id]
-      argument :amount, :integer, allow_nil?: false, constraints: [min: 1, max: @most]
+      argument :amount, Amount, allow_nil?: false, constraints: @given
       validate present(:order_id)
       change set_attribute(:kind, :spent)
       change {Posted, way: :take}
@@ -139,7 +146,7 @@ defmodule MishkaCommerce.Buyers.StoreCredit do
     create :system_expire do
       description "Takes away credit whose time is over."
       accept [:customer_id]
-      argument :amount, :integer, allow_nil?: false, constraints: [min: 1, max: @most]
+      argument :amount, Amount, allow_nil?: false, constraints: @given
       change set_attribute(:kind, :expired)
       change {Posted, way: :take}
     end
@@ -147,7 +154,7 @@ defmodule MishkaCommerce.Buyers.StoreCredit do
     create :system_moved do
       description "One of the two lines a merge writes."
       accept [:customer_id]
-      argument :amount, :integer, allow_nil?: false, constraints: [min: 1, max: @most]
+      argument :amount, Amount, allow_nil?: false, constraints: @given
       argument :way, :atom, allow_nil?: false, constraints: [one_of: [:add, :take]]
       change set_attribute(:kind, :moved)
       change {Posted, merging: true}
@@ -201,18 +208,11 @@ defmodule MishkaCommerce.Buyers.StoreCredit do
   end
 
   attributes do
-    attribute :amount_minor, :integer do
+    attribute :amount, Amount do
       allow_nil? false
       writable? false
       public? true
       description "What the line adds, or takes when it is below zero."
-    end
-
-    attribute :currency, :string do
-      allow_nil? false
-      writable? false
-      public? true
-      constraints min_length: 3, max_length: 3
     end
 
     attribute :kind, :atom do
@@ -241,7 +241,7 @@ defmodule MishkaCommerce.Buyers.StoreCredit do
     attribute :order_id, :uuid, public?: true
     attribute :refund_id, :uuid, public?: true, filterable?: false, sortable?: false
 
-    attribute :balance_after_minor, :integer do
+    attribute :balance_after, Amount do
       allow_nil? false
       writable? false
       public? true
@@ -262,6 +262,12 @@ defmodule MishkaCommerce.Buyers.StoreCredit do
   end
 
   calculations do
+    calculate :worth, :decimal, expr(amount[:amount]) do
+      description "The amount as a number, for a sum: the lines may be of two currencies, and what is left is of the last."
+    end
+
+    calculate :currency, :string, expr(amount[:currency])
+
     calculate :done_by, :term, {DoneBy, of: :actor_id} do
       description "Who of the staff did it, as far as the reader may know. Nobody for a buyer's own act and the system's."
     end
