@@ -1,0 +1,376 @@
+{
+  "confirm": {
+    "en": {
+      "heading": "Thank you for your order",
+      "text": "We are packing it now. You get another email when it leaves."
+    },
+    "es": {
+      "heading": "Gracias por tu pedido",
+      "text": "Lo estamos preparando. Recibirás otro correo cuando salga."
+    },
+    "ja": {
+      "heading": "ご注文ありがとうございます",
+      "text": "ただいま発送の準備をしています。発送時にもう一度メールをお送りします。"
+    },
+    "ar": {
+      "heading": "شكرا لطلبك",
+      "text": "نجهز طلبك الآن. سنرسل لك رسالة أخرى عند الشحن."
+    },
+    "fa": {
+      "heading": "از سفارش شما سپاسگزاریم",
+      "text": "داریم آن را بسته‌بندی می‌کنیم. هنگام ارسال یک ایمیل دیگر می‌گیرید."
+    }
+  },
+  "wait": {
+    "en": {
+      "heading": "We wait for your payment",
+      "text": "Your order is kept for {days}. It is packed as soon as the money arrives."
+    },
+    "es": {
+      "heading": "Esperamos tu pago",
+      "text": "Guardamos tu pedido {days}. Lo preparamos en cuanto llegue el pago."
+    },
+    "ja": {
+      "heading": "お支払いをお待ちしています",
+      "text": "ご注文は{days}お取り置きします。ご入金を確認後、すぐに準備します。"
+    },
+    "ar": {
+      "heading": "ننتظر الدفع",
+      "text": "نحتفظ بطلبك لمدة {days}. نجهزه فور وصول المبلغ."
+    },
+    "fa": {
+      "heading": "منتظر پرداخت شما هستیم",
+      "text": "سفارش شما {days} نگه داشته می‌شود. به محض رسیدن پول آن را بسته‌بندی می‌کنیم."
+    }
+  },
+  "shipped": {
+    "en": {
+      "heading": "Your parcel is on its way",
+      "text": "It left us today. Follow it with the link below."
+    },
+    "es": {
+      "heading": "Tu paquete está en camino",
+      "text": "Ha salido hoy. Síguelo con el enlace de abajo."
+    },
+    "ja": {
+      "heading": "商品を発送しました",
+      "text": "本日発送しました。下のリンクから配送状況を確認できます。"
+    },
+    "ar": {
+      "heading": "طلبك في الطريق",
+      "text": "خرج الطلب اليوم. تابعه من الرابط أدناه."
+    },
+    "fa": {
+      "heading": "بسته شما در راه است",
+      "text": "امروز ارسال شد. با پیوند زیر آن را دنبال کنید."
+    }
+  },
+  "delivered": {
+    "en": {
+      "heading": "It has arrived",
+      "text": "The courier says your parcel was delivered. We hope you like it."
+    },
+    "es": {
+      "heading": "Ya ha llegado",
+      "text": "El mensajero indica que tu paquete se entregó. Esperamos que te guste."
+    },
+    "ja": {
+      "heading": "お届けが完了しました",
+      "text": "配送業者から配達完了の連絡がありました。気に入っていただけますように。"
+    },
+    "ar": {
+      "heading": "وصل طلبك",
+      "text": "أبلغنا المندوب بتسليم الطلب. نتمنى أن ينال إعجابك."
+    },
+    "fa": {
+      "heading": "رسید",
+      "text": "پیک می‌گوید بسته شما تحویل داده شد. امیدواریم آن را دوست داشته باشید."
+    }
+  },
+  "refund": {
+    "en": {
+      "heading": "Your refund is sent",
+      "text": "The money goes back the way you paid. It can take up to 5 working days."
+    },
+    "es": {
+      "heading": "Tu reembolso está enviado",
+      "text": "El dinero vuelve por el mismo medio de pago. Puede tardar hasta 5 días hábiles."
+    },
+    "ja": {
+      "heading": "返金手続きが完了しました",
+      "text": "お支払い方法と同じ方法で返金します。最大5営業日かかる場合があります。"
+    },
+    "ar": {
+      "heading": "تم إرسال المبلغ المسترد",
+      "text": "يعود المبلغ بنفس طريقة الدفع. قد يستغرق حتى 5 أيام عمل."
+    },
+    "fa": {
+      "heading": "پول شما برگردانده شد",
+      "text": "پول به همان روشی که پرداختید برمی‌گردد. ممکن است تا ۵ روز کاری طول بکشد."
+    }
+  },
+  "payfail": {
+    "en": {
+      "heading": "The payment did not work",
+      "text": "Nothing was charged. Your order is kept for {days}, so you can pay again."
+    },
+    "es": {
+      "heading": "El pago no ha funcionado",
+      "text": "No se ha cobrado nada. Guardamos tu pedido {days} para que puedas pagar de nuevo."
+    },
+    "ja": {
+      "heading": "お支払いが完了しませんでした",
+      "text": "請求は発生していません。ご注文は{days}お取り置きしますので、もう一度お試しください。"
+    },
+    "ar": {
+      "heading": "لم تتم عملية الدفع",
+      "text": "لم يخصم أي مبلغ. نحتفظ بطلبك لمدة {days} لتتمكن من الدفع مرة أخرى."
+    },
+    "fa": {
+      "heading": "پرداخت انجام نشد",
+      "text": "هیچ مبلغی کم نشد. سفارش شما {days} نگه داشته می‌شود تا دوباره پرداخت کنید."
+    }
+  },
+  "retok": {
+    "en": {
+      "heading": "Your return is approved",
+      "text": "Print the label, put it on the box and hand it to the courier."
+    },
+    "es": {
+      "heading": "Tu devolución está aprobada",
+      "text": "Imprime la etiqueta, pégala en la caja y entrégala al mensajero."
+    },
+    "ja": {
+      "heading": "返品を承りました",
+      "text": "ラベルを印刷して箱に貼り、配送業者にお渡しください。"
+    },
+    "ar": {
+      "heading": "تمت الموافقة على الإرجاع",
+      "text": "اطبع الملصق وضعه على الصندوق وسلمه للمندوب."
+    },
+    "fa": {
+      "heading": "بازگرداندن کالا پذیرفته شد",
+      "text": "برچسب را چاپ کنید، روی جعبه بچسبانید و به پیک بدهید."
+    }
+  },
+  "cart1": {
+    "en": {
+      "heading": "You left something",
+      "text": "Your cart is saved. It is one press away."
+    },
+    "es": {
+      "heading": "Te has dejado algo",
+      "text": "Tu carrito está guardado. Está a un clic."
+    },
+    "ja": {
+      "heading": "カートに商品が残っています",
+      "text": "カートの中身は保存されています。ワンタップで戻れます。"
+    },
+    "ar": {
+      "heading": "نسيت شيئا في سلتك",
+      "text": "سلتك محفوظة. تعود إليها بضغطة واحدة."
+    },
+    "fa": {
+      "heading": "چیزی جا گذاشته‌اید",
+      "text": "سبد خرید شما ذخیره شده است. با یک کلیک به آن برمی‌گردید."
+    }
+  },
+  "cart2": {
+    "en": {
+      "heading": "Still thinking?",
+      "text": "Your cart waits for you. Stock is not held, so do not wait too long."
+    },
+    "es": {
+      "heading": "¿Aún lo estás pensando?",
+      "text": "Tu carrito te espera. No reservamos el stock, así que no tardes."
+    },
+    "ja": {
+      "heading": "まだご検討中ですか",
+      "text": "カートはそのままです。在庫の確保はしていませんので、お早めにどうぞ。"
+    },
+    "ar": {
+      "heading": "ما زلت تفكر؟",
+      "text": "سلتك بانتظارك. الكمية غير محجوزة فلا تتأخر."
+    },
+    "fa": {
+      "heading": "هنوز فکر می‌کنید؟",
+      "text": "سبد خرید منتظر شماست. کالاها برای شما نگه داشته نمی‌شوند، پس زیاد صبر نکنید."
+    }
+  },
+  "cart3": {
+    "en": {
+      "heading": "A small thank you",
+      "text": "Your cart is still here, with everything you chose."
+    },
+    "es": {
+      "heading": "Un pequeño detalle",
+      "text": "Tu carrito sigue aquí, con todo lo que elegiste."
+    },
+    "ja": {
+      "heading": "ささやかなお礼です",
+      "text": "お選びいただいた商品は、カートに残っています。"
+    },
+    "ar": {
+      "heading": "هدية صغيرة لك",
+      "text": "سلتك ما زالت هنا بكل ما اخترته."
+    },
+    "fa": {
+      "heading": "یک تشکر کوچک",
+      "text": "سبد خرید شما با هرچه انتخاب کردید هنوز اینجاست."
+    }
+  },
+  "welcome": {
+    "en": {
+      "heading": "Welcome",
+      "text": "Thank you for your first order. It is good to have you here."
+    },
+    "es": {
+      "heading": "Te damos la bienvenida",
+      "text": "Gracias por tu primer pedido. Nos alegra tenerte aquí."
+    },
+    "ja": {
+      "heading": "ようこそ",
+      "text": "初めてのご注文ありがとうございます。これからもどうぞよろしくお願いいたします。"
+    },
+    "ar": {
+      "heading": "أهلا بك",
+      "text": "شكرا على طلبك الأول. يسعدنا وجودك معنا."
+    },
+    "fa": {
+      "heading": "خوش آمدید",
+      "text": "از نخستین سفارش شما سپاسگزاریم. خوشحالیم که اینجا هستید."
+    }
+  },
+  "pickready": {
+    "en": {
+      "heading": "Your order is ready for pickup",
+      "text": "It is packed and waits for you at the shop. The address and the hours are below."
+    },
+    "es": {
+      "heading": "Tu pedido está listo para recoger",
+      "text": "Está preparado y te espera en la tienda. La dirección y el horario están abajo."
+    },
+    "ja": {
+      "heading": "ご注文の準備ができました",
+      "text": "商品をご用意して店舗でお待ちしています。住所と営業時間は下記をご覧ください。"
+    },
+    "ar": {
+      "heading": "طلبك جاهز للاستلام",
+      "text": "جهزنا طلبك وهو بانتظارك في المتجر. العنوان وساعات العمل في الأسفل."
+    },
+    "fa": {
+      "heading": "سفارش شما آماده تحویل است",
+      "text": "بسته‌بندی شده و در فروشگاه منتظر شماست. نشانی و ساعت کار پایین آمده است."
+    }
+  },
+  "backask": {
+    "en": {
+      "heading": "Is this your address?",
+      "text": "Somebody asked us to tell you when it is back in stock. Say yes with the button, and we write once it is here. If it was not you, do nothing."
+    },
+    "es": {
+      "heading": "¿Es esta tu dirección?",
+      "text": "Alguien nos pidió avisarte cuando vuelva a estar disponible. Confirma con el botón y te escribiremos cuando llegue. Si no fuiste tú, no hagas nada."
+    },
+    "ja": {
+      "heading": "ご本人の確認をお願いします",
+      "text": "再入荷のお知らせのご希望を受け付けました。ボタンを押して確認していただくと、入荷時にお知らせします。お心当たりがない場合は、何もしないでください。"
+    },
+    "ar": {
+      "heading": "هل هذا عنوانك؟",
+      "text": "طلب منا أحدهم إخبارك عند عودة المنتج. أكد بالزر وسنكتب لك عند توفره. إن لم تكن أنت فلا تفعل شيئا."
+    },
+    "fa": {
+      "heading": "این نشانی شماست؟",
+      "text": "کسی از ما خواست وقتی کالا موجود شد به شما خبر بدهیم. با دکمه تأیید کنید تا هنگام رسیدن کالا بنویسیم. اگر شما نبودید، کاری نکنید."
+    }
+  },
+  "backstock": {
+    "en": {
+      "heading": "It is back in stock",
+      "text": "You asked us to tell you. It is on the shelf again, and it may go fast."
+    },
+    "es": {
+      "heading": "Vuelve a estar disponible",
+      "text": "Nos pediste que te avisáramos. Ya está de nuevo en la tienda y puede agotarse pronto."
+    },
+    "ja": {
+      "heading": "再入荷のお知らせ",
+      "text": "ご希望の商品が再入荷しました。数に限りがありますので、お早めにどうぞ。"
+    },
+    "ar": {
+      "heading": "عاد المنتج إلى المخزون",
+      "text": "طلبت منا أن نخبرك. المنتج متوفر من جديد وقد ينفد سريعا."
+    },
+    "fa": {
+      "heading": "دوباره موجود شد",
+      "text": "خواسته بودید خبرتان کنیم. دوباره در فروشگاه است و شاید زود تمام شود."
+    }
+  },
+  "paylink": {
+    "en": {
+      "heading": "Your order was changed",
+      "text": "The change costs a little more. Pay the difference with the link below and we pack it right away."
+    },
+    "es": {
+      "heading": "Hemos cambiado tu pedido",
+      "text": "El cambio cuesta un poco más. Paga la diferencia con el enlace de abajo y lo preparamos enseguida."
+    },
+    "ja": {
+      "heading": "ご注文内容を変更しました",
+      "text": "変更により差額が発生しました。下のリンクからお支払いいただくと、すぐに準備します。"
+    },
+    "ar": {
+      "heading": "تم تعديل طلبك",
+      "text": "التعديل يكلف مبلغا إضافيا. ادفع الفرق من الرابط أدناه وسنجهز الطلب فورا."
+    },
+    "fa": {
+      "heading": "سفارش شما تغییر کرد",
+      "text": "این تغییر کمی گران‌تر است. تفاوت را با پیوند زیر بپردازید تا بی‌درنگ بسته‌بندی کنیم."
+    }
+  },
+  "mydata": {
+    "en": {
+      "heading": "Your data file",
+      "text": "Here is everything we keep about you: your details, addresses and orders. The link works for 7 days."
+    },
+    "es": {
+      "heading": "Tu archivo de datos",
+      "text": "Aquí tienes todo lo que guardamos sobre ti: tus datos, direcciones y pedidos. El enlace funciona durante 7 días."
+    },
+    "ja": {
+      "heading": "お客様データのファイル",
+      "text": "当店が保管しているお客様の情報です。ご登録内容、住所、注文履歴が入っています。リンクの有効期間は7日間です。"
+    },
+    "ar": {
+      "heading": "ملف بياناتك",
+      "text": "هذا كل ما نحتفظ به عنك: بياناتك وعناوينك وطلباتك. الرابط صالح لمدة 7 أيام."
+    },
+    "fa": {
+      "heading": "پرونده داده‌های شما",
+      "text": "هر آنچه درباره شما نگه می‌داریم اینجاست: مشخصات، نشانی‌ها و سفارش‌ها. پیوند ۷ روز کار می‌کند."
+    }
+  },
+  "credit": {
+    "en": {
+      "heading": "You have store credit",
+      "text": "We added credit to your balance. It is used first at your next checkout."
+    },
+    "es": {
+      "heading": "Tienes saldo en la tienda",
+      "text": "Hemos añadido saldo a tu cuenta. Se usa primero en tu próxima compra."
+    },
+    "ja": {
+      "heading": "ストアクレジットを追加しました",
+      "text": "残高にクレジットを追加しました。次回のお会計で最初に使われます。"
+    },
+    "ar": {
+      "heading": "لديك رصيد في المتجر",
+      "text": "أضفنا رصيدا إلى حسابك. يستخدم أولا عند الدفع في طلبك القادم."
+    },
+    "fa": {
+      "heading": "اعتبار فروشگاه دارید",
+      "text": "به موجودی شما اعتبار افزودیم. در خرید بعدی اول از آن استفاده می‌شود."
+    }
+  }
+}

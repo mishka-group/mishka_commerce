@@ -1,0 +1,320 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerce.Mail.Writer do
+  @moduledoc """
+  Writes an email: from its kind, the words of the store and what it is about to a `MishkaCommerce.Mail.Sheet`, with every
+  amount, day and word in the language of its reader.
+
+  The whole email is in one language: the one its text was found in (`MishkaCommerce.Mail.Templates.words/4`). A reader of a
+  region of it, `es-MX`, gets the amounts of that region.
+
+  The small words, "Total" or "See the order", are words of the site (`MishkaCmsCore.Runtime.Translations`), so the seller
+  changes them on the page Translations.
+  """
+
+  alias MishkaCmsCore.Mail, as: Mailer
+  alias MishkaCmsCore.Runtime.Languages
+  alias MishkaCmsCore.Runtime.Media.Derivatives
+  alias MishkaCmsCore.Runtime.Translations
+  alias MishkaCommerce.Catalogue.Look
+  alias MishkaCommerce.{Failure, Pay}
+  alias MishkaCommerce.Helpers.Shapes
+  alias MishkaCommerce.Mail.{Amounts, Braces, Kind, Links, Sheet, Templates}
+  alias MishkaCommerce.Orders.Facts
+  alias MishkaCommerceWeb.Shared.StoreName
+
+  @typedoc """
+  What an email is about. `order` has its lines; `bought` stands for it in a sample. `words` are values for the words in braces
+  that the caller knows.
+  """
+  @type about :: %{
+          :site_id => String.t(),
+          :language => String.t(),
+          optional(:name) => String.t() | nil,
+          optional(:order) => struct() | nil,
+          optional(:bought) => %{lines: [map()], rows: [map()]},
+          optional(:customer) => struct() | nil,
+          optional(:link) => String.t() | nil,
+          optional(:words) => %{String.t() => String.t()},
+          optional(:days) => pos_integer(),
+          optional(:button) => String.t() | nil,
+          optional(:stop) => String.t() | nil,
+          optional(:test) => boolean(),
+          optional(:sample) => boolean()
+        }
+
+  @doc """
+  Puts the store's words into the email `kind`: `:error` when a plugin that fills a word failed. `words` are those of
+  `MishkaCommerce.Mail.Templates.words/4`, or what somebody is typing.
+  """
+  @spec sheet(Kind.t(), Templates.words(), String.t() | nil, about()) ::
+          {:ok, Sheet.t()} | {:error, term()}
+  def sheet(kind, words, code, %{site_id: site_id} = about) do
+    language = spoken(about.language, words.language)
+
+    speaking(language, site_id, fn ->
+      with {:ok, values} <- values(kind, words, about, language) do
+        heading = Braces.fill(words.heading, values)
+
+        %{
+          language: language,
+          subject: subject(heading, about),
+          heading: heading,
+          greeting: greeting(about[:name]),
+          text: Braces.fill(words.text, values),
+          test: if(about[:test], do: said("This is a test. No order was made.")),
+          lines: lines(kind, about),
+          rows: rows(kind, about),
+          code: code(kind, code),
+          button: button(about[:button] || kind.button, about[:link]),
+          store: store(site_id),
+          stop: stop(kind, about[:stop])
+        }
+        |> given()
+        |> Sheet.builder()
+      end
+    end)
+  end
+
+  @doc "Runs `fun` with the words of the site and the numbers of the reader, and gives the process back its own."
+  @spec speaking(String.t(), String.t(), (-> result)) :: result when result: term()
+  def speaking(language, site_id, fun) do
+    before = Translations.site()
+    Translations.put_site(site_id)
+    answer = Languages.speaking(language, fun)
+    Translations.put_site(before)
+    answer
+  end
+
+  defp spoken(asked, found) do
+    if base(asked) == base(found), do: asked, else: found
+  end
+
+  defp base(language), do: language |> String.split("-") |> hd()
+
+  @doc "`key` in the language that is spoken, by the words of the site."
+  @spec said(String.t(), keyword()) :: String.t()
+  def said(key, bindings \\ []), do: Translations.translate(key, bindings)
+
+  defp subject(heading, %{order: %{number: number}}), do: "#{heading} (#{number})"
+  defp subject(heading, _about), do: heading
+
+  defp greeting(name) when name in [nil, ""], do: said("Hello,")
+  defp greeting(name), do: said("Hi %{name},", name: name)
+
+  ## The words in braces
+
+  defp values(kind, words, %{site_id: site_id} = about, language) do
+    used = Braces.used(words.heading <> words.text)
+
+    own =
+      Map.merge(
+        %{"name" => about[:name], "store" => StoreName.of(site_id), "days" => days(about[:days])},
+        about[:words] || %{}
+      )
+
+    kind
+    |> Braces.brought(site_id)
+    |> Enum.filter(&(&1.info().word in used))
+    |> Enum.reduce_while({:ok, own}, fn plugin, {:ok, values} ->
+      case brought(plugin, kind, about, language) do
+        {:ok, value} -> {:cont, {:ok, Map.put(values, plugin.info().word, value)}}
+        :error -> {:halt, {:error, {:word, plugin.info().word}}}
+      end
+    end)
+  end
+
+  defp brought(plugin, _kind, %{sample: true}, _language), do: {:ok, plugin.info().example}
+
+  defp brought(plugin, kind, %{site_id: site_id} = about, language) do
+    order = about[:order]
+
+    told = %{
+      email: kind.key,
+      language: language,
+      customer_id: about[:customer_id],
+      order: order && Facts.of(order)
+    }
+
+    case Failure.guarded(plugin, :value, [told, site_id]) do
+      {:ok, {:ok, value}} when is_binary(value) -> {:ok, value}
+      _wrong -> :error
+    end
+  end
+
+  defp days(nil), do: nil
+
+  defp days(count) do
+    {:ok, unit} = Localize.Unit.new(count, "day")
+    Localize.Unit.to_string!(unit, format: :long)
+  end
+
+  ## What was bought
+
+  @doc "What was bought, a line each, for an email whose kind shows it."
+  @spec lines(map(), map()) :: [map()]
+  def lines(%{items: false}, _about), do: []
+  def lines(_kind, %{bought: %{lines: lines}}), do: lines
+
+  def lines(_kind, %{order: %{lines: lines, site_id: site_id} = order}) do
+    for line <- Enum.sort_by(lines, & &1.position) do
+      look = Look.kept(line.look)
+
+      %{
+        name: line.name,
+        note: line.variant_name,
+        quantity: MishkaCmsCore.Localized.number(line.quantity),
+        amount: Amounts.line(line, order),
+        photo: photo((look && look.photo) || line.image, site_id),
+        color: (look && look.color) || "#e7e5de"
+      }
+      |> given()
+    end
+  end
+
+  def lines(_kind, _about), do: []
+
+  @doc "The small picture of a line as an address that works outside the site."
+  @spec photo(String.t() | nil, String.t()) :: String.t() | nil
+  def photo(nil, _site_id), do: nil
+  def photo(path, site_id), do: path |> Derivatives.url(:tiny) |> Links.whole(site_id)
+
+  @doc "What an order comes to, and what else a kind says beside it."
+  @spec rows(map(), map()) :: [map()]
+  def rows(%{key: "credit"}, %{customer: %{} = customer}),
+    do: [row("Store credit", Amounts.credit(customer), true)]
+
+  def rows(%{items: false}, _about), do: []
+
+  def rows(kind, %{bought: %{rows: rows}} = about),
+    do: Enum.reject(rows ++ more(kind, about), &is_nil/1)
+
+  def rows(kind, %{order: %{} = order} = about) do
+    [
+      row("Order number", order.number),
+      row("Items", differs(order) && Amounts.said(order, :items)),
+      row("Discount", minus(Amounts.said(order, :discount))),
+      row("Delivery", Amounts.said(order, :delivery)),
+      row("Tax", Amounts.said(order, :tax)),
+      row("Store credit", minus(Amounts.said(order, :credit))),
+      row("Total", Amounts.total(order), true)
+    ]
+    |> Enum.concat(more(kind, about))
+    |> Enum.reject(&is_nil/1)
+  end
+
+  def rows(_kind, _about), do: []
+
+  defp differs(order), do: Amounts.said(order, :items) != Amounts.total(order)
+
+  defp minus(nil), do: nil
+  defp minus(amount), do: "−" <> amount
+
+  defp more(%{key: "refund"}, %{order: %{} = order}),
+    do: [row("Given back", Amounts.said(order, :given_back), true)]
+
+  defp more(%{key: key}, %{order: %{} = order}) when key in ["wait", "payfail", "paylink"],
+    do: [row("Still to pay", Amounts.owed(order), true), how_to_pay(order)]
+
+  defp more(%{key: "pickready"}, %{order: %{delivery: delivery}}) do
+    pickup = Shapes.at(delivery, :pickup)
+    place = [Shapes.at(pickup, :name), Shapes.at(pickup, :address)]
+
+    [
+      row("Pickup place", place |> Enum.reject(&(&1 in [nil, ""])) |> Enum.join("\n")),
+      row("Hours", Shapes.at(pickup, :hours))
+    ]
+  end
+
+  defp more(_kind, _about), do: []
+
+  defp how_to_pay(%{payment_way: nil}), do: nil
+
+  defp how_to_pay(%{payment_way: key, site_id: site_id} = order) do
+    way = site_id |> Pay.ways(%{delivery: order.delivery}) |> Enum.find(&(&1.key == key))
+    row("How to pay", way && way.by_hand && way.buyer_text)
+  end
+
+  @doc "One line of what an order comes to, nil for a value that is not there."
+  @spec row(String.t(), String.t() | nil | false, boolean()) :: map() | nil
+  def row(label, value, strong \\ false)
+  def row(_label, value, _strong) when value in [nil, false, ""], do: nil
+  def row(label, value, strong), do: %{label: said(label), value: value, strong: strong}
+
+  ## Around it
+
+  defp code(%{takes_code: true}, code) when is_binary(code) and code != "",
+    do: %{label: said("Your code"), value: code}
+
+  defp code(_kind, _code), do: nil
+
+  defp button(_label, nil), do: nil
+  defp button(label, href), do: %{label: said(label), href: href}
+
+  defp stop(_kind, nil), do: nil
+
+  defp stop(%{advert: true}, href) do
+    %{
+      why: said("You get this because you said yes to our emails."),
+      label: said("Stop these emails"),
+      href: href
+    }
+  end
+
+  defp stop(_asked, href) do
+    %{why: said("You asked us to tell you."), label: said("Stop these emails"), href: href}
+  end
+
+  defp store(site_id) do
+    look = look(site_id)
+
+    given(%{
+      name: StoreName.of(site_id),
+      address: address(site_id),
+      logo: photo(look && look.photo, site_id),
+      color: (look && look.color) || "#17161a",
+      ink: (look && look.ink) || "#ffffff",
+      reply: reply(site_id)
+    })
+  end
+
+  defp look(site_id) do
+    case profile(site_id) do
+      %{look: %Look{} = look} -> look
+      _none -> nil
+    end
+  end
+
+  defp address(site_id) do
+    case profile(site_id) do
+      %{address: address, legal_name: legal} ->
+        case Enum.reject([legal, address], &(&1 in [nil, ""])) do
+          [] -> nil
+          parts -> Enum.join(parts, ", ")
+        end
+
+      _none ->
+        nil
+    end
+  end
+
+  defp profile(site_id),
+    do:
+      MishkaCommerce.store_profile!(
+        tenant: site_id,
+        load: [:look],
+        authorize?: false,
+        not_found_error?: false
+      )
+
+  defp reply(site_id) do
+    if Mailer.reply_to(site_id) ||
+         String.starts_with?(Mailer.from_address(site_id), "noreply@") == false,
+       do: said("Questions? Answer this email."),
+       else: said("Questions? Write to the shop.")
+  end
+
+  defp given(map), do: Map.reject(map, fn {_field, value} -> value in [nil, ""] end)
+end

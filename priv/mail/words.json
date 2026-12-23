@@ -1,0 +1,260 @@
+{
+  "See the order": {
+    "es": "Ver el pedido",
+    "ar": "عرض الطلب",
+    "fa": "دیدن سفارش",
+    "ja": "注文を見る"
+  },
+  "Track the parcel": {
+    "es": "Seguir el paquete",
+    "ar": "تتبع الطلب",
+    "fa": "دنبال کردن بسته",
+    "ja": "配送状況を見る"
+  },
+  "Pay now": {
+    "es": "Pagar ahora",
+    "ar": "ادفع الآن",
+    "fa": "پرداخت",
+    "ja": "支払いに進む"
+  },
+  "Back to your cart": {
+    "es": "Volver al carrito",
+    "ar": "العودة إلى السلة",
+    "fa": "بازگشت به سبد خرید",
+    "ja": "カートに戻る"
+  },
+  "Print the label": {
+    "es": "Imprimir la etiqueta",
+    "ar": "طباعة الملصق",
+    "fa": "چاپ برچسب",
+    "ja": "ラベルを印刷"
+  },
+  "Visit the shop": {
+    "es": "Ir a la tienda",
+    "ar": "زيارة المتجر",
+    "fa": "رفتن به فروشگاه",
+    "ja": "ショップを見る"
+  },
+  "See the pickup place": {
+    "es": "Ver el punto de recogida",
+    "ar": "عرض مكان الاستلام",
+    "fa": "دیدن محل تحویل",
+    "ja": "受け取り場所を見る"
+  },
+  "See the product": {
+    "es": "Ver el producto",
+    "ar": "عرض المنتج",
+    "fa": "دیدن محصول",
+    "ja": "商品を見る"
+  },
+  "Download the file": {
+    "es": "Descargar el archivo",
+    "ar": "تنزيل الملف",
+    "fa": "دریافت پرونده",
+    "ja": "ファイルをダウンロード"
+  },
+  "Yes, tell me": {
+    "es": "Sí, avísame",
+    "ar": "نعم، أخبروني",
+    "fa": "بله، خبرم کنید",
+    "ja": "はい、知らせてください"
+  },
+  "Hi %{name},": {
+    "es": "Hola, %{name}:",
+    "ar": "مرحبا %{name}،",
+    "fa": "سلام %{name}،",
+    "ja": "%{name} 様"
+  },
+  "Hello,": {
+    "es": "Hola:",
+    "ar": "مرحبا،",
+    "fa": "سلام،",
+    "ja": "お客様"
+  },
+  "Questions? Answer this email.": {
+    "es": "¿Dudas? Responde a este correo.",
+    "ar": "لديك سؤال؟ أجب على هذه الرسالة.",
+    "fa": "پرسشی دارید؟ به همین ایمیل پاسخ دهید.",
+    "ja": "ご質問はこのメールにご返信ください。"
+  },
+  "Order number": {
+    "es": "Número de pedido",
+    "ar": "رقم الطلب",
+    "fa": "شماره سفارش",
+    "ja": "注文番号"
+  },
+  "Total": {
+    "es": "Total",
+    "ar": "المجموع",
+    "fa": "جمع",
+    "ja": "合計"
+  },
+  "Items": {
+    "es": "Artículos",
+    "ar": "المنتجات",
+    "fa": "کالاها",
+    "ja": "商品"
+  },
+  "Discount": {
+    "es": "Descuento",
+    "ar": "الخصم",
+    "fa": "تخفیف",
+    "ja": "割引"
+  },
+  "Tax": {
+    "es": "Impuestos",
+    "ar": "الضريبة",
+    "fa": "مالیات",
+    "ja": "税"
+  },
+  "Store credit": {
+    "es": "Saldo de la tienda",
+    "ar": "رصيد المتجر",
+    "fa": "اعتبار فروشگاه",
+    "ja": "ストアクレジット"
+  },
+  "Still to pay": {
+    "es": "Falta por pagar",
+    "ar": "المتبقي للدفع",
+    "fa": "باقی‌مانده پرداخت",
+    "ja": "お支払い残額"
+  },
+  "Given back": {
+    "es": "Devuelto",
+    "ar": "المبلغ المسترد",
+    "fa": "برگردانده‌شده",
+    "ja": "返金額"
+  },
+  "Pickup place": {
+    "es": "Punto de recogida",
+    "ar": "مكان الاستلام",
+    "fa": "محل تحویل",
+    "ja": "受け取り場所"
+  },
+  "Hours": {
+    "es": "Horario",
+    "ar": "ساعات العمل",
+    "fa": "ساعت کار",
+    "ja": "営業時間"
+  },
+  "How to pay": {
+    "es": "Cómo pagar",
+    "ar": "طريقة الدفع",
+    "fa": "روش پرداخت",
+    "ja": "お支払い方法"
+  },
+  "Your code": {
+    "es": "Tu código",
+    "ar": "رمزك",
+    "fa": "کد شما",
+    "ja": "クーポンコード"
+  },
+  "You get this because you said yes to our emails.": {
+    "es": "Recibes este correo porque aceptaste nuestros mensajes.",
+    "ar": "تصلك هذه الرسالة لأنك وافقت على رسائلنا.",
+    "fa": "این ایمیل را می‌گیرید چون به ایمیل‌های ما بله گفتید.",
+    "ja": "このメールは、配信に同意いただいた方にお送りしています。"
+  },
+  "Stop these emails": {
+    "es": "No recibir más correos",
+    "ar": "إيقاف هذه الرسائل",
+    "fa": "قطع این ایمیل‌ها",
+    "ja": "配信を停止する"
+  },
+  "This is a test. No order was made.": {
+    "es": "Esto es una prueba. No se ha hecho ningún pedido.",
+    "ar": "هذه تجربة. لم ينشأ أي طلب.",
+    "fa": "این یک آزمایش است. سفارشی ثبت نشده است.",
+    "ja": "これはテストです。注文は発生していません。"
+  },
+  "Test": {
+    "es": "Prueba",
+    "ar": "تجربة",
+    "fa": "آزمایش",
+    "ja": "テスト"
+  },
+  "You get no more emails like this from us.": {
+    "es": "No recibirás más correos como este.",
+    "ar": "لن تصلك رسائل كهذه منا بعد الآن.",
+    "fa": "دیگر چنین ایمیلی از ما نمی‌گیرید.",
+    "ja": "今後このようなメールはお送りしません。"
+  },
+  "Emails about your own orders still come.": {
+    "es": "Seguirás recibiendo los correos sobre tus pedidos.",
+    "ar": "ستستمر رسائل طلباتك بالوصول.",
+    "fa": "ایمیل‌های سفارش‌های خودتان همچنان می‌رسد.",
+    "ja": "ご注文に関するメールは引き続き届きます。"
+  },
+  "Do you want no more emails like this?": {
+    "es": "¿No quieres más correos como este?",
+    "ar": "هل تريد إيقاف هذه الرسائل؟",
+    "fa": "دیگر چنین ایمیل‌هایی نمی‌خواهید؟",
+    "ja": "このようなメールの配信を停止しますか?"
+  },
+  "Send them again": {
+    "es": "Volver a recibirlos",
+    "ar": "أرسلوها من جديد",
+    "fa": "دوباره بفرستید",
+    "ja": "配信を再開する"
+  },
+  "You get our emails again.": {
+    "es": "Vuelves a recibir nuestros correos.",
+    "ar": "ستصلك رسائلنا من جديد.",
+    "fa": "دوباره ایمیل‌های ما را می‌گیرید.",
+    "ja": "配信を再開しました。"
+  },
+  "Thank you. We write to you when it is back.": {
+    "es": "Gracias. Te escribiremos cuando vuelva.",
+    "ar": "شكرا. سنكتب لك عند عودته.",
+    "fa": "سپاس. وقتی برگشت برایتان می‌نویسیم.",
+    "ja": "ありがとうございます。入荷時にお知らせします。"
+  },
+  "This link does not work any more.": {
+    "es": "Este enlace ya no funciona.",
+    "ar": "لم يعد هذا الرابط يعمل.",
+    "fa": "این پیوند دیگر کار نمی‌کند.",
+    "ja": "このリンクは無効になりました。"
+  },
+  "Nothing is left to pay.": {
+    "es": "No queda nada por pagar.",
+    "ar": "لا يوجد مبلغ متبق للدفع.",
+    "fa": "چیزی برای پرداخت نمانده است.",
+    "ja": "お支払いは完了しています。"
+  },
+  "Choose how to pay.": {
+    "es": "Elige cómo pagar.",
+    "ar": "اختر طريقة الدفع.",
+    "fa": "روش پرداخت را انتخاب کنید.",
+    "ja": "お支払い方法を選んでください。"
+  },
+  "The payment page did not open. Try again in a moment.": {
+    "es": "La página de pago no se ha abierto. Inténtalo de nuevo en un momento.",
+    "ar": "لم تفتح صفحة الدفع. حاول مرة أخرى بعد قليل.",
+    "fa": "صفحه پرداخت باز نشد. کمی بعد دوباره امتحان کنید.",
+    "ja": "お支払いページを開けませんでした。しばらくしてからもう一度お試しください。"
+  },
+  "You asked us to tell you.": {
+    "es": "Nos pediste que te avisáramos.",
+    "ar": "طلبت منا إخبارك.",
+    "fa": "خواسته بودید به شما خبر بدهیم.",
+    "ja": "入荷のお知らせをご希望いただきました。"
+  },
+  "Questions? Write to the shop.": {
+    "es": "¿Preguntas? Escribe a la tienda.",
+    "ar": "لديك سؤال؟ راسل المتجر.",
+    "fa": "سؤالی دارید؟ به فروشگاه بنویسید.",
+    "ja": "ご質問はショップまでお問い合わせください。"
+  },
+  "Your order": {
+    "es": "Tu pedido",
+    "ar": "طلبك",
+    "fa": "سفارش شما",
+    "ja": "ご注文内容"
+  },
+  "Is this your address?": {
+    "es": "¿Es esta tu dirección?",
+    "ar": "هل هذا عنوانك؟",
+    "fa": "این نشانی شماست؟",
+    "ja": "こちらはご本人のアドレスですか？"
+  }
+}

@@ -4,9 +4,58 @@
 
 defmodule MishkaCommerce.Mail.Area do
   @moduledoc """
-  The mail area: the emails a store sends. What it adds to the extension is written here
-  (`MishkaCommerce.Area`); nothing yet.
+  The mail area: the emails a store sends (`MishkaCommerce.Mail`), the admin page Emails, and the pages their links open.
   """
 
   @behaviour MishkaCommerce.Area
+
+  use Gettext, backend: MishkaCmsCore.Gettext
+
+  alias MishkaCommerce.Mail.Hooks
+  alias MishkaCommerce.Settings
+  alias MishkaCommerceWeb.MailController
+
+  @permission ["admin:dashboard:commerce:storefront", "admin:api:commerce:storefront"]
+
+  @impl true
+  def plugins, do: [Hooks.Delivered, Hooks.Failed, Hooks.NotConfigured, Hooks.Words]
+
+  @impl true
+  def routes(:api) do
+    for {verb, path, action} <- [
+          {:get, "/commerce/emails/order/:key", :order},
+          {:get, "/commerce/emails/pay/:key", :pay},
+          {:post, "/commerce/emails/pay/:key", :go_to_pay},
+          {:get, "/commerce/emails/stop/:key", :stop},
+          {:post, "/commerce/emails/stop/:key", :stopped},
+          {:get, "/commerce/back-in-stock/confirm/:key", :confirm},
+          {:post, "/commerce/back-in-stock/confirm/:key", :confirmed}
+        ],
+        do: {verb, path, MailController, action, private: %{accepts: :any}}
+  end
+
+  def routes(_type), do: []
+
+  @impl true
+  def topics, do: ["emails"]
+
+  @impl true
+  def settings do
+    [
+      Settings.define("commerce.emails.test_address", :string,
+        default: "",
+        max: 320,
+        permission: @permission,
+        validate: &address?/1,
+        label: gettext_noop("The emails of test orders go to"),
+        description:
+          gettext_noop(
+            "While it is empty they go to nobody. The buyer of a test order gets none."
+          )
+      )
+    ]
+  end
+
+  defp address?(""), do: true
+  defp address?(address), do: address =~ ~r/\A[^\s@]+@[^\s@]+\.[^\s@]+\z/
 end
