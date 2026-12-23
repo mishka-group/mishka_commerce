@@ -172,10 +172,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Shipping.Index do
     %{try: %{country: picked, size: size} = try} = socket.assigns
     first = with %{value: code} <- List.first(countries), do: code
     try = %{try | country: picked || first}
+    place = Map.take(try, [:country, :postcode])
     new_socket = assign(socket, :try, try)
 
     if connected?(socket),
-      do: start_async(new_socket, :try, fn -> TryOut.ask(site_id, currency, size, try) end),
+      do: start_async(new_socket, :try, fn -> TryOut.ask(site_id, currency, size, place) end),
       else: new_socket
   end
 

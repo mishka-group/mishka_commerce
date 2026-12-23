@@ -14,13 +14,18 @@ defmodule MishkaCommerce.Stock.Figures do
   alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerce.Money
   alias MishkaCommerce.Stock.{Batch, BatchLine, Shelf}
+  alias MishkaCommerce.Stock.Preparations.ShelfList
   alias MishkaCommerce.Store.Helpers.Rates
   alias MishkaCommerce.Store.StoreProfile
 
   @catalogue ["admin:dashboard:commerce:catalogue"]
   @shared "USD"
 
-  @typedoc "`worth` is nothing for somebody who may not read what a variant costs."
+  @typedoc """
+  `next_in` are the days until the next batch on the clock of its store, `stores` how many a master looks at. `reorder`,
+  `waiting` and `holding` count the variants of the ready views of the list. `worth` is nothing for somebody who may not read
+  what a variant costs.
+  """
   @type t :: %{
           variants: non_neg_integer(),
           to_sell: non_neg_integer(),
@@ -30,7 +35,11 @@ defmodule MishkaCommerce.Stock.Figures do
           sets: non_neg_integer(),
           coming: non_neg_integer(),
           batches: non_neg_integer(),
-          next_on: Date.t() | nil,
+          next_in: integer() | nil,
+          stores: non_neg_integer() | nil,
+          reorder: non_neg_integer(),
+          waiting: non_neg_integer(),
+          holding: non_neg_integer(),
           worth: worth() | nil
         }
 
@@ -39,9 +48,18 @@ defmodule MishkaCommerce.Stock.Figures do
 
   @doc "The numbers `user` may read."
   @spec of(map()) :: t()
-  def of(user), do: user |> shelves() |> Map.merge(batches(user)) |> Map.put(:worth, worth(user))
+  def of(user) do
+    user
+    |> shelves()
+    |> Map.merge(batches(user))
+    |> Map.merge(%{worth: worth(user), stores: how_many(user)})
+  end
 
-  # A set has no units of its own, and only what is on the site is sold out or low.
+  defp how_many(%{site_id: nil} = master),
+    do: StoreProfile |> Ash.Query.for_read(:master_read, %{}, Reader.opts(master)) |> Ash.count!()
+
+  defp how_many(_one_store), do: nil
+
   defp shelves(%{site_id: site_id} = user) do
     live = &Ash.Query.filter(Shelf, live and state == ^&1)
 
@@ -53,19 +71,21 @@ defmodule MishkaCommerce.Stock.Figures do
       {:to_sell, :sum, field: :to_sell, default: 0, query: Ash.Query.filter(Shelf, not is_set)},
       {:held, :sum, field: :held, default: 0},
       {:sold_out, :count, query: live.(:sold_out)},
-      {:low, :count, query: live.(:low)}
+      {:low, :count, query: live.(:low)},
+      {:reorder, :count, query: marked(:reorder)},
+      {:waiting, :count, query: marked(:waiting)},
+      {:holding, :count, query: Ash.Query.filter(Shelf, held > 0)}
     ])
   end
+
+  defp marked(mark), do: Shelf |> Ash.Query.new() |> ShelfList.mark(mark)
 
   defp batches(%{site_id: site_id} = user) do
     action = Reader.action(site_id, :read, :master_read)
     opts = Reader.opts(user)
 
     expected =
-      Batch
-      |> Ash.Query.for_read(action, %{}, opts)
-      |> Ash.Query.filter(state == :expected)
-      |> Ash.aggregate!([{:batches, :count}, {:next_on, :min, field: :expected_on}])
+      Batch |> Ash.Query.for_read(action, %{}, opts) |> Ash.Query.filter(state == :expected)
 
     coming =
       BatchLine
@@ -73,7 +93,16 @@ defmodule MishkaCommerce.Stock.Figures do
       |> Ash.Query.filter(batch.state == :expected)
       |> Ash.sum!(:quantity, default: 0)
 
-    Map.put(expected, :coming, coming)
+    %{batches: Ash.count!(expected), next_in: next_in(expected), coming: coming}
+  end
+
+  defp next_in(expected) do
+    expected
+    |> Ash.Query.sort(expected_on: :asc)
+    |> Ash.Query.limit(1)
+    |> Ash.Query.load(:due_in)
+    |> Ash.read_one!()
+    |> then(&(&1 && &1.due_in))
   end
 
   @doc """

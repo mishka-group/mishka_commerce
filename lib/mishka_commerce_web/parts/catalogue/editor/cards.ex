@@ -187,10 +187,20 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Cards do
           <.fold
             id="commerce-editor-fold-where"
             title={gettext("Where it shows")}
-            sub={gettext("Its type")}
+            sub={gettext("Its type, and the pages of the site it is listed on.")}
             open?={!@new?}
           >
             <Live.group form={@form} name={:where} />
+            <div :if={(rules = by_rule(@product)) != []} data-testid="commerce-editor-by-rule">
+              <div class="text-[12px] font-bold text-[#3a382f]">
+                {gettext("Automatic collections, as it is saved now")}
+              </div>
+              <div class="mt-1.5 flex flex-wrap gap-1.5">
+                <Components.chip :for={collection <- rules} icon="bolt">
+                  <bdi>{collection.name}</bdi>
+                </Components.chip>
+              </div>
+            </div>
           </.fold>
 
           <.fold
@@ -251,6 +261,11 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Cards do
     </div>
     """
   end
+
+  defp by_rule(%{collections: collections}) when is_list(collections),
+    do: Enum.filter(collections, &(&1.kind == :rule))
+
+  defp by_rule(_new), do: []
 
   defp set_line(%{"parts" => []}) do
     gettext(

@@ -7,33 +7,37 @@ defmodule MishkaCommerceWeb.Templates.Cards.CollectionCard do
   A collection of products (`MishkaCommerceWeb.Templates.Gallery`):
 
       %{name: "Winter mugs", other_name: "冬のマグ", pill: Design.pill(:ok, "By rule"), count: "18 products",
-        note: "Everything tagged winter…", chips: ["In the menu"], store: "Kiln & Co.",
+        note: "Everything tagged winter…", chips: ["In the menu", %{text: "1 draft", tone: :warn}], store: "Kiln & Co.",
         tiles: [%{photo: nil, swatch: "#e2d6bf", icon: "cup"}, …]}
 
-  The first four `tiles` are drawn as a square of small pictures.
+  The first four `tiles` are drawn as a square of small pictures. A chip is a word, or a map with its `text` and a `tone`, or
+  `plugin: true` for one a plugin brought. `dim?: true` draws a card that is not on the site quieter.
   """
 
   use Phoenix.Component
 
-  alias MishkaCommerceWeb.Components
+  alias MishkaCommerceWeb.{Components, Design}
   alias MishkaCommerceWeb.Templates.Parts
 
   @spec card(map()) :: Phoenix.LiveView.Rendered.t()
   def card(assigns) do
     ~H"""
     <div id={@id} class="grid grid-cols-[104px_minmax(0,1fr)] gap-3.5 p-3.5">
-      <div aria-hidden="true" class="grid h-fit grid-cols-2 gap-1">
+      <div
+        aria-hidden="true"
+        class={["grid h-fit grid-cols-2 gap-1", @entry[:dim?] && "opacity-50 grayscale"]}
+      >
         <Components.swatch
           :for={tile <- tiles(@entry[:tiles])}
           photo={tile[:photo]}
           swatch={tile[:swatch]}
-          icon={tile[:icon] || "box"}
+          icon={tile[:icon] || "plus"}
           size={50}
         />
       </div>
       <div class="flex min-w-0 flex-col">
         <div class={["truncate text-[15px] font-semibold text-[#17161a]", Components.space_font()]}>
-          {@entry.name}
+          <bdi>{@entry.name}</bdi>
         </div>
         <div :if={@entry[:other_name]} class="truncate text-[11.5px] font-medium text-[#6f6d68]">
           <bdi>{@entry.other_name}</bdi>
@@ -50,7 +54,7 @@ defmodule MishkaCommerceWeb.Templates.Cards.CollectionCard do
           {@entry.note}
         </p>
         <div :if={@entry[:chips]} class="mt-2 flex flex-wrap gap-1.5">
-          <Components.chip :for={chip <- @entry.chips}>{chip}</Components.chip>
+          <.chip :for={chip <- @entry.chips} chip={chip} />
         </div>
         <Parts.row_buttons
           :if={@table.actions?}
@@ -60,6 +64,28 @@ defmodule MishkaCommerceWeb.Templates.Cards.CollectionCard do
         />
       </div>
     </div>
+    """
+  end
+
+  attr(:chip, :any, required: true)
+
+  defp chip(%{chip: %{tone: tone, text: text}} = assigns) do
+    assigns = assign(assigns, :entry, Design.pill(tone, text))
+
+    ~H"""
+    <Components.pill entry={@entry} />
+    """
+  end
+
+  defp chip(%{chip: %{plugin: true}} = assigns) do
+    ~H"""
+    <Components.chip plugin>{@chip.text}</Components.chip>
+    """
+  end
+
+  defp chip(assigns) do
+    ~H"""
+    <Components.chip>{@chip}</Components.chip>
     """
   end
 

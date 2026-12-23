@@ -15,7 +15,7 @@ defmodule MishkaCommerce.AgentFilesTest do
   @index "docs/INDEX.md"
   @adrs "docs/adr/README.md"
   @kinds Path.wildcard("lib/mishka_commerce/plugin/*.ex") --
-           ["lib/mishka_commerce/plugin/base.ex"]
+           ["lib/mishka_commerce/plugin/base.ex", "lib/mishka_commerce/plugin/condition.ex"]
 
   # The plan names files that are to come, a handoff those of its day, and the skill those of any repo, so only their
   # links are followed.

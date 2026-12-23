@@ -47,16 +47,18 @@ defmodule MishkaCommerce.Countries do
   def codes, do: @countries
 
   @doc "The `validator:` of a field that holds one code, taken as people type it. Whether it may be empty the field says."
-  @spec valid(atom(), String.t() | nil) ::
+  @spec valid(atom(), term()) ::
           {:ok, atom(), String.t() | nil} | {:error, atom(), String.t()}
   def valid(field, nil), do: {:ok, field, nil}
 
   def valid(field, typed) when is_binary(typed) do
     code = typed |> String.trim() |> String.upcase()
-    if code in @countries, do: {:ok, field, code}, else: valid(field, :unknown)
+    if code in @countries, do: {:ok, field, code}, else: no_country(field)
   end
 
-  def valid(field, _no_code), do: {:error, field, dgettext_noop("errors", "is not a country")}
+  def valid(field, _no_code), do: no_country(field)
+
+  defp no_country(field), do: {:error, field, dgettext_noop("errors", "is not a country")}
 
   @doc "Every country as the choices of a field that takes one, `{name, code}` by name."
   @spec choices() :: [{String.t(), String.t()}]

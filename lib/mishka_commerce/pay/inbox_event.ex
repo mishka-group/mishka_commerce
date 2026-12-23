@@ -17,7 +17,8 @@ defmodule MishkaCommerce.Pay.InboxEvent do
   master's, who may run a failed one again (`:process`), skip it and bring it back.
 
   Its two jobs run in Commerce's own queue, `commerce_pay`, not in the `mishka_pay_inbox` mishka_pay names:
-  two extensions that declare one queue stop the CMS at boot (`FRICTION.md`).
+  two extensions that declare one queue stop the CMS at boot (`FRICTION.md`). mishka_pay adds a job of its own only where
+  the resource has none of that name, so the host has no queue to name.
   """
 
   use Ash.Resource,

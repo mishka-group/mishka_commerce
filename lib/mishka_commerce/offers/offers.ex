@@ -23,6 +23,9 @@ defmodule MishkaCommerce.Offers do
   nothing, and asks the plugins (`commerce:discount:before_apply`), so it runs **before** a transaction opens. The
   counting itself is `MishkaCommerce.Offers.Apply.apply/2`, which is pure.
 
+  A line needs its `product_id` alone: the collections it is in, by hand or by a rule, are read here as they are now
+  (`MishkaCommerce.Catalogue.Collections.ids_of/2`), and again as the order is placed.
+
   A customer comes with how many orders they placed, so nobody who knows them forgets to say it.
 
   The answer remembers its cart, and what the discounts come to without the plugins, so that `take/3` can compare.
@@ -77,7 +80,7 @@ defmodule MishkaCommerce.Offers do
     * `[:mishka_cms, :commerce_offers, :wrong_code]`: a code that says nothing, `%{site_id:}`;
     * `[:mishka_cms, :commerce_offers, :slowed_down]`: a code that was not looked up, `%{site_id:, by: :visitor | :account | :network}`;
     * `[:mishka_cms, :commerce_offers, :many_tries]`: a store had 200 wrong tries in ten minutes, `%{site_id:}`, once for them;
-    * `[:mishka_cms, :commerce_offers, :codes]`: how many codes were made at once, `%{site_id:}`.
+    * `[:mishka_cms, :commerce_offers, :codes]`: how many codes one batch made, `%{site_id:}`.
   """
 
   require Ash.Query
@@ -124,6 +127,7 @@ defmodule MishkaCommerce.Offers do
   """
   @spec price(Cart.t(), String.t(), keyword()) :: Applied.t()
   def price(%Cart{} = cart, site_id, opts \\ []) do
+    cart = Facts.gathered(cart, site_id)
     customer = opts[:customer]
     before = if customer, do: Keyword.fetch!(opts, :orders_before), else: 0
 
@@ -147,6 +151,7 @@ defmodule MishkaCommerce.Offers do
   """
   @spec try_out(Cart.t(), struct(), String.t() | nil) :: Applied.t()
   def try_out(%Cart{} = cart, %Discount{site_id: site_id} = discount, code \\ nil) do
+    cart = Facts.gathered(cart, site_id)
     others = site_id |> Facts.automatic(nil, 0) |> Enum.reject(&(&1.id == discount.id))
     mine = Facts.of_discount(discount, code)
 
@@ -313,7 +318,7 @@ defmodule MishkaCommerce.Offers do
   """
   @spec take(Applied.t(), order(), String.t()) :: {:ok, [struct()]} | {:refuse, String.t()}
   def take(%Applied{parts: []} = applied, %{customer: %Customer{}, cart: %Cart{} = cart}, site_id) do
-    case same_price(applied, [], cart, site_id) do
+    case same_price(applied, [], Facts.gathered(cart, site_id), site_id) do
       :ok -> {:ok, []}
       {:refused, offer, why_not} -> refused(offer, why_not, site_id)
     end
@@ -325,10 +330,13 @@ defmodule MishkaCommerce.Offers do
     customer = held_customer(order.customer, site_id)
 
     case uses_of(order.id, site_id) do
-      [] -> judged_again(applied, %{order | customer: customer}, site_id)
+      [] -> judged_again(applied, gathered(order, customer, site_id), site_id)
       uses -> {:ok, uses}
     end
   end
+
+  defp gathered(%{cart: cart} = order, customer, site_id),
+    do: %{order | customer: customer, cart: Facts.gathered(cart, site_id)}
 
   defp judged_again(applied, %{cart: cart, customer: customer} = order, site_id) do
     before = order.orders_before.(Buyers.ids(customer))

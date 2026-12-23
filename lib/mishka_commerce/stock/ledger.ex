@@ -91,19 +91,19 @@ defmodule MishkaCommerce.Stock.Ledger do
   Changes how many units of a variant can be sold: `:add` some, `:take` some away, or `:set` the number that
   was counted. What comes goes to the Shop, or to `location_id`; what goes is taken from the Shop first. A count that
   names a `location_id` is of that place alone, and one that names none is of every place together. What a
-  buyer holds stays. `seen` is the number the person counted from: when it is another by now, nothing is
-  written.
+  buyer holds stays. `seen` is the number the person counted from, of that place when they counted one: when it is another
+  by now, nothing is written.
   """
   @spec change(String.t(), map(), facts(), String.t()) ::
           {:ok, [StockMove.t()]} | {:error, atom(), String.t()}
   def change(variant_id, %{way: way, units: units} = asked, facts, site_id) do
     levels = [variant_id] |> Levels.read(site_id, true) |> Map.get(variant_id, [])
-    free = Levels.free(levels)
+    free = counted(way, levels, asked[:location_id])
     shelf = Enum.sum_by(levels, & &1.on_shelf)
 
     with :ok <- unseen(asked[:seen], free),
          :ok <- place(asked[:location_id], site_id),
-         {:ok, by} <- by(way, units, counted(way, levels, asked[:location_id]), shelf),
+         {:ok, by} <- by(way, units, free, shelf),
          :ok <- fits(shelf + by),
          :ok <- there(levels, asked[:location_id], by) do
       levels

@@ -25,7 +25,7 @@ defmodule MishkaCommerce.Catalogue.ProductExport do
   alias MishkaCommerce.Money
 
   @columns ~w(id name status type sku options price price_before cost on_shelf to_sell barcode weight_grams)
-  @filters [:state, :type, :q, :mark]
+  @filters [:state, :type, :collection, :q, :mark]
   @batch 200
 
   @typedoc "What is asked for."
@@ -47,7 +47,7 @@ defmodule MishkaCommerce.Catalogue.ProductExport do
 
     rows =
       wanted
-      |> query()
+      |> query(site_id)
       |> Reader.over(site_id)
       |> Ash.Query.for_read(Reader.action(site_id, :read, :master_read), %{}, opts)
       |> Ash.stream!(batch_size: @batch)
@@ -59,12 +59,12 @@ defmodule MishkaCommerce.Catalogue.ProductExport do
     )
   end
 
-  defp query(wanted) do
+  defp query(wanted, site_id) do
     filters = Map.get(wanted, :filters, %{})
     values = Map.new(@filters, &{&1, filters[to_string(&1)]})
 
     @filters
-    |> Enum.reduce(Ash.Query.new(Variant), &ProductList.narrow(&2, &1, values[&1]))
+    |> Enum.reduce(Ash.Query.new(Variant), &ProductList.narrow(&2, &1, values[&1], site_id))
     |> ticked(wanted[:ids])
     |> ProductList.shown(values)
     |> Ash.Query.sort(product_id: :desc, position: :asc)

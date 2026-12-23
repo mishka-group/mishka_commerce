@@ -33,6 +33,20 @@ defmodule MishkaCommerceWeb.Parts.Stock.Change do
   @spec reasons() :: [{String.t(), atom()}]
   def reasons, do: Words.reasons()
 
+  @doc "What the number is of, when it is the one that was counted."
+  @spec units_help(map()) :: String.t() | nil
+  def units_help(%{form: %{source: %AshPhoenix.Form{} = form}} = state) do
+    case {to_string(AshPhoenix.Form.value(form, :way)), picked_place(form), places?(state)} do
+      {"set", nil, true} -> gettext("Units on the shelf to sell, in all places together.")
+      {"set", _place, _several} -> gettext("Units on the shelf to sell.")
+      _adds_or_takes -> nil
+    end
+  end
+
+  def units_help(_state), do: nil
+
+  defp picked_place(form), do: picked(AshPhoenix.Form.value(form, :location_id))
+
   @doc "Whether the number that comes out can be said by now: not for a change that would be refused."
   @spec after?(map()) :: boolean()
   def after?(state), do: is_integer(after_units(state))
@@ -45,7 +59,7 @@ defmodule MishkaCommerceWeb.Parts.Stock.Change do
   defp after_units(%{form: %{source: %AshPhoenix.Form{data: %{levels: levels}} = form}})
        when is_list(levels) do
     way = to_string(AshPhoenix.Form.value(form, :way))
-    place = picked(AshPhoenix.Form.value(form, :location_id))
+    place = picked_place(form)
 
     with units when is_integer(units) <- AshPhoenix.Form.value(form, :units),
          by when is_integer(by) <- moves(way, units, levels, place),
@@ -70,11 +84,15 @@ defmodule MishkaCommerceWeb.Parts.Stock.Change do
   defp here(levels, place),
     do: Enum.sum_by(levels, &if(&1.location_id == place, do: &1.on_shelf - &1.held, else: 0))
 
-  @doc "The form's `before_save`: a counted number is compared with the one the person saw as they counted."
+  @doc """
+  The form's `before_save`: a counted number is compared with the one the person saw as they counted, of the place they
+  picked or of all of them.
+  """
   @spec seen(map(), map()) :: map()
   def seen(%{"form" => %{"way" => "set"} = values} = params, state) do
     case state do
-      %{form: %{source: %{data: %{to_sell: free}}}} when is_integer(free) ->
+      %{form: %{source: %{data: %{levels: levels}}}} when is_list(levels) ->
+        free = levels |> here(picked(values["location_id"])) |> max(0)
         %{params | "form" => Map.put(values, "seen", free)}
 
       _unread ->
@@ -187,14 +205,19 @@ defmodule MishkaCommerceWeb.Parts.Stock.Change do
 
   defp picked_ids(_state), do: []
 
-  @doc "Those of them that are in the place the units leave."
+  @doc "Those of them that are in the place the units leave, with how many can go from there."
   @spec variants_there(Ash.Query.t(), map()) :: Ash.Query.t()
   def variants_there(query, state) do
     query = variants(query, state)
 
     case from(state) do
-      nil -> query
-      from_id -> Ash.Query.filter(query, exists(levels, location_id == ^from_id and on_shelf > 0))
+      nil ->
+        query
+
+      from_id ->
+        query
+        |> Ash.Query.filter(exists(levels, location_id == ^from_id and on_shelf > 0))
+        |> Ash.Query.load(there: %{location_id: from_id})
     end
   end
 
@@ -202,6 +225,18 @@ defmodule MishkaCommerceWeb.Parts.Stock.Change do
     do: picked(AshPhoenix.Form.value(form, :from_id))
 
   defp from(_state), do: nil
+
+  @doc "How a variant reads in the picker of a move: with what can go from the place the units leave."
+  @spec there_label(map()) :: String.t()
+  def there_label(%{sku: sku, there: units} = shelf) when is_integer(units),
+    do:
+      Bidi.dotted([
+        Words.variant(shelf),
+        sku,
+        gettext("{$count} here", count: Localized.number(units))
+      ])
+
+  def there_label(shelf), do: variant_label(shelf)
 
   @doc "How a variant reads in a picker."
   @spec variant_label(map()) :: String.t()

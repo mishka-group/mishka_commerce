@@ -161,10 +161,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
 
   defp heard(%{assigns: %{customer: nil}} = socket), do: socket
 
-  defp heard(%{assigns: %{customer: %{id: id}}} = socket) do
-    refresh_lists()
-    found(socket, id)
-  end
+  defp heard(socket), do: again(socket)
 
   defp refresh_lists,
     do: Enum.each(Map.values(@tables), &send_update(Live, id: &1, gervaz_refresh: true))
@@ -355,8 +352,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
   end
 
   defp again(%{assigns: %{customer: %{id: id}}} = socket) do
-    refresh_lists()
-    found(socket, id)
+    new_socket = found(socket, id)
+    if new_socket.assigns.customer, do: refresh_lists()
+    new_socket
   end
 
   defp as(%{assigns: %{user: user, customer: %{site_id: site_id}}}),

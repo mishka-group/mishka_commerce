@@ -30,6 +30,19 @@ defmodule MishkaCommerceTest do
            ]
   end
 
+  test "every job runs in a queue the extension declares, so the host names none" do
+    declared = :mishka_commerce |> Application.get_env(:oban_queues) |> Keyword.keys()
+
+    jobs =
+      for resource <- Ash.Domain.Info.resources(MishkaCommerce),
+          %{name: name, queue: queue} <-
+            AshOban.Info.oban_triggers_and_scheduled_actions(resource),
+          do: {{resource, name}, queue}
+
+    assert {{MishkaCommerce.Pay.InboxEvent, :process}, :commerce_pay} in jobs
+    assert Enum.reject(jobs, fn {_job, queue} -> queue in declared end) == []
+  end
+
   test "each table is what its resource says" do
     for resource <- Ash.Domain.Info.resources(MishkaCommerce),
         Ash.Resource.Info.data_layer(resource) == AshPostgres.DataLayer do

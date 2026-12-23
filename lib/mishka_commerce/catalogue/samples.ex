@@ -12,7 +12,8 @@ defmodule MishkaCommerce.Catalogue.Samples do
   products as drafts, since none goes live without one.
 
   The matcha store's starter set is a set: its parts are the tea, the whisk, the scoop and the first bowl.
-  Kiln's teapot is sold ahead. The design writes both in the products' own words.
+  Kiln's teapot is sold ahead. A language with no name in the design is not translated yet, and one with no description is a
+  draft. The design writes both in the products' own words.
   """
 
   require Ash.Query
@@ -20,6 +21,7 @@ defmodule MishkaCommerce.Catalogue.Samples do
   alias MishkaCmsCore.Runtime.{Languages, Media}
   alias MishkaCommerce.Catalogue.Variant
   alias MishkaCommerce.Dev.{Sample, Samples}
+  alias MishkaCommerce.Helpers.TimeZones
 
   @variant ["sku", "price_minor", "compare_at_minor", "cost_minor", "weight_grams"]
   @sets %{"MD-SET-1" => ["MD-MAT-30", "MD-CHS", "MD-CSK", "MD-CWN-SHI"]}
@@ -81,22 +83,21 @@ defmodule MishkaCommerce.Catalogue.Samples do
 
     Map.merge(
       %{type: row["type"], customs_code: row["customs_code"], content: content},
-      sold_out(row)
+      sold_out(row, sample.site_id)
     )
   end
 
-  defp sold_out(%{"key" => key}) when is_map_key(@ahead, key) do
+  defp sold_out(%{"key" => key}, site_id) when is_map_key(@ahead, key) do
     %{
       sold_out_way: :pre_order,
-      pre_order_ship_by: Date.add(Date.utc_today(), @ahead[key]),
+      pre_order_ship_by: Date.add(TimeZones.today(site_id), @ahead[key]),
       pre_order_cap: 40
     }
   end
 
-  defp sold_out(%{"sold_out_way" => "tell_me"}), do: %{sold_out_way: :tell_me}
-  defp sold_out(_row), do: %{}
+  defp sold_out(%{"sold_out_way" => "tell_me"}, _site_id), do: %{sold_out_way: :tell_me}
+  defp sold_out(_row, _site_id), do: %{}
 
-  # A language with no name in the design is not translated yet, and one with no description is a draft.
   defp texts(row, site_id) do
     for {language, %{"name" => name} = text} <- row["texts"],
         is_binary(name) and language in Languages.site(site_id) do

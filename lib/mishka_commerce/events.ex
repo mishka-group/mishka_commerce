@@ -140,6 +140,7 @@ defmodule MishkaCommerce.Events do
     {"commerce:product:before_publish", []},
     {"commerce:product:before_delete", []},
     {"commerce:product:before_show", []},
+    {"commerce:collection:before_delete", []},
     {"commerce:stock:before_move", []},
     {"commerce:cart:before_add", [:unit_price_minor]},
     {"commerce:checkout:before_start", []},

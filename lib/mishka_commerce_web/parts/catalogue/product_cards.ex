@@ -9,8 +9,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductCards do
   A card leads to another page only while that page is there (`MishkaCommerceWeb.Shared.Pages`), so none has a link that
   goes nowhere.
 
-  TODO: the collections it is in, on `site/1`, come with lane 3.3, its address on the site with the storefront, and the
-  fee of the payment, on `unit/1`, with the payments lane.
+  TODO: its address on the site comes with the storefront, and the fee of the payment, on `unit/1`, with the payments lane.
   """
 
   use Phoenix.Component
@@ -22,7 +21,15 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductCards do
   alias MishkaCommerce.Catalogue.Helpers.Stores
   alias MishkaCommerce.Catalogue.Kinds
   alias MishkaCommerceWeb.{Components, Design, UIAdapter}
-  alias MishkaCommerceWeb.Parts.Catalogue.{Margin, ProductRow, ProductWords, VariantRow}
+
+  alias MishkaCommerceWeb.Parts.Catalogue.{
+    CollectionCards,
+    Margin,
+    ProductRow,
+    ProductWords,
+    VariantRow
+  }
+
   alias MishkaCommerceWeb.Shared.{Money, Pages}
   alias MishkaCommerceWeb.Templates.Gate
 
@@ -181,6 +188,22 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductCards do
           />
         </:beside>
       </.lines>
+      <h3 class="mt-3 mb-0 text-xs font-medium text-[#6f6d68]">{gettext("Collections")}</h3>
+      <div class="mt-1.5 flex flex-wrap gap-1.5" data-testid="commerce-product-collections">
+        <.link
+          :for={collection <- @product.collections}
+          navigate={CollectionCards.path(collection)}
+          title={in_it(collection)}
+          class="no-underline"
+        >
+          <Components.chip icon={(collection.kind == :rule && "bolt") || "layers"}>
+            <bdi>{collection.name}</bdi>
+          </Components.chip>
+        </.link>
+        <span :if={@product.collections == []} class="text-[11.5px] font-medium text-[#6f6d68]">
+          {gettext("In no collection. Buyers find it by search only.")}
+        </span>
+      </div>
       <h3 class="mt-3 mb-0 text-xs font-medium text-[#6f6d68]">{gettext("Languages")}</h3>
       <ul class="m-0 mt-1.5 flex list-none flex-col gap-1.5 p-0">
         <li
@@ -226,6 +249,10 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductCards do
     """
   end
 
+  defp in_it(%{hidden: true}), do: gettext("Hidden from the site")
+  defp in_it(%{kind: :rule}), do: gettext("Its rules put the product in it")
+  defp in_it(_by_hand), do: gettext("Put in it by hand")
+
   defp press(%{can: :draft}), do: gettext("Set as draft")
   defp press(%{can: :live, name: name}), do: gettext("Publish in {$language}", language: name)
 
@@ -244,12 +271,13 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductCards do
     Enum.find_value(texts, fn text -> text.language == main && text.slug end)
   end
 
-  @doc "The products shown beside it."
+  @doc "The products shown beside it. `same` are those of its collections, which follow what is bought together."
   attr(:product, :map, required: true)
+  attr(:same, :list, default: [])
 
   @spec related(map()) :: Phoenix.LiveView.Rendered.t()
   def related(assigns) do
-    assigns = assign(assigns, :shown, shown(assigns.product))
+    assigns = assign(assigns, :shown, shown(assigns.product, assigns.same))
 
     ~H"""
     <Components.card
@@ -291,8 +319,13 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductCards do
 
   defp products, do: @products
 
-  defp shown(%{related_way: :hand, related: related}), do: beside(related, :hand)
-  defp shown(%{related: related}), do: beside(related, :bought_together)
+  defp shown(%{related_way: :hand, related: related}, _same), do: beside(related, :hand)
+
+  defp shown(%{related: related}, same) do
+    (beside(related, :bought_together) ++ same)
+    |> Enum.uniq_by(& &1.id)
+    |> Enum.take(@most_related)
+  end
 
   defp beside(related, source) do
     related
@@ -305,12 +338,16 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductCards do
   defp related_sub(%{related_way: :hand}),
     do: gettext("Picked by hand, in this order. The site shows them under the product.")
 
-  defp related_sub(_by_the_shop), do: gettext("Chosen by the shop: what is bought together.")
+  defp related_sub(_by_the_shop),
+    do: gettext("Chosen by the shop: bought together, then the same collection.")
 
   defp none_related(%{related_way: :hand}), do: gettext("Nothing is picked yet.")
 
   defp none_related(_by_the_shop),
-    do: gettext("Nothing was bought together with it yet. The shop fills this as orders come in.")
+    do:
+      gettext(
+        "Nothing was bought together with it yet, and no other product shares a collection with it."
+      )
 
   @doc "What one unit of the first variant leaves the store, for who may read its cost."
   attr(:product, :map, required: true)

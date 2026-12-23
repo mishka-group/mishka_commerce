@@ -45,14 +45,28 @@ defmodule MishkaCommerceWeb.Parts.Stock.Drawer do
   def variant_sub(%{shelf: shelf, store: store}, user) do
     Bidi.dotted([
       gettext("One variant of {$product}", product: Words.product(shelf)),
-      if(is_nil(user.site_id), do: store)
+      of_store(store, user)
     ])
   end
 
+  defp of_store(store, %{site_id: nil}), do: store
+  defp of_store(_own, _user), do: nil
+
   @doc "The line under the title of the window that changes a variant's units."
-  @spec change_sub(map()) :: String.t()
-  def change_sub(shelf),
-    do: Bidi.dotted([Words.variant(shelf), shelf.sku, now(shelf, Words.set_aside(shelf))])
+  @spec change_sub(map(), map()) :: String.t()
+  def change_sub(%{shelf: shelf, store: store}, user) do
+    Bidi.dotted([
+      Words.variant(shelf),
+      shelf.sku,
+      of_store(store, user),
+      now(shelf, Words.set_aside(shelf))
+    ])
+  end
+
+  @doc "How the window of its low number names a variant."
+  @spec low_name(map(), map()) :: String.t()
+  def low_name(%{shelf: shelf, store: store}, user),
+    do: Bidi.dotted([Words.variant(shelf), of_store(store, user)])
 
   defp now(shelf, 0),
     do: gettext("{$count} to sell now", count: Localized.number(shelf.to_sell || 0))
