@@ -35,6 +35,7 @@ current. A page that is not reachable from here fails `test/mishka_commerce/agen
 | [agents/money.md](agents/money.md) | every amount: its type, sums, filters, rounding, words, and the traps | current; an area moves to it one at a time |
 | [agents/store.md](agents/store.md) | the store, settings, languages, currencies | current |
 | [agents/storefront.md](agents/storefront.md) | what a visitor sees: blocks, pages, search, feeds, SEO, and what the cart gets | current |
+| [agents/extend.md](agents/extend.md) | the list of plugins, their switch, runs and settings; API keys and webhooks | current |
 | [agents/tables-and-forms.md](agents/tables-and-forms.md) | our gervaz adapter, templates, field types, windows | current |
 | [agents/events-and-plugins.md](agents/events-and-plugins.md) | firing an event, adding a place or a kind | current |
 | [agents/test-kit.md](agents/test-kit.md) | what a test has at hand | current |
@@ -65,6 +66,7 @@ Every other area holds only its `area.ex` and `domain.ex`: its guide comes with 
 | [../usage-rules.md](../usage-rules.md) | a plugin, and what one never does; shipped in the package | current |
 | [../usage-rules/events.md](../usage-rules/events.md) | every question and notice, its payload, and whether it runs yet | current |
 | [../usage-rules/places.md](../usage-rules/places.md), [kinds.md](../usage-rules/kinds.md), [money.md](../usage-rules/money.md), [settings.md](../usage-rules/settings.md), [testing.md](../usage-rules/testing.md) | parts of pages, kinds, amounts, settings and samples, the test kit | current |
+| [plugins/README.md](plugins/README.md), [plugins/events.md](plugins/events.md) | write a plugin: a page for each kind, and the table of every name | current |
 
 ## The plan and the design
 
@@ -87,6 +89,7 @@ line here, under its area.
 | the project and its skeleton | [project setup](handoffs/2026-12-21-project-setup.md), [skeleton](handoffs/2026-12-21-skeleton.md) |
 | catalogue | [data](handoffs/2026-12-22-catalogue-data.md), [pages](handoffs/2026-12-22-products.md), [the edit grid put right](handoffs/2026-12-22-gridfix.md), [the product editor](handoffs/2026-12-22-product-editor.md), [collections](handoffs/2026-12-22-collections.md), [collections made fast and tight](handoffs/2026-12-23-collections-fast.md), [the counts of Products made fast](handoffs/2026-12-23-products-fast.md), [what each looks like](handoffs/2026-12-23-looks.md) |
 | buyers | [data and pages](handoffs/2026-12-22-buyers.md) |
+| extend | [the three pages and their data](handoffs/2026-12-23-extend.md) |
 | getting paid | [the core](handoffs/2026-12-22-getting-paid.md), [the pages put right](handoffs/2026-12-22-payfix.md) |
 | discounts and segments | [data and pages](handoffs/2026-12-22-discounts-segments.md) |
 | delivery | [data and pages](handoffs/2026-12-22-shipping.md) |

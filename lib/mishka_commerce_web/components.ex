@@ -153,26 +153,51 @@ defmodule MishkaCommerceWeb.Components do
   attr(:icon, :string, required: true)
   attr(:tone, :atom, default: :info, values: @tones)
   attr(:image, :string, default: nil, doc: "the address of a picture drawn instead of the icon")
+
+  attr(:mark, :any,
+    default: nil,
+    doc:
+      "what a plugin brought of its own (`MishkaCommerce.Plugin.Base`): its picture, else its icon and colours"
+  )
+
   attr(:size, :integer, default: 34)
   attr(:class, :any, default: nil)
 
   @spec tile(map()) :: Phoenix.LiveView.Rendered.t()
+  def tile(%{mark: %{} = mark} = assigns) do
+    assigns
+    |> assign(
+      mark: nil,
+      image: mark.image,
+      icon: mark.icon || assigns.icon,
+      colours: colours(mark)
+    )
+    |> tile()
+  end
+
   def tile(assigns) do
+    assigns = assign_new(assigns, :colours, fn -> nil end)
+
     ~H"""
     <span
       class={[
         "inline-flex flex-none items-center justify-center overflow-hidden rounded-[10px]",
-        !@image && Design.tone(@tone).bg,
-        !@image && Design.tone(@tone).fg,
+        !@image && !@colours && Design.tone(@tone).bg,
+        !@image && !@colours && Design.tone(@tone).fg,
         @class
       ]}
-      style={"width: #{@size}px; height: #{@size}px"}
+      style={"width: #{@size}px; height: #{@size}px#{!@image && @colours}"}
     >
       <img :if={@image} src={@image} alt="" class="size-full object-contain" />
       <.glyph :if={!@image} name={@icon} size={div(@size, 2)} />
     </span>
     """
   end
+
+  defp colours(%{colour: "#" <> _ = colour, ink: "#" <> _ = ink}),
+    do: "; background: #{colour}; color: #{ink}"
+
+  defp colours(_none), do: nil
 
   @doc """
   What a product or a variant looks like (`MishkaCommerce.Catalogue.Look`): its photo, or its colour with its icon.

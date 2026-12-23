@@ -20,6 +20,8 @@ defmodule MishkaCommerce.CodeDesignTest do
       "the plugin may change the amount, which is read back",
     "lib/mishka_commerce/pay/pay.ex" => "money that is not ours yet has no action to tell it",
     "lib/mishka_commerce/pay/tax.ex" => "the plugin may change the lines, which are read back",
+    "lib/mishka_commerce/plugins.ex" =>
+      "a switch is a setting of the core, which has no action of ours",
     "lib/mishka_commerce/resources/__changes/ask.ex" => "the shared change",
     "lib/mishka_commerce/resources/__changes/tell.ex" => "the shared change",
     "lib/mishka_commerce/storefront/listing.ex" =>
@@ -36,6 +38,8 @@ defmodule MishkaCommerce.CodeDesignTest do
     {MishkaCommerce.Buyers.Customer, :custom} => "the admin's own fields: a schema as data (#56)",
     {MishkaCommerce.Buyers.Segment, :conditions} =>
       "`Condition.builder/1` with the fields of the store",
+    {MishkaCommerce.Extend.PluginSettings, :values} =>
+      "the struct its plugin named, asked by `Validations.FittingSettings`",
     {MishkaCommerce.Orders.ChangeForm, :units} =>
       "a form with no table: `Orders.Changing` checks each count",
     {MishkaCommerce.Orders.Order, :custom} => "the admin's own fields: a schema as data (#56)",

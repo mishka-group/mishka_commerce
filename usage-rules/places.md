@@ -109,9 +109,9 @@ The page, or the spot on it, is not built. The names are fixed.
 | `commerce:emails:campaigns` | not yet |
 | `commerce:stores:columns` | not yet |
 | `commerce:store:cards` | not yet |
-| `commerce:extend:cards` | not yet |
-| `commerce:module:side` | not yet |
-| `commerce:developers:tools` | not yet |
+| `commerce:extend:cards` | now |
+| `commerce:module:side` | now |
+| `commerce:developers:tools` | now |
 | `commerce:mobile:tabs` | not yet |
 | `commerce:mobile:return` | not yet |
 | `commerce:mobile:cart` | not yet |

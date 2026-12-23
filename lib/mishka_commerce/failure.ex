@@ -57,7 +57,9 @@ defmodule MishkaCommerce.Failure do
 
   @doc """
   Runs `function` of a plugin. What it raises is logged without what it was given, and is an `:error` to the caller, who
-  says what then holds.
+  says what then holds. The health of the plugin counts it (`MishkaCommerce.Extend.Runs`) through the telemetry event
+  `[:mishka_cms, :commerce_plugin, :failed]`, whose `site_id` is the store among the arguments: the last one when it is an
+  id, or that of a record. It is nil when none says.
 
       iex> MishkaCommerce.Failure.guarded(String, :upcase, ["a"])
       {:ok, "A"}
@@ -68,8 +70,28 @@ defmodule MishkaCommerce.Failure do
   catch
     kind, reason ->
       log("#{inspect(plugin)}.#{function}", kind, reason, __STACKTRACE__)
+
+      :telemetry.execute([:mishka_cms, :commerce_plugin, :failed], %{count: 1}, %{
+        module: plugin,
+        function: function,
+        site_id: store(arguments),
+        failure: text(kind, reason)
+      })
+
       :error
   end
+
+  defp store(arguments) do
+    with last when is_binary(last) <- List.last(arguments),
+         {:ok, site_id} <- Ecto.UUID.cast(last) do
+      site_id
+    else
+      _no_id -> Enum.find_value(arguments, &of_record/1)
+    end
+  end
+
+  defp of_record(%{site_id: site_id}) when is_binary(site_id), do: site_id
+  defp of_record(_another), do: nil
 
   # The error's details in a frame's location can hold values as well: only the file and line stay.
   defp places(stacktrace) do

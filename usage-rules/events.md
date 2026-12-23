@@ -39,6 +39,7 @@ A module that is a plain mishka_installer hook on the event runs too, for every 
 | `commerce:order:before_step` | now | `order`; `step`: the key of the step it is about to reach | nothing | refused on `step_key`; the order stays where it is. Not asked when the money brings it to Paid |
 | `commerce:order:before_change` | now | `order`; `change`: `:hold`, `:release`, `:go_on_unpaid` or `:cancel` | nothing | refused on `state`; the order stays as it is |
 | `commerce:order:before_refund` | now | `order`; `amount_minor`: how much is about to go back | nothing | no money goes back, and the person reads the sentence |
+| `commerce:extend:before_switch_off` | now | `plugin`: the key of the plugin a person is about to turn off in this store | nothing | it stays on, and the person reads the sentence. When the plugin itself fails here, it is turned off all the same |
 
 `order` is a `MishkaCommerce.Orders.Facts`: its ids, amounts, states and lines, the country it goes to and the key of the way it is sent. It
 never has a name, an email, an address or what a buyer wrote. Who may see those reads the order as a person who may.
@@ -78,7 +79,6 @@ What an order takes, ships or gives back is not asked here.
 | `commerce:fields:before_save` | not yet | 7.2 custom fields | nothing |
 | `commerce:io:before_import` | not yet | 8.1 import and export | `rows` |
 | `commerce:io:before_export` | not yet | 8.1 import and export | `rows` |
-| `commerce:extend:before_switch_off` | not yet | 7.3 extend | nothing |
 | `commerce:store:before_close` | not yet | 7.4 stores | nothing |
 | `commerce:plan:before_change` | not yet | 7.4 plan | nothing |
 

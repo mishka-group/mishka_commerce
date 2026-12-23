@@ -23,7 +23,7 @@ defmodule MishkaCommerce.AreasTest do
     {"commerce.settings", ~w(commerce.stores commerce.plan)}
   ]
 
-  # Built before the page it belongs under: it stands in that page's place until the page exists.
+  # It still names Commerce as its parent, though the page it belongs under is there now (`TODO.md`).
   @before_its_parent ["commerce.flow"]
 
   test "there are the 17 areas of the plan" do
@@ -95,9 +95,10 @@ defmodule MishkaCommerce.AreasTest do
   end
 
   defp built({key, children}, links) do
-    if key in links,
-      do: [{key, Enum.filter(children, &(&1 in links))}],
-      else: for(child <- children, child in links, child in @before_its_parent, do: {child, []})
+    early = for child <- children, child in links, child in @before_its_parent, do: {child, []}
+    under = for child <- children, child in links, child not in @before_its_parent, do: child
+
+    if key in links, do: early ++ [{key, under}], else: early
   end
 
   defp reader(permissions),

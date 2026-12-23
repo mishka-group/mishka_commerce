@@ -80,6 +80,23 @@ What a store switches on or off on the Extend page (#58): it adds columns, cards
 providers and the like. One that is off leaves no part on any page.
 _Avoid_: app, add-on
 
+**Moment**:
+A question or a notice, as the pages Extend and Developers say it to a person: when a plugin is asked or told.
+
+**Outward event**:
+What a webhook is told, in a name of its own (`order.paid`). It is not the name inside Commerce, which may change.
+_Avoid_: event alone, where both are meant
+
+**Webhook**:
+An address of another system the store calls when something happens. What payment providers send to us is an inbox event.
+
+**Delivery** (of a webhook):
+One call to that address, with its tries and its answer. A parcel is never called so on the page Developers.
+
+**API key**:
+What an app of the store shows to be let in, with a list of what it may do. It is shown once.
+_Avoid_: token, access key
+
 **Slot**:
 A named place on a page that a plugin fills, `commerce:<page>:<place>` (`commerce:order:side`).
 _Avoid_: hook (the module that fills it)

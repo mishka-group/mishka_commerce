@@ -18,9 +18,14 @@ defmodule MishkaCommerce.Plugins do
   one key the first one wins.
   """
 
+  use Gettext, backend: MishkaCmsCore.Gettext
+
   alias MishkaCmsCore.Settings
-  alias MishkaCommerce.Topics
+  alias MishkaCommerce.{Events, PluginRun, Topics}
+  alias MishkaCommerce.Extend.{Installed, PluginSettings}
   alias MishkaInstaller.Event.ModuleStateCompiler
+
+  @writers ["admin:dashboard:commerce:extend", "admin:api:commerce:extend"]
 
   @typedoc "A plugin kind: a contract module with an `event/0` (`MishkaCommerce.Plugin`)."
   @type kind :: module()
@@ -59,18 +64,25 @@ defmodule MishkaCommerce.Plugins do
   def on?(key, site_id) when is_binary(key), do: switched?(key, true, site_id)
 
   def on?(module, site_id) when is_atom(module) do
-    if contract?(module),
-      do: switched?(plugin_key(module), module.__contract_values__().on_by_default, site_id),
-      else: true
+    if contract?(module) do
+      %{always_on: always?, on_by_default: default} = module.__contract_values__()
+      always? or switched?(plugin_key(module), default, site_id)
+    else
+      true
+    end
   end
 
   @doc """
   Turns the plugin `key` on or off for the store, as `actor`, who needs
   `admin:dashboard:commerce:extend`. The pages that show its parts hear it on the `plugins` topic.
+
+  One that says `always_on` is not turned off, and the plugins on `commerce:extend:before_switch_off` may refuse, each
+  with a sentence: `{:error, sentence}`. A plugin that is turned off because it fails does not hold that by failing there.
   """
   @spec switch(map(), String.t(), boolean(), String.t()) :: {:ok, boolean()} | {:error, term()}
   def switch(actor, key, on?, site_id) when is_boolean(on?) do
-    with {:ok, _value} <-
+    with :ok <- may_turn(on? or not may_switch?(actor, site_id), key, site_id),
+         {:ok, _value} <-
            Settings.put_as(actor, switch_key(key), on?,
              site_id: site_id,
              source: :extension,
@@ -80,6 +92,42 @@ defmodule MishkaCommerce.Plugins do
       {:ok, on?}
     end
   end
+
+  @doc "Whether `actor` may turn the plugins of the store on and off."
+  @spec may_switch?(map() | nil, String.t()) :: boolean()
+  def may_switch?(%{site_id: own} = actor, site_id) when own in [nil, site_id],
+    do: Settings.permitted?(%{permission: @writers}, actor)
+
+  def may_switch?(_actor, _site_id), do: false
+
+  defp may_turn(true, _key, _site_id), do: :ok
+
+  defp may_turn(false, key, site_id) do
+    if Enum.any?(Installed.modules(key), & &1.__contract_values__().always_on),
+      do: {:error, gettext("It stays on: another part of the shop stands on it.")},
+      else: asked(key, site_id)
+  end
+
+  defp asked(key, site_id) do
+    case PluginRun.ask(Events.extend_before_switch_off(), %{plugin: key}, site_id, forgive: key) do
+      {:ok, _payload} -> :ok
+      {:refuse, sentence} -> {:error, sentence}
+    end
+  end
+
+  @doc """
+  What the store filled in on the page of the plugin, as the struct the plugin named (`settings:`), its secrets opened, and
+  the struct's own defaults for what nobody filled in. Nil for a plugin without settings, or while they do not fit the struct.
+
+      %MyShop.Points.Settings{rate: rate} = MishkaCommerce.Plugins.settings(__MODULE__, site_id)
+
+  It reads the row, so ask once and hand it on. Never put it in a log or an assign of a page.
+  """
+  @spec settings(module() | String.t(), String.t()) :: struct() | nil
+  def settings(module, site_id) when is_atom(module),
+    do: module |> plugin_key() |> settings(site_id)
+
+  def settings(key, site_id) when is_binary(key), do: PluginSettings.opened(key, site_id)
 
   @doc "Names what the store's switch of `module` goes by: its `plugin`, else its own `key`."
   @spec plugin_key(module()) :: String.t()

@@ -70,3 +70,85 @@ The three sample stores of Commerce are filled by its own areas from the design'
 (`c:MishkaCommerce.Area.samples/0`); a package cannot add to that list. Fill your own rows with a hook on the CMS's
 `installer:seed`, as `MishkaCommerce.Hooks.Seed` does: answer only your own `key`, make only what is missing, and make nothing
 in a production build (`MishkaCmsCore.Install.Seeds.production_build?/0`).
+
+## The settings of your own plugin
+
+What only your plugin reads needs no key of its own: name a guarded_struct, and a store fills it in on your plugin's page.
+
+```elixir
+defmodule MyShop.Points do
+  @moduledoc "Gives a buyer points once an order is paid, as many as the store said."
+
+  use MishkaCommerce.Plugin.Notice,
+    on: MishkaCommerce.Events.order_paid(),
+    key: "my_shop.points",
+    label: "Points",
+    summary: "Gives a buyer points for each order.",
+    maker: "My Shop",
+    mark: %{icon: "gift", colour: "#fdf3dc", ink: "#8a5a00"},
+    settings: MyShop.Points.Settings
+
+  alias MishkaCommerce.Plugins
+
+  defmodule Settings do
+    @moduledoc "What a store fills in."
+    use GuardedStruct
+
+    guardedstruct do
+      field :rate, integer(),
+        default: 5,
+        derives: "validate(integer, min_len=1, max_len=50)",
+        hint: "Points for each order"
+
+      field :api_token, String.t(), derives: "validate(string, max_len=100)"
+    end
+
+    @doc "What is kept sealed."
+    @spec secrets() :: [atom()]
+    def secrets, do: [:api_token]
+  end
+
+  @impl true
+  def heard(_payload, site_id) do
+    %Settings{rate: _rate} = Plugins.settings(__MODULE__, site_id)
+    :ok
+  end
+end
+```
+
+Its test:
+
+```elixir
+defmodule MyShop.PointsTest do
+  use MishkaCommerce.Test.Case, async: true
+
+  alias MishkaCommerce.{Plugins, Test}
+
+  test "each store fills in its own" do
+    kiln = world() |> store(:kiln) |> plug_in(MyShop.Points) |> person(:owner)
+    values = %{"rate" => 9}
+
+    assert_ok(
+      act(
+        kiln,
+        "saves",
+        &MishkaCommerce.keep_plugin_settings(%{plugin: "my_shop.points", values: values}, as(&1))
+      )
+    )
+
+    assert %{rate: 9} = Plugins.settings(MyShop.Points, site_id(kiln))
+    assert %{rate: 5} = Plugins.settings(MyShop.Points, Test.store().site.id)
+  end
+end
+```
+
+- The form is made of the struct: a boolean is a switch, a number a number, and `hint:` is the label. What does not fit is
+  refused, whoever sends it.
+- **A secret is named in `secrets/0`.** One whose name has the word `key`, `token`, `secret` or `password` in it is one even when you
+  forget, and `not_secret/0` names what only sounds like one. It is kept sealed, a page shows only that
+  it is there, and only `Plugins.settings/2` opens it. Never log what that answers.
+- `mark` is what the plugin is drawn with on Extend: `image:`, a path the site serves, comes before `icon:` with its
+  `colour:` and `ink:`. `maker:` says who made it.
+- A plugin of several modules says `settings`, `mark` and `maker` once, in the module whose `key` is the plugin's; the others name it
+  with `plugin:`. They have one switch, and `Plugins.settings/2` takes any of them.
+- `always_on: true` is for a plugin another part of the shop stands on: no store may turn it off.
