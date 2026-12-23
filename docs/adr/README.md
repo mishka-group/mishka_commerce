@@ -48,5 +48,6 @@ first ones were written with the plan in `docs/plan/`.
 | [0030](0030-one-call-says-what-a-cart-may-choose.md) | One call says what a cart may choose, and a price nobody gave is no price | delivery, orders |
 | [0031](0031-a-person-decides-and-a-job-asks-the-provider.md) | A person decides, and a job asks the provider | payments, tax |
 | [0032](0032-what-is-in-a-collection-is-asked-each-time.md) | What is in a collection is asked each time, and never kept | catalogue |
+| [0036](0036-a-product-keeps-whether-it-is-sold-out-and-its-least-price.md) | A product keeps whether it is sold out and its least price | catalogue, stock |
 
 Take the highest number you can see on every open branch and add one.

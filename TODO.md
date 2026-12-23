@@ -58,6 +58,12 @@ grep -rn "# TODO" lib
 - With the orders lane: "Units sold, 30 days", the sales in money, "Best selling first" (#29); "Sales" and "Latest orders
   with it" (#30). Until then the list counts the units sent.
 - "Same collection" of the related products (#31): the ways to fill them are hand and best sold.
+- The forms of a discount ("abc" as the amount, then percent) and of local delivery ("abc" as the distance, then postcodes) refuse
+  the save without a word, for a part that is hidden by then. `CollectionForms.Submit` is the way out; with the next gervaz the
+  form at least says it. A shipping rate has the same shape and is not proven.
+- The tabs and tiles of Products (`Catalogue.counts/1`) take 3 to 4 seconds with 100,000 products, most of it "low": count them after
+  the page, as Collections do (`Shared.Counting`).
+- An address of a collection in each language (the storefront), and `opts` for `CollectionRule.holds/3`, before other plugins exist.
 - With the Io lane (8.1): Import, and an export as Excel or JSON that runs in the background.
 - With the storefront: "View on the site" and the whole address. Now the card shows, and copies, the last part of it.
 - The colour of an option value, so a card, a variant and the editor show their swatches (#29, #30, #31). The editor shows a
