@@ -15,13 +15,15 @@ defmodule MishkaCommerce.Pay.Changes.MoveWay do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias Ash.Changeset
+  alias MishkaCommerce.Resources.Helpers.EventLock
 
   @impl true
   def change(changeset, opts, _context),
     do: Changeset.before_action(changeset, &move(&1, opts[:to]))
 
-  defp move(%{data: %{id: id}, resource: resource} = changeset, to) do
-    scope = [tenant: changeset.data.site_id, authorize?: false]
+  defp move(%{data: %{id: id, site_id: site_id}, resource: resource} = changeset, to) do
+    :ok = EventLock.wait(resource, site_id)
+    scope = [tenant: site_id, authorize?: false]
 
     ways =
       resource |> Ash.Query.for_read(:in_order) |> Ash.Query.lock(:for_update) |> Ash.read!(scope)
@@ -49,7 +51,7 @@ defmodule MishkaCommerce.Pay.Changes.MoveWay do
         do: Ash.update!(way, %{position: place}, [action: :system_place] ++ scope)
     end)
 
-    Changeset.force_change_attribute(changeset, :position, to)
+    Changeset.force_change_attribute(%{changeset | data: Enum.at(ways, from)}, :position, to)
   end
 
   defp last, do: dgettext("errors", "It is the last way to pay already.")

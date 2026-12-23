@@ -11,7 +11,7 @@ defmodule MishkaCommerce.Pay.AtOnceTest do
   import MishkaCommerce.Test.World
 
   alias MishkaCommerce.Pay
-  alias MishkaCommerce.Pay.Moves
+  alias MishkaCommerce.Pay.{Moves, Way}
   alias MishkaCommerce.Test.{AtOnce, Orders, Provider}
 
   defp done(answers), do: Enum.count(answers, &match?({:ok, _done}, &1))
@@ -176,6 +176,47 @@ defmodule MishkaCommerce.Pay.AtOnceTest do
       assert needs in [:paid_twice, :superseded]
       assert {:error, "" <> _} = Pay.accept(other, authorize?: false)
       assert {:ok, %{status: :refunded}} = sent_back(world, other, authorize?: false)
+    end)
+  end
+
+  defp ways(world) do
+    for position <- 0..3 do
+      attrs = %{provider: "stripe", method: "way#{position}", position: position}
+      opts = [action: :system_keep, tenant: site_id(world), authorize?: false]
+      Ash.create!(Way, attrs, opts)
+    end
+  end
+
+  test "a page from before another move puts a way back where that page shows it" do
+    AtOnce.committed(fn ->
+      world = world() |> store(:kiln) |> person(:owner)
+      [first | _others] = ways(world)
+      MishkaCommerce.move_pay_way!(first, 2, as(world))
+      MishkaCommerce.move_pay_way!(first, 0, as(world))
+
+      ways = MishkaCommerce.pay_ways!(as(world))
+      assert Enum.map(ways, &{&1.method, &1.position}) == for(n <- 0..3, do: {"way#{n}", n})
+    end)
+  end
+
+  test "ways to pay are moved while another one writes their texts: both are done, in one order" do
+    AtOnce.committed(fn ->
+      world = world() |> store(:kiln) |> person(:owner)
+
+      ways = ways(world)
+
+      for round <- 1..8 do
+        AtOnce.run(4, fn
+          n when n in [1, 2] ->
+            MishkaCommerce.move_pay_way!(Enum.at(ways, n), rem(round + n, 4), as(world))
+
+          n ->
+            opts = [action: :write_buyer_text] ++ as(world)
+            Ash.update!(Enum.at(ways, n - 3), %{buyer_text: "Text #{round}"}, opts)
+        end)
+      end
+
+      assert Enum.map(MishkaCommerce.pay_ways!(as(world)), & &1.position) == [0, 1, 2, 3]
     end)
   end
 end
