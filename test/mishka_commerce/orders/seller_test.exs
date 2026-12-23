@@ -17,6 +17,7 @@ defmodule MishkaCommerce.Orders.SellerTest do
   alias AshOban.Test, as: Jobs
   alias MishkaCmsCore.Test.Text
   alias MishkaCommerce.{Events, Test}
+  alias MishkaCommerce.Helpers.Shapes
   alias MishkaCommerce.Orders.{Changing, Counting, Making, Order, Paying}
   alias MishkaCommerce.Test.{Orders, Provider, Shop}
 
@@ -206,6 +207,22 @@ defmodule MishkaCommerce.Orders.SellerTest do
       Making.make(wanted, as(world))
     end
 
+    defp untaxable(world) do
+      world
+      |> switch("provider_tax", true)
+      |> answer(Events.tax_before_calculate(), fn _payload -> {:refuse, "Not there."} end)
+    end
+
+    defp one(world),
+      do: %{untaxed: true, lines: [%{variant_id: variant(world, :mug).id, quantity: 1}]}
+
+    defp two(world, order), do: %{lines: [%{line_id: line_of(world, order).id, quantity: 2}]}
+
+    defp line_of(world, order) do
+      %{lines: [line]} = Ash.load!(order, :lines, tenant: site_id(world), authorize?: false)
+      line
+    end
+
     test "takes the shelf, and one press is one order", %{world: world} do
       id = Ash.UUIDv7.generate()
       assert {:ok, %{order: %{channel: :admin} = order}} = made(world, %{id: id})
@@ -214,19 +231,43 @@ defmodule MishkaCommerce.Orders.SellerTest do
       assert_stock(world, :mug, on_shelf: 5, held: 2, to_sell: 3)
     end
 
-    test "whose tax nobody can work out is not made, and says it is the tax" do
-      world =
-        world()
-        |> store(:kiln)
-        |> Test.Pay.connected()
-        |> live(:mug)
-        |> stocked(:mug, 5)
-        |> answer(Events.tax_before_calculate(), fn _payload -> {:refuse, "Not there."} end)
-
-      assert {:refuse, sentence} = made(world, %{})
+    test "whose tax nobody can work out is not made, and says it is the tax", %{world: world} do
+      world = untaxable(world)
+      assert {:untaxed, sentence} = made(world, %{})
       assert sentence =~ "The tax could not be worked out" and sentence =~ "Not there."
-      assert sentence =~ "There is no address yet"
+      assert sentence =~ "postcode" and sentence =~ "No tax on this order"
       assert Ash.count!(Order, tenant: site_id(world), authorize?: false) == 0
+
+      assert {:ok, %{order: order}} = made(world, one(world))
+      assert %{tax_minor: 0, total_minor: price} = order
+      assert Shapes.at(order.tax, :left_out)
+
+      {:ok, two} = Changing.builder(two(world, order))
+      assert {:ok, %{tax_minor: 0, more_minor: ^price}} = Changing.bill(order, two)
+    end
+
+    test "whose tax was counted keeps its rate when a person says so", %{world: world} do
+      {:ok, %{order: %{total_minor: price} = order}} = made(world, one(world))
+      total = price + 500
+      counted = %{tax: %{service: "provider_tax"}, tax_minor: 500, total_minor: total}
+      order = Ash.Seed.update!(order, counted, tenant: site_id(world))
+      world |> line_of(order) |> Ash.Seed.update!(%{tax_minor: 500}, tenant: site_id(world))
+      world = untaxable(world)
+
+      {:ok, asked} = world |> two(order) |> Changing.builder()
+      assert {:untaxed, sentence} = Changing.bill(order, asked)
+      assert sentence =~ "As this order was taxed"
+
+      {:ok, asked} = world |> two(order) |> Map.put(:taxed_as_before, true) |> Changing.builder()
+      assert {:ok, %{tax_minor: 1000, more_minor: ^total}} = Changing.bill(order, asked)
+    end
+
+    test "whose payment is in no book of the store says so in words", %{world: world} do
+      world = connected(world, "offline", mode: :live)
+      {:ok, %{order: order}} = made(world, %{pay: "offline:bank_transfer"})
+      payment = Paying.waiting(order)
+      Ash.Seed.update!(payment, %{provider_id: "elsewhere"}, tenant: site_id(world))
+      assert {:error, "Nothing was changed: " <> _why} = Paying.came(order, as(world))
     end
 
     test "that was handed over is done once its money comes, and only then", %{world: world} do

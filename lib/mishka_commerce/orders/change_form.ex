@@ -66,6 +66,15 @@ defmodule MishkaCommerce.Orders.ChangeForm do
             columns 1
           end
         end
+
+        group :tax do
+          fields [:tax]
+          visible &OrderForms.asked_again?/1
+
+          ui do
+            columns 1
+          end
+        end
       end
 
       fields do
@@ -114,6 +123,17 @@ defmodule MishkaCommerce.Orders.ChangeForm do
             placeholder fn -> dgettext("mishka_gervaz", "As it is") end
           end
         end
+
+        field :tax, :choice_cards do
+          visible &OrderForms.asked_again?/1
+          default :service
+          options fn _state -> OrderForms.taxes_again() end
+
+          ui do
+            span 2
+            label fn -> dgettext("mishka_gervaz", "Tax") end
+          end
+        end
       end
 
       events do
@@ -139,7 +159,7 @@ defmodule MishkaCommerce.Orders.ChangeForm do
     create :weigh do
       description "What the order would cost like that. Nothing is changed."
       primary? true
-      accept [:order_id, :seen, :units, :variant_id, :quantity, :delivery]
+      accept [:order_id, :seen, :units, :variant_id, :quantity, :delivery, :tax]
       manual {FromForm, does: :change}
     end
   end
@@ -163,6 +183,13 @@ defmodule MishkaCommerce.Orders.ChangeForm do
     attribute :variant_id, :uuid, public?: true
     attribute :quantity, :integer, public?: true, constraints: [min: 1, max: 999]
     attribute :delivery, :string, public?: true, constraints: [max_length: 100]
+
+    attribute :tax, :atom do
+      public? true
+      default :service
+      constraints one_of: [:service, :kept]
+    end
+
     attribute :asked, :struct, writable?: false
     attribute :more_minor, :integer, writable?: false
   end
