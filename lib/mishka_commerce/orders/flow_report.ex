@@ -38,7 +38,8 @@ defmodule MishkaCommerce.Orders.FlowReport do
   defp counts(site_id) do
     {:ok, orders} =
       Order
-      |> Ash.Query.filter(state in [:open, :on_hold] and payment_state != :refunded and not test)
+      |> Ash.Query.filter(site_id == ^site_id and state in [:open, :on_hold])
+      |> Ash.Query.filter(payment_state != :refunded and not test)
       |> Ash.Query.set_tenant(site_id)
       |> Ash.Query.data_layer_query()
 

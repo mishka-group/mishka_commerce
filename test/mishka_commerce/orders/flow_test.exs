@@ -50,6 +50,13 @@ defmodule MishkaCommerce.Orders.FlowTest do
     assert waiting(sold(world, :mug), "paid") == 1
   end
 
+  test "the orders of another store are not counted", %{world: world} do
+    sold(world, :mug)
+    other = world |> store(:matcha) |> person(:owner)
+    assert %{waiting: waiting, arrived: 0} = FlowReport.of(site_id(other))
+    assert waiting |> Map.values() |> Enum.sum() == 0
+  end
+
   test "a step of the store's own stands after the step it names, and orders go through it", %{
     world: world
   } do

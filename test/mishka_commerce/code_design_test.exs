@@ -88,6 +88,14 @@ defmodule MishkaCommerce.CodeDesignTest do
              "`authorize?: false`: #{said(lines)}"
   end
 
+  test "a query taken from Ash names its store", %{code: code} do
+    wrong = found(code, &of_every_store/1)
+
+    assert wrong == [],
+           "A tenant narrows only what an action reads. Add `site_id == ^site_id` to the filter, in the function that " <>
+             "takes the query, and a test with two stores: #{said(wrong)}"
+  end
+
   test "a map of a resource has a shape" do
     loose =
       for resource <- Domain.resources(MishkaCommerce) -- @brought,
@@ -150,13 +158,16 @@ defmodule MishkaCommerce.CodeDesignTest do
     import Ecto.Query
     Ash.read!(Product, authorize?: false)
     @right [:mishka_cms, :commerce_stock, :held]
+    defp sums(site_id), do: Order |> Ash.Query.set_tenant(site_id) |> Ash.Query.data_layer_query()
+    defp ours(site_id), do: Order |> Ash.Query.filter(site_id == ^site_id) |> Ash.data_layer_query()
     """
 
     for {rule, lines} <- [
           {&event/1, [1, 2]},
           {&asks/1, [3, 4]},
           {&handmade/1, [5]},
-          {&behind/1, [6, 7]}
+          {&behind/1, [6, 7]},
+          {&of_every_store/1, [9]}
         ],
         do: assert(lines(parsed(code), rule) == lines)
   end
@@ -228,4 +239,17 @@ defmodule MishkaCommerce.CodeDesignTest do
   defp behind({:__aliases__, _, [:Ecto, :Query | _rest]}), do: true
   defp behind({:authorize?, false}), do: true
   defp behind(_other), do: false
+
+  defp of_every_store({kind, _, [_head, body]}) when kind in [:def, :defp],
+    do: within?(body, &taken?/1) and not within?(body, &ours?/1)
+
+  defp of_every_store(_other), do: false
+
+  defp taken?({{:., _, [_module, :data_layer_query]}, _, _args}), do: true
+  defp taken?(_other), do: false
+
+  defp ours?({:==, _, [{:site_id, _, _context}, {:^, _, [_site_id]}]}), do: true
+  defp ours?(_other), do: false
+
+  defp within?(ast, rule), do: ast |> Macro.prewalker() |> Enum.any?(rule)
 end
