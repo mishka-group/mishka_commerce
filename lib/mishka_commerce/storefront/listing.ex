@@ -110,8 +110,8 @@ defmodule MishkaCommerce.Storefront.Listing do
       q: q,
       sorts: Enum.map(orders, &String.to_existing_atom/1),
       sort: order(params["sort"], orders),
-      min: if("price" in offered, do: amount(params["min"])),
-      max: if("price" in offered, do: amount(params["max"])),
+      min: if("price" in offered, do: amount(visitor, params["min"], :least)),
+      max: if("price" in offered, do: amount(visitor, params["max"], :most)),
       stock?: "in_stock" in offered and params["stock"] == "1",
       options: options(params["option"], offered)
     }
@@ -127,12 +127,12 @@ defmodule MishkaCommerce.Storefront.Listing do
   defp order(asked, orders),
     do: String.to_existing_atom(if asked in orders, do: asked, else: hd(orders))
 
-  defp amount(text) when is_binary(text) do
-    text = text |> String.slice(0, 20) |> String.trim()
-    if String.valid?(text) and text != "", do: text
+  defp amount(visitor, typed, which) when is_binary(typed) do
+    if String.valid?(typed) and Price.limit(visitor, typed, which),
+      do: typed |> String.slice(0, 20) |> String.trim()
   end
 
-  defp amount(_nothing), do: nil
+  defp amount(_visitor, _nothing, _which), do: nil
 
   defp options(%{} = asked, offered) do
     for {name, values} <- asked,

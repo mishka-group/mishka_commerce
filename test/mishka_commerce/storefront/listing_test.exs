@@ -16,6 +16,28 @@ defmodule MishkaCommerce.Storefront.ListingTest do
   defp words(world, name, facts), do: [Map.merge(words(world, name), Map.new(facts))]
   defp told(world, name, facts), do: [texts: words(world, name, facts)]
 
+  describe "a price that is none" do
+    test "is not asked: no filter, no chip and no address with it" do
+      world = world() |> store(:plain) |> live(:mug, price: 2000)
+
+      for typed <- ["min=abc", "max=-5", "min=%20", "max[]=5", "min=%00"] do
+        assert %{asked: %{min: nil, max: nil, narrowed?: false, params: params}, items: [_mug]} =
+                 listing(world, typed)
+
+        assert params == %{}, typed
+      end
+
+      assert %{asked: %{min: "5", narrowed?: true}} = listing(world, "min=5&max=-5")
+    end
+  end
+
+  test "what can be ordered before it is there is called a pre-order" do
+    assert MishkaCommerce.Storefront.Words.stock(:pre_order) == "Pre-order"
+
+    assert %{"es" => _, "ar" => _, "fa" => _, "ja" => _} =
+             MishkaCommerce.Storefront.Kit.words()["Pre-order"]
+  end
+
   describe "a visitor never sees" do
     test "a draft, a product taken off, an archived one, or one of another store" do
       world =

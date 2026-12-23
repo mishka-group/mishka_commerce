@@ -16,7 +16,7 @@
       data-role="commerce-price-before"
       class="text-sm font-normal text-dim dark:text-dim-dark"
     >
-      <span class="sr-only">{t("Before")}</span> {@price.before}
+      <span class="sr-only">{t("Before")}</span> <bdi>{@price.before}</bdi>
     </s>
     <span
       :if={@price.off}
