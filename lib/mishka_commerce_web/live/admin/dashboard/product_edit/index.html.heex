@@ -146,7 +146,7 @@ SPDX-License-Identifier: Apache-2.0
         held={held(@product)}
       />
       <span
-        :if={@opens_at}
+        :if={@opens_at && form.state.form}
         id="commerce-editor-drawn"
         hidden
         phx-mounted={JS.push("look", value: %{to: @opens_at})}
