@@ -18,6 +18,7 @@ defmodule MishkaCommerceWeb.Parts.Buyers.List do
   alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCmsCoreWeb.Live.Admin.Picked
+  alias MishkaCommerce.Buyers.Helpers
   alias MishkaCommerce.{Failure, Money}
   alias MishkaCommerceWeb.Components
   alias MishkaCommerceWeb.FieldTypes.Countries
@@ -34,7 +35,7 @@ defmodule MishkaCommerceWeb.Parts.Buyers.List do
   @doc "The line under a name."
   @spec email(map()) :: String.t() | nil
   def email(%{is_erased: true}), do: gettext("Name, email and addresses are removed")
-  def email(%{email: email}), do: email
+  def email(%{email: email}), do: Helpers.readable(email)
 
   @doc "Whether the row is of somebody who does not buy any more."
   @spec faded?(map()) :: boolean()

@@ -14,10 +14,9 @@ defmodule MishkaCommerce.Storefront.Words do
 
   require Ash.Query
 
-  alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.{Languages, Translation, Translations}
   alias MishkaCmsCore.Runtime.States.SiteState
-  alias MishkaCommerce.Storefront.Kit
+  alias MishkaCommerce.Storefront.{Area, Kit}
 
   @tax %{included: "Tax included", added: "Plus tax"}
   @stock %{
@@ -62,7 +61,7 @@ defmodule MishkaCommerce.Storefront.Words do
   @doc "How many products a list has; `at_least?` when it counted no further."
   @spec count(non_neg_integer(), boolean()) :: String.t()
   def count(count, true),
-    do: Translations.translate("More than %{count} products", count: Localized.number(count))
+    do: Translations.translate("More than %{count} products", count: count)
 
   def count(count, false), do: Translations.translate("%{count} products", count: count)
 
@@ -83,7 +82,7 @@ defmodule MishkaCommerce.Storefront.Words do
   @spec ensure!(String.t()) :: :ok
   def ensure!(site_id) do
     shipped = Kit.words()
-    :ok = Translations.register(site_id, Enum.uniq(all() ++ Map.keys(shipped)))
+    :ok = Translations.register(site_id, Area.words())
 
     for language <- Languages.site(site_id),
         words = words_in(shipped, language),
@@ -106,10 +105,8 @@ defmodule MishkaCommerce.Storefront.Words do
   end
 
   defp words_in(shipped, language) do
-    base = language |> String.split("-") |> hd()
-
     for {key, %{} = said} <- shipped,
-        word = said[language] || said[base],
+        word = Kit.nearest(said, language),
         into: %{},
         do: {key, word}
   end

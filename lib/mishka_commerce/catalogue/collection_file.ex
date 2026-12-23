@@ -17,6 +17,7 @@ defmodule MishkaCommerce.Catalogue.CollectionFile do
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCommerce.Catalogue.{Collection, Collections}
   alias MishkaCommerce.Helpers.Csv
+  alias MishkaCommerce.Money
   alias MishkaCommerce.Resources.Preparations.HandedFile
   alias MishkaCommerceWeb.Design
   alias MishkaCommerceWeb.Parts.Catalogue.ProductRow
@@ -68,7 +69,9 @@ defmodule MishkaCommerce.Catalogue.CollectionFile do
       gettext("Id"),
       gettext("Name"),
       gettext("Status"),
-      gettext("Price"),
+      gettext("Price from"),
+      gettext("Price to"),
+      gettext("Currency"),
       gettext("To sell")
     ]
   end
@@ -79,8 +82,13 @@ defmodule MishkaCommerce.Catalogue.CollectionFile do
       id,
       ProductRow.name(product),
       Design.entry(:product, status).label,
-      ProductRow.price_words(product),
+      amount(listed.from),
+      amount(listed.to),
+      listed.currency,
       listed.units
     ]
   end
+
+  defp amount(nil), do: nil
+  defp amount(%Money{} = money), do: Money.plain(money)
 end

@@ -38,9 +38,9 @@ their parts in `lib/mishka_commerce_web/parts/catalogue/`. Decisions: ADR 0004, 
 | `Catalogue.Holds.free/3` | whether variants may go; `Stock.keeps/2` is its one holder, the next holder is a line in `Holds` |
 
 | `public_collections`, `public_menu_collections`, `public_collection(slug)` | what the site may show: no hidden and no deleted one, and without their rules |
-| `public_products_in_collection(slug, %{language: language}, page:, tenant:, actor:)` | **the page of a collection on the site**: its products in its order, read as the visitor. None of a hidden, a deleted or another store's collection, no draft, none whose words in that language are a draft, no closed field. `slug` is the collection's |
+| `public_products_in_collection(slug, %{language: language}, page:, tenant:, actor:)` | **the page of a collection on the site**: its products in its order, read as the visitor. None of a hidden, a deleted or another store's collection, no draft, no closed field. One without words in `language` is there in the first language it has (`ShopLanguages.to_read/2`). `slug` is the collection's |
 | `Collections.count(collection, :shown)` | how many the site shows, `{:exact, 12}` or `{:at_least, 1_000}`; `:every` as the third counts them all |
-| `CollectionWords.in_language/2` | its name and line in a language, or in the main one |
+| `CollectionWords.in_language/2` | its name and line in the first language of `ShopLanguages.to_read/2` that has them |
 | `Collections.beside/2` | live products of the same collections, for "Shown with this product" |
 | `Collections.ids_of/2` | the collections of each product of a cart, in a fixed number of queries |
 

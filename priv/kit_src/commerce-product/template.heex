@@ -75,7 +75,9 @@
             class="underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
           >{part.name}</.link>
           <span :if={is_nil(part.href)}>{part.name}</span>
-          <bdi class="text-dim dark:text-dim-dark">× {part.quantity}</bdi>
+          <bdi class="text-dim dark:text-dim-dark">
+            × {MishkaCmsCore.Localized.number(part.quantity)}
+          </bdi>
         </li>
       </ul>
     </section>

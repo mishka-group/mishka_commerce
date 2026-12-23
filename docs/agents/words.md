@@ -9,6 +9,12 @@ backend and no `priv/gettext` of its own. Current.
   a date or a list is formatted: the `mishka-localize-image` skill, `references/languages.md`. Here a text that leaves the page is
   the API's answer, an invoice, a kept log line, a mail, a CSV cell or a name, and a test compares through
   `MishkaCommerce.ConnCase.unmarked/1`.
+- A message that counts takes the count as a number and never as `Localized.number/1`, and names what it counts with plural forms
+  (`test/mishka_commerce/counted_words_test.exs`). Names with "4 more" behind them are `Bidi.named/2`.
+- A task of a page is started with `MishkaGervaz.Messages.start_async/4`, or its words are English.
+- A list is `Localized.list/2`, `Bidi.listed/1` or `Languages.names/1`, never `Enum.join/2` with a comma.
+- **What the pages of the shop say to a visitor from code** is a runtime word: name its key in `words/0` of the area
+  (`MishkaCommerce.Area`), and the page Languages and currencies counts how much of them is written.
 - Texts people typed that are joined on one line (an address, the values of a variant) go through
   `MishkaCommerce.Helpers.Bidi`, so an Arabic part does not turn its neighbours round.
 - A permission name is written whole (`~w(admin:dashboard:commerce:order admin:dashboard:commerce:refund)`),

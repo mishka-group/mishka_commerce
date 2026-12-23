@@ -23,9 +23,10 @@ defmodule MishkaCommerceWeb.Shared.Counting do
   """
 
   import Phoenix.LiveView,
-    only: [attach_hook: 4, connected?: 1, put_private: 3, send_update: 2, start_async: 3]
+    only: [attach_hook: 4, connected?: 1, put_private: 3, send_update: 2]
 
   alias MishkaCommerce.Failure
+  alias MishkaGervaz.Messages
   alias Phoenix.Component
   alias Phoenix.LiveView.Socket
 
@@ -99,7 +100,7 @@ defmodule MishkaCommerceWeb.Shared.Counting do
        ) do
     socket
     |> put_private(@held, %{held | busy: key, line: line})
-    |> start_async(@held, Map.fetch!(asked, key))
+    |> Messages.start_async(@held, Map.fetch!(asked, key))
   end
 
   defp next(socket), do: socket

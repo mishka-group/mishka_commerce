@@ -20,6 +20,7 @@ defmodule MishkaCommerce.Stock.Actions.BackInStock do
 
   alias Ash.Error.Changes.InvalidArgument
   alias MishkaCmsCore.Runtime.States.RateLimitState
+  alias MishkaCommerce.Buyers.Helpers
   alias MishkaCommerce.Stock.{BackInStockRequest, Shelf}
   alias MishkaCommerce.Store.{Mailbox, Mailboxes}
 
@@ -71,7 +72,7 @@ defmodule MishkaCommerce.Stock.Actions.BackInStock do
   # Signed in on this store, or on every store, with this very address confirmed.
   defp owner?(%{email: mine, confirmed_at: %DateTime{}, site_id: home}, email, site_id)
        when home in [nil, site_id],
-       do: to_string(mine) == String.downcase(to_string(email))
+       do: Helpers.email(mine) == Helpers.email(email)
 
   defp owner?(_somebody, _email, _site_id), do: false
 

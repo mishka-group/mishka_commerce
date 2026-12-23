@@ -153,21 +153,28 @@ defmodule MishkaCommerce.Money do
 
   @doc """
   The amount written in the reader's language: `$19.99`, `19,99 $`. `opts` are
-  `MishkaCmsCore.Localized.number/2`'s.
+  `MishkaCmsCore.Localized.number/2`'s. It has every decimal the currency has (`digits/1`), also where the language leaves them out
+  by habit: `HUF 1,250.50`, since that is what is charged and what the lines of an order add up to.
   """
   @spec format(t(), keyword()) :: String.t()
-  def format(%__MODULE__{} = money, opts \\ []),
-    do: money |> amount() |> Localized.number(Keyword.put(opts, :currency, money.currency))
+  def format(%__MODULE__{currency: currency} = money, opts \\ []) do
+    as_charged = [currency: currency, fractional_digits: digits(currency)]
+    money |> amount() |> Localized.number(Keyword.merge(opts, as_charged))
+  end
+
+  @doc "The amount for a file or another program, the same in every language: `1250.50`."
+  @spec plain(t()) :: String.t()
+  def plain(%__MODULE__{currency: currency} = money),
+    do: money |> amount() |> Decimal.round(digits(currency)) |> Decimal.to_string(:normal)
 
   @doc """
   The amount as it is typed in a box: the digits and the language's decimal mark, with no sign of the
   currency and no grouping. `1234.50` for `$1,234.50`.
   """
   @spec typed(t()) :: String.t()
-  def typed(%__MODULE__{currency: currency} = money) do
+  def typed(%__MODULE__{} = money) do
     {decimal, _group} = TypedNumber.marks()
-    text = money |> amount() |> Decimal.round(digits(currency)) |> Decimal.to_string(:normal)
-    String.replace(text, ".", decimal)
+    money |> plain() |> String.replace(".", decimal)
   end
 
   @doc """

@@ -28,7 +28,9 @@ defmodule MishkaCommerceWeb.Parts.Store.SetupTile do
   use Phoenix.Component
   use Gettext, backend: MishkaCmsCore.Gettext
 
+  alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.Languages
+  alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerce.Store.Helpers.{Rates, ShopLanguages}
   alias MishkaCommerceWeb.{Components, Design}
 
@@ -62,7 +64,9 @@ defmodule MishkaCommerceWeb.Parts.Store.SetupTile do
   @doc "Where the languages and the currencies stand."
   @spec languages(map()) :: Phoenix.LiveView.Rendered.t()
   def languages(%{context: %{site_id: site_id}} = assigns) do
-    languages = site_id |> ShopLanguages.shown() |> Enum.map_join(", ", &Languages.name/1)
+    languages =
+      site_id |> ShopLanguages.shown() |> Enum.map(&Languages.name/1) |> Localized.list()
+
     assigns = assign(assigns, sub: said(languages, Rates.of(site_id)))
 
     ~H"""
@@ -80,5 +84,5 @@ defmodule MishkaCommerceWeb.Parts.Store.SetupTile do
   defp said(languages, nil), do: languages
 
   defp said(languages, %{base: base} = rates),
-    do: languages <> " · " <> Enum.join([base | Rates.codes(rates)], ", ")
+    do: Bidi.dotted([languages, Localized.list([base | Rates.codes(rates)])])
 end

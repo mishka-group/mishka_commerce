@@ -7,6 +7,7 @@ defmodule MishkaCommerce.Catalogue.ProductTextsTest do
     plugin: MishkaCommerce.Catalogue.Hooks.ProductTexts,
     async: true
 
+  import MishkaCommerce.Test.Catalogue, only: [draft: 3]
   import MishkaCommerce.Test.World
 
   alias MishkaCommerce.Catalogue
@@ -41,5 +42,22 @@ defmodule MishkaCommerce.Catalogue.ProductTextsTest do
              MishkaCommerce.change_store_currency(profile(world), %{currency: "EUR"}, as(world))
 
     assert Exception.message(refused) =~ "has prices or orders in its currency"
+  end
+
+  test "a site that changed its main language is told of every product, each by the name it has" do
+    world =
+      world()
+      |> store(:atelier, languages: ["en", "fr"])
+      |> draft(:cup, texts: [%{language: "en", name: "Cup", description: "Deep"}])
+      |> draft(:jug, texts: [%{language: "en", name: "Jug"}])
+      |> speaks(["fr", "en"])
+
+    id = site_id(world)
+    assert ProductTexts.counts(id, ["fr", "en"]) == %{"fr" => {0, 2}, "en" => {2, 2}}
+
+    assert [
+             %{name: "Jug", what: "Name", state: :not_started},
+             %{name: "Cup", what: "Name and description", state: :not_started}
+           ] = ProductTexts.missing(id, "fr", 10)
   end
 end

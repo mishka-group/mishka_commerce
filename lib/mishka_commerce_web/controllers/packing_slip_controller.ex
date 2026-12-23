@@ -151,7 +151,7 @@ defmodule MishkaCommerceWeb.PackingSlipController do
             </li>
             <li :for={line <- slip.lines}>
               <i></i>
-              <strong>{line.quantity}</strong>
+              <strong>{Localized.number(line.quantity)}</strong>
               <div>
                 <bdi>{line.name}</bdi>
                 <div :if={line.variant_name not in [nil, ""]}>

@@ -119,8 +119,15 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionPanels do
   defp stands(_on, nil), do: {:mute, "…"}
   defp stands(_on, {:exact, 0}), do: {:warn, gettext("none fits")}
 
-  defp stands(_on, count),
-    do: {:mute, gettext("{$count} fit", count: CollectionCards.number(count))}
+  defp stands(_on, {:at_least, count}), do: {:mute, gettext("{$count}+ fit", count: count)}
+
+  defp stands(_on, {:exact, count}),
+    do:
+      {:mute,
+       gettext(
+         ".input {$count :number}\n.match $count\none {{{$count} fits}}\n* {{{$count} fit}}",
+         count: count
+       )}
 
   defp fits_words(nil), do: gettext("Only live products are checked.")
 

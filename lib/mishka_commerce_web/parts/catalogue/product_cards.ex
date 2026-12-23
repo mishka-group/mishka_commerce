@@ -17,9 +17,12 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductCards do
 
   alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.{Languages, Seo}
+  alias MishkaCmsCore.Runtime.Media.Picture
   alias MishkaCmsCore.Runtime.States.SiteState
   alias MishkaCommerce.Catalogue.Helpers.Stores
   alias MishkaCommerce.Catalogue.Kinds
+  alias MishkaCommerce.Countries
+  alias MishkaCommerce.Store.Helpers.ShopLanguages
   alias MishkaCommerce.Storefront.Address
   alias MishkaCommerceWeb.{Components, Design, UIAdapter}
 
@@ -118,10 +121,10 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductCards do
             index == 0 && "col-span-2 row-span-2"
           ]}
         >
-          <img
-            src={photo.picture.relative_path}
+          <Picture.picture
+            media={photo.picture}
             alt={photo.alt || ""}
-            loading="lazy"
+            sizes={photo_sizes(index)}
             class={["size-full object-cover", Design.upright()]}
           />
           <span
@@ -146,6 +149,9 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductCards do
     </Components.card>
     """
   end
+
+  defp photo_sizes(0), do: "(min-width: 1024px) 420px, 66vw"
+  defp photo_sizes(_small), do: "(min-width: 1024px) 210px, 33vw"
 
   defp photos_words(0), do: gettext("none")
 
@@ -267,9 +273,8 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductCards do
   defp status(%{status: status}), do: Design.entry(:product, status).label
 
   defp slug(%{texts: texts, site_id: site_id}) do
-    [main | _others] = Languages.site(site_id)
-
-    Enum.find_value(texts, fn text -> text.language == main && text.slug end)
+    slugs = Map.new(texts, &{&1.language, &1.slug})
+    site_id |> ShopLanguages.to_read(Languages.primary(site_id)) |> Enum.find_value(&slugs[&1])
   end
 
   @doc "The whole address a buyer finds it at in the main language of the shop, nil while it is not live there."
@@ -450,10 +455,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductCards do
   end
 
   defp country(%{home_country: code}) when is_binary(code) do
-    case Localize.Territory.display_name(code) do
-      {:ok, name} -> name
-      {:error, _unknown} -> code
-    end
+    Countries.name(code)
   end
 
   defp country(_not_set), do: nil

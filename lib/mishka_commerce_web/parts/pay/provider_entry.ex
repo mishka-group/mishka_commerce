@@ -33,7 +33,7 @@ defmodule MishkaCommerceWeb.Parts.Pay.ProviderEntry do
   def ways(provider, site_id) do
     case PayWay.of(provider, site_id) do
       [] -> gettext("Its own page, with the ways it offers there")
-      ways -> Enum.map_join(ways, ", ", & &1.label)
+      ways -> ways |> Enum.map(& &1.label) |> Localized.list()
     end
   end
 

@@ -119,6 +119,14 @@ defmodule MishkaCommerce.CodeDesignTest do
              "takes the query, and a test with two stores: #{said(wrong)}"
   end
 
+  test "a task of a page speaks the language of who reads it", %{code: code} do
+    wrong = found(code, &speechless/1)
+
+    assert wrong == [],
+           "LiveView's own `start_async` leaves the language behind. Write " <>
+             "`MishkaGervaz.Messages.start_async`: #{said(wrong)}"
+  end
+
   test "a window names the record it holds" do
     wrong =
       for file <- Path.wildcard("lib/**/*.heex"), name <- elsewhere(File.read!(file)) do
@@ -210,6 +218,8 @@ defmodule MishkaCommerce.CodeDesignTest do
     validate present(@needed), message: "is required"
     defp sums(site_id), do: Order |> Ash.Query.set_tenant(site_id) |> Ash.Query.data_layer_query()
     defp ours(site_id), do: Order |> Ash.Query.filter(site_id == ^site_id) |> Ash.data_layer_query()
+    socket |> start_async(:try, fn -> ask() end)
+    socket |> Messages.start_async(:try, fn -> ask() end)
     """
 
     for {rule, lines} <- [
@@ -218,7 +228,8 @@ defmodule MishkaCommerce.CodeDesignTest do
           {&handmade/1, [5]},
           {&behind/1, [6, 7]},
           {&many_needed/1, [9, 12]},
-          {&of_every_store/1, [13]}
+          {&of_every_store/1, [13]},
+          {&speechless/1, [15]}
         ],
         do: assert(lines(parsed(code), rule) == lines)
   end
@@ -304,6 +315,9 @@ defmodule MishkaCommerce.CodeDesignTest do
   defp many_needed({:present, _, [[_one, _two | _more]]}), do: true
   defp many_needed({:present, _, [{:@, _, _fields}]}), do: true
   defp many_needed(_other), do: false
+
+  defp speechless({:start_async, _, [_one, _two | _more]}), do: true
+  defp speechless(_other), do: false
 
   defp of_every_store({kind, _, [_head, body]}) when kind in [:def, :defp],
     do: within?(body, &taken?/1) and not within?(body, &ours?/1)

@@ -171,7 +171,7 @@ SPDX-License-Identifier: Apache-2.0
           <:fact label={gettext("Rates")}>
             {gettext("{$rates}, {$offered} offered",
               rates: Words.rates(length(@zone.rates)),
-              offered: Localized.number(@zone.offered_count)
+              offered: @zone.offered_count
             )}
           </:fact>
         </Components.facts>

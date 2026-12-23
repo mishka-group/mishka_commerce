@@ -39,9 +39,9 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductTiles do
     with %{} = all <- counts(state) do
       gettext(
         ".input {$variants :number}\n.match $variants\none {{Showing {$shown} of {$total} products. {$all} in all, with {$variants} variant on sale.}}\n* {{Showing {$shown} of {$total} products. {$all} in all, with {$variants} variants on sale.}}",
-        shown: Localized.number(shown),
-        total: Localized.number(total || shown),
-        all: Localized.number(all[""] || 0),
+        shown: shown,
+        total: total || shown,
+        all: all[""] || 0,
         variants: all["variants"] || 0
       )
     end

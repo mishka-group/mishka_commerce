@@ -15,6 +15,9 @@ defmodule MishkaCommerce.Storefront.Hooks.PageSeo do
   search or a narrowed list, of which there is no end, asks not to be kept (`noindex, follow`). The words the page was made with are
   said in its language, and what a seller wrote as it is.
 
+  A product or a collection with no words in the language of the page is shown in another it has. The one address is then that of the
+  words, so a search engine keeps the page they belong to, and only the languages it truly has are named.
+
   A store turns the rich data and the drawn share picture on and off (`commerce.storefront.rich_data`,
   `commerce.storefront.share_picture`); without the picture a link shows the photo of the product.
   """
@@ -106,7 +109,11 @@ defmodule MishkaCommerce.Storefront.Hooks.PageSeo do
 
   defp told(seo, item, product, visitor) do
     [text] = product.public_texts
-    url = plain(seo, "commerce:product", %{"slug" => text.slug}) || seo.url
+
+    url =
+      plain(%{seo | language: text.language}, "commerce:product", %{"slug" => text.slug}) ||
+        seo.url
+
     base = Address.base(seo.site_id)
     images = for photo <- item.page.photos, do: Seo.absolute(photo.picture.relative_path, base)
     facts = %{url: url, images: images}
@@ -137,7 +144,9 @@ defmodule MishkaCommerce.Storefront.Hooks.PageSeo do
   end
 
   defp grouped(seo, group, visitor) do
-    url = plain(seo, "commerce:collection", %{"slug" => group.slug}) || seo.url
+    editions = Editions.of(group.row, visitor)
+    own = %{seo | language: Editions.nearest(editions, visitor)}
+    url = plain(own, "commerce:collection", %{"slug" => group.slug}) || seo.url
     base = Address.base(seo.site_id)
     photo = Groups.photo(group, visitor)
     shop = {Words.said("Shop"), plain(seo, "commerce:shop", %{})}
@@ -150,7 +159,7 @@ defmodule MishkaCommerce.Storefront.Hooks.PageSeo do
         url: url,
         tags:
           narrowed(seo.params) ++
-            (group.row |> Editions.of(visitor) |> Editions.tags(visitor, base)),
+            Editions.tags(editions, visitor, base),
         vars: %{
           "collection.name" => group.name,
           "collection.note" => group.note,

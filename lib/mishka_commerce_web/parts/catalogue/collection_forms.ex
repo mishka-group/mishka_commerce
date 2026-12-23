@@ -13,13 +13,12 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionForms do
 
   require Ash.Query
 
-  alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCommerce.Catalogue.{Collection, CollectionFields, Collections}
   alias MishkaCommerce.Conditions
   alias MishkaCommerce.Helpers.FormStore
   alias MishkaCommerceWeb.Design
-  alias MishkaCommerceWeb.Parts.Catalogue.{CollectionCards, CollectionCount}
+  alias MishkaCommerceWeb.Parts.Catalogue.CollectionCount
   alias MishkaCommerceWeb.Parts.Offers.Fields
   alias Phoenix.Component
 
@@ -169,10 +168,11 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionForms do
   def said(%{all: {:exact, 0}}),
     do: gettext("No live product fits right now. The collection fills by itself when one does.")
 
-  def said(%{all: {:at_least, _count} = more, live: live}) do
-    gettext("{$count} of the {$live} live products fit right now.",
-      count: CollectionCards.number(more),
-      live: Localized.number(live)
+  def said(%{all: {:at_least, count}, live: live}) do
+    gettext(
+      ".input {$live :number}\n.match $live\none {{{$count}+ of the {$live} live product fit right now.}}\n* {{{$count}+ of the {$live} live products fit right now.}}",
+      count: count,
+      live: live
     )
   end
 
@@ -185,7 +185,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionForms do
       *   {{{$count} of the {$live} live products fit right now.}}\
       """,
       count: all,
-      live: Localized.number(live)
+      live: live
     )
   end
 

@@ -106,12 +106,7 @@ defmodule MishkaCommerce.Catalogue.ProductExport do
 
   defp typed(nil), do: nil
 
-  defp typed(%Money{currency: currency} = money),
-    do:
-      money
-      |> Money.amount()
-      |> Decimal.round(Money.digits(currency))
-      |> Decimal.to_string(:normal)
+  defp typed(%Money{} = money), do: Money.plain(money)
 
   defp line(values), do: Enum.map_join(values, ",", &cell/1) <> "\r\n"
 

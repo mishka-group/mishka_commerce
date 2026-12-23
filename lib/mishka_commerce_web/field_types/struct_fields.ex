@@ -440,13 +440,21 @@ defmodule MishkaCommerceWeb.FieldTypes.StructFields do
     do: gettext("{$most} or less.", most: Localized.number(most))
 
   defp sentence(:max_len, %{most: most}, _message),
-    do: gettext("{$most} characters at most.", most: Localized.number(most))
+    do:
+      gettext(
+        ".input {$most :number}\n.match $most\none {{{$most} character at most.}}\n* {{{$most} characters at most.}}",
+        most: most
+      )
 
   defp sentence(:min_len, %{kind: kind, least: least}, _message) when kind in [:whole, :number],
     do: gettext("{$least} or more.", least: Localized.number(least))
 
   defp sentence(:min_len, %{least: least}, _message),
-    do: gettext("{$least} characters at least.", least: Localized.number(least))
+    do:
+      gettext(
+        ".input {$least :number}\n.match $least\none {{{$least} character at least.}}\n* {{{$least} characters at least.}}",
+        least: least
+      )
 
   defp sentence(action, _key, _message) when action in [:url, :https_url],
     do: gettext("A web address, such as https://example.com.")

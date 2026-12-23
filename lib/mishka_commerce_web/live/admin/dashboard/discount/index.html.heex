@@ -212,8 +212,10 @@ SPDX-License-Identifier: Apache-2.0
         </div>
         <div :if={@discount.limit_total} class="mt-3.5" data-testid="commerce-discount-limit">
           <div class="mb-1.5 text-[12px] font-bold text-[#17161a]">
-            {gettext("{$uses} uses",
-              uses: List.used_words(@discount.uses_count, @discount.limit_total)
+            {gettext(
+              ".input {$limit :number}\n.match $limit\none {{{$count} of {$limit} use}}\n* {{{$count} of {$limit} uses}}",
+              count: @discount.uses_count,
+              limit: @discount.limit_total
             )}
           </div>
           <Components.meter

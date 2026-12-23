@@ -54,7 +54,7 @@ defmodule MishkaCommerce.Storefront.Policies do
     Enum.map(own, &%{&1 | plugin: texts[&1.slug]}) ++ Enum.reject(brought, &(&1.slug in slugs))
   end
 
-  @doc "The live pages of rules linked from `place`, in the language of the visitor, else in the main one of the shop."
+  @doc "The live pages of rules linked from `place`, in the first language they read that has one."
   @spec links(Visitor.t(), String.t()) :: [%{title: String.t(), href: String.t()}]
   def links(%Visitor{site_id: site_id} = visitor, place) do
     for %{slug: slug, label: label, links: links} <- kinds(site_id),
@@ -63,8 +63,8 @@ defmodule MishkaCommerce.Storefront.Policies do
         do: %{title: Words.said(label), href: href}
   end
 
-  defp linked(%{site_id: site_id, language: language, main: main}, slug) do
-    Enum.find_value(Enum.uniq([language, main]), fn language ->
+  defp linked(%{site_id: site_id, reads: languages}, slug) do
+    Enum.find_value(languages, fn language ->
       Address.plain(site_id, @kind <> slug, language, %{})
     end)
   end
@@ -136,7 +136,7 @@ defmodule MishkaCommerce.Storefront.Policies do
 
       Pages.write(actor, site_id, %{
         name: "Policy #{slug}",
-        title: get_in(Kit.words(), [kind.label, language]) || kind.label,
+        title: Kit.nearest(Kit.words()[kind.label] || %{}, language) || kind.label,
         path: path(slug),
         language: language,
         format: :heex,

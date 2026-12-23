@@ -94,6 +94,11 @@ defmodule MishkaCommerce.Storefront.KitTest do
     end
   end
 
+  test "a language Commerce ships has every word, and one it does not ship is told apart" do
+    for language <- ~w(en en-GB es es-MX ar fa ja), do: assert(Kit.ships?(language), language)
+    for language <- ~w(th de zh-Hant), do: refute(Kit.ships?(language), language)
+  end
+
   test "each page of rules has a text to start from" do
     for slug <- ~w(refunds privacy terms delivery) do
       assert [%{title: _title, text: text} | _] =

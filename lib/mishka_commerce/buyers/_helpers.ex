@@ -11,6 +11,8 @@ defmodule MishkaCommerce.Buyers.Helpers do
   require Ash.Query
 
   alias Ash.Notifier.Notification
+  alias MishkaCmsCore.Accounts.Types.Email
+  alias MishkaCmsCore.Runtime.Idna
   alias MishkaCommerce.Buyers.{Customer, StoreCredit}
   alias MishkaCommerce.Money
 
@@ -30,11 +32,41 @@ defmodule MishkaCommerce.Buyers.Helpers do
     |> Ash.read!(tenant: site_id, authorize?: false)
   end
 
-  @doc "An email as it is kept and compared: no blanks around it, in small letters."
+  @doc """
+  An email as it is kept and compared: no blanks around it, in small letters, and its domain as the mail goes by
+  (`MishkaCmsCore.Accounts.Types.Email.normalize/1`), so the two spellings of one mailbox are one. One that cannot be written
+  that way is kept as it is.
+
+      email(" Ann@Bücher.example ")   #=> "ann@xn--bcher-kva.example"
+  """
   @spec email(term()) :: String.t() | nil
-  def email(text) when is_binary(text), do: text |> String.trim() |> String.downcase()
+  def email(text) when is_binary(text),
+    do: text |> String.trim() |> Email.normalize() |> String.downcase()
+
   def email(%{} = email), do: email |> to_string() |> email()
   def email(_none), do: nil
+
+  @doc "The email for a person to read, its domain in their letters where that is safe (`MishkaCmsCore.Runtime.Idna.display/1`)."
+  @spec readable(term()) :: String.t() | nil
+  def readable(nil), do: nil
+
+  def readable(email) do
+    case email |> to_string() |> String.split("@") do
+      [name, domain] -> name <> "@" <> Idna.display(domain)
+      other -> Enum.join(other, "@")
+    end
+  end
+
+  @doc "What a person typed to find somebody by: a whole email as it is kept, any other text as it is."
+  @spec sought(String.t()) :: String.t()
+  def sought(text), do: if(String.contains?(text, "@"), do: email(text), else: text)
+
+  @doc "The ways the email may have been kept before both spellings were one: as `email/1` gives it, and as a person reads it."
+  @spec spellings(term()) :: [String.t()]
+  def spellings(email) do
+    kept = email(email)
+    Enum.uniq([kept, readable(kept)])
+  end
 
   @doc "A tag as it is kept: one blank between words, none around them."
   @spec tag(String.t()) :: String.t()

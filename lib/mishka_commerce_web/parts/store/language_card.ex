@@ -91,7 +91,7 @@ defmodule MishkaCommerceWeb.Parts.Store.LanguageCard do
         </span>
         <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center gap-1.5">
-            <span lang={@entry.id} class="text-sm font-bold text-[#17161a]">{@entry.name}</span>
+            <span class="text-sm font-bold text-[#17161a]">{@entry.name}</span>
             <Components.pill
               :if={!@entry.shown}
               entry={Design.pill(:mute, gettext("Not in the shop"))}

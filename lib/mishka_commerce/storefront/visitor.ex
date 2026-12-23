@@ -10,13 +10,16 @@ defmodule MishkaCommerce.Storefront.Visitor do
       visitor = Visitor.of(site_id, "es", currency: params["currency"], actor: assigns[:current_user])
 
   `charged` is what the store takes, `currency` what the visitor reads (`MishkaCommerce.Store.Helpers.Rates`). A currency the
-  store does not show is the store's own. A language the shop does not show is its main one.
+  store does not show is the store's own. A language the shop does not show is the nearest one it does, else its main one.
+  `reads` are the languages whose words stand in for each other for them, in order
+  (`MishkaCommerce.Store.Helpers.ShopLanguages.to_read/2`): what has no words in theirs is shown in the first it has.
 
   It costs two queries, for any number of prices after it.
   """
 
   use GuardedStruct
 
+  alias MishkaCmsCore.Runtime.States.TranslationsState
   alias MishkaCommerce.Settings
   alias MishkaCommerce.Store.Helpers.{Rates, ShopLanguages}
 
@@ -24,6 +27,7 @@ defmodule MishkaCommerce.Storefront.Visitor do
     field :site_id, String.t(), enforce: true
     field :language, String.t(), enforce: true
     field :main, String.t(), enforce: true, doc: "The main language of the shop."
+    field :reads, list(String.t()), enforce: true, doc: "The languages they read, in order."
     field :currency, String.t(), enforce: true
     field :charged, String.t(), enforce: true
     field :rates, struct(), enforce: true
@@ -42,11 +46,13 @@ defmodule MishkaCommerce.Storefront.Visitor do
 
   defp of(site_id, language, rates, opts) do
     [main | _others] = shown = ShopLanguages.shown(site_id)
+    language = nearest(site_id, language, shown)
 
     struct!(__MODULE__,
       site_id: site_id,
-      language: if(language in shown, do: language, else: main),
+      language: language,
       main: main,
+      reads: ShopLanguages.to_read(site_id, language),
       currency: read_in(rates, opts[:currency]),
       charged: rates.base,
       rates: rates,
@@ -54,6 +60,12 @@ defmodule MishkaCommerce.Storefront.Visitor do
       actor: opts[:actor]
     )
   end
+
+  defp nearest(site_id, language, [main | _others] = shown) when is_binary(language) do
+    site_id |> TranslationsState.chain(language) |> Enum.find(main, &(&1 in shown))
+  end
+
+  defp nearest(_site_id, _none, [main | _others]), do: main
 
   defp read_in(rates, asked) do
     if asked in Rates.codes(rates), do: asked, else: rates.base

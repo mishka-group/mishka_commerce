@@ -108,6 +108,13 @@ defmodule MishkaCommerce.Test.World do
     drop_news(%{world | here: name, me: nil, stores: Map.put(world.stores, name, ready)})
   end
 
+  @doc "The site of the current store publishes these languages from now on, the main one first."
+  @spec speaks(t(), [String.t()]) :: t()
+  def speaks(world, languages) do
+    world |> site_id() |> speak(languages)
+    world
+  end
+
   defp speak(_site_id, nil), do: :ok
 
   defp speak(site_id, languages),

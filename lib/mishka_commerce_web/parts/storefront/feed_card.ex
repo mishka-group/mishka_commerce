@@ -110,8 +110,8 @@ defmodule MishkaCommerceWeb.Parts.Storefront.FeedCard do
               label={gettext("Products in it")}
               value={
                 gettext("{$count} of {$all}",
-                  count: Localized.number(@feed.facts.count),
-                  all: Localized.number(@feed.all)
+                  count: @feed.facts.count,
+                  all: @feed.all
                 )
               }
               note={gettext("of the products on sale")}
@@ -205,8 +205,20 @@ defmodule MishkaCommerceWeb.Parts.Storefront.FeedCard do
   defp left_out(%{facts: %{left_out: reasons}}) do
     reasons
     |> Enum.sort_by(&(-elem(&1, 1)))
-    |> Enum.map(fn {why, count} -> "#{Localized.number(count)} #{why(why)}" end)
+    |> Enum.map(fn {why, count} -> kept_out(why, count) end)
     |> Localized.list()
+  end
+
+  defp kept_out("no_photo", count), do: gettext("{$count} no photo", count: count)
+  defp kept_out("no_price", count), do: gettext("{$count} no price", count: count)
+  defp kept_out("no_barcode", count), do: gettext("{$count} no barcode", count: count)
+  defp kept_out("no_sku", count), do: gettext("{$count} no SKU", count: count)
+
+  defp kept_out(_other, count) do
+    gettext(
+      ".input {$count :number}\n.match $count\none {{{$count} does not fit}}\n* {{{$count} do not fit}}",
+      count: count
+    )
   end
 
   defp why("no_photo"), do: gettext("no photo")

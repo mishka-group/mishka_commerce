@@ -30,6 +30,8 @@ A `my_` function of the domain is a signed-in buyer's own.
 - **A customer that is erased or merged away takes no change** (`Changes.StillHere`), and a list of customers leaves
   them out.
 - **The email of a customer with an account is the account's**: the staff cannot change it.
+- **An email is kept in one spelling**, the domain in ASCII letters. Ask with `Buyers.Helpers.sought/1`, show with
+  `Buyers.Helpers.readable/1`. `Buyers.Spellings` mends the rows from before and names two customers of one mailbox.
 - **News needs a yes and an address that is not quiet**: `Buyers.agreed?/2` and `Store.Mailboxes.quiet?/2`.
 
 ## Traps already met
