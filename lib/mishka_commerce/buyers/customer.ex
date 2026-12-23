@@ -80,6 +80,7 @@ defmodule MishkaCommerce.Buyers.Customer do
   alias MishkaCommerce.Buyers.Validations.EmailIsTheirs
   alias MishkaCommerce.Events
   alias MishkaCommerce.Resources.Changes.Ask
+  alias MishkaCommerce.Resources.Types.Language
 
   @names ["admin:dashboard:commerce:customer", "admin:api:commerce:customer"]
   @contact [:name, :local_name, :email, :phone, :language]
@@ -464,9 +465,8 @@ defmodule MishkaCommerce.Buyers.Customer do
       constraints max_length: 32
     end
 
-    attribute :language, :string do
+    attribute :language, Language do
       public? true
-      constraints max_length: 12
       description "The language they are written to in, a code of the site's."
     end
 

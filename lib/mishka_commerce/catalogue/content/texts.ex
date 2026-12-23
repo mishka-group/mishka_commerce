@@ -12,6 +12,7 @@ defmodule MishkaCommerce.Catalogue.Content.Texts do
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCommerce.Catalogue.{Content, ProductText}
   alias MishkaCommerce.Catalogue.Helpers.Address
+  alias MishkaCommerce.Resources.Types.Language
 
   @words [:name, :tagline, :description, :seo_title, :seo_description, :state]
   @former 20
@@ -23,7 +24,7 @@ defmodule MishkaCommerce.Catalogue.Content.Texts do
 
   def rows(given, %{site_id: site_id, current: %{texts: held}} = state) do
     [main | _others] = languages = Languages.site(site_id)
-    texts = Enum.map(given || [], &%{&1 | language: canonical(&1.language)})
+    texts = Enum.map(given || [], &%{&1 | language: Language.known(&1.language)})
 
     with :ok <- known(texts, languages),
          :ok <- named(texts, held, main),
@@ -32,13 +33,6 @@ defmodule MishkaCommerce.Catalogue.Content.Texts do
         for %{language: language} = text <- held, language not in languages, do: {text, %{}}
 
       {:ok, rows ++ dropped}
-    end
-  end
-
-  defp canonical(language) do
-    case Languages.canonical(language) do
-      {:ok, known} -> known
-      _unknown -> language
     end
   end
 

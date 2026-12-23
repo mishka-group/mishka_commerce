@@ -71,6 +71,7 @@ defmodule MishkaCommerce.Orders.Order do
   alias MishkaCommerce.Orders.{Facts, FlowStep, OrderEvent, OrderLine, Signals}
   alias MishkaCommerce.Permissions
   alias MishkaCommerce.Resources.Changes.Tell
+  alias MishkaCommerce.Resources.Types.Language
 
   @names ["admin:dashboard:commerce:order", "admin:api:commerce:order"]
 
@@ -428,7 +429,7 @@ defmodule MishkaCommerce.Orders.Order do
       constraints min_length: 3, max_length: 3
     end
 
-    attribute :language, :string, public?: true, constraints: [max_length: 20]
+    attribute :language, Language, public?: true
 
     for {name, about} <- [
           items_minor: "Every line before its discount.",

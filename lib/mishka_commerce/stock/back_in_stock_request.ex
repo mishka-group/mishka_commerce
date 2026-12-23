@@ -52,6 +52,7 @@ defmodule MishkaCommerce.Stock.BackInStockRequest do
   alias MishkaCommerce.Buyers.Calculations.InOtherLetters
   alias MishkaCommerce.Events
   alias MishkaCommerce.Resources.Changes.{LinkKey, Tell}
+  alias MishkaCommerce.Resources.Types.Language
   alias MishkaCommerce.Stock.Actions.BackInStock
 
   postgres do
@@ -132,7 +133,7 @@ defmodule MishkaCommerce.Stock.BackInStockRequest do
         sensitive?: true,
         constraints: [max_length: 160, match: ~r/\A[^\s@]+@[^\s@]+\.[^\s@]+\z/]
 
-      argument :language, :string, constraints: [max_length: 20]
+      argument :language, Language
       argument :consent, :boolean, allow_nil?: false, default: false
       run &BackInStock.ask/2
     end
@@ -227,10 +228,7 @@ defmodule MishkaCommerce.Stock.BackInStockRequest do
     uuid_v7_primary_key :id
     attribute :email, Email, allow_nil?: false, sensitive?: true
 
-    attribute :language, :string do
-      public? true
-      constraints max_length: 20
-    end
+    attribute :language, Language, public?: true
 
     attribute :state, :atom do
       allow_nil? false
