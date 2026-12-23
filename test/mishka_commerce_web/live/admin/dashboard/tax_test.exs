@@ -81,6 +81,22 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.TaxTest do
     assert MishkaCommerce.tax_places!(:test, scope(store)) == []
   end
 
+  test "a state typed before a country without states was picked goes nowhere", %{
+    site: site,
+    store: store
+  } do
+    view = opened(site)
+    view |> element("[data-testid=commerce-tax-collect-open]") |> render_click()
+    at_rest(view)
+    form = element(view, "#commerce-tax-collect form")
+    render_change(form, %{"form" => %{"country" => "US"}})
+    render_change(form, %{"form" => %{"country" => "US", "region" => "C!"}})
+    render_change(form, %{"form" => %{"country" => "DE"}})
+    render_submit(form, %{"form" => %{"country" => "DE"}})
+    at_rest(view)
+    assert [%{country: "DE", region: nil}] = MishkaCommerce.tax_places!(:test, scope(store))
+  end
+
   test "a press waits for no provider, and a place it refuses says why with a way on", %{
     site: site,
     store: store

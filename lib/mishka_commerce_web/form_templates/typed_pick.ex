@@ -170,15 +170,16 @@ defmodule MishkaCommerceWeb.FormTemplates.TypedPick do
     alias MishkaGervaz.Form.Web.Events.SubmitHandler.Default
     alias Phoenix.LiveView.Socket
 
-    @doc "The form's own save, once every picker still open is settled."
-    @spec submit(State.t(), map(), Socket.t()) :: Socket.t()
-    def submit(state, params, socket) do
+    @doc "The form's own save (`save`, gervaz's when none is given), once every picker still open is settled."
+    @spec submit(State.t(), map(), Socket.t(), (State.t(), map(), Socket.t() -> Socket.t())) ::
+            Socket.t()
+    def submit(state, params, socket, save \\ &Default.submit/3) do
       settled = TypedPick.settle(state, socket)
       now = settled.assigns.form_state
 
       case TypedPick.untaken(now) do
         none when none == %{} ->
-          Default.submit(now, params, settled)
+          save.(now, params, settled)
 
         _typed ->
           refused = %{TypedPick.refuse(now) | failed_saves: now.failed_saves + 1}
