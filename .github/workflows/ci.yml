@@ -27,6 +27,10 @@ jobs:
       credence-task: mishka_commerce.credence
       sobelow: true
       # Postgres 18 for the suite, its schema made from the resources it reaches, the core's included;
-      # the migrations are generated here, never committed.
+      # the migrations are generated here, never committed. The languages amounts are written in are fetched too:
+      # a test fetches nothing (`config/test.exs`).
       postgres: true
-      pre-test: mix ash.codegen ci
+      pre-test: |
+        mix ash.codegen ci
+        mix localize.download_locales ar de fa
+      partitions: 3

@@ -8,7 +8,8 @@ defmodule MishkaCommerce.Storefront.Feeds do
   (`MishkaCommerce.Storefront.PlainFeed`), and each other format is a plugin's.
 
   The products are read as a guest, in the main language of the shop, a hundred at a time, and what a plugin keeps back
-  (`commerce:product:before_show`) is in no feed. A feed is a file made ahead (`MishkaCommerce.Storefront.ProductFeed`): a request
+  (`commerce:product:before_show`) is in no feed. One with no address, while the page of a product
+  is missing or not shown, is left out as `"no_page"`. A feed is a file made ahead (`MishkaCommerce.Storefront.ProductFeed`): a request
   for it reads the file and never the products. A product counts once, and is in when one of its variants is.
   Its parts are packed here and nowhere else, a thousand things in each, so unpacking one is bounded.
   """
@@ -17,8 +18,8 @@ defmodule MishkaCommerce.Storefront.Feeds do
 
   alias MishkaCmsCore.Runtime.Seo
   alias MishkaCmsCore.Runtime.States.SiteState
+  alias MishkaCommerce.{Amount, Failure, Plugins, Settings}
   alias MishkaCommerce.Catalogue.Product
-  alias MishkaCommerce.{Failure, Plugins, Settings}
   alias MishkaCommerce.Plugin.Feed
 
   alias MishkaCommerce.Storefront.{
@@ -26,7 +27,6 @@ defmodule MishkaCommerce.Storefront.Feeds do
     FeedPart,
     Items,
     ProductFeed,
-    RichData,
     Shown,
     Thing,
     Visitor
@@ -245,6 +245,7 @@ defmodule MishkaCommerce.Storefront.Feeds do
     }
   end
 
+  defp why([]), do: "no_page"
   defp why([{:ok, {:skip, reason}} | _]) when reason in @known, do: to_string(reason)
   defp why(_other), do: "other"
 
@@ -298,10 +299,10 @@ defmodule MishkaCommerce.Storefront.Feeds do
   defp priced(thing, nil), do: thing
 
   defp priced(thing, %{was: nil, amount: amount}),
-    do: %{thing | price: RichData.number(amount)}
+    do: %{thing | price: Amount.plain(amount)}
 
   defp priced(thing, %{was: was, amount: amount}),
-    do: %{thing | price: RichData.number(was), sale_price: RichData.number(amount)}
+    do: %{thing | price: Amount.plain(was), sale_price: Amount.plain(amount)}
 
   defp grouped(thing, %{public_variants: [_one]}, _variant), do: thing
 

@@ -10,10 +10,10 @@
         {
           "key": "std",
           "name": "Standard parcel",
-          "price_minor": 600,
-          "free_from_minor": 8000,
+          "price": "600",
+          "free_from": "8000",
           "takes": "1 to 2 days",
-          "per_extra_kg_minor": 0
+          "per_kg": "0"
         }
       ]
     },
@@ -35,10 +35,10 @@
         {
           "key": "intl",
           "name": "International, tracked",
-          "price_minor": 2400,
-          "free_from_minor": null,
+          "price": "2400",
+          "free_from": null,
           "takes": "5 to 9 days",
-          "per_extra_kg_minor": 0
+          "per_kg": "0"
         }
       ]
     }
@@ -62,8 +62,8 @@
       "604-8006"
     ],
     "km": 4,
-    "price_minor": 500,
-    "from_minor": 3000,
+    "price": "500",
+    "smallest": "3000",
     "takes": "same"
   }
 }

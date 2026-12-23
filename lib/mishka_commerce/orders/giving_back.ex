@@ -35,11 +35,17 @@ defmodule MishkaCommerce.Orders.GivingBack do
     money(Enum.sum(minor), order)
   end
 
-  @doc "The money of `order` a person has to look at, the oldest first: also what came after it was canceled."
+  @doc """
+  The money of `order` a person has to look at, the oldest first: what came after it was canceled, and what it had and is
+  gone. Money it has is never of these, whatever its mark says.
+  """
   @spec needing(struct()) :: [Payment.t()]
   def needing(%{id: id, site_id: site_id}) do
     Payment
-    |> Ash.Query.filter((order_id == ^id or late_order_id == ^id) and not is_nil(needs))
+    |> Ash.Query.filter(
+      (order_id == ^id and needs == :money_gone) or
+        (is_nil(order_id) and late_order_id == ^id and not is_nil(needs))
+    )
     |> Ash.Query.sort(needs_since: :asc)
     |> Ash.read!(tenant: site_id, authorize?: false)
   end

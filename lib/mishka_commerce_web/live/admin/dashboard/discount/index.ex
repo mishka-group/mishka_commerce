@@ -31,7 +31,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
   alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.States.SiteState
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, LivePage, RecordPage, Windows}
-  alias MishkaCommerce.{Catalogue, Events, Failure, Offers}
+  alias MishkaCommerce.{Amount, Catalogue, Events, Failure, Offers}
   alias MishkaCommerce.Catalogue.Collections
   alias MishkaCommerce.Offers.Changes.WhatChanged
   alias MishkaCommerce.Offers.{CodeFile, CodesForm, Discount, Examples, Figures, History, Kinds}
@@ -328,7 +328,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
       },
       %{
         label: gettext("Sales with it"),
-        value: Words.money(sales || 0, discount.currency),
+        value: Amount.words(sales || Amount.of(discount.currency, 0)),
         note: gettext("in 30 days"),
         icon: "trend",
         tone: :blue,
@@ -336,7 +336,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
       },
       %{
         label: gettext("Given away"),
-        value: Words.money(given || 0, discount.currency),
+        value: Amount.words(given || Amount.of(discount.currency, 0)),
         note: List.back(sales, given) || gettext("in 30 days"),
         icon: "gift",
         tone: :warn,
@@ -344,7 +344,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
       },
       %{
         label: gettext("Average order with it"),
-        value: average(sales, uses, discount.currency),
+        value: average(sales, uses),
         note: gettext("in 30 days"),
         icon: "cart",
         tone: :ok,
@@ -353,10 +353,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
     ]
   end
 
-  defp average(sales, uses, currency) when is_integer(sales) and is_integer(uses) and uses > 0,
-    do: Words.money(div(sales, uses), currency)
+  defp average(%Money{} = sales, uses) when is_integer(uses) and uses > 0,
+    do: sales |> Money.div!(uses) |> Amount.round() |> Amount.words()
 
-  defp average(_sales, _uses, _currency), do: "–"
+  defp average(_sales, _uses), do: "–"
 
   defp tries do
     [
@@ -377,8 +377,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
   defp how(%{automatic: true}), do: gettext("By itself, every cart that fits")
   defp how(_by_code), do: gettext("A code the buyer types")
 
-  defp from(%{cart_from_minor: 0}), do: gettext("Any cart")
-  defp from(%{cart_from_minor: minor, currency: currency}), do: Words.money(minor, currency)
+  defp from(%{cart_from: from}),
+    do: if(Money.positive?(from), do: Amount.words(from), else: gettext("Any cart"))
 
   defp who(%{first_order_only: true} = discount),
     do: gettext("{$who}, on a first order", who: buyers(discount))

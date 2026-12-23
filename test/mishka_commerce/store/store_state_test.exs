@@ -106,7 +106,7 @@ defmodule MishkaCommerce.Store.StoreStateTest do
       world = opened() |> person(:owner)
       MishkaCommerce.show_currency!(%{code: "EUR", rate: "0.9"}, as(world))
 
-      assert {:ok, %{currency: "GBP", goal_minor: nil}} =
+      assert {:ok, %{currency: "GBP", goal: nil}} =
                MishkaCommerce.change_store_currency(
                  profile(world),
                  %{currency: "GBP"},

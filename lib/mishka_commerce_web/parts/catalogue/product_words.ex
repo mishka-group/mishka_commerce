@@ -12,10 +12,11 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductWords do
 
   alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.Languages
-  alias MishkaCommerce.Catalogue.Helpers.Stores
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerceWeb.Parts.Catalogue.{Margin, ProductRow, VariantRow}
-  alias MishkaCommerceWeb.Shared.{DoneBy, Money}
+  alias MishkaCommerceWeb.Shared.DoneBy
+  alias MishkaCommerceWeb.Shared.Money, as: MoneyWords
   alias MishkaCommerceWeb.Templates.Gate
 
   @doc "What the pill of the stock says, and its tone. Nothing for a product nobody counts."
@@ -121,7 +122,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductWords do
     )
   end
 
-  def sums(%{listed: %{units: units, currency: currency}, variants: variants} = product) do
+  def sums(%{listed: %{units: units}, variants: variants} = product) do
     held = Enum.sum_by(variants, & &1.listed.held)
 
     first =
@@ -132,12 +133,11 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductWords do
       )
 
     case worth(product) do
-      nothing when nothing in [nil, 0] ->
+      nil ->
         first
 
-      minor ->
-        amount = minor |> Stores.money(currency) |> Money.words()
-        first <> " " <> gettext("Stock worth {$amount} at cost.", amount: amount)
+      worth ->
+        first <> " " <> gettext("Stock worth {$amount} at cost.", amount: MoneyWords.words(worth))
     end
   end
 
@@ -145,10 +145,16 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductWords do
   defp worth(%{is_set: true}), do: nil
 
   defp worth(%{variants: variants}) do
-    costs = Enum.map(variants, &{Gate.open(&1).cost_minor, &1.listed.on_shelf})
+    costs = Enum.map(variants, &{Gate.open(&1).cost, &1.listed.on_shelf})
 
-    if Enum.all?(costs, fn {cost, _units} -> is_integer(cost) end),
-      do: Enum.sum_by(costs, fn {cost, units} -> cost * units end)
+    with [_one | _more] <- costs,
+         true <- Enum.all?(costs, fn {cost, _units} -> cost end),
+         sum = Amount.sum(costs),
+         true <- Money.positive?(sum) do
+      sum
+    else
+      _none_or_unknown -> nil
+    end
   end
 
   @doc "What a buyer can do when it is sold out."
@@ -184,15 +190,10 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductWords do
     end
   end
 
-  defp priced(%{parts: parts, listed: %{currency: currency}} = product) do
-    if Enum.all?(parts, & &1.part_variant.price_minor) do
-      sum =
-        parts
-        |> Enum.sum_by(&(&1.quantity * &1.part_variant.price_minor))
-        |> Stores.money(currency)
-        |> Money.words()
-
-      priced(product, sum)
+  defp priced(%{parts: [_one | _more] = parts} = product) do
+    if Enum.all?(parts, & &1.part_variant.price) do
+      sum = parts |> Enum.map(&{&1.part_variant.price, &1.quantity}) |> Amount.sum()
+      priced(product, MoneyWords.words(sum))
     end
   end
 

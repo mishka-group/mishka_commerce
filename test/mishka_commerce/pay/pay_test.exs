@@ -66,8 +66,6 @@ defmodule MishkaCommerce.PayTest do
     world
   end
 
-  defp by_hand?, do: match?({:ok, _here}, MishkaPay.Provider.fetch("offline"))
-
   describe "a checkout" do
     test "uses the test keys in test mode, and the answer says so" do
       cart = Ecto.UUID.generate()

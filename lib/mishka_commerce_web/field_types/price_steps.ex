@@ -5,13 +5,13 @@
 defmodule MishkaCommerceWeb.FieldTypes.PriceSteps do
   @moduledoc """
   A price for each size of cart, row by row: "from $50.00 it costs $3.00". The field is a list of
-  `%{"from_minor" => 5000, "price_minor" => 300}`.
+  `%{"from" => from, "price" => price}`, each amount as `MishkaCommerce.Amount.kept/1` keeps it.
 
       field :steps, MishkaCommerceWeb.FieldTypes.PriceSteps do
-        options fn state -> [currency: FormStore.currency(state), cart: 99_999_900, price: 9_999_900] end
+        options fn state -> [currency: FormStore.currency(state), cart: 999_999, price: 99_999] end
       end
 
-  `options` are the `:currency`, and the most a `:cart` and a `:price` may be, in its smallest unit. A row that is not right
+  `options` are the `:currency`, and the most a `:cart` and a `:price` may be. A row that is not right
   stays as it was typed with a sentence under it, and a new row with nothing in it is dropped on save. The rows are drawn
   the same with names of text and of atoms, which is what the guarded struct of a resource makes of them.
   """
@@ -21,6 +21,7 @@ defmodule MishkaCommerceWeb.FieldTypes.PriceSteps do
   use Phoenix.Component
   use Gettext, backend: MishkaCmsCore.Gettext
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Helpers.Shapes
   alias MishkaCommerceWeb.FieldTypes.{Money, Options}
   alias MishkaCommerceWeb.UIAdapter
@@ -47,7 +48,7 @@ defmodule MishkaCommerceWeb.FieldTypes.PriceSteps do
           <span class="flex-none text-xs font-semibold text-[#6f6d68]">{gettext("From")}</span>
           <UIAdapter.money_input
             id={row.id <> "-from"}
-            name={row.input <> "[from_minor]"}
+            name={row.input <> "[from]"}
             value={row.from}
             currency={@currency}
             label={gettext("Row {$number}: from which cart on", number: row.index + 1)}
@@ -58,7 +59,7 @@ defmodule MishkaCommerceWeb.FieldTypes.PriceSteps do
           <span class="flex-none text-xs font-semibold text-[#6f6d68]">{gettext("it costs")}</span>
           <UIAdapter.money_input
             id={row.id <> "-price"}
-            name={row.input <> "[price_minor]"}
+            name={row.input <> "[price]"}
             value={row.price}
             currency={@currency}
             label={gettext("Row {$number}: what the delivery costs", number: row.index + 1)}
@@ -97,8 +98,8 @@ defmodule MishkaCommerceWeb.FieldTypes.PriceSteps do
       index: index,
       id: "#{assigns.id}-#{index}",
       input: "#{assigns.name}[#{index}]",
-      from: Money.text(row["from_minor"], currency),
-      price: Money.text(row["price_minor"], currency),
+      from: Money.text(row["from"], currency),
+      price: Money.text(row["price"], currency),
       problem: row["problem"]
     }
   end
@@ -115,10 +116,9 @@ defmodule MishkaCommerceWeb.FieldTypes.PriceSteps do
   defp read(%{"none" => _marker}, _options, _open?), do: []
 
   defp read(row, options, open?) do
-    typed = Map.take(row, ["from_minor", "price_minor"])
+    typed = Map.take(row, ["from", "price"])
 
-    case {amount(typed["from_minor"], options, :cart),
-          amount(typed["price_minor"], options, :price)} do
+    case {amount(typed["from"], options, :cart), amount(typed["price"], options, :price)} do
       {{:ok, nil}, {:ok, nil}} -> if(open?, do: [%{}], else: [])
       {{:ok, from}, {:ok, price}} -> [whole(from, price, open?)]
       {{:error, sentence}, _price} -> [Map.put(typed, "problem", sentence)]
@@ -127,7 +127,7 @@ defmodule MishkaCommerceWeb.FieldTypes.PriceSteps do
   end
 
   defp whole(from, price, open?) do
-    row = %{"from_minor" => from, "price_minor" => price}
+    row = %{"from" => kept(from), "price" => kept(price)}
 
     if open? or (from && price),
       do: row,
@@ -135,7 +135,10 @@ defmodule MishkaCommerceWeb.FieldTypes.PriceSteps do
   end
 
   defp amount(typed, options, what),
-    do: Money.read(typed, currency: options[:currency], max: options[what])
+    do: Money.read(typed, kept: :amount, currency: options[:currency], max: options[what])
+
+  defp kept(nil), do: nil
+  defp kept(amount), do: Amount.kept(amount)
 
   @impl true
   def validate(rows, _config) do

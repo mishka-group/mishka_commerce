@@ -25,7 +25,7 @@ defmodule MishkaCommerce.Store.Helpers.Rates do
 
   ## Rounding
 
-  `Money.convert/3` rounds half up to the currency's smallest unit (ADR 0004). `show/3` then makes the
+  `convert/3` rounds half up to the currency's smallest unit (`MishkaCommerce.Amount.round/1`). `show/3` then makes the
   price neat while `commerce.languages.round_shown` is on (`neat/1`). `convert/3` never does: a sum is
   converted with it.
 
@@ -34,7 +34,7 @@ defmodule MishkaCommerce.Store.Helpers.Rates do
 
   use GuardedStruct
 
-  alias MishkaCommerce.{Failure, Money, Plugins, Settings}
+  alias MishkaCommerce.{Amount, Failure, Plugins, Settings}
   alias MishkaCommerce.Plugin.Market
   alias MishkaCommerce.Store.ShownCurrency
 
@@ -83,7 +83,7 @@ defmodule MishkaCommerce.Store.Helpers.Rates do
 
   @doc "The price as a visitor reads it in the currency `code`, or `:error` when it is not shown."
   @spec show(t(), Money.t(), String.t()) :: {:ok, Money.t()} | :error
-  def show(%__MODULE__{base: base}, %Money{currency: base} = money, base), do: {:ok, money}
+  def show(%__MODULE__{base: base}, money, base), do: own(money, base)
 
   def show(%__MODULE__{neat?: neat?} = rates, money, code) do
     with {:ok, shown} <- convert(rates, money, code),
@@ -92,13 +92,23 @@ defmodule MishkaCommerce.Store.Helpers.Rates do
 
   @doc "`money` at the store's rate, rounded half up and not made neat, so that a sum of them stays right."
   @spec convert(t(), Money.t(), String.t()) :: {:ok, Money.t()} | :error
-  def convert(%__MODULE__{base: base}, %Money{currency: base} = money, base), do: {:ok, money}
+  def convert(%__MODULE__{base: base}, money, base), do: own(money, base)
 
-  def convert(%__MODULE__{base: base, rates: rates}, %Money{currency: base} = money, code) do
-    case rates do
-      %{^code => rate} -> Money.convert(money, rate, code)
+  def convert(%__MODULE__{base: base, rates: rates}, money, code) do
+    with {:ok, own} <- own(money, base),
+         %{^code => rate} <- rates do
+      {:ok, converted(own, rate, code)}
+    else
       _not_shown -> :error
     end
+  end
+
+  defp own(%Money{currency: currency} = money, base),
+    do: if(to_string(currency) == base, do: {:ok, money}, else: :error)
+
+  defp converted(%{currency: base} = money, rate, code) do
+    %{currency: to} = Amount.least(code)
+    money |> Money.to_currency!(to, %{base => Decimal.new(1), to => rate}) |> Amount.round()
   end
 
   @doc """
@@ -108,20 +118,15 @@ defmodule MishkaCommerce.Store.Helpers.Rates do
       $21.34 -> $21.99    ¥1,493 -> ¥1,500    $0.00 -> $0.00
   """
   @spec neat(Money.t()) :: Money.t()
-  def neat(%Money{minor: minor} = money) when minor <= 0, do: money
-
-  def neat(%Money{minor: minor, currency: currency} = money) do
-    case Money.digits(currency) do
-      0 ->
-        %{money | minor: up(minor, 10)}
-
-      digits ->
-        unit = Integer.pow(10, digits)
-        %{money | minor: up(minor, unit) - max(div(unit, 100), 1)}
+  def neat(%Money{currency: currency, amount: amount} = money) do
+    cond do
+      not Money.positive?(money) -> money
+      Amount.places(currency) == 0 -> Amount.of(currency, up(amount, -1))
+      true -> Amount.of(currency, Decimal.sub(up(amount, 0), "0.01"))
     end
   end
 
-  defp up(minor, step), do: div(minor + step - 1, step) * step
+  defp up(amount, places), do: Decimal.round(amount, places, :ceiling)
 
   @doc """
   Which of a typed rate and a plugin's (`given/2`) counts for a currency, by the setting
@@ -189,9 +194,7 @@ defmodule MishkaCommerce.Store.Helpers.Rates do
   @doc "A price to show a rate with: 24 in a currency with decimals, 2400 in one without."
   @spec example(String.t()) :: Money.t()
   def example(currency) do
-    whole = if Money.digits(currency) == 0, do: 2_400, else: 24
-    {:ok, money} = Money.new(whole * Integer.pow(10, Money.digits(currency)), currency)
-    money
+    Amount.of(currency, if(Amount.places(currency) == 0, do: 2_400, else: 24))
   end
 
   @doc """

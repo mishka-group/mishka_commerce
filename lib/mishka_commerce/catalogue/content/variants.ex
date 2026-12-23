@@ -13,16 +13,16 @@ defmodule MishkaCommerce.Catalogue.Content.Variants do
   alias MishkaCommerce.Catalogue.Content.Options
 
   @facts [
-    :price_minor,
-    :compare_at_minor,
-    :cost_minor,
+    :price,
+    :compare_at,
+    :cost,
     :barcode,
     :weight_grams,
     :low_from,
     :active,
     :kind_data
   ]
-  @copied [:price_minor, :compare_at_minor, :cost_minor, :weight_grams, :low_from]
+  @copied [:price, :compare_at, :cost, :weight_grams, :low_from]
 
   @doc "What the variants become, nil when neither they nor the options were given."
   @spec rows([map()] | nil, Content.state()) ::

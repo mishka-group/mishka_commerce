@@ -112,6 +112,9 @@ jobs:
 
       - run: MIX_ENV=test mix compile --warnings-as-errors
 
+      # The languages amounts are written in. A test fetches nothing (`config/test.exs`), so they go along in the build.
+      - run: MIX_ENV=test mix localize.download_locales ar de fa
+
       - name: Pack the build for the other jobs
         run: tar --zstd -cf "$RUNNER_TEMP/build.tar.zst" deps _build mix.lock
 

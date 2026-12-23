@@ -6,7 +6,7 @@ defmodule MishkaCommerce.Orders.OnSaleTest do
   # What a product keeps of its stock, as orders take it and give it back.
   use MishkaCommerce.Test.Case, async: true
 
-  import MishkaCommerce.Test.Catalogue, only: [live: 3, variant: 2]
+  import MishkaCommerce.Test.Catalogue, only: [live: 3, money_of: 2, variant: 2]
   import MishkaCommerce.Test.Pay, only: [bought: 3]
   import MishkaCommerce.Test.Sales
   import MishkaCommerce.Test.Shop, except: [orders: 1, paid: 3]
@@ -83,7 +83,12 @@ defmodule MishkaCommerce.Orders.OnSaleTest do
 
   test "a price that moves while an order waits is there after the cancel", %{world: world} do
     world = waits(world, :sale)
-    MishkaCommerce.reprice_variant!(variant(world, :mug), %{price_minor: 4000}, as(world))
+
+    MishkaCommerce.reprice_variant!(
+      variant(world, :mug),
+      %{price: money_of(world, 4000)},
+      as(world)
+    )
 
     world
     |> assert_kept(:mug, {true, 4000})
@@ -107,7 +112,7 @@ defmodule MishkaCommerce.Orders.OnSaleTest do
     assert {:error, _taken_back} =
              Ash.transact(Order, fn ->
                fun.()
-               assert kept(world, :mug) == inside
+               assert_kept(world, :mug, inside)
                {:error, :taken_back}
              end)
   end

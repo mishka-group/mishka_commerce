@@ -9,7 +9,7 @@ defmodule MishkaCommerce.Storefront.RichData do
   store charges.
   """
 
-  alias MishkaCommerce.Money
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Storefront.{Item, Price, Visitor}
 
   @context "https://schema.org"
@@ -55,28 +55,23 @@ defmodule MishkaCommerce.Storefront.RichData do
   end
 
   defp offer(%{from?: false, amount: amount}),
-    do: %{"@type" => "Offer", "price" => number(amount)}
+    do: %{"@type" => "Offer", "price" => Amount.plain(amount)}
 
   defp offer(%{amount: amount, most: most}) do
-    %{"@type" => "AggregateOffer", "lowPrice" => number(amount), "highPrice" => number(most)}
+    %{
+      "@type" => "AggregateOffer",
+      "lowPrice" => Amount.plain(amount),
+      "highPrice" => Amount.plain(most)
+    }
   end
 
   defp common(item, price, url) do
     %{
-      "priceCurrency" => price.amount.currency,
+      "priceCurrency" => to_string(price.amount.currency),
       "availability" => "#{@context}/#{@there[item.note]}",
       "url" => url
     }
   end
-
-  @doc "An amount as a feed and a search engine write it: `28.00`."
-  @spec number(Money.t()) :: String.t()
-  def number(%Money{currency: currency} = money),
-    do:
-      money
-      |> Money.amount()
-      |> Decimal.round(Money.digits(currency))
-      |> Decimal.to_string(:normal)
 
   @doc "The way to a page: the shop, then what is given, `{name, address}` each."
   @spec way([{String.t(), String.t() | nil}]) :: map() | nil

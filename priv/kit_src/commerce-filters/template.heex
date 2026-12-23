@@ -58,7 +58,7 @@
           </div>
         </fieldset>
         <fieldset :for={option <- filters.options} class="flex flex-col">
-          <legend class="text-sm font-semibold">{option.name}</legend>
+          <legend class="text-sm font-semibold"><bdi>{option.label}</bdi></legend>
           <div class="grid max-h-64 grid-cols-2 gap-x-4 overflow-y-auto">
             <.component
               :for={value <- option.values}
@@ -66,9 +66,9 @@
               site={site_name()}
               kind="tick"
               name={"option[" <> option.name <> "][]"}
-              value={value}
-              label={value}
-              checked={value in Map.get(asked.options, option.name, [])}
+              value={value.value}
+              label={value.label}
+              checked={value.value in Map.get(asked.options, option.name, [])}
             />
           </div>
         </fieldset>
@@ -98,12 +98,13 @@
     class="flex flex-wrap gap-2"
     data-role="commerce-filters-on"
   >
-    <li :for={{label, href} <- chosen(asked, assigns)}>
+    <li :for={{label, href} <- chosen(asked, filters, assigns)}>
       <.link
         patch={href}
         class="inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark border-edge bg-surface dark:border-edge-dark dark:bg-surface-dark"
       >
-        <span class="sr-only">{t("Remove")}</span> {label} <span aria-hidden="true">×</span>
+        <span class="sr-only">{t("Remove")}</span> <bdi>{label}</bdi>
+        <span aria-hidden="true">×</span>
       </.link>
     </li>
     <li>

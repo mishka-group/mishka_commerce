@@ -128,8 +128,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CollectionsTest do
     render_submit(form, %{"form" => %{"name" => "Cheap", "kind" => "rule", "rules" => rules}})
     assert at_rest(view) =~ "It filled itself."
 
-    assert [%{kind: :hand}, %{kind: :rule, rules: [%{"value" => 3000}]}] =
+    assert [%{kind: :hand}, %{kind: :rule, rules: [%{"value" => kept}]}] =
              world |> all() |> Enum.sort_by(& &1.kind)
+
+    assert kept == %{"amount" => "30.00", "currency" => "USD"}
   end
 
   test "a rule half typed does not stop one made by hand, and is there again for one by a rule",
@@ -379,7 +381,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CollectionsTest do
     } do
       rules = [{"type", "is", "Mugs"}, {"price", "under", 6000}, {"text", "has", "o"}]
       world = collection(world, :three, rules: rules)
-      [type, _price, text] = rules(rules)
+      [type, _price, text] = rules(world, rules)
       view = keeper |> page(world, :three) |> paused()
 
       changes(world, :three, &MishkaCommerce.drop_collection_rule(&1, type, &2))

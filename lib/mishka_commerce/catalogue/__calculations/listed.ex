@@ -57,8 +57,8 @@ defmodule MishkaCommerce.Catalogue.Calculations.Listed do
       sold: -Enum.sum_by(shelf, & &1.sold_lately),
       waiting: Enum.sum_by(shelf, & &1.waiting),
       currency: currency,
-      from: Stores.money(product.price_from, currency),
-      to: Stores.money(product.price_to, currency)
+      from: product.price_from,
+      to: product.price_to
     })
   end
 

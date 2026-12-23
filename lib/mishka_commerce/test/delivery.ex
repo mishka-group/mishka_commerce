@@ -11,20 +11,24 @@ defmodule MishkaCommerce.Test.Delivery do
       world()
       |> store(:kiln)
       |> zone(:home, ["US"])
-      |> rate(:post, :home, price_minor: 600, free_from_minor: 8_000)
-      |> offers(country: "US", subtotal_minor: 4_800)
-      #=> %MishkaCommerce.Delivery.Answer{offers: [%{name: "Post", price_minor: 600}]}
+      |> rate(:post, :home, price: "6.00", free_from: "80.00")
+      |> offers(country: "US", subtotal: "48.00")
+      #=> %MishkaCommerce.Delivery.Answer{offers: [%{name: "Post", price: Money.new(:USD, "6.00")}]}
 
   `courier/2`, `own_rate/4` and `measured/2` put a courier, a rate and a map of a plugin in that do what a function says, for this
   store alone.
+
+  An amount is text in the money of the store, as `MishkaCommerce.Test.Catalogue.money_of/2` takes one.
 
   A store of the kit is at home in the country of its profile (`home/1`). `offers/3` asks the one call everybody asks
   (`MishkaCommerce.Delivery.offers/2`) for a cart of one item of 500 g and 48.00.
   """
 
+  import MishkaCommerce.Test.Catalogue, only: [money_of: 2]
   import MishkaCommerce.Test.Factory
   import MishkaCommerce.Test.World
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Delivery
   alias MishkaCommerce.Delivery.{Answer, Box, LocalDelivery, PickupPoint}
   alias MishkaCommerce.Delivery.{ShippingRate, ShippingZone}
@@ -32,7 +36,8 @@ defmodule MishkaCommerce.Test.Delivery do
   alias MishkaCommerce.Test.{Desk, World}
   alias MishkaCommerce.Test.Kinds.{AnyCourier, AnyMap, AnyRate}
 
-  @cart %{items: 1, subtotal_minor: 4_800, weight_grams: 500}
+  @cart %{items: 1, subtotal: "48", weight_grams: 500}
+  @amounts [:price, :per_kg, :free_from, :smallest, :subtotal, :unit, :discount]
 
   @doc "A zone of the current store, kept under `name`."
   @spec zone(World.t(), atom(), [String.t()]) :: World.t()
@@ -42,7 +47,7 @@ defmodule MishkaCommerce.Test.Delivery do
   @doc "A rate of the zone kept under `zone`, kept under `name`: 6.00 in 3 to 5 days, unless the facts say another."
   @spec rate(World.t(), atom(), atom(), keyword()) :: World.t()
   def rate(world, name, zone, facts \\ []) do
-    known = %{zone_id: thing(world, zone).id, takes: "3 to 5 days", price_minor: 600}
+    known = %{zone_id: thing(world, zone).id, takes: "3 to 5 days", price: "6"}
     made(world, name, ShippingRate, Map.merge(known, Map.new(facts)))
   end
 
@@ -56,8 +61,13 @@ defmodule MishkaCommerce.Test.Delivery do
   @doc "The store's own delivery, kept under `:local`: to the postcode 97214 for 5.00, unless the facts say another."
   @spec near(World.t(), keyword()) :: World.t()
   def near(world, facts \\ []) do
-    known = %{by: :postcode, postcodes: ["97214"], price_minor: 500}
-    thing(world, :local, create!(world, LocalDelivery, Map.merge(known, Map.new(facts))))
+    known = %{by: :postcode, postcodes: ["97214"], price: "5"}
+
+    thing(
+      world,
+      :local,
+      create!(world, LocalDelivery, known |> Map.merge(Map.new(facts)) |> paid(world))
+    )
   end
 
   @doc "A box of the current store, kept under `name`."
@@ -67,7 +77,7 @@ defmodule MishkaCommerce.Test.Delivery do
 
   defp made(world, name, resource, facts) do
     word = name |> to_string() |> String.replace("_", " ") |> String.capitalize()
-    thing(world, name, create!(world, resource, Map.put_new(facts, :name, word)))
+    thing(world, name, create!(world, resource, facts |> Map.put_new(:name, word) |> paid(world)))
   end
 
   @doc "A courier of the store that answers what `fun` says of a request, and is asked for each cart."
@@ -112,10 +122,28 @@ defmodule MishkaCommerce.Test.Delivery do
   def facts(world, facts \\ []) do
     facts = Map.new(facts)
     cart = if Map.has_key?(facts, :lines), do: %{}, else: @cart
-    cart |> Map.merge(facts) |> Map.put(:site_id, site_id(world))
+    cart |> Map.merge(facts) |> Map.put(:site_id, site_id(world)) |> paid(world)
   end
 
-  @doc "The names and the prices of the offers of an answer, in their order."
-  @spec prices(Answer.t()) :: [{String.t(), non_neg_integer()}]
-  def prices(%Answer{offers: offers}), do: Enum.map(offers, &{&1.name, &1.price_minor})
+  @doc "The facts with every amount in the money of the current store, in their lines and their steps too."
+  @spec paid(map(), World.t()) :: map()
+  def paid(facts, world) do
+    Map.new(facts, fn
+      {:lines, lines} -> {:lines, Enum.map(lines, &paid(&1, world))}
+      {:steps, steps} -> {:steps, Enum.map(steps, &step(&1, world))}
+      {name, value} when name in @amounts -> {name, money_of(world, value)}
+      fact -> fact
+    end)
+  end
+
+  defp step(step, world) do
+    Map.new(step, fn
+      {name, nil} -> {name, nil}
+      {name, value} -> {name, Amount.kept(money_of(world, value))}
+    end)
+  end
+
+  @doc "The names and the prices of the offers of an answer, in their order, a price as text: `6.00`."
+  @spec prices(Answer.t()) :: [{String.t(), String.t()}]
+  def prices(%Answer{offers: offers}), do: Enum.map(offers, &{&1.name, Amount.plain(&1.price)})
 end

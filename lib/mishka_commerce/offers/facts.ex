@@ -147,10 +147,10 @@ defmodule MishkaCommerce.Offers.Facts do
         :starts_on,
         :automatic,
         :percent,
-        :amount_minor,
+        :amount,
         :buy_count,
         :get_count,
-        :cart_from_minor,
+        :cart_from,
         :together,
         :product_ids,
         :collection_ids

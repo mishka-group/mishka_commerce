@@ -22,6 +22,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
 
   alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.Languages
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Catalogue.Look
   alias MishkaCommerce.Helpers.TypedNumber
   alias MishkaCommerceWeb.FieldTypes.{Money, StructFields}
@@ -29,7 +30,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
   alias MishkaCommerceWeb.Parts.Catalogue.Editor.Draft
   alias MishkaGervaz.Errors
 
-  @most_minor 2_000_000_000
   @most_grams 1_000_000
   @most_units 99_999
   @search ~w(.slug .seo_title .seo_description)
@@ -157,8 +157,8 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
 
   defp variant(%{"key" => key} = row, about) do
     cells = [
-      {"price", amount(row["price"], about, 1)},
-      {"before", amount(row["before"], about, 1)},
+      {"price", amount(row["price"], about, :above_zero)},
+      {"before", amount(row["before"], about, :above_zero)},
       {"cost", amount(row["cost"], about, 0)},
       {"grams", whole(row["grams"], @most_grams)},
       {"stock", whole(row["stock"], @most_units)}
@@ -198,7 +198,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
   end
 
   defp amount(typed, %{currency: currency}, least),
-    do: Money.read(typed, currency: currency, min: least, max: @most_minor)
+    do: Money.read(typed, kept: :amount, currency: currency, min: least, max: Amount.most())
 
   defp whole(typed, most) do
     with false <- Draft.blank?(typed),
@@ -223,7 +223,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
 
     %{
       texts: Enum.map(written(draft, about), &text(&1, draft["texts"], about)),
-      options: Enum.map(options, &given(&1, option(&1))),
+      options: Enum.map(options, &given(&1, option(&1, about))),
       variants: Enum.map(draft["variants"], &sold(&1, values, about)),
       photos: Enum.map(draft["photos"], &photo(&1, values)),
       parts:
@@ -232,13 +232,19 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
     }
   end
 
-  defp option(%{"name" => name, "values" => values, "looks" => looks}) do
+  defp option(%{"name" => name, "values" => values, "looks" => looks, "words" => words}, about) do
     looks =
       Map.new(looks, fn {value, look} ->
         {value, %{color: typed(look["color"]), media_id: look["media_id"]}}
       end)
 
-    %{name: name, values: values, looks: looks}
+    texts =
+      for language <- Enum.drop(about.languages, 1), said = words[language] do
+        said_values = Map.reject(said["values"], fn {_value, word} -> Draft.blank?(word) end)
+        %{language: language, name: typed(said["name"]), values: said_values}
+      end
+
+    %{name: name, values: values, looks: looks, texts: texts}
   end
 
   @doc "The key of each row of the content, in the order the save is given them, so its errors find their cell."
@@ -295,8 +301,8 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
   defp sold(%{"key" => key} = row, values, about) do
     facts = %{
       option_values: values[key],
-      price_minor: minor(row["price"], about),
-      compare_at_minor: minor(row["before"], about),
+      price: money(row["price"], about),
+      compare_at: money(row["before"], about),
       weight_grams: number(row["grams"]),
       active: row["active"] == "true"
     }
@@ -314,7 +320,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
   defp with_cost(facts, %{"cost" => nil}, _about), do: facts
 
   defp with_cost(facts, %{"cost" => cost}, about),
-    do: Map.put(facts, :cost_minor, minor(cost, about))
+    do: Map.put(facts, :cost, money(cost, about))
 
   defp with_kind(facts, {:ok, data}), do: Map.put(facts, :kind_data, data)
   defp with_kind(facts, _none), do: facts
@@ -334,9 +340,9 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
   defp given(%{"id" => id}, facts) when is_binary(id), do: Map.put(facts, :id, id)
   defp given(_new, facts), do: facts
 
-  defp minor(typed, %{currency: currency}) do
-    {:ok, minor} = Money.read(typed, currency: currency)
-    minor
+  defp money(typed, %{currency: currency}) do
+    {:ok, money} = Money.read(typed, kept: :amount, currency: currency)
+    money
   end
 
   defp number(typed) do
@@ -402,7 +408,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
   defp placed(%{path: [:content, list | _the_list]} = error, _keys, _draft),
     do: [{list, sentence(error, cell(Map.get(error, :field)))}]
 
-  defp placed(%{field: :price_minor}, _keys, draft) do
+  defp placed(%{field: :price}, _keys, draft) do
     for %{"key" => key, "price" => price, "active" => "true"} <- draft["variants"],
         Draft.blank?(price),
         do: {:variants, {"#{key}.price", gettext("A live product needs a price here.")}}
@@ -419,7 +425,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
   @doc "Whether an error of the changeset is about a part of the product, not one of its own fields."
   @spec of_parts?(map()) :: boolean()
   def of_parts?(%{path: [:content | _rest]}), do: true
-  def of_parts?(%{field: field}), do: field in [:photos, :variants, :price_minor]
+  def of_parts?(%{field: field}), do: field in [:photos, :variants, :price]
   def of_parts?(_error), do: false
 
   defp name(list, key, _cell) when list in [:options, :photos, :parts, :related],
@@ -427,9 +433,9 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
 
   defp name(_texts_or_variants, key, cell), do: "#{key}.#{cell}"
 
-  defp cell(:price_minor), do: "price"
-  defp cell(:compare_at_minor), do: "before"
-  defp cell(:cost_minor), do: "cost"
+  defp cell(:price), do: "price"
+  defp cell(:compare_at), do: "before"
+  defp cell(:cost), do: "cost"
   defp cell(:weight_grams), do: "grams"
   defp cell(:kind_data), do: "kind"
   defp cell(:option_values), do: "sku"

@@ -13,8 +13,8 @@ defmodule MishkaCommerce.Delivery.Validations.Priced do
 
   alias Ash.Changeset
   alias Ash.Error.Changes.InvalidAttribute
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Delivery.Kinds
-  alias MishkaCommerce.Money
 
   @impl true
   def validate(changeset, _opts, _context) do
@@ -29,9 +29,9 @@ defmodule MishkaCommerce.Delivery.Validations.Priced do
   end
 
   defp amounts(changeset, currency) do
-    [price_minor: :price, per_kg_minor: :per_kg, free_from_minor: :cart]
+    [price: :price, per_kg: :per_kg, free_from: :cart]
     |> Enum.find(fn {field, what} ->
-      (Changeset.get_attribute(changeset, field) || 0) > Kinds.most(what, currency)
+      Kinds.beyond?(Changeset.get_attribute(changeset, field), what, currency)
     end)
     |> case do
       nil -> :ok
@@ -40,13 +40,11 @@ defmodule MishkaCommerce.Delivery.Validations.Priced do
   end
 
   defp too_much(field, what, currency) do
-    {:ok, most} = Money.new(Kinds.most(what, currency), currency)
-
     {:error,
      InvalidAttribute.exception(
        field: field,
        message: dgettext_noop("errors", "is at most %{most}"),
-       vars: [most: Money.format(most)]
+       vars: [most: what |> Kinds.most(currency) |> Amount.words()]
      )}
   end
 
@@ -65,22 +63,33 @@ defmodule MishkaCommerce.Delivery.Validations.Priced do
     {from, prices} = steps |> Kinds.steps() |> Enum.unzip()
 
     cond do
-      not Enum.all?(from ++ prices, &(is_integer(&1) and &1 >= 0)) ->
+      not Enum.all?(from ++ prices, &amount?(&1, currency)) ->
         wrong(dgettext_noop("errors", "Each row needs an amount of the cart and a price."))
 
-      Enum.any?(from, &(&1 == 0)) ->
+      Enum.any?(from, &Money.zero?/1) ->
         wrong(dgettext_noop("errors", "A cart amount is more than 0: the price above is from 0."))
 
-      from != from |> Enum.uniq() |> Enum.sort() ->
+      not rising?(from) ->
         wrong(dgettext_noop("errors", "Each cart amount is above the one before it."))
 
-      Enum.max(from) > Kinds.most(:cart, currency) or
-          Enum.max(prices) > Kinds.most(:price, currency) ->
+      Enum.any?(from, &Kinds.beyond?(&1, :cart, currency)) or
+          Enum.any?(prices, &Kinds.beyond?(&1, :price, currency)) ->
         wrong(dgettext_noop("errors", "This is more than a delivery can cost."))
 
       true ->
         :ok
     end
+  end
+
+  defp amount?(%Money{currency: own} = amount, currency),
+    do: to_string(own) == currency and not Money.negative?(amount)
+
+  defp amount?(_none, _currency), do: false
+
+  defp rising?(amounts) do
+    amounts
+    |> Enum.chunk_every(2, 1, :discard)
+    |> Enum.all?(fn [one, next] -> Amount.compare(one, next) == :lt end)
   end
 
   defp wrong(message), do: {:error, field: :steps, message: message}

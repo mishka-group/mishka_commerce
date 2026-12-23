@@ -7,7 +7,7 @@ defmodule MishkaCommerce.Application do
   Mishka Commerce's OTP application. It supervises the process group plugins run in
   (`MishkaCommerce.PluginRun`), what the shop keeps in memory (`MishkaCommerce.Delivery.Told`,
   `MishkaCommerce.Storefront.Kept` and `MishkaCommerce.Storefront.Tally`) and the mishka_installer hooks the extension ships, each of which
-  registers on its event when it starts.
+  registers on its event when it starts. Before them it tells Ash of the type of money (`know_money/0`).
   """
 
   use Application
@@ -35,8 +35,19 @@ defmodule MishkaCommerce.Application do
   @spec plugins() :: [module()]
   def plugins, do: @shared ++ Areas.plugins()
 
+  @doc """
+  Adds ash_money's type to the types Ash knows, beside what the CMS names. Without it `+` and `*` of two amounts worked
+  out in memory are `nil`, with no error. Ash reads the list each time, so nothing is compiled again.
+  """
+  @spec know_money() :: :ok
+  def know_money do
+    known = Application.get_env(:ash, :known_types, [])
+    Application.put_env(:ash, :known_types, Enum.uniq(known ++ [AshMoney.Types.Money]))
+  end
+
   @impl true
   def start(_type, _args) do
+    :ok = know_money()
     children = [{Task.Supervisor, name: PluginRun.supervisor()}, Told, Kept, Tally | plugins()]
     Supervisor.start_link(children, strategy: :one_for_one, name: MishkaCommerce.Supervisor)
   end

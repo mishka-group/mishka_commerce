@@ -30,6 +30,8 @@ defmodule MishkaCommerce.Orders.Making do
   alias MishkaCommerce.{Buyers, Offers}
   alias MishkaCommerce.Buyers.Customer
   alias MishkaCommerce.Carts.Snapshot
+  alias MishkaCommerce.Delivery.Helpers.WholeNumbers
+  alias MishkaCommerce.Money, as: Old
   alias MishkaCommerce.Offers.Cart
   alias MishkaCommerce.Orders.{Bill, Order, Paying}
   alias MishkaCommerce.Store.StoreProfile
@@ -48,7 +50,14 @@ defmodule MishkaCommerce.Orders.Making do
       default: true,
       doc: "False when the buyer has it in their hands already."
 
-    field :place, struct(), struct: Snapshot.Place
+    field :place, struct(),
+      struct: Snapshot.Place,
+      doc: "Where it goes, or for what is handed over where that is, which the tax may need."
+
+    field :untaxed, boolean(),
+      default: false,
+      doc: "True when the person chose to charge no tax, so no service is asked."
+
     field :delivery, String.t(), doc: "The key of the way it is sent."
     field :pay, String.t(), doc: "`link`, or the key of a way by hand."
     field :paid, boolean(), default: false
@@ -74,8 +83,11 @@ defmodule MishkaCommerce.Orders.Making do
     end
   end
 
+  @typedoc "Why it is not made, in words. `:untaxed` when it is the tax service that does not answer."
+  @type refusal :: {:refuse, String.t()} | {:untaxed, String.t()}
+
   @doc "Makes the order as the person of `opts` (`:tenant`, `:actor`)."
-  @spec make(t(), keyword()) :: {:ok, struct()} | {:refuse, String.t()} | {:error, term()}
+  @spec make(t(), keyword()) :: {:ok, struct()} | refusal() | {:error, term()}
   def make(%__MODULE__{} = wanted, opts) do
     site_id = Keyword.fetch!(opts, :tenant)
 
@@ -129,7 +141,7 @@ defmodule MishkaCommerce.Orders.Making do
   defp made(_wanted, order, about), do: Made.builder(Map.put(about, :order, order))
 
   @doc "What the order will say, worked out as the checkout does it, for `make/2` and for the sum the form shows."
-  @spec snapshot(t(), String.t()) :: {:ok, Snapshot.t()} | {:refuse, String.t()}
+  @spec snapshot(t(), String.t()) :: {:ok, Snapshot.t()} | refusal()
   def snapshot(%__MODULE__{} = wanted, site_id) do
     profile = Ash.read_one!(StoreProfile, tenant: site_id, authorize?: false)
     buyer = buyer(wanted, site_id)
@@ -141,7 +153,8 @@ defmodule MishkaCommerce.Orders.Making do
          {:ok, sent} <- Bill.delivery(lines, place, wanted.delivery, site_id),
          {:ok, applied} <- priced(lines, sent, wanted, buyer, profile),
          lines = Enum.map(lines, &off(&1, applied)),
-         sent = %{sent | delivery_minor: max(sent.delivery_minor - applied.delivery_off_minor, 0)},
+         less = WholeNumbers.minor(applied.delivery_off),
+         sent = %{sent | delivery_minor: max(sent.delivery_minor - less, 0)},
          {:ok, taxed} <- taxed(lines, sent, place, buyer, wanted, profile) do
       built(taxed, sent, applied, place, buyer, wanted, profile)
     end
@@ -174,18 +187,19 @@ defmodule MishkaCommerce.Orders.Making do
 
   defp buyer(_nobody_picked, _site_id), do: nil
 
-  defp place(%{sent: true, place: %{} = place}, _profile), do: Map.from_struct(place)
+  defp place(%{place: %{} = place}, _profile), do: Map.from_struct(place)
   defp place(_handed_over, %{home_country: country}), do: %{country: country}
 
   defp priced(lines, sent, wanted, buyer, %{currency: currency, site_id: site_id}) do
     {:ok, cart} =
       Cart.builder(%{
         currency: currency,
-        delivery_minor: sent.delivery_minor,
+        delivery: Old.at(sent.delivery_minor, currency),
         lines:
           for line <- lines do
             line
             |> Map.take([:unit_minor, :quantity, :product_id])
+            |> WholeNumbers.line(currency)
             |> Map.put(:id, line.reference)
           end
       })
@@ -216,18 +230,22 @@ defmodule MishkaCommerce.Orders.Making do
   end
 
   defp off(%{reference: reference, total_minor: total} = line, %{lines: off}) do
-    off = Map.get(off || %{}, reference, 0)
+    off = if amount = off[reference], do: WholeNumbers.minor(amount), else: 0
     %{line | discount_minor: off, total_minor: total - off}
   end
 
-  defp taxed(lines, sent, place, buyer, %{id: id}, %{currency: currency, site_id: site_id}) do
+  defp taxed(lines, sent, place, buyer, %{id: id, untaxed: untaxed?}, %{
+         currency: currency,
+         site_id: site_id
+       }) do
     about = %{
       site_id: site_id,
       id: id,
       currency: currency,
       place: place,
       no_tax: buyer != nil and buyer.no_tax == true,
-      delivery_minor: sent.delivery_minor
+      delivery_minor: sent.delivery_minor,
+      instead: if(untaxed?, do: :left_out)
     }
 
     case Bill.tax(lines, about) do

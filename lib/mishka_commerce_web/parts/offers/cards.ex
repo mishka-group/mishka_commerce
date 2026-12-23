@@ -13,19 +13,19 @@ defmodule MishkaCommerceWeb.Parts.Offers.Cards do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Localized
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Offers.Kinds
   alias MishkaCommerceWeb.{Components, Design}
-  alias MishkaCommerceWeb.Parts.Offers.{List, Moves, Words}
+  alias MishkaCommerceWeb.Parts.Offers.{List, Moves}
   alias MishkaCommerceWeb.Shared.StoreName
 
   @doc "The discounts that brought the most, each with its sales and what it gave away on one scale."
   attr(:rows, :list, required: true, doc: "`MishkaCommerce.Offers.Figures.numbers/1`'s `best`")
-  attr(:currency, :string, required: true)
   attr(:stores?, :boolean, default: false, doc: "whether each row says its store")
 
   @spec brought(map()) :: Phoenix.LiveView.Rendered.t()
   def brought(assigns) do
-    assigns = assign(assigns, :top, Enum.max([1 | Enum.map(assigns.rows, & &1.sales)]))
+    assigns = assign(assigns, :top, top(assigns.rows))
 
     ~H"""
     <ul class="m-0 flex list-none flex-col gap-3.5 p-0" data-testid="commerce-discounts-brought-rows">
@@ -48,14 +48,20 @@ defmodule MishkaCommerceWeb.Parts.Offers.Cards do
           aria-hidden="true"
           class="flex flex-col gap-1 max-[640px]:order-3 max-[640px]:col-span-2"
         >
-          <span class="block h-2.5 rounded-full bg-[#6d69e6]" style={"width: #{share(sales, @top)}%"}></span>
-          <span class="block h-1.5 rounded-full bg-[#c98a1b]" style={"width: #{share(given, @top)}%"}></span>
+          <span
+            class="block h-2.5 rounded-full bg-[#6d69e6]"
+            style={"width: #{part_of(sales, @top)}%"}
+          ></span>
+          <span
+            class="block h-1.5 rounded-full bg-[#c98a1b]"
+            style={"width: #{part_of(given, @top)}%"}
+          ></span>
         </span>
         <span class="text-end">
           <span class={["block text-[13px] font-semibold text-[#17161a]", Components.space_font()]}>
-            {Words.money(sales, @currency)}
+            {Amount.words(sales)}
           </span>
-          <span class="block text-[11px] font-medium text-[#6f6d68]">{paid(given, sales, @currency)}</span>
+          <span class="block text-[11px] font-medium text-[#6f6d68]">{paid(given, sales)}</span>
         </span>
       </li>
     </ul>
@@ -72,16 +78,32 @@ defmodule MishkaCommerceWeb.Parts.Offers.Cards do
     """
   end
 
-  defp share(value, top), do: Float.round(max(value, 0) / top * 100, 1)
+  defp top(rows), do: rows |> Enum.map(& &1.sales) |> Enum.max(Amount, fn -> nil end)
 
-  defp paid(given, sales, currency) when given > 0 do
-    gettext("{$amount} given, ×{$times}",
-      amount: Words.money(given, currency),
-      times: List.times(sales, given)
-    )
+  defp part_of(_amount, nil), do: 0.0
+
+  defp part_of(amount, top) do
+    if Money.positive?(top) and Money.positive?(amount),
+      do:
+        amount.amount
+        |> Decimal.div(top.amount)
+        |> Decimal.mult(100)
+        |> Decimal.round(1)
+        |> Decimal.to_float(),
+      else: 0.0
   end
 
-  defp paid(_nothing, _sales, _currency), do: gettext("nothing given away")
+  defp share(value, top), do: Float.round(max(value, 0) / top * 100, 1)
+
+  defp paid(given, sales) do
+    if Money.positive?(given),
+      do:
+        gettext("{$amount} given, ×{$times}",
+          amount: Amount.words(given),
+          times: List.times(sales, given)
+        ),
+      else: gettext("nothing given away")
+  end
 
   @doc "The uses of the last 30 days as bars, the best day strong."
   attr(:days, :list, required: true, doc: "`MishkaCommerce.Offers.Figures.by_day/2`")
@@ -158,12 +180,12 @@ defmodule MishkaCommerceWeb.Parts.Offers.Cards do
   @spec checkout(map()) :: Phoenix.LiveView.Rendered.t()
   def checkout(%{applied: applied, cart: cart, discount: %{id: id} = discount} = assigns) do
     counts? = Enum.any?(applied.parts, &(&1.discount_id == id))
-    before = applied.items_minor + (cart.delivery_minor || 0)
+    before = if cart.delivery, do: Money.add!(applied.items, cart.delivery), else: applied.items
 
     assigns =
       assign(assigns,
         before: before,
-        saved: before - applied.total_minor,
+        saved?: Amount.compare(before, applied.total) == :gt,
         message: said(applied, counts?, discount)
       )
 
@@ -189,24 +211,23 @@ defmodule MishkaCommerceWeb.Parts.Offers.Cards do
       <div class="mt-2">
         <Components.facts lines testid="commerce-discount-sums">
           <:fact label={gettext("Items")}>
-            {Words.money(@applied.items_minor, @applied.currency)}
+            {Amount.words(@applied.items)}
           </:fact>
-          <:fact :for={part <- @applied.parts} :if={part.amount_minor > 0} label={part.name}>
-            {Words.money(-part.amount_minor, @applied.currency)}
+          <:fact :for={part <- @applied.parts} :if={Money.positive?(part.amount)} label={part.name}>
+            {part.amount |> Money.mult!(-1) |> Amount.words()}
           </:fact>
           <:fact label={gettext("Delivery")}>
-            {(@applied.delivery_minor == 0 && gettext("Free")) ||
-              Words.money(@applied.delivery_minor, @applied.currency)}
+            {(Money.zero?(@applied.delivery) && free(@applied)) || Amount.words(@applied.delivery)}
+          </:fact>
+          <:fact :if={@saved?} label={gettext("Without any discount")}>
+            {Amount.words(@before)}
           </:fact>
           <:fact label={gettext("Total")}>
-            <s :if={@saved > 0} class="me-1.5 font-medium text-[#6f6d68]">
-              {Words.money(@before, @applied.currency)}
-            </s>
             <span
               class={["text-[15px]", Components.space_font()]}
               data-testid="commerce-discount-total"
             >
-              {Words.money(@applied.total_minor, @applied.currency)}
+              {Amount.words(@applied.total)}
             </span>
           </:fact>
         </Components.facts>
@@ -215,18 +236,26 @@ defmodule MishkaCommerceWeb.Parts.Offers.Cards do
     """
   end
 
+  defp free(%{delivery_off: off}) do
+    if Money.positive?(off),
+      do: gettext("Free, {$amount} less", amount: Amount.words(off)),
+      else: gettext("Free")
+  end
+
   defp said(%{why_not: %{reason: reason}}, _counts?, %{automatic: true} = discount)
        when reason in [:draft, :off, :scheduled, :idle, :ended, :used_up],
        do: {:warn, Moves.stands(discount)}
 
   defp said(%{why_not: %{told_staff: sentence}}, _counts?, _discount), do: {:warn, sentence}
 
-  defp said(%{delivery_off_minor: off, off_minor: 0}, true, _discount) when off > 0,
-    do: {:ok, gettext("Delivery is free for this cart.")}
-
-  defp said(applied, true, _discount) do
-    saved = Words.money(applied.off_minor + applied.delivery_off_minor, applied.currency)
-    {:ok, gettext("The buyer saves {$amount}.", amount: saved)}
+  defp said(%{off: off, delivery_off: delivery_off}, true, _discount) do
+    if Money.zero?(off) and Money.positive?(delivery_off),
+      do: {:ok, gettext("Delivery is free for this cart.")},
+      else:
+        {:ok,
+         gettext("The buyer saves {$amount}.",
+           amount: off |> Money.add!(delivery_off) |> Amount.words()
+         )}
   end
 
   defp said(_applied, false, _discount), do: {:warn, gettext("It does not count for this cart.")}

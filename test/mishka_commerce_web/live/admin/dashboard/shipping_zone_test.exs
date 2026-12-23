@@ -6,6 +6,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingZoneTest do
   # Not async: `localhost` is served from the node's site cache (`MishkaCommerce.ConnCase`).
   use MishkaCommerce.ConnCase, async: false
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Test
 
   @moduletag :store
@@ -56,8 +57,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingZoneTest do
   defp zone!(store, name, countries),
     do: MishkaCommerce.create_shipping_zone!(%{name: name, countries: countries}, by(store))
 
+  defp usd(text), do: Amount.of("USD", text)
+
   defp rate!(store, zone, name, facts \\ %{}) do
-    known = %{zone_id: zone.id, name: name, takes: "3 to 5 days", price_minor: 600}
+    known = %{zone_id: zone.id, name: name, takes: "3 to 5 days", price: usd("6.00")}
     MishkaCommerce.create_shipping_rate!(Map.merge(known, facts), by(store))
   end
 
@@ -98,7 +101,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingZoneTest do
   test "the first rate is the one that is picked, and another can be put there", context do
     %{store: store, zone: zone} = context
     rate!(store, zone, "Post")
-    fast = rate!(store, zone, "Fast", %{price_minor: 1_900})
+    fast = rate!(store, zone, "Fast", %{price: usd("19.00")})
     view = open(context.keeper, zone)
     assert words(view, "commerce-zone-stat-cheapest") =~ "$6.00"
     row(view, "rate_first", fast)
@@ -109,16 +112,16 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingZoneTest do
 
   test "the cheapest is the lowest price of any cart, and what a small one pays", context do
     %{store: store, zone: zone} = context
-    steps = [%{"from_minor" => 5_000, "price_minor" => 300}]
+    steps = [%{"from" => Amount.kept(usd("50.00")), "price" => Amount.kept(usd("3.00"))}]
     rate!(store, zone, "Post")
-    by_cart = %{kind: "by_total", price_minor: 900, steps: steps}
+    by_cart = %{kind: "by_total", price: usd("9.00"), steps: steps}
     rate!(store, zone, "By cart", by_cart)
 
     cheapest = context.keeper |> open(zone) |> words("commerce-zone-stat-cheapest")
     assert cheapest =~ "$3.00"
     assert cheapest =~ "from a cart of $50.00, a small one pays from $6.00"
 
-    free = [%{"from_minor" => 8_000, "price_minor" => 0}]
+    free = [%{"from" => Amount.kept(usd("80.00")), "price" => Amount.kept(usd("0.00"))}]
     rate!(store, zone, "Then free", %{by_cart | steps: free})
     view = open(context.keeper, zone)
     assert words(view, "commerce-zone-stat-cheapest") =~ "Free"

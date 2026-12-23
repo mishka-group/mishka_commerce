@@ -72,6 +72,13 @@ defmodule MishkaCommerce.CodeDesignTest do
     {MishkaCommerce.Storefront.ProductFeed, :left_out} => "its names are the reasons a feed gives"
   }
 
+  @makes %{"lib/mishka_commerce/amount.ex" => "it checks the text first"}
+
+  # Names an amount shares with a text, a number or a list elsewhere.
+  @not_names [:amount, :given, :least, :most]
+
+  @rounds %{"lib/mishka_commerce/amount.ex" => "the one place that says half up"}
+
   # Their maps are declared by AshEvents and by mishka_pay.
   @brought [MishkaCommerce.EventLog, MishkaCommerce.Pay.OfflinePayment]
 
@@ -136,6 +143,42 @@ defmodule MishkaCommerce.CodeDesignTest do
     assert wrong == [],
            "The page can show another record by then. Give the title as a function of the record, " <>
              "`title={&gettext(\"Change {$name}\", name: &1.name)}` (`Shared.FormWindow`): #{said(wrong)}"
+  end
+
+  test "an amount is taken away as `a + -b` in an expression", %{code: code} do
+    amounts = amounts()
+    wrong = found(code, &takes_money_away(&1, amounts))
+
+    assert wrong == [],
+           "`a - b` of two amounts is nothing in memory, with no error (ash_money 0.2.8). Write `a + -b`: #{said(wrong)}"
+  end
+
+  test "an amount is of the type that checks it" do
+    loose = for {resource, %{name: name}} <- fields(AshMoney.Types.Money), do: {resource, name}
+    assert loose == [], "Make its type `MishkaCommerce.Amount`: #{inspect(loose)}"
+  end
+
+  test "an amount is rounded in one place", %{code: code} do
+    agrees(found(code, &rounds/1), @rounds, "use `Amount.round/1`, which rounds half up")
+  end
+
+  test "two amounts are compared by their worth, never as structs", %{code: code} do
+    names = amounts() -- @not_names
+    wrong = found(code, &compares_structs(&1, names)) ++ drawn(names)
+
+    assert wrong == [],
+           "Elixir compares the structs and says nothing: 9.00 is above 10.00 so. Use `Amount.compare/2`, `Amount.same?/2`, " <>
+             "`Money.positive?/1`, `Enum.min_by(list, & &1.price, Amount)`, and `price[:amount]` in a query: #{said(wrong)}"
+  end
+
+  test "an amount is made by Amount alone, which reads no language", %{code: code} do
+    makes = Map.new(code, fn {file, ast} -> {file, if(own_money?(ast), do: [], else: ast)} end)
+
+    agrees(
+      found(makes, &by_language/1),
+      @makes,
+      "use `Amount.of/2`, or `Amount.read/3` for what a person typed"
+    )
   end
 
   test "a map of a resource has a shape" do
@@ -232,6 +275,51 @@ defmodule MishkaCommerce.CodeDesignTest do
           {&speechless/1, [15]}
         ],
         do: assert(lines(parsed(code), rule) == lines)
+
+    money = ~S"""
+    calculate :left, Amount, expr(total - paid)
+    calculate :left, Amount, expr(total + -paid)
+    calculate :late, :integer, expr(days - 1)
+    change atomic_update(:credit, expr(credit - ^arg(:amount)))
+    Ash.Query.filter(query, total + tax - paid > 0)
+    calculate :left, Amount, expr(if(paid > 0, do: total - (paid + tax), else: total))
+    calculate :left, :decimal, expr(total[:amount] - paid[:amount])
+    def rest(total, paid), do: total - paid
+    Money.round(total)
+    """
+
+    names = [:total, :paid, :credit, :amount, :tax]
+    assert lines(parsed(money), &takes_money_away(&1, names)) == [1, 4, 5, 6]
+    assert lines(parsed(money), &rounds/1) == [9]
+
+    compared = ~S"""
+    if variant.price > other.price, do: 1
+    price == nil
+    max(price, least)
+    Enum.min_by(variants, & &1.price)
+    variants |> Enum.sort_by(& &1.price, :desc)
+    Enum.sort_by(variants, & &1.price, {:desc, Amount})
+    Enum.max(prices, Money)
+    match?(%{price: ^seen}, variant)
+    filter expr(price > ^least)
+    filter expr(price[:amount] > ^least.amount)
+    Money.compare(one, other)
+    Amount.compare(variant.price, other.price) == :gt
+    before.cost != now.cost
+    """
+
+    assert lines(parsed(compared), &compares_structs(&1, [:price, :cost])) ==
+             [1, 3, 4, 5, 7, 8, 9, 11, 13]
+
+    made = ~S"""
+    Money.new(:USD, 12)
+    Money.new(currency, "1.250")
+    Money.new(currency, typed)
+    Money.new!(currency, Decimal.new("1.25"))
+    currency |> Money.new(typed)
+    """
+
+    assert lines(parsed(made), &by_language/1) == [2, 3, 5]
   end
 
   defp above(code) do
@@ -315,6 +403,115 @@ defmodule MishkaCommerce.CodeDesignTest do
   defp many_needed({:present, _, [[_one, _two | _more]]}), do: true
   defp many_needed({:present, _, [{:@, _, _fields}]}), do: true
   defp many_needed(_other), do: false
+
+  defp amounts,
+    do: for({_resource, %{name: name}} <- fields(MishkaCommerce.Amount), uniq: true, do: name)
+
+  defp fields(type) do
+    for resource <- Domain.resources(MishkaCommerce) -- @brought,
+        field <-
+          Resource.fields(resource) ++ Enum.flat_map(Resource.actions(resource), & &1.arguments),
+        type in [field_type(resource, field), inside(field_type(resource, field))],
+        uniq: true,
+        do: {resource, field}
+  end
+
+  defp field_type(resource, %Ash.Resource.Aggregate{} = aggregate) do
+    {:ok, type} = Resource.aggregate_type(resource, aggregate)
+    type
+  end
+
+  defp field_type(_resource, field), do: Map.get(field, :type)
+
+  defp inside({:array, type}), do: type
+  defp inside(type), do: type
+
+  defp takes_money_away({name, _, [_ | _] = args}, names) when name in [:expr, :filter],
+    do: Enum.any?(args, fn arg -> within?(arg, &less?(&1, names)) end)
+
+  defp takes_money_away({{:., _, [_module, :filter]}, _, [_ | _] = args}, names),
+    do: Enum.any?(args, fn arg -> within?(arg, &less?(&1, names)) end)
+
+  defp takes_money_away(_other, _names), do: false
+
+  defp less?({:-, _, [left, right]}, names), do: money?(left, names) or money?(right, names)
+  defp less?(_other, _names), do: false
+
+  defp money?({:^, _, [{:arg, _, [name]}]}, names), do: name in names
+  defp money?({name, _, context}, names) when is_atom(context), do: name in names
+
+  defp money?({sign, _, [_ | _] = parts}, names) when sign in [:+, :-, :*, :type],
+    do: Enum.any?(parts, &money?(&1, names))
+
+  defp money?(_other, _names), do: false
+
+  @compares [:<, :>, :<=, :>=, :==, :!=, :===, :!==]
+  @whole [:min, :max, :min_max, :sort, :sort_by, :min_by, :max_by, :min_max_by]
+
+  defp compares_structs({sign, _, [left, right]}, names) when sign in @compares,
+    do: left != nil and right != nil and (amount?(left, names) or amount?(right, names))
+
+  defp compares_structs({pick, _, [left, right]}, names) when pick in [:max, :min],
+    do: amount?(left, names) or amount?(right, names)
+
+  defp compares_structs({{:., _, [{:__aliases__, _, [:Enum]}, order]}, _, [_ | _] = args}, names)
+       when order in @whole do
+    match?({:__aliases__, _, [:Money]}, List.last(args)) or
+      (Enum.any?(args, &of_amount?(&1, names)) and not Enum.any?(args, &by_worth?/1))
+  end
+
+  defp compares_structs({{:., _, [{:__aliases__, _, [:Money]}, :compare]}, _, _args}, _names),
+    do: true
+
+  defp compares_structs({name, {:^, _, [_seen]}}, names), do: name in names
+  defp compares_structs(_other, _names), do: false
+
+  defp of_amount?({:&, _, [body]}, names), do: amount?(body, names)
+  defp of_amount?(_other, _names), do: false
+
+  defp by_worth?({:__aliases__, _, [:Amount]}), do: true
+  defp by_worth?({way, {:__aliases__, _, [:Amount]}}) when way in [:asc, :desc], do: true
+  defp by_worth?(_other), do: false
+
+  defp amount?({:^, _, [inner]}, names), do: amount?(inner, names)
+  defp amount?({:@, _, [inner]}, names), do: amount?(inner, names)
+  defp amount?({{:., _, [Access, :get]}, _, [_row, name]}, names), do: name in names
+  defp amount?({{:., _, [_row, name]}, _, []}, names), do: name in names
+  defp amount?({name, _, context}, names) when is_atom(context), do: name in names
+  defp amount?(_other, _names), do: false
+
+  defp drawn(names) do
+    pattern = ~r/[.@](#{Enum.join(names, "|")})\b(?! *(==|!=) *nil) *(<|>|<=|>=|==|!=) /
+
+    for file <- Path.wildcard("lib/**/*.{ex,heex}") ++ Path.wildcard("priv/kit_src/**/*.heex"),
+        {text, line} <- file |> File.read!() |> String.split("\n") |> Enum.with_index(1),
+        text =~ pattern,
+        do: "#{file}:#{line}"
+  end
+
+  defp own_money?(ast), do: within?(ast, &alias_of_money?/1)
+
+  defp alias_of_money?({:alias, _, [{:__aliases__, _, [:MishkaCommerce, :Money]}]}), do: true
+
+  defp alias_of_money?({:alias, _, [{{:., _, [{:__aliases__, _, [_ | _]}, :{}]}, _, names}]}),
+    do: Enum.any?(names, &match?({:__aliases__, _, [:Money]}, &1))
+
+  defp alias_of_money?({:alias, _, [{:__aliases__, _, path}]}), do: List.last(path) == :Money
+  defp alias_of_money?(_other), do: false
+
+  defp by_language({{:., _, [{:__aliases__, _, [:Money]}, make]}, _, args})
+       when make in [:new, :new!],
+       do: args |> Enum.reject(&Keyword.keyword?/1) |> List.last() |> could_be_text?()
+
+  defp by_language(_other), do: false
+
+  defp could_be_text?(number) when is_integer(number), do: false
+  defp could_be_text?({:-, _, [number]}) when is_integer(number), do: false
+  defp could_be_text?({{:., _, [{:__aliases__, _, [:Decimal]}, _make]}, _, _args}), do: false
+  defp could_be_text?(_other), do: true
+
+  defp rounds({{:., _, [{:__aliases__, _, [:Money]}, :round]}, _, _args}), do: true
+  defp rounds(_other), do: false
 
   defp speechless({:start_async, _, [_one, _two | _more]}), do: true
   defp speechless(_other), do: false

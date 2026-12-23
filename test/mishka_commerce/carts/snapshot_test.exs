@@ -6,6 +6,7 @@ defmodule MishkaCommerce.Carts.SnapshotTest do
   use ExUnit.Case, async: true
 
   alias MishkaCommerce.Carts.Snapshot
+  alias MishkaCommerce.Money, as: Old
 
   @two %{reference: "mug", name: "Mug", quantity: 2, unit_minor: 2500, total_minor: 4500}
   @asked %{
@@ -22,11 +23,20 @@ defmodule MishkaCommerce.Carts.SnapshotTest do
     delivery: %{key: "rate:1", name: "Post"},
     discounts: %{
       currency: "USD",
-      items_minor: 5000,
-      off_minor: 500,
-      total_minor: 4500,
+      items: Old.at(5000, "USD"),
+      off: Old.at(500, "USD"),
+      delivery_off: Old.at(0, "USD"),
+      total: Old.at(4500, "USD"),
       plain: nil,
-      parts: [%{discount_id: "one", name: "Spring", kind: "amount", amount_minor: 500}]
+      parts: [
+        %{
+          discount_id: "one",
+          name: "Spring",
+          kind: "amount",
+          amount: Old.at(500, "USD"),
+          delivery: Old.at(0, "USD")
+        }
+      ]
     }
   }
 
@@ -35,16 +45,16 @@ defmodule MishkaCommerce.Carts.SnapshotTest do
       discount_id: "one",
       name: "Spring",
       kind: "amount",
-      amount_minor: minor,
-      delivery_minor: delivery
+      amount: Old.at(minor, "USD"),
+      delivery: Old.at(delivery, "USD")
     }
 
     %{
       currency: "USD",
-      items_minor: 5000,
-      off_minor: minor,
-      delivery_off_minor: delivery,
-      total_minor: 5000 - minor,
+      items: Old.at(5000, "USD"),
+      off: Old.at(minor, "USD"),
+      delivery_off: Old.at(delivery, "USD"),
+      total: Old.at(5000 - minor, "USD"),
       parts: [part]
     }
   end
@@ -103,7 +113,7 @@ defmodule MishkaCommerce.Carts.SnapshotTest do
 
     test "is one of its parts, of this cart and in its currency" do
       assert wrong(%{discounts: %{off(500) | parts: []}}) == [:discounts]
-      assert wrong(%{discounts: %{off(500) | items_minor: 9000}}) == [:discounts]
+      assert wrong(%{discounts: %{off(500) | items: Old.at(9000, "USD")}}) == [:discounts]
       assert wrong(%{discounts: %{off(500) | currency: "EUR"}}) == [:discounts]
     end
 

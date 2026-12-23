@@ -14,6 +14,7 @@ defmodule MishkaCommerce.Catalogue.CollectionSamples do
 
   alias Ash.Changeset
   alias MishkaCmsCore.Runtime.Languages
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Catalogue.{Collection, Variant}
   alias MishkaCommerce.Catalogue.Helpers.CollectionWords
   alias MishkaCommerce.Dev.{Sample, Samples}
@@ -85,7 +86,9 @@ defmodule MishkaCommerce.Catalogue.CollectionSamples do
     }
 
     Collection
-    |> Changeset.for_create(:create, Map.merge(facts, holds(row, products)),
+    |> Changeset.for_create(
+      :create,
+      Map.merge(facts, holds(row, products, sample.store.currency)),
       tenant: sample.site_id,
       actor: sample.actor
     )
@@ -102,13 +105,19 @@ defmodule MishkaCommerce.Catalogue.CollectionSamples do
     end
   end
 
-  defp holds(%{"kind" => "hand", "products" => keys}, products),
+  defp holds(%{"kind" => "hand", "products" => keys}, products, _currency),
     do: %{product_ids: for(key <- keys, id = products[key], do: id)}
 
-  defp holds(%{"rules" => rules}, _products), do: %{rules: Enum.map(rules, &rule/1)}
+  defp holds(%{"rules" => rules}, _products, currency),
+    do: %{rules: Enum.map(rules, &rule(&1, currency))}
 
-  defp rule(%{"field" => "stock"}), do: %{"field" => "stock", "op" => "left"}
+  defp rule(%{"field" => "stock"}, _currency), do: %{"field" => "stock", "op" => "left"}
 
-  defp rule(%{"field" => field, "op" => op, "value" => value}),
+  defp rule(%{"field" => "price", "value" => amount} = rule, currency) do
+    kept = currency |> Amount.of(amount) |> Amount.kept()
+    %{"field" => "price", "op" => Map.fetch!(@ways, {"price", rule["op"]}), "value" => kept}
+  end
+
+  defp rule(%{"field" => field, "op" => op, "value" => value}, _currency),
     do: %{"field" => field, "op" => Map.get(@ways, {field, op}, op), "value" => value}
 end

@@ -78,6 +78,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
   @path "/admin/dashboard/commerce/storefront"
   @search "commerce-storefront-search"
   @block "commerce-storefront-block"
+  @policy "commerce-storefront-policy"
   @blocks "commerce-storefront-blocks"
   @checkout Enum.map(~w(guest phone note terms newsletter), &("commerce.checkout." <> &1))
   @engines Enum.map(~w(rich_data sitemap share_picture), &("commerce.storefront." <> &1))
@@ -107,7 +108,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
         builder?: Section.allowed?(user, :page),
         checkout: @checkout,
         engines: @engines,
-        windows: %{search: @search, block: @block},
+        windows: %{search: @search, block: @block, rules: @policy},
+        policy: nil,
         blocks_id: @blocks
       )
       |> newer()
@@ -154,6 +156,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
           language: language,
           pages: Pages.rows(site_id, language),
           policies: PolicyRow.of(site_id, language, actor),
+          open?: Storefront.open?(site_id),
           blocks: BlockRow.of(site_id),
           feeds: Feeds.all(site_id),
           tags: Plugins.infos(Tag, site_id),
@@ -224,6 +227,50 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
   def handle_event("page_stop_now", %{"id" => record}, socket),
     do: {:noreply, show_page(socket, record, false)}
 
+  def handle_event("policy_read", %{"id" => slug}, socket) when is_binary(slug) do
+    new_socket =
+      with {:ok, socket} <- read_policy(socket, slug, false),
+           do: Windows.open(socket, @policy, :drawer)
+
+    {:noreply, new_socket}
+  end
+
+  def handle_event("policy_publish_draft", %{"id" => slug}, socket),
+    do: ask_policy(socket, slug)
+
+  def handle_event("policy_phone", _params, %{assigns: %{policy: %{} = policy}} = socket) do
+    new_socket =
+      with {:ok, socket} <- read_policy(socket, policy.slug, not policy.phone), do: socket
+
+    {:noreply, new_socket}
+  end
+
+  def handle_event("policy_publish_text", _params, %{assigns: %{policy: %{} = policy}} = socket) do
+    %{site_id: site_id, current_user: actor} = socket.assigns
+
+    new_socket =
+      case Policies.publish_text(actor, site_id, policy.slug, phone: policy.phone) do
+        {:ok, %{title: title}} ->
+          said = gettext("{$page} is live. The shop links to it now.", page: title)
+          socket |> Windows.close(@policy) |> refresh() |> Toast.push(:ok, said)
+
+        {:error, reason} when reason in [:there, :unknown] ->
+          socket |> Windows.close(@policy) |> refresh()
+
+        {:error, error} ->
+          refused(socket, error)
+      end
+
+    {:noreply, new_socket}
+  end
+
+  def handle_event("policy_draft", _params, %{assigns: %{policy: %{} = policy}} = socket),
+    do: socket |> Windows.close(@policy) |> start_policy(policy.slug, phone: policy.phone)
+
+  def handle_event(event, _params, socket)
+      when event in ["policy_phone", "policy_publish_text", "policy_draft"],
+      do: {:noreply, socket}
+
   def handle_event("policy_publish_now", %{"id" => slug}, socket) do
     new_socket =
       with_policy(socket, slug, fn %{name: name}, page, actor ->
@@ -258,10 +305,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
   def handle_event("page_drafts", _params, socket),
     do: {:noreply, KitUpgradePanel.offer(socket, socket.assigns.may_provision?)}
 
-  def handle_event("extension_install", _params, %{assigns: %{site_id: site_id}} = socket) do
-    new_socket = ExtensionInstallerPanel.install(socket, site_id, socket.assigns.may_provision?)
-    {:noreply, refresh(new_socket)}
-  end
+  def handle_event("extension_install", _params, socket), do: {:noreply, repaired(socket)}
+
+  def handle_event("pages_add", _params, socket), do: {:noreply, add_pages(socket)}
 
   def handle_event("block_put", _params, socket) do
     %{site_id: site_id, current_user: actor} = socket.assigns
@@ -310,7 +356,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
     new_socket =
       case Pages.again(actor, site_id, record) do
         {:ok, %{title: title}} ->
-          socket |> refresh() |> Toast.push(:ok, shown_said(record, title, true))
+          socket |> pages_back() |> Toast.push(:ok, shown_said(record, title, true))
 
         {:error, :there} ->
           refresh(socket)
@@ -337,49 +383,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
     end
   end
 
-  def handle_info({:row_action, "policy_start", %{"id" => slug}}, socket) do
-    %{site_id: site_id, current_user: actor} = socket.assigns
+  def handle_info({:row_action, "policy_start", %{"id" => slug}}, socket),
+    do: start_policy(socket, slug)
 
-    new_socket =
-      case Policies.start(actor, site_id, slug) do
-        {:ok, %{title: title}} ->
-          said =
-            gettext(
-              "{$page} is made as a draft in the page builder, with a text to start with. Read it, make it yours, then publish it.",
-              page: title
-            )
-
-          socket |> refresh() |> Toast.push(:ok, said)
-
-        {:error, reason} when reason in [:there, :unknown] ->
-          refresh(socket)
-
-        {:error, error} ->
-          refused(socket, error)
-      end
-
-    {:noreply, new_socket}
-  end
-
-  def handle_info({:row_action, "policy_publish", %{"id" => slug}}, socket) do
-    case Enum.find(socket.assigns.policies, &(&1.id == slug)) do
-      %{state: :draft} = row ->
-        question = [
-          title: gettext("Publish {$page}?", page: row.name),
-          body:
-            gettext("Visitors can read it at {$address}, and the shop links to it in: {$places}.",
-              address: row.path,
-              places: Localized.list(PageRow.links(row))
-            ),
-          confirm_label: gettext("Publish")
-        ]
-
-        {:noreply, Ask.ask(socket, question, nil, "policy_publish_now", %{"id" => slug})}
-
-      _another ->
-        {:noreply, refresh(socket)}
-    end
-  end
+  def handle_info({:row_action, "policy_publish", %{"id" => slug}}, socket),
+    do: ask_policy(socket, slug)
 
   def handle_info({:row_action, "block_open", %{"id" => name}}, socket) do
     new_socket =
@@ -456,11 +464,79 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
     end
   end
 
+  defp repaired(%{assigns: %{may_provision?: allowed?}} = socket),
+    do: installed(socket, allowed?, &(&1 |> pages_back() |> told_repair()))
+
+  defp installed(%{assigns: %{site_id: site_id}} = socket, allowed?, then) do
+    ran = ExtensionInstallerPanel.install(socket, site_id, allowed?)
+
+    case ran.assigns.flash do
+      %{"error" => why} -> ran |> clear_flash() |> refresh() |> Toast.push(:error, why)
+      _went_well -> ran |> clear_flash() |> then.()
+    end
+  end
+
+  defp told_repair(%{assigns: %{pages: pages, extension_install: %{message: message}}} = socket) do
+    case gone(pages) do
+      [] ->
+        Toast.push(socket, :ok, message)
+
+      gone ->
+        said =
+          gettext(
+            "Somebody deleted these pages, so they stay away: {$pages}. To have them back, press Add the shop pages.",
+            pages: named(gone)
+          )
+
+        Toast.push(socket, :warn, said)
+    end
+  end
+
+  defp add_pages(%{assigns: %{may_provision?: true}} = socket),
+    do: installed(socket, true, &(&1 |> refresh() |> add_deleted()))
+
+  defp add_pages(socket), do: add_deleted(socket)
+
+  defp add_deleted(%{assigns: %{site_id: site_id, current_user: actor}} = socket) do
+    refused =
+      Enum.find_value(gone(socket.assigns.pages), fn %{id: record} ->
+        case Pages.again(actor, site_id, record) do
+          {:error, error} when error != :there -> error
+          _there_now -> nil
+        end
+      end)
+
+    if refused,
+      do: refused(refresh(socket), refused),
+      else:
+        socket
+        |> pages_back()
+        |> Toast.push(:ok, gettext("The pages are there. Buyers can see the shop."))
+  end
+
+  defp pages_back(%{assigns: %{site_id: site_id}} = socket) do
+    Feeds.changed(site_id)
+    refresh(socket)
+  end
+
+  defp gone(pages), do: Enum.filter(pages, &(&1.state == :missing))
+
+  defp gone_title(gone, pages) when length(gone) == length(pages),
+    do: gettext("Buyers cannot see the shop: its pages are missing.")
+
+  defp gone_title(gone, _pages) do
+    gettext("Buyers cannot see a part of the shop. Missing: {$pages}.",
+      pages: named(gone)
+    )
+  end
+
+  defp named(pages), do: pages |> Enum.map(& &1.title) |> Localized.list()
+
   defp show_page(%{assigns: %{site_id: site_id, current_user: actor}} = socket, record, shown?) do
     with %{page: %{title: title} = page} <- Enum.find(Pages.all(site_id), &(&1.record == record)),
          {:ok, _page} <- Pages.show(actor, page, shown?) do
       socket
-      |> refresh()
+      |> pages_back()
       |> Toast.push(
         if(shown? or record not in @needed, do: :ok, else: :warn),
         shown_said(record, title, shown?),
@@ -548,6 +624,20 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
        feed: name,
        products: how_many_products(count)
      )}
+  end
+
+  defp refused(socket, :hidden) do
+    said =
+      gettext(
+        "This page says who sells, which the settings of the store hold. Somebody who may open them has to make and publish it."
+      )
+
+    Toast.push(socket, :error, said)
+  end
+
+  defp refused(socket, :lacks) do
+    said = gettext("Fill in the legal name and the address of the store first.")
+    Toast.push(socket, :error, said)
   end
 
   defp refused(socket, error), do: Toast.push(socket, :error, Refusal.sentence(error))
@@ -674,6 +764,61 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
 
   defp may?(user, area),
     do: MishkaCmsCore.Settings.permitted?(%{permission: Permissions.names(area)}, user)
+
+  defp read_policy(%{assigns: %{site_id: site_id, current_user: actor}} = socket, slug, phone?) do
+    case Policies.text(actor, site_id, slug, phone: phone?) do
+      {:ok, text} -> {:ok, assign(socket, :policy, Map.merge(text, %{slug: slug, phone: phone?}))}
+      {:error, :unknown} -> refresh(socket)
+      {:error, error} -> refused(socket, error)
+    end
+  end
+
+  defp start_policy(socket, slug, opts \\ []) do
+    %{site_id: site_id, current_user: actor} = socket.assigns
+
+    new_socket =
+      case Policies.start(actor, site_id, slug, opts) do
+        {:ok, %{title: title}} ->
+          said =
+            gettext(
+              "{$page} is made as a draft in the page builder, with a text to start with. Read it, make it yours, then publish it.",
+              page: title
+            )
+
+          socket |> refresh() |> Toast.push(:ok, said)
+
+        {:error, reason} when reason in [:there, :unknown] ->
+          refresh(socket)
+
+        {:error, error} ->
+          refused(socket, error)
+      end
+
+    {:noreply, new_socket}
+  end
+
+  defp ask_policy(socket, slug) do
+    case Enum.find(socket.assigns.policies, &(&1.id == slug)) do
+      %{state: :draft} = row ->
+        question = [
+          title: gettext("Publish {$page}?", page: row.name),
+          body:
+            gettext("Visitors can read it at {$address}, and the shop links to it in: {$places}.",
+              address: row.path,
+              places: Localized.list(PageRow.links(row))
+            ),
+          confirm_label: gettext("Publish")
+        ]
+
+        {:noreply, Ask.ask(socket, question, nil, "policy_publish_now", %{"id" => slug})}
+
+      _another ->
+        {:noreply, refresh(socket)}
+    end
+  end
+
+  defp needed_state(:draft), do: Design.pill(:warn, gettext("A draft"))
+  defp needed_state(_missing), do: Design.pill(:bad, gettext("Missing"))
 
   defp not_linked(policies) do
     for %{state: state, links: links, name: name} <- policies,

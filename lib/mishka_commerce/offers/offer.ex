@@ -20,12 +20,16 @@ defmodule MishkaCommerce.Offers.Offer do
     field :code_id, String.t()
     field :code, String.t(), derives: "sanitize(trim)"
     field :percent, integer()
-    field :amount_minor, integer()
+    field :amount, Money.t(), validator: {MishkaPay.Money, :field}
     field :buy_count, integer()
     field :get_count, integer()
     field :data, map(), default: %{}, doc: "What a plugin's kind keeps."
     field :plugin, module(), doc: "The plugin of its kind, nil for a built-in one."
-    field :cart_from_minor, integer(), default: 0
+
+    field :cart_from, Money.t(),
+      validator: {MishkaPay.Money, :field},
+      doc: "What the items cost together at least. Nothing for any cart."
+
     field :together, atom(), default: :none
     field :product_ids, list(String.t()), default: []
     field :collection_ids, list(String.t()), default: []
@@ -34,7 +38,10 @@ defmodule MishkaCommerce.Offers.Offer do
       doc:
         "Why this buyer cannot use it: `:not_yours`, `:not_first`, `:used_before`, `:code_used`."
 
-    field :fixed_minor, integer(), doc: "What a plugin of `before_apply` made of the amount."
+    field :fixed, Money.t(),
+      validator: {MishkaPay.Money, :field},
+      doc: "What a plugin of `before_apply` made of the amount."
+
     field :refusal, String.t(), doc: "What a plugin of `before_apply` refused it with."
   end
 end

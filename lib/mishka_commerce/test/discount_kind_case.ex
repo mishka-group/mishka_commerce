@@ -17,7 +17,7 @@ defmodule MishkaCommerce.Test.DiscountKindCase do
 
     * what the seller fills in is a guarded struct that takes the data given, or nothing;
     * it says what it gives in words;
-    * it takes whole numbers off the lines it was given, of a currency with cents and of one without;
+    * it takes amounts of the cart's currency off the lines it was given: with cents, with none and with fils;
     * the parts add up to the whole at the checkout, and nothing goes below zero, whatever it answers;
     * the same cart gets the same answer twice.
   """
@@ -26,7 +26,10 @@ defmodule MishkaCommerce.Test.DiscountKindCase do
 
   @behaviour MishkaCommerce.Test.PluginCase
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Offers.{Apply, Cart, Offer, Offered}
+
+  @currencies ["USD", "JPY", "KWD"]
 
   using opts do
     quote do: use(MishkaCommerce.Test.PluginCase, unquote([{:checks, __MODULE__} | opts]))
@@ -37,7 +40,7 @@ defmodule MishkaCommerce.Test.DiscountKindCase do
     [
       {"what a seller fills in is a guarded struct", &fields/1},
       {"it says what it gives", &words/1},
-      {"it takes whole numbers off the lines it was given", &takes/1},
+      {"it takes amounts of the cart's currency off the lines it was given", &takes/1},
       {"at the checkout the parts add up, and nothing goes below zero", &adds_up/1}
     ]
   end
@@ -59,12 +62,17 @@ defmodule MishkaCommerce.Test.DiscountKindCase do
   end
 
   defp takes(%{plugin: plugin} = checked) do
-    for currency <- ["USD", "JPY"] do
-      lines = Enum.map(cart(currency).lines, &{&1, &1.unit_minor * &1.quantity})
+    for currency <- @currencies do
+      lines = Enum.map(cart(currency).lines, &{&1, Money.mult!(&1.unit, &1.quantity)})
       assert {:ok, off} = plugin.take_off(data(checked), lines, currency)
       assert {:ok, off} == plugin.take_off(data(checked), lines, currency)
       ids = Enum.map(lines, fn {line, _left} -> line.id end)
-      for {id, minor} <- off, do: assert(id in ids and is_integer(minor) and minor >= 0)
+
+      for {id, amount} <- off do
+        assert id in ids
+        assert {:ok, %Money{} = checked} = Ash.Type.cast_input(Amount, amount, min: 0)
+        assert to_string(checked.currency) == currency
+      end
     end
   end
 
@@ -80,24 +88,29 @@ defmodule MishkaCommerce.Test.DiscountKindCase do
     {:ok, offered} = Offered.builder(%{})
     offer = %{offer | plugin: plugin, data: data(checked)}
 
-    for currency <- ["USD", "JPY"] do
+    for currency <- @currencies do
       applied = Apply.apply(cart(currency), %{offered | automatic: [offer]})
-      assert applied.lines |> Map.values() |> Enum.sum() == applied.off_minor
-      assert applied.off_minor in 0..applied.items_minor
-      assert applied.total_minor >= 0
+      nothing = Amount.of(currency, 0)
+      parts = applied.lines |> Map.values() |> Enum.reduce(nothing, &Money.add!/2)
+      assert Amount.same?(parts, applied.off)
+      assert Amount.compare(applied.off, nothing) != :lt
+      assert Amount.compare(applied.off, applied.items) != :gt
+      assert Amount.compare(applied.total, nothing) != :lt
     end
   end
 
   defp cart(currency) do
+    cost = &Money.mult!(Amount.least(currency), &1)
+
     {:ok, cart} =
       Cart.builder(%{
         currency: currency,
         lines: [
-          %{id: "one", unit_minor: 2_401, quantity: 3},
-          %{id: "two", unit_minor: 999, quantity: 1},
-          %{id: "free", unit_minor: 0, quantity: 1}
+          %{id: "one", unit: cost.(2_401), quantity: 3},
+          %{id: "two", unit: cost.(999), quantity: 1},
+          %{id: "free", unit: cost.(0), quantity: 1}
         ],
-        delivery_minor: 700
+        delivery: cost.(700)
       })
 
     cart

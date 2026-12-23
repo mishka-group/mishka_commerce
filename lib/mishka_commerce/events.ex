@@ -153,7 +153,7 @@ defmodule MishkaCommerce.Events do
     {"commerce:tax:before_calculate", [:lines]},
     {"commerce:return:before_accept", []},
     {"commerce:shipment:before_label", []},
-    {"commerce:discount:before_apply", [:amount_minor]},
+    {"commerce:discount:before_apply", [:amount]},
     {"commerce:customer:before_merge", []},
     {"commerce:search:before_query", [:query]},
     {"commerce:email:before_send", [:subject, :body]},

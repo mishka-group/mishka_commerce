@@ -42,7 +42,7 @@ defmodule MishkaCommerce.Catalogue.Sellable do
       {product.photos != [], :photos,
        dgettext_noop("errors", "need at least one before it goes live")},
       {on_sale != [], :variants, dgettext_noop("errors", "need at least one on sale")},
-      {Enum.all?(on_sale, & &1.price_minor), :price_minor,
+      {Enum.all?(on_sale, & &1.price), :price,
        dgettext_noop("errors", "is needed on every variant before it goes live")},
       {Kinds.known?(product.kind, site_id), :kind,
        dgettext_noop("errors", "needs a kind this store has on")}

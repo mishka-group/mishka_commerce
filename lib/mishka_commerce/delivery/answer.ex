@@ -25,7 +25,7 @@ defmodule MishkaCommerce.Delivery.Answer do
   | `:no_weight` | its price goes by the weight, and `unweighed` items of the cart have none |
   | `:needs_address` | it cannot say a price before it knows where the parcel goes |
   | `:outside`, `:not_measured` | the address is too far for local delivery, or nothing says how far it is |
-  | `:below_smallest` | the cart is under the `minor` local delivery starts from |
+  | `:below_smallest` | the cart is under the `smallest` order local delivery starts from |
   | `:off`, `:refused` | its plugin is off or not connected, or it does not take this parcel |
   | `:slow`, `:failed` | it did not answer in time, or raised. Asking again may help |
   | `:wrong_answer` | what it said is no price. `detail` names the part that was wrong |
@@ -33,6 +33,7 @@ defmodule MishkaCommerce.Delivery.Answer do
 
   use GuardedStruct
 
+  alias MishkaCommerce.Delivery.Helpers.WholeNumbers
   alias MishkaCommerce.Helpers.Shapes
 
   guardedstruct authorized_fields: true do
@@ -82,9 +83,13 @@ defmodule MishkaCommerce.Delivery.Answer do
 
       field :carrier, String.t(), derives: "validate(optional=[string, max_len=80])"
 
-      field :price_minor, integer(),
+      field :price, Money.t(),
         enforce: true,
-        derives: "validate(not_nil_value, integer, min_len=0)"
+        derives: "validate(not_nil_value)",
+        validator: {MishkaPay.Money, :field}
+
+      field :price_minor, integer(),
+        doc: "The price as the orders still read it, a whole number of the smallest unit."
 
       field :zone_id, String.t(), derives: "validate(optional=[uuid])"
       field :zone_name, String.t(), derives: "validate(optional=[string, max_len=200])"
@@ -129,7 +134,9 @@ defmodule MishkaCommerce.Delivery.Answer do
         derives:
           "validate(enum=Atom[none::failed::slow::wrong_answer::off::refused::below_smallest::outside::no_weight::needs_address::not_measured])"
 
-      field :minor, integer(), doc: "The smallest order, when the cart is below it."
+      field :smallest, Money.t(),
+        validator: {MishkaPay.Money, :field},
+        doc: "The smallest order, when the cart is below it."
 
       field :detail, String.t(),
         derives: "validate(optional=[string, max_len=80])",
@@ -173,19 +180,20 @@ defmodule MishkaCommerce.Delivery.Answer do
   zone that is deleted and a place that moves change no order.
 
   `off_minor:` is what a discount takes off the delivery (`MishkaCommerce.Offers.Applied`, `delivery_off_minor`). The buyer
-  pays `delivery_minor`, and `price_minor` of the delivery stays what the way cost.
+  pays `delivery_minor`, and `price_minor` of the delivery stays what the way cost: whole numbers, as the snapshot has them.
 
   An offer that is not settled says so here too, by its `estimate` or `depends_on`, and the snapshot refuses it.
   """
   @spec to_snapshot(struct(), keyword()) :: %{delivery: map(), delivery_minor: non_neg_integer()}
-  def to_snapshot(%{price_minor: minor, place: place} = offer, opts \\ []) do
+  def to_snapshot(%{price: price, place: place} = offer, opts \\ []) do
+    minor = WholeNumbers.minor(price)
+
     delivery =
       offer
       |> Map.take([
         :key,
         :name,
         :kind,
-        :price_minor,
         :takes,
         :carrier,
         :zone_id,
@@ -199,6 +207,7 @@ defmodule MishkaCommerce.Delivery.Answer do
       ])
       |> Map.merge(%{
         kind: to_string(offer.kind),
+        price_minor: minor,
         depends_on: offer.depends_on && to_string(offer.depends_on),
         pickup: place && Map.from_struct(place)
       })

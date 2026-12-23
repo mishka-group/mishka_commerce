@@ -12,6 +12,7 @@ defmodule MishkaCommerce.Orders.WhoseMoneyTest do
   import MishkaCommerce.Test.Sales
   import MishkaCommerce.Test.Shop, except: [orders: 1, paid: 3]
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.{Buyers, Pay}
   alias MishkaCommerce.Orders.{Counting, Placing}
   alias MishkaCommerce.Test.{Orders, Provider, Shop}
@@ -161,7 +162,7 @@ defmodule MishkaCommerce.Orders.WhoseMoneyTest do
          } do
       facts = [customer_id: id, minor: 1000, credit_minor: 1000, total_minor: 0]
       assert {:ok, order} = by_hand(world, facts)
-      Ash.Seed.update!(profile(world), %{currency: "EUR"}, tenant: site_id(world))
+      Ash.Seed.update!(profile(world), %{currency: "EUR", goal: nil}, tenant: site_id(world))
       assert {:ok, %{state: :ended}} = cancels(world, order)
       line = world |> thing(:sale, order) |> history(:sale) |> List.last()
       assert %{kind: :cancelled, facts: %{"credit_minor" => 1000, "currency" => "USD"}} = line
@@ -187,8 +188,8 @@ defmodule MishkaCommerce.Orders.WhoseMoneyTest do
         |> segment(:studios, [{"tag", "has", "Studio"}])
 
       world = discount(world, :club, code: "CLUB", segment_id: thing(world, :studios).id)
-      applied = price(world, "CLUB", by: :mara, cart: [minor: 5000])
-      assert applied.off_minor == 500
+      applied = price(world, "CLUB", by: :mara, cart: [costs: "50"])
+      assert Amount.plain(applied.off) == "5.00"
 
       line = %{
         reference: "line",

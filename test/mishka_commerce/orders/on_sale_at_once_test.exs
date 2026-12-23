@@ -6,7 +6,7 @@ defmodule MishkaCommerce.Orders.OnSaleAtOnceTest do
   # No sandbox: each buyer has a connection of their own, and what they do is committed.
   use ExUnit.Case, async: false
 
-  import MishkaCommerce.Test.Catalogue, only: [live: 3, save: 3, variant: 2]
+  import MishkaCommerce.Test.Catalogue, only: [live: 3, money_of: 2, save: 3, variant: 2]
   import MishkaCommerce.Test.Pay, only: [bought: 3, payments: 1]
   import MishkaCommerce.Test.Sales
   import MishkaCommerce.Test.Stock
@@ -147,5 +147,10 @@ defmodule MishkaCommerce.Orders.OnSaleAtOnceTest do
   end
 
   defp prices(world, name, minor),
-    do: MishkaCommerce.reprice_variant!(variant(world, name), %{price_minor: minor}, as(world))
+    do:
+      MishkaCommerce.reprice_variant!(
+        variant(world, name),
+        %{price: money_of(world, minor)},
+        as(world)
+      )
 end

@@ -144,11 +144,7 @@ SPDX-License-Identifier: Apache-2.0
     :for={payment <- @desk.late}
     tone={:bad}
     icon="coin"
-    title={
-      gettext("{$amount} came that this order does not need",
-        amount: Money.format(Pay.amount(payment))
-      )
-    }
+    title={NeedsRow.title(payment)}
     testid="commerce-order-late"
   >
     {NeedsRow.why(payment)}
@@ -284,8 +280,19 @@ SPDX-License-Identifier: Apache-2.0
             <h3 class="m-0 mb-1.5 text-[12px] font-bold text-[#5c5a54]">
               {gettext("What the store keeps")}
             </h3>
-            <Components.facts lines testid="commerce-order-kept">
-              <:fact label={gettext("Paid")}>{Money.format(@desk.money.paid)}</:fact>
+            <p
+              :if={nothing_came?(@desk.money)}
+              class="m-0 text-[12px] font-medium text-[#6f6d68]"
+              data-testid="commerce-order-nothing-kept"
+            >
+              {gettext("Nothing yet: no money came in for this order.")}
+            </p>
+            <Components.facts
+              :if={!nothing_came?(@desk.money)}
+              lines
+              testid="commerce-order-kept"
+            >
+              <:fact label={gettext("Came in")}>{Money.format(@desk.money.paid)}</:fact>
               <:fact :if={@desk.money.held.minor > 0} label={gettext("Held on the card")}>
                 {Money.format(@desk.money.held)}
               </:fact>
@@ -298,7 +305,7 @@ SPDX-License-Identifier: Apache-2.0
               <:fact :if={@desk.money.fees} label={gettext("Fee of the provider")}>
                 {Money.format(@desk.money.fees)}
               </:fact>
-              <:fact label={gettext("Kept")}>
+              <:fact label={gettext("The store keeps")}>
                 <strong>{Money.format(@desk.money.kept)}</strong>
               </:fact>
             </Components.facts>
@@ -315,7 +322,7 @@ SPDX-License-Identifier: Apache-2.0
           <:fact :if={pickup(@order)} label={gettext("Where they pick it up")}>
             <bdi>{pickup(@order)}</bdi>
           </:fact>
-          <:fact :if={@order.delivery} label={gettext("The buyer pays for it")}>
+          <:fact :if={@order.delivery} label={gettext("What the buyer pays for delivery")}>
             {delivery_price(@order)}
           </:fact>
         </Components.facts>
@@ -558,7 +565,7 @@ SPDX-License-Identifier: Apache-2.0
     sub={gettext("Until it is packed. You see what it costs before anything is changed.")}
     icon="edit"
     width={620}
-    save={gettext("Work it out")}
+    save={gettext("See the new price")}
     defaults={@change}
   />
   <.live_component

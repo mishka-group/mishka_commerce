@@ -73,7 +73,9 @@ defmodule MishkaCommerce.Carts.Snapshot do
 
   use GuardedStruct
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Catalogue.Look
+  alias MishkaCommerce.Delivery.Helpers.WholeNumbers
   alias MishkaCommerce.Helpers.Shapes
   alias MishkaCommerce.Money
   alias MishkaCommerce.Offers.Applied
@@ -195,6 +197,11 @@ defmodule MishkaCommerce.Carts.Snapshot do
       field :provider, String.t(), derives: "validate(optional=[string])"
       field :ref, String.t(), derives: "validate(optional=[string])"
       field :free, boolean(), default: false, derives: "validate(boolean)"
+
+      field :left_out, boolean(),
+        default: false,
+        derives: "validate(boolean)",
+        doc: "Whether a person of the store made the order with no tax, and nobody was asked."
     end
 
     field :items_minor, integer(), enforce: true, derives: "validate(integer, min_len=0)"
@@ -211,7 +218,7 @@ defmodule MishkaCommerce.Carts.Snapshot do
 
   @amounts ~w(quantity unit_minor discount_minor tax_minor total_minor items_minor delivery_minor credit_minor)a
 
-  @reasons [:off_minor, :delivery_off_minor]
+  @reasons [:off, :delivery_off]
 
   @doc false
   def main_validator(%{lines: [%{} | _more] = lines} = given) do
@@ -296,17 +303,17 @@ defmodule MishkaCommerce.Carts.Snapshot do
 
   defp reasoned?(%{discounts: %{} = applied} = given) do
     parts = Map.get(applied, :parts) || []
-    said = Enum.map(@reasons, &minor(applied, &1))
+    said = Enum.map(@reasons, &counted(applied, &1))
 
     taken = [
-      Enum.sum_by(parts, &minor(&1, :amount_minor)),
-      Enum.sum_by(parts, &minor(&1, :delivery_minor))
+      Enum.sum_by(parts, &counted(&1, :amount)),
+      Enum.sum_by(parts, &counted(&1, :delivery))
     ]
 
     said == taken and
       said == [minor(given, :discount_minor), off_delivery(given, List.last(said))] and
       Map.get(applied, :currency) == given[:currency] and
-      minor(applied, :items_minor) == minor(given, :items_minor)
+      counted(applied, :items) == minor(given, :items_minor)
   end
 
   defp reasoned?(given), do: minor(given, :discount_minor) == 0 and off_delivery(given, 0) == 0
@@ -324,6 +331,13 @@ defmodule MishkaCommerce.Carts.Snapshot do
     minor(given, :items_minor) - minor(given, :discount_minor) + minor(given, :delivery_minor) +
       tax -
       minor(given, :credit_minor)
+  end
+
+  defp counted(applied, name) do
+    case applied |> Map.get(name) |> Amount.held() do
+      nil -> 0
+      amount -> WholeNumbers.minor(amount)
+    end
   end
 
   defp minor(amounts, name), do: Map.get(amounts, name, 0)

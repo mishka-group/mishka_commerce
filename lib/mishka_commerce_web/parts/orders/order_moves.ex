@@ -54,6 +54,41 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderMoves do
     {:ok, if(move == :slips or ids == :too_many, do: state, else: Events.clear_selection(state))}
   end
 
+  @doc "How many of the ticked orders can be packed now. `nil` when none is ticked, or more than one press may change."
+  @spec packable(map()) :: non_neg_integer() | nil
+  def packable(%{current_user: user} = state) do
+    case ticked(state) do
+      ids when is_list(ids) and ids != [] ->
+        Enum.count(read(ids, user), &packable?/1)
+
+      _none_or_too_many ->
+        nil
+    end
+  end
+
+  defp ticked(%{select_all?: true, excluded_ids: but} = state),
+    do: {:all_except, MapSet.to_list(but)} |> shown(state) |> few()
+
+  defp ticked(%{selected_ids: ids}), do: ids |> MapSet.to_list() |> few()
+
+  @doc "What the bar of the ticked orders says about them."
+  @spec picked_note(map()) :: String.t() | nil
+  def picked_note(state) do
+    case {packable(state), ticked(state)} do
+      {nil, _none} -> nil
+      {0, _ids} -> gettext("None of them can be packed now: packed already, on hold or not paid.")
+      {all, ids} when length(ids) == all -> gettext("All of them can be packed.")
+      {some, _ids} -> can_be_packed(some)
+    end
+  end
+
+  defp can_be_packed(count) do
+    gettext(
+      ".input {$count :number}\n.match $count\none {{{$count} of them can be packed now.}}\n* {{{$count} of them can be packed now.}}",
+      count: count
+    )
+  end
+
   defp few(ids) when length(ids) > @most, do: :too_many
   defp few(ids), do: ids
 

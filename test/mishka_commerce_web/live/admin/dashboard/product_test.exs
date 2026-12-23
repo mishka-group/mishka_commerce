@@ -164,13 +164,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductTest do
   test "a cost the reader may not see is nowhere", %{site: site, world: world} do
     world =
       world
-      |> selling(:mug, variants: [%{price_minor: 2800, cost_minor: 951}])
+      |> selling(:mug, variants: [%{price: 2800, cost: 951}])
       |> stocked(:mug, 2)
 
     assert site |> opened(world, :mug) |> render() =~ "9.51"
 
     {:ok, product} = ProductSheet.read(thing(world, :mug).id, Test.actor(%{site: site}, @keeper))
-    hidden = &%{&1 | cost_minor: %Ash.ForbiddenField{field: :cost_minor}}
+    hidden = &%{&1 | cost: %Ash.ForbiddenField{field: :cost}}
     blind = Map.update!(product, :variants, fn variants -> Enum.map(variants, hidden) end)
 
     assert render_component(&ProductCards.unit/1, product: product) =~ "9.51"

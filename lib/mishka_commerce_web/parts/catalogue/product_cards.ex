@@ -19,7 +19,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductCards do
   alias MishkaCmsCore.Runtime.{Languages, Seo}
   alias MishkaCmsCore.Runtime.Media.Picture
   alias MishkaCmsCore.Runtime.States.SiteState
-  alias MishkaCommerce.Catalogue.Helpers.Stores
   alias MishkaCommerce.Catalogue.Kinds
   alias MishkaCommerce.Countries
   alias MishkaCommerce.Store.Helpers.ShopLanguages
@@ -34,7 +33,8 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductCards do
     VariantRow
   }
 
-  alias MishkaCommerceWeb.Shared.{Money, Pages}
+  alias MishkaCommerceWeb.Shared.Money, as: MoneyWords
+  alias MishkaCommerceWeb.Shared.Pages
   alias MishkaCommerceWeb.Templates.Gate
 
   @products "/admin/dashboard/commerce/products/"
@@ -76,7 +76,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductCards do
             </span>
           </span>
           <span class={["text-[12.5px] font-semibold whitespace-nowrap", Components.space_font()]}>
-            {Money.words(part.part_variant.listed.price)}
+            {MoneyWords.words(part.part_variant.listed.price)}
           </span>
           <span class={["min-w-[76px] text-end text-xs font-bold whitespace-nowrap", left(part)]}>
             {left_words(part)}
@@ -377,15 +377,15 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductCards do
 
   @spec unit(map()) :: Phoenix.LiveView.Rendered.t()
   def unit(%{product: %{variants: [first | _others]}} = assigns) do
-    %{listed: %{price: price, currency: currency}} = first
-    cost = Gate.open(first).cost_minor
+    %{listed: %{price: price}} = first
+    cost = Gate.open(first).cost
 
     assigns =
       assign(assigns,
-        may?: not is_struct(first.cost_minor, Ash.ForbiddenField),
+        may?: not is_struct(first.cost, Ash.ForbiddenField),
         label: first.listed.label || gettext("one unit"),
-        price: Money.words(price),
-        cost: cost |> Stores.money(currency) |> Money.words(),
+        price: MoneyWords.words(price),
+        cost: MoneyWords.words(cost),
         margin: Margin.of(price, cost)
       )
 
@@ -411,7 +411,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductCards do
           :if={@margin}
           class={[
             "mt-1 flex justify-between gap-3 border-t border-[#dcdad3] pt-2 text-[13.5px] font-bold",
-            (@margin.left.minor >= 0 && "text-[#177a53]") || "text-[#a53a52]"
+            (not Money.negative?(@margin.left) && "text-[#177a53]") || "text-[#a53a52]"
           ]}
         >
           <dt>{gettext("Left for the store")}</dt>

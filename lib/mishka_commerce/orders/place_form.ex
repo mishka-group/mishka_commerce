@@ -20,6 +20,7 @@ defmodule MishkaCommerce.Orders.PlaceForm do
   alias MishkaCommerce.Orders.Actions.FromForm
   alias MishkaCommerce.Orders.FormOrder
   alias MishkaCommerce.Permissions
+  alias MishkaCommerceWeb.Parts.Orders.OrderForms
 
   mishka_gervaz do
     form do
@@ -42,6 +43,15 @@ defmodule MishkaCommerce.Orders.PlaceForm do
 
           ui do
             columns 2
+          end
+        end
+
+        group :tax do
+          fields [:tax]
+          visible &OrderForms.asked_again?/1
+
+          ui do
+            columns 1
           end
         end
       end
@@ -105,6 +115,17 @@ defmodule MishkaCommerce.Orders.PlaceForm do
             label fn -> dgettext("mishka_gervaz", "Phone, for the courier") end
           end
         end
+
+        field :tax, :choice_cards do
+          visible &OrderForms.asked_again?/1
+          default :service
+          options fn _state -> OrderForms.taxes_again() end
+
+          ui do
+            span 2
+            label fn -> dgettext("mishka_gervaz", "Tax") end
+          end
+        end
       end
 
       hooks do
@@ -135,7 +156,8 @@ defmodule MishkaCommerce.Orders.PlaceForm do
         :postcode,
         :city,
         :region,
-        :phone
+        :phone,
+        :tax
       ]
 
       manual {FromForm, does: :place}
@@ -160,6 +182,12 @@ defmodule MishkaCommerce.Orders.PlaceForm do
 
     for name <- [:country, :name, :line1, :line2, :postcode, :city, :region, :phone] do
       attribute name, :string, public?: true, sensitive?: true, constraints: [max_length: 200]
+    end
+
+    attribute :tax, :atom do
+      public? true
+      default :service
+      constraints one_of: [:service, :kept]
     end
 
     attribute :asked, :struct, writable?: false

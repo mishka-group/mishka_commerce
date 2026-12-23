@@ -86,12 +86,12 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
             :site_id,
             :kind,
             :percent,
-            :amount_minor,
+            :amount,
             :buy_count,
             :get_count,
             :data,
             :currency,
-            :cart_from_minor,
+            :cart_from,
             :first_order_only,
             :once_per_customer,
             :limit_total,
@@ -355,7 +355,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
             :code,
             :new_code,
             :kind,
-            :amount_minor,
+            :amount,
             :buy_count,
             :get_count,
             :percent,
@@ -370,7 +370,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
 
         group :who do
           fields [
-            :cart_from_minor,
+            :cart_from,
             :segment_id,
             :for_everybody,
             :collection_ids,
@@ -496,7 +496,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
           end
         end
 
-        field :amount_minor, Money do
+        field :amount, Money do
           visible &Fields.amount?/1
           options &Fields.amount/1
 
@@ -554,7 +554,8 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
           end
         end
 
-        field :cart_from_minor, Money do
+        field :cart_from, Money do
+          default 0
           options &Fields.cart_from/1
 
           ui do

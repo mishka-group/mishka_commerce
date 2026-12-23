@@ -7,7 +7,7 @@ defmodule MishkaCommerce.Orders.LateMoneyTest do
   use MishkaCommerce.Test.Case, async: true
 
   import MishkaCommerce.Test.Catalogue, only: [live: 2, variant: 2]
-  import MishkaCommerce.Test.Pay, only: [connected: 3, payments: 1, worked: 1]
+  import MishkaCommerce.Test.Pay, only: [by_hand?: 0, connected: 3, payments: 1, worked: 1]
   import MishkaCommerce.Test.Sales
   import MishkaCommerce.Test.Shop, except: [orders: 1, paid: 3]
   import MishkaCommerce.Test.Stock, only: [assert_stock: 3, stocked: 3]
@@ -91,22 +91,27 @@ defmodule MishkaCommerce.Orders.LateMoneyTest do
     assert attempts(world) == []
   end
 
-  test "a transfer that arrives after the cancel waits for a person", %{world: world} do
-    world = connected(world, "offline", mode: :live)
+  if by_hand?() do
+    test "a transfer that arrives after the cancel waits for a person", %{world: world} do
+      world = connected(world, "offline", mode: :live)
 
-    opened(world, %{way: "offline:bank_transfer", snapshot: snapshot(world, lines: [line(world)])})
+      opened(world, %{
+        way: "offline:bank_transfer",
+        snapshot: snapshot(world, lines: [line(world)])
+      })
 
-    worked(world)
-    drives(world)
-    [order] = Ash.read!(Order, tenant: site_id(world), authorize?: false)
-    cancels(world, order)
+      worked(world)
+      drives(world)
+      [order] = Ash.read!(Order, tenant: site_id(world), authorize?: false)
+      cancels(world, order)
 
-    [payment] = payments(world)
-    assert needs_you(world) == []
-    Ash.update!(payment, %{}, [action: :mark_paid] ++ as(world))
-    drives(world)
-    assert_late(world, order, payment.provider_id)
-    assert_stock(world, :mug, on_shelf: 3, held: 0, to_sell: 3)
+      [payment] = payments(world)
+      assert needs_you(world) == []
+      Ash.update!(payment, %{}, [action: :mark_paid] ++ as(world))
+      drives(world)
+      assert_late(world, order, payment.provider_id)
+      assert_stock(world, :mug, on_shelf: 3, held: 0, to_sell: 3)
+    end
   end
 
   test "money held on a card after the cancel is let go", %{world: world, bank: bank} do

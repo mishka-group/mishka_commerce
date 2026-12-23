@@ -10,6 +10,7 @@ defmodule MishkaCommerce.Offers.FiguresTest do
   import MishkaCommerce.Test.Buyers
   import MishkaCommerce.Test.Offers
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Helpers.TimeZones
   alias MishkaCommerce.Offers.{DiscountUse, Figures}
   alias MishkaCommerce.Test
@@ -26,9 +27,9 @@ defmodule MishkaCommerce.Offers.FiguresTest do
           order_id: Ash.UUIDv7.generate(),
           customer_id: thing(world, :mara).id,
           currency: currency,
-          amount_minor: 100,
-          delivery_minor: 0,
-          sales_minor: 900,
+          amount: Amount.of(currency, 1),
+          delivery: Amount.of(currency, 0),
+          sales: Amount.of(currency, 9),
           day: Date.add(today, -rem(n, 30))
         }
       end
@@ -57,7 +58,7 @@ defmodule MishkaCommerce.Offers.FiguresTest do
 
     assert for_many == for_few
     assert {numbers.uses, numbers.orders} == {2_003, 2_003}
-    assert {numbers.sales.minor, numbers.given.minor} == {2_003 * 900, 2_003 * 100}
+    assert {Amount.plain(numbers.sales), Amount.plain(numbers.given)} == {"18027.00", "2003.00"}
     assert Enum.sum_by(days, &elem(&1, 1)) == 1_003
 
     {_again, most} = Test.most_rows(fn -> {numbers(busy), days(busy)} end)
@@ -74,7 +75,7 @@ defmodule MishkaCommerce.Offers.FiguresTest do
       |> store(:matcha)
       |> customer(:mara)
       |> discount(:haru, code: "HARU", name: "Haru")
-      |> buys(:b, "HARU", by: :mara, cart: [minor: 1_000_000])
+      |> buys(:b, "HARU", by: :mara, cart: [costs: "1000000"])
       |> assert_ok()
 
     master = Test.actor(store(world), :master)
@@ -93,8 +94,8 @@ defmodule MishkaCommerce.Offers.FiguresTest do
     refute "JPY" in after_rate.unrated
     assert ["Haru", "Summer"] = mine.(after_rate)
     [haru, summer] = after_rate.best
-    assert summer.sales == 5_020
-    assert haru.sales > summer.sales
-    assert after_rate.sales.minor == haru.sales + summer.sales
+    assert Amount.plain(summer.sales) == "50.20"
+    assert Amount.compare(haru.sales, summer.sales) == :gt
+    assert Amount.same?(after_rate.sales, Money.add!(haru.sales, summer.sales))
   end
 end

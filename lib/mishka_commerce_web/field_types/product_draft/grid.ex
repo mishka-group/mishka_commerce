@@ -16,6 +16,9 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
   "Colours and pictures" of an option gives each value its look, and another name: a value keeps its variants, their stock
   and its look as it is renamed. Each chip and each variant shows what it looks like now, before a save.
 
+  In another language of the store each option has a box for its name and one for each value: what buyers of that language read. The
+  language is the one picked above the texts.
+
   On a narrow page each variant is a card with the names of its boxes in it.
 
   The columns follow the reader: no cost for who may not know it, no shelf for what has none.
@@ -23,6 +26,7 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
 
   use MishkaCommerceWeb.FieldTypes.ProductDraft
 
+  alias MishkaCmsCore.Runtime.Languages
   alias MishkaCommerce.Catalogue.{Content, Look, Looks}
   alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerceWeb.Components
@@ -127,6 +131,15 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
           errors={wrong(assigns, option["key"])}
           id={cell_id(@id, option["key"]) <> "-problem"}
           class="basis-full"
+        />
+        <.words
+          :for={language <- Enum.drop(@about.languages, 1)}
+          id={cell_id(@id, option["key"]) <> "-words-" <> language}
+          option={option}
+          language={language}
+          main={hd(@about.languages)}
+          shown?={language == @about.language}
+          field={Map.take(assigns, [:state, :disabled])}
         />
         <.looks
           :if={option["values"] != []}
@@ -427,6 +440,102 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
     end
   end
 
+  ## What it is called in another language
+
+  attr(:id, :string, required: true)
+  attr(:option, :map, required: true)
+  attr(:language, :string, required: true)
+  attr(:main, :string, required: true)
+  attr(:shown?, :boolean, required: true)
+  attr(:field, :map, required: true)
+
+  defp words(%{option: %{"key" => key, "words" => words}, language: language} = assigns) do
+    assigns =
+      assign(assigns,
+        said: words[language],
+        path: ["options", key, "words", language],
+        name: Languages.name(language)
+      )
+
+    ~H"""
+    <div
+      :if={@said}
+      hidden={!@shown?}
+      data-language={@language}
+      data-testid={"commerce-editor-option-words-#{@option["key"]}-#{@language}"}
+      class={[
+        "min-w-0 basis-full flex-col gap-2 rounded-[10px] bg-[#f2f1ec] px-3 py-2.5",
+        @shown? && "flex"
+      ]}
+    >
+      <p class="m-0 text-[11.5px] leading-[1.5] font-medium text-[#5c5a54]">
+        {gettext(
+          "What buyers who read {$language} see. An empty box shows the word in {$main}. Orders, codes and filters stay the same.",
+          language: @name,
+          main: Languages.name(@main)
+        )}
+      </p>
+      <div class="flex flex-wrap gap-x-3 gap-y-2">
+        <.word
+          id={@id <> "-name"}
+          name={input(@field.state, @path ++ ["name"])}
+          value={@said["name"]}
+          of={@option["name"]}
+          label={gettext("{$option} in {$language}", option: called(@option), language: @name)}
+          disabled={@field.disabled}
+          strong?
+        />
+        <.word
+          :for={{value, at} <- Enum.with_index(@option["values"])}
+          id={"#{@id}-#{at}"}
+          name={input(@field.state, @path ++ ["values", Draft.posted_as(value)])}
+          value={@said["values"][value]}
+          of={value}
+          label={gettext("{$option} in {$language}", option: value, language: @name)}
+          disabled={@field.disabled}
+        />
+      </div>
+    </div>
+    """
+  end
+
+  attr(:id, :string, required: true)
+  attr(:name, :string, required: true)
+  attr(:value, :string, required: true)
+  attr(:of, :string, required: true)
+  attr(:label, :string, required: true)
+  attr(:disabled, :boolean, default: false)
+  attr(:strong?, :boolean, default: false)
+
+  defp word(assigns) do
+    ~H"""
+    <div class="w-[132px] max-[640px]:w-auto max-[640px]:flex-[1_1_132px]">
+      <span
+        aria-hidden="true"
+        class={[
+          "mb-1 block truncate text-[11px]",
+          (@strong? && "font-bold text-[#3a382f]") || "font-semibold text-[#5c5a54]"
+        ]}
+      >
+        <bdi>{if Draft.blank?(@of), do: gettext("Option"), else: @of}</bdi>
+      </span>
+      <UIAdapter.cell_input
+        id={@id}
+        name={@name}
+        value={@value}
+        label={@label}
+        placeholder={@of}
+        maxlength={40}
+        disabled={@disabled}
+        class="w-full"
+      />
+    </div>
+    """
+  end
+
+  defp called(%{"name" => name}),
+    do: if(Draft.blank?(name), do: gettext("Option"), else: name)
+
   ## What a value looks like
 
   defp drop_photos(facts), do: %{facts | main: nil, shared: nil, photos: %{}}
@@ -473,7 +582,7 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
             form={@names}
             value={value}
             label={gettext("The name of {$value}", value: value)}
-            maxlength={60}
+            maxlength={40}
             disabled={@field.disabled}
             class="w-[130px]! max-[640px]:flex-1"
             phx-blur={rename(@key, value, @field.myself)}

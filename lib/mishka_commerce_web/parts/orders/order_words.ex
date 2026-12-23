@@ -96,12 +96,19 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderWords do
       else: gettext("Then the order can be packed.")
   end
 
-  @doc "Where an order stands whose money was let through just now."
-  @spec let_through(map()) :: String.t()
-  def let_through(order) do
-    if Path.handed?(order),
-      do: gettext("The buyer has it already, so this order is done."),
-      else: gettext("It can be packed now.")
+  @doc "What was `said` of an order whose money was let through just now, and where that leaves it."
+  @spec let_through(String.t(), map()) :: String.t()
+  def let_through(said, %{stage: stage} = order) do
+    cond do
+      Path.handed?(order) ->
+        said <> " " <> gettext("The buyer has it already, so this order is done.")
+
+      stage in [:placed, :paid] ->
+        said <> " " <> gettext("It can be packed now.")
+
+      true ->
+        said
+    end
   end
 
   @doc "Whether somebody should have packed it by now, and how long it waits."

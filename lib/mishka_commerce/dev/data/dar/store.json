@@ -17,5 +17,5 @@
   "order_prefix": "DB",
   "tax_in_prices": true,
   "plan": "hosted",
-  "goal_minor": 17200000
+  "goal": "172000"
 }

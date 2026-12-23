@@ -47,6 +47,9 @@ grep -rn "# TODO" lib
 - The switches of "The checkout" are kept, and nothing obeys them until lane 5.1 (#38). The slot `buy` is empty until then.
 - The links of a back in stock email, and the form that asks for one, come with the cart's blocks: lane 5.1.
 - A collection has one address in all languages (#7), and no photo of its own: it borrows one of its products (`Storefront.Groups`).
+- The search finds no broken plural of Arabic (فناجين for فنجان) and does not take a typed compound word apart (ADR 0048) (#38).
+- A site that changes its main language keeps the name of an option and its values as they were, until somebody renames them (ADR 0049)
+  (#38).
 - "Visits and tags" has no way to the report of visits until Reports exists (#38). The country of a visit is not counted (ADR 0042).
 
 ## Emails

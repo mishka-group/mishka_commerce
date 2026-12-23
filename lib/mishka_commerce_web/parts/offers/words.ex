@@ -13,14 +13,14 @@ defmodule MishkaCommerceWeb.Parts.Offers.Words do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Localized
+  alias MishkaCommerce.{Amount, Offers}
   alias MishkaCommerce.Buyers.Segments
   alias MishkaCommerce.Helpers.FormStore
-  alias MishkaCommerce.{Money, Offers}
-  alias MishkaCommerce.Offers.{Apply, Cart, Kinds, Offer, Offered}
+  alias MishkaCommerce.Offers.{Apply, Cart, Examples, Kinds, Offer, Offered}
   alias MishkaCommerceWeb.Parts.Offers.Fields
 
-  @thing 2_000
-  @delivery 700
+  @thing 20
+  @delivery 7
 
   ## A saved discount
 
@@ -28,8 +28,8 @@ defmodule MishkaCommerceWeb.Parts.Offers.Words do
   @spec rules(map()) :: String.t()
   def rules(discount) do
     [
-      discount.cart_from_minor > 0 &&
-        gettext("from {$amount}", amount: money(discount.cart_from_minor, discount.currency)),
+      Money.positive?(discount.cart_from) &&
+        gettext("from {$amount}", amount: Amount.words(discount.cart_from)),
       discount.first_order_only && gettext("first order only"),
       discount.once_per_customer && gettext("once for each buyer"),
       discount.limit_total && uses(discount.limit_total)
@@ -179,7 +179,9 @@ defmodule MishkaCommerceWeb.Parts.Offers.Words do
     kind = Fields.value(state, :kind)
 
     facts =
-      Map.new([:percent, :amount_minor, :buy_count, :get_count], &{&1, Fields.value(state, &1)})
+      [:percent, :buy_count, :get_count]
+      |> Map.new(&{&1, Fields.value(state, &1)})
+      |> Map.put(:amount, Amount.held(Fields.value(state, :amount)))
 
     if filled?(kind, facts) and not Fields.refused?(state, :percent) do
       {:ok, offer} =
@@ -195,7 +197,7 @@ defmodule MishkaCommerceWeb.Parts.Offers.Words do
   end
 
   defp filled?("percent", %{percent: percent}), do: is_integer(percent) and percent in 1..100
-  defp filled?("amount", %{amount_minor: minor}), do: is_integer(minor) and minor > 0
+  defp filled?("amount", %{amount: amount}), do: amount != nil and Money.positive?(amount)
 
   defp filled?("buy_x_get_y", %{buy_count: buy, get_count: get, percent: percent}),
     do:
@@ -215,11 +217,10 @@ defmodule MishkaCommerceWeb.Parts.Offers.Words do
       false -> {:ok, offer}
       _off_or_not_filled -> :not_yet
     end
-    |> from(Fields.value(state, :cart_from_minor))
+    |> from(Amount.held(Fields.value(state, :cart_from)))
   end
 
-  defp from({:ok, offer}, minor) when is_integer(minor),
-    do: {:ok, %{offer | cart_from_minor: minor}}
+  defp from({:ok, offer}, %Money{} = amount), do: {:ok, %{offer | cart_from: amount}}
 
   defp from(found, _none), do: found
 
@@ -286,13 +287,14 @@ defmodule MishkaCommerceWeb.Parts.Offers.Words do
 
   defp example(%{kind: "free_delivery"} = offer, currency) do
     gettext("Example: a parcel of {$delivery} is sent for free{$from}.",
-      delivery: money(@delivery, currency),
-      from: from_words(offer, currency)
+      delivery: @delivery |> Examples.example(currency) |> Amount.words(),
+      from: from_words(offer)
     )
   end
 
   defp example(%{kind: "buy_x_get_y", buy_count: buy, get_count: get} = offer, currency) do
-    applied = counted(offer, @thing, buy + get, currency)
+    price = Examples.example(@thing, currency)
+    applied = counted(offer, price, buy + get, currency)
 
     gettext(
       "Example: buy {$buy} at {$price} each and get {$get} more {$cheaper}. All {$count} cost {$after} instead of {$before}.",
@@ -300,20 +302,22 @@ defmodule MishkaCommerceWeb.Parts.Offers.Words do
       get: get,
       count: buy + get,
       cheaper: cheaper(offer.percent || 100),
-      price: money(@thing, currency),
-      before: money(applied.items_minor, currency),
-      after: money(applied.total_minor, currency)
+      price: Amount.words(price),
+      before: Amount.words(applied.items),
+      after: Amount.words(applied.total)
     )
   end
 
   defp example(offer, currency) do
-    price = Enum.max([2 * @thing, offer.cart_from_minor, 2 * (offer.amount_minor || 0)])
+    twice = offer.amount && Money.mult!(offer.amount, 2)
+    usual = Examples.example(2 * @thing, currency)
+    price = [usual, offer.cart_from, twice] |> Enum.filter(& &1) |> Enum.max(Amount)
     applied = counted(offer, price, 1, currency)
 
     gettext("Example: a cart of {$before} costs {$after}{$from}.",
-      before: money(applied.items_minor, currency),
-      after: money(applied.total_minor, currency),
-      from: from_words(offer, currency)
+      before: Amount.words(applied.items),
+      after: Amount.words(applied.total),
+      from: from_words(offer)
     )
   end
 
@@ -322,21 +326,22 @@ defmodule MishkaCommerceWeb.Parts.Offers.Words do
   defp cheaper(percent),
     do: gettext("at {$percent} off", percent: Localized.number(percent / 100, format: :percent))
 
-  defp from_words(%{cart_from_minor: from}, currency) when from > 0,
-    do: gettext(", and a cart below {$amount} gets nothing", amount: money(from, currency))
-
-  defp from_words(_offer, _currency), do: ""
+  defp from_words(%{cart_from: from}) do
+    if from != nil and Money.positive?(from),
+      do: gettext(", and a cart below {$amount} gets nothing", amount: Amount.words(from)),
+      else: ""
+  end
 
   defp counted(offer, price, quantity, currency) do
     {:ok, cart} =
       Cart.builder(%{
         currency: currency,
-        lines: [%{id: "thing", unit_minor: price, quantity: quantity}],
-        delivery_minor: 0
+        lines: [%{id: "thing", unit: price, quantity: quantity}],
+        delivery: Amount.of(currency, 0)
       })
 
     {:ok, offered} = Offered.builder(%{})
-    Apply.apply(cart, %{offered | automatic: [%{offer | cart_from_minor: 0}]})
+    Apply.apply(cart, %{offered | automatic: [%{offer | cart_from: nil}]})
   end
 
   defp beginning(%{mode: :create} = state) do
@@ -371,12 +376,5 @@ defmodule MishkaCommerceWeb.Parts.Offers.Words do
       _neither ->
         nil
     end
-  end
-
-  @doc "An amount in the smallest unit, as people read it."
-  @spec money(integer(), String.t()) :: String.t()
-  def money(minor, currency) do
-    {:ok, money} = Money.new(minor, currency)
-    Money.format(money)
   end
 end

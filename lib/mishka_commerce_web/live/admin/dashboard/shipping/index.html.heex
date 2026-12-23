@@ -184,11 +184,11 @@ SPDX-License-Identifier: Apache-2.0
             <Components.facts lines testid="commerce-shipping-local-facts">
               <:fact label={gettext("Area")}>{Words.area(@local, @unit)}</:fact>
               <:fact label={gettext("Price")}>
-                {Kinds.amount(@local.price_minor, @currency)}
+                {Kinds.amount(@local.price)}
               </:fact>
               <:fact label={gettext("Smallest order")}>
-                {(@local.from_minor == 0 && gettext("Any order")) ||
-                  Kinds.amount(@local.from_minor, @currency)}
+                {(Money.zero?(@local.smallest) && gettext("Any order")) ||
+                  Kinds.amount(@local.smallest)}
               </:fact>
               <:fact label={gettext("It arrives")}>
                 <span class="inline-block first-letter:uppercase">{Rates.arrives(@local.arrives)}</span>

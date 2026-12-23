@@ -12,6 +12,7 @@ defmodule MishkaCommerce.Test.Kinds.SecondCheaperTest do
 
   import MishkaCommerce.Test.Offers
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Offers.Kinds
   alias MishkaCommerce.Test.Kinds.SecondCheaper
 
@@ -19,14 +20,14 @@ defmodule MishkaCommerce.Test.Kinds.SecondCheaperTest do
 
   test "a store with the plugin sells with it, and one without does not" do
     world = world() |> store(:kiln) |> plug_in(SecondCheaper) |> discount(:second, @facts)
-    two = [lines: [%{id: "mug", unit_minor: 2_400, quantity: 2}]]
+    two = [lines: [%{id: "mug", unit: "24.00", quantity: 2}]]
 
-    assert price(world, "SECOND", cart: two).off_minor == 1_200
+    assert Amount.plain(price(world, "SECOND", cart: two).off) == "12.00"
     assert Kinds.gives(thing(world, :second)) == "The second one 50% off"
 
     off = switch(world, "test.second_cheaper", false)
     applied = price(off, "SECOND", cart: two)
-    assert {applied.off_minor, applied.why_not.reason} == {0, :unknown}
+    assert {Amount.plain(applied.off), applied.why_not.reason} == {"0.00", :unknown}
   end
 
   test "its own fields are checked as it is saved" do

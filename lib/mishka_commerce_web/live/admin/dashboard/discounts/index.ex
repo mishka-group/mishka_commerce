@@ -26,9 +26,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discounts.Index do
 
   alias MishkaCmsCore.Localized
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, Windows}
+  alias MishkaCommerce.{Amount, Failure, Offers, Settings}
   alias MishkaCommerce.Buyers.Segments
-  alias MishkaCommerce.{Failure, Offers, Settings}
-  alias MishkaCommerce.Money, as: Amount
   alias MishkaCommerce.Offers.Changes.WhatChanged
   alias MishkaCommerce.Offers.{Discount, Figures, Guesses, Kinds}
   alias MishkaCommerceWeb.{Components, Design, UIAdapter}
@@ -248,7 +247,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discounts.Index do
       },
       %{
         label: gettext("Sales with a discount"),
-        value: Amount.format(numbers.sales),
+        value: Amount.words(numbers.sales),
         note: gettext("in 30 days"),
         icon: "trend",
         tone: :blue,
@@ -256,8 +255,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discounts.Index do
       },
       %{
         label: gettext("Given away"),
-        value: Amount.format(numbers.given),
-        note: List.back(numbers.sales.minor, numbers.given.minor) || gettext("in 30 days"),
+        value: Amount.words(numbers.given),
+        note: List.back(numbers.sales, numbers.given) || gettext("in 30 days"),
         icon: "gift",
         tone: :warn,
         testid: "commerce-discounts-tile-given"
@@ -274,14 +273,16 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discounts.Index do
     )
   end
 
-  defp back_entry(%{sales: %{minor: sales}, given: %{minor: given}}) when given > 0 do
-    words =
-      gettext("For each 1 given away, {$times} came in as sales", times: List.times(sales, given))
+  defp back_entry(%{sales: sales, given: given}) do
+    if Money.positive?(given) do
+      words =
+        gettext("For each 1 given away, {$times} came in as sales",
+          times: List.times(sales, given)
+        )
 
-    Design.pill(:ok, words)
+      Design.pill(:ok, words)
+    end
   end
-
-  defp back_entry(_nothing), do: nil
 
   defp meets do
     [

@@ -11,7 +11,7 @@ the design in `develop/`, the code in `lib/`.
 1. **The `mishka-code-design` skill** (`.claude/skills/mishka-code-design/`), for every change, even a
    small one: `SKILL.md`, then the reference of what you touch.
 2. **The hard rules** below.
-3. **The guide of the area you change**, in `docs/agents/`: `catalogue.md`, `buyers.md`, `stock.md`, `offers.md`, `carts.md`, `pay.md`,
+3. **The guide of the area you change**, in `docs/agents/`: `catalogue.md`, `buyers.md`, `stock.md`, `offers.md`, `carts.md`, `pay.md`, `money.md`,
    `store.md`, `tables-and-forms.md`, `test-kit.md`, `events-and-plugins.md`. `docs/INDEX.md` lists every
    page, with the decisions (`docs/adr/README.md`) and the handoffs by area.
 4. **The page's issue** (#23 to #69) and #3, what every page shares. The plan is #1, its stages #4 to #18, what
@@ -217,8 +217,8 @@ and gitignored.
     run, raises or runs out of time refuses the action: a failing plugin is never the same as no
     plugin. A plugin that is off leaves no part on any page.
 27. **Payments and money** (#1): payments go only through `mishka_pay`, with keys per store in a test
-    and a live set. Tax is the provider's tax service. An amount is an integer in minor units with its
-    currency, never a float.
+    and a live set. Tax is the provider's tax service. An amount is ex_money's `Money`,
+    of the type `MishkaCommerce.Amount`, never a float: `docs/agents/money.md`.
 28. **A final action has no Undo**: a refund, an email sent, a label bought, an erase, a merge of two
     customers, a declined return, store credit changed by hand, a key revoked. Its confirm says "This
     cannot be taken back.", and its toast offers no Undo. A change that can be taken back has an

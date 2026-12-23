@@ -9,6 +9,7 @@ defmodule MishkaCommerceWeb.FieldTypes.RuleRowsTest do
   alias MishkaCommerceWeb.FieldTypes.RuleRows
 
   @conditions Samples.conditions(nil)
+  @fifty %{"amount" => "50.00", "currency" => "USD"}
 
   defp parse(rows, more \\ %{}),
     do: RuleRows.parse_params(rows, Map.merge(%{options: @conditions}, more))
@@ -31,7 +32,7 @@ defmodule MishkaCommerceWeb.FieldTypes.RuleRowsTest do
     }
 
     rows = [
-      %{"field" => "total", "op" => "at_least", "value" => 5_000},
+      %{"field" => "total", "op" => "at_least", "value" => @fifty},
       %{"field" => "weight", "op" => "over", "value" => "2.5"},
       %{"field" => "country", "op" => "not", "value" => "FR"},
       %{"field" => "tag", "op" => "is", "value" => "blue"},
@@ -91,7 +92,7 @@ defmodule MishkaCommerceWeb.FieldTypes.RuleRowsTest do
 
   test "the rows read as sentences" do
     rows = [
-      %{"field" => "total", "op" => "at_least", "value" => 5_000},
+      %{"field" => "total", "op" => "at_least", "value" => @fifty},
       %{"field" => "weight", "op" => "over", "value" => 3},
       %{"field" => "country", "op" => "is", "value" => "DE"}
     ]

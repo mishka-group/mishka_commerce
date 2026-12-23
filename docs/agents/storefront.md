@@ -1,7 +1,7 @@
 # The storefront: a guide of the area
 
 Read this before you change `lib/mishka_commerce/storefront/`, the blocks in `priv/kit_src/`, the page Storefront, or build on them (the
-cart, the account of a buyer). Why it is so is in ADR 0039 to 0045.
+cart, the account of a buyer). Why it is so is in ADR 0039 to 0045 and 0048.
 
 ## Where things are
 
@@ -62,7 +62,11 @@ A block has no comparison of money, no rule and no query. When one needs a new f
   It holds no price and no units: the cart asks both again.
 - `Storefront.open?/1` is false for a store that is paused or closed: then `way` is `:none` everywhere.
 - Input of a visitor is drawn by `commerce-field`, the one block with an `<input>` (ADR 0018).
-- `Policies.links(visitor, "checkout")` answers the live pages of rules a checkout must link.
+- `Policies.links(visitor, "checkout")` answers the live pages of rules a checkout must link. `Policies.still_needed/1` says which an open
+  shop has not published.
+- The legal name, the address and the phone are hidden fields of `StoreProfile`: read them as the actor who asks, never as the system,
+  for anything a person reads or publishes (`Policies.text/4`).
+- A line of an order takes the words of its options with `options_label(language: …)`, in the language its name is taken in (ADR 0049).
 - `MishkaCommerce.Settings.get/2` of `commerce.checkout.guest`, `.phone`, `.note`, `.terms` and `.newsletter`: the seller sets them on the page
   Storefront, and nothing obeys them until the checkout does.
 - The pages `commerce:cart` and `commerce:checkout` go into `Pages.kinds/0`. The admin page already asks before it stops one of them.
@@ -83,8 +87,9 @@ blocks `commerce-picture` and `commerce-product-options` draw them. A photo of o
 ## Traps
 
 - An order that adds up something for each product reads a large store row by row. `Product.sold_lately` adds up once for the store.
-- A word of a search that names both the name and the text (`:*AB`) makes PostgreSQL read each found product again: `Terms.query/2`
-  leaves the places out then.
+- The words of a search are written and asked by `SearchFunctions` (ADR 0048). Ask `mishka_commerce_words(language, name, tagline,
+  description)` letter for letter as the index has it, else every product is read. A changed function is a new version of the
+  extension and a new index.
 
 - A page and a component are compiled into modules of the node: a test that draws one is `async: false`.
 - A field with `filterable? false` cannot stand in the `where` of a trigger or in a plugin's filter, not even without a policy: the job then

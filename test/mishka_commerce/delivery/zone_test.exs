@@ -7,8 +7,10 @@ defmodule MishkaCommerce.Delivery.ZoneTest do
 
   use MishkaCommerce.Test.Case, async: true
 
+  import MishkaCommerce.Test.Catalogue, only: [money_of: 2]
   import MishkaCommerce.Test.Delivery
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Delivery
   alias MishkaCommerce.Delivery.Kinds
 
@@ -135,7 +137,7 @@ defmodule MishkaCommerce.Delivery.ZoneTest do
         |> assert_ok()
 
       assert in_zone(world, :europe) == ["DE", "FR"]
-      assert [{"Post", 600}] = prices(offers(world, country: "DE"))
+      assert [{"Post", "6.00"}] = prices(offers(world, country: "DE"))
     end
 
     test "is undone without the country another zone took meanwhile", %{world: world} do
@@ -151,7 +153,7 @@ defmodule MishkaCommerce.Delivery.ZoneTest do
       assert back.__metadata__.stayed_away == ["FR"]
       assert in_zone(world, :europe) == ["DE"]
       assert "FR" in in_zone(world, :home)
-      assert [{"Post", 600}] = prices(offers(world, country: "DE"))
+      assert [{"Post", "6.00"}] = prices(offers(world, country: "DE"))
 
       world
       |> thing(:europe, back)
@@ -188,28 +190,34 @@ defmodule MishkaCommerce.Delivery.ZoneTest do
       act(
         world,
         "adds a rate",
-        &MishkaCommerce.create_shipping_rate(Map.merge(known, Map.new(facts)), as(&1)),
+        &MishkaCommerce.create_shipping_rate(
+          known |> Map.merge(Map.new(facts)) |> paid(&1),
+          as(&1)
+        ),
         keep: :added
       )
     end
 
     test "each field has its own limit, in words", %{world: world} do
-      step = &%{"from_minor" => &1, "price_minor" => &2}
+      step = &%{"from" => &1, "price" => &2}
 
       for {facts, words} <- [
             {[name: ""], "required"},
             {[name: String.duplicate("a", 41)], "40"},
             {[takes: "soon"], "Say how long"},
             {[takes: "1.5 days"], "whole days"},
-            {[price_minor: -1], "greater than or equal to"},
-            {[price_minor: 9_999_901], "at most $99,999.00"},
-            {[per_kg_minor: 999_901], "at most"},
-            {[free_from_minor: 99_999_901], "at most"},
+            {[price: "-0.01"], "cannot be below zero"},
+            {[price: "99999.01"], "at most $99,999.00"},
+            {[per_kg: "9999.01"], "at most"},
+            {[free_from: "999999.01"], "at most"},
             {[kind: "nothing_known"], "a kind this store has on"},
             {[kind: "by_total"], "at least one cart amount"},
-            {[kind: "by_total", steps: [step.(500, nil)]], "an amount of the cart and a price"},
-            {[kind: "by_total", steps: [step.(0, 1)]], "more than 0"},
-            {[kind: "by_total", steps: [step.(500, 1), step.(400, 1)]], "above the one before"},
+            {[kind: "by_total", steps: [step.("5", nil)]], "an amount of the cart and a price"},
+            {[kind: "by_total", steps: [step.("0", "0.01")]], "more than 0"},
+            {[kind: "by_total", steps: [step.("10.00", "1"), step.("9.00", "1")]],
+             "above the one before"},
+            {[kind: "by_total", steps: [step.("10", "1"), step.("10.00", "1")]], "above the one"},
+            {[price: Amount.of("EUR", 6)], "in another currency than the store charges in"},
             {[zone_id: Ash.UUID.generate()], "Pick a zone"}
           ],
           do: world |> adds(facts) |> assert_refused(words)
@@ -239,11 +247,14 @@ defmodule MishkaCommerce.Delivery.ZoneTest do
           |> store(:shop, currency: currency)
           |> person(:owner)
           |> zone(:home, ["US"])
-          |> adds(price_minor: price, free_from_minor: free_from)
+          |> adds(price: price, free_from: free_from)
           |> assert_ok()
 
-        assert [{"Post", ^price}] = prices(offers(world, country: "US"))
-        world |> adds(price_minor: too_much) |> assert_refused("at most")
+        assert prices(offers(world, country: "US")) == [
+                 {"Post", Amount.plain(money_of(world, price))}
+               ]
+
+        world |> adds(price: too_much) |> assert_refused("at most")
       end
     end
 
@@ -267,36 +278,37 @@ defmodule MishkaCommerce.Delivery.ZoneTest do
       |> assert_refused()
     end
 
-    test "says its price in words" do
+    test "says its price in words", %{world: world} do
       base = %{
         kind: "standard",
         currency: "USD",
-        price_minor: 600,
-        per_kg_minor: 0,
-        free_from_minor: 0,
+        price: "6.00",
+        per_kg: "0.00",
+        free_from: "0.00",
         steps: []
       }
 
       for {facts, unit, words} <- [
             {%{}, :metric, "$6.00"},
-            {%{price_minor: 0}, :metric, "Free"},
-            {%{free_from_minor: 8_000}, :metric, "$6.00, free from $80.00"},
-            {%{per_kg_minor: 200}, :metric, "$6.00 + $2.00 for each kg after the first"},
-            {%{per_kg_minor: 200}, :imperial,
+            {%{price: "0.00"}, :metric, "Free"},
+            {%{price: "0.00", free_from: "80.00"}, :metric, "Free"},
+            {%{free_from: "80.00"}, :metric, "$6.00, free from $80.00"},
+            {%{per_kg: "2.00"}, :metric, "$6.00 + $2.00 for each kg after the first"},
+            {%{per_kg: "2.00"}, :imperial,
              "$6.00 + $2.00 for each 2.2 lb after the first 2.2 lb"},
             {%{
                kind: "by_total",
-               steps: [%{"from_minor" => 5_000, "price_minor" => 0}]
+               steps: [%{"from" => "50.00", "price" => "0.00"}]
              }, :metric, "Free to $6.00, by what the cart comes to"}
           ] do
-        said = base |> Map.merge(facts) |> Kinds.words(unit)
+        said = base |> Map.merge(facts) |> paid(world) |> Kinds.words(unit)
         assert MishkaCmsCore.Test.Text.unmarked(said) == words
       end
     end
 
     test "keeps only what its kind uses", %{world: world} do
-      world = rate(world, :post, :home, per_kg_minor: 200)
-      steps = [%{"from_minor" => 5_000, "price_minor" => 300}]
+      world = rate(world, :post, :home, per_kg: "2.00")
+      steps = paid(%{steps: [%{"from" => "50.00", "price" => "3.00"}]}, world).steps
 
       by_total =
         MishkaCommerce.update_shipping_rate!(
@@ -305,12 +317,14 @@ defmodule MishkaCommerce.Delivery.ZoneTest do
           as(world)
         )
 
-      assert %{per_kg_minor: 0, steps: ^steps} = by_total
+      assert %{steps: ^steps} = by_total
+      assert Money.zero?(by_total.per_kg)
 
       one_price =
         MishkaCommerce.update_shipping_rate!(by_total, %{kind: "standard"}, as(world))
 
-      assert %{steps: [], price_minor: 600} = one_price
+      assert one_price.steps == []
+      assert one_price.price == Amount.of("USD", 6)
     end
 
     test "goes back where it stood", %{world: world} do
@@ -376,7 +390,8 @@ defmodule MishkaCommerce.Delivery.ZoneTest do
             {%{postcodes: Enum.map(100..160, &to_string/1)}, "At most 60"},
             {%{by: :distance}, "required"},
             {%{by: :distance, distance: 101}, "less than or equal to"},
-            {%{postcodes: ["97214"], price_minor: 9_999_901}, "more than a delivery can cost"}
+            {%{postcodes: ["97214"], price: Amount.of("USD", "99999.01")},
+             "more than a delivery can cost"}
           ] do
         world
         |> act("delivers", &MishkaCommerce.create_local_delivery(facts, as(&1)))

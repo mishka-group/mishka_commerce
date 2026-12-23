@@ -100,11 +100,15 @@ is proved with `MishkaCommerce.Test.AtOnce`: `committed/1` runs on real connecti
 
 ## Discounts in a test
 
-`import MishkaCommerce.Test.Offers`: `discount/3`, `segment/3`, `price/3`, `buys/4` and `cancels/2`. A plugin's kind is proved with
+`import MishkaCommerce.Test.Offers`: `discount/3`, `segment/3`, `price/3`, `buys/4` and `cancels/2`. An amount is said as text in the store's
+money: `discount(world, :five, kind: "amount", amount: "5.00")`, `price(world, code, cart: [costs: "48", delivery: "7"])`. A plugin's kind is proved with
 `MishkaCommerce.Test.DiscountKindCase`, a plugin's condition with `MishkaCommerce.Test.SegmentFieldCase`, a
 plugin's rule of a collection with `MishkaCommerce.Test.CollectionRuleCase`.
 
 ## Money in a test
+
+A price of the kit is text in the store's money, `live(world, :mug, price: "28.00")`, and `money_of(world, "28.00")` is that amount.
+A whole number is still the smallest unit, until the last area has moved.
 
 `import MishkaCommerce.Test.Pay`: `connected/3` for a store with a provider and keys of its own, `bank/2` for what the provider
 answers, `message/4` and `worked/1` for what it sends, `assert_paid/3`. Nothing leaves the machine. A plugin's way to pay is proved with `MishkaCommerce.Test.PayWayCase`, a tax service with `MishkaCommerce.Test.TaxServiceCase`.

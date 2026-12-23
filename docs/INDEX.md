@@ -32,6 +32,7 @@ current. A page that is not reachable from here fails `test/mishka_commerce/agen
 | [agents/offers.md](agents/offers.md) | discounts and segments, and what carts and orders call | current |
 | [agents/orders.md](agents/orders.md) | orders, how one is placed, the steps they go through, and what the later lanes call | current |
 | [agents/delivery.md](agents/delivery.md) | zones, rates, pickup, local delivery, couriers, and the one call of the checkout | current |
+| [agents/money.md](agents/money.md) | every amount: its type, sums, filters, rounding, words, and the traps | current; an area moves to it one at a time |
 | [agents/store.md](agents/store.md) | the store, settings, languages, currencies | current |
 | [agents/storefront.md](agents/storefront.md) | what a visitor sees: blocks, pages, search, feeds, SEO, and what the cart gets | current |
 | [agents/tables-and-forms.md](agents/tables-and-forms.md) | our gervaz adapter, templates, field types, windows | current |
@@ -63,7 +64,7 @@ Every other area holds only its `area.ex` and `domain.ex`: its guide comes with 
 |---|---|---|
 | [../usage-rules.md](../usage-rules.md) | a plugin, and what one never does; shipped in the package | current |
 | [../usage-rules/events.md](../usage-rules/events.md) | every question and notice, its payload, and whether it runs yet | current |
-| [../usage-rules/places.md](../usage-rules/places.md), [kinds.md](../usage-rules/kinds.md), [settings.md](../usage-rules/settings.md), [testing.md](../usage-rules/testing.md) | parts of pages, kinds, settings and samples, the test kit | current |
+| [../usage-rules/places.md](../usage-rules/places.md), [kinds.md](../usage-rules/kinds.md), [money.md](../usage-rules/money.md), [settings.md](../usage-rules/settings.md), [testing.md](../usage-rules/testing.md) | parts of pages, kinds, amounts, settings and samples, the test kit | current |
 
 ## The plan and the design
 

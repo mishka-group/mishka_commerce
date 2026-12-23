@@ -46,6 +46,11 @@ defmodule MishkaCommerce.Storefront.FeedsTest do
     Enum.join(body)
   end
 
+  test "a product with no page to link to is left out for that reason" do
+    world = world() |> store(:plain) |> live(:mug)
+    assert %{count: 0, left_out: %{"no_page" => 1}} = built(world)
+  end
+
   test "the plain feed has what a guest finds, and nothing a visitor may not see" do
     world =
       world()
@@ -53,7 +58,7 @@ defmodule MishkaCommerce.Storefront.FeedsTest do
       |> live(:theirs)
       |> store(:plain)
       |> shop_pages()
-      |> live(:mug, variants: [%{price_minor: 2000, cost_minor: 1111}], tags: ["Secret tag"])
+      |> live(:mug, variants: [%{price: "1250.50", cost: 1111}], tags: ["Secret tag"])
       |> live(:old)
       |> live(:bare)
       |> draft(:secret)
@@ -69,6 +74,7 @@ defmodule MishkaCommerce.Storefront.FeedsTest do
     assert [%{"name" => name, "why" => "no_photo"}] = row.examples
     assert name == named(world, :bare)
     assert file =~ named(world, :mug)
+    assert file =~ "1250.50"
 
     for word <- [named(world, :secret), named(world, :old), "Secret tag", "11.11"],
         do: refute(file =~ word)

@@ -13,6 +13,7 @@ defmodule MishkaCommerce.Stock.ShelfTest do
   @numbers [:on_shelf, :held, :to_sell, :state, :coming, :waiting, :lasts, :is_set]
 
   alias MishkaCmsCore.Localized
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.{Events, Stock, Test}
   alias MishkaCommerce.Helpers.TimeZones
   alias MishkaCommerce.Stock.{Batch, Location, Shelf, StockMove}
@@ -585,22 +586,24 @@ defmodule MishkaCommerce.Stock.ShelfTest do
   describe "what a variant costs" do
     test "is read, filtered and sorted by nobody who keeps the shelf alone" do
       world =
-        world() |> store(:kiln) |> live(:mug, variants: [%{price_minor: 2000, cost_minor: 700}])
+        world() |> store(:kiln) |> live(:mug, variants: [%{price: 2000, cost: 700}])
 
       read = &MishkaCommerce.list_stock!(as(person(world, :who, &1)))
 
-      assert [%{cost_minor: %Ash.ForbiddenField{}}] = read.(["admin:dashboard:commerce:stock"])
+      assert [%{cost: %Ash.ForbiddenField{}}] = read.(["admin:dashboard:commerce:stock"])
 
-      assert [%{cost_minor: 700}] =
+      assert [%{cost: cost}] =
                read.(["admin:dashboard:commerce:stock", "admin:dashboard:commerce:catalogue"])
+
+      assert cost == Amount.of("USD", 7)
 
       keeper = person(world, :keeper, :packer)
       query = Ash.Query.for_read(Shelf, :list, %{}, as(keeper))
 
       assert {:error, _refused} =
-               query |> Ash.Query.filter_input(%{cost_minor: 700}) |> Ash.read()
+               query |> Ash.Query.filter_input(%{cost: %{is_nil: false}}) |> Ash.read()
 
-      assert {:error, _refused} = query |> Ash.Query.sort_input("cost_minor") |> Ash.read()
+      assert {:error, _refused} = query |> Ash.Query.sort_input("cost") |> Ash.read()
     end
   end
 

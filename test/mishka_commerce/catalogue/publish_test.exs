@@ -91,7 +91,7 @@ defmodule MishkaCommerce.Catalogue.PublishTest do
 
     for {content, sentence} <- [
           {%{photos: []}, "need at least one before"},
-          {%{variants: [%{id: id, price_minor: nil}]}, "is needed on every variant"},
+          {%{variants: [%{id: id, price: nil}]}, "is needed on every variant"},
           {%{variants: [%{id: id, active: false}]}, "at least one on sale"}
         ] do
       world

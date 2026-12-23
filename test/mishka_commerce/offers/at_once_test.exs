@@ -10,6 +10,7 @@ defmodule MishkaCommerce.Offers.AtOnceTest do
   import MishkaCommerce.Test.Offers
   import MishkaCommerce.Test.World
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Offers.{DiscountUse, MoreCodes}
   alias MishkaCommerce.Test.AtOnce
 
@@ -118,7 +119,7 @@ defmodule MishkaCommerce.Offers.AtOnceTest do
 
       assert Enum.frequencies(answers) == %{unknown: 3, slow_down: 5}
       assert price(world, "HIDDEN", visitor: me).why_not.reason == :slow_down
-      assert price(world, "HIDDEN").off_minor == 480
+      assert Amount.plain(price(world, "HIDDEN").off) == "4.80"
     end)
   end
 
@@ -137,7 +138,7 @@ defmodule MishkaCommerce.Offers.AtOnceTest do
     AtOnce.committed(fn ->
       world = ready(code: "TWOTABS")
       applied = price(world, "TWOTABS")
-      more = cart(world, lines: [%{id: "line", unit_minor: 2_400, quantity: 2}])
+      more = cart(world, lines: [%{id: "line", unit: "24.00", quantity: 2}])
 
       answers =
         AtOnce.run(@buyers, fn n ->

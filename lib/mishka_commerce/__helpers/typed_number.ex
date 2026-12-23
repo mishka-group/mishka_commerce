@@ -19,7 +19,7 @@ defmodule MishkaCommerce.Helpers.TypedNumber do
   """
 
   @longest 64
-  @most Decimal.new(9_999_999_999)
+  @most 9_999_999_999
 
   @typedoc """
   Why a text is not a number: it is none, it is below zero, it has too many decimals, or it is larger than
@@ -42,6 +42,7 @@ defmodule MishkaCommerce.Helpers.TypedNumber do
 
     * `:signs` - texts that may stand beside it, such as a currency's sign and code (`[]`)
     * `:decimals` - how many decimals it may have (`2`)
+    * `:most` - the largest it may be (`9_999_999_999`)
     * `:marks` - the pair `{decimal, group}` in place of the reader's language's
   """
   @spec read(String.t(), keyword()) :: {:ok, Decimal.t()} | {:error, unreadable()}
@@ -50,7 +51,7 @@ defmodule MishkaCommerce.Helpers.TypedNumber do
 
     with {:ok, plain} <- plain(text, Keyword.get(opts, :signs, [])),
          {:ok, whole, part} <- split(plain, decimal),
-         do: number(whole, String.trim_trailing(part, "0"), Keyword.get(opts, :decimals, 2))
+         do: number(whole, String.trim_trailing(part, "0"), opts)
   end
 
   @doc """
@@ -132,14 +133,13 @@ defmodule MishkaCommerce.Helpers.TypedNumber do
        else: {:error, :not_a_number}
   end
 
-  defp number(_whole, part, decimals) when byte_size(part) > decimals,
-    do: {:error, :too_many_decimals}
-
-  defp number(whole, part, _decimals) do
+  defp number(whole, part, opts) do
     number = Decimal.new("0" <> whole <> "." <> part <> "0")
 
-    if Decimal.gt?(number, @most),
-      do: {:error, :too_large},
-      else: {:ok, Decimal.normalize(number)}
+    cond do
+      byte_size(part) > Keyword.get(opts, :decimals, 2) -> {:error, :too_many_decimals}
+      Decimal.gt?(number, Keyword.get(opts, :most, @most)) -> {:error, :too_large}
+      true -> {:ok, Decimal.normalize(number)}
+    end
   end
 end

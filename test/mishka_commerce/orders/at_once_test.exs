@@ -9,7 +9,10 @@ defmodule MishkaCommerce.Orders.AtOnceTest do
   import MishkaCommerce.Test.Buyers, only: [credit: 3, customer: 3]
   import MishkaCommerce.Test.Catalogue, only: [live: 2, variant: 2]
   import MishkaCommerce.Test.Offers, only: [discount: 3, price: 3]
-  import MishkaCommerce.Test.Pay, only: [bought: 3, connected: 3, payments: 1, worked: 1]
+
+  import MishkaCommerce.Test.Pay,
+    only: [bought: 3, by_hand?: 0, connected: 3, payments: 1, worked: 1]
+
   import MishkaCommerce.Test.Sales
   import MishkaCommerce.Test.Stock, only: [assert_stock: 3, stocked: 3]
   import MishkaCommerce.Test.World
@@ -64,10 +67,13 @@ defmodule MishkaCommerce.Orders.AtOnceTest do
         {"money that is only held on the card", true, "stripe:card", :word},
         {"a transfer a person marks as arrived", false, "offline:bank_transfer", :mark},
         {"the buyer who comes back, and the job", false, "stripe:card", :buyer}
-      ] do
+      ],
+      by_hand?() or who != :mark do
     test "a cancel and #{name}, at once, leave no money on a cancelled order" do
       AtOnce.committed(fn ->
-        world = Shop.shop() |> connected("offline", mode: :live) |> live(:mug) |> stocked(:mug, 3)
+        shop = Shop.shop()
+        shop = if by_hand?(), do: connected(shop, "offline", mode: :live), else: shop
+        world = shop |> live(:mug) |> stocked(:mug, 3)
         Orders.real(world)
         setting(world, "commerce.pay.capture_when_sent", unquote(held))
         bank = Provider.start()
@@ -137,7 +143,7 @@ defmodule MishkaCommerce.Orders.AtOnceTest do
         |> credit(:mara, 1000)
         |> discount(:spring, code: "SPRING")
 
-      applied = price(world, "SPRING", by: :mara, cart: [minor: 5000, delivery_minor: 0])
+      applied = price(world, "SPRING", by: :mara, cart: [costs: "50", delivery: "0"])
 
       world =
         sold(world, :sale,

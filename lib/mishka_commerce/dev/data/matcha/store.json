@@ -17,5 +17,5 @@
   "order_prefix": "MD",
   "tax_in_prices": true,
   "plan": "free",
-  "goal_minor": 3400000
+  "goal": "3400000"
 }

@@ -55,9 +55,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingZone.Index do
     :name,
     :takes,
     :kind,
-    :price_minor,
-    :per_kg_minor,
-    :free_from_minor,
+    :price,
+    :per_kg,
+    :free_from,
     :steps,
     :data
   ]
@@ -252,10 +252,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingZone.Index do
     |> Enum.join(" · ")
   end
 
-  defp stats(%{zone: %{rates: rates} = zone} = assigns) do
+  defp stats(%{zone: %{rates: rates} = zone}) do
     offered = Enum.filter(rates, & &1.offered)
     free = Delivery.free_from(zone)
-    {cheapest, for_whom} = cheapest(Kinds.cheapest(offered), assigns.currency)
+    {cheapest, for_whom} = cheapest(Kinds.cheapest(offered))
 
     [
       %{
@@ -284,7 +284,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingZone.Index do
       },
       %{
         label: gettext("Free from"),
-        value: if(free, do: Kinds.amount(free, assigns.currency), else: gettext("Never")),
+        value: if(free, do: Kinds.amount(free), else: gettext("Never")),
         note: gettext("what the items come to"),
         icon: "gift",
         tone: :ok,
@@ -293,20 +293,20 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingZone.Index do
     ]
   end
 
-  defp cheapest(nil, _currency),
+  defp cheapest(nil),
     do: {gettext("Not known"), gettext("no price of our own is offered")}
 
-  defp cheapest(%{minor: minor, from_minor: 0}, currency),
-    do: {Kinds.amount(minor, currency), gettext("for a light parcel, before free delivery")}
-
-  defp cheapest(%{minor: minor, from_minor: from, small_minor: small}, currency) do
+  defp cheapest(%{price: price, from: from, small: small}) do
     note =
-      gettext("from a cart of {$from}, a small one pays from {$small}",
-        from: Kinds.amount(from, currency),
-        small: Kinds.amount(small, currency)
-      )
+      if Money.zero?(from),
+        do: gettext("for a light parcel, before free delivery"),
+        else:
+          gettext("from a cart of {$from}, a small one pays from {$small}",
+            from: Kinds.amount(from),
+            small: Kinds.amount(small)
+          )
 
-    {Kinds.amount(minor, currency), note}
+    {Kinds.amount(price), note}
   end
 
   defp countries_said(%{countries: countries}) do

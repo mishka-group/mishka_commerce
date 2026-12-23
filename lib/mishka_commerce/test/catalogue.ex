@@ -23,7 +23,9 @@ defmodule MishkaCommerce.Test.Catalogue do
 
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCmsCore.Test.Factory
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Catalogue.{Collection, Collections, Product}
+  alias MishkaCommerce.Money, as: Old
   alias MishkaCommerce.Test.World
 
   @parts [:texts, :options, :variants, :photos, :related]
@@ -34,6 +36,8 @@ defmodule MishkaCommerce.Test.Catalogue do
   `facts` are the product's own fields and its lists (`MishkaCommerce.Catalogue.Content`), and two short
   ways: `price:`, the price of every variant (2000), and `parts:`, the things a set is made of with
   their units, `[mug: 1, whisk: 2]`, a product's name or a `{name, option values}`.
+
+  A price is text with a point, in the store's currency: `price: "28.00"`. A whole number is so many of its smallest unit.
   """
   @spec draft(World.t(), atom(), keyword()) :: World.t()
   def draft(world, name, facts \\ []) do
@@ -43,7 +47,7 @@ defmodule MishkaCommerce.Test.Catalogue do
 
     content =
       %{texts: [words(world, name)], photos: [%{media_id: picture(world)}]}
-      |> Map.merge(Map.new(lists))
+      |> Map.merge(in_its_currency(world, Map.new(lists)))
       |> with_parts(parts, world)
 
     product = create!(world, Product, facts |> Map.new() |> Map.put(:content, content))
@@ -68,8 +72,8 @@ defmodule MishkaCommerce.Test.Catalogue do
 
   defp priced(world, product, price) do
     variants =
-      for variant <- variants(world, product), is_nil(variant.price_minor) do
-        %{id: variant.id, price_minor: price}
+      for variant <- variants(world, product), is_nil(variant.price) do
+        %{id: variant.id, price: money_of(world, price)}
       end
 
     case variants do
@@ -77,6 +81,36 @@ defmodule MishkaCommerce.Test.Catalogue do
       some -> save!(world, product, %{variants: some ++ kept(world, product, some)})
     end
   end
+
+  @doc """
+  The amounts of a save's lists, of a row or of a rule in the money of the store: `"28.00"`, a whole number of its smallest
+  unit, or a `Money` as it is.
+  """
+  @spec in_its_currency(World.t(), map()) :: map()
+  def in_its_currency(world, %{variants: variants} = lists),
+    do: %{lists | variants: Enum.map(variants, &in_its_currency(world, &1))}
+
+  def in_its_currency(world, row) do
+    Map.new(row, fn
+      {field, value} when field in [:price, :compare_at, :cost] -> {field, money_of(world, value)}
+      other -> other
+    end)
+  end
+
+  @doc "An amount in the money of the store, of what `in_its_currency/2` takes."
+  @spec money_of(World.t(), String.t() | integer() | Money.t() | nil) :: Money.t() | nil
+  def money_of(_world, nil), do: nil
+  def money_of(_world, %Money{} = money), do: money
+
+  def money_of(world, minor) when is_integer(minor) do
+    {:ok, money} = Old.new(minor, currency(world))
+    Old.now(money)
+  end
+
+  def money_of(world, text), do: Amount.of(currency(world), text)
+
+  defp currency(world),
+    do: MishkaCommerce.public_store_profile!(tenant: site_id(world), authorize?: false).currency
 
   defp kept(world, product, some) do
     ids = Enum.map(some, & &1.id)
@@ -100,7 +134,7 @@ defmodule MishkaCommerce.Test.Catalogue do
 
   @doc """
   A collection kept under `name`: with `products: [:mug, :bowl]` one by hand in that order, with
-  `rules: [{"price", "under", 3000}]` one that fills itself. The other `facts` are its own fields.
+  `rules: [{"price", "under", "30.00"}]` one that fills itself. The other `facts` are its own fields.
   """
   @spec collection(World.t(), atom(), keyword()) :: World.t()
   def collection(world, name, facts \\ []) do
@@ -112,17 +146,22 @@ defmodule MishkaCommerce.Test.Catalogue do
         name: words(world, name).name,
         kind: if(rules == [], do: :hand, else: :rule),
         product_ids: Enum.map(products, &thing(world, &1).id),
-        rules: rules(rules)
+        rules: rules(world, rules)
       }
       |> Map.merge(Map.new(facts))
 
     thing(world, name, create!(world, Collection, given))
   end
 
-  @doc ~S|Conditions as a form sends them: `rules([{"price", "under", 3000}])`.|
-  @spec rules([{String.t(), String.t(), term()}]) :: [map()]
-  def rules(rules),
-    do: for({field, op, value} <- rules, do: %{"field" => field, "op" => op, "value" => value})
+  @doc ~S|Conditions as a form sends them: `rules(world, [{"price", "under", "30.00"}])`.|
+  @spec rules(World.t(), [{String.t(), String.t(), term()}]) :: [map()]
+  def rules(world, rules) do
+    for {field, op, value} <- rules,
+        do: %{"field" => field, "op" => op, "value" => compared(world, field, value)}
+  end
+
+  defp compared(world, "price", value), do: world |> money_of(value) |> Amount.kept()
+  defp compared(_world, _field, value), do: value
 
   @doc "The products in a collection now, in its order, by the names the test keeps them under."
   @spec contents(World.t(), atom()) :: [atom()]
@@ -175,5 +214,10 @@ defmodule MishkaCommerce.Test.Catalogue do
   @doc "Saves a product kept under `name` as the current person, for `act/4`."
   @spec save(World.t(), atom(), map()) :: {:ok, struct()} | {:error, term()}
   def save(world, name, facts),
-    do: MishkaCommerce.update_product(thing(world, name), facts, as(world))
+    do: MishkaCommerce.update_product(thing(world, name), in_store_money(world, facts), as(world))
+
+  defp in_store_money(world, %{content: content} = facts),
+    do: %{facts | content: in_its_currency(world, content)}
+
+  defp in_store_money(_world, facts), do: facts
 end

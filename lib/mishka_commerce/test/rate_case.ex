@@ -9,7 +9,7 @@ defmodule MishkaCommerce.Test.RateCase do
       defmodule MyShop.ByItemTest do
         use MishkaCommerce.Test.RateCase,
           plugin: MyShop.ByItem,
-          data: %{"each_minor" => 200},
+          data: %{"each" => 2},
           async: true
       end
 
@@ -17,7 +17,7 @@ defmodule MishkaCommerce.Test.RateCase do
 
     * what the seller fills in is a guarded struct that takes the data given and holds no secret, or nothing;
     * it says its price in words;
-    * it answers a whole number, or that it does not take the cart, for a light cart, a heavy one and one with a product that
+    * it answers an amount in the currency of the cart, or that it does not take it, for a light cart, a heavy one and one with a product that
       has no weight, of a currency with cents and of one without;
     * the same cart costs the same twice.
   """
@@ -26,8 +26,10 @@ defmodule MishkaCommerce.Test.RateCase do
 
   @behaviour MishkaCommerce.Test.PluginCase
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Delivery.Request
   alias MishkaCommerce.Helpers.Secret
+  alias MishkaPay.Money, as: PayMoney
 
   using opts do
     quote do: use(MishkaCommerce.Test.PluginCase, unquote([{:checks, __MODULE__} | opts]))
@@ -38,7 +40,7 @@ defmodule MishkaCommerce.Test.RateCase do
     [
       {"what a seller fills in is a guarded struct with no secret", &fields/1},
       {"it says its price", &words/1},
-      {"it answers a whole number, the same one twice", &price/1}
+      {"it answers an amount of the cart's currency, the same one twice", &price/1}
     ]
   end
 
@@ -69,9 +71,14 @@ defmodule MishkaCommerce.Test.RateCase do
       case answer do
         :none -> :ok
         {:needs, what} -> assert what in [:postcode, :address]
-        {:ok, minor} -> assert is_integer(minor) and minor >= 0
+        {:ok, amount} -> assert {:ok, :price, _whole} = charged(amount, currency)
       end
     end
+  end
+
+  defp charged(%Money{currency: own} = amount, currency) do
+    assert to_string(own) == currency, "a price is in the currency of the request"
+    PayMoney.field(:price, amount)
   end
 
   @doc "A request of the store for two items, of a weight together, or of none that anybody wrote."
@@ -83,7 +90,9 @@ defmodule MishkaCommerce.Test.RateCase do
         currency: currency,
         country: "US",
         postcode: "97214",
-        lines: [%{quantity: 2, unit_minor: 2_400, weight_grams: grams && div(grams, 2)}]
+        lines: [
+          %{quantity: 2, unit: Amount.of(currency, 24), weight_grams: grams && div(grams, 2)}
+        ]
       })
 
     request

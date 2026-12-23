@@ -12,9 +12,9 @@ defmodule MishkaCommerce.Delivery do
         site_id: site_id,
         country: "US",
         postcode: "97201",
-        lines: [%{quantity: 2, unit_minor: 2400, weight_grams: 350}]
+        lines: [%{quantity: 2, unit: Amount.of("USD", "24.00"), weight_grams: 350}]
       })
-      #=> {:ok, %Delivery.Answer{status: :offered, offers: [%{key: "rate:…", name: "Standard", price_minor: 600}, …]}}
+      #=> {:ok, %Delivery.Answer{status: :offered, offers: [%{key: "rate:…", name: "Standard", price: Money.new(:USD, "6.00")}, …]}}
 
   One call for the checkout, the cart, a product's page and "Try a cart" of the seller, so they never disagree. The facts
   are those of `MishkaCommerce.Delivery.Request`; `Request.of_snapshot/3` makes them from a cart's snapshot. A buyer with
@@ -28,7 +28,7 @@ defmodule MishkaCommerce.Delivery do
   The checkout sends the key of an offer and the price the buyer saw. `choose/3` works the whole answer out again, for the
   address and the cart as they are by then:
 
-      case Delivery.choose(facts, key, seen_minor: 600) do
+      case Delivery.choose(facts, key, seen: Amount.of("USD", "6.00")) do
         {:ok, offer} -> freeze(Answer.to_snapshot(offer))
         {:changed, %{offer: offer, sentence: sentence}} -> show_again(offer, sentence)
         {:again, sentence} -> let_them_press_again(sentence)
@@ -56,6 +56,7 @@ defmodule MishkaCommerce.Delivery do
   require Ash.Query
 
   alias MishkaCmsCore.Runtime.Languages
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Catalogue
   alias MishkaCommerce.Catalogue.Product
   alias MishkaCommerce.Countries
@@ -72,6 +73,7 @@ defmodule MishkaCommerce.Delivery do
     ZoneCountry
   }
 
+  alias MishkaCommerce.Delivery.Helpers.WholeNumbers
   alias MishkaCommerce.Plugin.Carrier
   alias MishkaCommerce.{Plugins, Settings}
 
@@ -97,22 +99,23 @@ defmodule MishkaCommerce.Delivery do
   @doc "What a cart may choose, and what each costs."
   @spec offers(map(), keyword()) :: {:ok, Answer.t()} | {:error, term()}
   def offers(facts, opts \\ []) do
-    with {:ok, request} <- Request.builder(facts), do: Rates.offers(request, opts)
+    with {:ok, request} <- facts |> WholeNumbers.facts() |> Request.builder(),
+         do: Rates.offers(request, opts)
   end
 
   @doc """
-  The offer a buyer picked by its `key`, worked out again. `seen_minor:` is the price they saw, and is required: a price that
+  The offer a buyer picked by its `key`, worked out again. `seen:` is the price they saw, and is required, `nil` for who saw none: a price that
   is another one now, higher or lower, is `:changed` with both. `:again` is a courier that did not answer this time, whose offer is not
   gone. The other options are those of `offers/2`.
   """
   @spec choose(map(), String.t(), keyword()) ::
           {:ok, struct()}
-          | {:changed, %{offer: struct(), seen_minor: non_neg_integer(), sentence: String.t()}}
+          | {:changed, %{offer: struct(), seen: Money.t(), sentence: String.t()}}
           | {:again, String.t()}
           | {:refuse, String.t()}
           | {:error, term()}
   def choose(facts, key, opts) do
-    {seen, opts} = Keyword.pop!(opts, :seen_minor)
+    {seen, opts} = opts |> WholeNumbers.seen() |> Keyword.pop!(:seen)
     with {:ok, answer} <- offers(facts, opts), do: chosen(answer, key, seen)
   end
 
@@ -121,11 +124,10 @@ defmodule MishkaCommerce.Delivery do
       {:ok, %{estimate: true}} ->
         {:refuse, gettext("Say where your order goes first.")}
 
-      {:ok, %{depends_on: nil, price_minor: ^seen} = offer} ->
-        {:ok, offer}
-
-      {:ok, %{depends_on: nil} = offer} ->
-        {:changed, %{offer: offer, seen_minor: seen, sentence: changed(offer, seen, answer)}}
+      {:ok, %{depends_on: nil, price: price} = offer} ->
+        if is_nil(seen) or Amount.same?(price, seen),
+          do: {:ok, offer},
+          else: {:changed, %{offer: offer, seen: seen, sentence: changed(offer, seen)}}
 
       {:ok, _depends} ->
         {:refuse, gettext("Write your postcode first: this delivery goes by it.")}
@@ -135,11 +137,11 @@ defmodule MishkaCommerce.Delivery do
     end
   end
 
-  defp changed(%{name: name, price_minor: minor}, seen, %{currency: currency}) do
+  defp changed(%{name: name, price: price}, seen) do
     gettext("{$delivery} costs {$now} now. It was {$before} when you picked it.",
       delivery: name,
-      now: Kinds.amount(minor, currency),
-      before: Kinds.amount(seen, currency)
+      now: Kinds.amount(price),
+      before: Kinds.amount(seen)
     )
   end
 
@@ -177,16 +179,16 @@ defmodule MishkaCommerce.Delivery do
 
   @doc """
   What a visitor may be told before there is an address: `takes` of the first rate at home, `today?` for a store that
-  sends the same day, and for a cart of `subtotal_minor` how much is `missing_minor` for a free delivery. Each is nil
+  sends the same day, and for a cart of `subtotal` how much is `missing` for a free delivery. Each is nil
   when the store does not show it, or has nothing to say.
 
-      Delivery.promise(%{site_id: site_id, subtotal_minor: 6_400})
+      Delivery.promise(%{site_id: site_id, subtotal: Amount.of("USD", 64)})
   """
-  @spec promise(%{:site_id => String.t(), optional(:subtotal_minor) => non_neg_integer()}) :: %{
+  @spec promise(%{:site_id => String.t(), optional(:subtotal) => Money.t()}) :: %{
           takes: String.t() | nil,
           today?: boolean(),
-          free_from_minor: pos_integer() | nil,
-          missing_minor: non_neg_integer() | nil
+          free_from: Money.t() | nil,
+          missing: Money.t() | nil
         }
   def promise(%{site_id: site_id} = asked) do
     %{takes: takes, free: free} = Told.of(site_id, fn -> told(home_zone(site_id)) end)
@@ -195,10 +197,15 @@ defmodule MishkaCommerce.Delivery do
     %{
       takes: if(on?(:show_takes, site_id), do: takes),
       today?: on?(:same_day, site_id),
-      free_from_minor: free,
-      missing_minor: free && max(0, free - Map.get(asked, :subtotal_minor, 0))
+      free_from: free,
+      missing: free && missing(free, asked[:subtotal])
     }
   end
+
+  defp missing(free, nil), do: free
+
+  defp missing(free, cart),
+    do: Enum.max([Money.sub!(free, cart), Money.zero(free)], Amount)
 
   defp told(zone), do: %{takes: takes(zone), free: free_from(zone)}
 
@@ -223,18 +230,20 @@ defmodule MishkaCommerce.Delivery do
   end
 
   @doc "From which cart on the delivery at home is free, the lowest of the rates that cost something. nil for never."
-  @spec free_from(ShippingZone.t() | nil) :: pos_integer() | nil
+  @spec free_from(ShippingZone.t() | nil) :: Money.t() | nil
   def free_from(%{paused: false, rates: rates}) do
     rates
     |> Enum.filter(&(&1.offered and costs?(&1)))
     |> Enum.map(&Kinds.free_from/1)
     |> Enum.reject(&is_nil/1)
-    |> Enum.min(fn -> nil end)
+    |> Enum.min(Amount, fn -> nil end)
   end
 
   def free_from(_no_zone_or_paused), do: nil
 
-  defp costs?(%{kind: "standard"} = rate), do: rate.price_minor + rate.per_kg_minor > 0
+  defp costs?(%{kind: "standard", price: price} = rate),
+    do: Money.positive?(price) or Kinds.by_weight?(rate)
+
   defp costs?(%{kind: kind}), do: kind in Kinds.built_in()
 
   @doc """

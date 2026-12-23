@@ -20,7 +20,8 @@ defmodule MishkaCommerceWeb.FieldTypes.Money do
 
     * `:currency` - the ISO 4217 code, needed. `options/2` finds the form's own
       (`MishkaCommerce.Helpers.FormStore.currency/1`): what the page handed, the record's, or its store's
-    * `:min` and `:max` - the least and the most, in the smallest unit. Nothing is below zero
+    * `:min` and `:max` - the least and the most. Nothing is below zero
+    * `:kept` - `:amount` for a field that keeps a `Money` (`MishkaCommerce.Amount`)
 
   A text that is no amount stays in the box as it was typed, with a sentence under it that says what to type
   instead. An empty box is no amount (`nil`).
@@ -31,8 +32,9 @@ defmodule MishkaCommerceWeb.FieldTypes.Money do
   use Phoenix.Component
   use Gettext, backend: MishkaCmsCore.Gettext
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Helpers.{FormStore, TypedNumber}
-  alias MishkaCommerce.Money
+  alias MishkaCommerce.Money, as: Old
   alias MishkaCommerceWeb.FieldTypes.Options
 
   @doc "The `options` of a money field of the form in `state`: its currency, and the bounds in `opts`."
@@ -83,28 +85,44 @@ defmodule MishkaCommerceWeb.FieldTypes.Money do
 
   @doc "The amount in words, as the reader writes it: `$1,234.50`."
   @spec shown(term(), map(), map()) :: String.t() | nil
+  def shown(%Money{} = amount, _field, _state), do: Amount.words(amount)
+
   def shown(minor, field, state) when is_integer(minor) do
     with currency when is_binary(currency) <- Options.read(field, state)[:currency],
-         {:ok, money} <- Money.new(minor, currency) do
-      Money.format(money)
-    else
-      _no_currency -> nil
-    end
+         do: minor |> old(currency: currency) |> Amount.words()
   end
 
   def shown(_not_an_amount, _field, _state), do: nil
 
   @doc """
-  The smallest units of `value`, typed or already read, held to the `:min` and `:max` of `options`, or the
-  sentence that says what is wrong. `{:ok, nil}` for an empty one.
-  """
-  @spec read(term(), keyword()) :: {:ok, integer() | nil} | {:error, String.t()}
-  def read(value, options)
-  def read(nil, _options), do: {:ok, nil}
-  def read(%{"typed" => typed}, options) when is_binary(typed), do: read(typed, options)
-  def read(minor, options) when is_integer(minor), do: within(minor, options)
+  The amount of `value`, typed or already read, held to the `:min` and `:max` of `options`, or the sentence that says what is
+  wrong. `{:ok, nil}` for an empty one.
 
-  def read(text, options) when is_binary(text) do
+  A bound is a `Money`, or a number of the currency's whole units; `min: :above_zero` refuses nothing too. While areas still
+  keep whole numbers of the smallest unit, that is what is read and answered without `kept: :amount`.
+  """
+  @spec read(term(), keyword()) :: {:ok, Money.t() | integer() | nil} | {:error, String.t()}
+  def read(value, options) do
+    case {amount(value, options), options[:kept]} do
+      {{:ok, %Money{} = amount}, :amount} -> {:ok, amount}
+      {{:ok, %Money{} = amount}, _minor} -> {:ok, Old.from_pay(amount).minor}
+      {nothing_or_wrong, _kept} -> nothing_or_wrong
+    end
+  end
+
+  defp amount(nil, _options), do: {:ok, nil}
+  defp amount(%{"typed" => typed}, options) when is_binary(typed), do: amount(typed, options)
+  defp amount(%Money{} = amount, options), do: within(amount, options)
+  defp amount(minor, options) when is_integer(minor), do: minor |> old(options) |> within(options)
+
+  defp amount(%{"amount" => _amount} = kept, options) do
+    case Amount.held(kept) do
+      nil -> {:error, sentence(:not_a_number, options[:currency] || "USD")}
+      amount -> within(amount, options)
+    end
+  end
+
+  defp amount(text, options) when is_binary(text) do
     case {String.trim(text), options[:currency]} do
       {"", _currency} ->
         {:ok, nil}
@@ -113,36 +131,51 @@ defmodule MishkaCommerceWeb.FieldTypes.Money do
         {:error, gettext("Pick the store first: the amount is in its currency.")}
 
       {text, currency} ->
-        case Money.parse(text, currency) do
-          {:ok, minor} -> within(minor, options)
+        case Amount.read(text, currency) do
+          {:ok, amount} -> within(amount, options)
           {:error, reason} -> {:error, sentence(reason, currency)}
         end
     end
   end
 
-  def read(_hostile, options), do: {:error, sentence(:not_a_number, options[:currency] || "USD")}
+  defp amount(_hostile, options),
+    do: {:error, sentence(:not_a_number, options[:currency] || "USD")}
 
-  defp within(minor, options) do
-    least = options[:min] || 0
+  defp within(amount, options) do
+    least = least(options[:min], options)
+    most = bound(options[:max], options)
 
     cond do
-      minor < least and least == 0 ->
+      Money.negative?(amount) and not Money.positive?(least) ->
         {:error, sentence(:negative, options[:currency])}
 
-      minor < least ->
-        {:error, gettext("At least {$amount}.", amount: written(least, options))}
+      Amount.compare(amount, least) == :lt ->
+        {:error, gettext("At least {$amount}.", amount: Amount.words(least))}
 
-      minor > (options[:max] || minor) ->
-        {:error, gettext("At most {$amount}.", amount: written(options[:max], options))}
+      most != nil and Amount.compare(amount, most) == :gt ->
+        {:error, gettext("At most {$amount}.", amount: Amount.words(most))}
 
       true ->
-        {:ok, minor}
+        {:ok, amount}
     end
   end
 
-  defp written(minor, options) do
-    {:ok, money} = Money.new(minor, options[:currency])
-    Money.format(money)
+  defp least(nil, options), do: Money.zero(options[:currency])
+  defp least(:above_zero, options), do: Amount.least(options[:currency])
+  defp least(bound, options), do: bound(bound, options)
+
+  defp bound(nil, _options), do: nil
+  defp bound(%Money{} = bound, _options), do: bound
+
+  defp bound(bound, options) do
+    if options[:kept] == :amount,
+      do: Amount.of(options[:currency], bound),
+      else: old(bound, options)
+  end
+
+  defp old(minor, options) do
+    {:ok, old} = Old.new(minor, options[:currency])
+    Old.now(old)
   end
 
   defp sentence(:not_a_number, currency),
@@ -152,7 +185,7 @@ defmodule MishkaCommerceWeb.FieldTypes.Money do
   defp sentence(:too_large, _currency), do: gettext("This amount is too large.")
 
   defp sentence(:too_many_decimals, currency) do
-    case Money.digits(currency) do
+    case Amount.places(currency) do
       0 ->
         gettext("A whole amount: this money has no decimals.")
 
@@ -164,16 +197,18 @@ defmodule MishkaCommerceWeb.FieldTypes.Money do
     end
   end
 
-  defp example(currency), do: text(12 * Integer.pow(10, Money.digits(currency)), currency)
+  defp example(currency), do: currency |> Amount.of(12) |> Amount.typed()
 
   @doc "What stands in the box for `value`: the text that was typed, or the amount as a person types it."
   @spec text(term(), String.t() | nil) :: String.t() | nil
   def text(%{"typed" => typed}, _currency) when is_binary(typed), do: typed
+  def text(%Money{} = amount, _currency), do: Amount.typed(amount)
 
-  def text(minor, currency) when is_integer(minor) and is_binary(currency) do
-    {:ok, money} = Money.new(minor, currency)
-    Money.typed(money)
-  end
+  def text(%{"amount" => _amount} = kept, _currency),
+    do: with(%Money{} = amount <- Amount.held(kept), do: Amount.typed(amount))
+
+  def text(minor, currency) when is_integer(minor) and is_binary(currency),
+    do: minor |> old(currency: currency) |> Amount.typed()
 
   def text(value, _currency) when is_binary(value), do: value
   def text(_none, _currency), do: nil

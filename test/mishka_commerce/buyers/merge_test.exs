@@ -210,7 +210,7 @@ defmodule MishkaCommerce.Buyers.MergeTest do
 
   test "when a part of it fails, nothing has moved" do
     world = shop()
-    Ash.Seed.update!(profile(world), %{currency: "EUR"})
+    Ash.Seed.update!(profile(world), %{currency: "EUR", goal: nil})
 
     # The credit of both is in the old currency, and no line in it can be added to the one who stays.
     world

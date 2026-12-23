@@ -11,8 +11,8 @@
     class="flex flex-col gap-2.5"
   >
     <p class="text-sm">
-      <span class="font-semibold">{option.name}</span>
-      <span :if={option.chosen} class="text-dim dark:text-dim-dark">{option.chosen}</span>
+      <span class="font-semibold"><bdi>{option.name}</bdi></span>
+      <span :if={option.chosen} class="text-dim dark:text-dim-dark"><bdi>{option.chosen}</bdi></span>
     </p>
     <div class="flex flex-wrap gap-2">
       <.link
@@ -42,7 +42,7 @@
           class="me-2 size-6 flex-none rounded-full ring-1 ring-edge dark:ring-edge-dark"
           style={"background: #{value.swatch.color}"}
         ></span>
-        {value.value}
+        <bdi>{value.value}</bdi>
         <span :if={value.gone?} class="sr-only">{t("Sold out")}</span>
       </.link>
     </div>

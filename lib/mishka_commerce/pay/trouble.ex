@@ -75,7 +75,10 @@ defmodule MishkaCommerce.Pay.Trouble do
   @doc "The sentence a person reads."
   @spec sentence(name()) :: String.t()
   def sentence(:keys),
-    do: gettext("The keys of this provider are missing or cannot be read. Save them again.")
+    do:
+      gettext(
+        "The keys of this provider are missing or cannot be read. Save them again under Payments."
+      )
 
   def sentence(:declined), do: gettext("The bank declined the payment.")
   def sentence(:cannot), do: gettext("This provider cannot do that.")

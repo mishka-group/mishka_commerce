@@ -1,5 +1,7 @@
 # Money is integer minor units with a currency; ex_money only at the mishka_pay edge
 
+Replaced by [0050](0050-money-is-ex-moneys-stored-by-ash-money.md) on 2026-12-23. An area that has not moved yet still follows this one.
+
 The plan says an amount is an integer in minor units (#1). mishka_pay speaks ex_money's `%Money{}`
 with a Decimal. We store `<name>_minor :integer` beside one `currency :string` per row, do every sum
 on integers in `MishkaCommerce.Money`, and convert only where a call enters or leaves mishka_pay

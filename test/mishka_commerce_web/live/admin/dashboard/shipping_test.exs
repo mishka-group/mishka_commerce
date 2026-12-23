@@ -6,6 +6,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingTest do
   # Not async: `localhost` is served from the node's site cache (`MishkaCommerce.ConnCase`).
   use MishkaCommerce.ConnCase, async: false
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.{Delivery, Settings, Test}
   alias MishkaCommerce.Test.{Catalogue, World}
   alias MyShop.FastPost
@@ -85,8 +86,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingTest do
   defp zone!(store, name, countries),
     do: MishkaCommerce.create_shipping_zone!(%{name: name, countries: countries}, by(store))
 
+  defp usd(text), do: Amount.of("USD", text)
+
   defp rate!(store, zone, name, facts \\ %{}) do
-    known = %{zone_id: zone.id, name: name, takes: "3 to 5 days", price_minor: 600}
+    known = %{zone_id: zone.id, name: name, takes: "3 to 5 days", price: usd("6.00")}
     MishkaCommerce.create_shipping_rate!(Map.merge(known, facts), by(store))
   end
 
@@ -121,9 +124,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingTest do
   describe "zones and rates" do
     test "a store sees its zones, what is offered and what buyers pay",
          %{store: store} = context do
-      rate!(store, context.zone, "Post", %{free_from_minor: 5_000})
+      rate!(store, context.zone, "Post", %{free_from: usd("50.00")})
       far = zone!(store, "Far", ["FR", "BE"])
-      rate!(store, far, "World post", %{price_minor: 1_900})
+      rate!(store, far, "World post", %{price: usd("19.00")})
       view = open(context.keeper)
       assert words(view, "commerce-shipping-stat-zones") =~ "2"
       assert words(view, "commerce-shipping-stat-countries") =~ "3"
@@ -150,11 +153,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingTest do
         "kind" => "standard",
         "name" => "Post",
         "takes" => "3 to 5 days",
-        "price_minor" => "6.50"
+        "price" => "6.50"
       })
 
       assert said(view) =~ "Post is offered at the checkout now."
-      assert [%{name: "Post", price_minor: 650} = rate] = rates(store, zone)
+      assert [%{name: "Post"} = rate] = rates(store, zone)
+      assert rate.price == usd("6.50")
 
       view
       |> element(
@@ -162,10 +166,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingTest do
       )
       |> render_click()
 
-      fill(view, "commerce-shipping-rate-edit", %{"name" => "Post", "price_minor" => "7"})
-      assert [%{price_minor: 700}] = rates(store, zone)
+      fill(view, "commerce-shipping-rate-edit", %{"name" => "Post", "price" => "7"})
+      assert Enum.map(rates(store, zone), & &1.price) == [usd("7.00")]
       undo(view)
-      assert [%{price_minor: 650}] = rates(store, zone)
+      assert Enum.map(rates(store, zone), & &1.price) == [usd("6.50")]
     end
 
     test "two amounts of the cart keep what is typed in them, and both are saved", context do
@@ -179,7 +183,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingTest do
           "kind" => "by_total",
           "name" => "Post",
           "takes" => "3 to 5 days",
-          "price_minor" => "9",
+          "price" => "9",
           "steps" => rows
         }
       end
@@ -189,7 +193,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingTest do
         at_rest(view)
       end
 
-      row = &%{"from_minor" => &1, "price_minor" => &2}
+      row = &%{"from" => &1, "price" => &2}
       new = "commerce-shipping-rate-new"
       change.(new, %{"0" => row.("10", "3")})
       assert amounts(view, new) == ["10.00", "3.00"]
@@ -197,8 +201,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingTest do
       assert amounts(view, new) == ["10.00", "3.00", "30.00", "2.00"]
       fill(view, new, typed.(%{"0" => row.("10", "3"), "1" => row.("30", "2")}))
 
-      assert [%{steps: [%{"from_minor" => 1_000}, %{"from_minor" => 3_000}]} = rate] =
-               rates(store, zone)
+      assert [%{steps: steps} = rate] = rates(store, zone)
+
+      assert Enum.map(steps, & &1["from"]) == [
+               Amount.kept(usd("10.00")),
+               Amount.kept(usd("30.00"))
+             ]
 
       view
       |> element(
@@ -217,18 +225,20 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingTest do
       view = open(context.keeper)
       press(view, "commerce-shipping-rate-new-open")
       new = "commerce-shipping-rate-new"
-      typed = %{"zone_id" => zone.id, "name" => "Post", "takes" => "3 days", "price_minor" => "9"}
+      typed = %{"zone_id" => zone.id, "name" => "Post", "takes" => "3 days", "price" => "9"}
       change(view, new, Map.put(typed, "kind", "standard"))
-      change(view, new, %{"per_kg_minor" => "-3"})
+      change(view, new, %{"per_kg" => "-3"})
       change(view, new, %{"kind" => "by_total"})
       fill(view, new, %{"name" => ""})
       assert rates(store, zone) == []
       change(view, new, %{"kind" => "standard"})
-      assert has_element?(view, "##{new} [name='form[per_kg_minor]'][value='-3']")
+      assert has_element?(view, "##{new} [name='form[per_kg]'][value='-3']")
       change(view, new, %{"kind" => "by_total"})
-      step = %{"from_minor" => "50", "price_minor" => "4"}
+      step = %{"from" => "50", "price" => "4"}
       fill(view, new, %{"name" => "Post", "steps" => %{"0" => step}})
-      assert [%{kind: "by_total", price_minor: 900, per_kg_minor: 0}] = rates(store, zone)
+      assert [%{kind: "by_total", price: price, per_kg: per_kg}] = rates(store, zone)
+      assert price == usd("9.00")
+      assert Money.zero?(per_kg)
     end
 
     test "Undo of a rate that somebody saved again leaves theirs alone", context do
@@ -242,13 +252,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingTest do
       )
       |> render_click()
 
-      fill(view, "commerce-shipping-rate-edit", %{"name" => "Letter", "price_minor" => "6"})
+      fill(view, "commerce-shipping-rate-edit", %{"name" => "Letter", "price" => "6"})
       [mine] = rates(store, zone)
-      MishkaCommerce.update_shipping_rate!(mine, %{price_minor: 1_200}, by(store))
+      MishkaCommerce.update_shipping_rate!(mine, %{price: usd("12.00")}, by(store))
       at_rest(view)
       undo(view)
       assert said(view) =~ "Somebody changed it after you"
-      assert [%{name: "Letter", price_minor: 1_200}] = rates(store, zone)
+      assert [%{name: "Letter", price: price}] = rates(store, zone)
+      assert price == usd("12.00")
     end
 
     test "a zone that comes back without a country says which", %{store: store} = context do
@@ -362,14 +373,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingTest do
       press(view, "commerce-shipping-local-open")
       form = "commerce-shipping-local"
       change(view, form, %{"by" => "distance"})
-      change(view, form, %{"distance" => "500", "price_minor" => "4"})
+      change(view, form, %{"distance" => "500", "price" => "4"})
       change(view, form, %{"by" => "postcode"})
-      fill(view, form, %{"postcodes" => "97201", "price_minor" => "-1"})
+      fill(view, form, %{"postcodes" => "97201", "price" => "-1"})
       assert MishkaCommerce.local_delivery!(by(store)) == nil
       change(view, form, %{"by" => "distance"})
       assert has_element?(view, "##{form} [name='form[distance]'][value='500']")
       change(view, form, %{"by" => "postcode"})
-      fill(view, form, %{"postcodes" => "97201", "price_minor" => "4"})
+      fill(view, form, %{"postcodes" => "97201", "price" => "4"})
 
       assert %{by: :postcode, postcodes: ["97201"], distance: nil} =
                MishkaCommerce.local_delivery!(by(store))
@@ -384,26 +395,30 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingTest do
       fill(view, "commerce-shipping-local", %{
         "by" => "postcode",
         "postcodes" => "97201, 97202",
-        "price_minor" => "4",
-        "from_minor" => "0",
+        "price" => "4",
+        "smallest" => "0",
         "arrives" => "same"
       })
 
-      assert %{postcodes: ["97201", "97202"], price_minor: 400, offered: true} =
+      assert %{postcodes: ["97201", "97202"], price: price, offered: true} =
                MishkaCommerce.local_delivery!(by(store))
+
+      assert price == usd("4.00")
 
       assert words(view, "commerce-shipping-local-facts") =~ "$4.00"
       undo(view)
       assert %{offered: false} = MishkaCommerce.local_delivery!(by(store))
       press(view, "commerce-shipping-switch-local")
       press(view, "commerce-shipping-local-open")
-      fill(view, "commerce-shipping-local", %{"by" => "postcode", "price_minor" => "7"})
-      assert %{price_minor: 700} = MishkaCommerce.local_delivery!(by(store))
+      fill(view, "commerce-shipping-local", %{"by" => "postcode", "price" => "7"})
+      assert MishkaCommerce.local_delivery!(by(store)).price == usd("7.00")
       view |> element("[data-role=gervaz-toast]:last-child button", "Undo") |> render_click()
       at_rest(view)
 
-      assert %{price_minor: 400, postcodes: ["97201", "97202"]} =
+      assert %{price: back, postcodes: ["97201", "97202"]} =
                MishkaCommerce.local_delivery!(by(store))
+
+      assert back == usd("4.00")
 
       press(view, "commerce-shipping-switch-local")
       assert %{offered: false} = MishkaCommerce.local_delivery!(by(store))
@@ -426,7 +441,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingTest do
       view = open(context.keeper)
       refute has_element?(view, "[data-testid=commerce-shipping-weightless]")
 
-      rate!(store, zone, "Post", %{per_kg_minor: 200})
+      rate!(store, zone, "Post", %{per_kg: usd("2.00")})
       at_rest(view)
       assert words(view, "commerce-shipping-weightless") =~ "1 product has no weight"
       assert words(view, "commerce-shipping-weightless") =~ "Moss Mug"
@@ -454,7 +469,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingTest do
     test "goes to any country and postcode", %{store: store, zone: zone} = context do
       rate!(store, zone, "Post")
       zone!(store, "Everywhere", ["*"]) |> then(&rate!(store, &1, "World post"))
-      MishkaCommerce.create_local_delivery!(%{postcodes: ["97214"], price_minor: 400}, by(store))
+
+      MishkaCommerce.create_local_delivery!(
+        %{postcodes: ["97214"], price: usd("4.00")},
+        by(store)
+      )
+
       view = open(context.keeper)
       assert has_element?(view, "[data-testid=commerce-shipping-try-ask-postcode]")
 
@@ -474,7 +494,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingTest do
 
     test "shows what the checkout would, for a country and a size", context do
       %{store: store, zone: zone} = context
-      rate!(store, zone, "Post", %{per_kg_minor: 200})
+      rate!(store, zone, "Post", %{per_kg: usd("2.00")})
       view = open(context.keeper)
       assert words(view, "commerce-shipping-try-offer") =~ "$8.00"
       press(view, "commerce-shipping-try-size-small")

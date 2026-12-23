@@ -97,7 +97,7 @@ defmodule MishkaCommerce.Catalogue.Product do
     Variant
   }
 
-  alias MishkaCommerce.Catalogue.Calculations.NameIn
+  alias MishkaCommerce.Catalogue.Calculations.{Called, NameIn}
 
   alias MishkaCommerce.Catalogue.Changes.{
     Duplicate,
@@ -108,10 +108,10 @@ defmodule MishkaCommerce.Catalogue.Product do
     Version
   }
 
+  alias MishkaCommerce.{Amount, Events}
   alias MishkaCommerce.Catalogue.Notifiers.CountProducts
   alias MishkaCommerce.Catalogue.Preparations.InCollection
   alias MishkaCommerce.Catalogue.Validations.{Free, KnownKind, PreOrder, WithinPlan}
-  alias MishkaCommerce.Events
   alias MishkaCommerce.Resources.Changes.{Ask, Tell}
   alias MishkaCommerce.Stock.Preparations.OnTheSite
   alias MishkaCommerce.Store.StoreProfile
@@ -150,7 +150,7 @@ defmodule MishkaCommerce.Catalogue.Product do
     custom_indexes do
       index [:status, :inserted_at]
       index [:status, :published_at]
-      index [:status, :price_from]
+      index [:status, "((price_from).amount)", :id], name: "mishka_commerce_products_price_index"
       index [:type]
       index ["lower(type)"], name: "mishka_commerce_products_type_key_index"
       index [:tags], using: "gin", all_tenants?: true
@@ -570,7 +570,7 @@ defmodule MishkaCommerce.Catalogue.Product do
       description "Whether every variant it sells is sold out (`MishkaCommerce.Catalogue.OnSale`)."
     end
 
-    attribute :price_from, :integer do
+    attribute :price_from, Amount do
       public? true
       writable? false
       description "The least price of a variant it sells (`MishkaCommerce.Catalogue.OnSale`)."
@@ -727,6 +727,10 @@ defmodule MishkaCommerce.Catalogue.Product do
   end
 
   calculations do
+    calculate :price_from_worth, :decimal, expr(price_from[:amount]) do
+      description "What `price_from` is as a number, for a sort: every price of a store is in one currency."
+    end
+
     calculate :name_in, :string, NameIn do
       description "The name in `language`, else the first there is, for a list and its sort. The order is the database's, not the language's own."
       argument :language, :string, allow_nil?: false
@@ -773,22 +777,13 @@ defmodule MishkaCommerce.Catalogue.Product do
                   )
     end
 
-    calculate :called, :boolean do
-      description "Whether `text` is in a name or a tagline of any language, or in the type."
+    calculate :called, :boolean, Called do
+      description "Whether `text` is in the words of any language, or in the type."
       argument :text, :string, allow_nil?: false, constraints: [max_length: 200]
-
-      calculation expr(
-                    contains(string_downcase(type), string_downcase(^arg(:text))) or
-                      exists(
-                        texts,
-                        contains(string_downcase(name), string_downcase(^arg(:text))) or
-                          contains(string_downcase(tagline), string_downcase(^arg(:text)))
-                      )
-                  )
     end
 
     calculate :found_by, :boolean do
-      description "Whether `text` is in a name or a tagline of any language, the type, a SKU or an option's value."
+      description "Whether `text` is in the words of any language, the type, a SKU or an option's value."
       argument :text, :string, allow_nil?: false, constraints: [max_length: 200]
 
       calculation expr(
@@ -880,15 +875,17 @@ defmodule MishkaCommerce.Catalogue.Product do
       description "The currency its prices are in: its store's."
     end
 
-    min :price_from_now, :variants, :price_minor do
-      filter expr(active)
+    first :price_from_now, :variants, :price do
+      filter expr(active and not is_nil(price))
+      sort price: :asc
       authorize? false
       description "What `price_from` comes to, worked out from the variants."
     end
 
-    max :price_to, :variants, :price_minor do
+    first :price_to, :variants, :price do
       public? true
-      filter expr(active)
+      filter expr(active and not is_nil(price))
+      sort price: :desc
       authorize? false
     end
 

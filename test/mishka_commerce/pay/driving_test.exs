@@ -6,14 +6,12 @@ defmodule MishkaCommerce.Pay.DrivingTest do
   # Money finds its order though what heard of it died, and an order is written once however often it is told.
   use MishkaCommerce.Test.Case, async: true
 
-  import MishkaCommerce.Test.Pay, only: [connected: 3, payments: 1, worked: 1]
+  import MishkaCommerce.Test.Pay, only: [by_hand?: 0, connected: 3, payments: 1, worked: 1]
   import MishkaCommerce.Test.Shop
 
   alias MishkaCommerce.Pay
-  alias MishkaCommerce.Pay.{Moves, Payment}
+  alias MishkaCommerce.Pay.{Moves, Payment, Settling}
   alias MishkaCommerce.Test.{Orders, Provider}
-
-  defp by_hand?, do: :mark_paid in Enum.map(Ash.Resource.Info.actions(Payment), & &1.name)
 
   # As the scheduler finds them: due, whatever store they are of.
   defp due(world) do
@@ -48,6 +46,29 @@ defmodule MishkaCommerce.Pay.DrivingTest do
     Provider.tell(world, provider, payment.provider_id)
     drives(world)
     assert [{^order, :ok}] = Orders.said(orders)
+  end
+
+  test "money that has its order is never a stranger's, and no press sends it away as money too much" do
+    world = shop()
+    provider = Provider.start()
+    orders(world)
+    payment = paid(world, provider, opened(world))
+    drive(payment)
+    now = row(world, payment.provider_id)
+    assert %{order_id: "" <> _, needs: nil} = now
+
+    now = Ash.Seed.update!(now, %{reference: "KC-10476"}, tenant: now.site_id)
+    assert :ok = Settling.arrived(now)
+    assert %{needs: nil} = row(world, payment.provider_id)
+
+    for reason <- [nil, :not_from_shop, :paid_twice, :no_order, :money_gone] do
+      now = Ash.Seed.update!(now, %{needs: reason}, tenant: now.site_id, force?: true)
+      assert {:error, "" <> _} = Pay.give_back(now, as(world))
+      assert %{given_back_at: nil, order_id: "" <> _} = row(world, payment.provider_id)
+    end
+
+    drives(world)
+    assert Provider.now(provider).payments[payment.provider_id][:refunded] == nil
   end
 
   test "a shop that falls over as it writes the order is asked again" do

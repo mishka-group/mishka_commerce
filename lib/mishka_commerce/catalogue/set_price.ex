@@ -8,13 +8,15 @@ defmodule MishkaCommerce.Catalogue.SetPrice do
   its units, less `set_percent_off`, rounded to the currency's smallest unit. It moves with a part's
   price, in the same transaction.
 
-  A part with no price yet leaves the set's price as it is. A price before (`compare_at_minor`) that is
+  A part with no price yet leaves the set's price as it is. A price before (`compare_at`) that is
   no higher than the new one is taken off.
   """
 
   require Ash.Query
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Catalogue.{Bundle, Product}
+  alias MishkaCommerce.Catalogue.Validations.CompareAt
 
   @doc """
   Prices `product` again when it is such a set, and every such set with one of the `repriced` variants
@@ -68,29 +70,35 @@ defmodule MishkaCommerce.Catalogue.SetPrice do
   end
 
   defp price(%{parts: [_ | _] = parts, variants: [variant], set_percent_off: off}, actor) do
-    prices = Enum.map(parts, &{&1.part_variant.price_minor, &1.quantity})
+    prices = Enum.map(parts, &{&1.part_variant.price, &1.quantity})
 
-    if Enum.all?(prices, fn {price, _units} -> is_integer(price) end),
+    if Enum.all?(prices, fn {price, _units} -> price end),
       do: moved(variant, sum(prices, off), actor),
       else: :same
   end
 
   defp price(_no_set, _actor), do: :same
 
-  # Rounded half up, as `MishkaCommerce.Money.percent/2` does. Whole numbers need no currency.
-  defp sum(prices, off) do
-    sum = Enum.sum_by(prices, fn {price, units} -> price * units end)
-    max(1, div(sum * (100 - off) + 50, 100))
+  @doc """
+  What `prices`, `{price, units}` each, come to together with `off` hundredths taken off, and at least the smallest amount of
+  the currency.
+  """
+  @spec sum([{Money.t(), pos_integer()}, ...], 0..100) :: Money.t()
+  def sum([{%{currency: currency}, _units} | _more] = prices, off) do
+    prices
+    |> Amount.sum()
+    |> Amount.percent(100 - off)
+    |> then(&Enum.max([&1, Amount.least(currency)], Amount))
   end
 
-  defp moved(%{price_minor: price}, price, _actor), do: :same
-
   defp moved(variant, price, actor) do
-    before = variant.compare_at_minor
+    if Amount.same?(variant.price, price), do: :same, else: follows(variant, price, actor)
+  end
 
+  defp follows(%{compare_at: before} = variant, price, actor) do
     Ash.update(
       variant,
-      %{price_minor: price, compare_at_minor: if(before && before > price, do: before)},
+      %{price: price, compare_at: if(before && CompareAt.higher?(before, price), do: before)},
       action: :system_follow_parts,
       tenant: variant.site_id,
       actor: actor,

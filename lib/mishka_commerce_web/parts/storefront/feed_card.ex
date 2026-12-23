@@ -209,21 +209,23 @@ defmodule MishkaCommerceWeb.Parts.Storefront.FeedCard do
     |> Localized.list()
   end
 
+  defp kept_out("no_page", count),
+    do:
+      gettext("{$count} no page to link to: the page Product is missing or not shown",
+        count: count
+      )
+
   defp kept_out("no_photo", count), do: gettext("{$count} no photo", count: count)
   defp kept_out("no_price", count), do: gettext("{$count} no price", count: count)
   defp kept_out("no_barcode", count), do: gettext("{$count} no barcode", count: count)
   defp kept_out("no_sku", count), do: gettext("{$count} no SKU", count: count)
 
-  defp kept_out(_other, count) do
-    gettext(
-      ".input {$count :number}\n.match $count\none {{{$count} does not fit}}\n* {{{$count} do not fit}}",
-      count: count
-    )
-  end
+  defp kept_out(_other, count), do: gettext("{$count} this feed cannot take", count: count)
 
+  defp why("no_page"), do: gettext("no page to link to: the page Product is missing or not shown")
   defp why("no_photo"), do: gettext("no photo")
   defp why("no_price"), do: gettext("no price")
   defp why("no_barcode"), do: gettext("no barcode")
   defp why("no_sku"), do: gettext("no SKU")
-  defp why(_other), do: gettext("does not fit")
+  defp why(_other), do: gettext("this feed cannot take it")
 end

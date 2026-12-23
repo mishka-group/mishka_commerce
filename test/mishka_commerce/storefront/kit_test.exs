@@ -82,6 +82,20 @@ defmodule MishkaCommerce.Storefront.KitTest do
     end
   end
 
+  test "what a seller wrote keeps its own direction: a size, a value and a name stand in a bdi",
+       %{
+         components: components
+       } do
+    for %{"name" => name, "template" => template} <- components do
+      bare =
+        ~r/(?<!=)(?<!<bdi>)\{@?(?:[a-z_]+\.)*(?:name|tagline|note|label|value|chosen|title|heading)\}/
+        |> Regex.scan(template)
+        |> List.flatten()
+
+      assert bare == [], "#{name} writes #{inspect(bare)} in the direction of the page"
+    end
+  end
+
   test "each block of a page is in the kit" do
     names = Enum.map(Kit.blocks(), & &1.name)
     for %{blocks: blocks} <- Pages.kinds(), do: assert(blocks -- names == [])

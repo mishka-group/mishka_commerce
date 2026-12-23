@@ -84,9 +84,9 @@ defmodule MishkaCommerce.Catalogue.ProductList do
   defp order(query, _unknown, _site_id), do: query
 
   defp cheapest(%{resource: Variant} = query),
-    do: Query.sort(query, price_minor: :asc_nils_last)
+    do: Query.sort(query, price_worth: :asc_nils_last)
 
-  defp cheapest(query), do: Query.sort(query, price_from: :asc_nils_last)
+  defp cheapest(query), do: Query.sort(query, price_from_worth: :asc_nils_last)
 
   @doc "The query without the archived products, unless the values of the filters ask for them, or for one product."
   @spec shown(Query.t() | module(), map()) :: Query.t()

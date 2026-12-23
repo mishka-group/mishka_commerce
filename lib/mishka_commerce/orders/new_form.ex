@@ -61,16 +61,16 @@ defmodule MishkaCommerce.Orders.NewForm do
 
         group :where do
           fields [:line1, :line2, :postcode, :city, :region, :country]
-          visible &OrderForms.sent?/1
+          visible &OrderForms.placed?/1
 
           ui do
-            label fn -> dgettext("mishka_gervaz", "Where it goes") end
+            label fn -> dgettext("mishka_gervaz", "Where the buyer gets it") end
             columns 2
           end
         end
 
         group :money do
-          fields [:pay]
+          fields [:tax, :pay]
 
           ui do
             columns 1
@@ -102,6 +102,13 @@ defmodule MishkaCommerce.Orders.NewForm do
           ui do
             label fn -> dgettext("mishka_gervaz", "Email of the buyer") end
             placeholder fn -> dgettext("mishka_gervaz", "name@example.com") end
+
+            description fn ->
+              dgettext(
+                "mishka_gervaz",
+                "Optional. Leave it empty for somebody who buys in the shop."
+              )
+            end
           end
         end
 
@@ -175,7 +182,7 @@ defmodule MishkaCommerce.Orders.NewForm do
         end
 
         field :postcode, :text do
-          visible &OrderForms.sent?/1
+          visible &OrderForms.placed?/1
           max_length 20
 
           ui do
@@ -193,7 +200,7 @@ defmodule MishkaCommerce.Orders.NewForm do
         end
 
         field :region, :text do
-          visible &OrderForms.sent?/1
+          visible &OrderForms.placed?/1
           max_length 120
 
           ui do
@@ -202,12 +209,29 @@ defmodule MishkaCommerce.Orders.NewForm do
         end
 
         field :country, :select do
-          visible &OrderForms.sent?/1
+          visible &OrderForms.placed?/1
           options fn _state -> MishkaCommerce.Countries.choices() end
 
           ui do
             label fn -> dgettext("mishka_gervaz", "Country") end
             placeholder fn -> dgettext("mishka_gervaz", "Choose a country") end
+
+            description fn ->
+              dgettext(
+                "mishka_gervaz",
+                "Of what you hand over, only the tax needs it. Left empty, it is the store's own."
+              )
+            end
+          end
+        end
+
+        field :tax, :choice_cards do
+          visible &OrderForms.taxed?/1
+          default :service
+          options fn _state -> OrderForms.taxes() end
+
+          ui do
+            label fn -> dgettext("mishka_gervaz", "Tax") end
           end
         end
 
@@ -255,6 +279,7 @@ defmodule MishkaCommerce.Orders.NewForm do
         :city,
         :region,
         :country,
+        :tax,
         :pay
       ]
 
@@ -294,6 +319,12 @@ defmodule MishkaCommerce.Orders.NewForm do
 
     for name <- [:line1, :line2, :postcode, :city, :region, :country] do
       attribute name, :string, public?: true, sensitive?: true, constraints: [max_length: 200]
+    end
+
+    attribute :tax, :atom do
+      public? true
+      default :service
+      constraints one_of: [:service, :none]
     end
 
     attribute :pay, :string, public?: true, allow_nil?: false, constraints: [max_length: 80]

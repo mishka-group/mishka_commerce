@@ -17,13 +17,16 @@ defmodule MishkaCommerce.Conditions.ConditionTest do
   end
 
   test "takes the values of the field's kind and no other" do
+    amount = &%{"amount" => &1, "currency" => "USD"}
+
     for {kind, right, wrong} <- [
           {:text, ["Studio", "' OR 1=1 --"], ["", "  ", nil, 5, String.duplicate("a", 201)]},
-          {:money, [0, 4_800], [-1, "4800", nil]},
+          {:money, [amount.("0.00"), amount.("48.00")],
+           [amount.("-1.00"), %{"amount" => "48.00"}, 4_800, "4800", nil]},
           {:number, [7, "7"], ["2.5", "2.555", "seven", "7\n", "", -1, "-1", nil]},
           {:unheard_of, [], ["anything"]}
         ] do
-      asks = %{kind: kind, ops: @ops}
+      asks = %{kind: kind, ops: @ops, currency: "USD"}
 
       for value <- right,
           do: assert({kind, value, takes?(asks, %{"value" => value})} == {kind, value, true})

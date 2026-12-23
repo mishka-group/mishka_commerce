@@ -12,8 +12,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
   alias MishkaCmsCore.ErrorsExceptions.NotFoundError
   alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.States.SettingsState
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.{Events, Offers, Settings, Test}
   alias MishkaCommerce.Helpers.TimeZones
+  alias MishkaCommerce.Money, as: Old
   alias MishkaCommerce.Test.Hooks.Offers, as: Parts
   alias MishkaCommerce.Test.Kinds.SecondCheaper
   alias MishkaCommerce.Test.World
@@ -37,8 +39,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
     {:ok, cart} =
       Offers.Cart.builder(%{
         currency: store.profile.currency,
-        delivery_minor: 700,
-        lines: [%{id: "line", unit_minor: 4_800, quantity: 1}]
+        delivery: Old.at(700, store.profile.currency),
+        lines: [%{id: "line", unit: Old.at(4_800, store.profile.currency), quantity: 1}]
       })
 
     email = "buyer#{System.unique_integer([:positive])}@example.com"
@@ -292,7 +294,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
 
     test "in yen has no decimals", %{conn: conn} do
       yen = World.world() |> World.store(:tea, currency: "JPY") |> World.store()
-      discount = discount(yen, "Haru", %{kind: "amount", percent: nil, amount_minor: 500})
+
+      discount =
+        discount(yen, "Haru", %{kind: "amount", percent: nil, amount: Amount.of("JPY", 500)})
+
       view = open(conn, "#{@path}/#{discount.id}")
       assert words(view, "commerce-discount-facts") =~ "¥500"
       refute words(view, "commerce-discount-sums") =~ "."
@@ -419,16 +424,16 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
       press(view, "commerce-discounts-new")
       new = "commerce-discount-new"
       fill(view, new, %{"kind" => "amount", "name" => "Spring"}, :change)
-      fill(view, new, %{"kind" => "amount", "amount_minor" => "-5"}, :change)
+      fill(view, new, %{"kind" => "amount", "amount" => "-5"}, :change)
       fill(view, new, %{"kind" => "percent"}, :change)
       fill(view, new, %{"percent" => "20", "name" => ""})
       assert MishkaCommerce.list_discounts!(by(store)) == []
       fill(view, new, %{"kind" => "amount"}, :change)
-      assert has_element?(view, "##{new} [name='form[amount_minor]'][value='-5']")
+      assert has_element?(view, "##{new} [name='form[amount]'][value='-5']")
       fill(view, new, %{"kind" => "percent"}, :change)
       fill(view, new, %{"percent" => "20", "name" => "Spring"})
 
-      assert [%{percent: 20, amount_minor: nil}] = MishkaCommerce.list_discounts!(by(store))
+      assert [%{percent: 20, amount: nil}] = MishkaCommerce.list_discounts!(by(store))
     end
 
     test "says who gets it, for everybody and for one segment", %{seller: seller, store: store} do
@@ -668,14 +673,16 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
       end
 
       view = edited.("25")
-      saves.(%{cart_from_minor: 5_000})
+      saves.(%{cart_from: Amount.of("USD", 50)})
       undo(view)
-      assert %{percent: 10, cart_from_minor: 5_000} = now(store, spring)
+      assert %{percent: 10, cart_from: from} = now(store, spring)
+      assert Amount.plain(from) == "50.00"
 
       view = edited.("30")
       saves.(%{percent: 35})
       assert undo(view) =~ "Somebody changed it since"
-      assert %{percent: 35, cart_from_minor: 5_000} = now(store, spring)
+      assert %{percent: 35, cart_from: from} = now(store, spring)
+      assert Amount.plain(from) == "50.00"
     end
 
     test "that somebody paused since its start is not put back to wait", %{

@@ -122,7 +122,7 @@ defmodule MishkaCommerce.Catalogue do
     do: Ash.update(product, %{}, Keyword.put(opts, :action, action))
 
   @doc """
-  Saves the prices typed in a list: `%{id:, price_minor:, compare_at_minor:}` for each variant, with the
+  Saves the prices typed in a list: `%{id:, price:, compare_at:}` for each variant, with the
   `version` it was read with, so a price somebody else changed meanwhile is refused.
   """
   @spec reprice([map()], keyword()) :: outcome()
@@ -138,7 +138,7 @@ defmodule MishkaCommerce.Catalogue do
 
     for %{id: id} = price <- prices, variant = variants[id] do
       seen = %{variant | version: Map.get(price, :version, variant.version)}
-      given = Map.take(price, [:price_minor, :compare_at_minor])
+      given = Map.take(price, [:price, :compare_at])
 
       {id, variant.product.name_in, Ash.update(seen, given, Keyword.put(opts, :action, :reprice))}
     end

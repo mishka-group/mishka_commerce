@@ -137,6 +137,7 @@ defmodule MishkaCommerce.Test.Kinds.SecondCheaper do
     summary: "The second of the same thing costs less."
 
   alias __MODULE__.Fields
+  alias MishkaCommerce.Amount
 
   defmodule Fields do
     @moduledoc "What a seller fills in: how much the second one is cheaper."
@@ -159,9 +160,10 @@ defmodule MishkaCommerce.Test.Kinds.SecondCheaper do
   @impl true
   def take_off(%{"percent" => percent}, lines, _currency) do
     off =
-      for {%{id: id, unit_minor: unit, quantity: quantity}, _left} <- lines,
-          into: %{},
-          do: {id, div(unit * div(quantity, 2) * percent, 100)}
+      for {%{id: id, unit: unit, quantity: quantity}, _left} <- lines, into: %{} do
+        cheaper = Money.mult!(unit, div(quantity, 2))
+        {id, Amount.percent(cheaper, percent)}
+      end
 
     {:ok, off}
   end
@@ -169,9 +171,9 @@ end
 ```
 
 - `fields/0` is a guarded_struct of what a seller fills in, or `nil`. It is checked as the discount is saved.
-- `take_off/3` gets each line that counts with what is left of it, in the smallest unit of the currency, and answers what
-  comes off by the line's id. It runs at every price: pure, no query. More than what is left is cut, and one that raises
-  takes nothing off.
+- `take_off/3` gets each line that counts, its `unit` as a `Money`, with what is left of it, and answers what comes off by the
+  line's id, as `Money` of the cart's currency. It runs at every price: pure, no query. More than what is left is cut. An amount in
+  another currency or with part of a cent takes nothing off that line, and one that raises takes nothing off at all.
 
 ```elixir
 defmodule MishkaCommerce.Test.Kinds.SecondCheaperTest do
@@ -386,16 +388,17 @@ defmodule MyShop.ByItem do
     summary: "One amount for each item."
 
   alias __MODULE__.Fields
+  alias MishkaCommerce.Amount
 
   defmodule Fields do
     @moduledoc "What a seller fills in."
     use GuardedStruct
 
     guardedstruct do
-      field :each_minor, integer(),
+      field :each, integer(),
         enforce: true,
         derives: "validate(integer, min_len=0)",
-        hint: "For each item, in the smallest unit"
+        hint: "For each item, in the money of the store"
 
       field :most, integer(),
         default: 20,
@@ -404,28 +407,28 @@ defmodule MyShop.ByItem do
     end
 
     @doc "The names a seller reads; without them a field shows its own name."
-    def words, do: %{each_minor: %{label: "For each item"}, most: %{label: "Up to"}}
+    def words, do: %{each: %{label: "For each item"}, most: %{label: "Up to"}}
   end
 
   @impl true
   def fields, do: Fields
 
   @impl true
-  def words(%{"each_minor" => each}, currency) do
-    {:ok, money} = MishkaCommerce.Money.new(each, currency)
-    "#{MishkaCommerce.Money.format(money)} for each item"
-  end
+  def words(%{"each" => each}, currency),
+    do: "#{currency |> Amount.of(each) |> Amount.words()} for each item"
 
   @impl true
   def price(%{"most" => most}, %{items: items}) when items > most, do: :none
-  def price(%{"each_minor" => each}, %{items: items}), do: {:ok, each * items}
+
+  def price(%{"each" => each}, %{items: items, currency: currency}),
+    do: {:ok, Amount.of(currency, each * items)}
 end
 ```
 
 - The seller picks it for a rate of a zone and fills in `fields/0`, a guarded_struct whose form Commerce draws. The values are
   kept as a plain map with string keys. They hold no secret: a key belongs in your plugin's settings.
 - `price/2` gets the cart as a `MishkaCommerce.Delivery.Request`: country, postcode, items, what they come to and their weight
-  with the box. It answers a whole number of the currency's smallest unit, or `:none` for a cart it does not take.
+  with the box. It answers an amount in the `currency` of the request, or `:none` for a cart it does not take.
 - `weight_grams` is `nil` while one product of the cart has no weight. A price by weight answers `:none` then, and never 0. With no
   address yet `estimate` is true; one that needs more of it answers `{:needs, :postcode}` or `{:needs, :address}`.
 - A request may gain fields, so match on those you read and never on the whole.
@@ -436,7 +439,7 @@ end
 defmodule MyShop.ByItemTest do
   use MishkaCommerce.Test.RateCase,
     plugin: MyShop.ByItem,
-    data: %{"each_minor" => 200, "most" => 20},
+    data: %{"each" => 2, "most" => 20},
     async: true
 end
 ```
@@ -532,6 +535,8 @@ defmodule MyShop.FastPost do
     label: "Fast Post",
     summary: "Parcels in the whole country."
 
+  alias MishkaCommerce.Amount
+
   @impl true
   def state(_site_id), do: :on
 
@@ -541,22 +546,23 @@ defmodule MyShop.FastPost do
 
     {:ok,
      [
-       offer("ground", "Fast Post Ground", "2 to 4 days", 500 + 100 * kilos, currency),
-       offer("air", "Fast Post Air", "1 day", 1_500 + 300 * kilos, currency)
+       offer("ground", "Fast Post Ground", "2 to 4 days", Amount.of(currency, 5 + kilos)),
+       offer("air", "Fast Post Air", "1 day", Amount.of(currency, 15 + 3 * kilos))
      ]}
   end
 
   def rates(_elsewhere), do: {:ok, []}
 
-  defp offer(service, name, takes, minor, currency),
-    do: %{service: service, name: name, takes: takes, price_minor: minor, currency: currency}
+  defp offer(service, name, takes, price),
+    do: %{service: service, name: name, takes: takes, price: price}
 end
 ```
 
 - It is asked only in a store that turned "Ask the courier for the price of each cart" on, and only for a country that is in a zone that delivers.
 - Ask your account in `rates/1`, with a time limit below the 2.5 seconds a buyer waits. An answer in another currency, or one wrong
   offer, makes the whole answer wrong: nobody can say which of the others is right.
-- An offer is a `MishkaCommerce.Plugin.Carrier.Offer`, with names of atoms or, as decoded JSON has them, of text. `ref` is what you call the price
+- An offer is a `MishkaCommerce.Plugin.Carrier.Offer`, with names of atoms or, as decoded JSON has them, of text. Its `price`
+  is an amount, or JSON's `%{"amount" => "9.00", "currency" => "USD"}`. `ref` is what you call the price
   and `valid_until` how long you hold it: the order keeps both, for the label. `needs_label: false` and a `place` are for a locker.
 - You are given the whole address, the size and the weight of the box and who sends it, and you write none of it down. You are asked only for a
   buyer who said a country, and only when every product has a weight. Need the postcode? Answer `{:needs, :postcode}`.
@@ -621,7 +627,7 @@ defmodule MyShop.ByMapTest do
 
     Test.plug_in(store(world), MyShop.ByMap)
 
-    assert [{"Local delivery", 500}] =
+    assert [{"Local delivery", "5.00"}] =
              prices(offers(world, country: "US", postcode: "97214"))
 
     assert [] = prices(offers(world, country: "US", postcode: "97230"))
@@ -654,6 +660,9 @@ defmodule MyShop.CookiePolicy do
     do: [%{title: "What we keep", text: name <> " keeps your cart, and nothing else."}]
 end
 ```
+
+A page that has to name who sells declares `seller: true`, and `text/1` is given `seller`, the lines to write there. Without it you
+get none. Who may not open the settings of the store reads a line that says so, and cannot publish the page.
 
 `text/1` is asked once for each language of the store, and answers a list of a `title` and a `text`. The page is the seller's
 from then on: no upgrade of your plugin writes it again.
@@ -775,7 +784,7 @@ defmodule MyShop.PriceListTest do
       |> store(:kiln)
       |> plug_in(MyShop.PriceList)
       |> shop_pages()
-      |> live(:mug, variants: [%{price_minor: 2800, barcode: "4006381333931"}])
+      |> live(:mug, variants: [%{price: "28.00", barcode: "4006381333931"}])
       |> live(:bowl)
 
     [{_plugin, feed}] = for {MyShop.PriceList, _feed} = one <- Feeds.all(site_id(world)), do: one
