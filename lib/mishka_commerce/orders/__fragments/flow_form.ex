@@ -23,6 +23,10 @@ defmodule MishkaCommerce.Orders.Fragments.FlowForm do
           update :update
           read :read
         end
+
+        preload do
+          always [:first_label]
+        end
       end
 
       fields do
@@ -63,12 +67,12 @@ defmodule MishkaCommerce.Orders.Fragments.FlowForm do
           max 720
 
           ui do
-            label fn -> dgettext("mishka_gervaz", "Target, in hours") end
+            label fn -> dgettext("mishka_gervaz", "Should be done within, in hours") end
 
             description fn ->
               dgettext(
                 "mishka_gervaz",
-                "How long an order may wait for this step. 0 means no target."
+                "How long an order may wait for this step. 0 means it may take any time."
               )
             end
           end

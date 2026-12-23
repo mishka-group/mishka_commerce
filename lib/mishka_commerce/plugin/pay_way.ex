@@ -38,7 +38,19 @@ defmodule MishkaCommerce.Plugin.PayWay do
       doc:
         "The provider's own name of the way. Without it the provider's page offers what it has."
 
-    field :icon, String.t(), default: "card", doc: "The icon beside its name."
+    field :icon, String.t(),
+      default: "card",
+      doc: "The icon beside its name. The first way of a provider gives the provider its own."
+
+    field :tone, atom(),
+      default: :info,
+      derives: "validate(enum=Atom[ok::warn::bad::info::mute::blue])",
+      doc: "The colour behind the icon."
+
+    field :image, String.t(),
+      derives: "validate(string, not_empty, max_len=2000)",
+      doc:
+        "The address of a picture, such as the provider's mark. It is drawn instead of the icon."
 
     field :by_hand, boolean(),
       default: false,
@@ -90,6 +102,16 @@ defmodule MishkaCommerce.Plugin.PayWay do
   @spec described?(String.t()) :: boolean()
   def described?(provider) do
     Enum.any?(Plugins.installed(__MODULE__), &(&1.__contract_values__().provider == provider))
+  end
+
+  @doc "How `provider` is drawn: as its first way is, or as a card when nobody described it."
+  @spec look(String.t()) :: %{icon: String.t(), tone: atom(), image: String.t() | nil}
+  def look(provider) do
+    __MODULE__
+    |> Plugins.installed()
+    |> Enum.map(& &1.__contract_values__())
+    |> Enum.find(%{icon: "card", tone: :info, image: nil}, &(&1.provider == provider))
+    |> Map.take([:icon, :tone, :image])
   end
 
   @doc """

@@ -42,7 +42,7 @@ defmodule MishkaCommerceWeb.FieldTypes.IconPick.Library do
           name={@name}
           value=""
           icon={@usual}
-          label={gettext("Automatic: the icon of its kind")}
+          label={gettext("Automatic: the usual icon")}
           words={gettext("Automatic")}
           checked={@value in [nil, ""]}
           disabled={@disabled}
@@ -80,9 +80,9 @@ defmodule MishkaCommerceWeb.FieldTypes.IconPick.Library do
     """
   end
 
-  defp icons(%{value: value, found: found}) do
-    chosen = if value in [nil, ""] or value in Looks.icons(), do: [], else: [value]
-    Enum.uniq(Looks.icons() ++ chosen ++ found)
+  defp icons(%{value: value, found: found, offered: offered}) do
+    chosen = if value in [nil, ""] or value in offered, do: [], else: [value]
+    Enum.uniq(offered ++ chosen ++ found)
   end
 
   defp spoken("hero-" <> name), do: String.replace(name, "-", " ")

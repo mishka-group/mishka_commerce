@@ -103,7 +103,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
       assert words(view, "commerce-products-stat-low") =~ ~r/1 ?1 variant sold out/
       assert words(view, "commerce-products-filters") =~ ~r/All ?3 Live ?2 Draft ?1 Hidden ?0/
       assert words(view, "commerce-products-filters") =~ ~r/Sold out ?1 Archived ?0/
-      assert has_element?(view, "[data-testid=commerce-products-view]", "Drafts")
+      assert has_element?(view, "[data-testid=commerce-products-view]", "Drafts, newest first")
       refute has_element?(view, "[data-testid=commerce-products-view]", "Buyers wait for it")
     end
 

@@ -55,23 +55,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionCards do
   def kind_pill(%{kind: :hand}), do: Design.pill(:mute, gettext("Kept by hand"))
   def kind_pill(%{kind: :rule}), do: Design.pill(:blue, gettext("Automatic"))
 
-  @doc "How many of its products the site shows."
-  @spec shown(Collections.count()) :: String.t()
-  def shown({:at_least, _count} = more),
-    do: gettext("{$count} products shown on the site", count: number(more))
-
-  def shown({:exact, count}) do
-    gettext(
-      """
-      .input {$count :number}
-      .match $count
-      one {{{$count} product shown on the site}}
-      *   {{{$count} products shown on the site}}\
-      """,
-      count: count
-    )
-  end
-
   @doc "On the site, or hidden from it."
   @spec site_pill(map()) :: map()
   def site_pill(%{hidden: true}), do: Design.pill(:warn, gettext("Hidden"))
@@ -118,14 +101,15 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionCards do
 
   defp where(%{hidden: true}), do: [%{text: gettext("Hidden"), tone: :mute}]
 
-  defp where(%{in_menu: false, on_home: false}), do: [gettext("By its address only")]
+  defp where(%{in_menu: false, on_home: false}),
+    do: [%{text: gettext("By its address only"), tone: :mute}]
 
   defp where(%{in_menu: in_menu, on_home: on_home}) do
-    for {true, words} <- [
-          {in_menu, gettext("In the menu")},
-          {on_home, gettext("On the home page")}
+    for {true, words, tone} <- [
+          {in_menu, gettext("In the menu"), :ok},
+          {on_home, gettext("On the home page"), :info}
         ],
-        do: words
+        do: %{text: words, tone: tone}
   end
 
   defp waiting(%{kind: :rule}), do: []
@@ -183,6 +167,20 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionCards do
   def of_tab(query, "rule", _state), do: Ash.Query.filter(query, kind == :rule)
   def of_tab(query, "hidden", _state), do: Ash.Query.filter(query, hidden)
   def of_tab(query, _every, _state), do: query
+
+  @doc "How many the list holds with the filters as they are, beside the filters."
+  @spec found(non_neg_integer()) :: String.t()
+  def found(count) do
+    gettext(
+      """
+      .input {$count :number}
+      .match $count
+      one {{{$count} collection}}
+      *   {{{$count} collections}}\
+      """,
+      count: count
+    )
+  end
 
   @doc "What stands while no collection is there."
   @spec empty_text() :: String.t()

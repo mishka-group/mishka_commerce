@@ -1067,10 +1067,31 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
       assert_stock(world, :mug, to_sell: 12, on_shelf: 12)
 
       assert unmarked(render_hook(view, "stock_place", %{"id" => room})) =~ "5 units"
-      render_hook(view, "place_remove", %{})
+      render_hook(view, "place_remove", %{"id" => room})
       at_rest(view)
       assert length(MishkaCommerce.list_places!(tenant: site.id, authorize?: false)) == 2
     end
+  end
+
+  test "what is pressed is the place that was drawn, whichever was opened since", %{site: site} do
+    scope = [tenant: site.id, authorize?: false]
+
+    [room, stall] =
+      for name <- ["Storeroom", "Stall"], do: MishkaCommerce.add_place!(%{name: name}, scope)
+
+    view = list(admin_conn(site, @keeper))
+    render_hook(view, "stock_place", %{"id" => stall.id})
+
+    view
+    |> with_target("#commerce-stock-place-form-host")
+    |> render_click("open", %{record_id: room.id})
+
+    assert view |> at_rest() |> unmarked() =~ "Change Storeroom"
+    render_hook(view, "place_remove", %{"id" => room.id})
+    at_rest(view)
+    names = for %{name: name} <- MishkaCommerce.list_places!(scope), do: name
+    assert "Stall" in names
+    refute "Storeroom" in names
   end
 
   test "a rule is turned by whoever may change the settings", %{site: site} do

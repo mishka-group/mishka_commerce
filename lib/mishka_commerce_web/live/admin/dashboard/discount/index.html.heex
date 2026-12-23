@@ -343,13 +343,19 @@ SPDX-License-Identifier: Apache-2.0
 
       <Components.card
         title={gettext("Remove it")}
-        sub={gettext("Orders that used it keep their price.")}
+        sub={
+          (@discount.state == :on &&
+             gettext(
+               "Pause it first. A discount that works at the checkout cannot be deleted in one press."
+             )) || gettext("Orders that used it keep their price.")
+        }
         testid="commerce-discount-remove-card"
       >
         <Components.action_button
           class="w-full"
           icon="trash"
           phx-click="ask_remove"
+          disabled={@discount.state == :on}
           data-testid="commerce-discount-remove"
         >
           {gettext("Delete this discount")}
@@ -363,7 +369,7 @@ SPDX-License-Identifier: Apache-2.0
     id={@edit}
     resource={Discount}
     current_user={@user}
-    title={gettext("Edit {$name}", name: Words.called(@discount))}
+    title={&gettext("Edit {$name}", name: Words.called(&1))}
     sub={gettext("Changes count for the next cart. Orders that used it keep their price.")}
     icon="edit"
     width={640}

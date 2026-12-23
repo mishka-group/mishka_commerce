@@ -16,6 +16,7 @@ defmodule MishkaCommerce.Delivery.Box do
     fragments: [
       MishkaCommerce.Resources.Fragments.DeliveryPolicies,
       MishkaCommerce.Resources.Fragments.EditedByPeople,
+      MishkaCommerce.Resources.Fragments.OwnTile,
       MishkaCommerce.Delivery.Fragments.Kept,
       MishkaCommerce.Delivery.Fragments.TakenAway,
       MishkaCommerce.Delivery.Fragments.BoxList
@@ -27,9 +28,11 @@ defmodule MishkaCommerce.Delivery.Box do
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
   alias MishkaCommerce.Delivery.Calculations.WeightUnit
   alias MishkaCommerce.Delivery.Changes.{Sized, TheUsual}
+  alias MishkaCommerce.Resources.Calculations.OwnLook
 
   @needed dgettext_noop("errors", "is required")
-  @fields [:name, :size, :weight_grams]
+  @needed_fields [:name, :size, :weight_grams]
+  @fields @needed_fields ++ [:color, :icon]
 
   postgres do
     table "mishka_commerce_boxes"
@@ -45,6 +48,7 @@ defmodule MishkaCommerce.Delivery.Box do
     auto_wire true
     field :name, :string, derives: "sanitize(trim, squish)"
     field :size, :string, derives: "sanitize(trim, squish)"
+    field :color, :string, derives: "sanitize(trim, downcase)"
   end
 
   actions do
@@ -55,7 +59,7 @@ defmodule MishkaCommerce.Delivery.Box do
         multitenancy if(master?, do: :allow_global, else: :enforce)
         accept if(master?, do: [:site_id | @fields], else: @fields)
         validate {TenantContext, require_master: master?}
-        for field <- @fields, do: validate(present(field), message: @needed)
+        for field <- @needed_fields, do: validate(present(field), message: @needed)
         change TenantFromSite
         change Sized
         change {TheUsual, way: :first}
@@ -68,7 +72,7 @@ defmodule MishkaCommerce.Delivery.Box do
       require_atomic? false
       accept @fields
       validate {TenantContext, require_master: false}
-      for field <- @fields, do: validate(present(field), message: @needed)
+      for field <- @needed_fields, do: validate(present(field), message: @needed)
       change Sized
     end
 
@@ -125,6 +129,18 @@ defmodule MishkaCommerce.Delivery.Box do
   calculations do
     calculate :weight_unit, :atom, WeightUnit,
       description: "In which unit the store writes a weight."
+
+    calculate :look,
+              :struct,
+              {OwnLook,
+               usual: "box",
+               offered: ~w(box mail file gift layers route sandbox cup vase laptop puzzle tag)} do
+      public? true
+      filterable? false
+      sortable? false
+      constraints instance_of: MishkaCommerce.Catalogue.Look
+      description "Its tile, such as an envelope for a padded mailer."
+    end
   end
 
   identities do

@@ -124,8 +124,6 @@ grep -rn "# TODO" lib
 
 - Escape in a window with something typed leaves the keyboard behind the question, and a switch in a table's row loses
   it once pressed: both need the core and gervaz (`docs/handoffs/2026-12-22-settings.md`, "Put right").
-- The card's picture is the shop icon for every store. The design has a mark of the store's own, which no
-  store has yet.
 
 - Drawn when their lane lands, and by nothing until then: the switches of orders, stock and buyers, the tiles of
   "Set up elsewhere" but Languages, "Invoice number", "Close the store" (with orders), "Also stop new orders" of a

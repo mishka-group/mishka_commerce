@@ -4,7 +4,7 @@
 
 defmodule MishkaCommerceWeb.FieldTypes.IconPick do
   @moduledoc """
-  An icon in a gervaz form, as pictures to press: "Automatic", those Commerce offers first, and a search of the core's icon
+  An icon in a gervaz form, as pictures to press: "Automatic", those offered first, and a search of the core's icon
   library (`MishkaCommerce.Catalogue.Looks`). The field is the icon's name, or nothing.
 
       field :icon, MishkaCommerceWeb.FieldTypes.IconPick
@@ -22,13 +22,16 @@ defmodule MishkaCommerceWeb.FieldTypes.IconPick do
 
   @impl true
   def render(assigns, _field) do
+    assigns = assign(assigns, :chosen, Held.chosen(assigns.state))
+
     ~H"""
     <.live_component
       module={Library}
       id={@id}
       name={@name}
       value={@value}
-      usual={Held.chosen(@state).usual}
+      usual={@chosen.usual}
+      offered={@chosen.offered}
       disabled={@disabled}
     />
     """

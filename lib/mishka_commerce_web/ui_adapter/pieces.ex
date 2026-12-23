@@ -37,6 +37,7 @@ defmodule MishkaCommerceWeb.UIAdapter.Pieces do
   use Phoenix.Component
   use Gettext, backend: MishkaCmsCore.Gettext
 
+  alias MishkaCmsCore.Localized
   alias MishkaCommerceWeb.UIAdapter.Icons
 
   @tones %{
@@ -64,6 +65,31 @@ defmodule MishkaCommerceWeb.UIAdapter.Pieces do
   @doc "The design's type for digits, codes and keys."
   @spec mono_font() :: String.t()
   def mono_font, do: "font-['JetBrains_Mono',ui-monospace,monospace] tabular-nums"
+
+  @doc """
+  The text `box` drawn of `assigns`, and under it how much it takes once its value fills its `maxlength`.
+  """
+  @spec with_limit(Phoenix.LiveView.Rendered.t(), map()) :: Phoenix.LiveView.Rendered.t()
+  def with_limit(box, assigns) do
+    assigns = assign(assigns, box: box, full: full(assigns))
+
+    ~H"""
+    {@box}
+    <p
+      :if={@full}
+      role="status"
+      class="m-0 text-[11.5px] leading-[1.45] font-semibold text-[#8a5a00]"
+      data-role="commerce-field-full"
+    >
+      {gettext("That is all it takes: up to {$count} characters.", count: Localized.number(@full))}
+    </p>
+    """
+  end
+
+  defp full(%{maxlength: max, value: "" <> value}) when is_integer(max),
+    do: if(String.length(value) >= max, do: max)
+
+  defp full(_no_limit), do: nil
 
   @doc "The ground and ink classes of a tone, and the class of its dot. An unknown tone is the quiet one."
   @spec tone(tone() | nil) :: {String.t(), String.t()}
