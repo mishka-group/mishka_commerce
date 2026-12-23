@@ -144,11 +144,7 @@ SPDX-License-Identifier: Apache-2.0
     :for={payment <- @desk.late}
     tone={:bad}
     icon="coin"
-    title={
-      gettext("{$amount} came that this order does not need",
-        amount: Money.format(Pay.amount(payment))
-      )
-    }
+    title={NeedsRow.title(payment)}
     testid="commerce-order-late"
   >
     {NeedsRow.why(payment)}

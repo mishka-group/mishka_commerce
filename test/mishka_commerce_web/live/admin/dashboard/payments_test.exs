@@ -11,7 +11,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentsTest do
 
   alias MishkaCommerce.Pay.{Payment, Tenant}
   alias MishkaCommerce.{Repo, Settings, Test, Topics}
-  alias MishkaCommerce.Test.{Bank, Hooks, Shop}
+  alias MishkaCommerce.Test.{Hooks, Shop}
   alias MishkaPay.Test, as: PayTest
 
   @moduletag :store
@@ -397,7 +397,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentsTest do
     assert words(opened(site, @path <> "/stripe"), "test.provider_side") =~ "about stripe"
   end
 
-  if Code.ensure_loaded?(Bank) do
+  if Test.Pay.by_hand?() do
     test "a plugin's way to pay stands among the others, and at the payment step", %{
       site: site,
       store: store

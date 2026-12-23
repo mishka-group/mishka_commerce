@@ -8,7 +8,7 @@ defmodule MishkaCommerce.Offers do
 
   ## The checkout: `price/3`
 
-      {:ok, cart} = Offers.Cart.builder(%{currency: "USD", lines: lines, delivery_minor: 700})
+      {:ok, cart} = Offers.Cart.builder(%{currency: "USD", lines: lines, delivery: Amount.of("USD", 7)})
 
       Offers.price(cart, site_id,
         code: "WELCOME10",
@@ -17,7 +17,7 @@ defmodule MishkaCommerce.Offers do
         visitor: visitor_key,
         address: socket.assigns.client_request.remote_ip
       )
-      #=> %Offers.Applied{off_minor: 480, parts: [...], why_not: nil}
+      #=> %Offers.Applied{off: Money.new(:USD, "4.80"), parts: [...], why_not: nil}
 
   It always answers a price: a code that does not count is in `why_not`, with a sentence for the buyer. It writes
   nothing, and asks the plugins (`commerce:discount:before_apply`), so it runs **before** a transaction opens. The
@@ -88,9 +88,10 @@ defmodule MishkaCommerce.Offers do
   require Ash.Query
 
   alias Ash.Changeset
-  alias MishkaCommerce.{Buyers, Events, PluginRun, Settings}
+  alias MishkaCommerce.{Amount, Buyers, Events, PluginRun, Settings}
   alias MishkaCommerce.Buyers.Customer
-  alias MishkaCommerce.Helpers.TimeZones
+  alias MishkaCommerce.Helpers.{Shapes, TimeZones}
+  alias MishkaCommerce.Money, as: Old
 
   alias MishkaCommerce.Offers.{
     Applied,
@@ -296,7 +297,7 @@ defmodule MishkaCommerce.Offers do
   defp counting(%Offered{automatic: automatic, code: code} = offered, %{parts: parts}) do
     ids = Enum.map(parts, & &1.discount_id)
     counts = for %Offer{id: id} = offer <- [code | automatic], id in ids, do: offer
-    offered(offered, Enum.map(counts, &%{&1 | fixed_minor: nil}))
+    offered(offered, Enum.map(counts, &%{&1 | fixed: nil}))
   end
 
   defp offered(%Offered{} = offered, offers) do
@@ -308,21 +309,28 @@ defmodule MishkaCommerce.Offers do
     payload = %{
       discount: %{id: part.discount_id, name: part.name, kind: part.kind},
       cart: cart,
-      amount_minor: part.amount_minor
+      amount: part.amount
     }
 
     PluginRun.ask(Events.discount_before_apply(), payload, site_id)
   end
 
-  defp changed(offered, _id, %{amount_minor: same}, {:ok, %{amount_minor: same}}), do: offered
+  defp changed(offered, id, %{amount: was}, {:ok, answer}) do
+    case Amount.held(Map.get(answer, :amount)) do
+      %Money{currency: currency} = now when currency == was.currency ->
+        if Amount.same?(was, now),
+          do: offered,
+          else: with_offer(offered, id, &%{&1 | fixed: not_below_zero(now)})
 
-  defp changed(offered, id, _part, {:ok, %{amount_minor: minor}}) when is_integer(minor),
-    do: with_offer(offered, id, &%{&1 | fixed_minor: max(minor, 0)})
-
-  defp changed(offered, _id, _part, {:ok, _no_amount}), do: offered
+      _no_amount_of_the_cart ->
+        offered
+    end
+  end
 
   defp changed(offered, id, _part, {:refuse, sentence}),
     do: with_offer(offered, id, &%{&1 | refusal: sentence})
+
+  defp not_below_zero(amount), do: Enum.max([amount, Money.zero(amount)], Amount)
 
   defp with_offer(%Offered{automatic: automatic, code: code} = offered, id, fun) do
     of = fn
@@ -385,7 +393,8 @@ defmodule MishkaCommerce.Offers do
     before = order.orders_before.(Buyers.ids(customer))
     parts = Enum.sort_by(applied.parts, & &1.discount_id)
 
-    with {:ok, held} <- held(parts, {site_id, customer, before, order.named}),
+    with :ok <- one_currency(applied, cart),
+         {:ok, held} <- held(parts, {site_id, customer, before, order.named}),
          offers = Enum.map(held, fn {_part, _discount, offer} -> offer end),
          :ok <- each_counts(offers, cart),
          :ok <- same_price(applied, offers, cart, site_id),
@@ -398,6 +407,9 @@ defmodule MishkaCommerce.Offers do
       {:refused, offer, why_not} -> refused(offer, why_not, site_id)
     end
   end
+
+  defp one_currency(%{currency: currency}, %{currency: currency}), do: :ok
+  defp one_currency(_seen, _another), do: {:refused, nil, WhyNot.new(:price_changed)}
 
   defp held_customer(%{id: id}, site_id) do
     Customer
@@ -428,14 +440,14 @@ defmodule MishkaCommerce.Offers do
     {:ok, offered} =
       Offered.builder(%{with_free_delivery: Settings.get(@with_free_delivery, site_id)})
 
-    fixed = Map.new(applied.parts, &{&1.discount_id, &1.fixed_minor})
+    fixed = Map.new(applied.parts, &{&1.discount_id, &1.fixed})
     plain = Apply.apply(cart, offered(offered, offers))
 
-    asked = Enum.map(offers, &%{&1 | fixed_minor: fixed[&1.id]})
+    asked = Enum.map(offers, &%{&1 | fixed: fixed[&1.id]})
     now = Apply.apply(cart, offered(offered, asked))
-    seen = {Cart.sorted(applied.cart), price_of(applied.plain), price_of(applied)}
+    seen = [Cart.sorted(applied.cart), price_of(applied.plain), price_of(applied)]
 
-    if seen == {Cart.sorted(cart), price_of(plain), price_of(now)},
+    if Shapes.to_data(seen) == Shapes.to_data([Cart.sorted(cart), price_of(plain), price_of(now)]),
       do: :ok,
       else: {:refused, nil, WhyNot.new(:price_changed)}
   end
@@ -512,9 +524,9 @@ defmodule MishkaCommerce.Offers do
           customer_id: order.customer.id,
           named: order.named,
           currency: applied.currency,
-          amount_minor: part.amount_minor,
-          delivery_minor: part.delivery_minor,
-          sales_minor: order.sales_minor,
+          amount: part.amount,
+          delivery: part.delivery,
+          sales: Old.at(order.sales_minor, applied.currency),
           day: TimeZones.today(site_id)
         },
         tenant: site_id,

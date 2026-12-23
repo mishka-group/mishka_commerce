@@ -14,6 +14,7 @@ defmodule MishkaCommerce.Test.Kinds.SecondCheaper do
     summary: "The second of the same thing costs less."
 
   alias __MODULE__.Fields
+  alias MishkaCommerce.Amount
 
   defmodule Fields do
     @moduledoc "What a seller fills in: how much the second one is cheaper."
@@ -36,9 +37,10 @@ defmodule MishkaCommerce.Test.Kinds.SecondCheaper do
   @impl true
   def take_off(%{"percent" => percent}, lines, _currency) do
     off =
-      for {%{id: id, unit_minor: unit, quantity: quantity}, _left} <- lines,
-          into: %{},
-          do: {id, div(unit * div(quantity, 2) * percent, 100)}
+      for {%{id: id, unit: unit, quantity: quantity}, _left} <- lines, into: %{} do
+        cheaper = Money.mult!(unit, div(quantity, 2))
+        {id, Amount.percent(cheaper, percent)}
+      end
 
     {:ok, off}
   end

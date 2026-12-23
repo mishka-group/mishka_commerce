@@ -13,6 +13,7 @@ defmodule MishkaCommerce.Offers.BorderTest do
   import MishkaCommerce.Test.Buyers
   import MishkaCommerce.Test.Offers
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Offers
   alias MishkaCommerce.Offers.DiscountUse
   alias MishkaCommerce.Test
@@ -22,8 +23,8 @@ defmodule MishkaCommerce.Offers.BorderTest do
   @sale "0198d3a0-0000-7000-8000-000000000003"
 
   @lines [
-    %{id: "a", unit_minor: 3_000, quantity: 1, product_id: @lamp, collection_ids: [@sale]},
-    %{id: "b", unit_minor: 900, quantity: 2, product_id: @bowl, collection_ids: []}
+    %{id: "a", unit: "30.00", quantity: 1, product_id: @lamp, collection_ids: [@sale]},
+    %{id: "b", unit: "9.00", quantity: 2, product_id: @bowl, collection_ids: []}
   ]
 
   setup do
@@ -36,15 +37,15 @@ defmodule MishkaCommerce.Offers.BorderTest do
     [a, b] = @lines
 
     [
-      quantity: [lines: [%{a | unit_minor: 1_500, quantity: 2}, b]],
-      unit_price: [lines: [%{a | unit_minor: 2_600}, %{b | unit_minor: 1_100}]],
+      quantity: [lines: [%{a | unit: "15.00", quantity: 2}, b]],
+      unit_price: [lines: [%{a | unit: "26.00"}, %{b | unit: "11.00"}]],
       product: [lines: [%{a | product_id: @bowl}, b]],
       collection: [lines: [%{a | collection_ids: []}, b]],
-      line_gone: [lines: [%{a | unit_minor: 4_800}]],
-      line_added: [lines: [%{a | unit_minor: 2_000}, b, %{a | id: "c", unit_minor: 1_000}]],
+      line_gone: [lines: [%{a | unit: "48.00"}]],
+      line_added: [lines: [%{a | unit: "20.00"}, b, %{a | id: "c", unit: "10.00"}]],
       line_id: [lines: [%{a | id: "z"}, b]],
-      delivery: [lines: @lines, delivery_minor: 0],
-      no_delivery: [lines: @lines, delivery_minor: nil],
+      delivery: [lines: @lines, delivery: "0.00"],
+      no_delivery: [lines: @lines, delivery: nil],
       free_delivery: [lines: @lines, delivery_free: true],
       currency: [lines: @lines, currency: "EUR"]
     ]
@@ -61,14 +62,14 @@ defmodule MishkaCommerce.Offers.BorderTest do
         facts =
           case unquote(kind) do
             "percent" -> [percent: 10]
-            "amount" -> [amount_minor: 500, percent: nil]
+            "amount" -> [amount: "5.00", percent: nil]
             "buy_x_get_y" -> [buy_count: 2, get_count: 1, percent: nil]
             "free_delivery" -> [percent: nil]
           end
 
         world = discount(world, :spring, [code: "SPRING10", kind: unquote(kind)] ++ facts)
         priced = price(world, "SPRING10", by: :mara, cart: [lines: @lines])
-        assert priced.off_minor + priced.delivery_off_minor > 0
+        assert priced.off |> Money.add!(priced.delivery_off) |> Money.positive?()
 
         for {what, cart} <- same_total() do
           answer = order(priced, thing(world, :mara), cart(world, cart))
@@ -95,7 +96,7 @@ defmodule MishkaCommerce.Offers.BorderTest do
 
     test "changed with no discount at all is a price nobody saw too", %{world: world} do
       priced = price(world, nil, by: :mara, cart: [lines: @lines])
-      assert order(priced, thing(world, :mara), cart(world, minor: 4_800)) == changed()
+      assert order(priced, thing(world, :mara), cart(world, costs: "48.00")) == changed()
       assert {:ok, order} = order(priced, thing(world, :mara), cart(world, lines: @lines))
       assert order.uses == []
     end
@@ -108,11 +109,11 @@ defmodule MishkaCommerce.Offers.BorderTest do
       world
       |> discount(:spring, code: "SPRING10")
       |> answer("commerce:discount:before_apply", fn payload ->
-        {:ok, %{payload | amount_minor: 2_000}}
+        {:ok, %{payload | amount: Amount.of("USD", 20)}}
       end)
 
     priced = price(world, "SPRING10", by: :mara, cart: [lines: @lines])
-    assert priced.off_minor == 2_000
+    assert Amount.plain(priced.off) == "20.00"
     mara = thing(world, :mara)
 
     for {what, cart} <- same_total(),
@@ -123,7 +124,8 @@ defmodule MishkaCommerce.Offers.BorderTest do
 
     MishkaCommerce.update_discount!(lower, %{percent: 10}, as(world))
     assert {:ok, order} = order(priced, mara, cart(world, lines: @lines))
-    assert [%{amount_minor: 2_000}] = order.uses
+    assert [%{amount: amount}] = order.uses
+    assert Amount.same?(amount, Amount.of("USD", 20))
   end
 
   test "an answer that was made up is worth nothing", %{world: world} do
@@ -131,12 +133,14 @@ defmodule MishkaCommerce.Offers.BorderTest do
     priced = price(world, "SPRING10", by: :mara)
     [part] = priced.parts
 
+    all = Amount.of("USD", 48)
+
     more = %{
       priced
-      | off_minor: 4_800,
-        total_minor: 700,
-        lines: %{"line" => 4_800},
-        parts: [%{part | amount_minor: 4_800, lines: %{"line" => 4_800}}]
+      | off: all,
+        total: Amount.of("USD", 7),
+        lines: %{"line" => all},
+        parts: [%{part | amount: all, lines: %{"line" => all}}]
     }
 
     assert order(more, thing(world, :mara), cart(world)) == changed()

@@ -61,6 +61,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StorefrontTest do
     at_rest(view)
   end
 
+  defp lives_at(site, address) do
+    MishkaCommerce.Repo.query!(
+      "UPDATE mishka_commerce_store_profiles SET legal_name = 'Kiln Clay BV', address = $1 WHERE site_id = $2",
+      [address, Ecto.UUID.dump!(site.id)]
+    )
+  end
+
   defp shown?(site, record), do: Enum.find(Pages.all(site.id), &(&1.record == record)).page.active
 
   defp block(site, name) do
@@ -205,6 +212,59 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StorefrontTest do
     at_rest(view)
     assert {:live, _page} = Policies.state(site.id, "privacy")
     refute words(view, "commerce-storefront-not-linked") =~ "Privacy"
+  end
+
+  test "an open shop is told which rules a buyer cannot read, and publishes our text once it is read",
+       %{
+         keeper: keeper,
+         site: site
+       } do
+    missing = "commerce-storefront-rules-missing"
+    view = open(keeper)
+
+    for name <- ["Refunds and returns", "Privacy", "Terms of sale", "Delivery"],
+        do: assert(words(view, missing) =~ name)
+
+    press(view, "[data-testid=commerce-storefront-rule-refunds] button")
+    assert words(view, "commerce-storefront-policy-text") =~ "You have 14 days"
+    assert {:missing, nil} = Policies.state(site.id, "refunds")
+
+    press(view, "[data-testid=commerce-storefront-policy-publish]")
+    assert {:live, _page} = Policies.state(site.id, "refunds")
+    refute words(view, missing) =~ "Refunds"
+
+    press(view, "[data-testid=commerce-storefront-rule-privacy] button")
+    press(view, "[data-testid=commerce-storefront-policy-draft]")
+    assert {:draft, _page} = Policies.state(site.id, "privacy")
+    assert words(view, missing) =~ "A draft"
+
+    press(
+      view,
+      "[data-testid=commerce-storefront-rule-privacy] button[phx-click=policy_publish_draft]"
+    )
+
+    render_click(view, "policy_publish_now", %{"id" => "privacy"})
+    at_rest(view)
+    refute words(view, missing) =~ "Privacy"
+
+    press(view, "[data-testid=commerce-storefront-rule-terms] button")
+    assert words(view, "commerce-storefront-policy-text") =~ "Ask somebody who may open them"
+    refute has_element?(view, "[data-testid=commerce-storefront-policy-publish]")
+    render_click(view, "policy_publish_text", %{})
+    assert {:missing, nil} = Policies.state(site.id, "terms")
+
+    view = open(admin_conn(site, @keeper ++ ["admin:dashboard:commerce:settings"]))
+    lives_at(site, nil)
+    press(view, "[data-testid=commerce-storefront-rule-terms] button")
+    assert words(view, "commerce-storefront-policy-lacks") =~ "who sells"
+    render_click(view, "policy_publish_text", %{})
+    assert {:missing, nil} = Policies.state(site.id, "terms")
+
+    lives_at(site, "Oude Kade 4, Delft")
+    press(view, "[data-testid=commerce-storefront-rule-terms] button")
+    assert words(view, "commerce-storefront-policy-text") =~ "Oude Kade 4, Delft"
+    press(view, "[data-testid=commerce-storefront-policy-publish]")
+    assert {:live, %{template: _template}} = Policies.state(site.id, "terms")
   end
 
   test "the switches of the checkout and the search engines are kept, with an undo", %{

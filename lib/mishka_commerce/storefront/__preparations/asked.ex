@@ -6,10 +6,11 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
   @moduledoc """
   Keeps `:public_shelf` to what was asked: the language, the words, the price, the stock and the options, in the order asked.
 
-  A search looks in the words of the language of the page and nowhere else, in the parts the store chose
+  A search is made of `MishkaCommerce.Storefront.SearchFunctions`. It looks in the words of the language of the page and nowhere else, in the parts the store chose
   (`commerce.storefront.search_in`), each through an index of its own: the words of a product, its SKUs, its tags. The three are
   put together once and before the products are read, so a search of a hundred thousand products reads what it found and not all,
-  in a collection that was filled a moment ago too. A tag is looked for as people write it, since the index holds it so.
+  in a collection that was filled a moment ago too: there `IS TRUE` keeps PostgreSQL from joining the two, which it would do row by
+  row while it knows nothing yet of the collection's size. A tag is looked for as people write it, since the index holds it so.
 
   The order a visitor asks for takes the place of the collection's own.
   """
@@ -22,7 +23,6 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
   alias MishkaCommerce.Catalogue.Preparations.InCollection
   alias MishkaCommerce.Settings
   alias MishkaCommerce.Store.Helpers.ShopLanguages
-  alias MishkaCommerce.Storefront.Terms
 
   @search_in "commerce.storefront.search_in"
 
@@ -48,46 +48,61 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
   defp in_language(query, %{reads: languages}),
     do: Query.filter(query, exists(texts, language in ^languages and state == :live))
 
-  defp found(query, %{terms: terms} = asked, site_id) when is_binary(terms) do
+  defp found(query, %{terms: terms} = asked, site_id) when is_list(terms) do
     places = Settings.get(@search_in, site_id)
     codes = asked.codes || []
 
-    Query.filter(
-      query,
-      fragment(
-        """
-        ? IN (WITH found AS MATERIALIZED (
-          SELECT t.product_id FROM mishka_commerce_product_texts t
-          WHERE t.site_id = ? AND t.language = ANY(?) AND t.state = 'live' AND
-            (setweight(to_tsvector('simple', coalesce(t.name, '')), 'A') || setweight(to_tsvector('simple', coalesce(t.tagline, '') || ' ' || coalesce(t.description, '')), 'B'))
-              @@ to_tsquery('simple', ?) AND NOT EXISTS (
-                SELECT 1 FROM mishka_commerce_product_texts n
-                WHERE n.site_id = t.site_id AND n.product_id = t.product_id AND n.state = 'live' AND
-                  array_position(?::text[], n.language::text) < array_position(?::text[], t.language::text)
-              )
-          UNION ALL
-          SELECT v.product_id FROM mishka_commerce_variants v
-          WHERE v.site_id = ? AND v.active AND lower(v.sku) = ANY(?)
-          UNION ALL
-          SELECT p.id FROM mishka_commerce_products p
-          WHERE p.site_id = ? AND p.tags && ?
-        ) SELECT product_id FROM found)
-        """,
-        id,
-        type(^site_id, :uuid),
-        ^asked.reads,
-        ^terms,
-        ^asked.reads,
-        ^asked.reads,
-        type(^site_id, :uuid),
-        ^if("sku" in places, do: codes, else: []),
-        type(^site_id, :uuid),
-        ^if("tags" in places, do: spelled(codes), else: [])
+    known =
+      expr(
+        fragment(
+          """
+          ? IN (WITH found AS MATERIALIZED (
+            SELECT t.product_id FROM mishka_commerce_product_texts t
+            WHERE t.site_id = ? AND t.language = ANY(?) AND t.state = 'live' AND
+              mishka_commerce_words(t.language, t.name, t.tagline, t.description)
+                @@ mishka_commerce_query(?::text::jsonb, ?::text[], ?) AND NOT EXISTS (
+                  SELECT 1 FROM mishka_commerce_product_texts n
+                  WHERE n.site_id = t.site_id AND n.product_id = t.product_id AND n.state = 'live' AND
+                    array_position(?::text[], n.language::text) < array_position(?::text[], t.language::text)
+                )
+            UNION ALL
+            SELECT v.product_id FROM mishka_commerce_variants v
+            WHERE v.site_id = ? AND v.active AND lower(v.sku) = ANY(?)
+            UNION ALL
+            SELECT p.id FROM mishka_commerce_products p
+            WHERE p.site_id = ? AND p.tags && ?
+          ) SELECT product_id FROM found)
+          """,
+          id,
+          type(^site_id, :uuid),
+          ^asked.reads,
+          ^JSON.encode!(terms),
+          ^asked.reads,
+          ^place(places),
+          ^asked.reads,
+          ^asked.reads,
+          type(^site_id, :uuid),
+          ^if("sku" in places, do: codes, else: []),
+          type(^site_id, :uuid),
+          ^if("tags" in places, do: spelled(codes), else: [])
+        )
       )
-    )
+
+    if asked[:slug],
+      do: Query.filter(query, fragment("(?) IS TRUE", ^known)),
+      else: Query.filter(query, ^known)
   end
 
   defp found(query, _no_search, _site_id), do: query
+
+  defp place(places) do
+    case {"name" in places, "text" in places} do
+      {true, true} -> "all"
+      {true, false} -> "name"
+      {false, true} -> "text"
+      {false, false} -> nil
+    end
+  end
 
   defp spelled(codes),
     do:
@@ -103,15 +118,18 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
   defp between(query, nil, nil), do: query
 
   defp between(query, least, nil),
-    do: Query.filter(query, exists(variants, active and price_minor >= ^least))
+    do: Query.filter(query, exists(variants, active and price[:amount] >= ^least.amount))
 
-  defp between(query, nil, most), do: Query.filter(query, price_from <= ^most)
+  defp between(query, nil, most), do: Query.filter(query, price_from[:amount] <= ^most.amount)
 
   defp between(query, least, most) do
     Query.filter(
       query,
-      price_from <= ^most and
-        exists(variants, active and price_minor >= ^least and price_minor <= ^most)
+      price_from[:amount] <= ^most.amount and
+        exists(
+          variants,
+          active and price[:amount] >= ^least.amount and price[:amount] <= ^most.amount
+        )
     )
   end
 
@@ -130,7 +148,7 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
   defp with_options(query, _asked), do: query
 
   defp on_sale(query, %{on_sale: true}),
-    do: Query.filter(query, exists(variants, active and compare_at_minor > price_minor))
+    do: Query.filter(query, exists(variants, active and compare_at[:amount] > price[:amount]))
 
   defp on_sale(query, _asked), do: query
 
@@ -147,17 +165,17 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
     do: Query.sort(query, [{:place_among, {%{ids: ids}, :asc}}, {:id, :asc}])
 
   defp in_order(query, %{order: :best_match, terms: terms, reads: languages})
-       when is_binary(terms) do
-    named = %{terms: Terms.in_names(terms), languages: languages}
+       when is_list(terms) do
+    named = %{terms: JSON.encode!(terms), languages: languages}
 
     Query.sort(query, [{:named_so, {named, :desc}}, {:published_at, :desc_nils_last}, {:id, :asc}])
   end
 
   defp in_order(query, %{order: :price_up}),
-    do: Query.sort(query, price_from: :asc_nils_last, id: :asc)
+    do: Query.sort(query, price_from_worth: :asc_nils_last, id: :asc)
 
   defp in_order(query, %{order: :price_down}),
-    do: Query.sort(query, price_from: :desc_nils_last, id: :asc)
+    do: Query.sort(query, price_from_worth: :desc_nils_last, id: :asc)
 
   defp in_order(query, %{order: :name, language: language}),
     do: Query.sort(query, [{:shown_as, {%{language: language}, :asc_nils_last}}, {:id, :asc}])

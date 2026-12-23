@@ -13,6 +13,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
 
   alias MishkaCmsCore.Runtime.Media
   alias MishkaCmsCore.Runtime.States.SettingsState
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Catalogue.{KeptEdit, Product, ProductSheet}
   alias MishkaCommerce.{Repo, Test}
   alias MishkaCommerce.Test.{Hooks, World}
@@ -96,6 +97,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
         load: [:texts, :options, :variants, :photos]
       )
 
+  defp saved_price(site) do
+    [%{variants: [%{price: price}]}] = saved(site)
+    Amount.plain(price)
+  end
+
   defp left(view) do
     press(view, "[data-testid=commerce-editor-leave]")
     view |> element("[data-role=gervaz-question] form") |> render_submit()
@@ -143,7 +149,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
       assert words(view, "commerce-editor-unsaved") =~ "texts, variants"
       save(view)
 
-      assert [%{status: :draft, variants: [%{price_minor: 2800}], id: id}] = saved(site)
+      assert [%{status: :draft, variants: [%{price: price}], id: id}] = saved(site)
+      assert price == Amount.of("USD", 28)
       assert_patch(view, "#{@products}/#{id}/edit?language=en")
       ready(view)
       assert words(view, "commerce-page-head") =~ "Edit Stoneware mug"
@@ -180,7 +187,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
 
       assert [%{variants: variants, options: [_one, _two, _three]}] = saved(site)
       assert length(variants) == 8
-      assert Enum.all?(variants, &match?(%{price_minor: 3100, cost_minor: 950}, &1))
+      assert Enum.all?(variants, &(Amount.plain(&1.price) == "31.00"))
+      assert Enum.all?(variants, &(Amount.plain(&1.cost) == "9.50"))
     end
 
     test "goes live with the save when it has all it needs, and stays a draft when not", %{
@@ -231,8 +239,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
       assert render(again) =~ "Hand thrown"
       assert render(again) =~ "KC-MUG"
 
-      assert [%{status: :live, type: "Drinkware", variants: [%{id: ^id, price_minor: 3000}]}] =
-               saved(site)
+      assert [%{status: :live, type: "Drinkware", variants: [%{id: ^id}]}] = saved(site)
+      assert saved_price(site) == "30.00"
     end
 
     test "a variant taken away is asked about, and one with units in orders stays", %{
@@ -244,8 +252,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
         |> draft(:mug,
           options: [%{name: "Glaze", values: ["Oat", "Moss"]}],
           variants: [
-            %{option_values: %{"Glaze" => "Oat"}, price_minor: 100},
-            %{option_values: %{"Glaze" => "Moss"}, price_minor: 100}
+            %{option_values: %{"Glaze" => "Oat"}, price: 100},
+            %{option_values: %{"Glaze" => "Moss"}, price: 100}
           ]
         )
         |> stocked(:mug, 3)
@@ -265,7 +273,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
       site: site,
       world: world
     } do
-      world = draft(world, :mug, variants: [%{price_minor: 2800, cost_minor: 951}])
+      world = draft(world, :mug, variants: [%{price: 2800, cost: 951}])
       view = edit(admin_conn(site, @keeper), world, :mug)
       assert render(view) =~ "9.51"
     end
@@ -380,7 +388,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
 
       assert has_element?(view, "[data-role=gervaz-toast]", "The save is taken back.")
       refute render(view) =~ "Hand thrown"
-      assert [%{type: nil, variants: [%{id: ^id, price_minor: 2800}]} = now] = saved(site)
+      assert [%{type: nil, variants: [%{id: ^id}]} = now] = saved(site)
+      assert saved_price(site) == "28.00"
       refute Enum.any?(now.texts, & &1.tagline)
     end
 
@@ -402,8 +411,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
         draft(world, :mug,
           options: [%{name: "Glaze", values: ["Oat", "Moss"]}],
           variants: [
-            %{option_values: %{"Glaze" => "Oat"}, price_minor: 100},
-            %{option_values: %{"Glaze" => "Moss"}, price_minor: 100}
+            %{option_values: %{"Glaze" => "Oat"}, price: 100},
+            %{option_values: %{"Glaze" => "Moss"}, price: 100}
           ]
         )
 
@@ -498,6 +507,43 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
       assert %{id: ^moss} = variant(world, :mug, %{"Glaze" => "Forest green"})
     end
 
+    test "an option and its values are called in the language that is shown", %{
+      site: site,
+      world: world
+    } do
+      world = glazed(world)
+      %{id: key} = options_of(site)
+      view = edit(admin_conn(site, @keeper), world, :mug)
+      box = "[data-testid=commerce-editor-option-words-#{key}-fa]"
+      shows = "[data-testid=commerce-editor-show-fa]"
+      assert has_element?(view, "#{box}[hidden]")
+
+      press(view, shows)
+      assert has_element?(view, "#{box}:not([hidden])")
+      assert words(view, "commerce-editor-show-fa") =~ "3 missing"
+
+      moss = Draft.posted_as("Moss")
+      oat = Draft.posted_as("Oat")
+      typed = %{"name" => "لعاب", "values" => %{moss => " خزه ", oat => ""}}
+      type(view, %{"draft" => %{"options" => %{key => %{"words" => %{"fa" => typed}}}}})
+      assert words(view, "commerce-editor-show-fa") =~ "3 missing"
+      typed = put_in(typed, ["values", oat], "جو")
+      type(view, %{"draft" => %{"options" => %{key => %{"words" => %{"fa" => typed}}}}})
+      assert words(view, "commerce-editor-show-fa") =~ "2 missing"
+
+      name = "[data-testid=commerce-editor-look-#{key}-1] input[phx-blur]"
+      view |> element(name) |> render_blur(%{"value" => "Forest"})
+      save(view)
+
+      assert %{name: "Glaze", values: ["Oat", "Forest"], texts: [text]} = options_of(site)
+
+      assert text == %{
+               "language" => "fa",
+               "name" => "لعاب",
+               "values" => %{"Oat" => "جو", "Forest" => "خزه"}
+             }
+    end
+
     test "a value has a picture of the library, and gives it back", %{site: site, world: world} do
       world = glazed(world)
       %{id: key} = options_of(site)
@@ -580,12 +626,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
       site
       |> admin_conn(@keeper)
       |> edit(world, :mug)
-      |> cells(id, %{"price" => "30000000"})
+      |> cells(id, %{"price" => "1000000000000.01"})
       |> save()
 
-    assert words(view, "commerce-editor-variants") =~ "At most $20,000,000.00."
-    refute render(view) =~ "2,000,000,000"
-    assert [%{variants: [%{price_minor: 2800}]}] = saved(site)
+    assert words(view, "commerce-editor-variants") =~ "At most $1,000,000,000,000.00."
+    assert saved_price(site) == "28.00"
   end
 
   describe "nothing typed is lost" do
@@ -851,10 +896,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
     ana |> cells(key, %{"price" => "15.00"}) |> save()
     said = ben |> save() |> render() |> unmarked()
     assert said =~ "Somebody changed this to “15.00” meanwhile. Save again to keep yours."
-    assert [%{variants: [%{price_minor: 1500}]}] = saved(site)
+    assert saved_price(site) == "15.00"
 
     save(ben)
-    assert [%{variants: [%{price_minor: 1000}]}] = saved(site)
+    assert saved_price(site) == "10.00"
   end
 
   describe "for each store, person and plugin" do
@@ -882,7 +927,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
       assert has_element?(view, "[data-testid=commerce-editor-problems]")
 
       view |> cells("n1", %{"price" => "2800"}) |> save()
-      assert [%{variants: [%{price_minor: 2800}]}] = saved(site)
+      assert saved_price(site) == "2800"
     end
 
     test "a plugin has a section in each place, of a new product and of a saved one", %{

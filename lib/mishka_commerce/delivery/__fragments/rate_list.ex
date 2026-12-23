@@ -57,9 +57,9 @@ defmodule MishkaCommerce.Delivery.Fragments.RateList do
           requires [
             :site_id,
             :kind,
-            :price_minor,
-            :per_kg_minor,
-            :free_from_minor,
+            :price,
+            :per_kg,
+            :free_from,
             :steps,
             :data,
             :currency,
@@ -209,7 +209,7 @@ defmodule MishkaCommerce.Delivery.Fragments.RateList do
         end
 
         group :price do
-          fields [:kind, :data, :price_minor, :free_from_minor, :per_kg_minor, :steps]
+          fields [:kind, :data, :price, :free_from, :per_kg, :steps]
 
           ui do
             columns 2
@@ -271,7 +271,7 @@ defmodule MishkaCommerce.Delivery.Fragments.RateList do
           end
         end
 
-        field :price_minor, Money do
+        field :price, Money do
           default 0
           visible &Fields.built_in?/1
           options &Fields.price/1
@@ -282,7 +282,7 @@ defmodule MishkaCommerce.Delivery.Fragments.RateList do
           end
         end
 
-        field :free_from_minor, Money do
+        field :free_from, Money do
           default 0
           visible &Fields.built_in?/1
           options &Fields.cart/1
@@ -293,7 +293,7 @@ defmodule MishkaCommerce.Delivery.Fragments.RateList do
           end
         end
 
-        field :per_kg_minor, Money do
+        field :per_kg, Money do
           default 0
           visible &Fields.by_weight?/1
           options &Fields.per_kg/1

@@ -54,6 +54,12 @@ config :ash, policies: [show_policy_breakdowns?: true], disable_async?: true
 # test sees a word go through `MishkaCmsCore.Gettext` in the reader's locale without a `.po` for it.
 config :mishka_cms_core, :gettext_marks_untranslated, true
 
+# The languages an amount is read in by the suite, fetched once by `mix localize.download_locales ar de fa`. Any other
+# reads as English, and nothing is fetched while a test runs, so a test reads the same digits on every machine.
+config :localize,
+  allow_runtime_locale_download: false,
+  locale_cache_dir: Path.expand("../_build/test/localize_locales", __DIR__)
+
 # Jobs are asserted on, not run, so nothing drains a queue behind a test's back.
 config :mishka_commerce, Oban,
   repo: MishkaCommerce.Repo,

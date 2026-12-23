@@ -10,6 +10,7 @@ defmodule MishkaCommerce.Offers.Samples do
   Their uses come with the sample orders, since a use is always an order's.
   """
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Dev.{Sample, Samples}
   alias MishkaCommerce.Helpers.TimeZones
   alias MishkaCommerce.Offers.Discount
@@ -19,8 +20,6 @@ defmodule MishkaCommerce.Offers.Samples do
     "code",
     "kind",
     "percent",
-    "amount_minor",
-    "cart_from_minor",
     "first_order_only",
     "once_per_customer"
   ]
@@ -30,13 +29,15 @@ defmodule MishkaCommerce.Offers.Samples do
   def run(%Sample{} = sample),
     do: Samples.fill(sample, "offers.discounts", Discount, {"name", :name}, &make(&1, sample))
 
-  defp make(row, %{site_id: site_id, actor: actor}) do
+  defp make(row, %{site_id: site_id, actor: actor, store: %{currency: currency}}) do
     opts = [tenant: site_id, actor: actor]
 
     facts =
       row
       |> Map.take(@same)
       |> Map.merge(%{
+        "amount" => row["amount"] && Amount.of(currency, row["amount"]),
+        "cart_from" => Amount.of(currency, row["cart_from"]),
         "limit_total" => row["limit"],
         "automatic" => is_nil(row["code"]),
         "start" => if(row["state"] == "draft", do: :draft, else: :now)

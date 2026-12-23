@@ -19,8 +19,7 @@ defmodule MishkaCommerce.Catalogue.Validations.OwnPrice do
     |> Ash.exists?(tenant: site_id, authorize?: false)
     |> case do
       true ->
-        {:error,
-         field: :price_minor, message: dgettext_noop("errors", "follows the parts of the set")}
+        {:error, field: :price, message: dgettext_noop("errors", "follows the parts of the set")}
 
       false ->
         :ok

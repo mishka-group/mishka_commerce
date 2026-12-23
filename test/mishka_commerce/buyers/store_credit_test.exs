@@ -117,7 +117,7 @@ defmodule MishkaCommerce.Buyers.StoreCreditTest do
 
   test "in a store that changed its currency the old credit is spent first" do
     world = credit(shop(), :mara, 1800)
-    Ash.Seed.update!(profile(world), %{currency: "EUR"})
+    Ash.Seed.update!(profile(world), %{currency: "EUR", goal: nil})
 
     world
     |> act("adds euros", &by_hand(&1, %{amount: 100, source: :gift, reason: "x"}))

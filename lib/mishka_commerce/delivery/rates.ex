@@ -9,7 +9,7 @@ defmodule MishkaCommerce.Delivery.Rates do
 
   The rates Commerce works out itself take no process. A plugin's rate, each courier and the plugin that measures a distance run
   in one of their own, all at the same time under one limit. The slow, the broken and the refusing are left out with the
-  reason, and what they answer is checked as any other package's input: a price is a whole number of the store's currency
+  reason, and what they answer is checked as any other package's input: a price is an amount in the store's currency
   below what a delivery can cost, or there is none. One wrong offer of a courier makes its whole answer wrong, since nobody can say
   which of the others is right.
 
@@ -24,17 +24,21 @@ defmodule MishkaCommerce.Delivery.Rates do
 
   alias AshPostgres.DataLayer.Info
   alias MishkaCmsCore.Localized
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Delivery
   alias MishkaCommerce.Delivery.{Answer, Facts, Kinds, Near, Request, ShippingZone}
+  alias MishkaCommerce.Delivery.Helpers.WholeNumbers
   alias MishkaCommerce.{Failure, PluginRun, Plugins}
   alias MishkaCommerce.Plugin.{Carrier, Distance, Rate}
   alias MishkaGervaz.Messages
+  alias MishkaPay.Money, as: PayMoney
 
   @events [:mishka_cms, :commerce_delivery]
   @limit 2_500
 
   @doc "The answer for a request. `limit:` is how long the plugins may take together, in milliseconds."
-  @spec offers(Request.t(), keyword()) :: {:ok, Answer.t()} | {:error, :not_a_store}
+  @spec offers(Request.t(), keyword()) ::
+          {:ok, Answer.t()} | {:error, :not_a_store | :another_currency}
   def offers(%Request{} = asked, opts \\ []) do
     started = System.monotonic_time()
 
@@ -43,11 +47,20 @@ defmodule MishkaCommerce.Delivery.Rates do
         {:error, :not_a_store}
 
       facts ->
-        answer = answer(asked, facts, Keyword.get(opts, :limit, @limit))
-        heard(answer, started)
-        {:ok, answer}
+        if of_store?(asked, facts) do
+          answer = answer(asked, facts, Keyword.get(opts, :limit, @limit))
+          heard(answer, started)
+          {:ok, answer}
+        else
+          {:error, :another_currency}
+        end
     end
   end
+
+  defp of_store?(%{subtotal: nil}, _facts), do: true
+
+  defp of_store?(%{subtotal: %Money{currency: own}}, %{currency: currency}),
+    do: to_string(own) == currency
 
   defp answer(%{items: 0} = asked, facts, _limit), do: built(asked, facts, :nothing_to_send, [])
 
@@ -60,7 +73,7 @@ defmodule MishkaCommerce.Delivery.Rates do
 
     found =
       Enum.flat_map(asks, &found(&1, answers, request)) ++
-        local(facts.local, near) ++ Enum.map(facts.pickup, &{:ok, pickup(&1)})
+        local(facts.local, near) ++ Enum.map(facts.pickup, &{:ok, pickup(&1, facts.currency)})
 
     built(asked, facts, status(found, facts.zone), Enum.map(found, &in_zone(&1, facts.zone)))
   end
@@ -70,6 +83,7 @@ defmodule MishkaCommerce.Delivery.Rates do
       asked
       | currency: currency,
         country: country,
+        subtotal: asked.subtotal || Money.zero(currency),
         estimate: is_nil(asked.country),
         weight_grams:
           asked.weight_grams && asked.weight_grams + if(box, do: box.weight_grams, else: 0),
@@ -101,12 +115,16 @@ defmodule MishkaCommerce.Delivery.Rates do
         asks_postcode: asks_postcode?(facts, asked),
         status: status,
         zone: facts.zone && Map.take(facts.zone, [:id, :name]),
-        offers: for({:ok, offer} <- found, do: Map.put(offer, :estimate, guess?(offer, asked))),
+        offers: for({:ok, offer} <- found, do: as_offered(offer, asked)),
         left_out: for({:left_out, left} <- found, left.why != :none, do: left)
       })
 
     answer
   end
+
+  defp as_offered(%{price: price} = offer, asked),
+    do:
+      Map.merge(offer, %{estimate: guess?(offer, asked), price_minor: WholeNumbers.minor(price)})
 
   defp guess?(%{kind: kind}, %{country: country}), do: is_nil(country) and kind != :pickup
 
@@ -207,8 +225,13 @@ defmodule MishkaCommerce.Delivery.Rates do
   defp said(_one, {:exit, _reason}, _request), do: :failed
   defp said(_one, nil, _request), do: :slow
 
-  defp read({:rate, rate}, {:ok, {:ok, minor}}, request) when is_integer(minor) and minor >= 0,
-    do: checked([of_rate(rate, minor)], request)
+  defp read({:rate, rate}, {:ok, {:ok, %Money{} = price}}, %{currency: currency} = request) do
+    case {PayMoney.field(:price, price), to_string(price.currency)} do
+      {{:ok, :price, whole}, ^currency} -> checked([of_rate(rate, whole)], request)
+      {{:ok, :price, _whole}, _another} -> {:wrong_answer, "currency"}
+      _no_price -> {:wrong_answer, "price"}
+    end
+  end
 
   defp read({:rate, _rate}, {:ok, :none}, _request), do: :none
 
@@ -234,8 +257,8 @@ defmodule MishkaCommerce.Delivery.Rates do
     keys = Enum.map(offers, & &1.key)
 
     cond do
-      Enum.any?(offers, &(&1.price_minor > Kinds.most(:price, currency))) ->
-        {:wrong_answer, "price_minor"}
+      Enum.any?(offers, &Kinds.beyond?(&1.price, :price, currency)) ->
+        {:wrong_answer, "price"}
 
       Enum.uniq(keys) != keys ->
         {:wrong_answer, "service"}
@@ -250,20 +273,21 @@ defmodule MishkaCommerce.Delivery.Rates do
 
   defp of_carrier(answered, plugin, %{currency: currency}) when is_map(answered) do
     %{key: key, label: label} = plugin.__contract_values__()
+    in_store = String.to_existing_atom(currency)
 
     case Carrier.Offer.builder(answered) do
-      {:ok, %{currency: ^currency, service: service} = offer} ->
+      {:ok, %{price: %Money{currency: own}}} when own != in_store ->
+        {:wrong, "currency"}
+
+      {:ok, %{service: service} = offer} ->
         offer
-        |> Map.take([:name, :takes, :price_minor, :ref, :valid_until, :needs_label, :custom])
+        |> Map.take([:name, :takes, :price, :ref, :valid_until, :needs_label, :custom])
         |> Map.merge(%{
           key: "carrier:#{key}:#{service}",
           kind: :carrier,
           carrier: label,
           place: offer.place && Map.from_struct(offer.place)
         })
-
-      {:ok, _another_currency} ->
-        {:wrong, "currency"}
 
       {:error, errors} ->
         {:wrong, Carrier.Offer.wrong(errors)}
@@ -275,7 +299,7 @@ defmodule MishkaCommerce.Delivery.Rates do
   defp found({:own, rate}, _answers, request) do
     case Kinds.price(rate, request) do
       :no_weight -> [left({:rate, rate}, :no_weight)]
-      minor -> [{:ok, of_rate(rate, minor)}]
+      price -> [{:ok, of_rate(rate, price)}]
     end
   end
 
@@ -302,29 +326,30 @@ defmodule MishkaCommerce.Delivery.Rates do
   defp name({:rate, %{name: name}}), do: name
   defp name({:carrier, plugin}), do: plugin.__contract_values__().label
 
-  defp of_rate(%{id: id, name: name, takes: takes}, minor),
-    do: %{key: "rate:" <> id, kind: :rate, name: name, takes: takes, price_minor: minor}
+  defp of_rate(%{id: id, name: name, takes: takes}, price),
+    do: %{key: "rate:" <> id, kind: :rate, name: name, takes: takes, price: price}
 
   ## Near the shop
 
   defp local(nil, _request), do: []
 
-  defp local(%{from_minor: from} = local, %{subtotal_minor: cart, site_id: site_id} = request) do
+  defp local(%{smallest: smallest} = local, %{subtotal: cart, site_id: site_id} = request) do
+    small? = Amount.compare(cart, smallest) == :lt
     left = %{key: "local", name: gettext("Local delivery")}
 
     case Near.said(local, request, measures?(site_id)) do
       why when why in [:outside, :not_measured] ->
         [{:left_out, Map.put(left, :why, why)}]
 
-      _near when cart < from ->
-        [{:left_out, Map.merge(left, %{why: :below_smallest, minor: from})}]
+      _near when small? ->
+        [{:left_out, Map.merge(left, %{why: :below_smallest, smallest: smallest})}]
 
       near ->
         offer =
           Map.merge(left, %{
             kind: :local,
             takes: arrives(local.arrives),
-            price_minor: local.price_minor,
+            price: local.price,
             needs_label: false
           })
 
@@ -335,13 +360,13 @@ defmodule MishkaCommerce.Delivery.Rates do
   defp depends(offer, :near), do: offer
   defp depends(offer, unknown), do: Map.put(offer, :depends_on, unknown)
 
-  defp pickup(%{id: id, name: name, ready_in: ready} = point) do
+  defp pickup(%{id: id, name: name, ready_in: ready} = point, currency) do
     %{
       key: "pickup:" <> id,
       kind: :pickup,
       name: Localized.plain("default", gettext_noop("Pick up at {$place}"), place: name),
       takes: ready(ready),
-      price_minor: 0,
+      price: Money.zero(currency),
       needs_label: false,
       pickup_point_id: id,
       place: Map.take(point, [:name, :address, :hours])

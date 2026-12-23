@@ -39,6 +39,7 @@ defmodule MishkaCommerceWeb.FieldTypes.RuleRows do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Localized
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Helpers.TypedNumber
   alias MishkaCommerceWeb.FieldTypes.{Money, Options}
   alias MishkaCommerceWeb.UIAdapter
@@ -253,7 +254,7 @@ defmodule MishkaCommerceWeb.FieldTypes.RuleRows do
   end
 
   defp answered(%{kind: :money} = what, value),
-    do: Money.read(value, currency: what.currency, min: what[:min], max: what[:max])
+    do: value |> Money.read([kept: :amount] ++ bounds(what)) |> kept()
 
   defp answered(%{kind: :choice, choices: choices}, value) do
     values = Enum.map(choices, fn {_label, choice} -> choice end)
@@ -277,6 +278,12 @@ defmodule MishkaCommerceWeb.FieldTypes.RuleRows do
   end
 
   defp answered(_what, _nothing), do: {:ok, nil}
+
+  defp bounds(what), do: what |> Map.take([:currency, :min, :max]) |> Map.to_list()
+
+  defp kept({:ok, nil}), do: {:ok, nil}
+  defp kept({:ok, amount}), do: {:ok, Amount.kept(amount)}
+  defp kept({:error, sentence}), do: {:error, sentence}
 
   defp counted({:ok, number}, what) do
     cond do
@@ -376,8 +383,8 @@ defmodule MishkaCommerceWeb.FieldTypes.RuleRows do
 
   defp answer_text(%{kind: :choice, choices: choices}, value), do: named(choices, value)
 
-  defp answer_text(%{kind: :money, currency: currency}, minor) when is_integer(minor),
-    do: Money.shown(minor, %{options: [currency: currency]}, %{})
+  defp answer_text(%{kind: :money}, %{"amount" => _amount} = value),
+    do: with(amount when not is_nil(amount) <- Amount.held(value), do: Amount.words(amount))
 
   defp answer_text(what, value) do
     case typed(value) do

@@ -20,7 +20,7 @@ defmodule MishkaCommerce.Plugin.Carrier do
         def rates(%{postcode: nil}), do: {:needs, :postcode}
 
         def rates(request) do
-          {:ok, [%{service: "next_day", name: "Fast Post", takes: "1 day", price_minor: 900, currency: "USD", ref: "q_81"}]}
+          {:ok, [%{service: "next_day", name: "Fast Post", takes: "1 day", price: Amount.of(request.currency, 9), ref: "q_81"}]}
         end
       end
 
@@ -60,10 +60,12 @@ defmodule MishkaCommerce.Plugin.Carrier do
     @moduledoc """
     One way a courier takes a parcel, and what it costs, as `c:MishkaCommerce.Plugin.Carrier.rates/1` answers it.
 
-        Offer.builder(%{"service" => "air", "name" => "By air", "price_minor" => 1_900, "currency" => "USD"})
+        Offer.builder(%{"service" => "air", "name" => "By air", "price" => %{"amount" => "19.00", "currency" => "USD"}})
     """
 
     use GuardedStruct
+
+    alias MishkaPay.Money, as: PayMoney
 
     guardedstruct do
       field :service, String.t(),
@@ -81,12 +83,11 @@ defmodule MishkaCommerce.Plugin.Carrier do
         derives: "sanitize(trim) validate(string, max_len=80)",
         doc: "How long it takes, in words."
 
-      field :price_minor, integer(),
+      field :price, Money.t(),
         enforce: true,
-        derives: "validate(integer, min_len=0)",
-        doc: "What the buyer pays, in the currency's smallest unit."
-
-      field :currency, String.t(), enforce: true, derives: "validate(string, not_empty)"
+        validator: {__MODULE__, :priced},
+        doc:
+          "What the buyer pays, in the currency of the store. An amount, or the map JSON gives."
 
       field :ref, String.t(),
         derives: "validate(optional=[string, max_len=200])",
@@ -113,7 +114,11 @@ defmodule MishkaCommerce.Plugin.Carrier do
       dynamic_field :custom
     end
 
-    @fields ~w(service name takes price_minor currency ref valid_until needs_label place custom)a
+    @fields ~w(service name takes price ref valid_until needs_label place custom)a
+
+    @doc false
+    def priced(field, nil), do: {:error, field, "is no amount"}
+    def priced(field, price), do: PayMoney.field(field, price)
 
     @doc false
     def moment(field, nil), do: {:ok, field, nil}

@@ -12,7 +12,6 @@ defmodule MishkaCommerce.Stock.Figures do
 
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCommerce.Helpers.Reader
-  alias MishkaCommerce.Money
   alias MishkaCommerce.Stock.{Batch, BatchLine, Shelf}
   alias MishkaCommerce.Stock.Preparations.ShelfList
   alias MishkaCommerce.Store.Helpers.Rates
@@ -119,15 +118,15 @@ defmodule MishkaCommerce.Stock.Figures do
     {known, unknown} = master |> stores() |> Enum.map(&in_shared/1) |> Enum.split_with(& &1)
 
     %{
-      money: Enum.reduce(known, money(0, @shared), &Money.add(&2, &1)),
+      money: Enum.reduce(known, Money.zero(@shared), &Money.add!/2),
       without_rate: length(unknown)
     }
   end
 
   defp summed(user) do
     case stores(user) do
-      [%{currency: currency, stock_cost_minor: minor}] ->
-        %{money: money(minor, currency), without_rate: 0}
+      [store] ->
+        %{money: cost(store), without_rate: 0}
 
       [] ->
         nil
@@ -138,7 +137,7 @@ defmodule MishkaCommerce.Stock.Figures do
     StoreProfile
     |> Reader.over(site_id)
     |> Ash.Query.filter(exists(stock_levels, true))
-    |> Ash.Query.load(:stock_cost_minor)
+    |> Ash.Query.load(:stock_cost)
     |> Ash.Query.for_read(
       Reader.action(site_id, :read, :master_read),
       %{},
@@ -147,19 +146,16 @@ defmodule MishkaCommerce.Stock.Figures do
     |> Ash.read!()
   end
 
-  defp in_shared(%{currency: @shared, stock_cost_minor: minor}), do: money(minor, @shared)
+  defp in_shared(%{currency: @shared} = store), do: cost(store)
 
-  defp in_shared(%{site_id: site_id, currency: currency, stock_cost_minor: minor}) do
+  defp in_shared(%{site_id: site_id} = store) do
     with %Rates{} = rates <- Rates.of(site_id),
-         {:ok, money} <- Rates.convert(rates, money(minor, currency), @shared) do
+         {:ok, money} <- Rates.convert(rates, cost(store), @shared) do
       money
     else
       _no_rate -> nil
     end
   end
 
-  defp money(minor, currency) do
-    {:ok, money} = Money.new(minor, currency)
-    money
-  end
+  defp cost(%{currency: currency, stock_cost: cost}), do: cost || Money.zero(currency)
 end

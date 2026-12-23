@@ -21,10 +21,11 @@ defmodule MishkaCommerce.Test.Stock do
   """
 
   import ExUnit.Assertions
-  import MishkaCommerce.Test.Catalogue, only: [variant: 2, variant: 3]
+  import MishkaCommerce.Test.Catalogue, only: [money_of: 2, variant: 2, variant: 3]
   import MishkaCommerce.Test.World
 
   alias AshOban.Test, as: Jobs
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Catalogue.{OnSale, Product}
   alias MishkaCommerce.Stock
   alias MishkaCommerce.Stock.{BackInStockRequest, Check, Hold, Shelf, StockMark}
@@ -136,7 +137,7 @@ defmodule MishkaCommerce.Test.Stock do
   end
 
   @doc "What a product keeps of its variants: `{sold_out, price_from}` (`MishkaCommerce.Catalogue.OnSale`)."
-  @spec kept(World.t(), atom()) :: {boolean(), integer() | nil}
+  @spec kept(World.t(), atom()) :: {boolean(), Money.t() | nil}
   def kept(world, name) do
     %{sold_out: sold_out, price_from: price} =
       Ash.get!(Product, thing(world, name).id, system(world))
@@ -144,10 +145,13 @@ defmodule MishkaCommerce.Test.Stock do
     {sold_out, price}
   end
 
-  @doc "A product keeps this of its variants, and every number of the store adds up."
-  @spec assert_kept(World.t(), atom(), {boolean(), integer() | nil}) :: World.t()
+  @doc "A product keeps this of its variants, its price as `money_of/2` takes one, and every number of the store adds up."
+  @spec assert_kept(World.t(), atom(), {boolean(), String.t() | integer() | nil}) :: World.t()
   def assert_kept(world, name, facts) do
-    assert kept(world, name) == facts
+    {sold_out, price} = facts
+    assert {is_sold_out, is_price} = kept(world, name)
+    assert is_sold_out == sold_out
+    assert Amount.same?(is_price, money_of(world, price)), "from #{inspect(is_price)}"
     assert_adds_up(world)
   end
 

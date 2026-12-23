@@ -35,7 +35,7 @@ defmodule MishkaCommerce.Stock.Shelf do
 
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
-  alias MishkaCommerce.Events
+  alias MishkaCommerce.{Amount, Events}
   alias MishkaCommerce.Resources.Changes.Ask
   alias MishkaCommerce.Stock.Actions.{ByHand, LowFrom}
   alias MishkaCommerce.Stock.Calculations.{ByPlace, Called}
@@ -139,7 +139,7 @@ defmodule MishkaCommerce.Stock.Shelf do
   end
 
   field_policies do
-    field_policy :cost_minor do
+    field_policy :cost do
       authorize_if {AccessPermissions, permissions: @catalogue}
     end
 
@@ -152,9 +152,9 @@ defmodule MishkaCommerce.Stock.Shelf do
     attribute :sku, :string, public?: true
     attribute :option_values, :map, public?: true
     attribute :barcode, :string, public?: true
-    attribute :price_minor, :integer, public?: true
+    attribute :price, Amount, public?: true
 
-    attribute :cost_minor, :integer do
+    attribute :cost, Amount do
       public? true
       filterable? false
       sortable? false

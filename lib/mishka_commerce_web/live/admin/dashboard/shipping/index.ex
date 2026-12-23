@@ -90,15 +90,15 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Shipping.Index do
     :name,
     :takes,
     :kind,
-    :price_minor,
-    :per_kg_minor,
-    :free_from_minor,
+    :price,
+    :per_kg,
+    :free_from,
     :steps,
     :data
   ]
   @chips 8
   @sizes ~w(small usual big)
-  @local_facts [:by, :postcodes, :distance, :price_minor, :from_minor, :arrives]
+  @local_facts [:by, :postcodes, :distance, :price, :smallest, :arrives]
   @undo_seconds 60
 
   @impl true
@@ -392,7 +392,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Shipping.Index do
           ),
           assigns.free_from &&
             gettext("Free delivery at home from {$amount}.",
-              amount: Kinds.amount(assigns.free_from, assigns.currency)
+              amount: Kinds.amount(assigns.free_from)
             ),
           gettext("A new price counts for new carts; orders already placed keep theirs.")
         ]
@@ -473,7 +473,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Shipping.Index do
     do: gettext("{$countries} in no zone", countries: Words.countries(length(codes)))
 
   defp free_said(%{free_from: nil}), do: gettext("Never")
-  defp free_said(%{free_from: minor, currency: currency}), do: Kinds.amount(minor, currency)
+  defp free_said(%{free_from: free}), do: Kinds.amount(free)
 
   defp near_said(true, true), do: gettext("pickup and local delivery")
   defp near_said(true, false), do: gettext("pickup at the shop")

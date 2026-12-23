@@ -5,11 +5,11 @@
 defmodule MishkaCommerce.Mail.Amounts do
   @moduledoc """
   The amounts of an order in the words of an email, and the only file of the emails that reads one. It answers text for a reader
-  (`MishkaCommerce.Money.format/1` in the language that is spoken) and whether there is anything to say, never a number an email
+  (`MishkaCommerce.Amount.words/1` in the language that is spoken) and whether there is anything to say, never a number an email
   would count with.
   """
 
-  alias MishkaCommerce.{Buyers, Money}
+  alias MishkaCommerce.{Amount, Buyers, Money}
   alias MishkaCommerce.Orders.Helpers.Path
 
   @type of :: :items | :discount | :delivery | :tax | :credit | :total | :paid | :given_back
@@ -55,13 +55,10 @@ defmodule MishkaCommerce.Mail.Amounts do
 
   @doc "The store credit a customer has now."
   @spec credit(struct()) :: String.t()
-  def credit(customer), do: customer |> Buyers.credit() |> Money.format()
+  def credit(customer), do: customer |> Buyers.credit() |> Money.now() |> Amount.words()
 
   defp worded(0, _order), do: nil
   defp worded(minor, order), do: format(minor, order)
 
-  defp format(minor, %{currency: currency}) do
-    {:ok, money} = Money.new(minor, currency)
-    Money.format(money)
-  end
+  defp format(minor, %{currency: currency}), do: minor |> Money.at(currency) |> Amount.words()
 end

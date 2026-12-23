@@ -46,19 +46,27 @@ defmodule MishkaCommerce.Delivery.SamplesTest do
   test "a cart of each store costs what the board says" do
     {kiln, _sample, _filled} = filled(:kiln)
 
-    assert [{"Standard post", 600}, {"Express courier", 1_800}, {"Pick up at The studio", 0}] =
+    assert [
+             {"Standard post", "6.00"},
+             {"Express courier", "18.00"},
+             {"Pick up at The studio", "0.00"}
+           ] =
              prices(offers(kiln, country: "US", weight_grams: 1_100))
 
-    assert [{"Standard post", 0}, {"Express courier", 1_800} | _pickup] =
-             prices(offers(kiln, country: "US", subtotal_minor: 8_000))
+    assert [{"Standard post", "0.00"}, {"Express courier", "18.00"} | _pickup] =
+             prices(offers(kiln, country: "US", subtotal: "80"))
 
-    assert [{"International, by weight", 4_200}] =
+    assert [{"International, by weight", "42.00"}] =
              prices(offers(kiln, country: "DE", weight_grams: 3_400))
 
     {matcha, _sample, _filled} = filled(:matcha)
 
-    assert [{"Standard parcel", 600}, {"Local delivery", 500}, {"Pick up at Teramachi shop", 0}] =
-             prices(offers(matcha, country: "JP", postcode: "6040931"))
+    assert [
+             {"Standard parcel", "600"},
+             {"Local delivery", "500"},
+             {"Pick up at Teramachi shop", "0"}
+           ] =
+             prices(offers(matcha, country: "JP", postcode: "6040931", subtotal: "4800"))
 
     {dar, _sample, _filled} = filled(:dar)
     assert %{status: :no_zone, offers: []} = offers(dar, country: "EG")

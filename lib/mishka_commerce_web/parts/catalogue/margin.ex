@@ -8,7 +8,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Margin do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Localized
-  alias MishkaCommerce.Money
+  alias MishkaCommerce.Amount
 
   @pound 453.59237
   @ounce 28.349523125
@@ -16,16 +16,20 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Margin do
   @typedoc "The amount left, and which share of the price it is."
   @type t :: %{left: Money.t(), share: float()}
 
-  @doc "What is left of `price` after a cost in the same smallest unit, or nothing while one of them is not known."
-  @spec of(Money.t() | nil, integer() | nil) :: t() | nil
-  def of(%Money{minor: price} = money, cost) when is_integer(cost) and price > 0,
-    do: %{left: %{money | minor: price - cost}, share: (price - cost) / price}
+  @doc "What is left of `price` after its cost, or nothing while one of them is not known."
+  @spec of(Money.t() | nil, Money.t() | nil) :: t() | nil
+  def of(%Money{} = price, %Money{} = cost) do
+    if Money.positive?(price) do
+      left = Money.sub!(price, cost)
+      %{left: left, share: left.amount |> Decimal.div(price.amount) |> Decimal.to_float()}
+    end
+  end
 
   def of(_price, _cost), do: nil
 
   @doc "The amount left with its share, `$17.40 (62%)`."
   @spec words(t()) :: String.t()
-  def words(%{left: left} = margin), do: "#{Money.format(left)} (#{share(margin)})"
+  def words(%{left: left} = margin), do: "#{Amount.words(left)} (#{share(margin)})"
 
   @doc "The share alone, `62%`."
   @spec share(t()) :: String.t()

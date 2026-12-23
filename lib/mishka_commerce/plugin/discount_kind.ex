@@ -16,7 +16,7 @@ defmodule MishkaCommerce.Plugin.DiscountKind do
         def fields, do: MyShop.EveryThird.Fields
 
         @impl true
-        def words(%{"minor" => minor}, currency), do: "..."
+        def words(%{"percent" => percent}, _currency), do: "..."
 
         @impl true
         def take_off(data, lines, currency), do: {:ok, %{...}}
@@ -49,11 +49,11 @@ defmodule MishkaCommerce.Plugin.DiscountKind do
     callback :take_off,
              [
                data :: map(),
-               lines :: [{Cart.Lines.t(), left :: non_neg_integer()}],
+               lines :: [{Cart.Lines.t(), left :: Money.t()}],
                currency :: String.t()
              ],
-             {:ok, %{String.t() => non_neg_integer()}},
-             doc: "What comes off each line, by the line's id, in the currency's smallest unit."
+             {:ok, %{String.t() => Money.t()}},
+             doc: "What comes off each line, by the line's id, in the cart's currency."
   end
 
   @doc "The event the kinds join."

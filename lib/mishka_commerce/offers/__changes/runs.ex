@@ -5,7 +5,7 @@
 defmodule MishkaCommerce.Offers.Changes.Runs do
   @moduledoc """
   When a discount runs, from the days a person picked: its status, and the two moments in the store's time zone
-  (`MishkaCommerce.Offers.Days`). It also keeps the store's currency on a new one, and only what its kind needs.
+  (`MishkaCommerce.Offers.Days`). It also keeps only what its kind needs.
 
     * with no option it is a save of the form: `start` says now, a later day or a draft, and a changed day moves the moment;
     * `now: true` starts it at this moment and keeps its last day;
@@ -30,11 +30,11 @@ defmodule MishkaCommerce.Offers.Changes.Runs do
   @needed dgettext_noop("errors", "is required")
   @values %{
     "percent" => [:percent],
-    "amount" => [:amount_minor],
+    "amount" => [:amount],
     "buy_x_get_y" => [:buy_count, :get_count, :percent],
     "free_delivery" => []
   }
-  @every [:percent, :amount_minor, :buy_count, :get_count]
+  @every [:percent, :amount, :buy_count, :get_count]
 
   @impl true
   def change(changeset, opts, _context) do
@@ -91,10 +91,7 @@ defmodule MishkaCommerce.Offers.Changes.Runs do
   defp run(changeset, back: true), do: begins(changeset)
 
   defp run(%{action_type: :create} = changeset, _opts) do
-    profile = MishkaCommerce.public_store_profile!(tenant: changeset.tenant, authorize?: false)
-
     changeset
-    |> Changeset.force_change_attribute(:currency, profile.currency)
     |> only_its_own()
     |> unlimited()
     |> started(Changeset.get_argument(changeset, :start))

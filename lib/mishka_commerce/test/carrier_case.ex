@@ -26,6 +26,7 @@ defmodule MishkaCommerce.Test.CarrierCase do
 
   @behaviour MishkaCommerce.Test.PluginCase
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Delivery
   alias MishkaCommerce.Delivery.{Answer, Rates, ShippingZone}
   alias MishkaCommerce.Plugin.Carrier.Offer
@@ -40,7 +41,7 @@ defmodule MishkaCommerce.Test.CarrierCase do
   def checks do
     [
       {"it says whether it can answer, and why not", &PluginCase.stated!/1},
-      {"its prices are whole, of the store's currency, and what a cart is offered", &offered/1}
+      {"its prices are amounts in the store's currency, and what a cart is offered", &offered/1}
     ]
   end
 
@@ -53,7 +54,8 @@ defmodule MishkaCommerce.Test.CarrierCase do
     assert {:ok, [_one | _more] = offers} = plugin.rates(request)
 
     for offer <- offers do
-      assert {:ok, %Offer{currency: ^currency}} = Offer.builder(offer)
+      assert {:ok, %Offer{price: %Money{currency: own}}} = Offer.builder(offer)
+      assert to_string(own) == currency
     end
 
     read = Enum.map(offers, &elem(Offer.builder(&1), 1))
@@ -66,8 +68,8 @@ defmodule MishkaCommerce.Test.CarrierCase do
 
     assert {:ok, %Answer{offers: shown}} = Rates.offers(request)
 
-    assert Enum.sort(for %{kind: :carrier} = offer <- shown, do: offer.price_minor) ==
-             Enum.sort(Enum.map(read, & &1.price_minor))
+    assert Enum.sort(for %{kind: :carrier} = offer <- shown, do: Amount.plain(offer.price)) ==
+             Enum.sort(Enum.map(read, &Amount.plain(&1.price)))
   end
 
   defp offered(_not_ready), do: :ok

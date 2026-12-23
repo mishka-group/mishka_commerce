@@ -8,6 +8,7 @@ defmodule MishkaCommerce.Storefront.PriceTest do
   import MishkaCommerce.Test.Catalogue
   import MishkaCommerce.Test.Storefront
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Storefront.{Items, Price}
   alias MishkaCommerce.Test
 
@@ -37,8 +38,8 @@ defmodule MishkaCommerce.Storefront.PriceTest do
 
   test "of several prices the lowest is said, with what the most is" do
     variants = [
-      %{option_values: %{"Size" => "S"}, price_minor: 2000},
-      %{option_values: %{"Size" => "L"}, price_minor: 3500}
+      %{option_values: %{"Size" => "S"}, price: 2000},
+      %{option_values: %{"Size" => "L"}, price: 3500}
     ]
 
     options = [%{name: "Size", values: ["S", "L"]}]
@@ -48,7 +49,7 @@ defmodule MishkaCommerce.Storefront.PriceTest do
   end
 
   test "a sale says the price before, and only a higher one" do
-    sale = [%{price_minor: 1500, compare_at_minor: 2000}]
+    sale = [%{price: 1500, compare_at: 2000}]
     world = world() |> store(:plain) |> live(:cup, variants: sale)
     assert %{now: "$15.00", before: "$20.00", percent_off: 25, off: off} = price(world, :cup)
     assert MishkaCmsCore.Localized.unmark(off) == "-25%"
@@ -59,8 +60,10 @@ defmodule MishkaCommerce.Storefront.PriceTest do
     MishkaCommerce.show_currency!(%{code: "EUR", rate: "0.50"}, as(world))
     world = person(world, :visitor)
 
-    assert %{now: "€4.99", charged: "$10.00", amount: %{minor: 1000}} =
+    assert %{now: "€4.99", charged: "$10.00", amount: amount} =
              price(world, :mug, currency: "EUR")
+
+    assert amount == Amount.of("USD", 10)
 
     assert %{now: "$10.00", charged: nil} = price(world, :mug, currency: "GBP")
   end
@@ -70,9 +73,9 @@ defmodule MishkaCommerce.Storefront.PriceTest do
     MishkaCommerce.show_currency!(%{code: "EUR", rate: "0.92"}, as(world))
     visitor = visitor(world, currency: "EUR")
 
-    assert Price.limit(visitor, "10", :least) == 1086
-    assert Price.limit(visitor, "10", :most) == 1087
+    assert Price.limit(visitor, "10", :least) == Amount.of("USD", "10.86")
+    assert Price.limit(visitor, "10", :most) == Amount.of("USD", "10.87")
     assert Price.limit(visitor, "ten", :most) == nil
-    assert Price.limit(visitor(world), "12.50", :most) == 1250
+    assert Price.limit(visitor(world), "12.50", :most) == Amount.of("USD", "12.50")
   end
 end

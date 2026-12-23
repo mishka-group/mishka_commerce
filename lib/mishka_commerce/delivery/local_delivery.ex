@@ -27,18 +27,26 @@ defmodule MishkaCommerce.Delivery.LocalDelivery do
 
   alias MishkaCmsCore.Runtime.Resources.Changes.TenantFromSite
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
-  alias MishkaCommerce.Delivery.Changes.{InCurrency, TidyPostcodes}
+  alias MishkaCommerce.Amount
+  alias MishkaCommerce.Delivery.Changes.TidyPostcodes
   alias MishkaCommerce.Delivery.Validations.Reaches
+  alias MishkaCommerce.Store.Changes.InCurrency
+  alias MishkaCommerce.Store.Validations.OfStore
 
-  @fields [:by, :postcodes, :distance, :price_minor, :from_minor, :arrives]
+  @amounts [:price, :smallest]
+  @fields [:by, :postcodes, :distance, :price, :smallest, :arrives]
 
   postgres do
     table "mishka_commerce_local_deliveries"
 
     check_constraints do
-      check_constraint :price_minor, "local_delivery_amounts",
-        check: "price_minor >= 0 AND from_minor >= 0",
+      check_constraint :price, "local_delivery_amounts",
+        check: "(price).amount >= 0 AND (smallest).amount >= 0",
         message: "is less than nothing"
+
+      check_constraint :price, "local_delivery_one_currency",
+        check: "(price).currency_code = currency AND (smallest).currency_code = currency",
+        message: "is in another currency than the store"
     end
   end
 
@@ -61,7 +69,8 @@ defmodule MishkaCommerce.Delivery.LocalDelivery do
         accept if(master?, do: [:site_id | @fields], else: @fields)
         validate {TenantContext, require_master: master?}
         change TenantFromSite
-        change InCurrency
+        change {InCurrency, amounts: @amounts}
+        validate {OfStore, fields: @amounts}
         change TidyPostcodes
         validate Reaches
       end
@@ -73,6 +82,7 @@ defmodule MishkaCommerce.Delivery.LocalDelivery do
       require_atomic? false
       accept @fields
       validate {TenantContext, require_master: false}
+      validate {OfStore, fields: @amounts}
       change TidyPostcodes
       validate Reaches
     end
@@ -106,16 +116,14 @@ defmodule MishkaCommerce.Delivery.LocalDelivery do
       description "How far around the shop, in the store's own unit: kilometres, or miles where it weighs in pounds."
     end
 
-    attribute :price_minor, :integer do
+    attribute :price, Amount do
       allow_nil? false
-      default 0
       public? true
       constraints min: 0
     end
 
-    attribute :from_minor, :integer do
+    attribute :smallest, Amount do
       allow_nil? false
-      default 0
       public? true
       constraints min: 0
       description "What the items come to at least."

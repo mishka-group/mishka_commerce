@@ -125,7 +125,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Tax.Index do
         %{paid | minor: div(minor, count)}
 
       _nothing_paid ->
-        Rates.example(currency)
+        currency |> Rates.example() |> Money.from_pay()
     end
   end
 

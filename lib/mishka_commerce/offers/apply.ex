@@ -5,10 +5,10 @@
 defmodule MishkaCommerce.Offers.Apply do
   @moduledoc """
   What the discounts of a cart come to. `apply/2` is pure: it takes the cart and what is on offer, reads
-  nothing, writes nothing, and counts in whole numbers of the currency's smallest unit.
+  nothing and writes nothing.
 
       Apply.apply(cart, offered)
-      #=> %Applied{items_minor: 4800, off_minor: 480, parts: [%Applied.Parts{...}], total_minor: 5020}
+      #=> %Applied{items: Money.new(:USD, "48.00"), off: Money.new(:USD, "4.80"), parts: [%Applied.Parts{...}], ...}
 
   ## Which ones count
 
@@ -24,8 +24,8 @@ defmodule MishkaCommerce.Offers.Apply do
   ## How much
 
   The automatic discount first, then the code on what is left of each line, then the delivery. A percent is rounded
-  once, on the whole, half up, and then parted over the lines by the largest remainder, so the parts always add up
-  to the whole. Nothing goes below zero.
+  once, on the whole, half up, and then shared over the lines (`MishkaCommerce.Amount.share/2`), so the parts always add
+  up to the whole. Nothing goes below zero.
 
   | Kind | Takes off |
   |---|---|
@@ -36,10 +36,10 @@ defmodule MishkaCommerce.Offers.Apply do
   | a plugin's | what `c:MishkaCommerce.Plugin.DiscountKind.take_off/3` says, each line held to what is left of it |
   """
 
-  alias MishkaCommerce.Money
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Offers.{Applied, Cart, Kinds, Offer, Offered, WhyNot}
 
-  @delivery "free_delivery"
+  @free_delivery "free_delivery"
 
   @doc "The cart with its discounts."
   @spec apply(Cart.t(), Offered.t()) :: Applied.t()
@@ -52,7 +52,7 @@ defmodule MishkaCommerce.Offers.Apply do
       automatic
       |> sets(code)
       |> Enum.map(&counted(&1, cart, items))
-      |> Enum.max_by(&worth/1)
+      |> Enum.max_by(&worth/1, &worth_more?/2)
 
     %{best | why_not: why_not || left_out(code, best)}
   end
@@ -70,10 +70,13 @@ defmodule MishkaCommerce.Offers.Apply do
   defp why_not(%Offer{refusal: refusal} = offer, _cart, _items) when is_binary(refusal),
     do: WhyNot.new(:refused, offer)
 
-  defp why_not(%Offer{cart_from_minor: from} = offer, cart, items) when items < from,
-    do: WhyNot.new(:cart_from, offer, money(from - items, cart.currency))
+  defp why_not(%Offer{cart_from: from} = offer, cart, items) do
+    if from && Amount.compare(items, from) == :lt,
+      do: WhyNot.new(:cart_from, offer, Money.sub!(from, items)),
+      else: nothing_fits(offer, cart)
+  end
 
-  defp why_not(offer, cart, _items) do
+  defp nothing_fits(offer, cart) do
     case fitting(offer, cart.lines) do
       [] -> WhyNot.new(:nothing_fits, offer)
       _some -> nil
@@ -88,7 +91,7 @@ defmodule MishkaCommerce.Offers.Apply do
     do: {nil, WhyNot.new(reason)}
 
   defp code(%Offered{code: offer, with_free_delivery: with?}, automatic, cart, items) do
-    free? = cart.delivery_free or Enum.any?(automatic, &(&1.kind == @delivery))
+    free? = cart.delivery_free or Enum.any?(automatic, &(&1.kind == @free_delivery))
 
     case why_not(offer, cart, items) do
       nil when free? and not with? -> {nil, WhyNot.new(:free_delivery, offer)}
@@ -103,7 +106,7 @@ defmodule MishkaCommerce.Offers.Apply do
     cond do
       Enum.any?(parts, &(&1.discount_id == id)) -> nil
       parts == [] -> WhyNot.new(:saves_nothing, offer)
-      Enum.all?(parts, &(&1.kind == @delivery)) -> WhyNot.new(:delivery_saves_more, offer)
+      Enum.all?(parts, &(&1.kind == @free_delivery)) -> WhyNot.new(:delivery_saves_more, offer)
       true -> WhyNot.new(:saves_less, offer)
     end
   end
@@ -111,7 +114,7 @@ defmodule MishkaCommerce.Offers.Apply do
   ## Which go together
 
   defp sets(automatic, code) do
-    {delivery, items} = Enum.split_with(automatic, &(&1.kind == @delivery))
+    {delivery, items} = Enum.split_with(automatic, &(&1.kind == @free_delivery))
 
     for one <- [nil | items], two <- Enum.uniq([nil, code]), three <- [nil | delivery] do
       Enum.reject([one, two, three], &is_nil/1)
@@ -125,40 +128,47 @@ defmodule MishkaCommerce.Offers.Apply do
     do: Enum.all?(others, &(allows?(offer, &1) and allows?(&1, offer))) and together?(others)
 
   defp allows?(%{together: :any}, _other), do: true
-  defp allows?(%{together: :delivery}, %{kind: @delivery}), do: true
+  defp allows?(%{together: :delivery}, %{kind: @free_delivery}), do: true
   defp allows?(_offer, _other), do: false
 
   defp worth(%Applied{parts: parts} = applied) do
-    unknown? = is_nil(applied.delivery_minor) and Enum.any?(parts, &(&1.kind == @delivery))
+    unknown? = is_nil(applied.delivery) and Enum.any?(parts, &(&1.kind == @free_delivery))
     typed = Enum.count(parts, &(not &1.automatic))
 
-    {applied.off_minor + applied.delivery_off_minor, unknown?, -length(parts), -typed}
+    {Money.add!(applied.off, applied.delivery_off), {unknown?, -length(parts), -typed}}
+  end
+
+  defp worth_more?({saved, others}, {less, their_others}) do
+    case Amount.compare(saved, less) do
+      :eq -> others >= their_others
+      order -> order == :gt
+    end
   end
 
   ## How much
 
   defp counted(offers, cart, items) do
-    lines = Map.new(cart.lines, &{&1.id, &1.unit_minor * &1.quantity})
+    lines = Map.new(cart.lines, &{&1.id, Money.mult!(&1.unit, &1.quantity)})
 
     {parts, {left, delivery}} =
-      Enum.map_reduce(offers, {lines, cart.delivery_minor}, fn offer, {left, delivery} ->
+      Enum.map_reduce(offers, {lines, cart.delivery}, fn offer, {left, delivery} ->
         part = part(offer, cart, left, delivery)
-        off = Map.merge(left, part.lines, fn _id, had, off -> had - off end)
-        {part, {off, delivery && delivery - part.delivery_minor}}
+        off = Map.merge(left, part.lines, fn _id, had, off -> Money.sub!(had, off) end)
+        {part, {off, delivery && Money.sub!(delivery, part.delivery)}}
       end)
 
-    off = Enum.sum_by(parts, & &1.amount_minor)
-    delivery_off = Enum.sum_by(parts, & &1.delivery_minor)
-    saved = Map.new(lines, fn {id, was} -> {id, was - Map.fetch!(left, id)} end)
+    off = parts |> Enum.map(& &1.amount) |> total(cart)
+    delivery_off = parts |> Enum.map(& &1.delivery) |> total(cart)
+    saved = Map.new(lines, fn {id, was} -> {id, Money.sub!(was, Map.fetch!(left, id))} end)
 
     {:ok, applied} =
       Applied.builder(%{
         currency: cart.currency,
-        items_minor: items,
-        off_minor: off,
-        delivery_minor: delivery,
-        delivery_off_minor: delivery_off,
-        total_minor: items - off + (delivery || 0),
+        items: items,
+        off: off,
+        delivery: delivery,
+        delivery_off: delivery_off,
+        total: total([Money.sub!(items, off) | List.wrap(delivery)], cart),
         parts: parts,
         lines: saved
       })
@@ -175,56 +185,70 @@ defmodule MishkaCommerce.Offers.Apply do
       name: offer.name,
       kind: offer.kind,
       automatic: offer.automatic,
-      fixed_minor: offer.fixed_minor,
-      amount_minor: lines |> Map.values() |> Enum.sum(),
-      delivery_minor: if(offer.kind == @delivery, do: delivery || 0, else: 0),
+      fixed: offer.fixed,
+      amount: lines |> Map.values() |> total(cart),
+      delivery: total(if(offer.kind == @free_delivery, do: List.wrap(delivery), else: []), cart),
       lines: lines
     }
   end
 
-  defp taken(%Offer{kind: @delivery}, _cart, _left), do: %{}
+  defp taken(%Offer{kind: @free_delivery}, _cart, _left), do: %{}
 
   defp taken(offer, cart, left) do
     fitting = fitting(offer, cart.lines)
-    left = left |> Map.take(Enum.map(fitting, & &1.id)) |> Map.reject(&match?({_id, 0}, &1))
-    whole = left |> Map.values() |> Enum.sum()
 
-    case offer.fixed_minor do
+    left =
+      left
+      |> Map.take(Enum.map(fitting, & &1.id))
+      |> Map.reject(fn {_id, had} -> Money.zero?(had) end)
+
+    whole = left |> Map.values() |> total(cart)
+
+    case offer.fixed do
       nil -> offer |> off(fitting, left, whole, cart) |> held(left)
-      fixed -> parted(min(fixed, whole), left, cart.currency)
+      fixed -> [fixed, whole] |> Enum.min(Amount) |> parted(left)
     end
   end
 
   defp off(%Offer{plugin: plugin} = offer, fitting, left, _whole, cart) when not is_nil(plugin) do
-    lines = Enum.map(fitting, &{&1, Map.get(left, &1.id, 0)})
+    lines = Enum.map(fitting, &{&1, Map.get(left, &1.id) || total([], cart)})
     Kinds.take_off(offer, lines, cart.currency)
   end
 
-  defp off(%Offer{kind: "percent", percent: percent}, _fitting, left, whole, cart) do
-    whole |> money(cart.currency) |> Money.percent(percent) |> parted(left)
-  end
+  defp off(%Offer{kind: "percent", percent: percent}, _fitting, left, whole, _cart),
+    do: whole |> Amount.percent(percent) |> parted(left)
 
-  defp off(%Offer{kind: "amount", amount_minor: amount}, _fitting, left, whole, cart),
-    do: parted(min(amount, whole), left, cart.currency)
+  defp off(%Offer{kind: "amount", amount: amount}, _fitting, left, whole, _cart),
+    do: [amount, whole] |> Enum.min(Amount) |> parted(left)
 
   defp off(%Offer{kind: "buy_x_get_y"} = offer, fitting, left, _whole, cart) do
     %{buy_count: buy, get_count: get} = offer
     units = Enum.sum_by(fitting, & &1.quantity)
     cheap = cheapest(fitting, left, div(units, buy + get) * get)
-    given = cheap |> Map.values() |> Enum.sum()
 
-    given |> money(cart.currency) |> Money.percent(offer.percent || 100) |> parted(cheap)
+    cheap
+    |> Map.values()
+    |> total(cart)
+    |> Amount.percent(offer.percent || 100)
+    |> parted(cheap)
   end
 
   defp cheapest(fitting, left, count) do
     fitting
-    |> Enum.sort_by(&{&1.unit_minor, &1.id})
+    |> Enum.sort_by(& &1.id)
+    |> Enum.sort_by(& &1.unit, Amount)
     |> Enum.reduce({%{}, count}, fn line, {found, count} ->
       units = min(count, line.quantity)
-      worth = div(Map.get(left, line.id, 0) * units, line.quantity)
-      {if(worth > 0, do: Map.put(found, line.id, worth), else: found), count - units}
+      {given(found, line, left[line.id], units), count - units}
     end)
     |> elem(0)
+  end
+
+  defp given(found, _line, had, units) when is_nil(had) or units == 0, do: found
+
+  defp given(found, line, had, units) do
+    worth = had |> Money.mult!(units) |> Money.div!(line.quantity) |> Amount.round()
+    if Money.zero?(worth), do: found, else: Map.put(found, line.id, worth)
   end
 
   defp fitting(%Offer{product_ids: [], collection_ids: []}, lines), do: lines
@@ -235,25 +259,21 @@ defmodule MishkaCommerce.Offers.Apply do
     end)
   end
 
-  defp parted(minor, left, currency), do: minor |> money(currency) |> parted(left)
-
   defp parted(_money, left) when left == %{}, do: %{}
 
   defp parted(money, left) do
     {ids, weights} = Enum.unzip(left)
 
-    money
-    |> Money.allocate(weights)
-    |> Enum.zip_with(ids, fn part, id -> {id, part.minor} end)
-    |> Map.new()
+    ids |> Enum.zip(Amount.share(money, weights)) |> Map.new()
   end
 
   defp held(off, left) do
-    for {id, minor} <- off, had = left[id], into: %{}, do: {id, min(max(minor, 0), had)}
+    for {id, amount} <- off, had = left[id], into: %{} do
+      not_below = Enum.max([amount, Money.zero(amount)], Amount)
+      {id, Enum.min([not_below, had], Amount)}
+    end
   end
 
-  defp money(minor, currency) do
-    {:ok, money} = Money.new(minor, currency)
-    money
-  end
+  defp total(amounts, %Cart{currency: currency}),
+    do: Enum.reduce(amounts, Amount.of(currency, 0), &Money.add!/2)
 end

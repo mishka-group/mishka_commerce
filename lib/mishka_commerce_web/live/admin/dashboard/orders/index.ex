@@ -33,6 +33,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Orders.Index do
   alias MishkaCommerce.Buyers.Helpers
   alias MishkaCommerce.Events
   alias MishkaCommerce.Orders.{NewForm, Order}
+  alias MishkaCommerce.Pay.Keys
   alias MishkaCommerceWeb.{Components, PackingSlipController, Slots, UIAdapter}
   alias MishkaCommerceWeb.Parts.Orders.{OrderMoves, OrderTiles, OrderWords}
   alias MishkaCommerceWeb.Shared.{FormWindow, LiveSwitch, SavedViews, StoreName}
@@ -73,7 +74,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Orders.Index do
 
   defp for_buyer(socket, _params), do: socket
 
-  defp ready do
+  defp ready,
+    do: Enum.reject(views(), &(&1.counted == "cod_on_its_way" and not Keys.by_hand?("offline")))
+
+  defp views do
     [
       %{
         name: gettext("To ship, placed today"),

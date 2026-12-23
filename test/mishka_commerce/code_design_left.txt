@@ -4,7 +4,6 @@
 1 lib/mishka_commerce/catalogue/content/photos.ex
 3 lib/mishka_commerce/catalogue/content/texts.ex
 5 lib/mishka_commerce/catalogue/content/variants.ex
-1 lib/mishka_commerce/catalogue/set_price.ex
 2 lib/mishka_commerce/catalogue/sku.ex
 2 lib/mishka_commerce/dev/samples.ex
 1 lib/mishka_commerce/failure.ex

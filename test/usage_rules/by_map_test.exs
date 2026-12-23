@@ -19,7 +19,7 @@ defmodule MyShop.ByMapTest do
 
     Test.plug_in(store(world), MyShop.ByMap)
 
-    assert [{"Local delivery", 500}] =
+    assert [{"Local delivery", "5.00"}] =
              prices(offers(world, country: "US", postcode: "97214"))
 
     assert [] = prices(offers(world, country: "US", postcode: "97230"))

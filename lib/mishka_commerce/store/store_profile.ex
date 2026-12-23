@@ -21,8 +21,8 @@ defmodule MishkaCommerce.Store.StoreProfile do
     * `:update`, the details;
     * `:renumber`, the prefix of the next order numbers;
     * `:change_currency`, only while the store holds no amount in the old one
-      (`MishkaCommerce.Store.Validations.NoAmounts`): a price is a number of the currency's smallest unit, so
-      it would mean another amount;
+      (`MishkaCommerce.Store.Validations.NoAmounts`): a store has one currency, and every
+      amount in it has that one beside it;
     * `:pause` and `:open`, whether it sells. The plugins are asked before a pause
       (`commerce:store:before_pause`) and told of both (`commerce:store:paused`, `commerce:store:opened`).
 
@@ -60,16 +60,16 @@ defmodule MishkaCommerce.Store.StoreProfile do
   alias MishkaCmsCore.Layouts.SidebarStatus
   alias MishkaCmsCore.Runtime.Resources.Changes.TenantFromSite
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
-  alias MishkaCommerce.Events
+  alias MishkaCommerce.{Amount, Events}
   alias MishkaCommerce.Helpers.{Currencies, TimeZones}
   alias MishkaCommerce.Resources.Calculations.OwnLook
   alias MishkaCommerce.Resources.Changes.{Ask, Tell}
-  alias MishkaCommerce.Store.Validations.NoAmounts
+  alias MishkaCommerce.Store.Validations.{NoAmounts, OfStore}
   alias MishkaCommerceWeb.FieldTypes.{Color, Countries, IconPick}
   alias MishkaCommerceWeb.FormTemplates.TypedPick
 
   @details [:legal_name, :address, :home_country, :phone, :weight_unit, :time_zone, :color, :icon]
-  @facts @details ++ [:currency, :order_prefix, :plan, :goal_minor]
+  @facts @details ++ [:currency, :order_prefix, :plan, :goal]
   @needed dgettext_noop("errors", "is required")
   @names ["admin:dashboard:commerce:settings", "admin:api:commerce:settings"]
   @hidden [
@@ -83,7 +83,7 @@ defmodule MishkaCommerce.Store.StoreProfile do
     :last_invoice_number,
     :last_credit_note_number,
     :paused_reason,
-    :goal_minor,
+    :goal,
     :plan,
     :coming_plan
   ]
@@ -107,6 +107,12 @@ defmodule MishkaCommerce.Store.StoreProfile do
 
     references do
       reference :site, on_delete: :delete
+    end
+
+    check_constraints do
+      check_constraint :goal, "store_profile_goal",
+        check: "(goal).currency_code = currency AND (goal).amount >= 0",
+        message: "is in another currency than the store charges in"
     end
   end
 
@@ -371,7 +377,7 @@ defmodule MishkaCommerce.Store.StoreProfile do
       accept [:currency]
       validate {TenantContext, require_master: false}
       validate {NoAmounts, []}, where: changing(:currency), before_action?: true
-      change set_attribute(:goal_minor, nil), where: changing(:currency)
+      change set_attribute(:goal, nil), where: changing(:currency)
       change optimistic_lock(:version)
     end
 
@@ -432,6 +438,7 @@ defmodule MishkaCommerce.Store.StoreProfile do
       require_atomic? false
       accept @facts
       validate attribute_equals(:state, :setting_up)
+      validate {OfStore, fields: [:goal]}
       validate present(:legal_name)
       validate present(:address)
       change set_attribute(:state, :open)
@@ -584,12 +591,12 @@ defmodule MishkaCommerce.Store.StoreProfile do
       constraints max_length: 200
     end
 
-    attribute :goal_minor, :integer do
+    attribute :goal, Amount do
       public? true
       filterable? false
       sortable? false
-      constraints min: 0
-      description "What the store wants to sell in a month, in its currency's smallest unit."
+      constraints min: 0, max: Amount.most()
+      description "What the store wants to sell in a month."
     end
 
     attribute :plan, :string do
@@ -632,11 +639,11 @@ defmodule MishkaCommerce.Store.StoreProfile do
   end
 
   aggregates do
-    sum :stock_cost_minor, :stock_levels, :cost_minor do
-      default 0
+    sum :stock_cost, :stock_levels, :cost do
       authorize? false
       multitenancy :bypass
-      description "What the units on its shelves cost (`MishkaCommerce.Stock.Figures`)."
+
+      description "What the units on its shelves cost, nothing while no cost is known (`MishkaCommerce.Stock.Figures`)."
     end
   end
 

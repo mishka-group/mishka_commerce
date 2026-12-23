@@ -7,6 +7,7 @@ defmodule MishkaCommerce.Catalogue.ProductTest do
 
   import MishkaCommerce.Test.Catalogue
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Catalogue.{Product, ProductText, Variant}
   alias MishkaCommerce.{EventLog, Events}
 
@@ -86,7 +87,7 @@ defmodule MishkaCommerce.Catalogue.ProductTest do
 
     test "only the combinations that are named are sold, and each must be one" do
       options = [%{name: "Size", values: ["250 g", "1 kg"]}, %{name: "Grind", values: ["Bean"]}]
-      one = %{option_values: %{"size" => "250 G", "Grind" => "Bean"}, price_minor: 900}
+      one = %{option_values: %{"size" => "250 G", "Grind" => "Bean"}, price: 900}
 
       world =
         shop()
@@ -125,7 +126,7 @@ defmodule MishkaCommerce.Catalogue.ProductTest do
 
       variants = variants(world, :mug)
       assert Enum.map(variants, & &1.option_values["Volume"]) == ["S", "M", "L"]
-      assert Enum.map(variants, & &1.price_minor) == [2800, 2800, 2800]
+      assert Enum.map(variants, &Amount.plain(&1.price)) == ["28.00", "28.00", "28.00"]
 
       assert Enum.map(variants, & &1.id) -- Map.values(before) == [Enum.at(variants, 1).id]
     end
@@ -162,7 +163,7 @@ defmodule MishkaCommerce.Catalogue.ProductTest do
 
   describe "SKUs" do
     test "a SKU is one a store, whatever its case, and free in another store" do
-      world = draft(shop(), :mug, variants: [%{sku: "KC-1", price_minor: 100}])
+      world = draft(shop(), :mug, variants: [%{sku: "KC-1", price: 100}])
       again = %{content: %{texts: named("Bowl"), variants: [%{sku: "kc-1"}]}}
 
       world
@@ -372,8 +373,8 @@ defmodule MishkaCommerce.Catalogue.ProductTest do
       [small, large] = variants(world, :mug)
 
       wrong = [
-        %{id: small.id, price_minor: 5000},
-        %{id: large.id, price_minor: 900, compare_at_minor: 800}
+        %{id: small.id, price: 5000},
+        %{id: large.id, price: 900, compare_at: 800}
       ]
 
       world
@@ -383,7 +384,7 @@ defmodule MishkaCommerce.Catalogue.ProductTest do
       |> assert_refused("higher than the price")
       |> then(fn %{last: {:error, %{errors: [error]}}} ->
         assert [:content, :variants, 1] = error.path
-        assert error.field == :compare_at_minor
+        assert error.field == :compare_at
       end)
     end
 
@@ -393,7 +394,11 @@ defmodule MishkaCommerce.Catalogue.ProductTest do
 
       world
       |> act("a colleague changes the price", fn world ->
-        MishkaCommerce.reprice_variant(variant(world, :mug), %{price_minor: 3100}, as(world))
+        MishkaCommerce.reprice_variant(
+          variant(world, :mug),
+          %{price: money_of(world, 3100)},
+          as(world)
+        )
       end)
       |> assert_ok()
       |> assert_told(Events.product_updated())
@@ -411,7 +416,7 @@ defmodule MishkaCommerce.Catalogue.ProductTest do
     test "is written down once for the product and for each variant it changed" do
       world = draft(shop(), :mug, options: [%{name: "Size", values: ["S", "L"]}])
       [small, large] = variants(world, :mug)
-      rows = [%{id: small.id, price_minor: 5000}, %{id: large.id}]
+      rows = [%{id: small.id, price: 5000}, %{id: large.id}]
 
       act(world, "a price", &save(&1, :mug, %{content: %{variants: rows}}))
       logged = Ash.read!(EventLog, authorize?: false, page: false)
@@ -456,7 +461,7 @@ defmodule MishkaCommerce.Catalogue.ProductTest do
           %{
             option_values: %{"Size" => "S"},
             sku: "MUG-S",
-            price_minor: 900,
+            price: 900,
             barcode: "4006381333931"
           }
         ]
@@ -471,7 +476,8 @@ defmodule MishkaCommerce.Catalogue.ProductTest do
       |> act("copies it again", copy, keep: :again)
 
     assert %{status: :draft, type: "Drinkware"} = thing(world, :copy)
-    assert %{sku: "MUG-S-COPY", price_minor: 900, barcode: nil} = variant(world, :copy)
+    assert %{sku: "MUG-S-COPY", price: price, barcode: nil} = variant(world, :copy)
+    assert price == Amount.of("USD", 9)
     assert variant(world, :again).sku == "MUG-S-COPY-2"
     assert [%{name: name, slug: slug}] = read(world, :copy, :texts)
     assert name =~ "(copy)"
@@ -515,7 +521,7 @@ defmodule MishkaCommerce.Catalogue.ProductTest do
     |> assert_ok()
     |> person(:owner)
     |> act("writes a variant past its product", fn world ->
-      Ash.update(variant(world, :mug), %{price_minor: 1}, as(world))
+      Ash.update(variant(world, :mug), %{price: money_of(world, 1)}, as(world))
     end)
     |> assert_forbidden()
   end

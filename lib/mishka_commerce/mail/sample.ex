@@ -8,8 +8,8 @@ defmodule MishkaCommerce.Mail.Sample do
   of the products a visitor sees, at the price they see, and of a name nobody has. It never has anything of a buyer or an order.
   """
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Mail.{Goods, Kind, Links, Writer}
-  alias MishkaCommerce.Money
   alias MishkaCommerce.Orders.Unpaid
   alias MishkaCommerce.Store.Helpers.Rates
 
@@ -38,10 +38,8 @@ defmodule MishkaCommerce.Mail.Sample do
     end
   end
 
-  defp sold(nil, site_id, currency) do
-    {:ok, nothing} = Money.zero(currency)
-    %{lines: [], rows: rows(Money.format(nothing), site_id)}
-  end
+  defp sold(nil, site_id, currency),
+    do: %{lines: [], rows: rows(currency |> Amount.of(0) |> Amount.words(), site_id)}
 
   defp sold(%{name: name, look: look, photo: photo, price: price}, site_id, _currency) do
     line = %{

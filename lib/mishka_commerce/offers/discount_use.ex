@@ -7,7 +7,7 @@ defmodule MishkaCommerce.Offers.DiscountUse do
   One use of a discount by one order, written as the order is placed (`MishkaCommerce.Offers.take/3`) and marked
   `returned_at` when the order is cancelled (`give_back/2`). An order uses a discount once.
 
-  `amount_minor` came off the items and `delivery_minor` off the delivery, `sales_minor` is what the order came to.
+  `amount` came off the items and `delivery` off the delivery, `sales` is what the order came to.
   `day` is the day in the store's time zone.
   """
 
@@ -20,6 +20,7 @@ defmodule MishkaCommerce.Offers.DiscountUse do
       MishkaCommerce.Buyers.Fragments.OfCustomer
     ]
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Buyers.{Helpers, Signals}
   alias MishkaCommerce.Offers.{Discount, DiscountCode}
 
@@ -29,6 +30,17 @@ defmodule MishkaCommerce.Offers.DiscountUse do
     references do
       reference :discount, on_delete: :delete, match_with: [site_id: :site_id], match_type: :full
       reference :code, on_delete: :nilify
+    end
+
+    check_constraints do
+      check_constraint :amount, "discount_use_amounts",
+        check: "(amount).amount >= 0 AND (delivery).amount >= 0 AND (sales).amount >= 0",
+        message: "is less than nothing"
+
+      check_constraint :amount, "discount_use_one_currency",
+        check:
+          "(amount).currency_code = currency AND (delivery).currency_code = currency AND (sales).currency_code = currency",
+        message: "is in another currency than the order"
     end
 
     custom_indexes do
@@ -58,9 +70,9 @@ defmodule MishkaCommerce.Offers.DiscountUse do
         :customer_id,
         :named,
         :currency,
-        :amount_minor,
-        :delivery_minor,
-        :sales_minor,
+        :amount,
+        :delivery,
+        :sales,
         :day
       ]
     end
@@ -107,15 +119,10 @@ defmodule MishkaCommerce.Offers.DiscountUse do
       constraints min_length: 3, max_length: 3
     end
 
-    attribute :amount_minor, :integer, allow_nil?: false, public?: true, constraints: [min: 0]
+    attribute :amount, Amount, allow_nil?: false, public?: true, constraints: [min: 0]
 
-    attribute :delivery_minor, :integer,
-      allow_nil?: false,
-      default: 0,
-      public?: true,
-      constraints: [min: 0]
-
-    attribute :sales_minor, :integer, allow_nil?: false, public?: true, constraints: [min: 0]
+    attribute :delivery, Amount, allow_nil?: false, public?: true, constraints: [min: 0]
+    attribute :sales, Amount, allow_nil?: false, public?: true, constraints: [min: 0]
     attribute :day, :date, allow_nil?: false, public?: true
     attribute :returned_at, :utc_datetime_usec, public?: true, writable?: false
   end
@@ -135,7 +142,7 @@ defmodule MishkaCommerce.Offers.DiscountUse do
   end
 
   calculations do
-    calculate :given_minor, :integer, expr(amount_minor + delivery_minor)
+    calculate :given, Amount, expr(amount + delivery)
   end
 
   identities do

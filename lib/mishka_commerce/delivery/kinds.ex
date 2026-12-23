@@ -18,8 +18,8 @@ defmodule MishkaCommerce.Delivery.Kinds do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
+  alias MishkaCommerce.{Amount, Failure, Plugins}
   alias MishkaCommerce.Delivery.{Request, ShippingRate}
-  alias MishkaCommerce.{Failure, Money, Plugins}
   alias MishkaCommerce.Helpers.{Secret, Shapes, Worth}
   alias MishkaCommerce.Plugin.Rate
 
@@ -46,13 +46,20 @@ defmodule MishkaCommerce.Delivery.Kinds do
   defp said(words), do: Gettext.gettext(MishkaCmsCore.Gettext, words)
 
   @doc """
-  The most an amount may be, in the smallest unit: a `:price`, the price of a kilogram (`:per_kg`) or an amount of a `:cart`. It
-  catches a slip of the hand, so it goes by what the currency is worth (`MishkaCommerce.Helpers.Worth`): $99,999 for a
-  price, and a million times that in rial.
+  The most an amount may be: a `:price`, the price of a kilogram (`:per_kg`) or an amount of a `:cart`. It catches a slip of the
+  hand, so it goes by what the currency is worth (`MishkaCommerce.Helpers.Worth`): $99,999 for a price, and a million times
+  that in rial.
   """
-  @spec most(:price | :per_kg | :cart, String.t()) :: pos_integer()
+  @spec most(:price | :per_kg | :cart, String.t()) :: Money.t()
   def most(what, currency),
-    do: Map.fetch!(@most, what) * Worth.scale(currency) * Integer.pow(10, Money.digits(currency))
+    do: Amount.of(currency, Map.fetch!(@most, what) * Worth.scale(currency))
+
+  @doc "Whether an amount is more than `most/2`. One in another currency is for `OfStore` to refuse."
+  @spec beyond?(Money.t() | nil, :price | :per_kg | :cart, String.t() | nil) :: boolean()
+  def beyond?(%Money{currency: own} = amount, what, currency),
+    do: to_string(own) == currency and Amount.compare(amount, most(what, currency)) == :gt
+
+  def beyond?(_none, _what, _currency), do: false
 
   @doc "The struct a plugin's kind keeps its fields in, nil for a built-in one and for one that is off."
   @spec fields(String.t(), String.t()) :: module() | nil
@@ -93,78 +100,89 @@ defmodule MishkaCommerce.Delivery.Kinds do
   end
 
   @doc "What a built-in rate costs for the cart of the request, or `:no_weight` when that is not known."
-  @spec price(ShippingRate.t(), Request.t()) :: non_neg_integer() | :no_weight
-  def price(%{free_from_minor: free}, %{subtotal_minor: cart}) when free > 0 and cart >= free,
-    do: 0
+  @spec price(ShippingRate.t(), Request.t()) :: Money.t() | :no_weight
+  def price(%{free_from: free} = rate, %{subtotal: cart} = request) do
+    if Money.positive?(free) and reached?(cart, free),
+      do: Money.zero(rate.currency),
+      else: asked(rate, request)
+  end
 
-  def price(%{kind: "standard", per_kg_minor: 0, price_minor: price}, _request), do: price
-  def price(%{kind: "standard"}, %{weight_grams: nil}), do: :no_weight
+  defp asked(%{kind: "standard", per_kg: more, price: price} = rate, %{weight_grams: grams}) do
+    cond do
+      not by_weight?(rate) -> price
+      is_nil(grams) -> :no_weight
+      true -> Money.add!(price, Money.mult!(more, max(0, ceil(grams / 1000) - 1)))
+    end
+  end
 
-  def price(%{kind: "standard"} = rate, %{weight_grams: grams}),
-    do: rate.price_minor + rate.per_kg_minor * max(0, ceil(grams / 1000) - 1)
-
-  def price(%{kind: "by_total", steps: steps, price_minor: price}, %{subtotal_minor: cart}) do
+  defp asked(%{kind: "by_total", steps: steps, price: price}, %{subtotal: cart}) do
     steps
     |> steps()
-    |> Enum.reduce(price, fn
-      {from, step}, _below when cart >= from -> step
-      _not_reached, below -> below
+    |> Enum.reduce(price, fn {from, step}, below ->
+      if reached?(cart, from), do: step, else: below
     end)
   end
 
+  defp reached?(cart, from), do: Amount.compare(cart, from) != :lt
+
   @doc "Whether the price goes by the weight of the parcel, so every product needs one."
   @spec by_weight?(map()) :: boolean()
-  def by_weight?(%{kind: "standard", per_kg_minor: more}), do: more > 0
+  def by_weight?(%{kind: "standard", per_kg: more}), do: Money.positive?(more)
   def by_weight?(_rate), do: false
 
-  @doc "The steps of a rate, `{from which cart on, price}`, as they were typed or as they were read back."
-  @spec steps([map()]) :: [{term(), term()}]
+  @doc "The steps of a rate, `{from which cart on, price}`, as they were typed or as they were read back. nil for what is no amount."
+  @spec steps([map()]) :: [{Money.t() | nil, Money.t() | nil}]
   def steps(steps) do
     Enum.map(steps, fn step ->
       step = Shapes.to_data(step)
-      {step["from_minor"], step["price_minor"]}
+      {Amount.held(step["from"]), Amount.held(step["price"])}
     end)
   end
 
   @doc """
-  The lowest price of the built-in rates among `rates`, for a light parcel and before free delivery: `minor`, the cart it is
-  for (`from_minor`, 0 for any), and what the smallest cart pays at least (`small_minor`). nil when there is none.
+  The lowest price of the built-in rates among `rates`, for a light parcel and before free delivery: the `price`, the cart it is
+  for (`from`, nothing for any), and what the smallest cart pays at least (`small`). nil when there is none.
   """
   @spec cheapest([ShippingRate.t()]) ::
-          %{
-            minor: non_neg_integer(),
-            from_minor: non_neg_integer(),
-            small_minor: non_neg_integer()
-          }
-          | nil
+          %{price: Money.t(), from: Money.t(), small: Money.t()} | nil
   def cheapest(rates) do
     case Enum.filter(rates, &(&1.kind in @built_in)) do
       [] ->
         nil
 
       rates ->
-        {minor, from} = rates |> Enum.flat_map(&prices/1) |> Enum.min()
+        {price, from} =
+          rates
+          |> Enum.flat_map(&prices/1)
+          |> Enum.sort_by(&elem(&1, 1), Amount)
+          |> Enum.min_by(&elem(&1, 0), Amount)
 
-        %{
-          minor: minor,
-          from_minor: from,
-          small_minor: rates |> Enum.map(& &1.price_minor) |> Enum.min()
-        }
+        %{price: price, from: from, small: rates |> Enum.map(& &1.price) |> Enum.min(Amount)}
     end
   end
 
-  defp prices(%{kind: "by_total", price_minor: price, steps: steps, free_from_minor: free}) do
-    reached = for {from, step} <- steps(steps), free == 0 or from < free, do: {step, from}
-    [{price, 0} | reached]
+  defp prices(%{kind: "by_total", steps: steps, free_from: free} = rate) do
+    reached =
+      for {from, step} <- steps(steps),
+          Money.zero?(free) or not reached?(from, free),
+          do: {step, from}
+
+    [alone(rate) | reached]
   end
 
-  defp prices(%{price_minor: price}), do: [{price, 0}]
+  defp prices(rate), do: [alone(rate)]
+
+  defp alone(%{price: price, currency: currency}), do: {price, Money.zero(currency)}
 
   @doc "From which cart on a rate is free, by its own rule or by a step that costs nothing. nil for never."
-  @spec free_from(ShippingRate.t()) :: pos_integer() | nil
-  def free_from(%{kind: kind, steps: steps, free_from_minor: free}) do
-    by_step = if kind == "by_total", do: for({from, 0} <- steps(steps), do: from), else: []
-    Enum.min(if(free > 0, do: [free | by_step], else: by_step), fn -> nil end)
+  @spec free_from(ShippingRate.t()) :: Money.t() | nil
+  def free_from(%{kind: kind, steps: steps, free_from: free}) do
+    by_step =
+      if kind == "by_total",
+        do: for({from, price} <- steps(steps), Money.zero?(price), do: from),
+        else: []
+
+    Enum.min(if(Money.positive?(free), do: [free | by_step], else: by_step), Amount, fn -> nil end)
   end
 
   @doc """
@@ -172,26 +190,19 @@ defmodule MishkaCommerce.Delivery.Kinds do
   $80.00". The unit is the store's: a store that weighs in pounds reads the same kilogram as 2.2 lb.
   """
   @spec words(ShippingRate.t(), :metric | :imperial) :: String.t()
-  def words(%{kind: "standard"} = rate, unit) do
-    price = amount(rate.price_minor, rate.currency)
-
-    case rate do
-      %{per_kg_minor: 0} ->
-        with_free(price, rate)
-
-      %{per_kg_minor: more} ->
-        more = amount(more, rate.currency)
-        with_free(heavier(unit, price, more), rate)
-    end
+  def words(%{kind: "standard", price: price} = rate, unit) do
+    if by_weight?(rate),
+      do: with_free(heavier(unit, amount(price), amount(rate.per_kg)), rate),
+      else: with_free(amount(price), rate)
   end
 
-  def words(%{kind: "by_total", steps: steps} = rate, _unit) do
-    prices = [rate.price_minor | Enum.map(steps(steps), &elem(&1, 1))]
+  def words(%{kind: "by_total", steps: steps, price: price} = rate, _unit) do
+    prices = [price | steps |> steps() |> Enum.map(&elem(&1, 1))]
 
     with_free(
       gettext("{$least} to {$most}, by what the cart comes to",
-        least: prices |> Enum.min() |> amount(rate.currency),
-        most: prices |> Enum.max() |> amount(rate.currency)
+        least: prices |> Enum.min(Amount) |> amount(),
+        most: prices |> Enum.max(Amount) |> amount()
       ),
       rate
     )
@@ -213,18 +224,19 @@ defmodule MishkaCommerce.Delivery.Kinds do
   defp heavier(_metric, price, more),
     do: gettext("{$price} + {$more} for each kg after the first", price: price, more: more)
 
-  defp with_free(words, %{free_from_minor: 0}), do: words
-  defp with_free(words, %{price_minor: 0, per_kg_minor: 0, kind: "standard"}), do: words
+  defp with_free(words, %{free_from: free} = rate) do
+    if Money.zero?(free) or always_free?(rate),
+      do: words,
+      else: gettext("{$price}, free from {$amount}", price: words, amount: amount(free))
+  end
 
-  defp with_free(words, %{free_from_minor: free, currency: currency}),
-    do: gettext("{$price}, free from {$amount}", price: words, amount: amount(free, currency))
+  defp always_free?(%{kind: "standard", price: price} = rate),
+    do: Money.zero?(price) and not by_weight?(rate)
+
+  defp always_free?(_by_total), do: false
 
   @doc "An amount as a buyer reads it: `Free` for nothing."
-  @spec amount(non_neg_integer(), String.t()) :: String.t()
-  def amount(0, _currency), do: gettext("Free")
-
-  def amount(minor, currency) do
-    {:ok, money} = Money.new(minor, currency)
-    Money.format(money)
-  end
+  @spec amount(Money.t()) :: String.t()
+  def amount(%Money{} = amount),
+    do: if(Money.zero?(amount), do: gettext("Free"), else: Amount.words(amount))
 end

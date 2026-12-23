@@ -58,7 +58,7 @@ defmodule MishkaCommerce.Storefront.FeedsTest do
       |> live(:theirs)
       |> store(:plain)
       |> shop_pages()
-      |> live(:mug, variants: [%{price_minor: 2000, cost_minor: 1111}], tags: ["Secret tag"])
+      |> live(:mug, variants: [%{price: "1250.50", cost: 1111}], tags: ["Secret tag"])
       |> live(:old)
       |> live(:bare)
       |> draft(:secret)
@@ -74,6 +74,7 @@ defmodule MishkaCommerce.Storefront.FeedsTest do
     assert [%{"name" => name, "why" => "no_photo"}] = row.examples
     assert name == named(world, :bare)
     assert file =~ named(world, :mug)
+    assert file =~ "1250.50"
 
     for word <- [named(world, :secret), named(world, :old), "Secret tag", "11.11"],
         do: refute(file =~ word)

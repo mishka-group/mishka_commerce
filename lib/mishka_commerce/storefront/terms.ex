@@ -7,25 +7,26 @@ defmodule MishkaCommerce.Storefront.Terms do
   What a visitor typed in the search box, made into words the database can look for.
 
       Terms.typed("  Blue   MUG ")   #=> "blue mug"
-      Terms.query("blue mug", places: ["name", "text"], same: [["mug", "cup"]])
-      #=> "('blue':*) & ('mug':* | 'cup':*)"
+      Terms.query("blue mug", [["mug", "cup"]])
+      #=> [[["blue"]], [["mug"], ["cup"]]]
 
-  Every word has to be in the product, in its name or its text, and the start of one is enough. A word of a line of the
-  store's words that mean the same (`commerce.storefront.same_words`) finds the others of its line too.
+  Every word has to be in the product, in its name or its text, and a part of one is enough. A word of a line of the store's
+  words that mean the same (`commerce.storefront.same_words`) finds the others of its line too, with or without its accents,
+  its vowel marks and its ال.
 
-  A word is always written between quotes and none of it is read as a rule of the search, whatever was typed.
+  A word is sent as a value and none of it is read as a rule of the search, whatever was typed. The sign that joins a Persian word
+  to its ending is kept, since it parts the two for the database.
   """
 
   @most_words 8
   @longest 100
-  @weights %{"name" => "A", "text" => "B"}
 
   @doc "The search as it is counted and looked for: small letters, one space, at most #{@longest} letters."
   @spec typed(term()) :: String.t()
   def typed(text) when is_binary(text) do
     if String.valid?(text) do
       text
-      |> String.replace(~r/[\p{C}\s]+/u, " ")
+      |> String.replace(~r/(?!\x{200C})[\p{C}\s]+/u, " ")
       |> String.slice(0, @longest)
       |> String.trim()
       |> String.downcase()
@@ -38,34 +39,19 @@ defmodule MishkaCommerce.Storefront.Terms do
 
   @doc "The words of a search, at most #{@most_words}."
   @spec words(String.t()) :: [String.t()]
-  def words(typed), do: typed |> String.split(" ", trim: true) |> Enum.take(@most_words)
+  def words(typed), do: typed |> spaced() |> Enum.take(@most_words)
 
   @doc "What a SKU or a tag is compared with: each word, and all of it."
   @spec codes(String.t()) :: [String.t()]
   def codes(typed), do: Enum.uniq([typed | words(typed)])
 
   @doc """
-  The words as PostgreSQL reads them. `places:` is where to look, `name` and `text`; with neither, nothing is found by a word.
-
-  With both a word names no place, since PostgreSQL reads every product it found again for a word that names one.
+  The search as the database reads it: every word it has to have, each as the ways to say it, each of those as its words.
+  `mishka_commerce_query` of `MishkaCommerce.Storefront.SearchFunctions` makes the question of it.
   """
-  @spec query(String.t(), keyword()) :: String.t()
-  def query(typed, opts) do
-    weights = weights(opts[:places] || [])
-    typed |> words() |> parts(opts[:same] || []) |> Enum.map_join(" & ", &either(&1, weights))
-  end
-
-  @doc "The same search, in the names alone."
-  @spec in_names(String.t()) :: String.t()
-  def in_names(terms), do: String.replace(terms, ~r/':\*(?![ABD])/, "':*A")
-
-  defp weights(places) do
-    case for(place <- places, weight = @weights[place], do: weight) do
-      [] -> "D"
-      [one] -> one
-      _everywhere -> ""
-    end
-  end
+  @spec query(String.t(), [[String.t()]]) :: [[[String.t()]]]
+  def query(typed, same),
+    do: typed |> words() |> parts(same) |> Enum.map(fn ways -> Enum.map(ways, &spaced/1) end)
 
   defp parts([], _same), do: []
 
@@ -75,11 +61,13 @@ defmodule MishkaCommerce.Storefront.Terms do
   end
 
   defp longest(words, same) do
+    typed = Enum.map(words, &alike/1)
+
     found =
       for line <- same,
           phrase <- line,
-          said = String.split(phrase, " ", trim: true),
-          said != [] and List.starts_with?(words, said),
+          said = phrase |> spaced() |> Enum.map(&alike/1),
+          said != [] and List.starts_with?(typed, said),
           do: {line, length(said)}
 
     case Enum.max_by(found, &elem(&1, 1), fn -> nil end) do
@@ -88,18 +76,17 @@ defmodule MishkaCommerce.Storefront.Terms do
     end
   end
 
-  defp either(phrases, weights),
-    do: "(" <> Enum.map_join(phrases, " | ", &phrase(&1, weights)) <> ")"
-
-  defp phrase(phrase, weights) do
-    case String.split(phrase, " ", trim: true) do
-      [word] -> quoted(word, weights)
-      words -> "(" <> Enum.map_join(words, " & ", &quoted(&1, weights)) <> ")"
-    end
+  defp alike(word) do
+    word
+    |> String.normalize(:nfkd)
+    |> String.replace(~r/[\p{Mn}\x{0640}\x{200C}]/u, "")
+    |> String.replace(["ى", "ی"], "ي")
+    |> String.replace("ک", "ك")
+    |> String.replace("ة", "ه")
+    |> String.replace(~r/^ال(?=..)/u, "")
   end
 
-  defp quoted(word, weights),
-    do: "'" <> String.replace(word, ["'", "\\"], " ") <> "':*" <> weights
+  defp spaced(text), do: String.split(text, " ", trim: true)
 
   @doc """
   The lines a seller typed, `mug = cup = tumbler`, one a line, as lists of small letters; or what is wrong with them.

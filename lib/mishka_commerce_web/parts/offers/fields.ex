@@ -11,6 +11,7 @@ defmodule MishkaCommerceWeb.Parts.Offers.Fields do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias Ash.Changeset
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Buyers.Segments
   alias MishkaCommerce.Catalogue.Collections
   alias MishkaCommerce.Helpers.{FormStore, TimeZones}
@@ -154,13 +155,13 @@ defmodule MishkaCommerceWeb.Parts.Offers.Fields do
   @spec amount(map()) :: keyword()
   def amount(state) do
     case FormStore.currency(state) do
-      nil -> Money.options(state)
-      currency -> Money.options(state, min: 1, max: Kinds.most(currency))
+      nil -> Money.options(state, kept: :amount)
+      currency -> Money.options(state, kept: :amount, min: :above_zero, max: Kinds.most(currency))
     end
   end
 
   @spec cart_from(map()) :: keyword()
-  def cart_from(state), do: Money.options(state, min: 0, max: 999_999_900)
+  def cart_from(state), do: Money.options(state, kept: :amount, max: Amount.most())
 
   @doc """
   The segments of the store. Their names alone: who is in one is for who may see the buyers. One that was deleted since

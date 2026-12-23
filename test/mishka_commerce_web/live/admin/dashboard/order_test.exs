@@ -281,6 +281,20 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrderTest do
       refute there?(view, "give-back")
     end
 
+    test "money the order has is never called too much", %{site: site, world: world} do
+      world = world |> stripe() |> sold(:sale, paid: false)
+      order = World.thing(world, :sale)
+      payment = pay(world, order)
+
+      Ash.Seed.update!(payment, %{needs: :not_from_shop}, tenant: order.site_id)
+      refute there?(open(site, world), "late")
+
+      Ash.Seed.update!(payment, %{needs: :money_gone}, tenant: order.site_id)
+      view = open(site, world)
+      assert words(view, "commerce-order-late") =~ "$50.00 of this order is gone"
+      refute there?(view, "give-back")
+    end
+
     test "a link for the rest is made and shown", %{site: site, world: world} do
       Provider.start()
       view = open(site, world |> stripe() |> sold(:sale, paid: false))

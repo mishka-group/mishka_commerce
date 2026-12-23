@@ -70,7 +70,7 @@
       {
         "field": "price",
         "op": "lt",
-        "value": 5000
+        "value": "5000"
       }
     ],
     "in_menu": false,

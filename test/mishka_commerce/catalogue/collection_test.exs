@@ -80,7 +80,7 @@ defmodule MishkaCommerce.Catalogue.CollectionTest do
         act(
           world,
           "lowers a price",
-          &save(&1, :bowl, %{content: %{variants: [%{id: id, price_minor: 2000}]}})
+          &save(&1, :bowl, %{content: %{variants: [%{id: id, price: 2000}]}})
         )
 
       assert world |> assert_ok() |> contents(:cheap) |> Enum.sort() == [:bowl, :mug]
@@ -120,7 +120,7 @@ defmodule MishkaCommerce.Catalogue.CollectionTest do
     end
 
     test "needs one to eight rules that say something", %{world: world} do
-      facts = &%{name: &1, kind: :rule, rules: rules(&2)}
+      facts = &%{name: &1, kind: :rule, rules: rules(world, &2)}
       world |> makes(facts.("None", [])) |> assert_refused("one to eight")
       world |> makes(facts.("Gone", [{"season", "is", "May"}])) |> assert_refused("another look")
       world |> makes(facts.("Free", [{"price", "under", 0}])) |> assert_refused("another look")
@@ -131,7 +131,7 @@ defmodule MishkaCommerce.Catalogue.CollectionTest do
     end
 
     test "a rule is added and taken away, and the last one stays", %{world: world} do
-      [cheap, mugs] = rules([{"price", "under", 5000}, {"type", "is", "Mugs"}])
+      [cheap, mugs] = rules(world, [{"price", "under", 5000}, {"type", "is", "Mugs"}])
 
       world =
         world
@@ -242,7 +242,7 @@ defmodule MishkaCommerce.Catalogue.CollectionTest do
       |> does(
         :table,
         "adds a rule",
-        &MishkaCommerce.add_collection_rule(&1, rules([{"type", "is", "a"}]), &2)
+        &MishkaCommerce.add_collection_rule(&1, rules(world, [{"type", "is", "a"}]), &2)
       )
       |> assert_refused("no rules")
     end

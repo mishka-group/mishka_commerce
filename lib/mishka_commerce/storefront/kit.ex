@@ -70,11 +70,18 @@ defmodule MishkaCommerce.Storefront.Kit do
         }) :: [
           %{title: String.t(), text: String.t()}
         ]
-  def policy(slug, %{name: name, language: language}) do
+  def policy(slug, %{name: name, language: language} = store) do
     texts = priv(["storefront", "policies.json"]) |> read() |> Map.get(slug, %{})
 
     for %{"title" => title, "text" => text} <- nearest(texts, language) || texts["en"] || [],
-        do: %{title: title, text: String.replace(text, "%{store}", name)}
+        do: %{title: title, text: filled(text, name, store[:seller] || "")}
+  end
+
+  defp filled(text, name, seller) do
+    text
+    |> String.replace("%{store}", name)
+    |> String.replace("%{seller}", seller)
+    |> String.replace(~r/\n{3,}/, "\n\n")
   end
 
   @doc "What `said`, a map by language, says in `language` or in the first one it falls back to: `es` for `es-MX`, and never `zh` for `zh-Hant`."

@@ -14,6 +14,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductRow do
   import MishkaGervaz.Helpers, only: [resolve_label: 1]
 
   alias MishkaCmsCore.Localized
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerceWeb.Shared.Money, as: MoneyWords
   alias MishkaCommerceWeb.Shared.StoreName
@@ -125,9 +126,9 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductRow do
   end
 
   @doc "Its price, or the lowest and the highest of its variants."
-  @spec price(map()) :: MishkaCommerce.Money.t() | {term(), term()} | nil
-  def price(%{listed: %{from: money, to: money}}), do: money
-  def price(%{listed: %{from: from, to: to}}), do: {from, to}
+  @spec price(map()) :: Money.t() | {term(), term()} | nil
+  def price(%{listed: %{from: from, to: to}}),
+    do: if(Amount.same?(from, to), do: from, else: {from, to})
 
   @doc "Its price in words."
   @spec price_words(map()) :: String.t() | nil

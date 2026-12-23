@@ -18,10 +18,10 @@ defmodule MishkaCommerce.Pay.LifeTest do
 
   alias MishkaCommerce.Carts.Snapshot
   alias MishkaCommerce.Pay
-  alias MishkaCommerce.Pay.{Checkout, Moves, Payment}
+  alias MishkaCommerce.Pay.{Checkout, Moves}
   alias MishkaCommerce.Test.{Orders, Provider}
 
-  @by_hand :mark_paid in Enum.map(Ash.Resource.Info.actions(Payment), & &1.name)
+  @by_hand MishkaCommerce.Test.Pay.by_hand?()
   @prices %{"v1" => 5000, "v2" => 9000, "v3" => 3000}
   @carts [:mara, :tom]
   @ways if @by_hand,

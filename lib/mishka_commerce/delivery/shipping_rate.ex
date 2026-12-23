@@ -32,20 +32,24 @@ defmodule MishkaCommerce.Delivery.ShippingRate do
 
   alias MishkaCmsCore.Runtime.Resources.Changes.TenantFromSite
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Delivery.Calculations.WeightUnit
-  alias MishkaCommerce.Delivery.Changes.{InCurrency, OfItsKind, Placed}
+  alias MishkaCommerce.Delivery.Changes.{OfItsKind, Placed}
   alias MishkaCommerce.Delivery.{Kinds, ShippingZone}
   alias MishkaCommerce.Delivery.Validations.{Fits, Priced}
   alias MishkaCommerce.Resources.Changes.SealSecrets
+  alias MishkaCommerce.Store.Changes.InCurrency
+  alias MishkaCommerce.Store.Validations.OfStore
 
+  @amounts [:price, :per_kg, :free_from]
   @needed dgettext_noop("errors", "is required")
   @fields [
     :name,
     :takes,
     :kind,
-    :price_minor,
-    :per_kg_minor,
-    :free_from_minor,
+    :price,
+    :per_kg,
+    :free_from,
     :steps,
     :data,
     :offered
@@ -59,9 +63,14 @@ defmodule MishkaCommerce.Delivery.ShippingRate do
     end
 
     check_constraints do
-      check_constraint :price_minor, "shipping_rate_amounts",
-        check: "price_minor >= 0 AND per_kg_minor >= 0 AND free_from_minor >= 0",
+      check_constraint :price, "shipping_rate_amounts",
+        check: "(price).amount >= 0 AND (per_kg).amount >= 0 AND (free_from).amount >= 0",
         message: "is less than nothing"
+
+      check_constraint :price, "shipping_rate_one_currency",
+        check:
+          "(price).currency_code = currency AND (per_kg).currency_code = currency AND (free_from).currency_code = currency",
+        message: "is in another currency than the rate"
     end
 
     custom_indexes do
@@ -91,8 +100,8 @@ defmodule MishkaCommerce.Delivery.ShippingRate do
     field :takes, :string, derives: "sanitize(trim, squish)"
 
     sub_field :steps, {:array, :map}, structs: true, authorized_fields: true do
-      field :from_minor, :integer, enforce: true, derives: "validate(integer, min_len=0)"
-      field :price_minor, :integer, enforce: true, derives: "validate(integer, min_len=0)"
+      field :from, :map, enforce: true, validator: {Amount, :kept_field}
+      field :price, :map, enforce: true, validator: {Amount, :kept_field}
     end
   end
 
@@ -107,7 +116,8 @@ defmodule MishkaCommerce.Delivery.ShippingRate do
         validate present(:name), message: @needed
         validate present(:takes), message: @needed
         change TenantFromSite
-        change InCurrency
+        change {InCurrency, amounts: @amounts}
+        validate {OfStore, fields: @amounts}
         validate Fits
         change OfItsKind
         change {SealSecrets, attribute: :data, struct: &__MODULE__.data_struct/1}
@@ -124,6 +134,7 @@ defmodule MishkaCommerce.Delivery.ShippingRate do
       validate {TenantContext, require_master: false}
       validate present(:name), message: @needed
       validate present(:takes), message: @needed
+      validate {OfStore, fields: @amounts}
       validate Fits
       change OfItsKind
       change {SealSecrets, attribute: :data, struct: &__MODULE__.data_struct/1}
@@ -169,24 +180,21 @@ defmodule MishkaCommerce.Delivery.ShippingRate do
       description "How its price is worked out (`MishkaCommerce.Delivery.Kinds`)."
     end
 
-    attribute :price_minor, :integer do
+    attribute :price, Amount do
       allow_nil? false
-      default 0
       public? true
       constraints min: 0
     end
 
-    attribute :per_kg_minor, :integer do
+    attribute :per_kg, Amount do
       allow_nil? false
-      default 0
       public? true
       constraints min: 0
       description "What each kilogram after the first adds."
     end
 
-    attribute :free_from_minor, :integer do
+    attribute :free_from, Amount do
       allow_nil? false
-      default 0
       public? true
       constraints min: 0
       description "What the items come to for a free delivery, 0 for never."
@@ -197,7 +205,8 @@ defmodule MishkaCommerce.Delivery.ShippingRate do
       default []
       public? true
       constraints max_length: 6
-      description "`from_minor` and `price_minor` of each step of `by_total`, the lowest first."
+
+      description "`from` and `price` of each step of `by_total`, the lowest first, each as `Amount.kept/1` keeps it."
     end
 
     attribute :data, :map do

@@ -54,7 +54,7 @@ defmodule MishkaCommerce.VisitorLeaksTest do
 
   describe "a visitor who filters or sorts on what is hidden is refused" do
     setup do
-      hidden = [%{price_minor: 2000, cost_minor: 700, low_from: 3}]
+      hidden = [%{price: 2000, cost: 700, low_from: 3}]
       world = world() |> store(:kiln) |> live(:mug, tags: ["secret"], variants: hidden)
       world = world |> live(:box, parts: [mug: 1]) |> person(:owner)
 
@@ -89,13 +89,13 @@ defmodule MishkaCommerce.VisitorLeaksTest do
         end
 
       for place <- [
-            {Variant, "cost_minor"},
+            {Variant, "cost"},
             {Variant, "low_from"},
             {Variant, "public_product.tags"},
             {Product, "tags"},
             {Product, "kind_data"},
-            {Product, "public_variants.cost_minor"},
-            {Product, "public_parts.public_part_variant.cost_minor"},
+            {Product, "public_variants.cost"},
+            {Product, "public_parts.public_part_variant.cost"},
             {Product, "public_related.public_related_product.tags"}
           ],
           do: assert(place in asked)
@@ -108,10 +108,9 @@ defmodule MishkaCommerce.VisitorLeaksTest do
       assert [%{"id" => ^mug}] = products
 
       for {path, places} <- [
-            {"/products",
-             ~w(tags kind_data draft_step public_variants.cost_minor variants.cost_minor
+            {"/products", ~w(tags kind_data draft_step public_variants.cost variants.cost
                 public_related.public_related_product.tags)},
-            {"/variants", ~w(cost_minor low_from kind_data public_product.tags product.tags)}
+            {"/variants", ~w(cost low_from kind_data public_product.tags product.tags)}
           ],
           place <- places do
         inside = place |> String.split(".") |> Enum.map_join(&"[#{&1}]")

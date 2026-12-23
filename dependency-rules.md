@@ -88,6 +88,12 @@ _The JSON:API extension for the Ash Framework._
 
 [ash_json_api usage rules](deps/ash_json_api/usage-rules.md)
 <!-- ash_json_api-end -->
+<!-- ash_money-start -->
+## ash_money usage
+_The extension for working with money types in Ash._
+
+[ash_money usage rules](deps/ash_money/usage-rules.md)
+<!-- ash_money-end -->
 <!-- ash_oban-start -->
 ## ash_oban usage
 _The extension for integrating Ash resources with Oban._

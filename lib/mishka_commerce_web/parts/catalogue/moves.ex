@@ -335,7 +335,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Moves do
   defp lacks(%{field: :name}), do: gettext("no name in the main language")
   defp lacks(%{field: :photos}), do: gettext("no photo")
   defp lacks(%{field: :variants}), do: gettext("nothing on sale")
-  defp lacks(%{field: :price_minor}), do: gettext("no price")
+  defp lacks(%{field: :price}), do: gettext("no price")
   defp lacks(_another), do: nil
 
   @doc "Makes a draft copy of the product and says so, with a link to it."

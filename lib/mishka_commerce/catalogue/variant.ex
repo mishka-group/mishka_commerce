@@ -8,13 +8,13 @@ defmodule MishkaCommerce.Catalogue.Variant do
   value of each option of the product, `%{"Size" => "250 ml"}`, and is empty for a product with none. A
   product always has at least one variant, and at most 24.
 
-  Money is in the smallest unit of the store's currency (ADR 0004). A price may be missing while the
+  Money is in the store's currency (`MishkaCommerce.Amount`), and its three amounts never are in two. A price may be missing while the
   product is a draft; a product is live with a price on every variant it sells. A variant that is not
   `active` stays with its history and is not for sale.
 
   ## What a visitor never gets
 
-  `cost_minor`, `low_from` and `kind_data` are for who holds `admin:dashboard:commerce:catalogue` in this
+  `cost`, `low_from` and `kind_data` are for who holds `admin:dashboard:commerce:catalogue` in this
   store, whatever action or relationship reads the row (`field_policies`). A visitor's reads leave
   them out too (`:public_read`, `:public_by_ids`).
 
@@ -39,19 +39,23 @@ defmodule MishkaCommerce.Catalogue.Variant do
 
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
+  alias MishkaCommerce.Amount
+  alias MishkaCommerce.Catalogue.Calculations.PriceMinor
   alias MishkaCommerce.Catalogue.Changes.{LowMoved, PriceMoved, Version}
   alias MishkaCommerce.Catalogue.Validations.{CompareAt, OwnPrice}
+  alias MishkaCommerce.Store.Validations.OfStore
 
   @names ["admin:dashboard:commerce:catalogue", "admin:api:commerce:catalogue"]
-  @hidden [:cost_minor, :low_from, :kind_data]
+  @range [min: "0.0001", max: Amount.most()]
+  @hidden [:cost, :low_from, :kind_data]
   @public [
     :id,
     :site_id,
     :product_id,
     :sku,
     :option_values,
-    :price_minor,
-    :compare_at_minor,
+    :price,
+    :compare_at,
     :barcode,
     :weight_grams,
     :position,
@@ -63,9 +67,9 @@ defmodule MishkaCommerce.Catalogue.Variant do
   @fields [
     :sku,
     :option_values,
-    :price_minor,
-    :compare_at_minor,
-    :cost_minor,
+    :price,
+    :compare_at,
+    :cost,
     :barcode,
     :weight_grams,
     :low_from,
@@ -78,6 +82,22 @@ defmodule MishkaCommerce.Catalogue.Variant do
     table "mishka_commerce_variants"
     calculations_to_sql sku_key: "lower(sku)"
 
+    check_constraints do
+      check_constraint :price, "variant_amounts",
+        check: "price IS NULL OR (price).amount > 0",
+        message: "must be more than 0"
+
+      check_constraint :price, "variant_most",
+        check:
+          "(price).amount <= #{Amount.most()} AND (compare_at).amount <= #{Amount.most()} AND (cost).amount <= #{Amount.most()}",
+        message: "is more than a price can be"
+
+      check_constraint :compare_at, "variant_one_currency",
+        check:
+          "(compare_at).currency_code = (price).currency_code AND (cost).currency_code = (price).currency_code",
+        message: "is in another currency than the price"
+    end
+
     references do
       reference :public_product,
         on_delete: :delete,
@@ -87,7 +107,10 @@ defmodule MishkaCommerce.Catalogue.Variant do
 
     custom_indexes do
       index [:barcode], where: "barcode IS NOT NULL"
-      index [:product_id, :price_minor], where: "active"
+
+      index [:product_id, "((price).amount)"],
+        where: "active",
+        name: "mishka_commerce_variants_price_index"
     end
   end
 
@@ -133,8 +156,8 @@ defmodule MishkaCommerce.Catalogue.Variant do
     update :reprice do
       description "Changes the price of one variant, from a list."
       require_atomic? false
-      accept [:price_minor, :compare_at_minor]
-      validate present(:price_minor)
+      accept [:price, :compare_at]
+      validate present(:price)
       validate OwnPrice
       validate {TenantContext, require_master: false}
       change Version
@@ -153,13 +176,13 @@ defmodule MishkaCommerce.Catalogue.Variant do
     update :system_follow_parts do
       description "Gives a set the price its parts come to."
       require_atomic? false
-      accept [:price_minor, :compare_at_minor]
+      accept [:price, :compare_at]
       change Version
     end
 
     read :public_read do
       description "What a visitor may read: the variants on sale of the live products."
-      filter expr(active and not is_nil(price_minor) and product.status == :live)
+      filter expr(active and not is_nil(price) and product.status == :live)
       prepare build(select: @public, sort: [:position])
     end
 
@@ -167,9 +190,7 @@ defmodule MishkaCommerce.Catalogue.Variant do
       description "The variants on sale among `ids`, for a cart: one query for all of them."
       argument :ids, {:array, :uuid}, allow_nil?: false
 
-      filter expr(
-               id in ^arg(:ids) and active and not is_nil(price_minor) and product.status == :live
-             )
+      filter expr(id in ^arg(:ids) and active and not is_nil(price) and product.status == :live)
 
       prepare build(select: @public)
     end
@@ -195,8 +216,13 @@ defmodule MishkaCommerce.Catalogue.Variant do
     end
   end
 
+  preparations do
+    prepare build(load: [:price_minor]), where: action_is([:read, :public_read, :master_read])
+  end
+
   validations do
     validate CompareAt
+    validate {OfStore, fields: [:price, :compare_at, :cost]}
   end
 
   attributes do
@@ -214,22 +240,22 @@ defmodule MishkaCommerce.Catalogue.Variant do
       description "Its value of each option, by the option's name."
     end
 
-    attribute :price_minor, :integer do
+    attribute :price, Amount do
       public? true
-      constraints min: 1, max: 2_000_000_000
+      constraints @range
     end
 
-    attribute :compare_at_minor, :integer do
+    attribute :compare_at, Amount do
       public? true
-      constraints min: 1, max: 2_000_000_000
+      constraints @range
       description "The price before, shown struck through. Higher than the price, or nothing."
     end
 
-    attribute :cost_minor, :integer do
+    attribute :cost, Amount do
       public? true
       filterable? false
       sortable? false
-      constraints min: 0, max: 2_000_000_000
+      constraints min: 0, max: Amount.most()
       description "What it costs the store. Never shown to a visitor."
     end
 
@@ -311,12 +337,22 @@ defmodule MishkaCommerce.Catalogue.Variant do
       description "What a picker of a variant searches in: what its product is known as, and its SKU."
     end
 
+    calculate :price_worth, :decimal, expr(price[:amount]) do
+      description "Its price as a number, for a sort: every price of a store is in one currency."
+    end
+
+    calculate :price_minor, :integer, PriceMinor do
+      description "Its price in the smallest unit, for the orders until they keep amounts themselves."
+    end
+
     calculate :charged_in, :string, expr(product.charged_in) do
       description "The currency its price is in: its store's."
     end
 
     calculate :options_label, :string, MishkaCommerce.Catalogue.Calculations.OptionsLabel do
-      description "Its values on one line, in the order of the product's options."
+      argument :language, :string
+
+      description "Its values on one line, in the order of the product's options, in the words of `language` when it is given."
     end
 
     calculate :look, :struct, {MishkaCommerce.Catalogue.Calculations.Look, of: :variant} do

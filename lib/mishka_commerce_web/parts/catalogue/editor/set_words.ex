@@ -10,7 +10,9 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.SetWords do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  alias MishkaCommerce.Money
+  alias MishkaCmsCore.Localized
+  alias MishkaCommerce.Amount
+  alias MishkaCommerce.Catalogue.SetPrice
   alias MishkaCommerceWeb.FieldTypes.Money, as: Typed
   alias MishkaCommerceWeb.Parts.Catalogue.Editor.{Draft, Held}
 
@@ -22,16 +24,16 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.SetWords do
     do: gettext("{$count} to sell", count: count)
 
   @doc "What the units of a part cost together, or a dash while it has no price."
-  @spec together(map(), String.t() | nil) :: String.t()
-  def together(part, currency) do
+  @spec together(map()) :: String.t()
+  def together(part) do
     case cost(part) do
       nil -> "–"
-      minor -> money(minor, currency)
+      cost -> Amount.words(cost)
     end
   end
 
-  defp cost(%{"minor" => minor} = part) when is_integer(minor), do: minor * units(part)
-  defp cost(_no_price), do: nil
+  defp cost(%{"price" => price} = part),
+    do: with(%Money{} = one <- Amount.held(price), do: Money.mult!(one, units(part)))
 
   defp units(%{"quantity" => typed}) do
     case Integer.parse(String.trim(typed)) do
@@ -40,24 +42,33 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.SetWords do
     end
   end
 
-  defp money(minor, currency) do
-    case Money.new(minor, currency) do
-      {:ok, money} -> Money.format(money)
-      _no_currency -> to_string(minor)
-    end
-  end
-
   @doc "What the parts add up to, and what the set costs beside that."
   @spec price(map()) :: String.t()
   def price(state) do
     %{"parts" => parts, "variants" => [variant | _more]} = Draft.held(state)
     currency = Held.about(state).currency
-    sum = Enum.sum_by(parts, &(cost(&1) || 0))
-    said = money(sum, currency)
 
+    case for(part <- parts, cost = cost(part), do: {cost, 1}) do
+      [] -> beside(nil, variant, currency, state)
+      costs -> costs |> Amount.sum() |> beside(variant, currency, state)
+    end
+  end
+
+  defp beside(sum, variant, currency, state) do
     if Held.follows_parts?(state),
-      do: follows(sum, percent(state), currency, said),
-      else: own(Typed.read(variant["price"], currency: currency), sum, currency, said)
+      do: follows(sum, percent(state), said(sum, currency)),
+      else: variant["price"] |> own_price(currency) |> own(sum, said(sum, currency))
+  end
+
+  defp said(%Money{} = sum, _currency), do: Amount.words(sum)
+  defp said(nil, nil), do: Localized.number(0)
+  defp said(nil, currency), do: currency |> Money.zero() |> Amount.words()
+
+  defp own_price(typed, currency) do
+    case Typed.read(typed, kept: :amount, currency: currency) do
+      {:ok, price} -> price
+      {:error, _unreadable} -> nil
+    end
   end
 
   defp percent(state) do
@@ -67,32 +78,32 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.SetWords do
     end
   end
 
-  defp follows(sum, percent, currency, said) do
+  defp follows(sum, percent, said) do
     gettext("The parts add up to {$sum}. Minus {$percent}% the set costs {$price}.",
       sum: said,
       percent: percent,
-      price: money(round(sum * (100 - percent) / 100), currency)
+      price: if(sum, do: [{sum, 1}] |> SetPrice.sum(percent) |> Amount.words(), else: said)
     )
   end
 
-  defp own({:ok, price}, sum, currency, said) when is_integer(price) and price < sum do
-    gettext("The parts add up to {$sum}. Its own price, {$price}, saves the buyer {$saved}.",
-      sum: said,
-      price: money(price, currency),
-      saved: money(sum - price, currency)
-    )
-  end
-
-  defp own({:ok, price}, _sum, currency, said) when is_integer(price) do
-    gettext(
-      "The parts add up to {$sum}. Its own price, {$price}, is not below that, so the set saves the buyer nothing.",
-      sum: said,
-      price: money(price, currency)
-    )
-  end
-
-  defp own(_no_price, _sum, _currency, said),
+  defp own(nil, _sum, said),
     do: gettext("The parts add up to {$sum}. Type its own price in the variant above.", sum: said)
+
+  defp own(price, sum, said) do
+    if sum && Amount.compare(price, sum) == :lt do
+      gettext("The parts add up to {$sum}. Its own price, {$price}, saves the buyer {$saved}.",
+        sum: said,
+        price: Amount.words(price),
+        saved: sum |> Money.sub!(price) |> Amount.words()
+      )
+    else
+      gettext(
+        "The parts add up to {$sum}. Its own price, {$price}, is not below that, so the set saves the buyer nothing.",
+        sum: said,
+        price: Amount.words(price)
+      )
+    end
+  end
 
   @doc "How many sets the parts allow now."
   @spec stock(map()) :: String.t()

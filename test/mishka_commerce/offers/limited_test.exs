@@ -14,6 +14,7 @@ defmodule MishkaCommerce.Offers.LimitedTest do
   import MishkaCommerce.Test.Catalogue
   import MishkaCommerce.Test.Offers
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.{Offers, Test}
   alias MishkaCommerce.Offers.{Discount, Figures}
 
@@ -33,12 +34,13 @@ defmodule MishkaCommerce.Offers.LimitedTest do
 
   defp lines(world) do
     [
-      %{id: "mug", unit_minor: 2_000, quantity: 1, product_id: thing(world, :mug).id},
-      %{id: "bowl", unit_minor: 9_000, quantity: 1, product_id: thing(world, :bowl).id}
+      %{id: "mug", unit: "20.00", quantity: 1, product_id: thing(world, :mug).id},
+      %{id: "bowl", unit: "90.00", quantity: 1, product_id: thing(world, :bowl).id}
     ]
   end
 
-  defp off(world, code), do: price(world, code, by: :mara, cart: [lines: lines(world)]).off_minor
+  defp off(world, code),
+    do: Amount.plain(price(world, code, by: :mara, cart: [lines: lines(world)]).off)
 
   test "takes off what is in the collection, by hand or by a rule", %{world: world} do
     world =
@@ -47,9 +49,9 @@ defmodule MishkaCommerce.Offers.LimitedTest do
       |> discount(:by_rule, code: "DEAR10", collection_ids: [thing(world, :dear).id])
       |> discount(:one, code: "MUG10", product_ids: [thing(world, :mug).id])
 
-    assert off(world, "TABLE10") == 200
-    assert off(world, "DEAR10") == 900
-    assert off(world, "MUG10") == 200
+    assert off(world, "TABLE10") == "2.00"
+    assert off(world, "DEAR10") == "9.00"
+    assert off(world, "MUG10") == "2.00"
   end
 
   test "is refused at the order when the product left the collection meanwhile", %{world: world} do
@@ -68,7 +70,7 @@ defmodule MishkaCommerce.Offers.LimitedTest do
     world = discount(world, :by_hand, code: "TABLE10", collection_ids: [table.id])
     MishkaCommerce.remove_collection!(table, as(world))
 
-    assert off(world, "TABLE10") == 0
+    assert off(world, "TABLE10") == "0.00"
 
     assert %{percent: 20} =
              MishkaCommerce.update_discount!(thing(world, :by_hand), %{percent: 20}, as(world))
@@ -129,7 +131,7 @@ defmodule MishkaCommerce.Offers.LimitedTest do
         world = emptied(world, field)
 
         assert %{state: :idle} = thing(world, :sale)
-        assert off(world, "SALE10") == 0
+        assert off(world, "SALE10") == "0.00"
 
         assert world |> saves(%{field => unquote(none)}) |> refused(field) =~ "is deleted"
         assert {:ok, %{percent: 20}} = saves(world, %{percent: 20})
@@ -199,6 +201,6 @@ defmodule MishkaCommerce.Offers.LimitedTest do
   test "the seller's own try counts the collections too", %{world: world} do
     world = discount(world, :by_hand, code: "TABLE10", collection_ids: [thing(world, :table).id])
     cart = cart(world, lines: lines(world))
-    assert Offers.try_out(cart, thing(world, :by_hand)).off_minor == 200
+    assert Amount.plain(Offers.try_out(cart, thing(world, :by_hand)).off) == "2.00"
   end
 end

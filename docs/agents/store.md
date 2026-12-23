@@ -24,11 +24,12 @@ and `provision.ex` beside it. Decisions: ADR 0004, 0009, 0010, 0025. Current.
 | `Store.Helpers.ShopLanguages.shown/1` | the languages of the shop. The languages themselves are the site's |
 | `Store.Helpers.ShopLanguages.to_read/2` | the languages whose texts stand in for each other when a buyer reads, in order. Whatever a buyer reads takes the first text there is |
 | `Store.Mailboxes.quiet?/2`, `key/2` | whether an address may be written to, and the key of its stop link. Asked as each email leaves |
-| `Money` | an integer in minor units with its currency; `parse/3`, `format/2`, `allocate/2` for a split with no cent lost |
+| `Amount` | the type of an amount and what a shop does with one: [money.md](money.md) |
 
 ## What must stay true
 
-- **An amount column is named `<name>_minor`**: that is how the store's currency becomes fixed once an amount exists.
+- **An amount column has the type `MishkaCommerce.Amount`**: that is how the store's currency becomes fixed once an amount
+  exists (`Validations.NoAmounts.columns/0`), and a test holds it against the columns of the database.
 - **A rate** has 8 decimals, is above 0, and one that is over three times off the provider's is refused.
 - **A form two people may have open** has the fragment `EditedByPeople` and `on_error &Meanwhile.on_error/2`.
 - **A secret** is named by its struct (`Helpers.Secret.names/1`), sealed by `Changes.SealSecrets` and never sent back to a

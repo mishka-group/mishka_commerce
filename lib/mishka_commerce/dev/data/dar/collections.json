@@ -73,7 +73,7 @@
       {
         "field": "price",
         "op": "lt",
-        "value": 10000
+        "value": "100.00"
       },
       {
         "field": "stock",

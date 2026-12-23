@@ -26,8 +26,8 @@ defmodule MishkaCommerce.Conditions do
   require Ash.Query
 
   alias MishkaCmsCore.Localized
+  alias MishkaCommerce.{Amount, Failure, Plugins}
   alias MishkaCommerce.Conditions.Condition
-  alias MishkaCommerce.{Failure, Money, Plugins}
 
   @doc "What can be asked in a store, with what its plugins add at the end."
   @callback all(site_id :: String.t() | nil) :: [map()]
@@ -53,7 +53,8 @@ defmodule MishkaCommerce.Conditions do
 
   @doc """
   What the condition of a plugin's field comes to over `resource`, `false` when nobody can say. A number reaches the plugin
-  as one type, an integer or, for a field with `decimals`, a `Decimal` (`MishkaCommerce.Conditions.Condition.number/2`).
+  as one type, an integer or, for a field with `decimals`, a `Decimal` (`MishkaCommerce.Conditions.Condition.number/2`), and an
+  amount as a `Money`.
   """
   @spec of_plugin(module(), module(), map(), String.t()) :: term()
   def of_plugin(contract, resource, %{"field" => key} = condition, site_id) do
@@ -73,6 +74,7 @@ defmodule MishkaCommerce.Conditions do
   end
 
   defp handed(%{kind: :number} = asks, value), do: Condition.number(asks, value)
+  defp handed(%{kind: :money}, value), do: Amount.held(value)
   defp handed(_asks, value), do: value
 
   @doc "Every one of `conditions` as one expression, or with `:any` at least one. No condition holds for nothing."
@@ -142,9 +144,8 @@ defmodule MishkaCommerce.Conditions do
   defp value(%{kind: :choice, choices: choices}, value),
     do: Enum.find_value(choices, fn {label, one} -> one == value && label end)
 
-  defp value(%{kind: :money, currency: currency}, minor) when is_integer(minor) do
-    {:ok, money} = Money.new(minor, currency)
-    Money.format(money)
+  defp value(%{kind: :money}, value) do
+    with %Money{} = money <- Amount.held(value), do: Amount.words(money)
   end
 
   defp value(field, value) when is_integer(value),

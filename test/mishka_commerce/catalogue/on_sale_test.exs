@@ -8,6 +8,7 @@ defmodule MishkaCommerce.Catalogue.OnSaleTest do
   import MishkaCommerce.Test.Catalogue
   import MishkaCommerce.Test.Stock
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Catalogue.{OnSale, Product}
   alias MishkaCommerce.Hooks.Doctor
   alias MishkaCommerce.{Repo, Stock}
@@ -23,7 +24,7 @@ defmodule MishkaCommerce.Catalogue.OnSaleTest do
 
   defp prices(world, product, minor) do
     variant = variant(world, elem(product, 0), elem(product, 1))
-    MishkaCommerce.reprice_variant!(variant, %{price_minor: minor}, as(world))
+    MishkaCommerce.reprice_variant!(variant, %{price: money_of(world, minor)}, as(world))
     world
   end
 
@@ -122,7 +123,7 @@ defmodule MishkaCommerce.Catalogue.OnSaleTest do
       world = live(world, :box, parts: [whisk: 2], price: 3000)
       assert_kept(world, :box, {true, 3000})
       {:ok, saved} = save(world, :whisk, %{count_stock: false})
-      assert {saved.sold_out, saved.price_from} == {false, 900}
+      assert {saved.sold_out, saved.price_from} == {false, Amount.of("USD", 9)}
       world |> assert_kept(:whisk, {false, 900}) |> assert_kept(:box, {false, 3000})
     end
 
@@ -141,7 +142,7 @@ defmodule MishkaCommerce.Catalogue.OnSaleTest do
   describe "set right" do
     defp spoil(world) do
       Repo.query!(
-        "UPDATE mishka_commerce_products SET sold_out = NOT sold_out, price_from = 1 WHERE site_id = $1",
+        "UPDATE mishka_commerce_products SET sold_out = NOT sold_out, price_from = '(USD,0.01)' WHERE site_id = $1",
         [Ecto.UUID.dump!(site_id(world))]
       )
 

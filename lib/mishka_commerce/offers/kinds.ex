@@ -11,18 +11,13 @@ defmodule MishkaCommerce.Offers.Kinds do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Localized
-  alias MishkaCommerce.{Failure, Money, Plugins}
+  alias MishkaCommerce.{Amount, Failure, Plugins}
+  alias MishkaCommerce.Helpers.Worth
   alias MishkaCommerce.Offers.{Cart, Offer}
   alias MishkaCommerce.Plugin.DiscountKind
 
   @built_in ["percent", "amount", "buy_x_get_y", "free_delivery"]
-  @most %{
-    "USD" => 100_000,
-    "EUR" => 100_000,
-    "GBP" => 100_000,
-    "JPY" => 100_000,
-    "AED" => 400_000
-  }
+  @most 1_000
 
   @doc "What a store gives with no plugin on."
   @spec built_in() :: [String.t()]
@@ -41,10 +36,13 @@ defmodule MishkaCommerce.Offers.Kinds do
   def plugin(kind, _site_id) when kind in @built_in, do: {:ok, nil}
   def plugin(kind, site_id), do: Plugins.fetch(DiscountKind, kind, site_id)
 
-  @doc "The most one discount may take off as an amount, in the currency's smallest unit."
-  @spec most(String.t()) :: pos_integer()
-  def most(currency),
-    do: Map.get_lazy(@most, currency, fn -> 1_000 * Integer.pow(10, Money.digits(currency)) end)
+  @doc """
+  The most one discount may take off as an amount: $1,000, and in another currency about what that is worth
+  (`MishkaCommerce.Helpers.Worth`).
+  """
+  @spec most(String.t()) :: Money.t()
+  def most("AED"), do: Amount.of("AED", 4 * @most)
+  def most(currency), do: Amount.of(currency, @most * Worth.scale(currency))
 
   @doc "The struct a kind's own fields are, nil when it has none."
   @spec fields(String.t(), String.t()) :: module() | nil
@@ -85,14 +83,22 @@ defmodule MishkaCommerce.Offers.Kinds do
   end
 
   @doc "What a plugin's kind takes off each line. One that fails, or answers something else, takes nothing."
-  @spec take_off(Offer.t(), [{Cart.Lines.t(), non_neg_integer()}], String.t()) :: %{
-          String.t() => integer()
+  @spec take_off(Offer.t(), [{Cart.Lines.t(), Money.t()}], String.t()) :: %{
+          String.t() => Money.t()
         }
   def take_off(%Offer{plugin: plugin, data: data}, lines, currency) do
     case Failure.guarded(plugin, :take_off, [data, lines, currency]) do
-      {:ok, {:ok, %{} = off}} -> Map.filter(off, fn {_id, minor} -> is_integer(minor) end)
+      {:ok, {:ok, %{} = off}} -> in_currency(off, currency)
       _failed_or_wrong -> %{}
     end
+  end
+
+  defp in_currency(off, currency) do
+    for {id, %Money{} = given} <- off,
+        %Money{currency: own} = amount <- [Amount.held(given)],
+        to_string(own) == currency,
+        into: %{},
+        do: {id, amount}
   end
 
   @doc """
@@ -102,10 +108,8 @@ defmodule MishkaCommerce.Offers.Kinds do
   def gives(%{kind: "percent", percent: percent}) when is_integer(percent),
     do: gettext("{$percent} off", percent: Localized.number(percent / 100, format: :percent))
 
-  def gives(%{kind: "amount", amount_minor: minor, currency: currency}) when is_integer(minor) do
-    {:ok, money} = Money.new(minor, currency)
-    gettext("{$amount} off", amount: Money.format(money))
-  end
+  def gives(%{kind: "amount", amount: %Money{} = amount}),
+    do: gettext("{$amount} off", amount: Amount.words(amount))
 
   def gives(%{kind: "free_delivery"}), do: gettext("Free delivery")
 

@@ -83,8 +83,8 @@ defmodule MishkaCommerceWeb.Parts.Delivery.Fields do
 
   defp money(state, what) do
     case FormStore.currency(state) do
-      nil -> Money.options(state)
-      currency -> Money.options(state, max: Kinds.most(what, currency))
+      nil -> Money.options(state, kept: :amount)
+      currency -> Money.options(state, kept: :amount, max: Kinds.most(what, currency))
     end
   end
 

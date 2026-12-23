@@ -10,7 +10,6 @@ defmodule MishkaCommerce.Catalogue.Helpers.Stores do
 
   require Ash.Query
 
-  alias MishkaCommerce.Money
   alias MishkaCommerce.Stock.Location
   alias MishkaCommerce.Store.StoreProfile
 
@@ -43,11 +42,4 @@ defmodule MishkaCommerce.Catalogue.Helpers.Stores do
     |> Ash.read!(authorize?: false)
     |> MapSet.new(& &1.site_id)
   end
-
-  @doc "The amount as money, or nothing while there is no price or no currency."
-  @spec money(integer() | nil, String.t() | nil) :: Money.t() | nil
-  def money(minor, currency) when is_integer(minor) and is_binary(currency),
-    do: %Money{minor: minor, currency: currency}
-
-  def money(_minor, _currency), do: nil
 end

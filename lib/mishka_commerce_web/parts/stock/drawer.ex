@@ -14,8 +14,8 @@ defmodule MishkaCommerceWeb.Parts.Stock.Drawer do
 
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Localized
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Helpers.Bidi
-  alias MishkaCommerce.Money
   alias MishkaCommerce.Stock.Sheet
   alias MishkaCommerceWeb.{Components, Design}
   alias MishkaCommerceWeb.Parts.Stock.{Log, Words}
@@ -186,17 +186,17 @@ defmodule MishkaCommerceWeb.Parts.Stock.Drawer do
     </Components.drawer_section>
     <Components.drawer_section title={gettext("Worth")} testid="commerce-stock-variant-worth">
       <Components.facts lines>
-        <:fact :if={@shelf.cost_minor} label={gettext("Cost of one")}>
-          {money(@shelf.cost_minor, @variant.currency)}
+        <:fact :if={@shelf.cost} label={gettext("Cost of one")}>
+          {Amount.words(@shelf.cost)}
         </:fact>
         <:fact
-          :if={@shelf.cost_minor && !@shelf.is_set}
+          :if={@shelf.cost && !@shelf.is_set}
           label={gettext("On the shelf at cost")}
         >
-          {money(@shelf.cost_minor * @shelf.on_shelf, @variant.currency)}
+          {@shelf.cost |> Money.mult!(@shelf.on_shelf) |> Amount.words()}
         </:fact>
-        <:fact :if={@shelf.price_minor} label={gettext("Price")}>
-          {money(@shelf.price_minor, @variant.currency)}
+        <:fact :if={@shelf.price} label={gettext("Price")}>
+          {Amount.words(@shelf.price)}
         </:fact>
       </Components.facts>
     </Components.drawer_section>
@@ -224,11 +224,6 @@ defmodule MishkaCommerceWeb.Parts.Stock.Drawer do
   defp sold_out(:pre_order), do: gettext("It is sold ahead")
   defp sold_out(:email), do: gettext("Buyers can ask for an email")
   defp sold_out(_stop), do: gettext("It stops selling")
-
-  defp money(minor, currency) do
-    {:ok, money} = Money.new(minor, currency)
-    Money.format(money)
-  end
 
   ## One place
 

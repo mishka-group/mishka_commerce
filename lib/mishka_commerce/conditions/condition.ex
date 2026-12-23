@@ -11,6 +11,8 @@ defmodule MishkaCommerce.Conditions.Condition do
   `asks` is the field as the store has it now (`c:MishkaCommerce.Conditions.all/1`), a plugin's too: it says how one may
   compare and what kind of value it takes. A key that is none of these is refused.
 
+  An amount is in the field's `currency`, kept as `MishkaCommerce.Amount.kept/1` keeps it, and its `min` and `max` are a `Money`.
+
   A number is whole unless its field has `decimals`, and is held to the field's `min` and `max` whether it comes as `4` or as
   `"4"`. `number/2` is the one reading of it.
   """
@@ -19,11 +21,9 @@ defmodule MishkaCommerce.Conditions.Condition do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias GuardedStruct.Validate
+  alias MishkaCommerce.Amount
 
-  @values %{
-    text: "sanitize(trim) validate(string, not_empty, max_len=200)",
-    money: "validate(integer, min_len=0)"
-  }
+  @text "sanitize(trim) validate(string, not_empty, max_len=200)"
 
   guardedstruct authorized_fields: true, main_validator: {__MODULE__, :answers} do
     field :asks, map(), enforce: true, doc: "The field as the store has it now."
@@ -56,12 +56,18 @@ defmodule MishkaCommerce.Conditions.Condition do
     end
   end
 
-  defp value?(%{kind: kind} = asks, value) when is_map_key(@values, kind) do
-    match?({:ok, _value}, Validate.run(@values[kind], value)) and
-      (is_binary(value) or within?(asks, value))
-  end
+  defp value?(%{kind: :text}, value), do: match?({:ok, _value}, Validate.run(@text, value))
+  defp value?(%{kind: :money} = asks, value), do: amount?(asks, Amount.held(value))
 
   defp value?(_unknown_kind, _value), do: false
+
+  defp amount?(%{currency: currency} = asks, %Money{} = amount) do
+    to_string(amount.currency) == currency and not Money.negative?(amount) and
+      Amount.compare(amount, asks[:min] || amount) != :lt and
+      Amount.compare(amount, asks[:max] || amount) != :gt
+  end
+
+  defp amount?(_asks, _no_amount), do: false
 
   defp within?(asks, value),
     do:

@@ -30,6 +30,8 @@ defmodule MishkaCommerce.Orders.Making do
   alias MishkaCommerce.{Buyers, Offers}
   alias MishkaCommerce.Buyers.Customer
   alias MishkaCommerce.Carts.Snapshot
+  alias MishkaCommerce.Delivery.Helpers.WholeNumbers
+  alias MishkaCommerce.Money, as: Old
   alias MishkaCommerce.Offers.Cart
   alias MishkaCommerce.Orders.{Bill, Order, Paying}
   alias MishkaCommerce.Store.StoreProfile
@@ -151,7 +153,8 @@ defmodule MishkaCommerce.Orders.Making do
          {:ok, sent} <- Bill.delivery(lines, place, wanted.delivery, site_id),
          {:ok, applied} <- priced(lines, sent, wanted, buyer, profile),
          lines = Enum.map(lines, &off(&1, applied)),
-         sent = %{sent | delivery_minor: max(sent.delivery_minor - applied.delivery_off_minor, 0)},
+         less = WholeNumbers.minor(applied.delivery_off),
+         sent = %{sent | delivery_minor: max(sent.delivery_minor - less, 0)},
          {:ok, taxed} <- taxed(lines, sent, place, buyer, wanted, profile) do
       built(taxed, sent, applied, place, buyer, wanted, profile)
     end
@@ -191,11 +194,12 @@ defmodule MishkaCommerce.Orders.Making do
     {:ok, cart} =
       Cart.builder(%{
         currency: currency,
-        delivery_minor: sent.delivery_minor,
+        delivery: Old.at(sent.delivery_minor, currency),
         lines:
           for line <- lines do
             line
             |> Map.take([:unit_minor, :quantity, :product_id])
+            |> WholeNumbers.line(currency)
             |> Map.put(:id, line.reference)
           end
       })
@@ -226,7 +230,7 @@ defmodule MishkaCommerce.Orders.Making do
   end
 
   defp off(%{reference: reference, total_minor: total} = line, %{lines: off}) do
-    off = Map.get(off || %{}, reference, 0)
+    off = if amount = off[reference], do: WholeNumbers.minor(amount), else: 0
     %{line | discount_minor: off, total_minor: total - off}
   end
 

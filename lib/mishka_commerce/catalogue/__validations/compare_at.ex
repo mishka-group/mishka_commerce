@@ -9,19 +9,25 @@ defmodule MishkaCommerce.Catalogue.Validations.CompareAt do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias Ash.Changeset
+  alias MishkaCommerce.Amount
 
   @impl true
   def validate(changeset, _opts, _context) do
-    price = Changeset.get_attribute(changeset, :price_minor)
+    price = Changeset.get_attribute(changeset, :price)
+    before = Changeset.get_attribute(changeset, :compare_at)
 
-    case Changeset.get_attribute(changeset, :compare_at_minor) do
-      before when is_integer(before) and (is_nil(price) or before <= price) ->
+    if is_nil(before) or higher?(before, price),
+      do: :ok,
+      else:
         {:error,
-         field: :compare_at_minor,
+         field: :compare_at,
          message: dgettext_noop("errors", "is to be higher than the price, or empty")}
-
-      _none_or_higher ->
-        :ok
-    end
   end
+
+  @doc "Whether the price before is above the price. It is not where there is no price, or where they are in two currencies."
+  @spec higher?(Money.t(), Money.t() | nil) :: boolean()
+  def higher?(%Money{currency: currency} = before, %Money{currency: currency} = price),
+    do: Amount.compare(before, price) == :gt
+
+  def higher?(_before, _price), do: false
 end

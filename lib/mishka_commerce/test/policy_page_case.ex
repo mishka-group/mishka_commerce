@@ -34,7 +34,9 @@ defmodule MishkaCommerce.Test.PolicyPageCase do
 
   defp writes(%{plugin: plugin}) do
     for language <- ["en", "fa", "xx"], email <- [nil, "shop@example.com"] do
-      parts = plugin.text(%{name: "Oak & <Ash>", language: language, email: email})
+      parts =
+        plugin.text(%{name: "Oak & <Ash>", language: language, email: email, seller: "Oak BV"})
+
       assert [_ | _] = parts
 
       for %{title: title, text: text} <- parts,

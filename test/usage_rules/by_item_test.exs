@@ -5,6 +5,6 @@
 defmodule MyShop.ByItemTest do
   use MishkaCommerce.Test.RateCase,
     plugin: MyShop.ByItem,
-    data: %{"each_minor" => 200, "most" => 20},
+    data: %{"each" => 2, "most" => 20},
     async: true
 end

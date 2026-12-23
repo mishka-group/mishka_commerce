@@ -18,6 +18,7 @@ config :ash_json_api,
   authorize_update_destroy_with_error?: true
 
 config :ash,
+  known_types: [AshMoney.Types.Money],
   default_string_length_count: :codepoints,
   allow_forbidden_field_for_relationships_by_default?: true,
   include_embedded_source_by_default?: false,
@@ -57,6 +58,10 @@ config :spark,
       section_order: [:json_api, :resources, :policies, :authorization, :domain, :execution]
     ]
   ]
+
+# A rate is the seller's or a plugin's (`MishkaCommerce.Store.Helpers.Rates`), so ex_money asks nobody for one. The CMS
+# says the same in its own config.
+config :ex_money, auto_start_exchange_rate_service: false
 
 # Which repo the resources write through and which endpoint they broadcast on. Every Ash resource
 # reachable from here reads these with `Application.compile_env!/2`, so they must be set wherever this

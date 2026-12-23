@@ -7,7 +7,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrdersTest do
   use MishkaCommerce.ConnCase, async: false
 
   import MishkaCommerce.Test.Catalogue, only: [variant: 2]
-  import MishkaCommerce.Test.Pay, only: [connected: 3]
+  import MishkaCommerce.Test.Pay, only: [by_hand?: 0, connected: 3]
   import MishkaCommerce.Test.Sales
   import MishkaCommerce.Test.Stock, only: [stocked: 3]
 
@@ -89,13 +89,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrdersTest do
     @makers ["admin:dashboard:commerce:order_place" | @reader]
 
     setup %{world: world} do
-      %{
-        world:
-          world
-          |> Test.Catalogue.live(:mug)
-          |> stocked(:mug, 5)
-          |> connected("offline", mode: :live)
-      }
+      world = world |> Test.Catalogue.live(:mug) |> stocked(:mug, 5)
+      %{world: if(by_hand?(), do: connected(world, "offline", mode: :live), else: world)}
     end
 
     defp make(view, values) do
@@ -116,19 +111,22 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrdersTest do
     defp made(world),
       do: Ash.read!(Order, tenant: World.site_id(world), authorize?: false)
 
-    test "that was handed over is made from the window alone, and waits for its money", context do
-      %{site: site, world: world} = context
-      view = open(site, @makers)
+    if by_hand?() do
+      test "that was handed over is made from the window alone, and waits for its money",
+           context do
+        %{site: site, world: world} = context
+        view = open(site, @makers)
 
-      make(view, %{
-        "variant_id" => variant(world, :mug).id,
-        "quantity" => "1",
-        "send" => "handed",
-        "pay" => "offline:bank_transfer"
-      })
+        make(view, %{
+          "variant_id" => variant(world, :mug).id,
+          "quantity" => "1",
+          "send" => "handed",
+          "pay" => "offline:bank_transfer"
+        })
 
-      assert words(view, "commerce-orders-page") =~ "is created in"
-      assert [%{channel: :admin, payment_state: :awaiting, ship_to: nil}] = made(world)
+        assert words(view, "commerce-orders-page") =~ "is created in"
+        assert [%{channel: :admin, payment_state: :awaiting, ship_to: nil}] = made(world)
+      end
     end
 
     test "offers what is on sale to somebody who has no right to the catalogue", context do

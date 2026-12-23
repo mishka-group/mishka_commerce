@@ -35,8 +35,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
   alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, Windows}
+  alias MishkaCommerce.{Amount, Money, Permissions, Plugins, Settings, Topics}
   alias MishkaCommerce.Helpers.Currencies
-  alias MishkaCommerce.{Money, Permissions, Plugins, Settings, Topics}
   alias MishkaCommerce.Plugin.Market
   alias MishkaCommerce.Store.Helpers.{FixedTexts, Rates, RuntimeWords, ShopLanguages, ShopTexts}
   alias MishkaCommerce.Store.{MissingText, ShopLanguage, ShownCurrency}
@@ -452,7 +452,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
   defp fixed_said(%{done: done, all: all}),
     do: gettext("{$count} of {$all} not in the catalogue", count: all - done, all: all)
 
-  defp example(%{base: base}), do: base |> Rates.example() |> Money.format()
+  defp example(%{base: base}), do: base |> Rates.example() |> Amount.words()
 
   defp cms_settings?(user), do: may?(user, ["admin:dashboard:setting"])
   defp translations?(user), do: may?(user, ["admin:dashboard:runtime:translation"])

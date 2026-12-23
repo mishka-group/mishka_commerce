@@ -15,8 +15,8 @@ defmodule MishkaCommerce.Offers.Figures do
   import Ash.Expr
   require Ash.Query
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Helpers.{Reader, TimeZones}
-  alias MishkaCommerce.Money
   alias MishkaCommerce.Offers.{Discount, DiscountUse}
   alias MishkaCommerce.Store.Helpers.Rates
   alias MishkaCommerce.Store.StoreProfile
@@ -25,6 +25,7 @@ defmodule MishkaCommerce.Offers.Figures do
   @best 6
   @days Enum.map(1..@month, &:"day_#{&1}")
   @at_once 20
+  @many 1_000_000
   @names for i <- 1..@at_once, do: {:"count_#{i}", :"sum_#{i}"}
 
   @doc """
@@ -38,8 +39,8 @@ defmodule MishkaCommerce.Offers.Figures do
     currency = currency(actor)
     uses = month(actor)
     tills = tills(uses, currency)
-    used = counted(uses, :given_minor, tills)
-    orders = uses |> Ash.Query.distinct(:order_id) |> counted(:sales_minor, tills)
+    used = counted(uses, :given, tills)
+    orders = uses |> Ash.Query.distinct(:order_id) |> counted(:sales, tills)
     {rated, others} = Enum.split_with(tills, &rated?(&1, currency))
 
     Map.merge(standing(actor), %{
@@ -100,7 +101,11 @@ defmodule MishkaCommerce.Offers.Figures do
       found = Ash.aggregate!(uses, Enum.flat_map(named, &aggregates(&1, field)))
 
       for {till, {count, sum}} <- named,
-          do: Map.merge(till, %{count: found[count], minor: found[sum] || 0})
+          do:
+            Map.merge(till, %{
+              count: found[count],
+              amount: found[sum] || Amount.of(till.currency, 0)
+            })
     end)
   end
 
@@ -110,27 +115,24 @@ defmodule MishkaCommerce.Offers.Figures do
   end
 
   defp summed(tills, currency),
-    do: tills |> Enum.sum_by(&shown(&1.minor, &1, currency)) |> money(currency)
+    do:
+      tills
+      |> Enum.map(&shown(&1.amount, &1, currency))
+      |> Enum.reduce(Amount.of(currency, 0), &Money.add!/2)
 
-  defp rated?(till, currency), do: match?({:ok, _money}, converted(1, till, currency))
+  defp rated?(till, currency),
+    do: match?({:ok, _money}, converted(Amount.of(till.currency, 1), till, currency))
 
-  defp shown(minor, till, currency) do
-    case converted(minor, till, currency) do
-      {:ok, money} -> money.minor
-      _no_rate -> 0
+  defp shown(amount, till, currency) do
+    case converted(amount || Amount.of(till.currency, 0), till, currency) do
+      {:ok, money} -> money
+      _no_rate -> Amount.of(currency, 0)
     end
   end
 
-  defp converted(minor, %{currency: currency}, currency), do: Money.new(minor, currency)
-  defp converted(_minor, %{rates: nil}, _currency), do: :error
-
-  defp converted(minor, %{rates: rates, currency: from}, currency),
-    do: Rates.convert(rates, money(minor, from), currency)
-
-  defp money(minor, currency) do
-    {:ok, money} = Money.new(minor, currency)
-    money
-  end
+  defp converted(amount, %{currency: currency}, currency), do: {:ok, amount}
+  defp converted(_amount, %{rates: nil}, _currency), do: :error
+  defp converted(amount, %{rates: rates}, currency), do: Rates.convert(rates, amount, currency)
 
   defp best([], _currency, _actor), do: []
 
@@ -165,14 +167,19 @@ defmodule MishkaCommerce.Offers.Figures do
 
   defp worth(tills, currency) do
     tills
-    |> Enum.group_by(&{&1.currency, shown(1_000_000, &1, currency) / 1_000_000}, & &1.site_id)
+    |> Enum.group_by(&{&1.currency, rate(&1, currency)}, & &1.site_id)
     |> Enum.reduce(expr(0.0), fn {{sold_in, rate}, sites}, other ->
       expr(
         if currency == ^sold_in and site_id in ^sites,
-          do: type(month_sales, :float) * type(^rate, :float),
+          do: type(month_sales[:amount], :float) * type(^rate, :float),
           else: ^other
       )
     end)
+  end
+
+  defp rate(till, currency) do
+    %Money{amount: worth} = shown(Amount.of(till.currency, @many), till, currency)
+    worth |> Decimal.div(@many) |> Decimal.to_float()
   end
 
   @states [:draft, :on, :off, :scheduled, :idle, :used_up, :ended]

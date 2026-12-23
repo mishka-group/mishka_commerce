@@ -15,7 +15,7 @@ defmodule MishkaCommerce.Offers.WhyNot do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Localized
-  alias MishkaCommerce.Money
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Offers.Offer
 
   @unsaid [:unknown, :draft, :off, :scheduled, :idle]
@@ -62,7 +62,7 @@ defmodule MishkaCommerce.Offers.WhyNot do
   defp words(:used_before, _offer, _short), do: gettext("You used this code before.")
 
   defp words(:cart_from, _offer, short),
-    do: gettext("Add {$amount} more to use this.", amount: Money.format(short))
+    do: gettext("Add {$amount} more to use this.", amount: Amount.words(short))
 
   defp words(:nothing_fits, _offer, _short),
     do: gettext("Nothing in this cart is part of this offer.")

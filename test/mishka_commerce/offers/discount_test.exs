@@ -13,9 +13,11 @@ defmodule MishkaCommerce.Offers.DiscountTest do
   require Ash.Query
 
   alias MishkaCmsCore.Notify.Notification
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.EventLog
   alias MishkaCommerce.Helpers.TimeZones
   alias MishkaCommerce.Offers.{CodeFile, Codes, Discount, DiscountCode, MoreCodes}
+  alias MishkaCommerce.Repo
   alias MishkaCommerce.Test
 
   @base %{name: "Spring", kind: "percent", percent: 10}
@@ -76,7 +78,12 @@ defmodule MishkaCommerce.Offers.DiscountTest do
             {[code: "OK10", percent: 101], "less than or equal to"},
             {[code: "OK10", percent: 0], "greater than or equal to"},
             {[code: "OK10", kind: "amount"], "required"},
-            {[code: "OK10", kind: "amount", amount_minor: 100_001], "at most"},
+            {[code: "OK10", kind: "amount", amount: Amount.of("USD", "1000.01")], "at most"},
+            {[code: "OK10", kind: "amount", amount: Amount.of("USD", 0)], "must be more than 0"},
+            {[code: "OK10", kind: "amount", amount: Amount.of("EUR", 5)],
+             "in another currency than the store charges in"},
+            {[code: "OK10", cart_from: Amount.of("EUR", 5)],
+             "in another currency than the store charges in"},
             {[code: "OK10", kind: "nothing_known"], "kind"},
             {[code: "OK10", name: nil], "required"},
             {[code: "OK10", limit_total: 100_001], "less than or equal to"},
@@ -89,9 +96,14 @@ defmodule MishkaCommerce.Offers.DiscountTest do
     end
 
     test "an automatic one has no code, and a kind keeps only its own numbers", %{world: world} do
-      world = world |> makes(automatic: true, kind: "amount", amount_minor: 500) |> assert_ok()
+      world =
+        world
+        |> makes(automatic: true, kind: "amount", amount: Amount.of("USD", 5))
+        |> assert_ok()
+
       made = thing(again(world, :made), :made)
-      assert {made.code, made.percent, made.amount_minor} == {nil, nil, 500}
+      assert {made.code, made.percent, Amount.plain(made.amount)} == {nil, nil, "5.00"}
+      assert Amount.plain(made.cart_from) == "0.00"
       assert {made.state, made.currency} == {:on, "USD"}
     end
 
@@ -99,8 +111,21 @@ defmodule MishkaCommerce.Offers.DiscountTest do
       world()
       |> store(:matcha)
       |> person(:owner)
-      |> makes(code: "YEN", kind: "amount", amount_minor: 100_000)
+      |> makes(code: "YEN", kind: "amount", amount: Amount.of("JPY", 100_000))
       |> assert_ok()
+    end
+
+    test "the table holds its amounts to one currency too", %{world: world} do
+      world = discount(world, :five, kind: "amount", amount: "5.00")
+
+      for name <- ~w(amount cart_from) do
+        assert {:error, %{postgres: %{constraint: "discount_one_currency"}}} =
+                 Repo.query(
+                   "UPDATE mishka_commerce_discounts SET #{name} = '(EUR,9)' WHERE id = $1",
+                   [Ecto.UUID.dump!(thing(world, :five).id)],
+                   mode: :savepoint
+                 )
+      end
     end
 
     test "only who holds the discount permission makes, reads or changes one", %{world: world} do
@@ -443,11 +468,11 @@ defmodule MishkaCommerce.Offers.DiscountTest do
     test "deleted, they stop working, and the main code stays", %{world: world} do
       world = world |> discount(:spring, code: "MAIN") |> many(3, "MAKERS")
       [one | _] = MishkaCommerce.discount_codes!(thing(world, :spring).id, as(world))
-      assert price(world, one.code).off_minor == 480
+      assert Amount.plain(price(world, one.code).off) == "4.80"
 
       world = world |> does("drops them", &MishkaCommerce.drop_discount_codes/2) |> assert_ok()
       assert price(world, one.code).why_not.reason == :unknown
-      assert price(world, "MAIN").off_minor == 480
+      assert Amount.plain(price(world, "MAIN").off) == "4.80"
     end
 
     test "the file is of who may read the discount", %{world: world} do

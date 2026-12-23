@@ -20,7 +20,8 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.VariantCells do
 
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Localized
-  alias MishkaCommerce.{Catalogue, Money, Stock}
+  alias MishkaCommerce.{Amount, Catalogue, Stock}
+  alias MishkaCommerce.Catalogue.Validations.CompareAt
   alias MishkaCommerceWeb.Parts.Catalogue.{Moves, ProductRow}
   alias MishkaCommerceWeb.Shared.Refusal
 
@@ -41,7 +42,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.VariantCells do
   def before(%{listed: listed}, _state), do: money(listed.before, gettext("None"))
 
   defp money(nil, hint), do: %{type: :text, value: "", placeholder: hint}
-  defp money(price, _hint), do: %{type: :text, value: Money.typed(price)}
+  defp money(price, _hint), do: %{type: :text, value: Amount.typed(price)}
 
   @doc "The cell of the number on the shelf."
   @spec shelf(map(), map()) :: map() | nil
@@ -152,32 +153,42 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.VariantCells do
 
   # The prices of a row as they would be saved, and the cells of them that cannot be.
   defp typed_price(%{record: %{id: id, version: version, listed: listed}, changes: changes}) do
-    price = minor(changes, "price", listed.price, listed.currency)
-    before = minor(changes, "before", listed.before, listed.currency)
+    price = amount(changes, "price", listed.price, listed.currency)
+    before = amount(changes, "before", listed.before, listed.currency)
 
     wrong =
       for({:error, column, words} <- [price, before], into: %{}, do: {column, words})
       |> Map.merge(higher(before, price, changes))
 
-    {%{id: id, version: version, price_minor: kept(price), compare_at_minor: kept(before)}, wrong}
+    {%{id: id, version: version, price: kept(price), compare_at: kept(before)}, wrong}
   end
 
-  defp kept({:ok, minor}), do: minor
+  defp kept({:ok, amount}), do: amount
   defp kept(_wrong), do: nil
 
-  defp minor(changes, column, was, currency) do
+  defp amount(changes, column, was, currency) do
     case changes do
-      %{^column => ""} when column == "before" -> {:ok, nil}
-      %{^column => typed} -> typed |> Money.parse(currency) |> read(column, currency)
-      _unchanged -> {:ok, was && was.minor}
+      %{^column => ""} when column == "before" ->
+        {:ok, nil}
+
+      %{^column => typed} ->
+        typed |> Amount.read(currency) |> above_zero() |> read(column, currency)
+
+      _unchanged ->
+        {:ok, was}
     end
   end
 
-  defp read({:ok, minor}, _column, _currency) when minor > 0, do: {:ok, minor}
+  defp above_zero({:ok, amount}),
+    do: if(Money.positive?(amount), do: {:ok, amount}, else: {:error, :nothing})
+
+  defp above_zero(unreadable), do: unreadable
+
+  defp read({:ok, amount}, _column, _currency), do: {:ok, amount}
 
   defp read({:error, :too_many_decimals}, column, currency) do
     words =
-      case Money.digits(currency) do
+      case Amount.places(currency) do
         0 ->
           gettext("needs a whole price, because {$currency} has no decimals", currency: currency)
 
@@ -206,13 +217,14 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.VariantCells do
   defp read(_zero_or_less, column, _currency),
     do: {:error, column, gettext("needs a price above 0, or an empty cell")}
 
-  defp higher({:ok, before}, {:ok, price}, changes)
-       when is_integer(before) and (is_nil(price) or before <= price) do
+  defp higher({:ok, %Money{} = before}, {:ok, price}, changes) do
     column = if is_map_key(changes, "before"), do: "before", else: "price"
 
-    %{
-      column => gettext("needs a price before that is higher than its price, or an empty cell")
-    }
+    if CompareAt.higher?(before, price),
+      do: %{},
+      else: %{
+        column => gettext("needs a price before that is higher than its price, or an empty cell")
+      }
   end
 
   defp higher(_before, _price, _changes), do: %{}

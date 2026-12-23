@@ -76,7 +76,7 @@ defmodule MishkaCommerce.Catalogue.CollectionAtOnceTest do
       AtOnce.run(2, fn n ->
         MishkaCommerce.add_collection_rule!(
           thing(world, :cheap),
-          rules([{"type", "is", "T#{n}"}]),
+          rules(world, [{"type", "is", "T#{n}"}]),
           as(world)
         )
       end)

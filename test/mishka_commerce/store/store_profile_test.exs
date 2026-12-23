@@ -5,6 +5,7 @@
 defmodule MishkaCommerce.Store.StoreProfileTest do
   use MishkaCommerce.DataCase, async: true
 
+  alias MishkaCommerce.{Amount, Repo}
   alias MishkaCommerce.Store.StoreProfile
   alias MishkaCommerce.Test
 
@@ -79,7 +80,7 @@ defmodule MishkaCommerce.Store.StoreProfileTest do
     assert {:ok, profile} = MishkaCommerce.public_store_profile(tenant: site.id)
     assert {profile.currency, profile.state} == {"USD", :setting_up}
     assert %Ash.NotLoaded{} = profile.legal_name
-    assert %Ash.NotLoaded{} = profile.goal_minor
+    assert %Ash.NotLoaded{} = profile.goal
 
     assert {:error, _forbidden} =
              MishkaCommerce.store_profile(tenant: site.id, actor: Test.actor(store, :nobody))
@@ -98,6 +99,31 @@ defmodule MishkaCommerce.Store.StoreProfileTest do
 
     assert {:error, %Ash.Error.Invalid{}} =
              MishkaCommerce.set_up_store(open, %{facts | currency: "USD"}, authorize?: false)
+  end
+
+  test "what it wants to sell in a month is in its own currency, for the action and for the table",
+       %{
+         store: %{profile: profile}
+       } do
+    facts = Map.merge(@details, %{currency: "JPY", order_prefix: "TEA", time_zone: "Asia/Tokyo"})
+    set_up = &MishkaCommerce.set_up_store(profile, Map.put(facts, :goal, &1), authorize?: false)
+
+    for wrong <- [
+          Amount.of("USD", 34_000),
+          Amount.of("JPY", -1),
+          Amount.of("JPY", Amount.most() + 1)
+        ],
+        do: assert({:error, %Ash.Error.Invalid{}} = set_up.(wrong))
+
+    assert {:ok, %{id: id, goal: goal}} = set_up.(Amount.of("JPY", 3_400_000))
+    assert Amount.same?(goal, Amount.of("JPY", 3_400_000))
+
+    assert {:error, %{postgres: %{constraint: "store_profile_goal"}}} =
+             Repo.query(
+               "UPDATE mishka_commerce_store_profiles SET goal = '(USD,34000)' WHERE id = $1",
+               [Ecto.UUID.dump!(id)],
+               mode: :savepoint
+             )
   end
 
   test "a site is one store", %{store: %{site: site}} do

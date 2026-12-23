@@ -27,8 +27,8 @@ defmodule MishkaCommerce.Catalogue.Calculations.VariantListed do
     [
       :site_id,
       :option_values,
-      :price_minor,
-      :compare_at_minor,
+      :price,
+      :compare_at,
       :look,
       shelf: @shelf,
       product: [
@@ -62,8 +62,8 @@ defmodule MishkaCommerce.Catalogue.Calculations.VariantListed do
       status: product.status,
       currency: currency,
       weight_unit: weight_unit,
-      price: Stores.money(variant.price_minor, currency),
-      before: Stores.money(variant.compare_at_minor, currency),
+      price: variant.price,
+      before: variant.compare_at,
       counted?: product.count_stock,
       set?: shelf.is_set,
       follows_parts?: shelf.is_set and product.set_price_way == :parts,

@@ -15,6 +15,7 @@ defmodule MishkaCommerceWeb.Parts.Offers.List do
   require Ash.Query
 
   alias MishkaCmsCore.Localized
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Offers.Kinds
   alias MishkaCommerceWeb.Components
   alias MishkaCommerceWeb.Parts.Offers.{Fields, Words}
@@ -164,45 +165,52 @@ defmodule MishkaCommerceWeb.Parts.Offers.List do
   @spec sales(map()) :: Phoenix.LiveView.Rendered.t()
   def sales(discount) do
     case month(discount) do
-      {sales, _given, currency, :rated} -> amount(sales, currency, nil)
-      {sales, _given, currency, :no_rate} -> amount(sales, currency, no_rate(sales))
+      {sales, _given, :rated} -> amount(sales, nil)
+      {sales, _given, :no_rate} -> amount(sales, no_rate(sales))
     end
   end
 
   @doc "What buyers did not pay because of it, and how many times that came in as sales."
   @spec given(map()) :: Phoenix.LiveView.Rendered.t()
   def given(discount) do
-    {sales, given, currency, _rated} = month(discount)
-    amount(given, currency, back(sales, given))
+    {sales, given, _rated} = month(discount)
+    amount(given, back(sales, given))
   end
 
   defp month(%{month_in_dollars: %{sales: sales, given: given}}),
-    do: {sales, given, "USD", :rated}
+    do: {sales, given, :rated}
 
   defp month(%{month_in_dollars: :no_rate} = discount),
-    do: {discount.month_sales, discount.month_given, discount.currency, :no_rate}
+    do: {discount.month_sales, discount.month_given, :no_rate}
 
-  defp month(%{month_sales: sales, month_given: given, currency: currency}),
-    do: {sales, given, currency, :rated}
+  defp month(%{month_sales: sales, month_given: given}), do: {sales, given, :rated}
 
-  defp no_rate(sales) when sales > 0, do: gettext("no rate to USD")
-  defp no_rate(_nothing), do: nil
+  defp no_rate(sales), do: if(some?(sales), do: gettext("no rate to USD"))
+
+  defp some?(nil), do: false
+  defp some?(amount), do: Money.positive?(amount)
 
   @doc "\"×6.4 back\": the sales for each 1 given away, or nil."
-  @spec back(integer() | nil, integer() | nil) :: String.t() | nil
-  def back(sales, given) when is_integer(given) and given > 0,
-    do: gettext("×{$times} back", times: times(sales, given))
-
-  def back(_sales, _nothing), do: nil
+  @spec back(Money.t() | nil, Money.t() | nil) :: String.t() | nil
+  def back(sales, given) do
+    if some?(sales) and some?(given),
+      do: gettext("×{$times} back", times: times(sales, given))
+  end
 
   @doc "The sales for each 1 given away, with one decimal."
-  @spec times(integer(), pos_integer()) :: String.t()
-  def times(sales, given), do: Localized.number(Float.round(sales / given, 1))
+  @spec times(Money.t(), Money.t()) :: String.t()
+  def times(%Money{currency: currency} = sales, %Money{currency: currency} = given) do
+    sales.amount
+    |> Decimal.div(given.amount)
+    |> Decimal.round(1)
+    |> Decimal.to_float()
+    |> Localized.number()
+  end
 
-  defp amount(minor, currency, note) do
+  defp amount(amount, note) do
     assigns = %{
       __changed__: nil,
-      money: if((minor || 0) > 0, do: Words.money(minor, currency)),
+      money: if(some?(amount), do: Amount.words(amount)),
       note: note
     }
 
