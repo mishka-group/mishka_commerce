@@ -115,6 +115,7 @@ defmodule MishkaCommerce.Catalogue.Fragments.CollectionList do
                          card_width: 340,
                          surface: true,
                          testid: "commerce-collections",
+                         found: &CollectionCards.found/1,
                          label: fn -> dgettext("mishka_gervaz", "Collections") end,
                          more: &CollectionCards.more/0,
                          empty_text: &CollectionCards.empty_text/0

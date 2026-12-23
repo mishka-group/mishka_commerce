@@ -110,6 +110,7 @@ defmodule MishkaCommerce.Pay.WayRow do
         keep_loaded_records true
 
         template_options entry: {WayEntry, :entry},
+                         head: {WayEntry, :head},
                          row_label: :name,
                          empty_text: &WayEntry.empty/0
       end

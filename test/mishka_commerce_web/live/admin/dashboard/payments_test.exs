@@ -406,6 +406,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentsTest do
       MishkaCommerce.connect_provider!(%{provider: "offline"}, scope(store))
       view = opened(site)
       assert words(view, "commerce-payments-ways-card") =~ "Pay by invoice"
+
+      assert words(view, "commerce-payments-ways-card") =~
+               ~r/Way to pay ?Of the payments ?Go through/
+
       assert words(view, "commerce-payments-step") =~ "Pay by invoice"
     end
   end

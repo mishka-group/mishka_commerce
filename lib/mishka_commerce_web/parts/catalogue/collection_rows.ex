@@ -79,7 +79,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionRows do
   @doc "A collection in the menu."
   @spec menu_entry(map(), map()) :: map()
   def menu_entry(%{name: name} = collection, _state),
-    do: %{name: name, note: CollectionCount.of(collection, :shown)}
+    do: %{name: name, count: CollectionCount.of(collection, :shown)}
 
   @spec menu_empty() :: String.t()
   def menu_empty, do: gettext("Turn on \"Show in the menu\" on the page of a collection.")

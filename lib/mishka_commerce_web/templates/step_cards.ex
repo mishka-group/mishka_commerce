@@ -16,6 +16,9 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
   With `selected?: true` a card of `look: :flow` is drawn as the open one, for a page that shows the step under the cards;
   `quiet?: true` greys its count, and `source_tone` colours where it comes from.
 
+  `head: {module, function}` names the columns of lines a person puts in order, `%{name: _, share: _, rate: _}`. `count:`
+  stands at the end of a line, before its arrows.
+
   A line may also say how well it does, `rate: %{text: "94.2%", tone: :ok, label: "94.2% go through"}`, and be drawn
   quiet with `off?: true`.
 
@@ -82,11 +85,28 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
         }
       end
 
-    assigns = assign(assigns, table: table, steps: steps, flow?: table.options[:look] == :flow)
+    assigns =
+      assign(assigns,
+        table: table,
+        steps: steps,
+        head: head(table, steps),
+        flow?: table.options[:look] == :flow
+      )
 
     ~H"""
     <div id={@static.id}>
       <Parts.list table={@table} surface={false} filters={false}>
+        <div
+          :if={@head}
+          aria-hidden="true"
+          class="mb-1.5 flex items-center gap-3 border-y border-[#f0efea] bg-[#faf9f6] py-2 ps-3 pe-2 text-[12px] font-semibold text-[#5c5a54] max-[640px]:hidden"
+          data-testid={@table.testid <> "-head"}
+        >
+          <span class="min-w-0 flex-1 ps-8">{@head.name}</span>
+          <span class="w-[110px] flex-none">{@head.share}</span>
+          <span class="w-[70px] flex-none">{@head.rate}</span>
+          <span class="w-[106px] flex-none"></span>
+        </div>
         <ol class={[
           "m-0 list-none p-0",
           (@flow? &&
@@ -104,7 +124,7 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
             data-testid={@table.testid <> "-step"}
           >
             <.flow_card :if={@flow?} step={step} table={@table} />
-            <.line_card :if={!@flow?} step={step} table={@table} />
+            <.line_card :if={!@flow?} step={step} table={@table} head={@head != nil} />
             <span
               :if={@flow? and not step.last?}
               aria-hidden="true"
@@ -118,6 +138,12 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
     </div>
     """
   end
+
+  defp head(%{options: %{head: {module, function}}}, steps) do
+    if Enum.any?(steps, & &1.moves?), do: apply(module, function, [])
+  end
+
+  defp head(_table, _steps), do: nil
 
   attr(:step, :map, required: true)
   attr(:table, :map, required: true)
@@ -194,6 +220,7 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
 
   attr(:step, :map, required: true)
   attr(:table, :map, required: true)
+  attr(:head, :boolean, required: true)
 
   defp line_card(assigns) do
     ~H"""
@@ -258,16 +285,23 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
       >
         {@step.entry.stock}
       </span>
+      <span
+        :if={@step.entry[:count]}
+        class="flex-none text-end text-[11.5px] font-medium text-[#6f6d68]"
+      >
+        {@step.entry.count}
+      </span>
       <Components.pill
         :if={@step.entry[:pill]}
         entry={@step.entry.pill}
         class="flex-none max-[640px]:hidden"
       />
       <span
-        :if={@step.entry[:share]}
+        :if={@head || @step.entry[:share]}
         class="flex w-[110px] flex-none items-center gap-2 max-[640px]:hidden"
       >
         <Components.meter
+          :if={@step.entry[:share]}
           value={@step.entry.share}
           max={100}
           label={@step.entry.name}
@@ -279,8 +313,15 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
         </span>
       </span>
       <span
+        :if={@head && !@step.entry[:rate]}
+        class="w-[70px] flex-none text-[11px] font-bold text-[#6f6d68] max-[640px]:hidden"
+      >
+        {gettext("none yet")}
+      </span>
+      <span
         :if={@step.entry[:rate]}
         class={[
+          @head && "w-[70px]",
           "flex-none text-[11px] font-bold max-[640px]:hidden",
           Design.tone(@step.entry.rate.tone).fg
         ]}

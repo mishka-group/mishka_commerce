@@ -838,7 +838,7 @@ defmodule MishkaCommerceWeb.Components do
     <div
       role="group"
       aria-label={@label}
-      class="flex w-fit max-w-full gap-[3px] overflow-x-auto rounded-[10px] border border-[#ecebe6] bg-[#f6f5f2] p-[3px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      class="flex w-fit max-w-full gap-[3px] overflow-x-auto max-[640px]:flex-wrap rounded-[10px] border border-[#ecebe6] bg-[#f6f5f2] p-[3px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       data-testid={@testid}
     >
       <%= for option <- @options do %>

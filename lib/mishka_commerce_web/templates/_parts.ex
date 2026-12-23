@@ -377,12 +377,15 @@ defmodule MishkaCommerceWeb.Templates.Parts do
       <span
         :if={@found}
         role="status"
-        class="self-end pb-2.5 text-xs font-semibold text-[#6f6d68]"
+        class="ms-auto self-end pb-2.5 text-xs font-semibold text-[#6f6d68]"
         data-testid={@table.testid <> "-found"}
       >
         {@found}
       </span>
-      <div class="ms-auto flex flex-wrap items-center gap-2 max-[640px]:ms-0">
+      <div class={[
+        "flex flex-wrap items-center gap-2 max-[640px]:ms-0",
+        !@found && "ms-auto"
+      ]}>
         <.dynamic_component
           :if={@table.state.supports_archive}
           module={@table.static.ui_adapter}
