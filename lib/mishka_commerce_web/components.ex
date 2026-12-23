@@ -199,7 +199,7 @@ defmodule MishkaCommerceWeb.Components do
 
     assigns =
       assign(assigns,
-        photo: small((look && look.photo) || assigns.photo, size),
+        photo: at((look && look.photo) || assigns.photo, size || 320),
         icon: (look && look.icon) || assigns.icon,
         own?: look != nil,
         style: styled(size, look),
@@ -232,13 +232,6 @@ defmodule MishkaCommerceWeb.Components do
     """
   end
 
-  defp small(nil, _size), do: nil
-
-  defp small(photo, size) when is_integer(size) and size <= 48,
-    do: photo |> at() |> Derivatives.url(:tiny)
-
-  defp small(photo, _size), do: photo |> at() |> Derivatives.url(:thumb)
-
   defp styled(nil, nil), do: nil
   defp styled(size, nil), do: "width: #{size}px; height: #{size}px"
   defp styled(nil, %Look{color: color, ink: ink}), do: "background: #{color}; color: #{ink}"
@@ -269,6 +262,16 @@ defmodule MishkaCommerceWeb.Components do
   def at("/" <> _rest = path), do: path
   def at("http" <> _rest = url), do: url
   def at(path), do: "/" <> path
+
+  @doc """
+  The address of the file of a photo that fits a place `size` pixels wide, never the one that was uploaded: for a picture with no
+  row of the media library at hand. With one, `MishkaCmsCore.Runtime.Media.Picture` offers the browser several.
+  """
+  @spec at(String.t() | nil, pos_integer()) :: String.t() | nil
+  def at(nil, _size), do: nil
+  def at(photo, size) when size <= 48, do: photo |> at() |> Derivatives.url(:tiny)
+  def at(photo, size) when size <= 320, do: photo |> at() |> Derivatives.url(:thumb)
+  def at(photo, _size), do: photo |> at() |> Derivatives.url(:medium)
 
   @doc "A round avatar with the first letters of a name."
   attr(:name, :string, required: true)

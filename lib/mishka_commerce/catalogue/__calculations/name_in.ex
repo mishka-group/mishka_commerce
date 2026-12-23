@@ -5,7 +5,8 @@ defmodule MishkaCommerce.Catalogue.Calculations.NameIn do
   @moduledoc """
   The name of a product for who reads in `language`: that of the first text there is in the order of
   `MishkaCommerce.Store.Helpers.ShopLanguages.to_read/2`, and one in a language the site has no more after those. A read over
-  every store has no such order: there it is the name in `language`, else the first one written.
+  every store has no such order: there it is the name in `language`, else the first one written. With `live?: true` only what a
+  visitor reads counts, for the order of a list of the shop.
   """
 
   use Ash.Resource.Calculation
@@ -13,15 +14,16 @@ defmodule MishkaCommerce.Catalogue.Calculations.NameIn do
   alias MishkaCommerce.Store.Helpers.ShopLanguages
 
   @impl true
-  def expression(_opts, %{tenant: site_id, arguments: %{language: language}}) do
+  def expression(opts, %{tenant: site_id, arguments: %{language: language}}) do
     expr(
       fragment(
         """
         (SELECT t.name FROM mishka_commerce_product_texts t
-          WHERE t.product_id = ? AND t.name IS NOT NULL
+          WHERE t.product_id = ? AND t.name IS NOT NULL AND (t.state = 'live' OR NOT ?)
           ORDER BY array_position(?::text[], t.language::text), t.inserted_at LIMIT 1)
         """,
         id,
+        ^(opts[:live?] == true),
         ^languages(site_id, language)
       )
     )

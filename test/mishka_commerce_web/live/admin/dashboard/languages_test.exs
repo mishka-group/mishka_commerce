@@ -260,12 +260,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.LanguagesTest do
 
   test "the words of the pages are counted beside the fixed texts, and one that is written shows at once",
        %{site: site} do
+    Application.put_env(:mishka_commerce, :words, [])
+    on_exit(fn -> Application.delete_env(:mishka_commerce, :words) end)
+
     view = opened(site)
     assert words(view, "commerce-languages-words") =~ "no words of their own yet"
     refute has_element?(view, "[data-testid=commerce-languages-translations]")
 
     Application.put_env(:mishka_commerce, :words, ["Shop", "Sold out"])
-    on_exit(fn -> Application.delete_env(:mishka_commerce, :words) end)
     :ok = Translations.register(site.id, ["Shop", "Sold out"])
 
     view = opened(site, @keeper ++ ["admin:dashboard:runtime:translation"])
@@ -310,7 +312,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.LanguagesTest do
     refute has_element?(opened(site), "[data-testid=commerce-language-ar] [lang=ar]")
   end
 
-  @tag skip: "needs mishka_cms_core ec1a4ade, which lets the message through"
+  # A core before ec1a4ade (feat/commerce-needs) keeps the message to its menu, and its own words say which it is.
+  {:docs_v1, _, _, _, %{"en" => menu}, _, _} = Code.fetch_docs(MishkaCmsCore.Layouts.Nav)
+
+  if !(menu =~ "The page hears `{:site_languages_changed"),
+    do: @tag(skip: "this mishka_cms_core does not hand the message on to a page")
+
   test "a language the site takes is there while the page is open", %{site: site} do
     view = opened(site)
     refute has_element?(view, "[data-testid=commerce-language-de]")

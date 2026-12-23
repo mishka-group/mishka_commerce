@@ -215,9 +215,10 @@
     "fa": "عکس‌ها"
   },
   "Swipe to see %{count} photos": {
-    "es": "Desliza para ver {$count} fotos",
-    "ar": "اسحب لرؤية {$count} صور",
-    "fa": "برای دیدن {$count} عکس بکشید"
+    "en": ".input {$count :number}\n.match $count\none {{Swipe to see {$count} photo}}\n* {{Swipe to see {$count} photos}}",
+    "es": ".input {$count :number}\n.match $count\none {{Desliza para ver {$count} foto}}\n* {{Desliza para ver {$count} fotos}}",
+    "ar": ".input {$count :number}\n.match $count\none {{اسحب لرؤية صورة واحدة}}\ntwo {{اسحب لرؤية صورتين}}\nfew {{اسحب لرؤية {$count} صور}}\nmany {{اسحب لرؤية {$count} صورةً}}\n* {{اسحب لرؤية {$count} صورة}}",
+    "fa": ".input {$count :number}\n.match $count\n* {{برای دیدن {$count} عکس بکشید}}"
   },
   "Sent by %{day}": {
     "es": "Se envía antes del {$day}",
@@ -250,9 +251,10 @@
     "fa": "واحد پول"
   },
   "More than %{count} products": {
-    "es": "Más de {$count} productos",
-    "ar": "أكثر من {$count} منتج",
-    "fa": "بیش از {$count} محصول"
+    "en": ".input {$count :number}\n.match $count\none {{More than {$count} product}}\n* {{More than {$count} products}}",
+    "es": ".input {$count :number}\n.match $count\none {{Más de {$count} producto}}\n* {{Más de {$count} productos}}",
+    "ar": ".input {$count :number}\n.match $count\none {{أكثر من منتج واحد}}\ntwo {{أكثر من منتجين}}\nfew {{أكثر من {$count} منتجات}}\nmany {{أكثر من {$count} منتجاً}}\n* {{أكثر من {$count} منتج}}",
+    "fa": ".input {$count :number}\n.match $count\n* {{بیش از {$count} محصول}}"
   },
   "The shop is taking a break. You can look around, and buy when it is back.": {
     "es": "La tienda está en pausa. Puedes mirar, y comprar cuando vuelva.",

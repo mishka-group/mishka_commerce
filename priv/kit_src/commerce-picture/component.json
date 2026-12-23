@@ -34,6 +34,12 @@
       "type": "string",
       "default": "100vw",
       "doc": "How wide it is drawn, for the browser to choose the file."
+    },
+    {
+      "name": "first",
+      "type": "boolean",
+      "default": false,
+      "doc": "Load it at once, for the picture a page opens with."
     }
   ],
   "slots": [],

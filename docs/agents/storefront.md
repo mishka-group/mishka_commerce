@@ -33,6 +33,16 @@ cart, the account of a buyer). Why it is so is in ADR 0039 to 0045.
 
 A block has no comparison of money, no rule and no query. When one needs a new fact, `Item` gets it.
 
+## In which language
+
+- A visitor reads `visitor.reads`, in that order: their language, those it falls back to, the main one, the others. A product is
+  told in the first live words of it, in a list, a search, a set, a feed and on its page, and is never left out for want of a
+  translation. A read loads them with `FirstText.nearest_first/2`, so the first text is the one.
+- Its page in a language with no words of its own answers at the slug of the words it shows. The `canonical` of the head is the address
+  of the language those words are in, and `hreflang` names only languages there are words in (`Editions`).
+- What Commerce ships is looked up with `Kit.nearest/2`, never by cutting a code at its dash: `zh-Hant` is not `zh`.
+- A picture in a block is `Picture.picture/1` with a true `sizes`, or `Components.at/2` where only an address is at hand.
+
 ## What must stay true
 
 1. Every read of a visitor goes through `public_*` actions with the visitor as `actor`. `authorize?: false` is only for counts of

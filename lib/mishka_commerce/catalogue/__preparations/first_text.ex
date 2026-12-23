@@ -30,11 +30,19 @@ defmodule MishkaCommerce.Catalogue.Preparations.FirstText do
 
   def prepare(query, _opts, _context), do: query
 
-  defp first(query, languages) do
+  @doc "The words in `languages` alone, the nearest first, for a read that loads the words of several products."
+  @spec nearest_first(Query.t(), [String.t()]) :: Query.t()
+  def nearest_first(query, languages) do
     place = expr(fragment("array_position(?::text[], ?::text)", ^languages, language))
 
     query
     |> Query.filter(language in ^languages)
+    |> Query.sort([{Sort.expr_sort(^place, :integer), :asc}, {:updated_at, :desc}])
+  end
+
+  defp first(query, languages) do
+    query
+    |> nearest_first(languages)
     |> Query.filter(
       not exists(
         product.texts,
@@ -48,7 +56,6 @@ defmodule MishkaCommerce.Catalogue.Preparations.FirstText do
           )
       )
     )
-    |> Query.sort([{Sort.expr_sort(^place, :integer), :asc}, {:updated_at, :desc}])
     |> Query.limit(1)
   end
 end

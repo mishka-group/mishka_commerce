@@ -6,12 +6,14 @@ defmodule MishkaCommerce.Storefront.Items do
   @moduledoc """
   Products as the shop shows them (`MishkaCommerce.Storefront.Item`): the cards of a list, and the one of a page. All is read
   under the visitor's own policies, and a list of any length costs the same number of queries.
-  """
 
-  require Ash.Query
+  A product is told in the first words it has of those the visitor reads (`MishkaCommerce.Storefront.Visitor`), so one with none in
+  their language is shown in another and never left out. Its address there is that of those words.
+  """
 
   alias MishkaCmsCore.Localized
   alias MishkaCommerce.Catalogue.{Photo, Product, ProductText, Variant}
+  alias MishkaCommerce.Catalogue.Preparations.FirstText
   alias MishkaCommerce.Stock
   alias MishkaCommerce.Storefront.{Address, Item, Look, Price, Shown, Visitor, Words}
 
@@ -33,10 +35,13 @@ defmodule MishkaCommerce.Storefront.Items do
 
   @doc "What a read of products loads for `cards/2`, for this visitor."
   @spec loads(Visitor.t()) :: keyword()
-  def loads(%Visitor{language: language}) do
-    texts = ProductText |> Ash.Query.filter(language == ^language) |> Ash.Query.select(@text)
+  def loads(%Visitor{} = visitor) do
+    texts = texts(visitor)
     [public_texts: texts, public_variants: Ash.Query.select(Variant, @variant)] ++ first_photo()
   end
+
+  defp texts(%{reads: languages}),
+    do: ProductText |> FirstText.nearest_first(languages) |> Ash.Query.select(@text)
 
   @doc "What a read of products loads for the first photo of each and nothing more."
   @spec first_photo() :: keyword()
@@ -105,7 +110,7 @@ defmodule MishkaCommerce.Storefront.Items do
   ## On its own page
 
   @doc """
-  The product at `slug` in the visitor's language, whole: `{:ok, item, product}`, or `:error` when the visitor may not see one
+  The product at `slug`, that of the first words the visitor reads of it, whole: `{:ok, item, product}`, or `:error` when the visitor may not see one
   there. `variant` is the id of the chosen one, as the address has it; the first that can be bought is chosen without it.
   """
   @spec page(Visitor.t(), String.t(), term()) :: {:ok, Item.t(), Product.t()} | :error
@@ -127,8 +132,8 @@ defmodule MishkaCommerce.Storefront.Items do
 
   @doc "What a read of products loads for one that is shown whole: `page/3` and a feed."
   @spec whole(Visitor.t()) :: list()
-  def whole(%Visitor{language: language}) do
-    texts = ProductText |> Ash.Query.filter(language == ^language) |> Ash.Query.select(@text)
+  def whole(%Visitor{} = visitor) do
+    texts = texts(visitor)
 
     [
       public_options: [:swatches],
