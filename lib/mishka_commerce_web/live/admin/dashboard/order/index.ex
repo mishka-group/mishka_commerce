@@ -369,7 +369,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
 
   defp stale(socket) do
     words = gettext("Nothing was done: that button was of another order. Look, and press again.")
-    socket |> again() |> Toast.push(:warn, words, ms: 9_000)
+    tells(socket, :warn, words, ms: 9_000)
   end
 
   defp moved_on(socket) do
@@ -378,7 +378,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
         "Nothing was done: the money of this order changed meanwhile. Look, and press again."
       )
 
-    socket |> again() |> Toast.push(:warn, words, ms: 9_000)
+    tells(socket, :warn, words, ms: 9_000)
   end
 
   defp moved(%{assigns: %{order: order, user: user}} = socket, to),
@@ -527,24 +527,25 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
         "Something went wrong. Look at the money and the history below before you try again."
       )
 
-    {:noreply, socket |> assign(:busy, nil) |> again() |> Toast.push(:error, words)}
+    new_socket = socket |> assign(:busy, nil) |> tells(:error, words)
+    {:noreply, new_socket}
   end
 
   defp done(socket, :link, {:ok, %{url: url}}), do: assign(socket, :link, url)
 
   defp done(socket, :change, {:ok, %{order: order} = changed}) do
     {tone, words} = change_words(order, changed)
-    socket |> again() |> Toast.push(tone, words, ms: 9_000)
+    tells(socket, tone, words, ms: 9_000)
   end
 
   defp done(socket, what, {:ok, _done}),
-    do: socket |> again() |> Toast.push(:ok, done_words(what, socket.assigns.order))
+    do: tells(socket, :ok, done_words(what, socket.assigns.order))
 
   defp done(socket, _what, {refused, "" <> sentence}) when refused in [:error, :refuse],
-    do: socket |> again() |> Toast.push(:error, sentence, ms: 12_000)
+    do: tells(socket, :error, sentence, ms: 12_000)
 
   defp done(socket, _what, {:error, error}),
-    do: socket |> again() |> Toast.push(:error, OrderMoves.refused(error), ms: 12_000)
+    do: tells(socket, :error, OrderMoves.refused(error), ms: 12_000)
 
   defp done_words({:refund, money}, _order),
     do:
@@ -606,7 +607,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
       do: {:noreply, stale(socket)}
 
   def handle_info({:form_saved, _mode, %OrderEvent{}}, socket),
-    do: {:noreply, socket |> again() |> Toast.push(:ok, gettext("The note is saved."))}
+    do: {:noreply, tells(socket, :ok, gettext("The note is saved."))}
 
   def handle_info({:form_saved, _mode, %RefundForm{amount_minor: minor, why: why}}, socket) do
     money = %{socket.assigns.desk.money.left | minor: minor}
@@ -620,10 +621,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
   def handle_info({:toast_undo, undo}, %{assigns: %{order: order, user: user}} = socket) do
     case OrderMoves.take_back(undo, order, user) do
       :ok ->
-        {:noreply, socket |> again() |> Toast.push(:info, gettext("It is as it was before."))}
+        {:noreply, tells(socket, :info, gettext("It is as it was before."))}
 
       {:error, words} ->
-        {:noreply, socket |> again() |> Toast.push(:error, words)}
+        {:noreply, tells(socket, :error, words)}
     end
   end
 
@@ -669,15 +670,18 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
         less: OrderWords.money(order, -more)
       )
 
+  defp tells(socket, tone, words, opts \\ []),
+    do: socket |> again() |> Toast.push(tone, words, opts)
+
   defp said(socket, {:ok, words, opts}),
-    do: socket |> again() |> Toast.push(:ok, words, opts)
+    do: tells(socket, :ok, words, opts)
 
-  defp said(socket, {:error, words}), do: socket |> again() |> Toast.push(:error, words)
+  defp said(socket, {:error, words}), do: tells(socket, :error, words)
 
-  defp answered(socket, {:ok, _done}, words), do: socket |> again() |> Toast.push(:ok, words)
+  defp answered(socket, {:ok, _done}, words), do: tells(socket, :ok, words)
 
   defp answered(socket, {:error, error}, _words),
-    do: socket |> again() |> Toast.push(:error, Refusal.sentence(error))
+    do: tells(socket, :error, Refusal.sentence(error))
 
   defp as(%{assigns: %{user: user, order: %{site_id: site_id}}}),
     do: [actor: user, tenant: site_id]
