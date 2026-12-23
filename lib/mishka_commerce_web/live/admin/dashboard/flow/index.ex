@@ -329,8 +329,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Flow.Index do
     ]
   end
 
-  defp times(steps) do
-    for %{key: key, label: name, target_hours: hours, took_seconds: took} = step <- steps do
+  defp times([_placed | waited_for]) do
+    for %{key: key, label: name, target_hours: hours, took_seconds: took} = step <- waited_for do
       target = hours * 3_600
       scale = Enum.max([took || 0, target, 1]) * 1.18
 

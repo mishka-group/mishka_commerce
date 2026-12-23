@@ -141,7 +141,7 @@ defmodule MishkaCommerce.Orders.FlowStep do
         accept if(master?, do: [:site_id | @fields], else: @fields)
         argument :after, :string, allow_nil?: false
         validate {TenantContext, require_master: master?}
-        validate present(@fields), message: @needed
+        for field <- @fields, do: validate(present(field), message: @needed)
         change TenantFromSite
         change {InFlow, does: :add}
       end
@@ -153,7 +153,8 @@ defmodule MishkaCommerce.Orders.FlowStep do
       require_atomic? false
       accept @fields
       validate {TenantContext, require_master: false}
-      validate present([:who, :target_hours]), message: @needed
+      validate present(:who), message: @needed
+      validate present(:target_hours), message: @needed
       change {InFlow, does: :name}
     end
 

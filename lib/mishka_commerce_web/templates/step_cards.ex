@@ -81,13 +81,19 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
     <div id={@static.id}>
       <Parts.list table={@table} surface={false} filters={false}>
         <ol class={[
-          "m-0 flex list-none p-0",
-          (@flow? && "flex-wrap items-stretch gap-y-3 max-[640px]:flex-col") || "flex-col gap-1.5"
+          "m-0 list-none p-0",
+          (@flow? &&
+             "grid grid-cols-[repeat(auto-fill,minmax(196px,1fr))] gap-y-3 max-[640px]:grid-cols-1 max-[640px]:gap-y-0") ||
+            "flex flex-col gap-1.5"
         ]}>
           <li
             :for={step <- @steps}
             id={"#{@static.id}-step-#{step.record.id}"}
-            class={(@flow? && "flex min-w-0 items-center max-[640px]:flex-col") || "min-w-0"}
+            class={[
+              "min-w-0",
+              @flow? && "flex items-center max-[640px]:flex-col",
+              @flow? && step.last? && "pe-6 max-[640px]:pe-0"
+            ]}
             data-testid={@table.testid <> "-step"}
           >
             <.flow_card :if={@flow?} step={step} table={@table} />
@@ -114,7 +120,7 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
     <div
       aria-current={@step.entry[:selected?] && "true"}
       class={[
-        "mk-card relative flex w-[206px] flex-1 flex-col gap-1.5 self-stretch rounded-[14px] border-[1.5px] p-3.5 max-[640px]:w-full",
+        "mk-card relative flex min-w-0 flex-1 flex-col gap-1.5 self-stretch rounded-[14px] border-[1.5px] p-3.5 max-[640px]:w-full",
         (@step.entry[:selected?] && "border-[#5b57d6] bg-[#faf9ff]") || "border-[#ecebe6] bg-white"
       ]}
     >

@@ -110,6 +110,15 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.FlowTest do
     assert words(view, "commerce-flow-steps-card") =~ "1 order waits"
   end
 
+  test "a step without a name says only that", context do
+    view = open(context.keeper)
+    press(view, "commerce-flow-add-open")
+    html = view |> element("#commerce-flow-add form") |> render_submit()
+    assert html =~ "Name is required"
+    refute html =~ "Who does it is required"
+    refute html =~ "Target, in hours is required"
+  end
+
   test "a step of the store's own is added, and opened", %{store: store} = context do
     view = open(context.keeper)
     press(view, "commerce-flow-add-open")
