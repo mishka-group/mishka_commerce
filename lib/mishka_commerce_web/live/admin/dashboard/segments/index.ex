@@ -359,7 +359,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Segments.Index do
 
     ideas = Enum.reject(known_ideas(), &(&1.conditions in saved))
     counts = ideas |> Enum.map(& &1.conditions) |> Segments.counts(site_id)
-    Enum.zip_with(ideas, counts, &Map.put(&1, :now, &2.now))
+    Enum.zip_with(ideas, counts, &counted(&1, &2, site_id))
+  end
+
+  defp counted(%{conditions: conditions} = idea, %{now: now}, site_id) do
+    words = SegmentWords.joined(%{conditions: conditions, site_id: site_id})
+    Map.merge(idea, %{now: now, words: words})
   end
 
   defp known_ideas do
@@ -367,6 +372,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Segments.Index do
       %{
         key: "guest",
         icon: "user",
+        tone: :warn,
         name: gettext("Bought as a guest"),
         text: gettext("Ask them to open an account."),
         conditions: [%{"field" => "guest", "op" => "is", "value" => "yes"}]
@@ -374,6 +380,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Segments.Index do
       %{
         key: "no_mail",
         icon: "mail",
+        tone: :blue,
         name: gettext("Said no to email"),
         text: gettext("Whom a newsletter does not reach."),
         conditions: [%{"field" => "mail", "op" => "is", "value" => "no"}]

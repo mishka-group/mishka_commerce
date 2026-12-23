@@ -108,6 +108,14 @@ defmodule MishkaCommerce.Buyers.Segments do
     {in_any, Enum.zip_with(segments, standings, &%{&1 | standing: &2})}
   end
 
+  @doc "How many segments the store has, or all the stores of a master."
+  @spec saved(map()) :: non_neg_integer()
+  def saved(%{site_id: site_id} = actor) do
+    Segment
+    |> Ash.Query.for_read(Reader.action(site_id, :read, :master_read), %{}, Reader.opts(actor))
+    |> Ash.count!()
+  end
+
   @doc "Whether the customer is in the segment now."
   @spec holds?(struct(), struct()) :: boolean()
   def holds?(%{conditions: conditions, site_id: site_id}, %{id: id, site_id: site_id}),

@@ -29,6 +29,14 @@ SPDX-License-Identifier: Apache-2.0
     </:sub>
     <:actions>
       <Components.action_button
+        variant={:secondary}
+        icon="layers"
+        navigate={path(@socket, "/admin/dashboard/commerce/segments")}
+        data-testid="commerce-customers-segments"
+      >
+        {segments_words(@segments)}
+      </Components.action_button>
+      <Components.action_button
         variant={:primary}
         icon="plus"
         phx-click={FormWindow.open(@add)}

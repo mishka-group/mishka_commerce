@@ -68,6 +68,7 @@ defmodule MishkaCommerceWeb.Templates.Parts do
 
   alias MishkaCmsCoreWeb.Live.Admin.PageParts
   alias MishkaCommerceWeb.{Components, Slots}
+  alias MishkaCommerceWeb.Shared.FormWindow
   alias MishkaCommerceWeb.Templates.Gate
   alias MishkaCommerceWeb.UIAdapter.{Icons, Pieces}
   alias MishkaGervaz.Table.Templates.Shared
@@ -183,6 +184,7 @@ defmodule MishkaCommerceWeb.Templates.Parts do
         given: given,
         shown: shown(table),
         nothing: nothing(table),
+        first: first(table),
         filtered?: map_size(State.reader_filter_values(state)) > 0
       )
 
@@ -226,8 +228,18 @@ defmodule MishkaCommerceWeb.Templates.Parts do
         target={@table.myself}
         testid={@table.testid}
       />
+      <button
+        :if={@shown == :empty and not @filtered? and @first}
+        type="button"
+        phx-click={FormWindow.open(@first.window)}
+        aria-haspopup="dialog"
+        class="w-full cursor-pointer rounded-xl border border-dashed border-[#dcdad3] bg-[#faf9f6] px-3.5 py-3 text-start text-[12px] font-semibold text-[#6f6d68] hover:border-[#cfcdf5] max-[640px]:min-h-11"
+        data-testid={@table.testid <> "-first"}
+      >
+        {@first.text}
+      </button>
       <Components.list_state
-        :if={@shown == :empty and not @filtered?}
+        :if={@shown == :empty and not @filtered? and !@first}
         state={:empty}
         title={words(empty(@table)[:message])}
         icon={icon(empty(@table)[:icon])}
@@ -257,6 +269,9 @@ defmodule MishkaCommerceWeb.Templates.Parts do
     do: apply(module, function, [state])
 
   defp nothing(_table), do: %{}
+
+  defp first(%{options: %{first: {module, function}}}), do: apply(module, function, [])
+  defp first(_table), do: nil
 
   defp above(%{options: %{above: {module, function}}, state: state}),
     do: apply(module, function, [%{__changed__: nil, state: state}])

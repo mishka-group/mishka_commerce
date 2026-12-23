@@ -100,7 +100,7 @@ The plan's names sit on `PageParts` through `MishkaCommerce.Events.place/1` (ADR
 | a card | `use MishkaCommerce.Slot, place: Events.settings_sections(), area: "main"` (or `"side"`), with a live component |
 | a tile of "Set up elsewhere" | the same with `area: "setup"` and a component that draws `MishkaCommerceWeb.Parts.Store.SetupTile.tile/1` |
 | a switch or a number of "Rules of the store" | `Settings.define(key, :boolean, group: "orders", ...)` in its `settings/0`, and the code that reads it |
-| a bar on Languages, and its rows in "Texts that are missing" | `use MishkaCommerce.Plugin.Texts` (`Catalogue.Hooks.ProductTexts` is one) |
+| a bar on Languages, and its rows in "Texts that are missing" | `use MishkaCommerce.Plugin.Texts` (`Catalogue.Hooks.ProductTexts` and `CollectionTexts` are two) |
 
 Each hook is one line in the area's `plugins/0`. A card is given `context`
 (`site_id`, `site_name`, `actor`), and hears the store's news as `update(%{heard: message}, socket)`: the moduledoc of

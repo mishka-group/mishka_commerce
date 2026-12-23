@@ -12,6 +12,9 @@ defmodule MishkaCommerceWeb.Templates.MiniRows do
 
   A log that goes on names its `more:`, the words of the button that reads the next rows, and gets a foot with it.
 
+  `first: {module, function}` puts a small box in place of the tall empty state, with the words of what to write first
+  and the form it opens (`MishkaCommerceWeb.Shared.FormWindow`): `%{text: "Press to add a note.", window: "note-form"}`.
+
   For the small tables of one order, product, customer, zone, discount and collection, webhook
   deliveries, tax registrations, languages and currencies, bills and a plugin's runs.
   """

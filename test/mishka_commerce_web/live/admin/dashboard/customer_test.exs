@@ -125,8 +125,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomerTest do
     theirs = customer(other, "Someone Else")
     view = open(conn, theirs)
     assert render(view) =~ other.site.name
+    assert words(view, "commerce-customer-page") =~ ~r/Written to in ?English/
+    assert words(view, "commerce-customer-notes-first") =~ "Press to add a note"
 
-    press(view, "note-add")
+    press(view, "notes-first")
     fill(view, "note-form", %{"text" => "Calls on Mondays"})
 
     assert [%{text: "Calls on Mondays", site_id: site_id}] =

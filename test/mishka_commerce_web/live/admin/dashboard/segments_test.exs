@@ -125,6 +125,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SegmentsTest do
   } do
     view = open(keeper)
     assert words(view, "commerce-segments-idea-guest") =~ "3"
+    assert words(view, "commerce-segments-idea-no_mail") =~ "Agreed to email is no"
     press(view, "commerce-segments-idea-guest")
     at_rest(view)
     form = element(view, "#commerce-segment-new form")
