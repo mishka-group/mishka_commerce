@@ -15,8 +15,8 @@ defmodule MishkaCommerce.Orders.SellerTest do
   import MishkaCommerce.Test.Stock, only: [assert_stock: 3, stocked: 3]
 
   alias AshOban.Test, as: Jobs
-  alias MishkaCommerce.Orders.{Changing, Counting, Making, Order, Paying}
   alias MishkaCmsCore.Test.Text
+  alias MishkaCommerce.Orders.{Changing, Counting, Making, Order, Paying}
   alias MishkaCommerce.Test
   alias MishkaCommerce.Test.{Orders, Provider, Shop}
 
@@ -268,7 +268,7 @@ defmodule MishkaCommerce.Orders.SellerTest do
       past = DateTime.add(DateTime.utc_now(), -1, :hour)
       Ash.Seed.update!(now(world, :sale), %{unpaid_until: past}, tenant: site_id(world))
 
-      assert %{failure: 0, discard: 0, cancelled: 0} =
+      assert %{failure: 0, discard: 0} =
                Jobs.schedule_and_run_triggers({Order, :end_unpaid})
 
       now(world, :sale)

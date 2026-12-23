@@ -179,30 +179,31 @@ defmodule MishkaCommerce.Orders.Changing do
   end
 
   defp sent(order, asked, lines, place) do
-    key = asked.delivery || Shapes.at(order.delivery, :key)
-    same? = asked.delivery in [nil, Shapes.at(order.delivery, :key)]
+    same_way? = asked.delivery in [nil, Shapes.at(order.delivery, :key)]
+    stays? = same_way? and asked.place == nil
 
     cond do
-      same? and asked.place == nil and as_before?(order, lines) ->
-        {:ok, %{delivery: order.delivery, delivery_minor: order.delivery_minor}}
-
-      not Enum.any?(lines, & &1.delivered) ->
-        {:ok, %{delivery: nil, delivery_minor: 0}}
-
-      true ->
-        case {Bill.delivery(lines, place, key, order.site_id), same? and asked.place == nil} do
-          {{:ok, now}, _same?} ->
-            off = if same?, do: off(order), else: 0
-            {:ok, %{now | delivery_minor: max(now.delivery_minor - off, 0)}}
-
-          {_not_offered_any_more, true} ->
-            {:ok, %{delivery: order.delivery, delivery_minor: order.delivery_minor}}
-
-          {refused, false} ->
-            refused
-        end
+      stays? and as_before?(order, lines) -> {:ok, as_bought(order)}
+      not Enum.any?(lines, & &1.delivered) -> {:ok, %{delivery: nil, delivery_minor: 0}}
+      stays? -> still_sent(order, lines, place)
+      same_way? -> same_way(order, lines, place)
+      true -> Bill.delivery(lines, place, asked.delivery, order.site_id)
     end
   end
+
+  defp still_sent(order, lines, place) do
+    case same_way(order, lines, place) do
+      {:ok, sent} -> {:ok, sent}
+      _not_offered_any_more -> {:ok, as_bought(order)}
+    end
+  end
+
+  defp same_way(%{delivery: delivery, site_id: site_id} = order, lines, place) do
+    with {:ok, now} <- Bill.delivery(lines, place, Shapes.at(delivery, :key), site_id),
+         do: {:ok, %{now | delivery_minor: max(now.delivery_minor - off(order), 0)}}
+  end
+
+  defp as_bought(order), do: Map.take(order, [:delivery, :delivery_minor])
 
   defp off(%{delivery: delivery, delivery_minor: minor}),
     do: max((Shapes.at(delivery, :price_minor) || minor) - minor, 0)

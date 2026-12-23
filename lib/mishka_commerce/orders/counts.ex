@@ -63,9 +63,11 @@ defmodule MishkaCommerce.Orders.Counts do
   end
 
   defp money(currencies, sums) do
+    only? = match?([_one], currencies)
+
     for {currency, slot} <- Enum.zip(currencies, @slots),
         minor = sums[slot] || 0,
-        minor > 0 or length(currencies) == 1 do
+        minor > 0 or only? do
       {:ok, money} = Money.new(minor, currency)
       money
     end

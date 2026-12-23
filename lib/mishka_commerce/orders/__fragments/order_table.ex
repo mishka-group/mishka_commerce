@@ -295,7 +295,8 @@ defmodule MishkaCommerce.Orders.Fragments.OrderTable do
 
       hooks do
         on_load fn query, %{filter_values: values, current_user: user} ->
-          {:cont, query |> OrderList.shown(values) |> Reader.over(user.site_id)}
+          shown = query |> OrderList.shown(values) |> Reader.over(user.site_id)
+          {:cont, shown}
         end
       end
 

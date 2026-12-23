@@ -94,9 +94,10 @@ defmodule MishkaCommerce.Orders.OrderList do
   defp asked(:q, "" <> text, _site_id), do: found(text)
 
   defp asked(:product, id, _site_id) do
-    with {:ok, id} <- Ecto.UUID.cast(id),
-         do: expr(exists(lines, product_id == ^id)),
-         else: (_no_id -> nil)
+    case Ecto.UUID.cast(id) do
+      {:ok, id} -> expr(exists(lines, product_id == ^id))
+      :error -> nil
+    end
   end
 
   defp asked(_filter, _unknown, _site_id), do: nil

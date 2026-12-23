@@ -79,10 +79,9 @@ defmodule MishkaCommerce.Orders.GivingBack do
     |> Enum.reduce_while({:ok, 0}, fn payment, {:ok, gone} ->
       part = min(minor - gone, Figures.left(payment))
 
-      cond do
-        part == 0 -> {:halt, {:ok, gone}}
-        true -> payment |> refunded(money(part, order), about) |> further(gone + part, gone)
-      end
+      if part == 0,
+        do: {:halt, {:ok, gone}},
+        else: payment |> refunded(money(part, order), about) |> further(gone + part, gone)
     end)
     |> case do
       {:ok, gone} -> {:ok, money(gone, order)}

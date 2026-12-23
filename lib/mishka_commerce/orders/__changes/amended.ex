@@ -15,8 +15,8 @@ defmodule MishkaCommerce.Orders.Changes.Amended do
   require Ash.Query
 
   alias Ash.Changeset
-  alias MishkaCommerce.Orders.{Changing, OrderLine, Taking}
   alias MishkaCommerce.Orders.Changes.{Bought, Happened, Now}
+  alias MishkaCommerce.Orders.{Changing, OrderLine, Taking}
   alias MishkaCommerce.Stock
 
   @impl true

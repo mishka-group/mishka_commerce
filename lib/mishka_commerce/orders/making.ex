@@ -27,9 +27,9 @@ defmodule MishkaCommerce.Orders.Making do
 
   require Ash.Query
 
+  alias MishkaCommerce.{Buyers, Offers, Orders}
   alias MishkaCommerce.Buyers.Customer
   alias MishkaCommerce.Carts.Snapshot
-  alias MishkaCommerce.{Buyers, Offers, Orders}
   alias MishkaCommerce.Offers.Cart
   alias MishkaCommerce.Orders.{Bill, Order, Paying}
   alias MishkaCommerce.Store.StoreProfile
@@ -244,17 +244,26 @@ defmodule MishkaCommerce.Orders.Making do
     end
   end
 
+  defp bought_by(nil, wanted), do: %{email: wanted.email, customer_name: wanted.name}
+
+  defp bought_by(buyer, wanted) do
+    %{
+      language: buyer.language,
+      email: to_string(buyer.email),
+      customer_id: buyer.id,
+      customer_name: buyer.name || wanted.name
+    }
+  end
+
   defp built(taxed, sent, applied, place, buyer, wanted, profile) do
     items = Enum.sum_by(taxed.lines, &(&1.unit_minor * &1.quantity))
     off = Enum.sum_by(taxed.lines, & &1.discount_minor)
     added = if taxed.tax_included, do: 0, else: taxed.tax_minor
 
-    %{
+    buyer
+    |> bought_by(wanted)
+    |> Map.merge(%{
       currency: profile.currency,
-      language: buyer && buyer.language,
-      email: (buyer && to_string(buyer.email)) || wanted.email,
-      customer_id: buyer && buyer.id,
-      customer_name: (buyer && buyer.name) || wanted.name,
       lines: taxed.lines,
       ship_to: if(wanted.sent, do: place),
       delivery: sent.delivery,
@@ -267,7 +276,7 @@ defmodule MishkaCommerce.Orders.Making do
       total_minor: items - off + sent.delivery_minor + added,
       discount_code: wanted.code,
       discounts: if(applied.parts != [], do: applied)
-    }
+    })
     |> Map.reject(fn {_name, value} -> value in [nil, ""] end)
     |> Snapshot.builder()
     |> case do
