@@ -11,6 +11,9 @@ defmodule MishkaCommerce.Plugin.Base do
       use GuardedStruct, fragments: [MishkaCommerce.Plugin.Base]
 
   The text is translated with the core's backend, `MishkaCmsCore.Gettext`.
+
+  A plugin of several modules says what is true of all of them once, in the module whose `key` is the plugin's: its name, its
+  `mark`, who made it, its settings.
   """
 
   use Spark.Dsl.Fragment, of: GuardedStruct
@@ -45,6 +48,36 @@ defmodule MishkaCommerce.Plugin.Base do
       derives: "validate(integer)",
       doc: "Where it comes among the plugins of its event, low first."
 
-    field :settings, module(), doc: "The guarded_struct module of its own settings, or nil."
+    field :settings, module(),
+      doc:
+        "The guarded_struct module of its own settings, or nil. A store fills them in on the plugin's page."
+
+    field :always_on, boolean(),
+      default: false,
+      derives: "validate(boolean)",
+      doc: "Whether no store may turn it off, for a plugin another part of the shop stands on."
+
+    field :maker, String.t(),
+      derives: "validate(string, max_len=60)",
+      doc: "Who made it, as the pages Extend and One plugin say it."
+
+    sub_field :mark, struct(), doc: "What it is drawn with on Extend and on its own page." do
+      field :image, String.t(),
+        derives: "validate(string, regex=^/[A-Za-z0-9_][A-Za-z0-9_./-]*$)",
+        doc: "Its own picture, a path the site serves. It is drawn before the icon."
+
+      field :icon, String.t(),
+        default: "puzzle",
+        derives: "validate(string, max_len=60)",
+        doc: "An icon of Commerce or a `hero-` one."
+
+      field :colour, String.t(),
+        derives: "validate(string, regex=^#[0-9a-fA-F]{6}$)",
+        doc: "The colour of the tile."
+
+      field :ink, String.t(),
+        derives: "validate(string, regex=^#[0-9a-fA-F]{6}$)",
+        doc: "The colour of the icon on it."
+    end
   end
 end

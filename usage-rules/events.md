@@ -40,6 +40,7 @@ A module that is a plain mishka_installer hook on the event runs too, for every 
 | `commerce:order:before_change` | now | `order`; `change`: `:hold`, `:release`, `:go_on_unpaid` or `:cancel` | nothing | refused on `state`; the order stays as it is |
 | `commerce:email:before_send` | now | `email`: its key; `language`; `order`, or nil; `subject`; `body`: the text without the greeting and the items | `subject`, `body` | the email is not sent, and the seller reads the sentence in "What was sent". Asked in the job of the email, again at each try |
 | `commerce:order:before_refund` | now | `order`; `amount_minor`: how much is about to go back | nothing | no money goes back, and the person reads the sentence |
+| `commerce:extend:before_switch_off` | now | `plugin`: the key of the plugin a person is about to turn off in this store | nothing | it stays on, and the person reads the sentence. When the plugin itself fails here, it is turned off all the same |
 
 `order` is a `MishkaCommerce.Orders.Facts`: its ids, amounts, states and lines, the country it goes to and the key of the way it is sent. It
 never has a name, an email, an address or what a buyer wrote. Who may see those reads the order as a person who may.
@@ -78,7 +79,6 @@ What an order takes, ships or gives back is not asked here.
 | `commerce:fields:before_save` | not yet | 7.2 custom fields | nothing |
 | `commerce:io:before_import` | not yet | 8.1 import and export | `rows` |
 | `commerce:io:before_export` | not yet | 8.1 import and export | `rows` |
-| `commerce:extend:before_switch_off` | not yet | 7.3 extend | nothing |
 | `commerce:store:before_close` | not yet | 7.4 stores | nothing |
 | `commerce:plan:before_change` | not yet | 7.4 plan | nothing |
 

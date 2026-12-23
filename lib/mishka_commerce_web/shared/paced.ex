@@ -13,6 +13,7 @@ defmodule MishkaCommerceWeb.Shared.Paced do
   `handle_info/2` for `{:commerce, _, _, _}` of its own, and still reads again by itself after a press.
   """
 
+  alias MishkaGervaz.Table.Web.Live, as: Table
   alias Phoenix.LiveView
   alias Phoenix.LiveView.Socket
 
@@ -24,6 +25,11 @@ defmodule MishkaCommerceWeb.Shared.Paced do
   @spec attach(Socket.t(), (Socket.t() -> Socket.t())) :: Socket.t()
   def attach(socket, refresh) when is_function(refresh, 1),
     do: LiveView.attach_hook(socket, @held, :handle_info, &heard(&1, &2, refresh))
+
+  @doc "Has the page's gervaz tables of these ids read their rows again."
+  @spec tables([String.t()]) :: :ok
+  def tables(ids),
+    do: Enum.each(ids, &LiveView.send_update(Table, id: &1, gervaz_refresh: true))
 
   @doc "Whether the page of `private` (of its socket) still has a change to show."
   @spec waiting?(map()) :: boolean()

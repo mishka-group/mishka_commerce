@@ -14,6 +14,7 @@ defmodule MishkaCommerce.Application do
 
   alias MishkaCommerce.{Areas, PluginRun}
   alias MishkaCommerce.Delivery.Told
+  alias MishkaCommerce.Extend.Runs
   alias MishkaCommerce.Storefront.{Kept, Tally}
 
   # The hooks on the CMS's own events that belong to no one area. An area ships its own.
@@ -48,7 +49,15 @@ defmodule MishkaCommerce.Application do
   @impl true
   def start(_type, _args) do
     :ok = know_money()
-    children = [{Task.Supervisor, name: PluginRun.supervisor()}, Told, Kept, Tally | plugins()]
+
+    children = [
+      {Task.Supervisor, name: PluginRun.supervisor()},
+      Told,
+      Kept,
+      Tally,
+      Runs | plugins()
+    ]
+
     Supervisor.start_link(children, strategy: :one_for_one, name: MishkaCommerce.Supervisor)
   end
 end

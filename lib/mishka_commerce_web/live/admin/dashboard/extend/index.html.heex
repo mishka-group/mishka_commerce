@@ -1,0 +1,198 @@
+<%!--
+SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+
+SPDX-License-Identifier: Apache-2.0
+--%>
+
+<div class="mk-page flex flex-col gap-4" data-testid="commerce-extend">
+  <Components.design_styles nonce={assigns[:csp_nonce]} user={@current_user} />
+  <Components.page_head
+    title={gettext("Extend")}
+    crumbs={[
+      %{label: gettext("Commerce"), navigate: path(@socket, "/admin/dashboard/commerce")},
+      %{label: gettext("Extend")}
+    ]}
+  >
+    <:sub>{said(assigns)}</:sub>
+  </Components.page_head>
+
+  <Components.head_cards cards={stats(assigns)} testid="commerce-extend-stats" />
+
+  <Components.card
+    title={gettext("Installed plugins")}
+    sub={
+      gettext(
+        "Turning one off takes its parts away in that store alone. Its settings are kept for when it comes back."
+      )
+    }
+    body_class="p-0"
+    testid="commerce-extend-installed"
+  >
+    <:tools>
+      <Components.segmented
+        options={only_options(@plugins)}
+        value={@only}
+        event="only"
+        label={gettext("Which plugins")}
+        testid="commerce-extend-only"
+      />
+    </:tools>
+    <div class="pt-3">
+      <PluginLine.head switches={
+        if(@site_id, do: gettext("In this store"), else: gettext("In each store"))
+      } />
+      <.live_component
+        module={Table}
+        id={@table}
+        resource={PluginRow}
+        current_user={@current_user}
+        fixed_filters={%{only: @only}}
+      />
+    </div>
+    <p class="m-0 flex items-center gap-1.5 px-5 pt-1 pb-4 text-[11.5px] font-medium text-[#6f6d68]">
+      <Components.glyph name="info" size={13} class="flex-none" />
+      {gettext(
+        "What Commerce brings itself, such as its own ways to pay, stands on its own pages."
+      )}
+    </p>
+  </Components.card>
+
+  <div class="grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] items-start gap-4 max-[1240px]:grid-cols-1">
+    <Components.card
+      title={gettext("Health, 30 days")}
+      sub={gettext("What Commerce asked and told the plugins, and what went wrong.")}
+      testid="commerce-extend-health"
+    >
+      <:tools><Components.pill entry={HealthCard.pill(@plugins)} /></:tools>
+      <HealthCard.lines plugins={@plugins} />
+      <p class="mt-2.5 mb-0 text-[11px] font-medium text-[#6f6d68]">
+        {gettext(
+          "A notice or a list goes on without a plugin that fails. A question it was asked before an order is stopped by it, so nothing is sold that it would have refused."
+        )}
+      </p>
+    </Components.card>
+
+    <div class="flex min-w-0 flex-col gap-4">
+      <Components.card
+        title={gettext("Add a plugin")}
+        sub={
+          gettext(
+            "A plugin is an Elixir package made for mishka_installer, one of others or your own. Who runs the site adds it to the site's mix.exs, then builds and starts it again."
+          )
+        }
+        testid="commerce-extend-add"
+      >
+        <div
+          dir="ltr"
+          class={[
+            "rounded-[11px] px-3 py-2.5 text-[11px] leading-[1.7] text-[#e8e6f0] [overflow-wrap:anywhere]",
+            Components.mono_font(),
+            Components.dark_block()
+          ]}
+        >
+          <div>{"{:my_plugin, \"~> 1.0\"}"}</div>
+          <div>{"{:my_plugin, git: \"https://git.example.com/you/my_plugin.git\"}"}</div>
+        </div>
+        <p class="mt-2.5 mb-0 text-[11.5px] font-medium text-[#6f6d68]">
+          {gettext(
+            "It runs inside the shop with every right the shop has, so add only code you trust. Once it runs it stands in the list above."
+          )}
+        </p>
+      </Components.card>
+      <Slots.place name={Events.extend_cards()} user={@current_user} />
+    </div>
+  </div>
+
+  <Components.card
+    title={gettext("Where plugins plug in")}
+    sub={
+      gettext(
+        "The pages and the server have places that are open to a plugin. These are all of them, with who is there now."
+      )
+    }
+    testid="commerce-extend-points"
+  >
+    <div class="grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] items-start gap-5 max-[1240px]:grid-cols-1">
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <h3 class="m-0 grow text-[12.5px] font-bold text-[#17161a]">
+            {gettext("Places on the pages, and lists")}
+          </h3>
+          <Components.segmented
+            options={slot_options()}
+            value={@slots}
+            event="slots"
+            label={gettext("Which places")}
+            testid="commerce-extend-slots"
+          />
+          <SearchBox.search_box
+            id="commerce-extend-slots-search"
+            event="slots_search"
+            value={@sought}
+            label={gettext("Search a place or a page")}
+            placeholder={gettext("Search a place or a page…")}
+          />
+        </div>
+        <% shown = shown(assigns) %>
+        <div class="mt-3 grid grid-cols-2 items-start gap-3 max-[640px]:grid-cols-1">
+          <Components.block
+            :for={{group, points} <- groups(shown, @most)}
+            class="px-3.5 py-3"
+            testid="commerce-extend-group"
+          >
+            <div class="text-[12.5px] font-extrabold text-[#17161a]">{group}</div>
+            <PointsMap.slot :for={point <- points} point={point} />
+          </Components.block>
+        </div>
+        <Components.list_state
+          :if={shown == []}
+          state={:empty}
+          icon="puzzle"
+          title={gettext("No place here")}
+          text={
+            if @slots == "filled",
+              do:
+                gettext(
+                  "No plugin fills a place yet. Look at the empty ones to see where one could."
+                ),
+              else: gettext("Nothing fits what you typed.")
+          }
+          testid="commerce-extend-slots-none"
+        />
+        <div
+          :if={length(shown) > @most}
+          class="mt-3 flex flex-wrap items-center justify-between gap-2.5 text-[11.5px] font-medium text-[#6f6d68]"
+        >
+          <span>{gettext("{$shown} of {$all}", shown: @most, all: length(shown))}</span>
+          <Components.action_button
+            variant={:small}
+            phx-click="slots_more"
+            data-testid="commerce-extend-slots-more"
+          >
+            {gettext("Show more")}
+          </Components.action_button>
+        </div>
+      </div>
+      <div class="min-w-0">
+        <div class="flex items-center justify-between gap-2.5">
+          <h3 class="m-0 text-[12.5px] font-bold text-[#17161a]">
+            {gettext("Moments on the server")}
+          </h3>
+          <.link
+            :if={may_develop?(@current_user)}
+            navigate={Pages.path("/commerce/developers")}
+            class="text-xs font-bold text-[#4f4bcc] no-underline"
+          >
+            {gettext("For developers")}
+          </.link>
+        </div>
+        <p class="mt-1 mb-2.5 text-[11.5px] font-medium text-[#6f6d68]">
+          {gettext("Commerce asks before it does something, and tells after it did.")}
+        </p>
+        <PointsMap.moment :for={point <- moments(@points)} point={point} />
+      </div>
+    </div>
+  </Components.card>
+
+  <Toast.toasts toasts={@gervaz_toasts} ui={UIAdapter} />
+</div>

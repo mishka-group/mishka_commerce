@@ -7,6 +7,7 @@ defmodule MishkaCommerceTest do
 
   alias MishkaCmsCore.Runtime.Handlers.BootHandler
   alias MishkaCommerce.Delivery.Told
+  alias MishkaCommerce.Extend.Runs
   alias MishkaCommerce.{PluginRun, Repo}
   alias MishkaCommerce.Storefront.{Kept, Tally}
 
@@ -20,7 +21,8 @@ defmodule MishkaCommerceTest do
                PluginRun.supervisor(),
                Told,
                Kept,
-               Tally | MishkaCommerce.Application.plugins()
+               Tally,
+               Runs | MishkaCommerce.Application.plugins()
              ])
   end
 
