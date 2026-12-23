@@ -163,36 +163,61 @@ defmodule MishkaCommerceWeb.Parts.Orders.Desk do
 
   defp can(order, user, money, waiting) do
     may = &OrderMoves.may?(user, &1)
-    owes? = owes?(order)
-    open? = order.state in [:open, :on_hold]
-    has_money? = money.left.minor > 0 or money.held.minor > 0
 
     %{
-      hold:
-        may.(:order_move) and order.state == :open and order.stage in [:placed, :paid, :packed],
-      release: may.(:order_move) and order.state == :on_hold,
-      refund: may.(:refund) and money.left.minor > 0,
-      cancel: if(open? and may.(:order_cancel), do: cancel(has_money?, may.(:refund))),
-      change: may.(:order_place) and Changing.may(order) == :ok,
-      place:
-        may.(:order_place) and order.ship_to != nil and not Path.pickup?(order) and
-          Changing.may_move(order) == :ok,
-      link: open? and owes? and may.(:order_place) and Paying.ways(order, :link) != [],
-      came: waiting != nil and may.(:payment),
-      go_on:
-        open? and order.payment_state == :part_paid and may.(:payment) and
-          order.goes_on_unpaid_at == nil,
-      answer:
-        may.(:order_move) and order.risk in [:elevated, :highest] and order.state == :open and
-          order.risk_answered_at == nil,
       give_back: may.(:refund) and may.(:payment),
       slip: Enum.any?(order.lines, & &1.delivered),
       note: true,
       customer: order.customer_id != nil and may.(:customer),
       product: may.(:catalogue)
     }
+    |> Map.merge(can_move(order, may))
+    |> Map.merge(can_change(order, may))
+    |> Map.merge(can_pay(order, may, money, waiting))
     |> Map.reject(fn {_name, value} -> is_nil(value) end)
   end
+
+  defp can_move(%{state: state, stage: stage} = order, may) do
+    risky? = order.risk in [:elevated, :highest] and order.risk_answered_at == nil
+
+    %{
+      hold: may.(:order_move) and state == :open and stage in [:placed, :paid, :packed],
+      release: may.(:order_move) and state == :on_hold,
+      answer: may.(:order_move) and state == :open and risky?
+    }
+  end
+
+  defp can_change(order, may) do
+    has_place? = order.ship_to != nil and not Path.pickup?(order)
+
+    %{
+      change: may.(:order_place) and Changing.may(order) == :ok,
+      place: may.(:order_place) and has_place? and Changing.may_move(order) == :ok
+    }
+  end
+
+  defp can_pay(order, may, money, waiting) do
+    can = %{
+      refund: may.(:refund) and money.left.minor > 0,
+      came: waiting != nil and may.(:payment)
+    }
+
+    if order.state in [:open, :on_hold],
+      do: Map.merge(can, can_while_open(order, may, money)),
+      else: can
+  end
+
+  defp can_while_open(order, may, money) do
+    has_money? = money.left.minor > 0 or money.held.minor > 0
+
+    %{
+      cancel: if(may.(:order_cancel), do: cancel(has_money?, may.(:refund))),
+      go_on: may.(:payment) and part_paid?(order),
+      link: may.(:order_place) and owes?(order) and Paying.ways(order, :link) != []
+    }
+  end
+
+  defp part_paid?(order), do: order.payment_state == :part_paid and order.goes_on_unpaid_at == nil
 
   defp owes?(%{total_minor: total} = order),
     do: total > 0 and order.payment_state in [:awaiting, :failed, :part_paid]
