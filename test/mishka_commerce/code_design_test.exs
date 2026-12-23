@@ -32,6 +32,14 @@ defmodule MishkaCommerce.CodeDesignTest do
     {MishkaCommerce.Buyers.Customer, :custom} => "the admin's own fields: a schema as data (#56)",
     {MishkaCommerce.Buyers.Segment, :conditions} =>
       "`Condition.builder/1` with the fields of the store",
+    {MishkaCommerce.Orders.Order, :custom} => "the admin's own fields: a schema as data (#56)",
+    {MishkaCommerce.Orders.OrderLine, :custom} =>
+      "the admin's own fields: a schema as data (#56)",
+    {MishkaCommerce.Orders.OrderLine, :option_values} => "its names are the product's options",
+    {MishkaCommerce.Orders.OrderLine, :product_data} =>
+      "a copy of what the kind's own module wrote",
+    {MishkaCommerce.Orders.OrderLine, :variant_data} =>
+      "a copy of what the kind's own module wrote",
     {MishkaCommerce.Pay.Checkout, :snapshot} => "`Carts.Snapshot.builder/1`",
     {MishkaCommerce.Catalogue.KeptEdit, :params} =>
       "the raw fields of a form, which reads them again",

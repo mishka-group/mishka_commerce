@@ -12,7 +12,8 @@ defmodule MishkaCommerce.Orders.AtOnceTest do
 
   alias MishkaCommerce.Buyers
   alias MishkaCommerce.Orders.{Flow, Placing}
-  alias MishkaCommerce.Test.AtOnce
+  alias MishkaCommerce.Pay
+  alias MishkaCommerce.Test.{AtOnce, Orders, Provider, Shop}
 
   defp shop, do: world() |> store(:kiln) |> person(:owner)
 
@@ -42,6 +43,29 @@ defmodule MishkaCommerce.Orders.AtOnceTest do
       assert [_order] = MishkaCommerce.list_orders!(as(world))
     end)
   end
+
+  test "the provider's word, the buyer who returns and the job, at once, are one order" do
+    AtOnce.committed(fn ->
+      world = Shop.shop()
+      Orders.real(world)
+      bank = Provider.start()
+      checkout = Shop.opened(world, %{snapshot: snapshot(world)})
+      id = Provider.pay(bank, checkout.checkout_id)
+
+      AtOnce.run(4, fn
+        1 -> Provider.tell(world, bank, id)
+        2 -> Pay.place_order(checkout)
+        _job -> Shop.drives(world)
+      end)
+
+      Shop.drives(world)
+      assert [%{payment_state: :paid} = order] = MishkaCommerce.list_orders!(as(world))
+      assert order.number |> String.ends_with?("-1001")
+      assert [:placed, :money, :step] = kinds(thing(world, :sale, order))
+    end)
+  end
+
+  defp kinds(world), do: world |> history(:sale) |> Enum.map(& &1.kind)
 
   test "an order moved by six at once is moved once, and written once" do
     AtOnce.committed(fn ->

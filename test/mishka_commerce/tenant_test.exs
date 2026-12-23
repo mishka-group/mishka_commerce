@@ -24,6 +24,8 @@ defmodule MishkaCommerce.TenantTest do
     StoreCredit
   }
 
+  alias MishkaCommerce.Carts.Snapshot
+
   alias MishkaCommerce.Catalogue.{
     Bundle,
     OptionType,
@@ -38,6 +40,7 @@ defmodule MishkaCommerce.TenantTest do
   alias MishkaCommerce.Delivery.{Box, LocalDelivery, PickupPoint}
   alias MishkaCommerce.Delivery.{ShippingRate, ShippingZone, ZoneCountry}
   alias MishkaCommerce.Offers.{Discount, DiscountCode, DiscountUse}
+  alias MishkaCommerce.Orders.{Flow, FlowStep, Order, OrderEvent, OrderLine, Placing}
   alias MishkaCommerce.Pay
   alias MishkaCommerce.Stock
 
@@ -157,6 +160,19 @@ defmodule MishkaCommerce.TenantTest do
       })
 
     Factory.create!(store, DiscountUse, use, action: :system_write)
+  end
+
+  def row(Order, store), do: order(store)
+  def row(FlowStep, %{site: site}), do: site.id |> Flow.steps() |> hd()
+
+  def row(OrderLine, store) do
+    %{lines: [line]} = Ash.load!(order(store), :lines, as_system(store))
+    line
+  end
+
+  def row(OrderEvent, store) do
+    %{events: [event | _more]} = Ash.load!(order(store), :events, as_system(store))
+    event
   end
 
   def row(Segment, store), do: segment(store)
@@ -288,6 +304,22 @@ defmodule MishkaCommerce.TenantTest do
       })
 
     Factory.create!(store, Product, %{content: content})
+  end
+
+  defp order(%{site: site, profile: profile}) do
+    line = %{reference: "one", name: "Mug", quantity: 1, unit_minor: 100, total_minor: 100}
+
+    {:ok, snapshot} =
+      Snapshot.builder(%{
+        currency: profile.currency,
+        email: "mara@example.com",
+        lines: [line],
+        items_minor: 100,
+        total_minor: 100
+      })
+
+    {:ok, order} = Placing.by_hand(Ash.UUIDv7.generate(), snapshot, tenant: site.id)
+    order
   end
 
   # Written only from a provider's word, which `test/mishka_commerce/pay` proves.

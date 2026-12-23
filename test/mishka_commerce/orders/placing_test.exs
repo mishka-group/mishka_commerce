@@ -350,6 +350,18 @@ defmodule MishkaCommerce.Orders.PlacingTest do
     assert actor == person(world).id
   end
 
+  test "an order is counted once, with no word of the buyer", %{world: world} do
+    event = [:mishka_cms, :commerce_orders, :placed]
+    :ok = MishkaCommerce.Test.watch_telemetry([event], site_id(world))
+    id = Ash.UUIDv7.generate()
+    snapshot = bought(2500, "USD", @buyer)
+    for _twice <- 1..2, do: MishkaCommerce.place_order_by_hand(id, snapshot, as(world))
+
+    assert_received {:telemetry, ^event, %{count: 1, lines: 1}, about}
+    assert about == %{site_id: site_id(world), order_id: id, channel: :admin, test: false}
+    refute_received {:telemetry, ^event, _measurements, _about}
+  end
+
   test "the amounts agree in yen and in dirhams too", %{world: world} do
     for {key, currency} <- [matcha: "JPY", dar: "AED"] do
       other = shop(world, key)
