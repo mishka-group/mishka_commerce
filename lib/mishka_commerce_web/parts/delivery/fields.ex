@@ -133,7 +133,7 @@ defmodule MishkaCommerceWeb.Parts.Delivery.Fields do
   @spec distance(map()) :: keyword()
   def distance(state), do: state |> unit() |> Measure.distance(min: 1, max: 100)
 
-  @doc "The two ways to say who is near. A distance says whether a plugin of the store measures it."
+  @doc "By postcodes or by a distance, which says whether anything in the store measures one, since without it nobody is near."
   @spec areas(map()) :: [map()]
   def areas(state) do
     [

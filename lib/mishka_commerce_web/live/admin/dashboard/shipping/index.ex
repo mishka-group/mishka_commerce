@@ -198,10 +198,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Shipping.Index do
   def handle_event("setting", %{"key" => key}, socket) when key in @keys,
     do: {:noreply, StoreSwitch.flip(socket, key, Area, &refresh/1)}
 
-  def handle_event("try_country", %{"option" => country}, socket),
-    do:
-      {:noreply,
-       socket |> update(:try_round, &(&1 + 1)) |> try_with(%{country: country, postcode: nil})}
+  def handle_event("try_country", %{"option" => country}, socket) do
+    fresh = update(socket, :try_round, &(&1 + 1))
+    {:noreply, try_with(fresh, %{country: country, postcode: nil})}
+  end
 
   def handle_event("try_size", %{"option" => size}, socket) when size in @sizes,
     do: {:noreply, try_with(socket, %{size: size})}
