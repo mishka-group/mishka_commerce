@@ -18,8 +18,6 @@ grep -rn "# TODO" lib
 
 ## The menu
 
-- "Languages and currencies" stands under Commerce until Storefront exists: the storefront lane (4.3) gives it
-  `parent: "commerce.storefront"` with its page, and takes it out of `@before_its_parent` in `areas_test.exs` (#38, #39).
 - Each lane puts its own pages under the parent of #3's table: Live view and Reports under Overview; Fulfilment,
   Returns and Abandoned carts under Orders; Segments under Customers; Tax and Payouts under
   Payments; Emails under Storefront; Order flow, Rules, Custom fields and Developers under Extend; Stores and Plan and
@@ -43,6 +41,16 @@ grep -rn "# TODO" lib
   button; the "Needs you" line and its "all clear" pill; the empty state in the middle with its 36 px tick; the
   "Settings" button is 32 px high on a phone and should be 44.
 
+## Storefront and the shop
+
+- No tag of another company loads until the CMS has a cookie notice that asks (`Storefront.Tags.allowed/3` waits for its answer) (#38).
+- The switches of "The checkout" are kept, and nothing obeys them until lane 5.1 (#38). The slot `buy` is empty until then.
+- The links of a back in stock email, and the form that asks for one, come with the cart's blocks: lane 5.1.
+- The page of a collection, its blocks and its part of the sitemap wait for `public_products_in_collection`.
+- "Visits and tags" has no way to the report of visits until Reports exists (#38). The country of a visit is not counted (ADR 0042).
+- A product's picture and an option's choice are the photo and the name (`Storefront.Look`, the block `commerce-picture`) until the
+  shared look of products lands.
+
 ## Emails
 
 - The row that is open beside the list has no lilac ground: a table template is not told what the page has
@@ -59,7 +67,6 @@ grep -rn "# TODO" lib
   with it" (#30). Until then the list counts the units sent.
 - "Same collection" of the related products (#31): the ways to fill them are hand and best sold.
 - With the Io lane (8.1): Import, and an export as Excel or JSON that runs in the background.
-- With the storefront: "View on the site" and the whole address. Now the card shows, and copies, the last part of it.
 - The colour of an option value, so a card, a variant and the editor show their swatches (#29, #30, #31). The editor shows a
   variant's photo until then.
 - The editor has no box for a variant's barcode or its low mark (both are kept, and Stock sets the low mark), and an option
@@ -130,15 +137,12 @@ grep -rn "# TODO" lib
 
 ## Languages and currencies
 
-- "Who sees what" (which language and currency a visitor gets, and where they change it) says what the shop does, so
-  it comes with the shop's pages (lane 4.3), and so does the page "Storefront" its trail names (#39).
 - "Say which currency is charged" is kept, and nothing reads it yet: the cart and the checkout do
   (`commerce.languages.say_charged`, lane 5.1, #39).
 - Import / Export of the texts, for a translator, comes with lane 8.1 (#39).
-- "Shown to": the share of visitors who read each currency needs the counts of the storefront lane (#39).
+- "Shown to": the share of visitors who read each currency is counted now (`Storefront.VisitDay`) and not drawn yet (#39).
 - A language is added, and the main one chosen, in the CMS's own settings: the button leads there (#39).
-- "Addresses keep their script" and "Also in each language" (emails, papers) come with the shop's pages and the
-  emails (#39).
+- "Addresses keep their script", and Emails under "Also in each language", come with the emails (#39).
 
 ## Catalogue
 

@@ -58,6 +58,10 @@ end
 A lane that makes a plugin kind writes its case too: a list of checks, as the moduledoc of
 `MishkaCommerce.Test.PluginCase` shows (`MishkaCommerce.Test.PluginCaseTest.RateCase` is one).
 
+What a plugin adds to the shop has a case each: `PolicyPageCase`, `SearchSourceCase`, `FeedCase`, `TagCase` and `BlockCase`, all in
+`MishkaCommerce.Test`. `MishkaCommerce.Test.Storefront` looks at the shop as a visitor: `sees(world, "q=mug&sort=price")` answers the
+names of what is found, `shop_pages/1` gives the store its pages.
+
 A product kind is proved with `use MishkaCommerce.Test.ProductKindCase, plugin: MyShop.Voucher`.
 
 A source of texts is proved with `MishkaCommerce.Test.TextsCase`, a source of rates with

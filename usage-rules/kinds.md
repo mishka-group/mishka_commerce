@@ -20,10 +20,11 @@ store's switch, the event and the checks come with it.
 | `commerce:provider:methods` | now | `MishkaCommerce.Plugin.PayWay` |
 | `commerce:tax:services` | now | `MishkaCommerce.Plugin.TaxService` |
 | `commerce:payouts:exports` | not yet | - |
-| `commerce:storefront:policies` | not yet | - |
-| `commerce:storefront:search` | not yet | - |
-| `commerce:storefront:feeds` | not yet | - |
-| `commerce:storefront:tags` | not yet | - |
+| `commerce:storefront:policies` | now | `MishkaCommerce.Plugin.PolicyPage` |
+| `commerce:storefront:search` | now | `MishkaCommerce.Plugin.SearchSource` |
+| `commerce:storefront:feeds` | now | `MishkaCommerce.Plugin.Feed` |
+| `commerce:storefront:tags` | now | `MishkaCommerce.Plugin.Tag` |
+| `commerce:storefront:blocks` | now | `MishkaCommerce.Plugin.Block` |
 | `commerce:languages:markets` | now | `MishkaCommerce.Plugin.Market` |
 | `commerce:languages:texts` | now | `MishkaCommerce.Plugin.Texts` |
 | `commerce:reports:kinds` | not yet | - |
@@ -575,6 +576,251 @@ defmodule MyShop.ByMapTest do
 
     assert [] = prices(offers(world, country: "US", postcode: "97230"))
   end
+end
+```
+
+## A page of rules
+
+For a policy the four of Commerce (refunds, privacy, terms, delivery) do not cover. The Storefront page offers it, the seller
+starts it from your text as a draft, and the shop links it where `links:` says once it is live: `"product"`, `"cart"`,
+`"checkout"`, `"footer"`.
+
+```elixir
+defmodule MyShop.CookiePolicy do
+  @moduledoc "The page that says what the shop keeps in a browser."
+
+  use MishkaCommerce.Plugin.PolicyPage,
+    key: "my_shop.cookies",
+    label: "Cookies",
+    summary: "What the shop keeps in a browser.",
+    slug: "cookies",
+    links: ["footer"]
+
+  @impl true
+  def text(%{language: "fa", name: name}),
+    do: [%{title: "چه نگه می‌داریم", text: name <> " فقط سبد خرید شما را نگه می‌دارد."}]
+
+  def text(%{name: name}),
+    do: [%{title: "What we keep", text: name <> " keeps your cart, and nothing else."}]
+end
+```
+
+`text/1` is asked once for each language of the store, and answers a list of a `title` and a `text`. The page is the seller's
+from then on: no upgrade of your plugin writes it again.
+
+```elixir
+defmodule MyShop.CookiePolicyTest do
+  use MishkaCommerce.Test.PolicyPageCase, plugin: MyShop.CookiePolicy, async: true
+
+  alias MishkaCommerce.Storefront.Policies
+
+  test "the store that has it is offered the page", %{store: store, other: other} do
+    assert "cookies" in slugs(store)
+    refute "cookies" in slugs(other)
+  end
+
+  defp slugs(%{site: site}), do: Enum.map(Policies.kinds(site.id), & &1.slug)
+end
+```
+
+## A search of your own
+
+```elixir
+defmodule MyShop.FastSearch do
+  @moduledoc "Answers who looks for a present with the products whose type is Gift."
+
+  use MishkaCommerce.Plugin.SearchSource,
+    key: "my_shop.fast_search",
+    label: "Gift search",
+    summary: "Shows your gifts to who looks for a present."
+
+  require Ash.Query
+
+  alias MishkaCommerce.Catalogue.Product
+
+  @impl true
+  def search(%{words: "present", limit: limit}, site_id) do
+    gifts =
+      Product
+      |> Ash.Query.for_read(:public_read, %{}, tenant: site_id)
+      |> Ash.Query.filter(type == "Gift")
+      |> Ash.Query.select([:id])
+      |> Ash.Query.limit(limit)
+      |> Ash.read!()
+
+    {:ok, Enum.map(gifts, & &1.id)}
+  end
+
+  def search(_asked, _site_id), do: :pass
+end
+```
+
+Answer `{:ok, ids}`, the best first, or `:pass` to leave this search to Commerce. Commerce reads the ids again as the visitor, so
+a draft or a product of another store you answer never shows, and its filters and sort still work. It does not wait long: a
+search that fails or is slow is passed over. `tags` cannot be filtered on, by
+anybody: the search of Commerce looks at them already.
+
+```elixir
+defmodule MyShop.FastSearchTest do
+  use MishkaCommerce.Test.SearchSourceCase, plugin: MyShop.FastSearch, async: true
+
+  import MishkaCommerce.Test.{Catalogue, Storefront, World}
+
+  test "a buyer finds what it answers, and never a draft it answered" do
+    world =
+      world()
+      |> store(:kiln)
+      |> plug_in(MyShop.FastSearch)
+      |> live(:mug, type: "Gift")
+      |> live(:bowl)
+      |> draft(:secret, type: "Gift")
+
+    assert sees(world, "q=present") == [:mug]
+    assert sees(world, "q=bowl") == [:bowl]
+  end
+end
+```
+
+## A product feed
+
+```elixir
+defmodule MyShop.PriceList do
+  @moduledoc "Every product with its barcode and price, a line each."
+
+  use MishkaCommerce.Plugin.Feed,
+    key: "my_shop.price_list",
+    label: "Price list",
+    summary: "Every product with its price, a line each.",
+    extension: "csv",
+    content_type: "text/csv"
+
+  @impl true
+  def open(store), do: ["barcode,price ", store.currency, "\n"]
+
+  @impl true
+  def entry(%{barcode: nil}), do: {:skip, :no_barcode}
+  def entry(%{price: nil}), do: {:skip, :no_price}
+  def entry(thing), do: {:ok, [cell(thing.barcode), ",", thing.price, "\n"]}
+
+  defp cell(text), do: [?", String.replace(text, "\"", "\"\""), ?"]
+end
+```
+
+It is at `/commerce/feed/my_shop.price_list`, built ahead each hour and after a change, in parts, so a request never reads the
+products. `entry/1` gets a `MishkaCommerce.Storefront.Thing`: one variant a visitor may buy, with its price already worked out.
+Never work out a price. `{:skip, reason}` leaves it out, and the Storefront page counts the reasons. `open/1` and `close/1` write
+what stands before and after.
+
+```elixir
+defmodule MyShop.PriceListTest do
+  use MishkaCommerce.Test.FeedCase, plugin: MyShop.PriceList, async: true
+
+  import MishkaCommerce.Test.{Catalogue, Storefront, World}
+
+  alias MishkaCommerce.Storefront.Feeds
+
+  test "a product with no barcode is counted as left out" do
+    world =
+      world()
+      |> store(:kiln)
+      |> plug_in(MyShop.PriceList)
+      |> shop_pages()
+      |> live(:mug, variants: [%{price_minor: 2800, barcode: "4006381333931"}])
+      |> live(:bowl)
+
+    [{_plugin, feed}] = for {MyShop.PriceList, _feed} = one <- Feeds.all(site_id(world)), do: one
+
+    MishkaCommerce.build_feed_now!(feed, tenant: site_id(world), authorize?: false)
+    assert %{failure: 0} = AshOban.Test.schedule_and_run_triggers({feed.__struct__, :build})
+
+    assert {:ok, %{body: body}} = Feeds.file(site_id(world), "my_shop.price_list")
+    assert Enum.join(body) == "barcode,price USD\n\"4006381333931\",28.00\n"
+
+    assert %{count: 1, left_out: %{"no_barcode" => 1}} =
+             Ash.reload!(feed, tenant: site_id(world), authorize?: false)
+  end
+end
+```
+
+## A tag of another company
+
+```elixir
+defmodule MyShop.Analytics do
+  @moduledoc "Counts the visits of the product pages with a service of its own."
+
+  use MishkaCommerce.Plugin.Tag,
+    key: "my_shop.analytics",
+    label: "Analytics tag",
+    summary: "Counts the visits of your products.",
+    purpose: "analytics"
+
+  @impl true
+  def script(%{kind: "commerce:product", site_id: site_id}),
+    do: %{src: "https://stats.example.com/tag.js", data: %{"store" => site_id}}
+
+  def script(_page), do: nil
+end
+```
+
+`purpose:` is `"analytics"` or `"marketing"`. The tag loads only for a visitor who agreed to that purpose; the CMS has no cookie
+notice yet, so none loads today. `script/1` gets the kind of page and its record's id, never who the visitor is.
+
+```elixir
+defmodule MyShop.AnalyticsTest do
+  use MishkaCommerce.Test.TagCase, plugin: MyShop.Analytics, async: true
+
+  alias MishkaCommerce.Storefront.Tags
+
+  test "it loads for who agreed to be counted, and for nobody else", %{store: store, other: other} do
+    page = %{kind: "commerce:product", id: nil}
+
+    assert [%{src: "https://stats.example.com/tag.js"}] =
+             Tags.allowed(store.site.id, page, ["analytics"])
+
+    assert [] = Tags.allowed(store.site.id, page, ["marketing"])
+    assert [] = Tags.allowed(store.site.id, page, nil)
+    assert [] = Tags.allowed(other.site.id, page, ["analytics"])
+  end
+end
+```
+
+## A block for the page builder
+
+```elixir
+defmodule MyShop.SizeGuide do
+  @moduledoc "Says how to find the right size, on any page."
+
+  use MishkaCommerce.Plugin.Block,
+    key: "my_shop.size_guide",
+    label: "Size guide",
+    summary: "Says how to find the right size.",
+    icon: "layers",
+    component: "my-shop-size-guide"
+
+  @impl true
+  def source do
+    %{
+      attrs: [
+        %{
+          name: "text",
+          type: "string",
+          default: "Measure around your chest.",
+          doc: "What it says."
+        }
+      ],
+      template: ~S|<p class="text-body dark:text-body-dark">{@text}</p>|
+    }
+  end
+end
+```
+
+`component:` starts with the name of your app and never with `commerce-`. `source/0` is a component of the CMS: `attrs` are what
+the page builder lets a seller change. A store that switches your plugin on finds the block on its Storefront page. Off, it draws
+nothing on the pages it is on, and is back with the switch. A block asks Commerce for data and never works out a price or a rule.
+
+```elixir
+defmodule MyShop.SizeGuideTest do
+  use MishkaCommerce.Test.BlockCase, plugin: MyShop.SizeGuide, async: false
 end
 ```
 
