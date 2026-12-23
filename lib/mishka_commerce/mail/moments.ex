@@ -23,6 +23,8 @@ defmodule MishkaCommerce.Mail.Moments do
 
   What another part of Commerce or a plugin sends goes through `MishkaCommerce.Mail.post/3`.
 
+  A step of an order waits #{60} seconds before it is told, so that a press that is taken back tells nobody.
+
   An order of long ago that moves again is not confirmed anew: what was paid more than #{3} days ago is no news.
   """
 
@@ -42,6 +44,7 @@ defmodule MishkaCommerce.Mail.Moments do
   alias MishkaCommerce.Stock.WaitingSignals.{BuyerAsked, BuyerWaited}
 
   @news_days 3
+  @step_waits 60
 
   @impl true
   def run(%{arguments: %{signal: signal}, tenant: site_id}, _opts, _context) do
@@ -124,7 +127,16 @@ defmodule MishkaCommerce.Mail.Moments do
       when email in ["confirm", "wait", "payfail", "pickready", "paylink"],
       do: due?(email, order)
 
+  def still?("shipped", %{state: state, stage: stage} = order),
+    do: state != :ended and stage in [:shipped, :delivered] and sent_out?(order)
+
+  def still?("delivered", %{} = order), do: due?("delivered", order)
   def still?(_told_anyway, _order), do: true
+
+  @doc "The seconds an email waits before it goes: a step of an order can be taken back for a moment."
+  @spec wait(String.t()) :: non_neg_integer()
+  def wait(email) when email in ["shipped", "delivered", "pickready"], do: @step_waits
+  def wait(_now), do: 0
 
   defp sent_out?(%{delivery: delivery} = order), do: delivery != nil and not Path.pickup?(order)
 

@@ -45,6 +45,7 @@ defmodule MishkaCommerce.Mail.Changes.Send do
          {:sent, id} <- Sending.by_plugin(ready, letter) do
       set(changeset, %{
         state: :sent,
+        reason: nil,
         subject: ready.subject,
         message_id: id,
         sent_at: DateTime.utc_now()
@@ -56,7 +57,7 @@ defmodule MishkaCommerce.Mail.Changes.Send do
 
   defp hand(changeset, ready) do
     changeset
-    |> set(%{state: :handed, subject: ready.subject, to: ready.to})
+    |> set(%{state: :handed, reason: nil, subject: ready.subject, to: ready.to})
     |> Changeset.put_context(:letter_ready, ready)
   end
 

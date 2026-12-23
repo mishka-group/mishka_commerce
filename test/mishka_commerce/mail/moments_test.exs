@@ -101,6 +101,26 @@ defmodule MishkaCommerce.Mail.MomentsTest do
       assert "delivered" in (world |> moves(:mug, "delivered") |> mails_go() |> sent())
     end
 
+    test "waits a minute, so a step that is taken back tells nobody, and tells when it is true" do
+      world = kiln() |> sold(:mug) |> moves(:mug, "packed") |> mails_go()
+      world = moves(world, :mug, "shipped")
+      Oban.drain_queue(queue: :commerce, with_recursion: true)
+      assert [%{state: :waiting}] = letters(world, "shipped")
+
+      world =
+        act(
+          world,
+          "takes it back",
+          &MishkaCommerce.step_order_back(now(&1, :mug), "shipped", as(&1))
+        )
+
+      assert [%{state: :skipped, reason: :no_longer}] =
+               world |> assert_ok() |> mails_go() |> letters("shipped")
+
+      assert [%{state: :sent, reason: nil}] =
+               world |> moves(:mug, "shipped") |> mails_go() |> letters("shipped")
+    end
+
     test "is told of money that went back, once for each time" do
       world = kiln() |> sold(:mug) |> gives_back(:mug, "10.00") |> mails_go()
       assert [%{state: :sent}] = letters(world, "refund")

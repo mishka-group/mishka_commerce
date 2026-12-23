@@ -78,7 +78,10 @@ defmodule MishkaCommerceWeb.Parts.Emails.Cells do
 
     ~H"""
     <span class={["text-[12.5px] font-bold tabular-nums", ink(@row.on)]}>
-      {count(@row)}<span :if={@row.on} class="sr-only">{" "}{gettext("in 30 days")}</span>
+      {count(@row)}<span
+        :if={@row.on and not (@row.later and @row.sent == 0)}
+        class="sr-only max-[980px]:not-sr-only max-[980px]:font-medium"
+      >{" "}{gettext("sent in 30 days")}</span>
     </span>
     """
   end
@@ -94,7 +97,9 @@ defmodule MishkaCommerceWeb.Parts.Emails.Cells do
 
     ~H"""
     <span :if={@row.on and @row.opened} class={["text-[12.5px] font-semibold", ink(@row.on)]}>
-      {percent(@row.opened)}<span class="sr-only">{" "}{gettext("opened")}</span>
+      {percent(@row.opened)}<span class="sr-only max-[980px]:not-sr-only max-[980px]:font-medium">{" "}{gettext(
+        "opened"
+      )}</span>
     </span>
     """
   end

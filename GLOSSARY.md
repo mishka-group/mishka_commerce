@@ -194,7 +194,7 @@ What a store knows of an address it writes to, by its hash: whether its owner st
 _Avoid_: suppression list, unsubscribed
 
 **Letter**:
-One message to one person: an email, or the same by a way of a plugin. It is a row before anything is sent, and says how it went (ADR 0050).
+One message to one person: an email, or the same by a way of a plugin. It is a row before anything is sent, and says how it went (ADR 0051).
 
 **Needed**, **advert**:
 What an email is to its reader. One of the order is **needed**: the seller is asked once more before it stops. An **advert** is one the

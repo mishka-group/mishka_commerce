@@ -67,6 +67,49 @@ defmodule MishkaCommerce.Mail.ReadingTest do
     assert_email_sent(fn email -> assert not (email.subject =~ ~r/[\r\n]/) end)
   end
 
+  test "a store that has no words of an update yet says ours, and never a mix of two languages" do
+    site_id = world() |> store(:kiln) |> site_id()
+
+    Writer.speaking("fa", site_id, fn ->
+      assert Writer.said("See the order") == "دیدن سفارش"
+      assert Writer.said("Hi %{name},", name: "Sara") =~ "Sara"
+      refute Writer.said("Hi %{name},", name: "Sara") =~ "Hi"
+    end)
+  end
+
+  test "a value stands at the far edge of its row, whatever letters are in it" do
+    world = world() |> store(:dar) |> live(:mug)
+    {:ok, kind} = Kind.fetch("confirm", site_id(world))
+    assert world |> sheet(kind, "ar") |> Html.render() =~ ~r/align="left"[^>]*text-align:left/
+    assert world |> sheet(kind, "en") |> Html.render() =~ ~r/align="right"[^>]*text-align:right/
+  end
+
+  test "a buyer is greeted as somebody who knows them would" do
+    for {name, said} <- [
+          {"Priya Nair", "Priya"},
+          {"  Ana   María  Ruiz ", "Ana"},
+          {"سارا کریمی", "سارا"},
+          {"佐藤 健", "佐藤 健"},
+          {"김 민준", "김 민준"},
+          {"Dr. Okafor", "Dr. Okafor"},
+          {"J. Okafor", "J. Okafor"},
+          {"Mara", "Mara"},
+          {"", nil},
+          {nil, nil}
+        ],
+        do: assert(Writer.called(name) == said)
+
+    world = world() |> store(:kiln) |> person(:owner)
+    words = %{language: "en", heading: "Thanks, {name}", text: "Text"}
+    {:ok, _template} = Templates.write("confirm", words, as(world))
+    world |> sold(:mug, customer_name: "Priya Nair") |> mails_go()
+
+    assert_email_sent(fn email ->
+      assert email.subject =~ "Thanks, Priya ("
+      assert email.text_body =~ "Hi Priya,"
+    end)
+  end
+
   test "it comes from the store by its name, until the store set another" do
     world = world() |> store(:kiln) |> person(:owner) |> sold(:mug) |> mails_go()
     name = StoreName.of(site_id(world))

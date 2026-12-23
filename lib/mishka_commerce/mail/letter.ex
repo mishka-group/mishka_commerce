@@ -50,7 +50,7 @@ defmodule MishkaCommerce.Mail.Letter do
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Accounts.Types.Email
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
-  alias MishkaCommerce.Mail.Changes.{Again, Send, TryOut}
+  alias MishkaCommerce.Mail.Changes.{Again, InTime, Send, TryOut}
   alias MishkaCommerce.Mail.{Moments, Why}
   alias MishkaCommerce.Permissions
   alias MishkaCommerce.Resources.Changes.LinkKey
@@ -142,14 +142,15 @@ defmodule MishkaCommerce.Mail.Letter do
     end
 
     create :system_post do
-      description "A letter that is to go, or the one that is there already for the same thing."
+      description "A letter that is to go, or the one that is there for the same thing. One held back as no longer true waits anew."
       primary? true
       accept @facts
       upsert? true
       upsert_identity :one_a_thing
-      upsert_condition expr(false)
+      upsert_condition expr(state == :skipped and reason == :no_longer)
+      upsert_fields [:state, :reason, :to, :name, :phone, :link, :words, :language]
       change LinkKey
-      change run_oban_trigger(:send)
+      change InTime
     end
 
     create :again do

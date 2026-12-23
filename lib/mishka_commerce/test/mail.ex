@@ -19,10 +19,11 @@ defmodule MishkaCommerce.Test.Mail do
   alias MishkaCommerce.Mail.Letter
   alias MishkaCommerce.Test.World
 
-  @doc "Runs the jobs that wait, those they write too, as the queue of a host would."
+  @doc "Runs the jobs that wait, those they write too and those due in the next minutes, as the queue of a host would."
   @spec mails_go(World.t()) :: World.t()
   def mails_go(world) do
-    Oban.drain_queue(queue: :commerce, with_recursion: true)
+    soon = DateTime.add(DateTime.utc_now(), 2, :minute)
+    Oban.drain_queue(queue: :commerce, with_recursion: true, with_scheduled: soon)
     world
   end
 

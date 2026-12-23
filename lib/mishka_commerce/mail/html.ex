@@ -10,7 +10,8 @@ defmodule MishkaCommerce.Mail.Html do
       program may leave out: the dark colours and the small screen;
     * no script, no font to load, no picture that carries a word. A tile of colour stands behind each picture, for who blocks them;
     * it says it can be dark (`color-scheme`), and has its own dark colours, so a program does not guess them;
-    * `dir` stands on the page and on the outer table, as some programs drop the page. What somebody typed is in a `<bdi>`.
+    * `dir` stands on the page and on the outer table, as some programs drop the page. What somebody typed is in a `<bdi>`;
+    * a value stands at the left or the right by name, since `end` follows its own letters and puts a number of an Arabic email astray.
 
   Everything said is escaped by HEEx: no text of a store, a buyer or a plugin is HTML.
   """
@@ -29,6 +30,7 @@ defmodule MishkaCommerce.Mail.Html do
       sheet: sheet,
       nonce: nonce,
       dir: Languages.direction(sheet.language),
+      far: far(Languages.direction(sheet.language)),
       font: @font,
       serif: @serif
     }
@@ -36,6 +38,9 @@ defmodule MishkaCommerce.Mail.Html do
     |> Phoenix.HTML.Safe.to_iodata()
     |> IO.iodata_to_binary()
   end
+
+  defp far("rtl"), do: "left"
+  defp far(_ltr), do: "right"
 
   defp page(assigns) do
     ~H"""
@@ -113,8 +118,8 @@ defmodule MishkaCommerce.Mail.Html do
                     >
                       {part}
                     </p>
-                    <.bought :if={@sheet.lines != []} lines={@sheet.lines} />
-                    <.rows :if={@sheet.rows != []} rows={@sheet.rows} />
+                    <.bought :if={@sheet.lines != []} lines={@sheet.lines} far={@far} />
+                    <.rows :if={@sheet.rows != []} rows={@sheet.rows} far={@far} />
                     <.code :if={@sheet.code} code={@sheet.code} />
                     <.button :if={@sheet.button} button={@sheet.button} />
                     <.foot sheet={@sheet} />
@@ -216,8 +221,8 @@ defmodule MishkaCommerce.Mail.Html do
         </td>
         <td
           class="rule ink"
-          align="right"
-          style="padding:8px 0;padding-inline-start:12px;border-top:1px solid #ecebe6;font-size:14px;white-space:nowrap;text-align:end;color:#17161a;"
+          align={@far}
+          style={"padding:8px 0;border-top:1px solid #ecebe6;font-size:14px;white-space:nowrap;color:#17161a;" <> edge(@far, 12)}
           valign="middle"
         >
           <bdi>{line.amount}</bdi>
@@ -247,8 +252,8 @@ defmodule MishkaCommerce.Mail.Html do
         </td>
         <td
           class="rule ink"
-          align="right"
-          style={"padding:6px 0;padding-inline-start:14px;border-top:1px solid #ecebe6;font-size:14px;text-align:end;" <> weight(%{strong: row.strong, value: true})}
+          align={@far}
+          style={"padding:6px 0;border-top:1px solid #ecebe6;font-size:14px;" <> edge(@far, 14) <> weight(%{strong: row.strong, value: true})}
           valign="top"
         >
           <bdi :for={part <- parts(row.value)} style="display:block;">{part}</bdi>
@@ -257,6 +262,9 @@ defmodule MishkaCommerce.Mail.Html do
     </table>
     """
   end
+
+  defp edge("left", gap), do: "padding-right:#{gap}px;text-align:left;"
+  defp edge(_right, gap), do: "padding-left:#{gap}px;text-align:right;"
 
   defp weight(%{strong: true}), do: "font-weight:700;color:#17161a;"
   defp weight(%{value: true}), do: "color:#17161a;"

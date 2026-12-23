@@ -23,6 +23,7 @@ defmodule MishkaCommerce.Mail.Writer do
   alias MishkaCommerce.Helpers.Shapes
   alias MishkaCommerce.Mail.{Amounts, Braces, Kind, Links, Sheet, Templates}
   alias MishkaCommerce.Orders.Facts
+  alias MishkaCommerce.Storefront.Kit
   alias MishkaCommerceWeb.Shared.StoreName
 
   @typedoc """
@@ -62,7 +63,7 @@ defmodule MishkaCommerce.Mail.Writer do
           language: language,
           subject: subject(heading, about),
           heading: heading,
-          greeting: greeting(about[:name]),
+          greeting: greeting(called(about[:name])),
           text: Braces.fill(words.text, values),
           test: if(about[:test], do: said("This is a test. No order was made.")),
           lines: lines(kind, about),
@@ -94,12 +95,37 @@ defmodule MishkaCommerce.Mail.Writer do
 
   defp base(language), do: language |> String.split("-") |> hd()
 
-  @doc "`key` in the language that is spoken, by the words of the site."
+  @doc """
+  `key` in the language that is spoken, by the words of the site, else by ours. A store takes the words of an update into its own when it
+  next takes a language, and until then an email would mix two.
+  """
   @spec said(String.t(), keyword()) :: String.t()
-  def said(key, bindings \\ []), do: Translations.translate(key, bindings)
+  def said(key, bindings \\ []) do
+    if Translations.translate(key) == key,
+      do: Translations.translate(ours(key), bindings),
+      else: Translations.translate(key, bindings)
+  end
+
+  defp ours(key), do: Kit.nearest(Kit.mail_words()[key] || %{}, Languages.spoken()) || key
 
   defp subject(heading, %{order: %{number: number}}), do: "#{heading} (#{number})"
   defp subject(heading, _about), do: heading
+
+  @doc """
+  What a buyer is called in a greeting, from the one name they typed: the first word of it. A name whose family name stands first (written
+  in Han, kana or Hangul) is said whole, and so is one that starts with a title or a letter with a dot.
+  """
+  @spec called(String.t() | nil) :: String.t() | nil
+  def called(nil), do: nil
+
+  def called(name) do
+    case String.split(name) do
+      [] -> nil
+      [first | _rest] = words -> if(alone?(first), do: first, else: Enum.join(words, " "))
+    end
+  end
+
+  defp alone?(word), do: not (word =~ ~r/\.|[\p{Han}\p{Hiragana}\p{Katakana}\p{Hangul}]/u)
 
   defp greeting(name) when name in [nil, ""], do: said("Hello,")
   defp greeting(name), do: said("Hi %{name},", name: name)
@@ -109,7 +135,11 @@ defmodule MishkaCommerce.Mail.Writer do
 
     own =
       Map.merge(
-        %{"name" => about[:name], "store" => StoreName.of(site_id), "days" => days(about[:days])},
+        %{
+          "name" => called(about[:name]),
+          "store" => StoreName.of(site_id),
+          "days" => days(about[:days])
+        },
         about[:words] || %{}
       )
 

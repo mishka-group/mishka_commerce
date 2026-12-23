@@ -91,6 +91,7 @@ line here, under its area.
 | discounts and segments | [data and pages](handoffs/2026-12-22-discounts-segments.md) |
 | delivery | [data and pages](handoffs/2026-12-22-shipping.md) |
 | orders | [data, placing and the flow](handoffs/2026-12-23-orders.md), [the pages](handoffs/2026-12-23-order-pages.md) |
+| emails | [the emails and their page](handoffs/2026-12-23-emails.md) |
 | storefront | [what a visitor sees, and its admin page](handoffs/2026-12-23-storefront.md) |
 | stock | [data and page](handoffs/2026-12-22-stock.md) |
 | store, settings, languages | [settings](handoffs/2026-12-22-settings.md) |

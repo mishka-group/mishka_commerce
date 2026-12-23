@@ -1,7 +1,7 @@
 # Emails: a guide of the area
 
 Read this before you change `lib/mishka_commerce/mail/`, the page Emails, or have an email sent. Why it is so is in
-[ADR 0050](../adr/0050-an-email-is-a-row-before-it-is-sent.md).
+[ADR 0051](../adr/0051-an-email-is-a-row-before-it-is-sent.md).
 
 ## Where things are
 
@@ -40,6 +40,9 @@ Read this before you change `lib/mishka_commerce/mail/`, the page Emails, or hav
 8. A link has a key of its own, the page behind it changes nothing on a `GET`, and nothing of it is logged.
 9. An amount is worded by `Mail.Amounts` and stored nowhere here.
 10. A text is saved only when every word in braces is known. All that is typed is text and never HTML.
+
+11. A step of an order is told a minute after it (`Moments.wait/1`), so one that is taken back tells nobody. A letter held back as
+    `:no_longer` waits anew when its reason is true again; any other is never written twice.
 
 ## Traps
 

@@ -64,7 +64,7 @@ defmodule MishkaCommerce.Mail.EmailRow do
           ui do
             width "70px"
             align :right
-            extra %{phone: :line}
+            extra %{phone: :pill}
           end
         end
 
@@ -77,7 +77,7 @@ defmodule MishkaCommerce.Mail.EmailRow do
           ui do
             width "70px"
             align :right
-            extra %{phone: :line}
+            extra %{phone: :pill}
           end
         end
       end
