@@ -3,6 +3,7 @@
     "key": "matcha",
     "status": "live",
     "type": "Tea",
+    "icon": "leaf",
     "customs_code": "0902.10",
     "sold": 2210,
     "added_days_ago": 600,
@@ -34,7 +35,8 @@
         "cost_minor": 1440,
         "weight_grams": 60,
         "stock": 46,
-        "tile": "#7d9a4f"
+        "tile": "#7d9a4f",
+        "waiting": 0
       },
       {
         "sku": "MD-MAT-100",
@@ -47,7 +49,8 @@
         "cost_minor": 4005,
         "weight_grams": 140,
         "stock": 14,
-        "tile": "#7d9a4f"
+        "tile": "#7d9a4f",
+        "waiting": 0
       }
     ]
   },
@@ -55,6 +58,7 @@
     "key": "chasen",
     "status": "live",
     "type": "Teaware",
+    "icon": "brush",
     "customs_code": "4602.11",
     "sold": 640,
     "added_days_ago": 580,
@@ -82,7 +86,8 @@
         "cost_minor": 1920,
         "weight_grams": 40,
         "stock": 9,
-        "tile": "#d8c49a"
+        "tile": "#d8c49a",
+        "waiting": 0
       }
     ]
   },
@@ -90,6 +95,7 @@
     "key": "chawan",
     "status": "live",
     "type": "Teaware",
+    "icon": "bowl",
     "customs_code": "6912.00",
     "sold": 188,
     "added_days_ago": 420,
@@ -121,7 +127,8 @@
         "cost_minor": 4900,
         "weight_grams": 420,
         "stock": 5,
-        "tile": "#ece6da"
+        "tile": "#ece6da",
+        "waiting": 0
       },
       {
         "sku": "MD-CWN-TEN",
@@ -134,7 +141,8 @@
         "cost_minor": 6400,
         "weight_grams": 440,
         "stock": 2,
-        "tile": "#2e2a28"
+        "tile": "#2e2a28",
+        "waiting": 0
       }
     ]
   },
@@ -142,6 +150,7 @@
     "key": "sencha",
     "status": "live",
     "type": "Tea",
+    "icon": "leaf",
     "customs_code": "0902.10",
     "sold": 1520,
     "added_days_ago": 500,
@@ -169,7 +178,8 @@
         "cost_minor": 756,
         "weight_grams": 110,
         "stock": 60,
-        "tile": "#9db36a"
+        "tile": "#9db36a",
+        "waiting": 0
       }
     ]
   },
@@ -177,6 +187,7 @@
     "key": "hojicha",
     "status": "live",
     "type": "Tea",
+    "icon": "leaf",
     "customs_code": "0902.10",
     "sold": 910,
     "added_days_ago": 470,
@@ -204,7 +215,8 @@
         "cost_minor": 560,
         "weight_grams": 110,
         "stock": 38,
-        "tile": "#a9794f"
+        "tile": "#a9794f",
+        "waiting": 0
       }
     ]
   },
@@ -212,6 +224,7 @@
     "key": "starter",
     "status": "live",
     "type": "Sets",
+    "icon": "box",
     "customs_code": "0902.10",
     "sold": 305,
     "added_days_ago": 210,
@@ -239,7 +252,8 @@
         "cost_minor": 6960,
         "weight_grams": 900,
         "stock": 7,
-        "tile": "#7d9a4f"
+        "tile": "#7d9a4f",
+        "waiting": 0
       }
     ]
   },
@@ -247,6 +261,7 @@
     "key": "chashaku",
     "status": "live",
     "type": "Teaware",
+    "icon": "tag",
     "customs_code": "4602.11",
     "sold": 420,
     "added_days_ago": 400,
@@ -274,7 +289,8 @@
         "cost_minor": 360,
         "weight_grams": 15,
         "stock": 22,
-        "tile": "#d8c49a"
+        "tile": "#d8c49a",
+        "waiting": 0
       }
     ]
   },
@@ -282,6 +298,7 @@
     "key": "natsume",
     "status": "live",
     "type": "Teaware",
+    "icon": "box",
     "customs_code": "4420.90",
     "sold": 96,
     "added_days_ago": 120,
@@ -309,7 +326,8 @@
         "cost_minor": 2700,
         "weight_grams": 160,
         "stock": 0,
-        "tile": "#2e2a28"
+        "tile": "#2e2a28",
+        "waiting": 2
       }
     ]
   }

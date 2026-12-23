@@ -14,7 +14,8 @@ defmodule MishkaCommerce.Stock.Samples do
   require Ash.Query
 
   alias MishkaCommerce.Dev.{Sample, Samples}
-  alias MishkaCommerce.Stock.{Ledger, Places, Shelf, Signals, StockMove}
+  alias MishkaCommerce.Stock.{BackInStockRequest, Ledger, Places, Shelf, Signals, StockMove}
+  alias MishkaCommerce.Store.Mailboxes
 
   @kinds %{
     "Received" => :received,
@@ -73,7 +74,41 @@ defmodule MishkaCommerce.Stock.Samples do
 
     Enum.each(batches, &batch(&1, ids, opts))
     Signals.look(Map.values(ids), site_id)
+    wait(sample, ids)
     %{made: written, kept: 0}
+  end
+
+  defp wait(%{site_id: site_id} = sample, ids) do
+    buyers = sample |> Samples.rows("customers") |> Enum.map(& &1["email"])
+    left = left(Map.values(ids), site_id)
+
+    for %{"variants" => variants} <- Samples.rows(sample, "products"),
+        %{"sku" => sku, "waiting" => waiting} when waiting > 0 <- variants,
+        id = ids[sku],
+        Map.get(left, id, 0) <= 0,
+        email <- Enum.take(buyers, waiting) do
+      BackInStockRequest
+      |> Ash.Changeset.for_create(
+        :system_wait,
+        %{
+          variant_id: id,
+          mailbox_id: Mailboxes.open(email, site_id).id,
+          email: email,
+          language: hd(sample.store.languages)
+        },
+        tenant: site_id,
+        authorize?: false
+      )
+      |> Ash.create!()
+    end
+  end
+
+  defp left(ids, site_id) do
+    Shelf
+    |> Ash.Query.filter(id in ^ids)
+    |> Ash.Query.load(:to_sell)
+    |> Ash.read!(tenant: site_id, authorize?: false)
+    |> Map.new(&{&1.id, &1.to_sell})
   end
 
   defp ids(site_id) do

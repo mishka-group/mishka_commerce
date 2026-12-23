@@ -46,11 +46,11 @@ const topics = (s) => {
       plan: s.plan, goal_minor: minor(D.DASH[s.id].goal) },
     team: D.A_STAFF[s.id].map(([id, name, role]) => ({ key: id, name, role: ROLE[role] })),
     products: mine(D.products).map((p) => { const m = D.meta(p); const t = D.TR[p.id] || ['', '', ''];
-      return { key: p.id, status: p.status, type: m.type, customs_code: none(m.hs), sold: p.sold, added_days_ago: m.made, sold_out_way: D.bSOLD[p.id] === 'tell' ? 'tell_me' : 'stop',
+      return { key: p.id, status: p.status, type: m.type, icon: p.icon, customs_code: none(m.hs), sold: p.sold, added_days_ago: m.made, sold_out_way: D.bSOLD[p.id] === 'tell' ? 'tell_me' : 'stop',
         texts: { en: { name: p.name, tagline: none(p.tag), description: none(m.desc) }, [local]: { name: none(t[0] || p.local), tagline: none(t[1]), description: none(t[2]) } },
         options: p.opts,
         variants: p.variants.map((v) => ({ sku: v.sku, options: p.opts.length ? v.label.split(' / ') : [], label: v.label, price_minor: minor(v.price),
-          compare_at_minor: D.COMPARE[v.sku] ? minor(D.COMPARE[v.sku]) : null, cost_minor: minor(v.price * m.ratio), weight_grams: v.weight, stock: v.stock, tile: v.sw })) }; }),
+          compare_at_minor: D.COMPARE[v.sku] ? minor(D.COMPARE[v.sku]) : null, cost_minor: minor(v.price * m.ratio), weight_grams: v.weight, stock: v.stock, tile: v.sw, waiting: p.status === 'live' && D.bSOLD[p.id] === 'tell' ? D.waiters(v.sku, 0) : 0 })) }; }),
     collections: D.COLS[s.id].map(([key, name, kind, what, x]) => ({ key, names: { en: name, [local]: none(x.local) }, kind: kind === 'manual' ? 'hand' : 'rule',
       products: kind === 'manual' ? what : [],
       rules: kind === 'rule' ? what.map(([field, op, value]) => ({ field, op, value: field === 'price' ? minor(value) : value })) : [],

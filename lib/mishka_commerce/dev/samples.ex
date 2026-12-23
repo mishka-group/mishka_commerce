@@ -190,10 +190,14 @@ defmodule MishkaCommerce.Dev.Samples do
 
   defp set_up(%{state: :setting_up} = profile, store) do
     speak(store.languages, profile.site_id)
+    name(store.name, profile.site_id)
     MishkaCommerce.set_up_store!(profile, SampleStore.facts(store), authorize?: false)
   end
 
   defp set_up(profile, _store), do: profile
+
+  defp name(name, site_id),
+    do: {:ok, _title} = Settings.put("site.title", name, site_id: site_id, category: "general")
 
   # The site keeps the languages it had, after the store's: its pages are written in them.
   defp speak(languages, site_id) do
