@@ -26,6 +26,8 @@ defmodule MishkaCommerce.Catalogue.ProductText do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
+  alias MishkaCommerce.Catalogue.Preparations.FirstText
+
   @fields [
     :language,
     :name,
@@ -75,27 +77,29 @@ defmodule MishkaCommerce.Catalogue.ProductText do
     end
 
     read :public_by_slug do
-      description "The live words at an address of a language, one row or none."
+      description "The live words a product is read by in a language, at the address they have. One row or none."
       get? true
       argument :language, :string, allow_nil?: false
       argument :slug, :string, allow_nil?: false
-
-      filter expr(
-               language == ^arg(:language) and slug == ^arg(:slug) and state == :live and
-                 product.status == :live
-             )
+      prepare FirstText
+      filter expr(slug == ^arg(:slug) and state == :live and product.status == :live)
     end
 
     read :public_by_former_slug do
-      description "The live words that had this address before: where a visitor is sent on to."
+      description "The live words of a product that has or had this address in another language or before: where a visitor is sent on to."
       get? true
       argument :language, :string, allow_nil?: false
       argument :slug, :string, allow_nil?: false
-      prepare build(sort: [updated_at: :desc], limit: 1)
+      prepare FirstText
 
       filter expr(
-               fragment("? @> ARRAY[?]::text[]", former_slugs, ^arg(:slug)) and
-                 language == ^arg(:language) and state == :live and product.status == :live
+               state == :live and product.status == :live and
+                 exists(
+                   product.texts,
+                   state == :live and
+                     (slug == ^arg(:slug) or
+                        fragment("? @> ARRAY[?]::text[]", former_slugs, ^arg(:slug)))
+                 )
              )
     end
   end

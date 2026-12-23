@@ -96,6 +96,8 @@ defmodule MishkaCommerce.Catalogue.Product do
     Variant
   }
 
+  alias MishkaCommerce.Catalogue.Calculations.NameIn
+
   alias MishkaCommerce.Catalogue.Changes.{
     Duplicate,
     InCollections,
@@ -724,17 +726,9 @@ defmodule MishkaCommerce.Catalogue.Product do
   end
 
   calculations do
-    calculate :name_in, :string do
-      description "The name in `language`, for a list and its sort."
+    calculate :name_in, :string, NameIn do
+      description "The name in `language`, else the first there is, for a list and its sort."
       argument :language, :string, allow_nil?: false
-
-      calculation expr(
-                    first(texts,
-                      field: :name,
-                      query: [filter: expr(language == ^arg(:language))],
-                      authorize?: false
-                    )
-                  )
     end
 
     calculate :place_in, :integer do

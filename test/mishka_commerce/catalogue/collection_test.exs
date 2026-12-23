@@ -391,7 +391,7 @@ defmodule MishkaCommerce.Catalogue.CollectionTest do
             )
     end
 
-    test "in a language is what has its words there", %{world: world} do
+    test "in a language is the same, whatever is written there", %{world: world} do
       [main, other | _more] = world |> site_id() |> Languages.site()
 
       world =
@@ -412,8 +412,8 @@ defmodule MishkaCommerce.Catalogue.CollectionTest do
 
       assert found(world, :all) == [:mug, :bowl, :vase]
       assert found(world, :all, %{language: main}) == [:mug, :bowl, :vase]
-      assert found(world, :all, %{language: other}) == [:mug]
-      assert found(world, :all, %{language: "xx"}) == []
+      assert found(world, :all, %{language: other}) == [:mug, :bowl, :vase]
+      assert found(world, :all, %{language: "xx"}) == [:mug, :bowl, :vase]
     end
 
     test "leaves out what is sold out, in a store that hides it", %{world: world} do
