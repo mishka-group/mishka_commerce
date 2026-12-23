@@ -115,6 +115,8 @@ defmodule MishkaCommerce.MixProject do
       {:ash_state_machine, "~> 0.3.1"},
       {:ash_events, "~> 0.8.2"},
       {:ash_json_api, "~> 1.8"},
+      {:ash_money, "~> 0.2.8"},
+      {:ex_money_sql, "~> 2.3"},
       {:oban, "~> 2.24"},
       {:telemetry, "~> 1.4"},
       mishka_dep(:guarded_struct, "~> 0.1.12"),

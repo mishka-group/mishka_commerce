@@ -18,6 +18,7 @@ config :ash_json_api,
   authorize_update_destroy_with_error?: true
 
 config :ash,
+  known_types: [AshMoney.Types.Money],
   default_string_length_count: :codepoints,
   allow_forbidden_field_for_relationships_by_default?: true,
   include_embedded_source_by_default?: false,
