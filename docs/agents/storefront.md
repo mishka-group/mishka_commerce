@@ -64,6 +64,8 @@ A block has no comparison of money, no rule and no query. When one needs a new f
 - Input of a visitor is drawn by `commerce-field`, the one block with an `<input>` (ADR 0018).
 - `Policies.links(visitor, "checkout")` answers the live pages of rules a checkout must link. `Policies.still_needed/1` says which an open
   shop has not published.
+- The legal name, the address and the phone are hidden fields of `StoreProfile`: read them as the actor who asks, never as the system,
+  for anything a person reads or publishes (`Policies.text/4`).
 - A line of an order takes the words of its options with `options_label(language: …)`, in the language its name is taken in (ADR 0049).
 - `MishkaCommerce.Settings.get/2` of `commerce.checkout.guest`, `.phone`, `.note`, `.terms` and `.newsletter`: the seller sets them on the page
   Storefront, and nothing obeys them until the checkout does.

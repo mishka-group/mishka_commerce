@@ -229,14 +229,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
 
   def handle_event("policy_read", %{"id" => slug}, socket) when is_binary(slug) do
     new_socket =
-      case Policies.text(socket.assigns.site_id, slug) do
-        {:ok, text} ->
-          policy = Map.put(text, :slug, slug)
-          socket |> assign(:policy, policy) |> Windows.open(@policy, :drawer)
-
-        {:error, :unknown} ->
-          refresh(socket)
-      end
+      with {:ok, socket} <- read_policy(socket, slug, false),
+           do: Windows.open(socket, @policy, :drawer)
 
     {:noreply, new_socket}
   end
@@ -244,16 +238,23 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
   def handle_event("policy_publish_draft", %{"id" => slug}, socket),
     do: ask_policy(socket, slug)
 
+  def handle_event("policy_phone", _params, %{assigns: %{policy: %{} = policy}} = socket) do
+    new_socket =
+      with {:ok, socket} <- read_policy(socket, policy.slug, not policy.phone), do: socket
+
+    {:noreply, new_socket}
+  end
+
   def handle_event("policy_publish_text", _params, %{assigns: %{policy: %{} = policy}} = socket) do
     %{site_id: site_id, current_user: actor} = socket.assigns
 
     new_socket =
-      case Policies.publish_text(actor, site_id, policy.slug) do
+      case Policies.publish_text(actor, site_id, policy.slug, phone: policy.phone) do
         {:ok, %{title: title}} ->
           said = gettext("{$page} is live. The shop links to it now.", page: title)
           socket |> Windows.close(@policy) |> refresh() |> Toast.push(:ok, said)
 
-        {:error, reason} when reason in [:there, :unknown, :lacks] ->
+        {:error, reason} when reason in [:there, :unknown] ->
           socket |> Windows.close(@policy) |> refresh()
 
         {:error, error} ->
@@ -263,11 +264,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
     {:noreply, new_socket}
   end
 
-  def handle_event("policy_draft", _params, %{assigns: %{policy: %{slug: slug}}} = socket),
-    do: socket |> Windows.close(@policy) |> then(&start_policy(&1, slug))
+  def handle_event("policy_draft", _params, %{assigns: %{policy: %{} = policy}} = socket),
+    do: socket |> Windows.close(@policy) |> start_policy(policy.slug, phone: policy.phone)
 
-  def handle_event(event, _params, socket) when event in ["policy_publish_text", "policy_draft"],
-    do: {:noreply, socket}
+  def handle_event(event, _params, socket)
+      when event in ["policy_phone", "policy_publish_text", "policy_draft"],
+      do: {:noreply, socket}
 
   def handle_event("policy_publish_now", %{"id" => slug}, socket) do
     new_socket =
@@ -557,6 +559,20 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
      )}
   end
 
+  defp refused(socket, :hidden) do
+    said =
+      gettext(
+        "This page says who sells, which the settings of the store hold. Somebody who may open them has to make and publish it."
+      )
+
+    Toast.push(socket, :error, said)
+  end
+
+  defp refused(socket, :lacks) do
+    said = gettext("Fill in the legal name and the address of the store first.")
+    Toast.push(socket, :error, said)
+  end
+
   defp refused(socket, error), do: Toast.push(socket, :error, Refusal.sentence(error))
 
   defp refresh(%{assigns: %{store?: false}} = socket), do: socket
@@ -682,11 +698,19 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
   defp may?(user, area),
     do: MishkaCmsCore.Settings.permitted?(%{permission: Permissions.names(area)}, user)
 
-  defp start_policy(socket, slug) do
+  defp read_policy(%{assigns: %{site_id: site_id, current_user: actor}} = socket, slug, phone?) do
+    case Policies.text(actor, site_id, slug, phone: phone?) do
+      {:ok, text} -> {:ok, assign(socket, :policy, Map.merge(text, %{slug: slug, phone: phone?}))}
+      {:error, :unknown} -> refresh(socket)
+      {:error, error} -> refused(socket, error)
+    end
+  end
+
+  defp start_policy(socket, slug, opts \\ []) do
     %{site_id: site_id, current_user: actor} = socket.assigns
 
     new_socket =
-      case Policies.start(actor, site_id, slug) do
+      case Policies.start(actor, site_id, slug, opts) do
         {:ok, %{title: title}} ->
           said =
             gettext(

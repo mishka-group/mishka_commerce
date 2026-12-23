@@ -63,7 +63,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StorefrontTest do
 
   defp lives_at(site, address) do
     MishkaCommerce.Repo.query!(
-      "UPDATE mishka_commerce_store_profiles SET address = $1 WHERE site_id = $2",
+      "UPDATE mishka_commerce_store_profiles SET legal_name = 'Kiln Clay BV', address = $1 WHERE site_id = $2",
       [address, Ecto.UUID.dump!(site.id)]
     )
   end
@@ -172,7 +172,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StorefrontTest do
   test "an open shop is told which rules a buyer cannot read, and publishes our text once it is read",
        %{
          keeper: keeper,
-         world: world,
          site: site
        } do
     missing = "commerce-storefront-rules-missing"
@@ -203,6 +202,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StorefrontTest do
     at_rest(view)
     refute words(view, missing) =~ "Privacy"
 
+    press(view, "[data-testid=commerce-storefront-rule-terms] button")
+    assert words(view, "commerce-storefront-policy-text") =~ "Ask somebody who may open them"
+    refute has_element?(view, "[data-testid=commerce-storefront-policy-publish]")
+    render_click(view, "policy_publish_text", %{})
+    assert {:missing, nil} = Policies.state(site.id, "terms")
+
+    view = open(admin_conn(site, @keeper ++ ["admin:dashboard:commerce:settings"]))
     lives_at(site, nil)
     press(view, "[data-testid=commerce-storefront-rule-terms] button")
     assert words(view, "commerce-storefront-policy-lacks") =~ "who sells"
