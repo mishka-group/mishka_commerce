@@ -11,9 +11,10 @@ defmodule MishkaCommerce.Extend.PluginsTest do
   alias MishkaCommerce.Plugin.FlowStep
 
   @key TestLoyalty.key()
+  @keeper ["admin:dashboard:commerce:extend"]
 
   defp shop(name \\ :plain),
-    do: name |> with_loyalty() |> person(:keeper, ["admin:dashboard:commerce:extend"])
+    do: name |> with_loyalty() |> person(:keeper, @keeper)
 
   defp with_loyalty(name) do
     world = store(world(), name)
@@ -109,6 +110,69 @@ defmodule MishkaCommerce.Extend.PluginsTest do
     assert Plugins.on?(TestLoyalty.Step, site_id(world))
     assert_ok(act(world, "turns it on", &Plugins.switch(person(&1), @key, true, site_id(&1))))
   end
+
+  defmodule Stubborn do
+    @moduledoc "Fails at the very question that turns it off."
+    use MishkaCommerce.Plugin.Question,
+      on: MishkaCommerce.Events.extend_before_switch_off(),
+      key: "test_shop.stubborn",
+      label: "Stubborn",
+      summary: "Breaks when it is turned off."
+
+    @impl true
+    def ask(_payload, _site_id), do: raise("broken")
+  end
+
+  defmodule Ground do
+    @moduledoc "Another part of the shop stands on it."
+    use MishkaCommerce.Plugin.Notice,
+      on: MishkaCommerce.Events.order_paid(),
+      key: "test_shop.ground",
+      label: "Ground",
+      summary: "Stays on.",
+      always_on: true
+
+    @impl true
+    def heard(_payload, _site_id), do: :ok
+  end
+
+  test "a broken plugin can be turned off, and holds every other one until it is" do
+    world = :plain |> with_loyalty() |> plug_in(Stubborn) |> person(:keeper, @keeper)
+
+    assert_refused(
+      act(world, "turns another off", &Plugins.switch(person(&1), @key, false, site_id(&1)))
+    )
+
+    stubborn = "test_shop.stubborn"
+
+    assert_ok(
+      act(world, "turns it off", &Plugins.switch(person(&1), stubborn, false, site_id(&1)))
+    )
+
+    refute Plugins.on?(Stubborn, site_id(world))
+
+    assert_ok(
+      act(world, "turns another off", &Plugins.switch(person(&1), @key, false, site_id(&1)))
+    )
+  end
+
+  test "one that says it stays on cannot be turned off, by anybody" do
+    world = :plain |> store_of(Ground) |> person(:keeper, @keeper)
+
+    assert_refused(
+      act(
+        world,
+        "turns it off",
+        &Plugins.switch(person(&1), "test_shop.ground", false, site_id(&1))
+      ),
+      "It stays on: another part of the shop stands on it."
+    )
+
+    assert Plugins.on?(Ground, site_id(world))
+    assert %{always_on: true} = row(world, "test_shop.ground")
+  end
+
+  defp store_of(name, plugin), do: world() |> store(name) |> plug_in(plugin)
 
   test "its runs, their time and what failed are counted for its own store, by the name of the error alone" do
     world = shop()
