@@ -15,8 +15,8 @@ defmodule MishkaCommerce.Amount do
   an unknown currency, a float, and more decimals than the currency has (none for JPY, two for USD and HUF, three for KWD),
   and it keeps exactly those places. Text is a number with a point in every language, `"1250.50"`: the library would read
   `"1.250"` dinars as 1,250 for a German reader, and refuse `"1.00"`. An amount may be below zero; a field that may not says
-  `constraints: [min: 0]`. A limit does not hold a sum the database works out (`atomic_update/3`): that needs a check
-  constraint.
+  `constraints: [min: 0]`, and a price a person types `max: Amount.most()`; both are said to them as amounts. A limit does
+  not hold a sum the database works out (`atomic_update/3`): that needs a check constraint.
 
   Add, take away, multiply and compare with `Money`'s own functions (`Money.add!/2`, `Money.mult!/2`, `Money.compare!/2`).
   Two currencies are never added: those raise.
@@ -27,22 +27,79 @@ defmodule MishkaCommerce.Amount do
 
   use Ash.Type.NewType, subtype_of: AshMoney.Types.Money
 
+  use Gettext, backend: MishkaCmsCore.Gettext
+
   import Kernel, except: [round: 1]
 
   alias MishkaCmsCore.Localized
   alias MishkaCommerce.Helpers.TypedNumber
   alias MishkaPay.Money, as: PayMoney
 
+  @most 1_000_000_000_000
+  @readable 9_999_999_999_999
+
   @typedoc "A percent: whole, exact, or as text (`\"8.25\"`)."
   @type exact :: integer() | Decimal.t() | String.t()
 
   @impl Ash.Type
   def cast_input(value, constraints) do
-    case PayMoney.signed_field(:amount, given(value)) do
-      {:ok, :amount, checked} -> super(checked, constraints)
+    with {:ok, :amount, checked} <- PayMoney.signed_field(:amount, given(value)),
+         {:ok, money} <- super(checked, Keyword.drop(constraints, [:min, :max])) do
+      apply_constraints(money, constraints)
+    else
       {:error, :amount, sentence} -> {:error, message: sentence}
+      wrong -> wrong
     end
   end
+
+  @impl Ash.Type
+  def apply_constraints(%Money{} = money, constraints) do
+    {limits, others} = Keyword.split(constraints, [:min, :max])
+
+    with {:ok, money} <- super(money, others),
+         :ok <- above(money, limits[:min]),
+         :ok <- below(money, limits[:max]),
+         do: {:ok, money}
+  end
+
+  def apply_constraints(nothing, constraints), do: super(nothing, constraints)
+
+  defp above(_money, nil), do: :ok
+
+  defp above(%Money{amount: amount, currency: currency}, least) do
+    cond do
+      not Decimal.lt?(amount, least) ->
+        :ok
+
+      not Decimal.gt?(least, 0) ->
+        {:error, message: dgettext_noop("errors", "cannot be below zero")}
+
+      Decimal.lt?(least, least(currency).amount) ->
+        {:error, message: dgettext_noop("errors", "must be more than 0")}
+
+      true ->
+        {:error,
+         message: dgettext_noop("errors", "is at least %{least}"),
+         least: words(of(currency, least))}
+    end
+  end
+
+  defp below(_money, nil), do: :ok
+
+  defp below(%Money{amount: amount, currency: currency}, most) do
+    if Decimal.gt?(amount, most),
+      do:
+        {:error,
+         message: dgettext_noop("errors", "is at most %{most}"), most: words(of(currency, most))},
+      else: :ok
+  end
+
+  @doc """
+  The most one price or one cost may be, in whole units of any currency: enough for a car in rial. A sum of many has no such
+  limit, and a payment provider that takes less says so itself.
+  """
+  @spec most() :: pos_integer()
+  def most, do: @most
 
   defp given(nil), do: nil
   defp given(%Money{} = money), do: money
@@ -105,6 +162,19 @@ defmodule MishkaCommerce.Amount do
   @spec kept(Money.t()) :: %{String.t() => String.t()}
   def kept(%Money{currency: currency} = money),
     do: %{"amount" => plain(money), "currency" => to_string(currency)}
+
+  @doc """
+  What `kept/1` keeps, as the validator of a guarded_struct whose map goes into a JSON column:
+  `validator: {MishkaCommerce.Amount, :kept_field}`. It takes whatever the type takes.
+  """
+  @spec kept_field(atom(), term()) ::
+          {:ok, atom(), %{String.t() => String.t()} | nil} | {:error, atom(), String.t()}
+  def kept_field(name, value) do
+    case PayMoney.signed_field(name, given(value)) do
+      {:ok, ^name, %Money{} = money} -> {:ok, name, kept(money)}
+      nothing_or_wrong -> nothing_or_wrong
+    end
+  end
 
   @doc "What `kept/1` keeps, as an amount."
   @spec held(term()) :: Money.t() | nil
@@ -203,7 +273,10 @@ defmodule MishkaCommerce.Amount do
     signs = Enum.filter([known.symbol, known.narrow_symbol, currency], &is_binary/1)
 
     with {:ok, number} <-
-           TypedNumber.read(text, [signs: signs, decimals: places(currency)] ++ opts) do
+           TypedNumber.read(
+             text,
+             [signs: signs, decimals: places(currency), most: @readable] ++ opts
+           ) do
       money = currency |> Money.new(number) |> round()
       {:ok, money}
     end

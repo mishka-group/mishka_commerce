@@ -26,8 +26,6 @@ defmodule MishkaCommerce.Storefront.Price do
   alias MishkaCommerce.Store.Helpers.Rates
   alias MishkaCommerce.Storefront.Visitor
 
-  @most 2_000_000_000
-
   guardedstruct do
     field :now, String.t(), enforce: true, doc: "The price as the visitor reads it."
     field :before, String.t(), doc: "The price before a sale."
@@ -129,5 +127,5 @@ defmodule MishkaCommerce.Storefront.Price do
     |> within(charged)
   end
 
-  defp within(amount, currency), do: Amount.of(currency, Decimal.min(amount, @most))
+  defp within(amount, currency), do: Amount.of(currency, Decimal.min(amount, Amount.most()))
 end

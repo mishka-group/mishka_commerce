@@ -10,18 +10,18 @@
         {
           "key": "std",
           "name": "Standard post",
-          "price_minor": 600,
-          "free_from_minor": 8000,
+          "price": "6.00",
+          "free_from": "80.00",
           "takes": "3 to 5 days",
-          "per_extra_kg_minor": 0
+          "per_kg": "0.00"
         },
         {
           "key": "exp",
           "name": "Express courier",
-          "price_minor": 1800,
-          "free_from_minor": null,
+          "price": "18.00",
+          "free_from": null,
           "takes": "1 to 2 days",
-          "per_extra_kg_minor": 0
+          "per_kg": "0.00"
         }
       ]
     },
@@ -35,10 +35,10 @@
         {
           "key": "ca",
           "name": "Canada, tracked",
-          "price_minor": 1400,
-          "free_from_minor": null,
+          "price": "14.00",
+          "free_from": null,
           "takes": "6 to 9 days",
-          "per_extra_kg_minor": 0
+          "per_kg": "0.00"
         }
       ]
     },
@@ -61,10 +61,10 @@
         {
           "key": "intl",
           "name": "International, by weight",
-          "price_minor": 2400,
-          "free_from_minor": null,
+          "price": "24.00",
+          "free_from": null,
           "takes": "8 to 14 days",
-          "per_extra_kg_minor": 600
+          "per_kg": "6.00"
         }
       ]
     }
@@ -89,8 +89,8 @@
       "97232"
     ],
     "km": 5,
-    "price_minor": 600,
-    "from_minor": 3000,
+    "price": "6.00",
+    "smallest": "30.00",
     "takes": "same"
   }
 }

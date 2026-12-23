@@ -10,10 +10,10 @@
         {
           "key": "std",
           "name": "Next day in the Emirates",
-          "price_minor": 1500,
-          "free_from_minor": 15000,
+          "price": "15.00",
+          "free_from": "150.00",
           "takes": "1 day",
-          "per_extra_kg_minor": 0
+          "per_kg": "0.00"
         }
       ]
     },
@@ -31,10 +31,10 @@
         {
           "key": "gcc",
           "name": "Gulf courier",
-          "price_minor": 4500,
-          "free_from_minor": null,
+          "price": "45.00",
+          "free_from": null,
           "takes": "2 to 4 days",
-          "per_extra_kg_minor": 0
+          "per_kg": "0.00"
         }
       ]
     }
@@ -60,8 +60,8 @@
     "by": "distance",
     "postcodes": [],
     "km": 25,
-    "price_minor": 1500,
-    "from_minor": 8000,
+    "price": "15.00",
+    "smallest": "80.00",
     "takes": "next"
   }
 }

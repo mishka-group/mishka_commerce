@@ -11,16 +11,17 @@ defmodule MyShop.ByItem do
     summary: "One amount for each item."
 
   alias __MODULE__.Fields
+  alias MishkaCommerce.Amount
 
   defmodule Fields do
     @moduledoc "What a seller fills in."
     use GuardedStruct
 
     guardedstruct do
-      field :each_minor, integer(),
+      field :each, integer(),
         enforce: true,
         derives: "validate(integer, min_len=0)",
-        hint: "For each item, in the smallest unit"
+        hint: "For each item, in the money of the store"
 
       field :most, integer(),
         default: 20,
@@ -29,19 +30,19 @@ defmodule MyShop.ByItem do
     end
 
     @doc "The names a seller reads; without them a field shows its own name."
-    def words, do: %{each_minor: %{label: "For each item"}, most: %{label: "Up to"}}
+    def words, do: %{each: %{label: "For each item"}, most: %{label: "Up to"}}
   end
 
   @impl true
   def fields, do: Fields
 
   @impl true
-  def words(%{"each_minor" => each}, currency) do
-    {:ok, money} = MishkaCommerce.Money.new(each, currency)
-    "#{MishkaCommerce.Money.format(money)} for each item"
-  end
+  def words(%{"each" => each}, currency),
+    do: "#{currency |> Amount.of(each) |> Amount.words()} for each item"
 
   @impl true
   def price(%{"most" => most}, %{items: items}) when items > most, do: :none
-  def price(%{"each_minor" => each}, %{items: items}), do: {:ok, each * items}
+
+  def price(%{"each" => each}, %{items: items, currency: currency}),
+    do: {:ok, Amount.of(currency, each * items)}
 end

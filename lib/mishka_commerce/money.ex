@@ -156,6 +156,13 @@ defmodule MishkaCommerce.Money do
   @spec now(t()) :: Money.t()
   def now(%__MODULE__{currency: currency} = money), do: Amount.of(currency, amount(money))
 
+  @doc "So many of the smallest units of `currency` as `MishkaCommerce.Amount` has them. It goes with this module."
+  @spec at(integer(), String.t()) :: Money.t()
+  def at(minor, currency) do
+    {:ok, old} = new(minor, currency)
+    now(old)
+  end
+
   @doc """
   The amount written in the reader's language: `$19.99`, `19,99 $`. `opts` are
   `MishkaCmsCore.Localized.number/2`'s. It has every decimal the currency has (`digits/1`), also where the language leaves them out

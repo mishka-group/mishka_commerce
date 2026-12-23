@@ -9,6 +9,7 @@ defmodule MishkaCommerce.Delivery.Samples do
   name. Only a store with no box gets the four, so one that was deleted stays deleted.
   """
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Delivery.{Box, PickupPoint, ShippingZone}
   alias MishkaCommerce.Dev.{Sample, Samples}
 
@@ -24,13 +25,20 @@ defmodule MishkaCommerce.Delivery.Samples do
 
   @doc "Makes what the store has not yet."
   @spec run(Sample.t()) :: Samples.filled()
-  def run(%Sample{site_id: site_id, actor: actor} = sample) do
+  def run(%Sample{site_id: site_id, actor: actor, store: %{currency: currency}} = sample) do
     scope = [tenant: site_id, actor: actor]
     boxes(scope)
-    local(Samples.rows(sample, "delivery.local"), scope)
+    local(Samples.rows(sample, "delivery.local"), currency, scope)
 
     Samples.fill(sample, "delivery.pickup", PickupPoint, {"name", :name}, &pickup(&1, scope))
-    Samples.fill(sample, "delivery.zones", ShippingZone, {"name", :name}, &zone(&1, scope))
+
+    Samples.fill(
+      sample,
+      "delivery.zones",
+      ShippingZone,
+      {"name", :name},
+      &zone(&1, currency, scope)
+    )
   end
 
   defp boxes([tenant: site_id, actor: _owner] = scope) do
@@ -42,7 +50,7 @@ defmodule MishkaCommerce.Delivery.Samples do
     end
   end
 
-  defp local(row, scope) do
+  defp local(row, currency, scope) do
     if is_nil(MishkaCommerce.local_delivery!(scope)) do
       made =
         MishkaCommerce.create_local_delivery!(
@@ -50,8 +58,8 @@ defmodule MishkaCommerce.Delivery.Samples do
             by: Map.fetch!(@areas, row["by"]),
             postcodes: row["postcodes"],
             distance: row["km"],
-            price_minor: row["price_minor"],
-            from_minor: row["from_minor"],
+            price: Amount.of(currency, row["price"]),
+            smallest: Amount.of(currency, row["smallest"]),
             arrives: Map.fetch!(@arrives, row["takes"])
           },
           scope
@@ -68,7 +76,7 @@ defmodule MishkaCommerce.Delivery.Samples do
     |> MishkaCommerce.create_pickup_point!(scope)
   end
 
-  defp zone(%{"name" => name, "countries" => countries, "rates" => rates}, scope) do
+  defp zone(%{"name" => name, "countries" => countries, "rates" => rates}, currency, scope) do
     zone = MishkaCommerce.create_shipping_zone!(%{name: name, countries: countries}, scope)
 
     Enum.each(rates, fn row ->
@@ -77,9 +85,9 @@ defmodule MishkaCommerce.Delivery.Samples do
           zone_id: zone.id,
           name: row["name"],
           takes: row["takes"],
-          price_minor: row["price_minor"],
-          per_kg_minor: row["per_extra_kg_minor"],
-          free_from_minor: row["free_from_minor"] || 0
+          price: Amount.of(currency, row["price"]),
+          per_kg: Amount.of(currency, row["per_kg"]),
+          free_from: Amount.of(currency, row["free_from"] || 0)
         },
         scope
       )

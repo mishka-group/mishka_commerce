@@ -91,6 +91,46 @@ defmodule MishkaCommerce.Catalogue.AmountsTest do
     end
   end
 
+  describe "the most a price may be" do
+    test "is enough for a laptop in rial, said as an amount, and held by the table" do
+      world = world() |> store(:tehran, currency: "IRR") |> person(:owner)
+      most = Amount.of("IRR", Amount.most())
+      over = Money.add!(most, Amount.least("IRR"))
+      world = live(world, :laptop, price: "2500000000")
+
+      world
+      |> act("the most", &reprice(&1, :laptop, %{price: most}))
+      |> assert_ok()
+      |> act("a little over", &reprice(&1, :laptop, %{price: over}))
+      |> assert_refused("is at most IRR")
+
+      assert {:error, %{postgres: %{constraint: "variant_most"}}} =
+               Repo.query(
+                 "UPDATE mishka_commerce_variants SET price = '(IRR,1000000000000.01)' WHERE id = $1",
+                 [Ecto.UUID.dump!(variant(world, :laptop).id)],
+                 mode: :savepoint
+               )
+    end
+
+    test "is no limit of a sum: thousands of such lines, in memory and in the database" do
+      most = Amount.of("IRR", Amount.most())
+      sum = Amount.of("IRR", 25_000 * Amount.most())
+      assert Amount.sum(List.duplicate({most, 5}, 5_000)) == sum
+
+      assert Amount.compare(
+               Enum.reduce(Amount.share(sum, List.duplicate(1, 7)), &Money.add!/2),
+               sum
+             ) == :eq
+
+      %{rows: [[added]]} =
+        Repo.query!(
+          "SELECT sum(('IRR', #{Amount.most()})::money_with_currency) FROM generate_series(1, 25000)"
+        )
+
+      assert Amount.same?(Ash.Type.cast_stored(Amount, added, []) |> elem(1), sum)
+    end
+  end
+
   describe "a list by price" do
     setup do
       world =

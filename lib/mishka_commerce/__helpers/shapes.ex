@@ -5,9 +5,12 @@
 defmodule MishkaCommerce.Helpers.Shapes do
   @moduledoc "A guarded_struct on its way into a JSON column, which its own `builder/1` reads back."
 
-  @doc "A value as plain data: structs become maps and names become text, at every depth. The rest is kept."
+  alias MishkaCommerce.Amount
+
+  @doc "A value as plain data: structs become maps, an amount what `Amount.kept/1` makes of it, and names become text, at every depth. The rest is kept."
   @spec to_data(term()) :: term()
   def to_data(%module{} = moment) when module in [Date, DateTime], do: module.to_iso8601(moment)
+  def to_data(%Money{} = amount), do: Amount.kept(amount)
   def to_data(%_shape{} = struct), do: struct |> Map.from_struct() |> to_data()
 
   def to_data(%{} = map),

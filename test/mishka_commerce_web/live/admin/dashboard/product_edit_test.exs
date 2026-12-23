@@ -589,10 +589,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
       site
       |> admin_conn(@keeper)
       |> edit(world, :mug)
-      |> cells(id, %{"price" => "3000000000"})
+      |> cells(id, %{"price" => "1000000000000.01"})
       |> save()
 
-    assert words(view, "commerce-editor-variants") =~ "At most $2,000,000,000.00."
+    assert words(view, "commerce-editor-variants") =~ "At most $1,000,000,000,000.00."
     assert saved_price(site) == "28.00"
   end
 

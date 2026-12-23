@@ -89,16 +89,16 @@ defmodule MishkaCommerceWeb.Parts.Delivery.Words do
 
   @doc "What the store's own delivery is, in one line: its area, its price and the smallest order."
   @spec local(map(), :metric | :imperial) :: String.t()
-  def local(%{price_minor: price, from_minor: from, currency: currency} = local, unit) do
-    [area(local, unit), Kinds.amount(price, currency), from(from, currency)]
+  def local(%{price: price, smallest: smallest} = local, unit) do
+    [area(local, unit), Kinds.amount(price), from(smallest)]
     |> Enum.filter(& &1)
     |> Enum.join(" · ")
   end
 
-  defp from(0, _currency), do: nil
-
-  defp from(minor, currency),
-    do: gettext("from an order of {$amount}", amount: Kinds.amount(minor, currency))
+  defp from(smallest) do
+    if Money.positive?(smallest),
+      do: gettext("from an order of {$amount}", amount: Kinds.amount(smallest))
+  end
 
   @doc "How soon an order can be fetched, to pick from."
   @spec ready_choices() :: [{String.t(), atom()}]

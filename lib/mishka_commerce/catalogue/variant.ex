@@ -46,7 +46,7 @@ defmodule MishkaCommerce.Catalogue.Variant do
   alias MishkaCommerce.Store.Validations.OfStore
 
   @names ["admin:dashboard:commerce:catalogue", "admin:api:commerce:catalogue"]
-  @range [min: "0.0001", max: 2_000_000_000]
+  @range [min: "0.0001", max: Amount.most()]
   @hidden [:cost, :low_from, :kind_data]
   @public [
     :id,
@@ -86,6 +86,11 @@ defmodule MishkaCommerce.Catalogue.Variant do
       check_constraint :price, "variant_amounts",
         check: "price IS NULL OR (price).amount > 0",
         message: "must be more than 0"
+
+      check_constraint :price, "variant_most",
+        check:
+          "(price).amount <= #{Amount.most()} AND (compare_at).amount <= #{Amount.most()} AND (cost).amount <= #{Amount.most()}",
+        message: "is more than a price can be"
 
       check_constraint :compare_at, "variant_one_currency",
         check:
@@ -212,7 +217,7 @@ defmodule MishkaCommerce.Catalogue.Variant do
   end
 
   preparations do
-    prepare build(load: [:price_minor]), where: action_is(:read)
+    prepare build(load: [:price_minor]), where: action_is([:read, :public_read, :master_read])
   end
 
   validations do
@@ -250,7 +255,7 @@ defmodule MishkaCommerce.Catalogue.Variant do
       public? true
       filterable? false
       sortable? false
-      constraints min: 0, max: 2_000_000_000
+      constraints min: 0, max: Amount.most()
       description "What it costs the store. Never shown to a visitor."
     end
 

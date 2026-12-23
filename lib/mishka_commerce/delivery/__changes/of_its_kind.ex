@@ -19,15 +19,25 @@ defmodule MishkaCommerce.Delivery.Changes.OfItsKind do
 
   defp kept(nil, changeset), do: changeset
   defp kept("standard", changeset), do: put(changeset, steps: [], data: %{})
-  defp kept("by_total", changeset), do: put(changeset, per_kg_minor: 0, data: %{})
+
+  defp kept("by_total", changeset),
+    do: put(changeset, [data: %{}] ++ nothing(changeset, [:per_kg]))
 
   defp kept(kind, changeset) do
     case Kinds.cast(kind, Changeset.get_attribute(changeset, :data), changeset.tenant) do
       {:ok, data} ->
-        put(changeset, price_minor: 0, per_kg_minor: 0, free_from_minor: 0, steps: [], data: data)
+        amounts = nothing(changeset, [:price, :per_kg, :free_from])
+        put(changeset, [steps: [], data: data] ++ amounts)
 
       {:error, message} ->
         Changeset.add_error(changeset, field: :data, message: message)
+    end
+  end
+
+  defp nothing(changeset, names) do
+    case Changeset.get_attribute(changeset, :currency) do
+      nil -> []
+      currency -> Enum.map(names, &{&1, Money.zero(currency)})
     end
   end
 

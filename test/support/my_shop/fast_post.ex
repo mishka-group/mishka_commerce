@@ -10,6 +10,8 @@ defmodule MyShop.FastPost do
     label: "Fast Post",
     summary: "Parcels in the whole country."
 
+  alias MishkaCommerce.Amount
+
   @impl true
   def state(_site_id), do: :on
 
@@ -19,13 +21,13 @@ defmodule MyShop.FastPost do
 
     {:ok,
      [
-       offer("ground", "Fast Post Ground", "2 to 4 days", 500 + 100 * kilos, currency),
-       offer("air", "Fast Post Air", "1 day", 1_500 + 300 * kilos, currency)
+       offer("ground", "Fast Post Ground", "2 to 4 days", Amount.of(currency, 5 + kilos)),
+       offer("air", "Fast Post Air", "1 day", Amount.of(currency, 15 + 3 * kilos))
      ]}
   end
 
   def rates(_elsewhere), do: {:ok, []}
 
-  defp offer(service, name, takes, minor, currency),
-    do: %{service: service, name: name, takes: takes, price_minor: minor, currency: currency}
+  defp offer(service, name, takes, price),
+    do: %{service: service, name: name, takes: takes, price: price}
 end

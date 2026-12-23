@@ -22,6 +22,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
 
   alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.Languages
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Catalogue.Look
   alias MishkaCommerce.Helpers.TypedNumber
   alias MishkaCommerceWeb.FieldTypes.{Money, StructFields}
@@ -29,7 +30,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
   alias MishkaCommerceWeb.Parts.Catalogue.Editor.Draft
   alias MishkaGervaz.Errors
 
-  @most 2_000_000_000
   @most_grams 1_000_000
   @most_units 99_999
   @search ~w(.slug .seo_title .seo_description)
@@ -198,7 +198,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
   end
 
   defp amount(typed, %{currency: currency}, least),
-    do: Money.read(typed, kept: :amount, currency: currency, min: least, max: @most)
+    do: Money.read(typed, kept: :amount, currency: currency, min: least, max: Amount.most())
 
   defp whole(typed, most) do
     with false <- Draft.blank?(typed),

@@ -8,7 +8,7 @@ defmodule MishkaCommerce.Stock.FiguresTest do
   import MishkaCommerce.Test.Catalogue
   import MishkaCommerce.Test.Stock
 
-  alias MishkaCommerce.Money
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Stock.Figures
 
   @costs [variants: [%{price: 2000, cost: 500}]]
@@ -67,7 +67,25 @@ defmodule MishkaCommerce.Stock.FiguresTest do
              world |> person(:stock, ["admin:dashboard:commerce:stock"]) |> figures()
 
     assert %{worth: %{money: money, without_rate: 0}} = world |> person(:owner) |> figures()
-    assert Money.format(money) == "$20.00"
+    assert Amount.words(money) == "$20.00"
+  end
+
+  test "what a full shelf of the dearest things cost in rial is counted to the end" do
+    most = to_string(Amount.most())
+
+    world =
+      world()
+      |> store(:tehran, currency: "IRR")
+      |> live(:car, variants: [%{price: most, cost: most}])
+      |> live(:van, variants: [%{price: most, cost: "9.00"}])
+      |> live(:pen, variants: [%{price: "10", cost: "0.01"}])
+      |> stocked(:car, 90_000)
+      |> stocked(:van, 10_000)
+      |> stocked(:pen, 1)
+      |> person(:owner)
+
+    assert %{worth: %{money: money}} = figures(world)
+    assert Amount.plain(money) == "90000000000090000.01"
   end
 
   test "for every store it is in dollars, and says how many stores have no rate" do
@@ -82,6 +100,6 @@ defmodule MishkaCommerce.Stock.FiguresTest do
       |> person(:master)
 
     assert %{to_sell: 8, worth: %{money: money, without_rate: 1}} = figures(world)
-    assert Money.format(money) == "$20.00"
+    assert Amount.words(money) == "$20.00"
   end
 end

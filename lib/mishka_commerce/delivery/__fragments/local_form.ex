@@ -71,7 +71,7 @@ defmodule MishkaCommerce.Delivery.Fragments.LocalForm do
           end
         end
 
-        field :price_minor, Money do
+        field :price, Money do
           default 0
           options &Fields.price/1
 
@@ -81,7 +81,7 @@ defmodule MishkaCommerce.Delivery.Fragments.LocalForm do
           end
         end
 
-        field :from_minor, Money do
+        field :smallest, Money do
           default 0
           options &Fields.cart/1
 

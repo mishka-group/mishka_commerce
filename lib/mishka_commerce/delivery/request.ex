@@ -11,11 +11,11 @@ defmodule MishkaCommerce.Delivery.Request do
         site_id: site_id,
         country: "US",
         postcode: "97201",
-        lines: [%{quantity: 2, unit_minor: 2400, weight_grams: 350}]
+        lines: [%{quantity: 2, unit: Amount.of("USD", "24.00"), weight_grams: 350}]
       })
 
-  `builder/1` is the one way to make it, and works the sums out of the lines: `items`, `subtotal_minor`, `weight_grams` and
-  `unweighed`. A caller with no lines says the first three itself. `subtotal_minor` is what the items cost after the discounts. A line
+  `builder/1` is the one way to make it, and works the sums out of the lines: `items`, `subtotal`, `weight_grams` and
+  `unweighed`. A caller with no lines says the first three itself. `subtotal` is what the items cost after the discounts, all of one currency. A line
   that is not `delivered`, such as a file, weighs nothing here and still counts for the amount of the cart.
 
   ## A weight nobody wrote
@@ -41,8 +41,10 @@ defmodule MishkaCommerce.Delivery.Request do
 
   use GuardedStruct
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Carts.Snapshot
   alias MishkaCommerce.Countries
+  alias MishkaCommerce.Delivery.Helpers.WholeNumbers
 
   guardedstruct authorized_fields: true do
     field :site_id, String.t(), enforce: true, derives: "validate(string, not_empty)"
@@ -65,7 +67,10 @@ defmodule MishkaCommerce.Delivery.Request do
       doc: "In kilometres, or in miles for a store that weighs in pounds."
 
     field :items, integer(), default: 0, derives: "validate(integer, min_len=0)"
-    field :subtotal_minor, integer(), default: 0, derives: "validate(integer, min_len=0)"
+
+    field :subtotal, Money.t(),
+      validator: {MishkaPay.Money, :field},
+      doc: "Nothing in the currency of the store, where nobody said it."
 
     field :weight_grams, integer(),
       derives: "validate(optional=[integer, min_len=0])",
@@ -80,8 +85,12 @@ defmodule MishkaCommerce.Delivery.Request do
       field :variant_id, String.t(), derives: "validate(optional=[uuid])"
       field :kind, String.t(), derives: "validate(optional=[string, max_len=60])"
       field :quantity, integer(), enforce: true, derives: "validate(integer, min_len=1)"
-      field :unit_minor, integer(), enforce: true, derives: "validate(integer, min_len=0)"
-      field :discount_minor, integer(), default: 0, derives: "validate(integer, min_len=0)"
+      field :unit, Money.t(), enforce: true, validator: {MishkaPay.Money, :field}
+
+      field :discount, Money.t(),
+        validator: {MishkaPay.Money, :field},
+        doc: "What comes off the whole line."
+
       field :weight_grams, integer(), derives: "validate(optional=[integer, min_len=0])"
       field :delivered, boolean(), default: true, derives: "validate(boolean)"
     end
@@ -113,66 +122,90 @@ defmodule MishkaCommerce.Delivery.Request do
     end
   end
 
-  @amounts [:quantity, :unit_minor, :discount_minor, :weight_grams]
+  @numbers [:quantity, :weight_grams]
 
   @doc false
   def main_validator(%{lines: [_ | _] = lines} = given) do
-    cond do
-      not Enum.all?(lines, &whole?/1) ->
-        {:ok, given}
-
-      Enum.any?(lines, &(amount(&1, :discount_minor) > full(&1))) ->
-        message = "a discount is at most what its line costs"
-        {:error, [%{field: :lines, action: :main_validator, message: message}]}
-
-      true ->
-        {:ok, Map.merge(given, sums(lines))}
+    with [] <- Enum.reject(lines, &whole?/1),
+         [_ | _] = costs <- costs(lines),
+         false <- Enum.any?(costs, fn {full, off} -> Amount.compare(off, full) == :gt end) do
+      {:ok, Map.merge(given, sums(lines, costs))}
+    else
+      true -> wrong("a discount is at most what its line costs")
+      :two_currencies -> wrong("the lines are in one currency")
+      _wrong_by_itself -> {:ok, given}
     end
   end
 
   def main_validator(given) do
-    items = amount(given, :items)
+    items = number(given, :items)
     unweighed = if is_nil(Map.get(given, :weight_grams)), do: items, else: 0
     {:ok, Map.put(given, :unweighed, unweighed)}
   end
 
+  defp wrong(message),
+    do: {:error, [%{field: :lines, action: :main_validator, message: message}]}
+
   defp whole?(line) do
-    Enum.all?(@amounts, fn name ->
+    Enum.all?(@numbers, fn name ->
       value = Map.get(line, name)
       is_nil(value) or is_integer(value)
     end)
   end
 
-  defp sums(lines) do
+  defp costs(lines) do
+    amounts = for line <- lines, do: {Amount.held(line[:unit]), Amount.held(line[:discount])}
+    currencies = for {unit, off} <- amounts, %Money{currency: own} <- [unit, off], do: own
+
+    cond do
+      Enum.any?(amounts, fn {unit, _off} -> is_nil(unit) end) ->
+        :no_amount
+
+      match?([_one, _two | _more], Enum.uniq(currencies)) ->
+        :two_currencies
+
+      true ->
+        Enum.zip_with(lines, amounts, fn line, {unit, off} ->
+          {Money.mult!(unit, number(line, :quantity)), off || Money.zero(unit)}
+        end)
+    end
+  end
+
+  defp sums(lines, costs) do
     parcel = Enum.reject(lines, &(Map.get(&1, :delivered) == false))
     {weighed, unweighed} = Enum.split_with(parcel, &is_integer(Map.get(&1, :weight_grams)))
 
     %{
-      items: Enum.sum_by(parcel, &amount(&1, :quantity)),
-      subtotal_minor: Enum.sum_by(lines, &(full(&1) - amount(&1, :discount_minor))),
-      unweighed: Enum.sum_by(unweighed, &amount(&1, :quantity)),
+      items: Enum.sum_by(parcel, &number(&1, :quantity)),
+      subtotal: costs |> Enum.map(fn {full, off} -> Money.sub!(full, off) end) |> Money.sum!(),
+      unweighed: Enum.sum_by(unweighed, &number(&1, :quantity)),
       weight_grams: if(unweighed == [], do: Enum.sum_by(weighed, &weight/1))
     }
   end
 
-  defp full(line), do: amount(line, :unit_minor) * amount(line, :quantity)
-  defp weight(line), do: amount(line, :weight_grams) * amount(line, :quantity)
-  defp amount(amounts, name), do: Map.get(amounts, name) || 0
+  defp weight(line), do: number(line, :weight_grams) * number(line, :quantity)
+  defp number(line, name), do: Map.get(line, name) || 0
 
   @doc """
   The facts of a cart's snapshot, for `builder/1`. `delivered?` says of a line whether it goes in the parcel
   (`MishkaCommerce.Catalogue.Kinds.needs_delivery?/1` knows). A line with no weight stays without one.
   """
   @spec of_snapshot(Snapshot.t(), String.t(), (struct() -> boolean())) :: map()
-  def of_snapshot(%Snapshot{lines: lines} = snapshot, site_id, delivered? \\ fn _line -> true end) do
+  def of_snapshot(
+        %Snapshot{lines: lines, currency: currency} = snapshot,
+        site_id,
+        delivered? \\ fn _line -> true end
+      ) do
+    lines =
+      for line <- lines do
+        line
+        |> Map.take([:variant_id, :kind, :quantity, :unit_minor, :discount_minor, :weight_grams])
+        |> Map.put(:delivered, delivered?.(line))
+        |> WholeNumbers.line(currency)
+      end
+
     (snapshot.ship_to || %{})
     |> Map.take([:country, :region, :city, :line1, :line2, :postcode])
-    |> Map.merge(%{site_id: site_id, lines: Enum.map(lines, &line(&1, delivered?))})
-  end
-
-  defp line(line, delivered?) do
-    line
-    |> Map.take([:variant_id, :kind, :quantity, :unit_minor, :discount_minor, :weight_grams])
-    |> Map.put(:delivered, delivered?.(line))
+    |> Map.merge(%{site_id: site_id, lines: lines})
   end
 end

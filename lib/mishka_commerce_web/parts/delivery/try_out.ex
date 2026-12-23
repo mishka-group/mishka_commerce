@@ -15,8 +15,10 @@ defmodule MishkaCommerceWeb.Parts.Delivery.TryOut do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Localized
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Catalogue
   alias MishkaCommerce.Delivery
+  alias MishkaCommerce.Delivery.Helpers.WholeNumbers
   alias MishkaCommerce.Delivery.{Kinds, Places}
   alias MishkaCommerce.Offers.Examples
   alias MishkaCommerce.Plugin.ProductKind.Sold
@@ -34,7 +36,7 @@ defmodule MishkaCommerceWeb.Parts.Delivery.TryOut do
   @typedoc "A cart: how many things are in it, what it comes to, its lines, what it weighs and what has no weight."
   @type cart :: %{
           items: pos_integer(),
-          subtotal_minor: non_neg_integer(),
+          subtotal: Money.t(),
           lines: [map()],
           weight_grams: non_neg_integer(),
           unweighed: [String.t()]
@@ -46,13 +48,13 @@ defmodule MishkaCommerceWeb.Parts.Delivery.TryOut do
     %{lines: picked} =
       site_id |> Examples.carts(currency) |> Enum.find(&(to_string(&1.key) == size))
 
-    lines = Enum.map(picked, &line/1)
+    lines = Enum.map(picked, &(&1 |> line() |> WholeNumbers.line(currency)))
     weighed = Enum.filter(lines, &(&1.delivered and is_integer(&1.weight_grams)))
     unweighed = Enum.filter(lines, &(&1.delivered and is_nil(&1.weight_grams)))
 
     %{
       items: Enum.sum_by(lines, & &1.quantity),
-      subtotal_minor: Enum.sum_by(lines, &(&1.quantity * &1.unit_minor)),
+      subtotal: lines |> Enum.map(&{&1.unit, &1.quantity}) |> Amount.sum(),
       lines: Enum.map(lines, &Map.delete(&1, :name)),
       weight_grams: Enum.sum_by(weighed, &(&1.quantity * &1.weight_grams)),
       unweighed: unweighed |> Enum.map(& &1.name) |> Enum.uniq()
@@ -146,7 +148,7 @@ defmodule MishkaCommerceWeb.Parts.Delivery.TryOut do
       data-testid="commerce-shipping-try-answer"
     >
       <div class="flex justify-between gap-2.5 border-b border-[#f0efea] bg-[#faf9f6] px-3.5 py-2.5 text-xs font-semibold text-[#5c5a54]">
-        <span :if={@cart}>{items(@cart.items)} · {Kinds.amount(@cart.subtotal_minor, @currency)}</span>
+        <span :if={@cart}>{items(@cart.items)} · {Kinds.amount(@cart.subtotal)}</span>
         <span :if={@cart} class={Components.mono_font()}>
           {weight(@cart, @unit)}
         </span>
@@ -192,9 +194,9 @@ defmodule MishkaCommerceWeb.Parts.Delivery.TryOut do
             <span class={[
               "text-[13.5px] font-semibold whitespace-nowrap",
               Components.space_font(),
-              (offer.price_minor == 0 && "text-[#177a53]") || "text-[#17161a]"
+              (Money.zero?(offer.price) && "text-[#177a53]") || "text-[#17161a]"
             ]}>
-              {Kinds.amount(offer.price_minor, @currency)}
+              {Kinds.amount(offer.price)}
             </span>
           </li>
           <li
@@ -204,7 +206,7 @@ defmodule MishkaCommerceWeb.Parts.Delivery.TryOut do
           >
             <span class="min-w-0 flex-1">
               <span class="block text-[12.5px] font-bold text-[#5c5a54]"><bdi>{left.name}</bdi></span>
-              <span class="block text-[11px] font-medium text-[#6f6d68]">{why(left, @currency)}</span>
+              <span class="block text-[11px] font-medium text-[#6f6d68]">{why(left)}</span>
             </span>
             <Components.pill entry={Design.pill(:mute, gettext("Not offered"))} />
           </li>
@@ -245,24 +247,24 @@ defmodule MishkaCommerceWeb.Parts.Delivery.TryOut do
 
   defp near(_offer, _local, _unit), do: nil
 
-  defp why(%{why: :below_smallest, minor: minor}, currency),
-    do: gettext("the smallest order is {$amount}", amount: Kinds.amount(minor, currency))
+  defp why(%{why: :below_smallest, smallest: smallest}),
+    do: gettext("the smallest order is {$amount}", amount: Kinds.amount(smallest))
 
-  defp why(%{why: :outside}, _currency), do: gettext("the address is outside its area")
-  defp why(%{why: :slow}, _currency), do: gettext("it did not answer in time")
-  defp why(%{why: :refused}, _currency), do: gettext("it does not take this parcel")
-  defp why(%{why: :off}, _currency), do: gettext("its plugin is off or not connected")
-  defp why(%{why: :no_weight}, _currency), do: gettext("something in the cart has no weight")
-  defp why(%{why: :needs_address}, _currency), do: gettext("it needs more of the address")
+  defp why(%{why: :outside}), do: gettext("the address is outside its area")
+  defp why(%{why: :slow}), do: gettext("it did not answer in time")
+  defp why(%{why: :refused}), do: gettext("it does not take this parcel")
+  defp why(%{why: :off}), do: gettext("its plugin is off or not connected")
+  defp why(%{why: :no_weight}), do: gettext("something in the cart has no weight")
+  defp why(%{why: :needs_address}), do: gettext("it needs more of the address")
 
-  defp why(%{why: :not_measured}, _currency),
+  defp why(%{why: :not_measured}),
     do: gettext("nothing measured how far the buyer is")
 
-  defp why(%{why: :wrong_answer, detail: part}, _currency) when is_binary(part),
+  defp why(%{why: :wrong_answer, detail: part}) when is_binary(part),
     do: gettext("its answer was no price: {$part} is wrong", part: part)
 
-  defp why(%{why: :wrong_answer}, _currency), do: gettext("its answer was no price")
-  defp why(_failed, _currency), do: gettext("it does not work right now")
+  defp why(%{why: :wrong_answer}), do: gettext("its answer was no price")
+  defp why(_failed), do: gettext("it does not work right now")
 
   defp none(%{status: :nothing_to_send}),
     do: gettext("Nothing in this cart goes in a parcel, so no delivery is asked for.")

@@ -17,10 +17,10 @@ defmodule MishkaCommerce.Plugin.Rate do
         def fields, do: MyShop.ByItem.Fields
 
         @impl true
-        def words(%{"each_minor" => each}, currency), do: "..."
+        def words(%{"each" => each}, currency), do: "..."
 
         @impl true
-        def price(%{"each_minor" => each}, request), do: {:ok, each * request.items}
+        def price(%{"each" => each}, request), do: {:ok, Amount.of(request.currency, each * request.items)}
       end
 
   `use MishkaCommerce.Test.RateCase, plugin: MyShop.ByItem, data: %{...}` proves one.
@@ -28,8 +28,8 @@ defmodule MishkaCommerce.Plugin.Rate do
   The form of a rate draws the guarded struct `fields/0` names and keeps its values. They hold no secret: a key belongs
   in the plugin's own settings.
 
-  `price/2` is asked while a buyer waits, for each cart, in a process of its own with a limit. It answers a whole
-  number of the currency's smallest unit, `:none` for a cart it does not take, or `{:needs, :postcode}` while the buyer has not said enough
+  `price/2` is asked while a buyer waits, for each cart, in a process of its own with a limit. It answers an
+  amount in the `currency` of the request, `:none` for a cart it does not take, or `{:needs, :postcode}` while the buyer has not said enough
   of the address. One that raises, is slow or answers anything else is left out for this buyer, the other rates stay, and
   nobody sees a price it did not say.
 
@@ -52,9 +52,9 @@ defmodule MishkaCommerce.Plugin.Rate do
 
     callback :price,
              [data :: map(), request :: Request.t()],
-             {:ok, non_neg_integer()} | :none | {:needs, :postcode | :address},
+             {:ok, Money.t()} | :none | {:needs, :postcode | :address},
              doc:
-               "What the delivery of this cart costs the buyer, in the currency's smallest unit."
+               "What the delivery of this cart costs the buyer, in the currency of the request."
   end
 
   @doc "The event the plugins of this kind join."

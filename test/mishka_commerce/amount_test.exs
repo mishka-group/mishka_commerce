@@ -82,6 +82,32 @@ defmodule MishkaCommerce.AmountTest do
       assert gift(%{price: usd("-0.01"), wrapping: usd("0")}).errors == []
     end
 
+    test "a limit is said as an amount a person reads" do
+      said = fn currency, value, limits ->
+        {:error, error} = Ash.Type.cast_input(Amount, {currency, value}, limits)
+
+        Enum.reduce(error, error[:message], fn {name, value}, text ->
+          String.replace(text, "%{#{name}}", to_string(value))
+        end)
+      end
+
+      assert said.("USD", "-0.01", min: 0) == "cannot be below zero"
+      assert said.("USD", 0, min: "0.0001") == "must be more than 0"
+      assert said.("USD", "9.00", min: 10) == "is at least $10.00"
+      assert said.("USD", "10.01", max: 10) == "is at most $10.00"
+
+      for value <- ["10", "10.00"],
+          do:
+            assert({:ok, _money} = Ash.Type.cast_input(Amount, {"USD", value}, min: 10, max: 10))
+    end
+
+    test "a car in rial can be typed, up to the most and past it" do
+      assert {:ok, price} = Amount.read("25,000,000,000", "IRR")
+      assert Amount.same?(price, Amount.of("IRR", 25_000_000_000))
+      assert {:ok, over} = Amount.read("1000000000000.01", "USD")
+      assert Amount.compare(over, Amount.of("USD", Amount.most())) == :gt
+    end
+
     test "an amount set in the database's own update is checked too, and a sum is left to it" do
       assert {:ok, %Money{} = kept} = Ash.Type.cast_atomic(Amount, usd("5"), [])
       assert plain(kept) == "5.00"
@@ -296,7 +322,7 @@ defmodule MishkaCommerce.AmountTest do
             {"1.234", "USD", :too_many_decimals},
             {"1.5", "JPY", :too_many_decimals},
             {"-5", "USD", :negative},
-            {"99999999999", "USD", :too_large},
+            {"99999999999999", "USD", :too_large},
             {"abc", "USD", :not_a_number}
           ],
           do: assert(Amount.read(text, currency) == {:error, why})

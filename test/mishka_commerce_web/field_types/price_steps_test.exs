@@ -7,18 +7,23 @@ defmodule MishkaCommerceWeb.FieldTypes.PriceStepsTest do
 
   alias MishkaCommerceWeb.FieldTypes.PriceSteps
 
-  @options [currency: "USD", cart: 1_000_000, price: 10_000]
+  @options [currency: "USD", cart: 10_000, price: 100]
 
   defp parse(rows, more \\ %{}),
     do: PriceSteps.parse_params(rows, Map.merge(%{options: @options}, more))
 
-  defp row(from, price), do: %{"from_minor" => from, "price_minor" => price}
+  defp row(from, price), do: %{"from" => from, "price" => price}
 
-  test "each row is a cart and a price in the smallest unit" do
+  defp kept(from, price), do: row(usd(from), usd(price))
+  defp usd(amount), do: %{"amount" => amount, "currency" => "USD"}
+
+  test "each row is a cart and a price" do
     assert parse(%{"0" => row("50", "3.50"), "1" => row("100", "0")}) == [
-             row(5_000, 350),
-             row(10_000, 0)
+             kept("50.00", "3.50"),
+             kept("100.00", "0.00")
            ]
+
+    assert parse([kept("9.00", "10.00")]) == [kept("9.00", "10.00")]
   end
 
   test "an empty row is dropped on save and stays while it is typed" do

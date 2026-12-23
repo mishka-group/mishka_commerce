@@ -10,6 +10,7 @@ defmodule MishkaCommerce.Delivery.SettledTest do
   import MishkaCmsCore.Test.Text, only: [unmarked: 1]
   import MishkaCommerce.Test.Delivery
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Carts.Snapshot
   alias MishkaCommerce.Delivery
   alias MishkaCommerce.Delivery.{Answer, Rates, Request, ShippingRate, Told}
@@ -19,8 +20,7 @@ defmodule MishkaCommerce.Delivery.SettledTest do
     "service" => "air",
     "name" => "By air",
     "takes" => "1 day",
-    "price_minor" => 1_900,
-    "currency" => "USD",
+    "price" => %{"amount" => "19.00", "currency" => "USD"},
     "ref" => "quote_81",
     "valid_until" => "2030-01-01T10:00:00Z"
   }
@@ -30,7 +30,7 @@ defmodule MishkaCommerce.Delivery.SettledTest do
   end
 
   defp choose(world, facts, key, seen, opts \\ []),
-    do: world |> facts(facts) |> Delivery.choose(key, [seen_minor: seen] ++ opts)
+    do: world |> facts(facts) |> Delivery.choose(key, [seen: Amount.of("USD", seen)] ++ opts)
 
   defp key(world, name), do: "rate:" <> thing(world, name).id
 
@@ -51,23 +51,26 @@ defmodule MishkaCommerce.Delivery.SettledTest do
       world = world |> rate(:post, :here) |> near() |> pickup(:studio)
 
       for key <- [key(world, :post), "local"] do
-        assert {:refuse, sentence} = choose(world, [], key, 600)
+        assert {:refuse, sentence} = choose(world, [], key, "6.00")
         assert unmarked(sentence) == "Say where your order goes first."
       end
 
       pickup = "pickup:" <> thing(world, :studio).id
-      assert {:ok, %{kind: :pickup, estimate: false}} = choose(world, [], pickup, 0)
+      assert {:ok, %{kind: :pickup, estimate: false}} = choose(world, [], pickup, "0.00")
     end
 
     test "local delivery waits for the postcode", %{world: world} do
       world = near(world)
-      assert {:refuse, "Write your postcode" <> _} = choose(world, [country: "US"], "local", 500)
+
+      assert {:refuse, "Write your postcode" <> _} =
+               choose(world, [country: "US"], "local", "5.00")
 
       at = [country: "US", postcode: "97214"]
-      assert {:ok, %{price_minor: 500}} = choose(world, at, "local", 500)
+      assert {:ok, %{price: price}} = choose(world, at, "local", "5.00")
+      assert price == Amount.of("USD", 5)
 
       away = [country: "US", postcode: "10001"]
-      assert {:refuse, "Your address is outside" <> _} = choose(world, away, "local", 500)
+      assert {:refuse, "Your address is outside" <> _} = choose(world, away, "local", "5.00")
     end
 
     test "and the snapshot of a cart takes none of them", %{world: world} do
@@ -90,11 +93,13 @@ defmodule MishkaCommerce.Delivery.SettledTest do
 
   describe "a price that is another one now" do
     test "is told with both, whether it rose or fell", %{world: world} do
-      world = rate(world, :post, :here, price_minor: 700)
+      world = rate(world, :post, :here, price: "7.00")
 
-      for {seen, before} <- [{600, "$6.00"}, {900, "$9.00"}] do
-        assert {:changed, %{offer: %{price_minor: 700}, seen_minor: ^seen, sentence: sentence}} =
+      for {seen, before} <- [{"6", "$6.00"}, {"9", "$9.00"}, {"10.00", "$10.00"}] do
+        assert {:changed, %{offer: offer, seen: was, sentence: sentence}} =
                  choose(world, [country: "US"], key(world, :post), seen)
+
+        assert {offer.price, was} == {Amount.of("USD", 7), Amount.of("USD", seen)}
 
         assert unmarked(sentence) == "Post costs $7.00 now. It was #{before} when you picked it."
       end
@@ -102,12 +107,15 @@ defmodule MishkaCommerce.Delivery.SettledTest do
 
     test "a courier that raised its price between the two", %{world: world} do
       world = courier(world, fn _request -> {:ok, [@offer]} end)
-      assert %{offers: [%{key: key, price_minor: 1_900}]} = offers(world, country: "US")
+      assert %{offers: [%{key: key}]} = offers(world, country: "US")
 
-      world = courier(world, fn _request -> {:ok, [%{@offer | "price_minor" => 2_100}]} end)
+      world =
+        courier(world, fn _request -> {:ok, [%{@offer | "price" => Amount.of("USD", 21)}]} end)
 
-      assert {:changed, %{offer: %{price_minor: 2_100}, seen_minor: 1_900}} =
-               choose(world, [country: "US"], key, 1_900)
+      assert {:changed, %{offer: %{price: price}}} =
+               choose(world, [country: "US"], key, "19.00")
+
+      assert price == Amount.of("USD", 21)
     end
 
     test "a courier that is slow at that moment is asked again, and its offer is not gone", %{
@@ -116,7 +124,7 @@ defmodule MishkaCommerce.Delivery.SettledTest do
       world = courier(world, fn _request -> Process.sleep(:infinity) end)
 
       assert {:again, sentence} =
-               choose(world, [country: "US"], "carrier:test.any_courier:air", 1_900, limit: 100)
+               choose(world, [country: "US"], "carrier:test.any_courier:air", "19.00", limit: 100)
 
       assert unmarked(sentence) =~ "Any courier did not answer in time."
     end
@@ -139,7 +147,7 @@ defmodule MishkaCommerce.Delivery.SettledTest do
     test "of a rate: its days, its zone and what it cost before a discount", %{world: world} do
       world = rate(world, :post, :here)
       zone = thing(world, :here).id
-      assert {:ok, offer} = choose(world, [country: "US"], key(world, :post), 600)
+      assert {:ok, offer} = choose(world, [country: "US"], key(world, :post), "6.00")
 
       assert %{
                delivery_minor: 0,
@@ -165,7 +173,7 @@ defmodule MishkaCommerce.Delivery.SettledTest do
     test "of a courier: its name, its reference and till when it holds the price", %{world: world} do
       world = courier(world, fn _request -> {:ok, [@offer]} end)
       key = "carrier:test.any_courier:air"
-      assert {:ok, offer} = choose(world, [country: "US"], key, 1_900)
+      assert {:ok, offer} = choose(world, [country: "US"], key, "19.00")
       assert %{delivery: kept} = Answer.to_snapshot(offer)
 
       assert %{
@@ -180,7 +188,7 @@ defmodule MishkaCommerce.Delivery.SettledTest do
     test "of a pickup: where it was, whatever becomes of the place", %{world: world} do
       world = pickup(world, :studio)
       id = thing(world, :studio).id
-      assert {:ok, offer} = choose(world, [country: "US"], "pickup:" <> id, 0)
+      assert {:ok, offer} = choose(world, [country: "US"], "pickup:" <> id, "0.00")
 
       assert %{delivery: %{pickup_point_id: ^id, needs_label: false, pickup: place}} =
                Answer.to_snapshot(offer)
@@ -194,29 +202,32 @@ defmodule MishkaCommerce.Delivery.SettledTest do
   end
 
   describe "a product with no weight" do
-    @mug %{quantity: 1, unit_minor: 2_000, weight_grams: 900}
-    @bowl %{quantity: 20, unit_minor: 100}
+    @mug %{quantity: 1, unit: "20.00", weight_grams: 900}
+    @bowl %{quantity: 20, unit: "1.00"}
 
     test "keeps a rate by weight away, says why, and touches no flat one", %{world: world} do
       world =
         world
-        |> rate(:post, :here, per_kg_minor: 200)
-        |> rate(:flat, :here, price_minor: 900)
+        |> rate(:post, :here, per_kg: "2.00")
+        |> rate(:flat, :here, price: "9.00")
 
       answer = offers(world, country: "US", lines: [@mug, @bowl])
-      assert prices(answer) == [{"Flat", 900}]
+      assert prices(answer) == [{"Flat", "9.00"}]
       assert %{unweighed: 20, left_out: [%{name: "Post", why: :no_weight}]} = answer
 
       weighed = offers(world, country: "US", lines: [@mug, Map.put(@bowl, :weight_grams, 100)])
       assert %{unweighed: 0, left_out: []} = weighed
-      assert prices(weighed) == [{"Post", 1_000}, {"Flat", 900}]
+      assert prices(weighed) == [{"Post", "10.00"}, {"Flat", "9.00"}]
     end
 
     test "costs nothing to send where the cart is large enough for a free delivery", %{
       world: world
     } do
-      world = rate(world, :post, :here, per_kg_minor: 200, free_from_minor: 4_000)
-      assert prices(offers(world, country: "US", lines: [@mug, @mug, @bowl])) == [{"Post", 0}]
+      world = rate(world, :post, :here, per_kg: "2.00", free_from: "40.00")
+
+      assert prices(offers(world, country: "US", lines: [@mug, @mug, @bowl])) == [
+               {"Post", "0.00"}
+             ]
     end
 
     test "is no question for a courier", %{world: world} do
@@ -237,30 +248,45 @@ defmodule MishkaCommerce.Delivery.SettledTest do
     end
 
     test "a file has none and needs none", %{world: world} do
-      world = rate(world, :post, :here, per_kg_minor: 200)
-      file = %{quantity: 1, unit_minor: 500, delivered: false}
+      world = rate(world, :post, :here, per_kg: "2.00")
+      file = %{quantity: 1, unit: "5.00", delivered: false}
 
-      assert %{unweighed: 0, offers: [%{price_minor: 600}]} =
-               offers(world, country: "US", lines: [@mug, file])
+      answer = offers(world, country: "US", lines: [@mug, file])
+      assert answer.unweighed == 0
+      assert prices(answer) == [{"Post", "6.00"}]
     end
   end
 
   describe "a request" do
     test "has the sums of its lines from the one way it is made", %{world: world} do
-      lines = [%{quantity: 2, unit_minor: 2_400, weight_grams: 350}]
-      {:ok, request} = Request.builder(%{site_id: site_id(world), country: "US", lines: lines})
-      assert %{items: 2, subtotal_minor: 4_800, weight_grams: 700, unweighed: 0} = request
+      lines = [%{quantity: 2, unit: "24.00", weight_grams: 350}]
+      {:ok, request} = world |> facts(country: "US", lines: lines) |> Request.builder()
+      assert %{items: 2, subtotal: subtotal, weight_grams: 700, unweighed: 0} = request
+      assert subtotal == Amount.of("USD", 48)
 
       world = rate(world, :post, :here)
       assert {:ok, %{status: :offered}} = Rates.offers(request)
-      assert [{"Post", 600}] = prices(offers(world, country: "US", lines: lines))
+      assert [{"Post", "6.00"}] = prices(offers(world, country: "US", lines: lines))
     end
 
     test "refuses a discount above its line, and a country that is none", %{world: world} do
-      line = %{quantity: 1, unit_minor: 100, discount_minor: 500}
-      facts = %{site_id: site_id(world), lines: [line]}
-      assert {:error, _over} = Request.builder(facts)
+      line = %{quantity: 1, unit: "1.00", discount: "5.00"}
+      assert {:error, _over} = world |> facts(lines: [line]) |> Request.builder()
+      just = %{quantity: 10, unit: "1.00", discount: "9.00"}
+      assert {:ok, _under} = world |> facts(lines: [just]) |> Request.builder()
       assert {:error, _none} = Request.builder(%{site_id: site_id(world), country: "ZZ"})
+    end
+  end
+
+  describe "two currencies" do
+    test "a cart in another one than the store charges in gets no price", %{world: world} do
+      world = world |> rate(:post, :here, free_from: "80") |> near()
+      euro = %{quantity: 1, unit: Amount.of("EUR", 90)}
+      ask = &(world |> facts(&1) |> Delivery.offers())
+
+      assert ask.(subtotal: Amount.of("JPY", 9_000)) == {:error, :another_currency}
+      assert ask.(lines: [euro]) == {:error, :another_currency}
+      assert {:error, _two} = ask.(lines: [euro, @mug])
     end
   end
 
@@ -307,9 +333,9 @@ defmodule MishkaCommerce.Delivery.SettledTest do
 
     test "that is wrong says in which part", %{world: world} do
       for {answer, part} <- [
-            {Map.delete(@offer, "currency"), "currency"},
-            {%{@offer | "currency" => "EUR"}, "currency"},
-            {%{@offer | "price_minor" => 19.5}, "price_minor"},
+            {Map.delete(@offer, "price"), "price"},
+            {%{@offer | "price" => Amount.of("EUR", 19)}, "currency"},
+            {%{@offer | "price" => 19.5}, "price"},
             {%{@offer | "valid_until" => "soon"}, "valid_until"}
           ] do
         world = courier(world, fn _request -> {:ok, [answer]} end)
@@ -324,7 +350,7 @@ defmodule MishkaCommerce.Delivery.SettledTest do
       assert %{left_out: [%{why: :needs_address}]} = offers(world, country: "US")
 
       assert {:refuse, "Write your whole address first" <> _} =
-               choose(world, [country: "US"], "carrier:test.any_courier:air", 1_900)
+               choose(world, [country: "US"], "carrier:test.any_courier:air", "19.00")
     end
 
     test "may be a locker: a place, and no label", %{world: world} do
@@ -336,7 +362,7 @@ defmodule MishkaCommerce.Delivery.SettledTest do
 
       world = courier(world, fn _request -> {:ok, [locker]} end)
       key = "carrier:test.any_courier:air"
-      assert {:ok, offer} = choose(world, [country: "US"], key, 1_900)
+      assert {:ok, offer} = choose(world, [country: "US"], key, "19.00")
 
       assert %{delivery: %{needs_label: false, pickup: %{name: "Locker 12"}}} =
                Answer.to_snapshot(offer)
@@ -390,10 +416,11 @@ defmodule MishkaCommerce.Delivery.SettledTest do
 
   describe "what each product page is told" do
     test "is read once, and again after the seller changed something", %{world: world} do
-      world = rate(world, :post, :here, free_from_minor: 8_000)
+      world = rate(world, :post, :here, free_from: "80.00")
       :sys.get_state(Told)
-      asked = %{site_id: site_id(world), subtotal_minor: 6_400}
-      assert %{takes: "3 to 5 days", missing_minor: 1_600} = Delivery.promise(asked)
+      asked = %{site_id: site_id(world), subtotal: Amount.of("USD", 64)}
+      assert %{takes: "3 to 5 days", missing: missing} = Delivery.promise(asked)
+      assert missing == Amount.of("USD", 16)
 
       assert {%{takes: "3 to 5 days"}, 0} = Test.queries(fn -> Delivery.promise(asked) end)
 
