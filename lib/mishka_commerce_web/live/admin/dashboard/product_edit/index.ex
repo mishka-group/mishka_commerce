@@ -34,7 +34,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
   A key or a password that a plugin's kind asks for is never kept: the page says that it must be typed again.
 
   `?language=` opens it on a language, `?at=sold_out` at the rule for a variant that is sold out, and `?at=weight` at the
-  first weight that is missing.
+  first weight that is missing. The form comes after the page, so it says when it is drawn, and the page looks there then.
 
   Four places take a plugin's sections: `commerce:product_edit:sections`, `commerce:product_edit:set`,
   `commerce:product_edit:related` and `commerce:product_edit:sold_out`. The kinds of a product come from
@@ -96,7 +96,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
         saved: nil,
         newer?: false,
         looks: 0,
-        look_at: nil
+        look_at: nil,
+        opens_at: nil
       )
       |> Ask.attach()
       |> LiveSwitch.tables("products", &heard/1)
@@ -130,7 +131,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
     {:noreply, new_socket}
   end
 
-  defp at(socket, "sold_out"), do: look(socket, "#{@form}-form_sold_out_way")
+  defp at(socket, "sold_out"), do: assign(socket, :opens_at, "#{@form}-form_sold_out_way")
 
   defp at(%{assigns: %{product: %{variants: variants}}} = socket, "weight") do
     case Enum.find(variants, &(&1.active and is_nil(&1.weight_grams))) do
@@ -138,7 +139,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
         socket
 
       %{id: id} ->
-        look(socket, ProductDraft.cell_id("#{@form}-form_variants_grid", "#{id}.grams"))
+        cell = ProductDraft.cell_id("#{@form}-form_variants_grid", "#{id}.grams")
+        assign(socket, :opens_at, cell)
     end
   end
 

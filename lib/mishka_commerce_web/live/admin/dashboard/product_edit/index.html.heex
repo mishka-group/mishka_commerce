@@ -146,16 +146,23 @@ SPDX-License-Identifier: Apache-2.0
         held={held(@product)}
       />
       <span
-        :if={@look_at}
-        id={"commerce-editor-look-#{@looks}"}
+        :if={@opens_at}
+        id="commerce-editor-drawn"
         hidden
-        phx-mounted={
-          JS.dispatch("click", to: "details:not([open]):has([id='#{@look_at}']) > summary")
-          |> JS.focus(to: "[id='#{@look_at}']")
-        }
+        phx-mounted={JS.push("look", value: %{to: @opens_at})}
       ></span>
     </:body>
   </.live_component>
+
+  <span
+    :if={@look_at}
+    id={"commerce-editor-look-#{@looks}"}
+    hidden
+    phx-mounted={
+      JS.dispatch("click", to: "details:not([open]):has([id='#{@look_at}']) > summary")
+      |> JS.focus(to: "[id='#{@look_at}']")
+    }
+  ></span>
 
   <Ask.window question={@question} />
   <Toast.toasts toasts={@gervaz_toasts} ui={UIAdapter} />
