@@ -62,5 +62,6 @@ first ones were written with the plan in `docs/plan/`.
 | [0044](0044-a-block-of-a-plugin-is-a-kind-and-falls-silent.md) | A block of a plugin is a kind, and falls silent when it is off | storefront, plugins |
 | [0045](0045-who-keeps-the-storefront-may-show-its-pages.md) | Who keeps the storefront may show, stop and publish its pages | storefront, permissions |
 | [0046](0046-what-a-thing-looks-like-is-worked-out-once.md) | What a product looks like is worked out in one place, and is never a name | catalogue, orders, plugins |
+| [0048](0048-a-search-reads-every-language-the-same-way.md) | A search reads every language the same way, with functions of our own in the database | storefront, catalogue |
 
 Take the highest number you can see on every open branch and add one.

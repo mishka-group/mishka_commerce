@@ -51,7 +51,7 @@ defmodule MishkaCommerce.Catalogue.ProductText do
       statement :search do
         up """
         CREATE INDEX mishka_commerce_product_texts_search_index ON mishka_commerce_product_texts USING gin (
-          (setweight(to_tsvector('simple', coalesce(name, '')), 'A') || setweight(to_tsvector('simple', coalesce(tagline, '') || ' ' || coalesce(description, '')), 'B'))
+          mishka_commerce_words(language, name, tagline, description)
         )
         """
 

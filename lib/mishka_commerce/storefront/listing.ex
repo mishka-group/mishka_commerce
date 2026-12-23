@@ -202,11 +202,10 @@ defmodule MishkaCommerce.Storefront.Listing do
         %{among: ids}
 
       :none ->
-        places = Settings.get("commerce.storefront.search_in", site_id)
         same = Settings.get("commerce.storefront.same_words", site_id)
         {:ok, lines} = Terms.same(same)
 
-        %{terms: Terms.query(query, places: places, same: lines), codes: Terms.codes(query)}
+        %{terms: Terms.query(query, lines), codes: Terms.codes(query)}
     end
   end
 

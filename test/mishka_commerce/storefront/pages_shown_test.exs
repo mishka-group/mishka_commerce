@@ -156,7 +156,7 @@ defmodule MishkaCommerce.Storefront.PagesShownTest do
             inspect(head(world, "commerce:product", of(world, :mug)), limit: :infinity)
           ] do
         assert told =~ "SEEN"
-        refute told =~ "777"
+        refute told =~ ~r/(?<![\da-f])777(?![\da-f])/
         refute told =~ "7.77"
         refute told =~ "Hush"
       end

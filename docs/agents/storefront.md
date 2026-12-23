@@ -1,7 +1,7 @@
 # The storefront: a guide of the area
 
 Read this before you change `lib/mishka_commerce/storefront/`, the blocks in `priv/kit_src/`, the page Storefront, or build on them (the
-cart, the account of a buyer). Why it is so is in ADR 0039 to 0045.
+cart, the account of a buyer). Why it is so is in ADR 0039 to 0045 and 0048.
 
 ## Where things are
 
@@ -83,8 +83,9 @@ blocks `commerce-picture` and `commerce-product-options` draw them. A photo of o
 ## Traps
 
 - An order that adds up something for each product reads a large store row by row. `Product.sold_lately` adds up once for the store.
-- A word of a search that names both the name and the text (`:*AB`) makes PostgreSQL read each found product again: `Terms.query/2`
-  leaves the places out then.
+- The words of a search are written and asked by `SearchFunctions` (ADR 0048). Ask `mishka_commerce_words(language, name, tagline,
+  description)` letter for letter as the index has it, else every product is read. A changed function is a new version of the
+  extension and a new index.
 
 - A page and a component are compiled into modules of the node: a test that draws one is `async: false`.
 - A field with `filterable? false` cannot stand in the `where` of a trigger or in a plugin's filter, not even without a policy: the job then

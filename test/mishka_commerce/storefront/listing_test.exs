@@ -132,6 +132,53 @@ defmodule MishkaCommerce.Storefront.ListingTest do
       assert sees(world, "q=green") == []
     end
 
+    test "finds a product in the letters, forms and parts of its language" do
+      names = %{
+        "ja" => "宇治の抹茶セット",
+        "zh-Hans" => "白瓷茶杯",
+        "th" => "แก้วกาแฟเซรามิก",
+        "ar" => "القهوة الإثيوبية",
+        "fa" => "فنجان‌های سرامیک",
+        "es" => "Café molido",
+        "en" => "Stoneware mugs"
+      }
+
+      world = world() |> store(:tea, languages: Map.keys(names))
+
+      texts = for {language, name} <- names, do: %{language: language, name: name, state: :live}
+      world = live(world, :mug, texts: Enum.sort_by(texts, &(&1.language != "en")))
+
+      for {language, typed} <- [
+            {"ja", ["抹茶", "茶", "セット", "用抹"]},
+            {"zh-Hans", ["茶杯", "白瓷", "杯"]},
+            {"th", ["กาแฟ", "แก้ว"]},
+            {"ar", ["قهوة", "قهوه", "القهوة", "قَهْوَة", "اثيوبية", "قهـــوة"]},
+            {"fa", ["فنجان", "فنجان‌ها", "فنجانها", "سراميك"]},
+            {"es", ["cafe", "CAFÉ", "cafés"]},
+            {"en", ["mug", "mugs", "ware", "STONEWARE mug"]}
+          ],
+          word <- typed do
+        found = sees(world, "q=" <> URI.encode_www_form(word), language: language)
+        wanted = if word == "用抹", do: [], else: [:mug]
+        assert found == wanted, "#{word} in #{language} finds #{inspect(found)}"
+      end
+    end
+
+    test "has the word itself in a name before a part of one, and that before the text" do
+      world = world() |> store(:plain)
+
+      world =
+        for {name, called, text} <- [
+              {:in_the_text, "Plate", "For your ware"},
+              {:a_part, "Stoneware plate", nil},
+              {:the_word, "Ware plate", nil}
+            ],
+            reduce: world,
+            do: (world -> live(world, name, told(world, name, name: called, description: text)))
+
+      assert sees(world, "q=ware") == [:the_word, :a_part, :in_the_text]
+    end
+
     test "is no language of its own: nothing typed is a rule of it" do
       world = world() |> store(:plain) |> live(:mug)
 
@@ -174,6 +221,9 @@ defmodule MishkaCommerce.Storefront.ListingTest do
       Test.put!(store(world), "commerce.storefront.same_words", "beaker = mug\nbig plate = dish")
       assert sees(world, "q=beaker") == [:mug]
       assert sees(world, "q=big+plate") == []
+
+      Test.put!(store(world), "commerce.storefront.same_words", "قهوة = mug")
+      assert sees(world, "q=" <> URI.encode_www_form("القهوه")) == [:mug]
     end
 
     test "is counted, and so is whether it found anything" do

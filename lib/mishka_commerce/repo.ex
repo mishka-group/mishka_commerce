@@ -18,5 +18,6 @@ defmodule MishkaCommerce.Repo do
   def prefer_transaction?, do: false
 
   # Must match the CMS's `MishkaCms.Repo`: a user's `email` is a `citext` column.
-  def installed_extensions, do: ["ash-functions", "citext"]
+  def installed_extensions,
+    do: ["ash-functions", "citext", MishkaCommerce.Storefront.SearchFunctions]
 end
