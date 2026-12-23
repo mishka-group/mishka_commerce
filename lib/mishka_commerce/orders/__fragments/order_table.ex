@@ -24,6 +24,7 @@ defmodule MishkaCommerce.Orders.Fragments.OrderTable do
   alias MishkaCommerce.Orders.{Counts, OrderList}
   alias MishkaCommerceWeb.Parts.Orders.{OrderMoves, OrderRow, OrderTiles, OrderWords}
   alias MishkaCommerceWeb.Templates.{Columns, Rows}
+  alias MishkaGervaz.Table.Templates.Shared
 
   @every &__MODULE__.every_order?/1
 
@@ -70,7 +71,7 @@ defmodule MishkaCommerce.Orders.Fragments.OrderTable do
           render &OrderRow.number/1
 
           ui do
-            width "minmax(120px,0.9fr)"
+            width "minmax(104px,0.9fr)"
             extra %{phone: :title}
           end
         end
@@ -83,7 +84,7 @@ defmodule MishkaCommerce.Orders.Fragments.OrderTable do
           render &OrderRow.buyer/1
 
           ui do
-            width "minmax(150px,1.2fr)"
+            width "minmax(120px,1.2fr)"
             extra %{phone: :line}
           end
         end
@@ -92,10 +93,10 @@ defmodule MishkaCommerce.Orders.Fragments.OrderTable do
           static true
           requires [:lines, :discount_code]
           label fn -> dgettext("mishka_gervaz", "Items") end
-          render &OrderRow.items/1
+          render &OrderRow.items/2
 
           ui do
-            width "minmax(180px,1.6fr)"
+            width "minmax(130px,1.6fr)"
             extra %{phone: :line}
           end
         end
@@ -103,7 +104,7 @@ defmodule MishkaCommerce.Orders.Fragments.OrderTable do
         column :store do
           static true
           requires [:site_id]
-          visible &MishkaGervaz.Table.Templates.Shared.across_tenants?/1
+          visible &__MODULE__.stores?/1
           label fn -> dgettext("mishka_gervaz", "Store") end
 
           ui do
@@ -120,13 +121,14 @@ defmodule MishkaCommerce.Orders.Fragments.OrderTable do
           render &OrderRow.total/1
 
           ui do
-            width "minmax(110px,0.8fr)"
+            width "minmax(90px,0.8fr)"
           end
         end
 
         column :payment do
           static true
           requires [:payment_state, :paid_minor, :disputed, :state]
+          visible fn state -> not is_map_key(state.filter_values, :bought) end
           label fn -> dgettext("mishka_gervaz", "Payment") end
           render &OrderRow.payment/1
 
@@ -364,6 +366,8 @@ defmodule MishkaCommerce.Orders.Fragments.OrderTable do
 
   @doc "Whether the reader may mark orders as packed. A test order is never sent."
   @spec packs?(map()) :: boolean()
+  def stores?(state), do: every_order?(state) and Shared.across_tenants?(state)
+  @doc false
   def packs?(%{current_user: user} = state),
     do: every_order?(state) and OrderMoves.may?(user, :order_move)
 

@@ -87,7 +87,7 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrdersOf do
       %{
         label: gettext("Usual order"),
         value: if(sold.average, do: Money.format(sold.average), else: "–"),
-        icon: "chart"
+        icon: "trend"
       },
       %{
         label: gettext("Last order"),

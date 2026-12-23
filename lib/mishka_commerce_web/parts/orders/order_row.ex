@@ -95,10 +95,22 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderRow do
     """
   end
 
-  @doc "The first pictures and the first line of it, how many more there are, and its code."
-  @spec items(map()) :: Phoenix.LiveView.Rendered.t()
-  def items(%{lines: lines} = order) do
-    [first | more] = Enum.sort_by(lines, & &1.position)
+  @doc """
+  The first pictures and the first line of it, how many more there are, and its code. On the page of a product it is what the order
+  took of that product.
+  """
+  @spec items(map(), map()) :: Phoenix.LiveView.Rendered.t()
+  def items(%{lines: lines} = order, %{filter_values: %{bought: product_id}}) do
+    case Enum.filter(lines, &(&1.product_id == product_id)) do
+      [] -> items(order)
+      took -> items(%{order | lines: Enum.map(took, &by_its_options/1)})
+    end
+  end
+
+  def items(order, _every_order), do: items(order)
+
+  defp items(%{lines: lines} = order) do
+    [first | more] = lines = Enum.sort_by(lines, & &1.position)
 
     assigns = %{
       __changed__: nil,
@@ -128,6 +140,11 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderRow do
     </span>
     """
   end
+
+  defp by_its_options(%{variant_name: "" <> options} = line) when options != "",
+    do: %{line | name: options}
+
+  defp by_its_options(line), do: line
 
   defp called(%{name: name, quantity: 1}), do: name
   defp called(%{name: name, quantity: quantity}), do: "#{quantity} × #{name}"

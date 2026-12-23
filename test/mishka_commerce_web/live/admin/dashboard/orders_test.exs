@@ -220,6 +220,26 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrdersTest do
     assert has_element?(view, "[data-testid=commerce-orders-all-stores]")
   end
 
+  test "the page of a product says what each order took of it, with no store and no other line",
+       %{conn: conn, world: world} do
+    world = Test.Catalogue.live(world, :mug)
+    %{id: id} = World.thing(world, :mug)
+    line = %{quantity: 2, unit_minor: 2500, total_minor: 5000}
+
+    lines = [
+      Map.merge(line, %{reference: "one", name: "Teapot"}),
+      Map.merge(line, %{reference: "two", name: "Mug", variant_name: "Moss", product_id: id})
+    ]
+
+    sold(world, :sale, lines: lines, items_minor: 10_000, total_minor: 10_000)
+    {:ok, view, _html} = live(conn, "/admin/dashboard/commerce/products/#{id}")
+    at_rest(view)
+    table = view |> element("#commerce-product-orders") |> render() |> unmarked()
+    assert table =~ "2 × Moss"
+    refute table =~ "Teapot"
+    refute table =~ ~r/>\s*Store\s*</
+  end
+
   test "a plugin adds a filter, a column and a press for the picked", context do
     %{site: site, store: store, world: world} = context
     world = sold(world, :new)
