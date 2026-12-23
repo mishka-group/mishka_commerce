@@ -448,7 +448,8 @@ defmodule MyShop.Picked do
     summary: "Adds the step Picked between Paid and Packed.",
     after: "paid",
     who: "warehouse",
-    target_hours: 4
+    target_hours: 4,
+    reached_when: "the goods are off the shelf"
 
   @impl true
   def ready(%{lines: lines}, _site_id) do
