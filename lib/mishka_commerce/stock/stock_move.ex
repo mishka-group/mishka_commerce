@@ -70,6 +70,13 @@ defmodule MishkaCommerce.Stock.StockMove do
     custom_indexes do
       index [:inserted_at]
       index [:variant_id, :inserted_at]
+
+      index [:variant_id, :inserted_at],
+        name: "mishka_commerce_stock_moves_sold_index",
+        all_tenants?: true,
+        where: "kind = 'sold'",
+        include: ["quantity"]
+
       index [:group_id]
     end
   end

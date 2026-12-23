@@ -9,7 +9,8 @@ defmodule MishkaCommerce.Stock.Actions.ByHand do
   one the policies let the person at; the numbers move through `MishkaCommerce.Stock.Ledger`. The record that
   comes back has `:group_id` in its metadata, which an undo names. The group is made here or by a count
   (`MishkaCommerce.Stock.count/2`), which hands it in the changeset's context: no argument carries it, so
-  nobody puts a change in the group of a sale or a batch.
+  nobody puts a change in the group of a sale or a batch. A count also looks at what crossed a line itself, once for all its
+  rows (`MishkaCommerce.Stock.Signals`).
   """
 
   use Ash.Resource.ManualUpdate
@@ -21,18 +22,21 @@ defmodule MishkaCommerce.Stock.Actions.ByHand do
 
   @impl true
   def update(%{data: record, arguments: arguments} = changeset, opts, %{actor: actor}) do
-    group_id = changeset.context[:stock_group_id] || Ash.UUIDv7.generate()
+    counted = changeset.context[:stock_group_id]
+    group_id = counted || Ash.UUIDv7.generate()
     facts = %{actor_id: actor && actor.id, group_id: group_id, note: arguments[:note]}
 
     case run(opts[:does], record, changeset, facts) do
       {:ok, moves} ->
-        Signals.look(moves |> Enum.map(& &1.variant_id) |> Enum.uniq(), record.site_id)
+        if is_nil(counted), do: moves |> variants() |> Signals.look(record.site_id)
         {:ok, Resource.put_metadata(fresh(record), :group_id, group_id)}
 
       {:error, field, sentence} ->
         {:error, InvalidArgument.exception(field: field, message: sentence)}
     end
   end
+
+  defp variants(moves), do: moves |> Enum.map(& &1.variant_id) |> Enum.uniq()
 
   defp run(does, %Shelf{} = shelf, %{arguments: arguments}, facts)
        when does in [:change, :move] do

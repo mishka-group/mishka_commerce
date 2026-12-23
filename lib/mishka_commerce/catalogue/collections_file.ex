@@ -15,7 +15,7 @@ defmodule MishkaCommerce.Catalogue.CollectionsFile do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
-  alias MishkaCommerce.Catalogue.Collection
+  alias MishkaCommerce.Catalogue.{Collection, Collections}
   alias MishkaCommerce.Catalogue.Preparations.OwnFile
   alias MishkaCommerce.Helpers.{Csv, Reader}
   alias MishkaCommerceWeb.Parts.Catalogue.CollectionCards
@@ -75,15 +75,20 @@ defmodule MishkaCommerce.Catalogue.CollectionsFile do
     ]
   end
 
-  defp line(%{listed: listed} = collection) do
+  defp every(collection, which) do
+    {:exact, count} = Collections.count(collection, which, :every)
+    count
+  end
+
+  defp line(collection) do
     [
       StoreName.of(collection.site_id),
       collection.slug,
       collection.name,
       CollectionCards.kind_pill(collection).label,
       CollectionCards.rules(collection),
-      listed.count,
-      listed.shown
+      every(collection, :all),
+      every(collection, :shown)
     ]
   end
 end

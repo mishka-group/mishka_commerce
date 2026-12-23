@@ -87,6 +87,7 @@ defmodule MishkaCommerce.Catalogue.Product do
     Bundle,
     CollectionItem,
     Content,
+    OnSale,
     OptionType,
     Photo,
     ProductText,
@@ -105,6 +106,7 @@ defmodule MishkaCommerce.Catalogue.Product do
   }
 
   alias MishkaCommerce.Catalogue.Notifiers.CountProducts
+  alias MishkaCommerce.Catalogue.Preparations.InCollection
   alias MishkaCommerce.Catalogue.Validations.{Free, KnownKind, PreOrder, WithinPlan}
   alias MishkaCommerce.Events
   alias MishkaCommerce.Resources.Changes.{Ask, Tell}
@@ -142,7 +144,10 @@ defmodule MishkaCommerce.Catalogue.Product do
 
     custom_indexes do
       index [:status, :inserted_at]
+      index [:status, :published_at]
+      index [:status, :price_from]
       index [:type]
+      index ["lower(type)"], name: "mishka_commerce_products_type_key_index"
       index [:tags], using: "gin", all_tenants?: true
     end
   end
@@ -177,6 +182,13 @@ defmodule MishkaCommerce.Catalogue.Product do
         queue :commerce
         max_attempts 3
         worker_module_name MishkaCommerce.Catalogue.Product.CountLiveWorker
+      end
+
+      schedule :mend_on_sale, "@reboot" do
+        action :system_mend_on_sale
+        queue :commerce
+        max_attempts 3
+        worker_module_name MishkaCommerce.Catalogue.Product.MendOnSaleWorker
       end
     end
   end
@@ -224,6 +236,16 @@ defmodule MishkaCommerce.Catalogue.Product do
       get_by :id
       filter expr(status == :live)
       prepare OnTheSite
+    end
+
+    read :public_in_collection do
+      description "What a visitor reads on the page of a collection, in its order. None of a hidden or a deleted one."
+      argument :slug, :string, allow_nil?: false
+      argument :language, :string
+      filter expr(status == :live)
+      pagination offset?: true, keyset?: true, required?: false, countable: true
+      prepare OnTheSite
+      prepare InCollection
     end
 
     create :create do
@@ -398,6 +420,21 @@ defmodule MishkaCommerce.Catalogue.Product do
       end
     end
 
+    action :system_mend_on_sale do
+      description "Sets right what every store's products keep of their stock and prices, once a node starts."
+      run fn _input, _context -> OnSale.mend_all() end
+    end
+
+    update :system_on_sale do
+      description "Writes what the product keeps of its variants (`MishkaCommerce.Catalogue.OnSale`)."
+      require_atomic? false
+      accept []
+      skip_global_validations? true
+      change atomic_update(:sold_out, expr(sold_out_now))
+      change atomic_update(:price_from, expr(price_from_now))
+      change atomic_update(:updated_at, expr(updated_at))
+    end
+
     update :system_touch do
       description "Counts the version up after one of its variants changed on its own, or its price followed a part's."
       require_atomic? false
@@ -423,11 +460,11 @@ defmodule MishkaCommerce.Catalogue.Product do
       authorize_if always()
     end
 
-    policy action([:public_read, :public_get]) do
+    policy action([:public_read, :public_get, :public_in_collection]) do
       authorize_if always()
     end
 
-    policy action([:system_touch, :system_count_live]) do
+    policy action([:system_touch, :system_on_sale, :system_mend_on_sale, :system_count_live]) do
       forbid_if always()
     end
   end
@@ -514,6 +551,20 @@ defmodule MishkaCommerce.Catalogue.Product do
       constraints one_of: [:stop, :pre_order, :tell_me]
 
       description "What a buyer can do at no stock: nothing, order ahead, or ask to be told."
+    end
+
+    attribute :sold_out, :boolean do
+      allow_nil? false
+      default false
+      writable? false
+
+      description "Whether every variant it sells is sold out (`MishkaCommerce.Catalogue.OnSale`)."
+    end
+
+    attribute :price_from, :integer do
+      public? true
+      writable? false
+      description "The least price of a variant it sells (`MishkaCommerce.Catalogue.OnSale`)."
     end
 
     attribute :pre_order_ship_by, :date, public?: true
@@ -723,10 +774,10 @@ defmodule MishkaCommerce.Catalogue.Product do
       description "Whether buyers asked to be told when it is back."
     end
 
-    calculate :sold_out,
+    calculate :sold_out_now,
               :boolean,
               expr(count_stock and exists(shelf, true) and not exists(shelf, state != :sold_out)) do
-      description "Whether every variant it sells is sold out."
+      description "What `sold_out` comes to, worked out from the stock."
     end
 
     calculate :language_states, :map, MishkaCommerce.Catalogue.Calculations.LanguageStates do
@@ -750,10 +801,10 @@ defmodule MishkaCommerce.Catalogue.Product do
       description "The currency its prices are in: its store's."
     end
 
-    min :price_from, :variants, :price_minor do
-      public? true
+    min :price_from_now, :variants, :price_minor do
       filter expr(active)
       authorize? false
+      description "What `price_from` comes to, worked out from the variants."
     end
 
     max :price_to, :variants, :price_minor do

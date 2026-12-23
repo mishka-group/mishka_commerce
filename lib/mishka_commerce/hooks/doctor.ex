@@ -6,15 +6,18 @@ defmodule MishkaCommerce.Hooks.Doctor do
   @moduledoc """
   Commerce's checks in the CMS's "check and repair" window (`"doctor:checks"`,
   `MishkaCmsCore.Install.DoctorChecks`): that the site has its store profile, which every amount and
-  every order number is read from, that the pages of its shop are there
-  (`MishkaCommerce.Storefront.Pages`), and that the numbers of its stock add up
-  (`MishkaCommerce.Stock.Check`). The repair of the first makes it again (`MishkaCommerce.Provision`), that
-  of the second makes the page again, that of the third believes the shelf and writes a line for the difference.
+  every order number is read from, that the numbers of its stock add up
+  (`MishkaCommerce.Stock.Check`), that each product keeps what its variants come to
+  (`MishkaCommerce.Catalogue.OnSale`), and that the pages of its shop are there
+  (`MishkaCommerce.Storefront.Pages`). The repair of the first makes it again (`MishkaCommerce.Provision`), that
+  of the second believes the shelf and writes a line for the difference, that of the third works them out again, and that of
+  the last makes the page again.
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
   use MishkaInstaller.Event.Hook, event: "doctor:checks", initial: %{priority: 60}
 
+  alias MishkaCommerce.Catalogue.OnSale
   alias MishkaCommerce.Provision
   alias MishkaCommerce.Stock.Check
   alias MishkaCommerce.Store.StoreProfile
@@ -22,7 +25,7 @@ defmodule MishkaCommerce.Hooks.Doctor do
 
   @impl true
   def call(%{app: :mishka_commerce, checks: checks} = data),
-    do: {:reply, %{data | checks: checks ++ [profile(), pages(), stock()]}}
+    do: {:reply, %{data | checks: checks ++ [profile(), stock(), on_sale(), pages()]}}
 
   def call(data), do: {:reply, data}
 
@@ -109,6 +112,47 @@ defmodule MishkaCommerce.Hooks.Doctor do
       {:ok, _count} -> {:ok, gettext("The numbers add up again. The log has a line for each.")}
       {:error, _reason} -> {:error, gettext("The numbers could not be set right. Try again.")}
     end
+  end
+
+  defp on_sale do
+    %{
+      id: "on_sale",
+      label: gettext("What products say of their stock and price"),
+      permission: "admin:dashboard:commerce:catalogue",
+      group: gettext("Commerce"),
+      group_id: "commerce",
+      run: &true_to_stock/2,
+      repair: %{label: gettext("Work them out again"), run: &worked_out/3}
+    }
+  end
+
+  defp true_to_stock(site_id, _actor) do
+    case OnSale.off(site_id) do
+      [] -> :ok
+      products -> {:problems, [stale(length(products))]}
+    end
+  end
+
+  defp stale(count) do
+    %{
+      id: "stale",
+      text:
+        gettext(
+          """
+          .input {$count :number}
+          .match $count
+          one {{{$count} product says something else than its variants come to.}}
+          *   {{{$count} products say something else than their variants come to.}}\
+          """,
+          count: count
+        ),
+      repair: gettext("Work them out again")
+    }
+  end
+
+  defp worked_out(site_id, _actor, _problem) do
+    OnSale.mend(site_id)
+    {:ok, gettext("Every product says what its variants come to again.")}
   end
 
   # The window asks for the site's own permission, which its holder may have without the shop's, so

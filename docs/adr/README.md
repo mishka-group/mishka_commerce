@@ -51,6 +51,7 @@ first ones were written with the plan in `docs/plan/`.
 | [0033](0033-an-order-takes-only-what-is-its-own.md) | An order takes only money of its own kind, and gives what is somebody's only to who is named | orders, payments, buyers |
 | [0034](0034-an-order-is-what-was-bought-whole.md) | An order is what was bought, whole, and its money is counted again each time | orders, delivery |
 | [0035](0035-a-step-of-the-flow-is-a-row-that-is-never-lost.md) | A step of the order flow is a row that is never lost | orders |
+| [0036](0036-a-product-keeps-whether-it-is-sold-out-and-its-least-price.md) | A product keeps whether it is sold out and its least price | catalogue, stock |
 | [0039](0039-a-block-asks-one-elixir-door.md) | A block of the shop asks one Elixir door, and only draws | storefront |
 | [0040](0040-an-address-holds-all-a-visitor-chose.md) | The address holds all a visitor chose, and a list works without JavaScript | storefront |
 | [0041](0041-a-search-is-the-databases-own.md) | The search of the shop is full text search of PostgreSQL, and a better one is a plugin | storefront, catalogue |

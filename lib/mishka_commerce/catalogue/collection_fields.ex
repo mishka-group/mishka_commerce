@@ -15,10 +15,10 @@ defmodule MishkaCommerce.Catalogue.CollectionFields do
   | `option` | one of whose variants on sale has the value, whatever the case of its letters |
   | `text` | with the word in its name or tagline, in any language |
   | `type` | of that type |
-  | `stock` | that is not sold out |
+  | `stock` | that is not sold out, or is sold ahead: what a store that hides the sold out shows (`MishkaCommerce.Stock.Preparations.OnTheSite`) |
 
-  The price asks for the variants, and not for the least price of each product, so the database can do it for a hundred
-  thousand products at once.
+  The price and the stock ask what the product keeps of its variants (`MishkaCommerce.Catalogue.OnSale`), so the database can do
+  it for a hundred thousand products at once.
   """
 
   @behaviour MishkaCommerce.Conditions
@@ -31,6 +31,7 @@ defmodule MishkaCommerce.Catalogue.CollectionFields do
   alias MishkaCommerce.Catalogue.Product
   alias MishkaCommerce.{Conditions, Plugins}
   alias MishkaCommerce.Plugin.CollectionRule
+  alias MishkaCommerce.Stock.Preparations.OnTheSite
 
   @built_in ["price", "option", "text", "type", "stock"]
 
@@ -77,7 +78,7 @@ defmodule MishkaCommerce.Catalogue.CollectionFields do
         kind: :none,
         ops: [{gettext("is not sold out"), "left"}],
         icon: "box",
-        note: gettext("Only products that are not sold out.")
+        note: gettext("Only products that can be ordered now, one that is sold ahead too.")
       }
       | plugins(site_id)
     ]
@@ -99,15 +100,11 @@ defmodule MishkaCommerce.Catalogue.CollectionFields do
   @impl true
   def holds(%{"field" => "price", "op" => "under", "value" => minor}, _site_id)
       when is_integer(minor),
-      do: expr(exists(variants, active and price_minor < ^minor))
+      do: expr(price_from < ^minor)
 
   def holds(%{"field" => "price", "op" => "over", "value" => minor}, _site_id)
-      when is_integer(minor) do
-    expr(
-      exists(variants, active and price_minor > ^minor) and
-        not exists(variants, active and price_minor <= ^minor)
-    )
-  end
+      when is_integer(minor),
+      do: expr(price_from > ^minor)
 
   def holds(%{"field" => "option", "value" => value}, _site_id) when is_binary(value) do
     expr(
@@ -136,7 +133,7 @@ defmodule MishkaCommerce.Catalogue.CollectionFields do
   def holds(%{"field" => "type", "value" => type}, _site_id) when is_binary(type),
     do: expr(string_downcase(type) == string_downcase(^type))
 
-  def holds(%{"field" => "stock"}, _site_id), do: expr(not sold_out)
+  def holds(%{"field" => "stock"}, _site_id), do: OnTheSite.left()
 
   def holds(%{"field" => key} = rule, site_id) when key not in @built_in,
     do: Conditions.of_plugin(CollectionRule, Product, rule, site_id)

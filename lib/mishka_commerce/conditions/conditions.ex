@@ -51,18 +51,29 @@ defmodule MishkaCommerce.Conditions do
     end
   end
 
-  @doc "What the condition of a plugin's field comes to over `resource`, `false` when nobody can say."
+  @doc """
+  What the condition of a plugin's field comes to over `resource`, `false` when nobody can say. A number reaches the plugin
+  as one type, an integer or, for a field with `decimals`, a `Decimal` (`MishkaCommerce.Conditions.Condition.number/2`).
+  """
   @spec of_plugin(module(), module(), map(), String.t()) :: term()
   def of_plugin(contract, resource, %{"field" => key} = condition, site_id) do
     with {:ok, plugin} <- Plugins.fetch(contract, key, site_id),
+         {:ok, asks} <- Failure.guarded(plugin, :asks, [site_id]),
          {:ok, expression} <-
-           Failure.guarded(plugin, :holds, [condition["op"], condition["value"], site_id]),
+           Failure.guarded(plugin, :holds, [
+             condition["op"],
+             handed(asks, condition["value"]),
+             site_id
+           ]),
          %{valid?: true} <- Ash.Query.filter(resource, ^expression) do
       expression
     else
       _off_failed_or_no_question -> expr(false)
     end
   end
+
+  defp handed(%{kind: :number} = asks, value), do: Condition.number(asks, value)
+  defp handed(_asks, value), do: value
 
   @doc "Every one of `conditions` as one expression, or with `:any` at least one. No condition holds for nothing."
   @spec joined([map()], module(), String.t(), :all | :any) :: term()
