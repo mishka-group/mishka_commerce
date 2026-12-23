@@ -21,17 +21,6 @@ defmodule MishkaCommerce.Catalogue.OnSaleTest do
     %{world: world |> live(:whisk, price: 900)}
   end
 
-  defp kept(world, name) do
-    %{id: id} = thing(world, name)
-    product = Ash.get!(Product, id, tenant: site_id(world), authorize?: false)
-    {product.sold_out, product.price_from}
-  end
-
-  defp assert_kept(world, name, facts) do
-    assert kept(world, name) == facts
-    assert_adds_up(world)
-  end
-
   defp prices(world, product, minor) do
     variant = variant(world, elem(product, 0), elem(product, 1))
     MishkaCommerce.reprice_variant!(variant, %{price_minor: minor}, as(world))

@@ -25,7 +25,7 @@ defmodule MishkaCommerce.Test.Stock do
   import MishkaCommerce.Test.World
 
   alias AshOban.Test, as: Jobs
-  alias MishkaCommerce.Catalogue.OnSale
+  alias MishkaCommerce.Catalogue.{OnSale, Product}
   alias MishkaCommerce.Stock
   alias MishkaCommerce.Stock.{BackInStockRequest, Check, Hold, Shelf, StockMark}
   alias MishkaCommerce.Test.World
@@ -133,6 +133,22 @@ defmodule MishkaCommerce.Test.Stock do
     numbers = world |> shelf(product) |> Map.take(Keyword.keys(expected))
     assert numbers == Map.new(expected)
     world
+  end
+
+  @doc "What a product keeps of its variants: `{sold_out, price_from}` (`MishkaCommerce.Catalogue.OnSale`)."
+  @spec kept(World.t(), atom()) :: {boolean(), integer() | nil}
+  def kept(world, name) do
+    %{sold_out: sold_out, price_from: price} =
+      Ash.get!(Product, thing(world, name).id, system(world))
+
+    {sold_out, price}
+  end
+
+  @doc "A product keeps this of its variants, and every number of the store adds up."
+  @spec assert_kept(World.t(), atom(), {boolean(), integer() | nil}) :: World.t()
+  def assert_kept(world, name, facts) do
+    assert kept(world, name) == facts
+    assert_adds_up(world)
   end
 
   @doc "Every number of the store is what its moves and its holds come to, and every product keeps what its variants do."

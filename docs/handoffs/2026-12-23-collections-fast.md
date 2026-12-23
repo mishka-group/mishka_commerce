@@ -41,7 +41,13 @@ The order "best sold" is the dear one left: it adds up what was sent. A kept num
 
 - A store of an older version is set right by the job at the start of the node, once: 99 seconds for 100,000 products.
 - An Undo of "left the menu" puts it at the end of the menu.
-- The orders lane calls `Stock.take` and `Stock.release` once in a transaction, after its own locks: nothing to change there.
+- Orders call `Stock.take` as they are placed and `Stock.release` as they are cancelled, once each, in the transaction of the
+  order and after its own locks. Both pass `OnSale`, so nothing was changed there. `orders/on_sale_test.exs` and
+  `orders/on_sale_at_once_test.exs` hold it: the last unit, two buyers of it, a cancel, a payment that is too late, a price at
+  the same moment. A part that comes later and moves stock another way than through `Stock` calls `OnSale.of_variants/2` itself.
+- Those tests found one deadlock: a save of a set held its parts and then waited for the lock of the store's event log, which a new
+  price has first. A collection that is filled or moved did the same. `EventLock.wait/2` comes first in both; TODO.md names the
+  actions of other areas that still lock the other way.
 - One commit waits on gervaz's `feat/commerce-needs`: a refusal of a hidden field is said on the form, and the time of a toast starts
   when it is drawn. Commerce does not need them.
 

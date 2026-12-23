@@ -14,7 +14,9 @@ job fills. A product is written only when a fact changed, so most sales read one
   A price for each currency or a stock a buyer sees for each place would need a row for each, beside these.
 - **Two at once**: the last units of two variants of one product sold at the same moment each saw the other's as there. So the
   products are locked before they are looked at: those that are no sets first, then the sets, each by id, and always after the
-  levels of the stock. `on_sale_at_once_test.exs` runs buyers, orders, counts and the save of a set against each other.
+  levels of the stock. `on_sale_at_once_test.exs` runs buyers, orders, counts and the save of a set against each other,
+  and the one of `orders` whole orders, their cancels and a new price. That one found that a set held its parts before it had the lock of
+  the store's events, which a new price has first: `EventLock.wait/2` comes before the parts now.
 - **The check stays**: `sold_out_now` and `price_from_now` still work both out, `OnSale.mend/1` compares and sets right, once
   for a store at the start of a node (100,000 products of an older version took 99 seconds, a store that is right 1.3) and by
   "check and repair" of the extension. `assert_adds_up/1` of the test kit fails when one is off.

@@ -575,6 +575,39 @@ defmodule MishkaCommerce.Catalogue.CollectionTest do
       refute sql =~ "ORDER BY" or sql =~ "CASE" or sql =~ "stock_levels"
     end
 
+    test "every count is of one store, whatever another one has", %{world: world} do
+      rules = [{"price", "under", 5000}, {"type", "is", "Mugs"}]
+
+      kiln =
+        world |> live(:loose, price: 9000) |> collection(:two, rules: rules, sort: :price_up)
+
+      tea = world() |> store(:tea) |> person(:owner)
+
+      tea =
+        for name <- [:cup, :jug, :pot], reduce: tea do
+          tea -> live(tea, name, price: 1000, type: "Mugs")
+        end
+
+      tea =
+        tea
+        |> live(:whisk, price: 900, type: "Tools")
+        |> collection(:two, rules: rules, sort: :price_up)
+
+      for {world, live, fit, each, outside, loose} <- [
+            {kiln, 4, 1, [2, 1], 1, 3},
+            {tea, 4, 3, [4, 3], 1, 1}
+          ] do
+        two = thing(world, :two)
+        each = Enum.map(each, &{:exact, &1})
+        assert Collections.count(two) == {:exact, fit}
+        assert Collections.count(two, :shown, :every) == {:exact, fit}
+        assert Collections.fits(two) == %{live: live, all: {:exact, fit}, each: each}
+        assert length(Collections.just_outside(two)) == outside
+        assert Collections.loose(as(world)) == {:exact, loose}
+        assert %{all: 1} = Collections.counts(person(world))
+      end
+    end
+
     test "what stands beside a product is what the site shows, and drafts take no place", %{
       world: world
     } do

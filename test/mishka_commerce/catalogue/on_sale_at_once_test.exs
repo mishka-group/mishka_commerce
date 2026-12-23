@@ -10,16 +10,12 @@ defmodule MishkaCommerce.Catalogue.OnSaleAtOnceTest do
   import MishkaCommerce.Test.Stock
   import MishkaCommerce.Test.World
 
-  alias MishkaCommerce.Catalogue.Product
   alias MishkaCommerce.Stock
   alias MishkaCommerce.Test.AtOnce
 
   @glazes ["Oat", "Moss", "Sand", "Rust"]
 
-  defp sold_out?(world, name) do
-    %{id: id} = thing(world, name)
-    Ash.get!(Product, id, tenant: site_id(world), authorize?: false).sold_out
-  end
+  defp sold_out?(world, name), do: world |> kept(name) |> elem(0)
 
   defp mug(n), do: {:mug, %{"Glaze" => Enum.at(@glazes, n - 1)}}
 
