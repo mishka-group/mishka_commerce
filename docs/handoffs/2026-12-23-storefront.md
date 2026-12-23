@@ -6,7 +6,8 @@ The shop itself (#7) and the page Storefront (#38).
 
 ## Unfinished
 
-The gate has not run, nothing was seen in a browser yet, and the measurement with 100,000 products is not made.
+Not seen in a browser: the links to the pages of rules on the shop, the admin page in the dark, "View on the site" of a collection, and
+a block and a tag of a plugin. The slot `buy` is empty until the cart fills it.
 
 ## Done
 
@@ -20,12 +21,29 @@ The gate has not run, nothing was seen in a browser yet, and the measurement wit
 - **Search and filters** by address and without JavaScript, words that mean the same, and a count of what found nothing.
 - **Feeds**, pages of rules, titles, structured data, `hreflang`, the sitemap.
 - **Plugins** add a page of rules, a search, a feed, a tag and a block, each with a contract, a case and an example.
+- **The look** of a product with no photo and the swatches of an option are the shared ones (ADR 0046).
+- **An update** brings its newer blocks and pages to a store from the page Storefront. A block somebody edited is changed only when asked.
 - **The page Storefront**, with its rows as gervaz tables and its form in a window. "View on the site" on One product, "Who sees what" on
   Languages, and a check of the shop's pages in the CMS's "check and repair".
 
 ## Measured with 100,000 products
 
-Not measured yet.
+One product with one variant, one text, one photo each, and 30,000 sales, read by a guest, 24 to a page, on a busy laptop. The middle of three.
+
+| What | Time |
+|---|---|
+| the shop, by newest or by price, page 1 to 40 | 0.16 to 0.3 s |
+| the shop by name | 0.6 to 1.0 s |
+| filters: price, stock, an option | 0.13 to 0.35 s |
+| a search: a common word (9,750 found), two words, a SKU, nothing found | 0.25 s, 0.18 s, 0.01 s, 0.01 s |
+| a collection of all of them, in its order, best sellers first or newest | 0.2 to 0.5 s |
+| a collection of 2,000 by hand | 0.1 s |
+| a search in one, filled a moment ago and not yet known to the database | 2.3 s |
+| the page of a product; the products beside it | 0.09 s; 0.56 s |
+| the feed, built by a job, 65 MB read out; a file of it sent | 117 s; 0.34 s |
+
+Before this lane looked: a common word 1.7 s, best sellers first 1.8 s, beside a product 1.7 s. The order by name still reads the name of
+every product that fits.
 
 ## Files for agents
 
@@ -52,3 +70,4 @@ The cart and the checkout: "What the cart gets" in the guide. Emails (5.3): `Pol
 
 ## Next
 
+Lane 5.1, the cart: fills `buy`, adds its pages to `Pages.kinds/0`, and obeys the switches of the checkout.
