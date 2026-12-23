@@ -211,7 +211,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
       menu = site |> opened() |> element("#{row(world, :mug)} [popover]") |> render()
       assert menu =~ "Back to work on it"
       assert menu =~ "Ready, but not shown"
-      assert menu =~ "Put away"
+      assert menu =~ "Put away, broken on purpose"
     end
 
     test "a store with no product is told what to do", %{site: site} do
