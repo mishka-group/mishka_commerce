@@ -196,6 +196,106 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CollectionsTest do
       element(view, "#commerce-collection-table-hand [id$=step-#{id}] [data-testid=#{testid}]")
     end
 
+    defp cross(view, words),
+      do:
+        element(
+          view,
+          "[data-testid=commerce-collection-rule-drop][aria-label*='#{words}']"
+        )
+
+    defp changes(world, name, fun) do
+      opts = [tenant: site_id(world), authorize?: false]
+
+      {:ok, _changed} =
+        thing(world, name).id |> MishkaCommerce.get_collection!(opts) |> fun.(opts)
+    end
+
+    # A page that has not heard of what somebody else did, as a paused one.
+    defp paused(view), do: tap(view, &render_hook(&1, "live_hold", %{}))
+
+    test "Undo of a switch puts the other ones back too", %{keeper: keeper, world: world} do
+      for {name, facts, testid} <- [
+            {:shut, [hidden: true], "in_menu"},
+            {:waits, [hidden: true, in_menu: true], "in_menu"},
+            {:home, [hidden: true], "on_home"}
+          ] do
+        world = collection(world, name, facts)
+        %{id: id, slug: slug} = thing(world, name)
+        seen = fn -> MishkaCommerce.public_collection!(slug, tenant: site_id(world)) end
+        view = page(keeper, world, name)
+        assert seen.() == nil
+
+        press(view, "commerce-collection-#{testid}")
+        undo(view)
+
+        assert seen.() == nil
+        now = Enum.find(all(world), &(&1.id == id))
+        assert Map.take(now, Keyword.keys(facts)) == Map.new(facts)
+      end
+    end
+
+    test "the same switch pressed by two people ends as both saw it", %{
+      keeper: keeper,
+      world: world
+    } do
+      world = collection(world, :table)
+      [one, two] = for _person <- 1..2, do: keeper |> page(world, :table) |> paused()
+
+      assert press(one, "commerce-collection-hidden") =~ "is hidden from the site."
+      assert press(two, "commerce-collection-hidden") =~ "is hidden from the site."
+      assert [%{hidden: true}] = all(world)
+    end
+
+    test "the cross takes the rule it stands beside, on a page that is behind too", %{
+      keeper: keeper,
+      world: world
+    } do
+      rules = [{"type", "is", "Mugs"}, {"price", "under", 6000}, {"text", "has", "o"}]
+      world = collection(world, :three, rules: rules)
+      [type, _price, text] = rules(rules)
+      view = keeper |> page(world, :three) |> paused()
+
+      changes(world, :three, &MishkaCommerce.drop_collection_rule(&1, type, &2))
+      view |> cross("Price is under") |> render_click()
+      assert at_rest(view) =~ "The rule is removed."
+      assert [%{rules: [^text]}] = all(world)
+
+      again = keeper |> page(world, :three) |> paused()
+      changes(world, :three, &MishkaCommerce.add_collection_rule(&1, [type], &2))
+      changes(world, :three, &MishkaCommerce.drop_collection_rule(&1, text, &2))
+      again |> cross("Name or tagline") |> render_click()
+      assert at_rest(again) =~ "The rule was gone already."
+      assert [%{rules: [^type]}] = all(world)
+
+      render_hook(again, "drop_rule", %{"rule" => "not json"})
+      assert [%{rules: [^type]}] = all(world)
+    end
+
+    test "an Undo leaves what somebody else changed since", %{keeper: keeper, world: world} do
+      world = collection(world, :table)
+      view = page(keeper, world, :table)
+      press(view, "commerce-collection-words-open")
+
+      view
+      |> element("#commerce-collection-words form")
+      |> render_submit(%{"form" => %{"name" => "Mine"}})
+
+      assert at_rest(view) =~ "Its address stays the same."
+      changes(world, :table, &MishkaCommerce.update_collection(&1, %{name: "Theirs"}, &2))
+      assert undo(view) =~ "Somebody changed it since"
+      assert [%{name: "Theirs"}] = all(world)
+
+      press(view, "commerce-collection-sort-name")
+      changes(world, :table, &MishkaCommerce.arrange_collection(&1, %{sort: :newest}, &2))
+      assert undo(view) =~ "Somebody changed it since"
+      assert [%{sort: :newest}] = all(world)
+
+      press(view, "commerce-collection-hidden")
+      changes(world, :table, &MishkaCommerce.show_collection(&1, %{on_home: true}, &2))
+      assert undo(view) =~ "Somebody changed it since"
+      assert [%{hidden: false, on_home: true}] = all(world)
+    end
+
     test "one kept by hand is put in order, taken from and added to, each with its words", %{
       keeper: keeper,
       world: world
@@ -256,16 +356,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CollectionsTest do
       assert words(view, "commerce-collection-outside") =~ "misses: Price is over"
       refute has_element?(view, "[data-testid=commerce-collection-products-up]")
 
-      view
-      |> element("[data-testid=commerce-collection-rule-drop][phx-value-index='1']")
-      |> render_click()
+      view |> cross("Price is over") |> render_click()
 
       assert at_rest(view) =~ "The rule is removed."
       assert length(contents(world, :cheap)) == 2
 
-      view
-      |> element("[data-testid=commerce-collection-rule-drop][phx-value-index='0']")
-      |> render_click()
+      view |> cross("Price is under") |> render_click()
 
       assert at_rest(view) =~ "An automatic collection needs one rule."
 

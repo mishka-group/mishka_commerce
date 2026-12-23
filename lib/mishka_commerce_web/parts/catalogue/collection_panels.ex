@@ -72,7 +72,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionPanels do
           <button
             type="button"
             phx-click="drop_rule"
-            phx-value-index={row.index}
+            phx-value-rule={row.rule}
             aria-label={gettext("Remove the rule {$rule}", rule: row.words)}
             title={gettext("Remove the rule {$rule}", rule: row.words)}
             class="mk-b2 inline-flex size-[26px] flex-none cursor-pointer items-center justify-center rounded-lg border border-[#ecebe6] bg-white text-[#5c5a54] max-[640px]:size-11"
@@ -99,12 +99,12 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionPanels do
   defp rule_rows(%{rules: rules, site_id: site_id}, %{each: each}) do
     fields = CollectionFields.all(site_id)
 
-    for {{rule, count}, index} <- rules |> Enum.zip(each) |> Enum.with_index() do
+    for {rule, count} <- Enum.zip(rules, each) do
       plugin = CollectionFields.plugin(rule, site_id)
       {tone, note} = stands(plugin, count)
 
       %{
-        index: index,
+        rule: JSON.encode!(rule),
         words: Conditions.words(rule, fields),
         plugin: plugin,
         tone: tone,
@@ -286,6 +286,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionPanels do
         help={switch.help}
         phx-click="switch"
         phx-value-switch={switch.key}
+        phx-value-on={to_string(!switch.on)}
         testid={"commerce-collection-#{switch.key}"}
       />
     </Components.card>

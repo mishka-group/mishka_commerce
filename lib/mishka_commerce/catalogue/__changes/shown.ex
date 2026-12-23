@@ -4,8 +4,8 @@
 
 defmodule MishkaCommerce.Catalogue.Changes.Shown do
   @moduledoc """
-  Where the site shows a collection: put in the menu or on the home page it is not hidden any more, and one that
-  comes into the menu stands last in it.
+  Where the site shows a collection: put in the menu or on the home page it is not hidden any more, unless the same write
+  says whether it is, and one that comes into the menu stands last in it.
   """
 
   use Ash.Resource.Change
@@ -19,9 +19,10 @@ defmodule MishkaCommerce.Catalogue.Changes.Shown do
   def change(changeset, _opts, _context), do: changeset |> on_the_site() |> last_in_menu()
 
   defp on_the_site(%{action_type: :update} = changeset) do
-    if Enum.any?([:in_menu, :on_home], &turned_on?(changeset, &1)),
-      do: Changeset.force_change_attribute(changeset, :hidden, false),
-      else: changeset
+    if Enum.any?([:in_menu, :on_home], &(said(changeset, &1) == true)) and
+         said(changeset, :hidden) == nil,
+       do: Changeset.force_change_attribute(changeset, :hidden, false),
+       else: changeset
   end
 
   defp on_the_site(changeset), do: changeset
@@ -31,6 +32,8 @@ defmodule MishkaCommerce.Catalogue.Changes.Shown do
       do: Changeset.before_action(changeset, &placed/1),
       else: changeset
   end
+
+  defp said(%{params: params}, field), do: Map.get(params, field, params[to_string(field)])
 
   defp turned_on?(changeset, field), do: Changeset.fetch_change(changeset, field) == {:ok, true}
 

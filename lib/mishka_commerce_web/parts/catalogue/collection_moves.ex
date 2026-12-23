@@ -6,7 +6,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionMoves do
   @moduledoc """
   What a press does to a collection on Collections and on its own page, with the words for the toast and what takes it back:
 
-      {tone, words, opts} = CollectionMoves.drop_rule(id, 0, user)
+      {tone, words, opts} = CollectionMoves.drop_rule(id, rule, user)
       Toast.push(socket, tone, words, opts)
 
   The collection is read again before each, as the person who pressed, so a press on a page that is behind acts on what is
@@ -21,6 +21,8 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionMoves do
   alias MishkaCommerceWeb.Shared.Refusal
 
   @load [:listed, :drafts_count, :archived_count]
+  @switches [:in_menu, :on_home, :hidden]
+  @words [:name, :note, :texts]
 
   @type told :: {:ok | :info | :warn | :error, String.t(), keyword()}
 
@@ -59,14 +61,17 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionMoves do
     end)
   end
 
-  @doc "Turns one of its three switches over: `:in_menu`, `:on_home` or `:hidden`."
-  @spec turn(String.t(), :in_menu | :on_home | :hidden, map()) :: told()
-  def turn(id, switch, user) do
+  @doc """
+  Sets one of its three switches, `:in_menu`, `:on_home` or `:hidden`, to what the person saw it would be. The Undo puts all
+  three back, as being in the menu or on the home page shows a hidden one.
+  """
+  @spec turn(String.t(), :in_menu | :on_home | :hidden, boolean(), map()) :: told()
+  def turn(id, switch, on?, user) do
     run(id, user, fn collection, opts ->
-      on? = not Map.fetch!(collection, switch)
-
-      with {:ok, _shown} <- MishkaCommerce.show_collection(collection, %{switch => on?}, opts),
-           do: {:ok, turned(switch, on?, collection.name), undo: {:collection_turn, id, switch}}
+      with {:ok, shown} <- MishkaCommerce.show_collection(collection, %{switch => on?}, opts) do
+        {:ok, turned(switch, on?, collection.name),
+         undo(:show, id, Map.take(collection, @switches), Map.take(shown, @switches))}
+      end
     end)
   end
 
@@ -84,7 +89,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionMoves do
       before = Map.take(collection, Map.keys(facts))
 
       with {:ok, _arranged} <- MishkaCommerce.arrange_collection(collection, facts, opts),
-           do: {:ok, arranged(facts), undo: {:collection_arrange, id, before}}
+           do: {:ok, arranged(facts), undo(:arrange, id, before, facts)}
     end)
   end
 
@@ -130,11 +135,11 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionMoves do
     end
   end
 
-  @doc "Takes the rule at the place `index` away."
-  @spec drop_rule(String.t(), non_neg_integer(), map()) :: told()
-  def drop_rule(id, index, user) do
+  @doc "Takes `rule` away, wherever it stands by now."
+  @spec drop_rule(String.t(), map(), map()) :: told()
+  def drop_rule(id, rule, user) do
     run(id, user, fn %{rules: rules} = collection, opts ->
-      with %{} = rule <- Enum.at(rules, index),
+      with index when is_integer(index) <- Enum.find_index(rules, &(&1 == rule)),
            {:ok, _less} <- MishkaCommerce.drop_collection_rule(collection, rule, opts) do
         {:ok, gettext("The rule is removed. The list filled itself again."),
          undo: {:collection_rule_back, id, rule, index}}
@@ -160,17 +165,30 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionMoves do
 
   ## What the forms over it told
 
+  @doc "What the window of its names saved: the collection as it was, and as it is."
+  @spec renamed(map(), map()) :: told()
+  def renamed(%{id: id} = before, now) do
+    {:ok, named(before.name, now.name),
+     undo(:words, id, Map.take(before, @words), Map.take(now, @words))}
+  end
+
+  defp named(same, same), do: gettext("\"{$name}\" is saved.", name: same)
+
+  defp named(old, new),
+    do:
+      gettext("{$old} is called \"{$new}\" now. Its address stays the same.", old: old, new: new)
+
   @doc "What was added through a form, and its Undo."
   @spec added(map()) :: told()
   def added(%{added: [], called: name}),
     do: {:info, gettext("{$name} had them already.", name: name), []}
 
   def added(%{added: added, called: name, collection_id: id} = form) do
-    {:ok, added_words(form, length(added), name), undo: {undo(form), id, added}}
+    {:ok, added_words(form, length(added), name), undo: {out_again(form), id, added}}
   end
 
-  defp undo(%{rules: _rules}), do: :collection_rules_out
-  defp undo(%{product_ids: _ids}), do: :collection_take_out
+  defp out_again(%{rules: _rules}), do: :collection_rules_out
+  defp out_again(%{product_ids: _ids}), do: :collection_take_out
 
   defp added_words(%{rules: _rules}, count, _name) do
     gettext(
@@ -199,16 +217,25 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionMoves do
 
   ## Undo
 
-  @doc "Takes a press back."
+  defp undo(_way, _id, same, same), do: []
+  defp undo(way, id, from, to), do: [undo: {:collection_facts, way, id, %{from: from, to: to}}]
+
+  @doc """
+  Takes a press back. What was set is put back only while it still is what the press made it, so nobody's later change is
+  lost.
+  """
   @spec take_back(tuple(), map()) :: told()
-  def take_back({:collection_turn, id, switch}, user),
-    do: id |> turn(switch, user) |> back()
-
-  def take_back({:collection_arrange, id, before}, user),
-    do: again(id, user, &MishkaCommerce.arrange_collection(&1, before, &2))
-
-  def take_back({:collection_words, id, words}, user),
-    do: again(id, user, &MishkaCommerce.update_collection(&1, words, &2))
+  def take_back({:collection_facts, way, id, %{from: from, to: to}}, user) do
+    run(id, user, fn collection, opts ->
+      with true <- Map.take(collection, Map.keys(to)) == to,
+           {:ok, _back} <- set(way, collection, from, opts) do
+        same()
+      else
+        false -> {:warn, gettext("Somebody changed it since, so it stays as it is."), []}
+        refused -> refused
+      end
+    end)
+  end
 
   def take_back({:collection_put_back, id, product_id, at}, user),
     do: again(id, user, &MishkaCommerce.add_to_collection(&1, [product_id], %{at: at}, &2))
@@ -233,6 +260,15 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionMoves do
     end
   end
 
+  defp set(:show, collection, facts, opts),
+    do: MishkaCommerce.show_collection(collection, facts, opts)
+
+  defp set(:arrange, collection, facts, opts),
+    do: MishkaCommerce.arrange_collection(collection, facts, opts)
+
+  defp set(:words, collection, facts, opts),
+    do: MishkaCommerce.update_collection(collection, facts, opts)
+
   defp again(id, user, change) do
     run(id, user, fn collection, opts ->
       with {:ok, _back} <- change.(collection, opts), do: same()
@@ -253,9 +289,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionMoves do
 
   defp gone(:drop, collection, rule, opts),
     do: MishkaCommerce.drop_collection_rule(collection, rule, opts)
-
-  defp back({:ok, _words, _undo}), do: same()
-  defp back(refused), do: refused
 
   defp same, do: {:info, gettext("It is as it was before."), []}
 

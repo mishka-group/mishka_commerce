@@ -116,8 +116,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collection.Index do
   ## The buttons
 
   @impl true
-  def handle_event("switch", %{"switch" => switch}, socket) when is_map_key(@switches, switch),
-    do: {:noreply, pressed(socket, &CollectionMoves.turn(&1, @switches[switch], &2))}
+  def handle_event("switch", %{"switch" => switch, "on" => on}, socket)
+      when is_map_key(@switches, switch) and on in ["true", "false"],
+      do:
+        {:noreply,
+         pressed(socket, &CollectionMoves.turn(&1, @switches[switch], on == "true", &2))}
 
   def handle_event("sort", %{"option" => sort}, socket) when is_map_key(@sorts, sort),
     do: {:noreply, pressed(socket, &CollectionMoves.arrange(&1, %{sort: @sorts[sort]}, &2))}
@@ -125,13 +128,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collection.Index do
   def handle_event("match", %{"option" => match}, socket) when is_map_key(@matches, match),
     do: {:noreply, pressed(socket, &CollectionMoves.arrange(&1, %{match: @matches[match]}, &2))}
 
-  def handle_event("drop_rule", %{"index" => index}, socket) do
-    case Integer.parse(index) do
-      {index, ""} when index >= 0 ->
-        {:noreply, pressed(socket, &CollectionMoves.drop_rule(&1, index, &2))}
-
-      _hostile ->
-        {:noreply, socket}
+  def handle_event("drop_rule", %{"rule" => rule}, socket) when is_binary(rule) do
+    case JSON.decode(rule) do
+      {:ok, %{} = rule} -> {:noreply, pressed(socket, &CollectionMoves.drop_rule(&1, rule, &2))}
+      _hostile -> {:noreply, socket}
     end
   end
 
@@ -178,23 +178,15 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collection.Index do
       do: {:noreply, told(socket, CollectionMoves.added(added))}
 
   def handle_info(
-        {:form_saved, :update, %Collection{id: id, name: name}},
+        {:form_saved, :update, %Collection{id: id} = now},
         %{assigns: %{collection: %{id: id} = before}} = socket
-      ) do
-    undo = {:collection_words, id, Map.take(before, [:name, :note, :texts])}
-    {:noreply, told(socket, {:ok, renamed(before.name, name), undo: undo})}
-  end
+      ),
+      do: {:noreply, told(socket, CollectionMoves.renamed(before, now))}
 
   def handle_info({:toast_undo, undo}, socket),
     do: {:noreply, told(socket, CollectionMoves.take_back(undo, socket.assigns.current_user))}
 
   def handle_info(_message, socket), do: {:noreply, socket}
-
-  defp renamed(same, same), do: gettext("\"{$name}\" is saved.", name: same)
-
-  defp renamed(old, new),
-    do:
-      gettext("{$old} is called \"{$new}\" now. Its address stays the same.", old: old, new: new)
 
   ## The words of the page
 
