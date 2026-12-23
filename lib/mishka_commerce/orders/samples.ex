@@ -82,7 +82,7 @@ defmodule MishkaCommerce.Orders.Samples do
       variants:
         by(Variant, site_id, & &1.sku, [
           :look,
-          :options_label,
+          options_label: %{language: hd(sample.store.languages)},
           name_in: %{language: hd(sample.store.languages)}
         ]),
       zones: by(ShippingZone, site_id, & &1.name),

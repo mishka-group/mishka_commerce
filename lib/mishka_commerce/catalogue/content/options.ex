@@ -8,7 +8,7 @@ defmodule MishkaCommerce.Catalogue.Content.Options do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerce.Catalogue.Content
-  alias MishkaCommerce.Catalogue.Content.Swatches
+  alias MishkaCommerce.Catalogue.Content.{OptionTexts, Swatches}
 
   @doc "What the options become, nil when none were given."
   @spec rows([map()] | nil, Content.state()) ::
@@ -29,9 +29,12 @@ defmodule MishkaCommerce.Catalogue.Content.Options do
             do: {index, field, message, []}
       end)
 
-    case refusals do
-      [] -> options |> placed(held) |> Swatches.put(options, site_id)
-      _some -> {:error, refusals}
+    with [] <- refusals,
+         {:ok, rows} <- options |> placed(held) |> Swatches.put(options, site_id) do
+      OptionTexts.put(rows, options, site_id)
+    else
+      {:error, refusals} -> {:error, refusals}
+      refusals -> {:error, refusals}
     end
   end
 

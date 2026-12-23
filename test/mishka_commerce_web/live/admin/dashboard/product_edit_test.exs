@@ -498,6 +498,43 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
       assert %{id: ^moss} = variant(world, :mug, %{"Glaze" => "Forest green"})
     end
 
+    test "an option and its values are called in the language that is shown", %{
+      site: site,
+      world: world
+    } do
+      world = glazed(world)
+      %{id: key} = options_of(site)
+      view = edit(admin_conn(site, @keeper), world, :mug)
+      box = "[data-testid=commerce-editor-option-words-#{key}-fa]"
+      shows = "[data-testid=commerce-editor-show-fa]"
+      assert has_element?(view, "#{box}[hidden]")
+
+      press(view, shows)
+      assert has_element?(view, "#{box}:not([hidden])")
+      assert words(view, "commerce-editor-show-fa") =~ "3 missing"
+
+      moss = Draft.posted_as("Moss")
+      oat = Draft.posted_as("Oat")
+      typed = %{"name" => "لعاب", "values" => %{moss => " خزه ", oat => ""}}
+      type(view, %{"draft" => %{"options" => %{key => %{"words" => %{"fa" => typed}}}}})
+      assert words(view, "commerce-editor-show-fa") =~ "3 missing"
+      typed = put_in(typed, ["values", oat], "جو")
+      type(view, %{"draft" => %{"options" => %{key => %{"words" => %{"fa" => typed}}}}})
+      assert words(view, "commerce-editor-show-fa") =~ "2 missing"
+
+      name = "[data-testid=commerce-editor-look-#{key}-1] input[phx-blur]"
+      view |> element(name) |> render_blur(%{"value" => "Forest"})
+      save(view)
+
+      assert %{name: "Glaze", values: ["Oat", "Forest"], texts: [text]} = options_of(site)
+
+      assert text == %{
+               "language" => "fa",
+               "name" => "لعاب",
+               "values" => %{"Oat" => "جو", "Forest" => "خزه"}
+             }
+    end
+
     test "a value has a picture of the library, and gives it back", %{site: site, world: world} do
       world = glazed(world)
       %{id: key} = options_of(site)

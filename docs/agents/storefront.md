@@ -62,7 +62,9 @@ A block has no comparison of money, no rule and no query. When one needs a new f
   It holds no price and no units: the cart asks both again.
 - `Storefront.open?/1` is false for a store that is paused or closed: then `way` is `:none` everywhere.
 - Input of a visitor is drawn by `commerce-field`, the one block with an `<input>` (ADR 0018).
-- `Policies.links(visitor, "checkout")` answers the live pages of rules a checkout must link.
+- `Policies.links(visitor, "checkout")` answers the live pages of rules a checkout must link. `Policies.still_needed/1` says which an open
+  shop has not published.
+- A line of an order takes the words of its options with `options_label(language: …)`, in the language its name is taken in (ADR 0049).
 - `MishkaCommerce.Settings.get/2` of `commerce.checkout.guest`, `.phone`, `.note`, `.terms` and `.newsletter`: the seller sets them on the page
   Storefront, and nothing obeys them until the checkout does.
 - The pages `commerce:cart` and `commerce:checkout` go into `Pages.kinds/0`. The admin page already asks before it stops one of them.
