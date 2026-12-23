@@ -40,6 +40,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
   alias MishkaCommerce.Plugin.Market
   alias MishkaCommerce.Store.Helpers.{FixedTexts, Rates, RuntimeWords, ShopLanguages, ShopTexts}
   alias MishkaCommerce.Store.{MissingText, ShopLanguage, ShownCurrency}
+  alias MishkaCommerce.Storefront.Kit
   alias MishkaCommerceWeb.{Components, UIAdapter}
   alias MishkaCommerceWeb.Shared.{FormWindow, Refusal, StoreName, StorePick}
   alias MishkaGervaz.Messages
@@ -385,6 +386,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
   attr(:row, :map, required: true)
   attr(:words, :string, required: true)
   attr(:testid, :string, required: true)
+  slot(:inner_block)
 
   @spec counted_row(map()) :: Phoenix.LiveView.Rendered.t()
   defp counted_row(assigns) do
@@ -408,6 +410,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
       ]}>
         {@words}
       </span>
+      {render_slot(@inner_block)}
     </div>
     """
   end
@@ -422,6 +425,22 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
 
   defp words_said(%{done: done, all: all}),
     do: gettext("{$count} of {$all} in English", count: all - done, all: all)
+
+  defp unshipped?(%{done: all, all: all}), do: false
+  defp unshipped?(%{code: language}), do: not Kit.ships?(language)
+
+  defp unshipped_said(%{name: name, done: done, all: all}) do
+    gettext(
+      """
+      .input {$count :number}
+      .match $count
+      one {{Commerce brings no words of the pages in {$language}. {$count} is not written yet and shows in another language.}}
+      *   {{Commerce brings no words of the pages in {$language}. {$count} are not written yet and show in another language.}}\
+      """,
+      count: all - done,
+      language: name
+    )
+  end
 
   defp fixed_said(%{done: all, all: all}),
     do:
@@ -438,6 +457,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
   defp cms_settings?(user), do: may?(user, ["admin:dashboard:setting"])
   defp translations?(user), do: may?(user, ["admin:dashboard:runtime:translation"])
   defp translations, do: @translations
+  defp translations(language), do: "#{@translations}?translations_filter_language=#{language}"
   defp settings?(user), do: may?(user, Permissions.names(:settings))
   defp may?(user, names), do: MishkaCmsCore.Settings.permitted?(%{permission: names}, user)
 

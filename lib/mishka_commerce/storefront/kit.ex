@@ -78,6 +78,11 @@ defmodule MishkaCommerce.Storefront.Kit do
   def nearest(said, language),
     do: nil |> TranslationsState.chain(language) |> Enum.find_value(&said[&1])
 
+  @doc "Whether Commerce ships every one of `words/0` in `language`, or in one it falls back to. They are written in English."
+  @spec ships?(String.t()) :: boolean()
+  def ships?("en" <> _region), do: true
+  def ships?(language), do: Enum.all?(words(), fn {_key, said} -> nearest(said, language) end)
+
   defp priv(path), do: Path.join([:code.priv_dir(:mishka_commerce) | path])
 
   # sobelow_skip ["Traversal.FileModule"]

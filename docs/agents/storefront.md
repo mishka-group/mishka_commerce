@@ -28,6 +28,8 @@ cart, the account of a buyer). Why it is so is in ADR 0039 to 0045.
 1. Edit `priv/kit_src/commerce-<name>/template.heex` or its `component.json` (what a seller may set, in `attrs`).
 2. `mix mishka_commerce.kit.build --yes` writes `priv/cms_ui_kits/mishka_commerce.json`. Never edit that file.
 3. A new sentence, `t("...")`, goes into `priv/storefront/words.json` in every language there. `kit_test.exs` names what is missing.
+   A new language is a key of every word there; `Kit.ships?/1` says which there are, and the page Languages and currencies tells a
+   seller of any other how many words are missing and leads to where they are written.
 4. A site that is there keeps its own block until its seller takes the new one: the page Storefront offers it, in the CMS's own window
    "check and repair". A block somebody edited is changed only when they tick it.
 

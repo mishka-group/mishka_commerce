@@ -2,284 +2,340 @@
   "Shop": {
     "es": "Tienda",
     "ar": "المتجر",
-    "fa": "فروشگاه"
+    "fa": "فروشگاه",
+    "ja": "ショップ"
   },
   "All products": {
     "es": "Todos los productos",
     "ar": "كل المنتجات",
-    "fa": "همه محصولات"
+    "fa": "همه محصولات",
+    "ja": "すべての商品"
   },
   "Search": {
     "es": "Buscar",
     "ar": "بحث",
-    "fa": "جستجو"
+    "fa": "جستجو",
+    "ja": "検索"
   },
   "Search the shop": {
     "es": "Buscar en la tienda",
     "ar": "ابحث في المتجر",
-    "fa": "جستجو در فروشگاه"
+    "fa": "جستجو در فروشگاه",
+    "ja": "ショップ内を検索"
   },
   "Policies": {
     "es": "Condiciones",
     "ar": "السياسات",
-    "fa": "قوانین"
+    "fa": "قوانین",
+    "ja": "各種規約"
   },
   "Refunds and returns": {
     "es": "Reembolsos y devoluciones",
     "ar": "الاسترداد والإرجاع",
-    "fa": "بازپرداخت و مرجوعی"
+    "fa": "بازپرداخت و مرجوعی",
+    "ja": "返品・返金について"
   },
   "Privacy": {
     "es": "Privacidad",
     "ar": "الخصوصية",
-    "fa": "حریم خصوصی"
+    "fa": "حریم خصوصی",
+    "ja": "プライバシー"
   },
   "Terms of sale": {
     "es": "Condiciones de venta",
     "ar": "شروط البيع",
-    "fa": "شرایط فروش"
+    "fa": "شرایط فروش",
+    "ja": "販売条件"
   },
   "Delivery": {
     "es": "Envío",
     "ar": "التوصيل",
-    "fa": "ارسال"
+    "fa": "ارسال",
+    "ja": "配送について"
   },
   "Tax included": {
     "es": "Impuestos incluidos",
     "ar": "شامل الضريبة",
-    "fa": "با احتساب مالیات"
+    "fa": "با احتساب مالیات",
+    "ja": "税込"
   },
   "Plus tax": {
     "es": "Más impuestos",
     "ar": "تضاف الضريبة",
-    "fa": "به‌علاوه مالیات"
+    "fa": "به‌علاوه مالیات",
+    "ja": "税別"
   },
   "In stock": {
     "es": "En stock",
     "ar": "متوفر",
-    "fa": "موجود"
+    "fa": "موجود",
+    "ja": "在庫あり"
   },
   "Few left": {
     "es": "Quedan pocos",
     "ar": "بقي القليل",
-    "fa": "تعداد کمی مانده"
+    "fa": "تعداد کمی مانده",
+    "ja": "残りわずか"
   },
   "Sold out": {
     "es": "Agotado",
     "ar": "نفد",
-    "fa": "ناموجود"
+    "fa": "ناموجود",
+    "ja": "売り切れ"
   },
   "Sold ahead": {
     "es": "En preventa",
     "ar": "طلب مسبق",
-    "fa": "پیش‌فروش"
+    "fa": "پیش‌فروش",
+    "ja": "予約受付中"
   },
   "Best match": {
     "es": "Más relevantes",
     "ar": "الأقرب إلى بحثك",
-    "fa": "مرتبط‌ترین"
+    "fa": "مرتبط‌ترین",
+    "ja": "関連度順"
   },
   "Featured": {
     "es": "Destacados",
     "ar": "مختارة",
-    "fa": "برگزیده"
+    "fa": "برگزیده",
+    "ja": "おすすめ順"
   },
   "Newest first": {
     "es": "Más recientes",
     "ar": "الأحدث أولاً",
-    "fa": "تازه‌ترین"
+    "fa": "تازه‌ترین",
+    "ja": "新着順"
   },
   "Lowest price first": {
     "es": "Precio más bajo",
     "ar": "الأقل سعراً",
-    "fa": "ارزان‌ترین"
+    "fa": "ارزان‌ترین",
+    "ja": "価格の安い順"
   },
   "Highest price first": {
     "es": "Precio más alto",
     "ar": "الأعلى سعراً",
-    "fa": "گران‌ترین"
+    "fa": "گران‌ترین",
+    "ja": "価格の高い順"
   },
   "By name": {
     "es": "Por nombre",
     "ar": "حسب الاسم",
-    "fa": "به ترتیب نام"
+    "fa": "به ترتیب نام",
+    "ja": "名前順"
   },
   "From %{price}": {
     "es": "Desde {$price}",
     "ar": "ابتداءً من {$price}",
-    "fa": "از {$price}"
+    "fa": "از {$price}",
+    "ja": "{$price}から"
   },
   "Up to %{price}": {
     "es": "Hasta {$price}",
     "ar": "حتى {$price}",
-    "fa": "تا {$price}"
+    "fa": "تا {$price}",
+    "ja": "{$price}まで"
   },
   "Before": {
     "es": "Antes",
     "ar": "قبل",
-    "fa": "قبلاً"
+    "fa": "قبلاً",
+    "ja": "以前の価格"
   },
   "You pay %{price}": {
     "es": "Pagas {$price}",
     "ar": "تدفع {$price}",
-    "fa": "مبلغ پرداختی {$price}"
+    "fa": "مبلغ پرداختی {$price}",
+    "ja": "お支払い額 {$price}"
   },
   "Filter": {
     "es": "Filtrar",
     "ar": "تصفية",
-    "fa": "فیلتر"
+    "fa": "فیلتر",
+    "ja": "絞り込み"
   },
   "Price": {
     "es": "Precio",
     "ar": "السعر",
-    "fa": "قیمت"
+    "fa": "قیمت",
+    "ja": "価格"
   },
   "From": {
     "es": "Desde",
     "ar": "من",
-    "fa": "از"
+    "fa": "از",
+    "ja": "下限"
   },
   "Up to": {
     "es": "Hasta",
     "ar": "إلى",
-    "fa": "تا"
+    "fa": "تا",
+    "ja": "上限"
   },
   "Only what is in stock": {
     "es": "Solo lo que hay en stock",
     "ar": "المتوفر فقط",
-    "fa": "فقط کالاهای موجود"
+    "fa": "فقط کالاهای موجود",
+    "ja": "在庫ありのみ"
   },
   "Show products": {
     "es": "Ver productos",
     "ar": "عرض المنتجات",
-    "fa": "نمایش محصولات"
+    "fa": "نمایش محصولات",
+    "ja": "商品を表示"
   },
   "Remove": {
     "es": "Quitar",
     "ar": "إزالة",
-    "fa": "حذف"
+    "fa": "حذف",
+    "ja": "解除"
   },
   "Clear all": {
     "es": "Quitar todo",
     "ar": "مسح الكل",
-    "fa": "پاک کردن همه"
+    "fa": "پاک کردن همه",
+    "ja": "すべて解除"
   },
   "Order": {
     "es": "Orden",
     "ar": "الترتيب",
-    "fa": "ترتیب"
+    "fa": "ترتیب",
+    "ja": "並べ替え"
   },
   "for “%{words}”": {
     "es": "para «{$words}»",
     "ar": "لـ «{$words}»",
-    "fa": "برای «{$words}»"
+    "fa": "برای «{$words}»",
+    "ja": "「{$words}」の検索結果"
   },
   "Try fewer or other words.": {
     "es": "Prueba con menos palabras o con otras.",
     "ar": "جرّب كلمات أقل أو كلمات أخرى.",
-    "fa": "کلمات کمتر یا دیگری را امتحان کنید."
+    "fa": "کلمات کمتر یا دیگری را امتحان کنید.",
+    "ja": "キーワードを減らすか、別の言葉でお試しください。"
   },
   "Show every product": {
     "es": "Ver todos los productos",
     "ar": "عرض كل المنتجات",
-    "fa": "نمایش همه محصولات"
+    "fa": "نمایش همه محصولات",
+    "ja": "すべての商品を見る"
   },
   "Nothing was found.": {
     "es": "No se ha encontrado nada.",
     "ar": "لم نجد شيئاً.",
-    "fa": "چیزی پیدا نشد."
+    "fa": "چیزی پیدا نشد.",
+    "ja": "該当する商品が見つかりませんでした。"
   },
   "Pages": {
     "es": "Páginas",
     "ar": "الصفحات",
-    "fa": "صفحه‌ها"
+    "fa": "صفحه‌ها",
+    "ja": "ページ"
   },
   "Page %{page} of %{pages}": {
     "es": "Página {$page} de {$pages}",
     "ar": "صفحة {$page} من {$pages}",
-    "fa": "صفحه {$page} از {$pages}"
+    "fa": "صفحه {$page} از {$pages}",
+    "ja": "{$page} / {$pages} ページ"
   },
   "Previous": {
     "es": "Anterior",
     "ar": "السابق",
-    "fa": "قبلی"
+    "fa": "قبلی",
+    "ja": "前へ"
   },
   "Next": {
     "es": "Siguiente",
     "ar": "التالي",
-    "fa": "بعدی"
+    "fa": "بعدی",
+    "ja": "次へ"
   },
   "Photos": {
     "es": "Fotos",
     "ar": "الصور",
-    "fa": "عکس‌ها"
+    "fa": "عکس‌ها",
+    "ja": "写真"
   },
   "Swipe to see %{count} photos": {
     "en": ".input {$count :number}\n.match $count\none {{Swipe to see {$count} photo}}\n* {{Swipe to see {$count} photos}}",
     "es": ".input {$count :number}\n.match $count\none {{Desliza para ver {$count} foto}}\n* {{Desliza para ver {$count} fotos}}",
     "ar": ".input {$count :number}\n.match $count\none {{اسحب لرؤية صورة واحدة}}\ntwo {{اسحب لرؤية صورتين}}\nfew {{اسحب لرؤية {$count} صور}}\nmany {{اسحب لرؤية {$count} صورةً}}\n* {{اسحب لرؤية {$count} صورة}}",
-    "fa": ".input {$count :number}\n.match $count\n* {{برای دیدن {$count} عکس بکشید}}"
+    "fa": ".input {$count :number}\n.match $count\n* {{برای دیدن {$count} عکس بکشید}}",
+    "ja": ".input {$count :number}\n.match $count\n* {{スワイプして{$count}枚の写真を見る}}"
   },
   "Sent by %{day}": {
     "es": "Se envía antes del {$day}",
     "ar": "يُرسل قبل {$day}",
-    "fa": "ارسال تا {$day}"
+    "fa": "ارسال تا {$day}",
+    "ja": "{$day}までに発送"
   },
   "In this set": {
     "es": "En este conjunto",
     "ar": "في هذه المجموعة",
-    "fa": "در این مجموعه"
+    "fa": "در این مجموعه",
+    "ja": "セット内容"
   },
   "About it": {
     "es": "Descripción",
     "ar": "عن المنتج",
-    "fa": "درباره محصول"
+    "fa": "درباره محصول",
+    "ja": "商品説明"
   },
   "SKU": {
     "es": "SKU",
     "ar": "رمز المنتج",
-    "fa": "کد کالا"
+    "fa": "کد کالا",
+    "ja": "商品コード"
   },
   "Goes well with it": {
     "es": "Combina bien con",
     "ar": "يناسبه أيضاً",
-    "fa": "همراه با آن"
+    "fa": "همراه با آن",
+    "ja": "一緒におすすめの商品"
   },
   "Currency": {
     "es": "Moneda",
     "ar": "العملة",
-    "fa": "واحد پول"
+    "fa": "واحد پول",
+    "ja": "通貨"
   },
   "More than %{count} products": {
     "en": ".input {$count :number}\n.match $count\none {{More than {$count} product}}\n* {{More than {$count} products}}",
     "es": ".input {$count :number}\n.match $count\none {{Más de {$count} producto}}\n* {{Más de {$count} productos}}",
     "ar": ".input {$count :number}\n.match $count\none {{أكثر من منتج واحد}}\ntwo {{أكثر من منتجين}}\nfew {{أكثر من {$count} منتجات}}\nmany {{أكثر من {$count} منتجاً}}\n* {{أكثر من {$count} منتج}}",
-    "fa": ".input {$count :number}\n.match $count\n* {{بیش از {$count} محصول}}"
+    "fa": ".input {$count :number}\n.match $count\n* {{بیش از {$count} محصول}}",
+    "ja": ".input {$count :number}\n.match $count\n* {{{$count}点を超える商品}}"
   },
   "The shop is taking a break. You can look around, and buy when it is back.": {
     "es": "La tienda está en pausa. Puedes mirar, y comprar cuando vuelva.",
     "ar": "المتجر متوقف مؤقتاً. يمكنك التصفح والشراء عند عودته.",
-    "fa": "فروشگاه موقتاً بسته است. می‌توانید نگاه کنید و پس از بازگشت آن خرید کنید."
+    "fa": "فروشگاه موقتاً بسته است. می‌توانید نگاه کنید و پس از بازگشت آن خرید کنید.",
+    "ja": "ただいまショップは休業中です。商品はご覧いただけますが、ご購入は再開後となります。"
   },
   "%{count} products": {
     "en": ".input {$count :number}\n.match $count\none {{{$count} product}}\n* {{{$count} products}}",
     "es": ".input {$count :number}\n.match $count\none {{{$count} producto}}\n* {{{$count} productos}}",
     "ar": ".input {$count :number}\n.match $count\nzero {{لا منتجات}}\none {{منتج واحد}}\ntwo {{منتجان}}\nfew {{{$count} منتجات}}\nmany {{{$count} منتجاً}}\n* {{{$count} منتج}}",
-    "fa": ".input {$count :number}\n.match $count\n* {{{$count} محصول}}"
+    "fa": ".input {$count :number}\n.match $count\n* {{{$count} محصول}}",
+    "ja": ".input {$count :number}\n.match $count\n* {{{$count}点の商品}}"
   },
   "There is nothing here yet.": {
     "es": "Todavía no hay nada aquí.",
     "ar": "لا يوجد شيء هنا بعد.",
-    "fa": "هنوز چیزی اینجا نیست."
+    "fa": "هنوز چیزی اینجا نیست.",
+    "ja": "まだ何もありません。"
   },
   "Collections": {
     "es": "Colecciones",
     "ar": "المجموعات",
-    "fa": "مجموعه‌ها"
+    "fa": "مجموعه‌ها",
+    "ja": "コレクション"
   },
   "Every product of the shop, with its search and its filters": {
     "es": "Todos los productos de la tienda, con su búsqueda y sus filtros",
     "ar": "كل منتجات المتجر، مع البحث والتصفية",
-    "fa": "همه محصولات فروشگاه، با جستجو و فیلترها"
+    "fa": "همه محصولات فروشگاه، با جستجو و فیلترها",
+    "ja": "検索と絞り込みができる、ショップの全商品一覧"
   }
 }

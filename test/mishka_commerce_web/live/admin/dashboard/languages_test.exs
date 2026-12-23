@@ -10,6 +10,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.LanguagesTest do
   alias MishkaCmsCore.Runtime.States.SettingsState
   alias MishkaCommerce.{Settings, Test}
   alias MishkaCommerce.Test.Hooks
+  alias MishkaGervaz.Table.Web.UrlSync
 
   require Ash.Query
 
@@ -286,6 +287,34 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.LanguagesTest do
     write(Test.store().site, "Sold out", "ar", "نفد")
     at_rest(view)
     assert words(view, "commerce-languages-words-ar") =~ "1 of 2 in English"
+  end
+
+  test "a language Commerce brings no words in says how many are missing, and where they are written",
+       %{site: site} do
+    SettingsState.put(site.id, "site.languages", %{"value" => ["en", "es", "th"]})
+    all = length(MishkaCommerce.Areas.words())
+    note = "[data-testid=commerce-languages-unshipped-th]"
+
+    view = opened(site)
+    assert words(view, "commerce-languages-unshipped-th") =~ "no words of the pages in Thai"
+    assert words(view, "commerce-languages-unshipped-th") =~ "#{all} are not written yet"
+    refute has_element?(view, "[data-testid=commerce-languages-unshipped-es]")
+    refute has_element?(view, "[data-testid=commerce-languages-unshipped-en]")
+    refute has_element?(view, note <> " a")
+
+    view = opened(site, @keeper ++ ["admin:dashboard:runtime:translation"])
+
+    [address] =
+      view
+      |> element(note <> " a")
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.attribute("href")
+
+    %{query: query} = URI.parse(address)
+
+    assert %{filters: %{language: "th"}} =
+             UrlSync.decode(URI.decode_query(query), address, Translation)
   end
 
   defp write(site, key, language, value) do
