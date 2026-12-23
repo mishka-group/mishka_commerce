@@ -298,4 +298,117 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CollectionsElsewhereTest do
     page = open(seller, @commerce <> "/discounts/#{discount.id}")
     assert render(page) =~ table.name
   end
+
+  describe "a discount whose collection is deleted" do
+    setup %{world: world} do
+      here = inside(world)
+      table = thing(world, :table)
+      facts = %{name: "Table week", kind: "percent", percent: 10, code: "TABLE"}
+      sale = MishkaCommerce.create_discount!(Map.put(facts, :collection_ids, [table.id]), here)
+      %{table: table, sale: sale, here: here}
+    end
+
+    defp inside(world), do: [tenant: site_id(world), authorize?: false]
+
+    defp fills(view, window, values) do
+      view |> element("##{window} form") |> render_change(%{"form" => values})
+      at_rest(view)
+      view |> element("##{window} form") |> render_submit(%{"form" => values})
+      at_rest(view)
+    end
+
+    defp collections_of(here, sale),
+      do: MishkaCommerce.get_discount!(sale.id, here).collection_ids
+
+    test "is said in the question before, for a collection and for a product", %{
+      keeper: keeper,
+      world: world,
+      table: table,
+      here: here
+    } do
+      view = open(keeper, @commerce <> "/collections/#{table.id}")
+      view |> element("[data-testid=commerce-collection-remove]") |> render_click()
+      assert at_rest(view) =~ "1 discount is only for it"
+
+      mug = %{name: "Mug", kind: "percent", percent: 10, product_ids: [thing(world, :mug).id]}
+      MishkaCommerce.create_discount!(mug, here)
+      view = open(keeper, @products <> "/#{thing(world, :mug).id}/edit")
+      render_hook(view, "delete", %{})
+      assert at_rest(view) =~ "1 discount is only for it"
+    end
+
+    test "gives nothing in the list, which hears it, and is mended there", %{
+      seller: seller,
+      world: world,
+      table: table,
+      sale: sale,
+      here: here
+    } do
+      view = open(seller, @commerce <> "/discounts")
+      assert words(view, "commerce-discounts-tile-on") =~ "1"
+      MishkaCommerce.remove_collection!(table, here)
+      html = at_rest(view)
+
+      assert html =~ "Gives nothing: the collection it was for is deleted"
+      assert words(view, "commerce-discounts-tile-on") =~ "Work right now0"
+
+      view |> element("#commerce-discount-edit-of-#{sale.id}") |> render_click()
+      at_rest(view)
+
+      html = fills(view, "commerce-discount-edit", %{"collection_ids" => [""]})
+      assert html =~ "What it was for is deleted. Pick something else"
+      refute html =~ "Tick none, and pick no product below"
+      assert collections_of(here, sale) == [table.id]
+
+      cheap = thing(world, :cheap).id
+      fills(view, "commerce-discount-edit", %{"collection_ids" => ["", cheap]})
+      assert collections_of(here, sale) == [cheap]
+      assert words(view, "commerce-discounts-tile-on") =~ "Work right now1"
+    end
+
+    test "keeps a deleted product through a save of something else", %{
+      seller: seller,
+      world: world,
+      here: here
+    } do
+      mug = thing(world, :mug)
+      facts = %{name: "Mug", kind: "percent", percent: 10, product_ids: [mug.id]}
+      sale = MishkaCommerce.create_discount!(facts, here)
+      MishkaCommerce.delete_product!(mug, here)
+
+      view = open(seller, @commerce <> "/discounts/#{sale.id}")
+      assert words(view, "commerce-discount-gone") =~ "the product it was for is deleted"
+      view |> element("[data-testid=commerce-discount-gone-edit]") |> render_click()
+      at_rest(view)
+      view |> form("#commerce-discount-edit form", form: %{percent: "20"}) |> render_submit()
+      at_rest(view)
+
+      assert %{percent: 20, product_ids: [id]} = MishkaCommerce.get_discount!(sale.id, here)
+      assert id == mug.id
+    end
+
+    test "says it on its page, and is for everything only when that is asked for", %{
+      seller: seller,
+      table: table,
+      sale: sale,
+      here: here
+    } do
+      view = open(seller, @commerce <> "/discounts/#{sale.id}")
+      refute has_element?(view, "[data-testid=commerce-discount-gone]")
+      MishkaCommerce.remove_collection!(table, here)
+      at_rest(view)
+
+      assert words(view, "commerce-discount-gone") =~ "the collection it was for is deleted"
+      assert words(view, "commerce-discount-state") == "Gives nothing"
+      refute has_element?(view, "[data-testid=commerce-discount-pause]")
+
+      view |> element("[data-testid=commerce-discount-gone-edit]") |> render_click()
+      assert at_rest(view) =~ "no cart gets it until you pick something else"
+
+      fills(view, "commerce-discount-edit", %{"for_everything" => "true"})
+      assert collections_of(here, sale) == []
+      refute has_element?(view, "[data-testid=commerce-discount-gone]")
+      refute has_element?(view, "[data-role=gervaz-toast] button", "Undo")
+    end
+  end
 end

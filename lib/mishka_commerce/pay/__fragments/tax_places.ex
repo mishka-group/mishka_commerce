@@ -13,7 +13,7 @@ defmodule MishkaCommerce.Pay.Fragments.TaxPlaces do
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerce.Pay.TaxTry
-  alias MishkaCommerceWeb.FormTemplates.TypedPick
+  alias MishkaCommerceWeb.FormTemplates.{Chosen, TypedPick}
   alias MishkaCommerceWeb.Parts.Pay.TaxPlace
   alias MishkaCommerceWeb.Templates.{Actions, MiniRows}
 
@@ -226,7 +226,7 @@ defmodule MishkaCommerce.Pay.Fragments.TaxPlaces do
       events do
         relation TypedPick.Relation
         validation TypedPick.Validation
-        submit TypedPick.Submit
+        submit Chosen.Submit
       end
 
       presentation do

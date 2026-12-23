@@ -54,5 +54,6 @@ first ones were written with the plan in `docs/plan/`.
 | [0036](0036-a-product-keeps-whether-it-is-sold-out-and-its-least-price.md) | A product keeps whether it is sold out and its least price | catalogue, stock |
 | [0037](0037-a-person-changes-an-order-by-its-new-bill.md) | A person changes an order by its new bill, and its money follows | orders, payments |
 | [0038](0038-an-order-keeps-how-far-it-is.md) | An order keeps how far it is, so a tab is one filter and one count | orders |
+| [0046](0046-what-a-thing-looks-like-is-worked-out-once.md) | What a product looks like is worked out in one place, and is never a name | catalogue, orders, plugins |
 
 Take the highest number you can see on every open branch and add one.

@@ -37,12 +37,14 @@ defmodule MishkaCommerceWeb.Parts.Delivery.Weightless do
     ~H"""
     <Components.banner :if={@found} tone={:warn} title={said(@found)} testid={@testid}>
       {gettext(
-        "A buyer with one of them in the cart is offered no price that goes by the weight, and no courier is asked. Write the weight on the product's page."
+        "A buyer with one of them in the cart is offered no price that goes by the weight, and no courier is asked. Each name below opens the box of its weight."
       )}
       <span class="mt-1 flex flex-wrap gap-x-3 gap-y-1">
         <.link
           :for={product <- @found.products}
-          navigate={path(@socket, Pages.path("/commerce/products/:id", id: product.id))}
+          navigate={
+            path(@socket, Pages.path("/commerce/products/:id/edit", id: product.id) <> "?at=weight")
+          }
           class="font-bold text-[#4f4bcc] [overflow-wrap:anywhere] underline"
         ><bdi>{product.name}</bdi></.link>
         <span :if={@found.count > length(@found.products)}>

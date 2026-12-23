@@ -138,7 +138,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Tax.Index do
       do:
         for(
           kind <- @kinds,
-          do: {kind, count(&MishkaCommerce.list_products!/1, [tax_kind: kind], scope)}
+          do:
+            {kind,
+             count(
+               &MishkaCommerce.list_products!/1,
+               [tax_kind: kind, status: [not_eq: :archived]],
+               scope
+             )}
         )
   end
 

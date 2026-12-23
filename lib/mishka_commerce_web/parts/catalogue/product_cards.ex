@@ -59,7 +59,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductCards do
           <span class={["w-9 flex-none text-[13px] font-semibold", Components.space_font()]}>
             {Localized.number(part.quantity)} ×
           </span>
-          <Components.swatch photo={VariantRow.photo(part.part_variant)} size={30} />
+          <Components.swatch look={VariantRow.look(part.part_variant)} size={30} />
           <span class="min-w-0 flex-[1_1_140px]">
             <.link
               navigate={"/admin/dashboard/commerce/products/" <> part.part_variant.product_id}
@@ -121,7 +121,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductCards do
             src={photo.picture.relative_path}
             alt={photo.alt || ""}
             loading="lazy"
-            class="size-full object-cover"
+            class={["size-full object-cover", Design.upright()]}
           />
           <span
             :if={index == 0}
@@ -136,10 +136,10 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductCards do
         class="flex flex-col items-center gap-1.5 rounded-xl border border-dashed border-[#dcdad3] bg-[#faf9f6] px-4 py-7 text-center"
         data-testid="commerce-product-no-photo"
       >
-        <Components.glyph name="photo" size={20} class="text-[#6f6d68]" />
+        <Components.swatch look={@product.listed.look} size={64} class="mb-1 rounded-[14px]!" />
         <span class="text-[13px] font-bold text-[#17161a]">{gettext("No photo yet")}</span>
         <span class="text-xs font-medium text-[#6f6d68]">
-          {gettext("A product needs one photo before it can go live.")}
+          {gettext("Until it has one it is drawn like this. It needs a photo before it can go live.")}
         </span>
       </div>
     </Components.card>
@@ -291,7 +291,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductCards do
           :for={other <- @shown}
           class="relative flex items-center gap-2.5 rounded-[10px] px-1 py-1.5 hover:bg-[#fcfbf9]"
         >
-          <Components.swatch photo={ProductRow.photo(other)} size={30} />
+          <Components.swatch look={ProductRow.look(other)} size={30} />
           <span class="min-w-0 flex-1">
             <.link
               navigate={products() <> other.id}

@@ -232,6 +232,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
     {:noreply, LivePage.heard_row(socket, message, %{}, read)}
   end
 
+  def handle_info({:commerce, "products", _moment, %{id: id}} = message, socket) do
+    if about_this?("products", id, socket.assigns),
+      do: {:noreply, LivePage.heard_row(socket, message, %{}, &found/1)},
+      else: {:noreply, socket}
+  end
+
   def handle_info(
         {:form_saved, :update, %Discount{id: id} = saved},
         %{assigns: %{id: id}} = socket
@@ -239,7 +245,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
     before = socket.assigns.discount
     socket = found(socket)
     words = saved(before, socket.assigns.discount)
-    {:noreply, Toast.push(socket, :ok, words, undo: {:rules, id, WhatChanged.of(saved)})}
+    {:noreply, Toast.push(socket, :ok, words, Moves.undo_of(id, WhatChanged.of(saved), before))}
   end
 
   def handle_info({:form_saved, :create, %CodesForm{count: count}}, socket),
@@ -268,6 +274,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
 
   defp about_this?("discounts", id, %{id: id}), do: true
   defp about_this?("segments", id, %{discount: %{segment_id: id}}), do: true
+
+  defp about_this?("products", id, %{discount: %{} = discount}),
+    do: id in discount.product_ids or id in discount.collection_ids
+
   defp about_this?(_area, _another, _assigns), do: false
 
   defp saved(%{state: same}, %{state: same}),
@@ -278,6 +288,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
 
   defp saved(_before, %{state: :ended}),
     do: gettext("Saved. Its end has passed, so it has ended.")
+
+  defp saved(_before, %{state: :idle} = discount),
+    do: gettext("Saved.") <> " " <> Moves.stands(discount)
 
   defp saved(_before, %{state: :on}), do: gettext("Saved. It works at the checkout now.")
   defp saved(_before, _discount), do: gettext("Saved. The next cart gets the new rules.")
@@ -388,7 +401,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
     named = for {name, id} <- Collections.names(site_id), id in collections, do: name
 
     case named ++ Catalogue.names(products, site_id) do
-      [] -> gettext("Nothing: what it was for is deleted")
+      [] -> gettext("Nothing: it is deleted")
       names -> gettext("Only {$names}", names: Localized.list(names))
     end
   end

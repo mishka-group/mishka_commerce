@@ -15,6 +15,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Cards do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Runtime.Languages
+  alias MishkaCommerce.Catalogue.Look
   alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerceWeb.{Components, Slots}
   alias MishkaCommerceWeb.FieldTypes.ProductDraft.{Grid, Words}
@@ -68,7 +69,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Cards do
             sub={
               (@many? &&
                  gettext(
-                   "One text for each language of {$store}. Buyers see the one of their language.",
+                   "{$store} has one text for each language. Buyers see the one of their language.",
                    store: @about.store
                  )) || nil
             }
@@ -185,6 +186,23 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Cards do
           </Components.card>
 
           <.fold
+            id="commerce-editor-fold-tile"
+            title={gettext("Tile")}
+            sub={gettext("What stands for it in lists, and in the shop while it has no photo.")}
+            open?={!@new?}
+          >
+            <div class="flex items-center gap-3" data-testid="commerce-editor-tile">
+              <Components.swatch look={tile(@draft, @state)} size={56} class="rounded-[14px]!" />
+              <span class="text-[12px] leading-[1.5] font-medium text-[#6f6d68]">
+                {(@draft["photos"] == [] &&
+                    gettext("It has no photo, so this is what people see.")) ||
+                  gettext("It has a photo, which is shown instead of the tile.")}
+              </span>
+            </div>
+            <Live.group form={@form} name={:tile} />
+          </.fold>
+
+          <.fold
             id="commerce-editor-fold-where"
             title={gettext("Where it shows")}
             sub={gettext("Its type, and the pages of the site it is listed on.")}
@@ -261,6 +279,9 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Cards do
     </div>
     """
   end
+
+  defp tile(draft, state),
+    do: Look.of(%{Draft.facts(draft, Held.chosen(state)) | main: nil})
 
   defp by_rule(%{collections: collections}) when is_list(collections),
     do: Enum.filter(collections, &(&1.kind == :rule))

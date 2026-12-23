@@ -3,6 +3,7 @@
     "key": "mug",
     "status": "live",
     "type": "Drinkware",
+    "icon": "cup",
     "customs_code": "6912.00",
     "sold": 1840,
     "added_days_ago": 690,
@@ -36,7 +37,8 @@
         "cost_minor": 952,
         "weight_grams": 380,
         "stock": 34,
-        "tile": "#e6dcc8"
+        "tile": "#e6dcc8",
+        "waiting": 0
       },
       {
         "sku": "KC-MUG-OAT-350",
@@ -50,7 +52,8 @@
         "cost_minor": 1088,
         "weight_grams": 460,
         "stock": 21,
-        "tile": "#e6dcc8"
+        "tile": "#e6dcc8",
+        "waiting": 0
       },
       {
         "sku": "KC-MUG-MOS-250",
@@ -64,7 +67,8 @@
         "cost_minor": 952,
         "weight_grams": 380,
         "stock": 12,
-        "tile": "#8f9f7c"
+        "tile": "#8f9f7c",
+        "waiting": 0
       },
       {
         "sku": "KC-MUG-MOS-350",
@@ -78,7 +82,8 @@
         "cost_minor": 1088,
         "weight_grams": 460,
         "stock": 3,
-        "tile": "#8f9f7c"
+        "tile": "#8f9f7c",
+        "waiting": 0
       },
       {
         "sku": "KC-MUG-INK-250",
@@ -92,7 +97,8 @@
         "cost_minor": 952,
         "weight_grams": 380,
         "stock": 40,
-        "tile": "#343846"
+        "tile": "#343846",
+        "waiting": 0
       },
       {
         "sku": "KC-MUG-INK-350",
@@ -106,7 +112,8 @@
         "cost_minor": 1088,
         "weight_grams": 460,
         "stock": 18,
-        "tile": "#343846"
+        "tile": "#343846",
+        "waiting": 0
       }
     ]
   },
@@ -114,6 +121,7 @@
     "key": "plates",
     "status": "live",
     "type": "Tableware",
+    "icon": "plate",
     "customs_code": "6912.00",
     "sold": 412,
     "added_days_ago": 540,
@@ -145,7 +153,8 @@
         "cost_minor": 3648,
         "weight_grams": 3200,
         "stock": 14,
-        "tile": "#e6dcc8"
+        "tile": "#e6dcc8",
+        "waiting": 0
       },
       {
         "sku": "KC-PLT-MOS-4",
@@ -158,7 +167,8 @@
         "cost_minor": 3648,
         "weight_grams": 3200,
         "stock": 6,
-        "tile": "#8f9f7c"
+        "tile": "#8f9f7c",
+        "waiting": 0
       }
     ]
   },
@@ -166,6 +176,7 @@
     "key": "dripper",
     "status": "live",
     "type": "Brewing",
+    "icon": "pot",
     "customs_code": "6912.00",
     "sold": 655,
     "added_days_ago": 410,
@@ -197,7 +208,8 @@
         "cost_minor": 1386,
         "weight_grams": 520,
         "stock": 22,
-        "tile": "#e6dcc8"
+        "tile": "#e6dcc8",
+        "waiting": 2
       },
       {
         "sku": "KC-DRP-MOS",
@@ -210,7 +222,8 @@
         "cost_minor": 1386,
         "weight_grams": 520,
         "stock": 0,
-        "tile": "#8f9f7c"
+        "tile": "#8f9f7c",
+        "waiting": 6
       },
       {
         "sku": "KC-DRP-INK",
@@ -223,7 +236,8 @@
         "cost_minor": 1386,
         "weight_grams": 520,
         "stock": 9,
-        "tile": "#343846"
+        "tile": "#343846",
+        "waiting": 4
       }
     ]
   },
@@ -231,6 +245,7 @@
     "key": "bowl",
     "status": "live",
     "type": "Tableware",
+    "icon": "bowl",
     "customs_code": "6912.00",
     "sold": 508,
     "added_days_ago": 380,
@@ -262,7 +277,8 @@
         "cost_minor": 1296,
         "weight_grams": 740,
         "stock": 27,
-        "tile": "#e6dcc8"
+        "tile": "#e6dcc8",
+        "waiting": 0
       },
       {
         "sku": "KC-BWL-INK",
@@ -275,7 +291,8 @@
         "cost_minor": 1296,
         "weight_grams": 740,
         "stock": 15,
-        "tile": "#343846"
+        "tile": "#343846",
+        "waiting": 0
       }
     ]
   },
@@ -283,6 +300,7 @@
     "key": "vase",
     "status": "live",
     "type": "Home",
+    "icon": "vase",
     "customs_code": "6913.90",
     "sold": 377,
     "added_days_ago": 300,
@@ -314,7 +332,8 @@
         "cost_minor": 720,
         "weight_grams": 210,
         "stock": 31,
-        "tile": "#c98a6b"
+        "tile": "#c98a6b",
+        "waiting": 0
       },
       {
         "sku": "KC-VAS-M",
@@ -327,7 +346,8 @@
         "cost_minor": 1020,
         "weight_grams": 380,
         "stock": 12,
-        "tile": "#c98a6b"
+        "tile": "#c98a6b",
+        "waiting": 0
       },
       {
         "sku": "KC-VAS-L",
@@ -340,7 +360,8 @@
         "cost_minor": 1440,
         "weight_grams": 640,
         "stock": 2,
-        "tile": "#c98a6b"
+        "tile": "#c98a6b",
+        "waiting": 0
       }
     ]
   },
@@ -348,6 +369,7 @@
     "key": "cups",
     "status": "live",
     "type": "Drinkware",
+    "icon": "cup",
     "customs_code": "6912.00",
     "sold": 590,
     "added_days_ago": 260,
@@ -379,7 +401,8 @@
         "cost_minor": 1050,
         "weight_grams": 300,
         "stock": 19,
-        "tile": "#e6dcc8"
+        "tile": "#e6dcc8",
+        "waiting": 0
       },
       {
         "sku": "KC-ESP-MOS-2",
@@ -392,7 +415,8 @@
         "cost_minor": 1050,
         "weight_grams": 300,
         "stock": 25,
-        "tile": "#8f9f7c"
+        "tile": "#8f9f7c",
+        "waiting": 0
       },
       {
         "sku": "KC-ESP-INK-2",
@@ -405,7 +429,8 @@
         "cost_minor": 1050,
         "weight_grams": 300,
         "stock": 8,
-        "tile": "#343846"
+        "tile": "#343846",
+        "waiting": 0
       }
     ]
   },
@@ -413,6 +438,7 @@
     "key": "platter",
     "status": "live",
     "type": "Tableware",
+    "icon": "plate",
     "customs_code": "6912.00",
     "sold": 143,
     "added_days_ago": 200,
@@ -440,7 +466,8 @@
         "cost_minor": 2720,
         "weight_grams": 1900,
         "stock": 7,
-        "tile": "#e6dcc8"
+        "tile": "#e6dcc8",
+        "waiting": 0
       }
     ]
   },
@@ -448,6 +475,7 @@
     "key": "teapot",
     "status": "live",
     "type": "Brewing",
+    "icon": "pot",
     "customs_code": "6912.00",
     "sold": 201,
     "added_days_ago": 150,
@@ -479,7 +507,8 @@
         "cost_minor": 3528,
         "weight_grams": 980,
         "stock": 4,
-        "tile": "#e6dcc8"
+        "tile": "#e6dcc8",
+        "waiting": 0
       },
       {
         "sku": "KC-TPT-INK",
@@ -492,7 +521,8 @@
         "cost_minor": 3528,
         "weight_grams": 980,
         "stock": 1,
-        "tile": "#343846"
+        "tile": "#343846",
+        "waiting": 0
       }
     ]
   },
@@ -500,6 +530,7 @@
     "key": "seconds",
     "status": "live",
     "type": "Home",
+    "icon": "box",
     "customs_code": "6912.00",
     "sold": 320,
     "added_days_ago": 90,
@@ -527,7 +558,8 @@
         "cost_minor": 800,
         "weight_grams": 1500,
         "stock": 0,
-        "tile": "#c98a6b"
+        "tile": "#c98a6b",
+        "waiting": 2
       }
     ]
   },
@@ -535,6 +567,7 @@
     "key": "incense",
     "status": "draft",
     "type": "Home",
+    "icon": "star",
     "customs_code": "6913.90",
     "sold": 0,
     "added_days_ago": 6,
@@ -562,7 +595,8 @@
         "cost_minor": 540,
         "weight_grams": 120,
         "stock": 0,
-        "tile": "#c98a6b"
+        "tile": "#c98a6b",
+        "waiting": 0
       }
     ]
   }

@@ -271,7 +271,7 @@ defmodule MishkaCommerceWeb.UIAdapter.Pieces do
 
     ~H"""
     <label class={[
-      "relative isolate flex w-full items-start gap-3 py-0.5 text-start",
+      "relative isolate flex w-full items-start gap-3 py-0.5 text-start max-[640px]:min-h-11 max-[640px]:py-2.5",
       if(@disabled, do: "cursor-not-allowed opacity-60", else: "cursor-pointer"),
       @class
     ]}>

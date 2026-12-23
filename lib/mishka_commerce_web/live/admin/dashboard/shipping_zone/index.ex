@@ -255,6 +255,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingZone.Index do
   defp stats(%{zone: %{rates: rates} = zone} = assigns) do
     offered = Enum.filter(rates, & &1.offered)
     free = Delivery.free_from(zone)
+    {cheapest, for_whom} = cheapest(Kinds.cheapest(offered), assigns.currency)
 
     [
       %{
@@ -275,8 +276,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingZone.Index do
       },
       %{
         label: gettext("The cheapest"),
-        value: cheapest(offered, assigns.currency),
-        note: gettext("for a light parcel, before free delivery"),
+        value: cheapest,
+        note: for_whom,
         icon: "coin",
         tone: :mute,
         testid: "commerce-zone-stat-cheapest"
@@ -292,15 +293,20 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingZone.Index do
     ]
   end
 
-  defp cheapest(rates, currency) do
-    rates
-    |> Enum.filter(&(&1.kind in Kinds.built_in()))
-    |> Enum.map(& &1.price_minor)
-    |> Enum.min(fn -> nil end)
-    |> case do
-      nil -> gettext("Not known")
-      minor -> Kinds.amount(minor, currency)
-    end
+  defp cheapest(nil, _currency),
+    do: {gettext("Not known"), gettext("no price of our own is offered")}
+
+  defp cheapest(%{minor: minor, from_minor: 0}, currency),
+    do: {Kinds.amount(minor, currency), gettext("for a light parcel, before free delivery")}
+
+  defp cheapest(%{minor: minor, from_minor: from, small_minor: small}, currency) do
+    note =
+      gettext("from a cart of {$from}, a small one pays from {$small}",
+        from: Kinds.amount(from, currency),
+        small: Kinds.amount(small, currency)
+      )
+
+    {Kinds.amount(minor, currency), note}
   end
 
   defp countries_said(%{countries: countries}) do

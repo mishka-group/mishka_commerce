@@ -11,7 +11,7 @@ defmodule MishkaCommerce.Catalogue.Content do
   | List | A row | How one is known again | Limit |
   |---|---|---|---|
   | `texts` | `language`, `name`, `tagline`, `description`, `slug`, `seo_title`, `seo_description`, `state` | `language` | the site's languages |
-  | `options` | `id`, `name`, `values` | `id`, else the name | 3 |
+  | `options` | `id`, `name`, `values`, `looks` | `id`, else the name | 3 |
   | `variants` | `id`, `option_values`, `sku`, `price_minor`, `compare_at_minor`, `cost_minor`, `barcode`, `weight_grams`, `low_from`, `active`, `kind_data` | `id`, else `option_values` | 24 |
   | `photos` | `id`, `media_id`, `alt`, `variant_id`, or `variant`, the option values of one | `id`, else `media_id` | 8 |
   | `parts` | `part_variant_id`, `quantity` | `part_variant_id` | 12, of 1 to 99 units |
@@ -91,7 +91,8 @@ defmodule MishkaCommerce.Catalogue.Content do
                 fields: [
                   id: [type: :uuid],
                   name: [type: :string, allow_nil?: false, constraints: [allow_empty?: true]],
-                  values: [type: {:array, :string}, allow_nil?: false]
+                  values: [type: {:array, :string}, allow_nil?: false],
+                  looks: [type: :map]
                 ]
               ]
             ]

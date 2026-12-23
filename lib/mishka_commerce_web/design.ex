@@ -171,6 +171,7 @@ defmodule MishkaCommerceWeb.Design do
       on: {:ok, gettext_noop("Active")},
       off: {:warn, gettext_noop("Paused")},
       scheduled: {:info, gettext_noop("Scheduled")},
+      idle: {:bad, gettext_noop("Gives nothing")},
       used_up: {:mute, gettext_noop("Used up")},
       ended: {:mute, gettext_noop("Ended")}
     ],
@@ -204,6 +205,13 @@ defmodule MishkaCommerceWeb.Design do
       lost: {:bad, gettext_noop("No answer")}
     ]
   }
+
+  @doc """
+  What keeps a photo or a colour as it is in the dark theme, where the CMS turns its whole admin over. One that stands in
+  another that has it is turned twice.
+  """
+  @spec upright() :: String.t()
+  def upright, do: "[[data-theme=dark]_&]:[filter:invert(1)_hue-rotate(180deg)]"
 
   @doc "The classes of one tone: `bg`, `fg`, `dot` and `border`."
   @spec tone(tone()) :: %{bg: String.t(), fg: String.t(), dot: String.t(), border: String.t()}

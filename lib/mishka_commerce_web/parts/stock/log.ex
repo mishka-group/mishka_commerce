@@ -11,11 +11,10 @@ defmodule MishkaCommerceWeb.Parts.Stock.Log do
   require Ash.Query
 
   alias MishkaCmsCore.Localized
-  alias MishkaCmsCoreWeb.Templates.SiteCell
   alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerceWeb.Components
   alias MishkaCommerceWeb.Parts.Stock.Words
-  alias MishkaCommerceWeb.Shared.DoneBy
+  alias MishkaCommerceWeb.Shared.{DoneBy, StoreName}
 
   @orders [:sold, :returned]
 
@@ -44,13 +43,22 @@ defmodule MishkaCommerceWeb.Parts.Stock.Log do
   @doc "Which variant, and who did it or where it went."
   @spec what(map(), map()) :: Phoenix.LiveView.Rendered.t()
   def what(move, state) do
-    store = if is_nil(state.current_user.site_id), do: SiteCell.name(move)
-    assigns = %{__changed__: nil, name: Words.variant(move.shelf), note: note(move, store)}
+    store = if is_nil(state.current_user.site_id), do: StoreName.of(move.site_id)
+
+    assigns = %{
+      __changed__: nil,
+      name: Words.whole(move.shelf),
+      note: note(move, store),
+      look: move.shelf && move.shelf.look
+    }
 
     ~H"""
-    <span class="block min-w-0">
-      <span class="block truncate text-[12.5px] font-bold text-[#17161a]"><bdi>{@name}</bdi></span>
-      <span class="block truncate text-[11px] font-medium text-[#6f6d68]"><bdi>{@note}</bdi></span>
+    <span class="flex min-w-0 items-center gap-2.5">
+      <Components.swatch look={@look} size={26} class="rounded-[8px]!" />
+      <span class="block min-w-0">
+        <span class="block truncate text-[12.5px] font-bold text-[#17161a] max-[980px]:whitespace-normal"><bdi>{@name}</bdi></span>
+        <span class="block truncate text-[11px] font-medium text-[#6f6d68] max-[980px]:whitespace-normal"><bdi>{@note}</bdi></span>
+      </span>
     </span>
     """
   end

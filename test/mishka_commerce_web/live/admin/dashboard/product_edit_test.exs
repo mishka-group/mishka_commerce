@@ -11,10 +11,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
   import MishkaCommerce.Test.Stock, only: [stocked: 3]
   import MishkaCommerce.Test.World, except: [store: 1, store: 2]
 
+  alias MishkaCmsCore.Runtime.Media
   alias MishkaCmsCore.Runtime.States.SettingsState
   alias MishkaCommerce.Catalogue.{KeptEdit, Product, ProductSheet}
   alias MishkaCommerce.{Repo, Test}
   alias MishkaCommerce.Test.{Hooks, World}
+  alias MishkaCommerceWeb.Parts.Catalogue.Editor.Draft
 
   @moduletag :store
   @products "/admin/dashboard/commerce/products"
@@ -103,6 +105,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
   defp kept(view) do
     send(view.pid, :editor_keep)
     ready(view)
+  end
+
+  defp drawn(view) do
+    html = view |> element("#{@form} #commerce-editor-drawn") |> render()
+    [_all, to] = Regex.run(~r/&quot;to&quot;:&quot;([^&]+)&quot;/, html)
+    render_hook(view, "look", %{"to" => to})
+    to
   end
 
   defp looks_at(view) do
@@ -298,10 +307,23 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
       world = draft(world, :mug)
       path = "#{@products}/#{thing(world, :mug).id}/edit?at=sold_out"
       {:ok, view, _html} = live(admin_conn(site, @keeper), path)
-      assert render(ready(view)) =~ "[id=&#39;commerce-product-editor-form_sold_out_way&#39;]"
+      assert drawn(ready(view)) == "commerce-product-editor-form_sold_out_way"
 
       view |> type(%{"sold_out_way" => "tell_me"}) |> save()
       assert [%{sold_out_way: :tell_me}] = saved(site)
+    end
+
+    test "opens at the weight that is missing", %{site: site, world: world} do
+      world = selling(world, :mug, [])
+      [%{id: id}] = variants(world, :mug)
+      path = "#{@products}/#{thing(world, :mug).id}/edit?at=weight"
+      {:ok, view, _html} = live(admin_conn(site, @keeper), path)
+
+      weight = "commerce-product-editor-form_variants_grid-#{id}-grams"
+      refute has_element?(view, "[id^=commerce-editor-look-]")
+      assert drawn(ready(view)) == weight
+      assert looks_at(view) == weight
+      assert has_element?(view, "input[id='#{looks_at(view)}']")
     end
 
     test "opens on the language it was asked for", %{site: site, world: world} do
@@ -391,6 +413,134 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
 
       assert has_element?(view, "[data-role=gervaz-toast] a", "Open the product")
       refute has_element?(view, "[phx-click=gervaz_toast_undo]")
+    end
+  end
+
+  describe "what a product looks like" do
+    @glaze [%{name: "Glaze", values: ["Oat", "Moss"], looks: %{"Moss" => %{color: "#8f9f7c"}}}]
+
+    defp glazed(world, facts \\ []),
+      do: selling(world, :mug, [price: 2800, options: @glaze] ++ facts)
+
+    defp options_of(site) do
+      [%{options: [option]}] = saved(site)
+      option
+    end
+
+    defp colour(view, option, value, cells) do
+      type(view, %{
+        "draft" => %{"options" => %{option => %{"looks" => %{Draft.posted_as(value) => cells}}}}
+      })
+    end
+
+    test "each value gets a colour, typed, picked or pressed, and the rows show it before the save",
+         %{
+           site: site,
+           world: world
+         } do
+      world = glazed(world)
+      %{id: key} = options_of(site)
+      view = edit(admin_conn(site, @keeper), world, :mug)
+      assert has_element?(view, "[data-testid=commerce-editor-variants] [style*='#8f9f7c']")
+
+      colour(view, key, "Oat", %{"text" => "E6DCC8"})
+      assert has_element?(view, "[data-testid=commerce-editor-variants] [style*='#e6dcc8']")
+      assert words(view, "commerce-editor-unsaved") =~ "options"
+
+      colour(view, key, "Moss", %{"text" => "#8f9f7c", "drawn" => "#8f9f7c", "pick" => "#343846"})
+      save(view)
+
+      assert options_of(site).looks == %{
+               "Oat" => %{"color" => "#e6dcc8"},
+               "Moss" => %{"color" => "#343846"}
+             }
+
+      colour(view, key, "Moss", %{"text" => "#343846", "held" => "#343846", "choice" => "none"})
+      save(view)
+      assert options_of(site).looks == %{"Oat" => %{"color" => "#e6dcc8"}}
+
+      press(view, "[phx-click=gervaz_toast_undo]")
+      assert options_of(site).looks["Moss"] == %{"color" => "#343846"}
+    end
+
+    test "what is no colour is said at its option, and never drawn", %{site: site, world: world} do
+      world = glazed(world)
+      %{id: key} = options_of(site)
+      view = edit(admin_conn(site, @keeper), world, :mug)
+      colour(view, key, "Oat", %{"text" => "red;x:url(1)"})
+      assert view |> render() |> unmarked() =~ "The colour of Oat: six digits, such as #8f9f7c."
+      refute has_element?(view, "[style*='red;x']")
+      save(view)
+      assert options_of(site).looks == %{"Moss" => %{"color" => "#8f9f7c"}}
+    end
+
+    test "a value called by another name keeps its colour, its variant and its stock", %{
+      site: site,
+      world: world
+    } do
+      world = world |> glazed() |> stocked({:mug, %{"Glaze" => "Moss"}}, 7)
+      %{id: key} = options_of(site)
+      %{id: moss} = variant(world, :mug, %{"Glaze" => "Moss"})
+      view = edit(admin_conn(site, @keeper), world, :mug)
+      name = "[data-testid=commerce-editor-look-#{key}-1] input[phx-blur]"
+
+      view |> element(name) |> render_blur(%{"value" => "Oat"})
+      assert has_element?(ready(view), "#{name}[value=Moss]")
+
+      view |> element(name) |> render_blur(%{"value" => " Forest / green "})
+      view |> element(name) |> render_keydown(%{"key" => "Enter", "value" => " Forest  green "})
+      refute view |> ready() |> element(name) |> render() =~ "-empty"
+      view |> element(name) |> render_blur(%{"value" => " Forest  green "})
+      save(view)
+
+      assert %{values: ["Oat", "Forest green"], looks: looks} = options_of(site)
+      assert looks == %{"Forest green" => %{"color" => "#8f9f7c"}}
+      assert %{id: ^moss} = variant(world, :mug, %{"Glaze" => "Forest green"})
+    end
+
+    test "a value has a picture of the library, and gives it back", %{site: site, world: world} do
+      world = glazed(world)
+      %{id: key} = options_of(site)
+      media = Ash.get!(Media, picture(world), tenant: site.id, authorize?: false)
+      view = edit(admin_conn(site, @keeper), world, :mug)
+      given = %{"key" => key, "name" => "Oat", "url" => "/" <> media.relative_path}
+      op(view, "value_picture", given)
+      save(view)
+      assert options_of(site).looks["Oat"] == %{"media_id" => media.id}
+
+      press(view, "[data-testid=commerce-editor-look-#{key}-0] [phx-value-op=value_bare]")
+      save(view)
+      refute options_of(site).looks["Oat"]
+    end
+
+    test "the product has a colour and an icon of its own, and Undo takes them back", %{
+      site: site,
+      world: world
+    } do
+      world = draft(world, :mug, photos: [])
+      view = edit(admin_conn(site, @keeper), world, :mug)
+      type(view, %{"color" => %{"text" => "#343846"}, "icon" => "cup"})
+      assert has_element?(view, "[data-testid=commerce-editor-tile] [style*='#343846']")
+      save(view)
+      assert [%{color: "#343846", icon: "cup"}] = saved(site)
+
+      press(view, "[phx-click=gervaz_toast_undo]")
+      assert [%{color: nil, icon: nil}] = saved(site)
+    end
+
+    test "two people who colour two values both keep theirs", %{site: site, world: world} do
+      world = glazed(world)
+      %{id: key} = options_of(site)
+      [ana, ben] = for _person <- 1..2, do: site |> admin_conn(@keeper) |> edit(world, :mug)
+      colour(ben, key, "Moss", %{"text" => "#343846"})
+      ana |> colour(key, "Oat", %{"text" => "#e6dcc8"}) |> save()
+      save(ben)
+      if options_of(site).looks["Moss"]["color"] != "#343846", do: save(ben)
+
+      assert options_of(site).looks == %{
+               "Oat" => %{"color" => "#e6dcc8"},
+               "Moss" => %{"color" => "#343846"}
+             }
     end
   end
 

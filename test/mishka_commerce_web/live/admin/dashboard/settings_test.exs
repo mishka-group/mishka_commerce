@@ -217,7 +217,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SettingsTest do
   test "the store opens, is paused after a question and opens again", %{site: site, store: store} do
     {:ok, view, _html} = live(admin_conn(site, @keeper), @path)
     press(view, "commerce-settings-pause-button")
-    assert unmarked(render(view)) =~ "The store needs its legal name and its address first."
+    assert unmarked(render(view)) =~ "The store needs its legal name first."
     assert saved(store).state == :setting_up
 
     elsewhere!(store, %{})

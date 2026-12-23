@@ -9,7 +9,7 @@ defmodule MishkaCommerce.Delivery.Fragments.LocalForm do
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerceWeb.FieldTypes.{Measure, Money, Postcodes}
-  alias MishkaCommerceWeb.FormTemplates.TypedPick
+  alias MishkaCommerceWeb.FormTemplates.{Chosen, TypedPick}
   alias MishkaCommerceWeb.Parts.Delivery.Fields
 
   mishka_gervaz do
@@ -106,7 +106,7 @@ defmodule MishkaCommerce.Delivery.Fragments.LocalForm do
       events do
         relation TypedPick.Relation
         validation TypedPick.Validation
-        submit TypedPick.Submit
+        submit Chosen.Submit
       end
 
       hooks do

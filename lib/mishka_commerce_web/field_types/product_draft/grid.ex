@@ -13,6 +13,9 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
   The stock of a variant is typed once, while the variant is new. After that it changes on the Stock page, where each change is
   written down, and here it is only shown.
 
+  "Colours and pictures" of an option gives each value its look, and another name: a value keeps its variants, their stock
+  and its look as it is renamed. Each chip and each variant shows what it looks like now, before a save.
+
   On a narrow page each variant is a card with the names of its boxes in it.
 
   The columns follow the reader: no cost for who may not know it, no shelf for what has none.
@@ -20,11 +23,13 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
 
   use MishkaCommerceWeb.FieldTypes.ProductDraft
 
-  alias MishkaCommerceWeb.UIAdapter.Pieces
-
-  alias MishkaCommerce.Catalogue.Content
+  alias MishkaCommerce.Catalogue.{Content, Look, Looks}
   alias MishkaCommerce.Helpers.Bidi
-  alias MishkaCommerceWeb.FieldTypes.StructFields
+  alias MishkaCommerceWeb.Components
+  alias MishkaCommerceWeb.FieldTypes.{Color, StructFields}
+  alias MishkaCommerceWeb.Parts.Catalogue.Editor.PhotoPicker
+  alias MishkaCommerceWeb.UIAdapter.Pieces
+  alias Phoenix.LiveView.JS
 
   @cells ~w(sku price before cost stock grams)
 
@@ -43,7 +48,9 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
         cost?: Enum.any?(draft["variants"], &(&1["cost"] != nil)),
         goods?: Held.kind(assigns.state) == MishkaCommerce.Catalogue.Kinds.physical(),
         shelf: shelf(assigns.state),
-        apply: "#{assigns.state.static.id}-apply"
+        apply: "#{assigns.state.static.id}-apply",
+        facts: Draft.facts(draft, Held.chosen(assigns.state)),
+        palette: Looks.palette(about.site_id)
       )
 
     ~H"""
@@ -85,6 +92,13 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
               :for={value <- option["values"]}
               class="inline-flex h-[34px] items-center gap-1.5 rounded-[9px] border border-[#ecebe6] bg-white ps-2.5 pe-1 text-[12px] font-semibold text-[#3a382f] max-[640px]:h-11"
             >
+              <Components.swatch
+                :for={look <- [Look.of(drop_photos(@facts), nil, %{option["key"] => value})]}
+                :if={look.from in ["option", "swatch"]}
+                look={look}
+                size={18}
+                class="-ms-0.5 rounded-[6px]!"
+              />
               <bdi>{value}</bdi>
               <.small
                 icon="x"
@@ -113,6 +127,15 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
           errors={wrong(assigns, option["key"])}
           id={cell_id(@id, option["key"]) <> "-problem"}
           class="basis-full"
+        />
+        <.looks
+          :if={option["values"] != []}
+          id={cell_id(@id, option["key"]) <> "-looks"}
+          option={option}
+          field={Map.take(assigns, [:state, :disabled, :myself])}
+          facts={drop_photos(@facts)}
+          palette={@palette}
+          about={@about}
         />
       </div>
 
@@ -170,7 +193,7 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
       cost?: assigns.cost?,
       goods?: assigns.goods?,
       stock: stock(variant, assigns),
-      photo: Enum.find_value(assigns.draft["photos"], &(&1["shows"] == key && &1["url"]))
+      look: Look.of(assigns.facts, key, variant["values"])
     }
   end
 
@@ -182,7 +205,7 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
   attr(:cost?, :boolean, required: true)
   attr(:goods?, :boolean, required: true)
   attr(:stock, :any, required: true)
-  attr(:photo, :string, default: nil)
+  attr(:look, :any, required: true)
 
   defp one(assigns) do
     ~H"""
@@ -237,7 +260,7 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
     >
       <div class={["grid grid-cols-2 items-center gap-2 @max-[600px]:py-1", columns(@cost?, @goods?)]}>
         <span class="flex min-w-0 items-center gap-2 @max-[600px]:col-span-2">
-          <.thumb :if={@photo} photo={@photo} class="size-[26px] rounded-[7px]" />
+          <Components.swatch look={@look} size={26} class="rounded-[7px]!" />
           <span class={[
             "min-w-0 text-[12.5px] leading-[1.35] font-bold text-[#17161a]",
             @variant["active"] == "false" && "opacity-60"
@@ -404,6 +427,100 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
     end
   end
 
+  ## What a value looks like
+
+  defp drop_photos(facts), do: %{facts | main: nil, shared: nil, photos: %{}}
+
+  attr(:id, :string, required: true)
+  attr(:option, :map, required: true)
+  attr(:field, :map, required: true)
+  attr(:facts, :map, required: true)
+  attr(:palette, :list, required: true)
+  attr(:about, :map, required: true)
+
+  defp looks(%{field: %{state: %{static: %{id: form}}}, option: %{"key" => key}} = assigns) do
+    assigns = assign(assigns, names: "#{form}-names-#{key}", key: key)
+
+    ~H"""
+    <details
+      id={@id}
+      phx-mounted={JS.ignore_attributes(["open"])}
+      class="min-w-0 basis-full"
+      data-testid={"commerce-editor-looks-#{@key}"}
+    >
+      <summary class="inline-flex min-h-[30px] cursor-pointer items-center rounded-[8px] text-[12px] font-bold text-[#4f4bcc] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5b57d6] max-[640px]:min-h-11">
+        {gettext("Colours and pictures")}
+      </summary>
+      <p class="m-0 mt-1 text-[11.5px] leading-[1.5] font-medium text-[#6f6d68]">
+        {gettext(
+          "What stands for a value in lists and in the shop, beside its name. A photo of the variant or of the product is shown before it."
+        )}
+      </p>
+      <ul class="m-0 mt-1 flex list-none flex-col p-0">
+        <li
+          :for={{value, at} <- Enum.with_index(@option["values"])}
+          class="flex flex-wrap items-center gap-x-2.5 gap-y-2 border-b border-[#ecebe6] py-2.5 last:border-b-0"
+          data-testid={"commerce-editor-look-#{@key}-#{at}"}
+        >
+          <Components.swatch
+            look={Look.of(@facts, nil, %{@key => value})}
+            size={34}
+            class="rounded-[10px]!"
+          />
+          <UIAdapter.cell_input
+            id={"#{@id}-#{at}-name"}
+            name={"value-#{at}"}
+            form={@names}
+            value={value}
+            label={gettext("The name of {$value}", value: value)}
+            maxlength={60}
+            disabled={@field.disabled}
+            class="w-[130px]! max-[640px]:flex-1"
+            phx-blur={rename(@key, value, @field.myself)}
+            phx-keydown={rename(@key, value, @field.myself)}
+            phx-key="Enter"
+          />
+          <Color.control
+            id={"#{@id}-#{at}-color"}
+            name={input(@field.state, ["options", @key, "looks", Draft.posted_as(value)])}
+            typed={@option["looks"][value]["color"]}
+            shown={Look.of(@facts).color}
+            palette={@palette}
+            label={gettext("Colour of {$value}", value: value)}
+            disabled={@field.disabled}
+          />
+          <.live_component
+            :if={@about.site_id && !@field.disabled}
+            module={PhotoPicker}
+            id={"#{@id}-#{at}-picture"}
+            add_id={"#{@id}-#{at}-picture-add"}
+            site_id={@about.site_id}
+            current_user={@field.state.current_user}
+            opened={@field.state.opened}
+            empty?={false}
+            target={@field.myself}
+            say={gettext("Picture for {$value}", value: value)}
+            value={%{op: "value_picture", key: @key, name: value}}
+          />
+          <.small
+            :if={@option["looks"][value]["media_id"]}
+            icon="x"
+            label={gettext("Take the picture of {$value} away", value: value)}
+            op="value_bare"
+            key={@key}
+            value={value}
+            myself={@field.myself}
+            disabled={@field.disabled}
+          />
+        </li>
+      </ul>
+    </details>
+    """
+  end
+
+  defp rename(key, value, target),
+    do: JS.push("editor", target: target, value: %{op: "value_rename", option: key, name: value})
+
   ## The pieces beside the grid
 
   defp new_value(%{state: %{static: %{id: id}}, option: %{"key" => key}} = assigns) do
@@ -420,11 +537,11 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
       disabled={@disabled}
       class="w-[120px]! max-[640px]:w-auto! max-[640px]:min-w-[130px] max-[640px]:flex-1"
       phx-blur={
-        Phoenix.LiveView.JS.push("editor",
+        JS.push("editor",
           target: @myself,
           value: %{op: "value_add", key: @option["key"]}
         )
-        |> Phoenix.LiveView.JS.dispatch("click", to: "##{@form}-empty")
+        |> JS.dispatch("click", to: "##{@form}-empty")
       }
     />
     <UIAdapter.button

@@ -61,7 +61,10 @@ defmodule MishkaCommerceWeb.Parts.Offers.List do
         ]}>
           <bdi>{@code_words}</bdi>
         </span>
-        <span :if={@many > 0} class="block truncate text-[11px] font-medium text-[#6f6d68]">
+        <span
+          :if={@many > 0}
+          class="block truncate text-[11px] font-medium text-[#6f6d68] max-[980px]:whitespace-normal"
+        >
           {many(@many)}
         </span>
       </span>
@@ -89,37 +92,25 @@ defmodule MishkaCommerceWeb.Parts.Offers.List do
       gives: Kinds.gives(discount),
       rules: Words.rules(discount),
       only_for: only_for(discount),
-      gone?: gone?(discount)
+      gone: Words.gone(discount)
     }
 
     ~H"""
     <span class="block text-[12.5px] font-bold text-[#17161a]">{@gives}</span>
     <span :if={@rules != ""} class="block text-[11px] font-medium text-[#6f6d68]">{@rules}</span>
-    <span
-      :if={@only_for}
-      class={[
-        "block text-[11px] font-semibold",
-        (@gone? && "text-[#a23a52]") || "text-[#4f4bcc]"
-      ]}
-    >
+    <span :if={@only_for} class="block text-[11px] font-semibold text-[#4f4bcc]">
       <bdi>{@only_for}</bdi>
     </span>
+    <span :if={@gone} class="block text-[11px] font-semibold text-[#a23a52]">{@gone}</span>
     """
   end
 
-  @doc "Whether the segment it was for is deleted."
-  @spec gone?(map()) :: boolean()
-  def gone?(%{segment_id: id, segment_name: nil}) when is_binary(id), do: true
-  def gone?(_discount), do: false
-
   @doc "Who a discount is only for, or nil."
   @spec only_for(map()) :: String.t() | nil
-  def only_for(%{segment_id: nil}), do: nil
-
   def only_for(%{segment_name: name}) when is_binary(name),
     do: gettext("Only for: {$segment}", segment: name)
 
-  def only_for(_gone), do: gettext("Its segment is gone: nobody can use it")
+  def only_for(_everybody_or_gone), do: nil
 
   @doc "How often it was used, of how many, and when it runs."
   @spec used(map()) :: Phoenix.LiveView.Rendered.t()
@@ -237,7 +228,8 @@ defmodule MishkaCommerceWeb.Parts.Offers.List do
       {gettext("Paused"), "off"},
       {gettext("Scheduled"), "scheduled"},
       {gettext("Ended"), "ended"},
-      {gettext("Drafts"), "draft"}
+      {gettext("Drafts"), "draft"},
+      {gettext("Give nothing"), "idle"}
     ]
   end
 
@@ -248,6 +240,7 @@ defmodule MishkaCommerceWeb.Parts.Offers.List do
   def by_state(query, "scheduled", _state), do: Ash.Query.filter(query, state == :scheduled)
   def by_state(query, "ended", _state), do: Ash.Query.filter(query, state in [:ended, :used_up])
   def by_state(query, "draft", _state), do: Ash.Query.filter(query, state == :draft)
+  def by_state(query, "idle", _state), do: Ash.Query.filter(query, state == :idle)
   def by_state(query, _all, _state), do: query
 
   @doc "The ways a buyer gets one."
@@ -276,6 +269,10 @@ defmodule MishkaCommerceWeb.Parts.Offers.List do
   def by_kind(query, _any, _state), do: query
 
   ## Buttons
+
+  @doc "Whether all it was for is deleted, so the row has a way to mend it."
+  @spec gone?(map(), map()) :: boolean()
+  def gone?(discount, _table), do: is_binary(Words.gone(discount))
 
   @spec has_code?(map(), map()) :: boolean()
   def has_code?(%{code: code}, _state), do: is_binary(code)

@@ -8,6 +8,8 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.PhotoPicker do
   stays open for the next pick until it is closed.
 
   A pick reaches the form as its event `"editor"` with `photo_add`, which looks the picture up in the site's own library.
+  With a `value`, the params of another `op`, it is that one, the button is a small one and one pick closes it: the picture
+  of an option's value.
   """
 
   use Phoenix.LiveComponent
@@ -18,11 +20,11 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.PhotoPicker do
   alias Phoenix.LiveView.JS
 
   @impl true
-  def mount(socket), do: {:ok, assign(socket, open?: false, url: nil, picks: 0)}
+  def mount(socket), do: {:ok, assign(socket, open?: false, url: nil, picks: 0, value: nil)}
 
   @impl true
   def update(%{media: %{url: url}}, %{assigns: %{picks: picks}} = socket),
-    do: {:ok, assign(socket, url: url, picks: picks + 1)}
+    do: {:ok, assign(socket, url: url, picks: picks + 1, open?: is_nil(socket.assigns.value))}
 
   def update(%{media: _closed}, socket), do: {:ok, socket}
   def update(assigns, socket), do: {:ok, assign(socket, assigns)}
@@ -35,7 +37,18 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.PhotoPicker do
   def render(assigns) do
     ~H"""
     <div id={@id} class="flex flex-col gap-3">
+      <UIAdapter.button
+        :if={@value}
+        look={:plain}
+        type="button"
+        id={@add_id}
+        label={(@open? && gettext("Close the library")) || @say}
+        rest={%{"aria-expanded" => to_string(@open?)}}
+        phx-click="toggle"
+        phx-target={@myself}
+      />
       <button
+        :if={!@value}
         type="button"
         id={@add_id}
         aria-expanded={to_string(@open?)}
@@ -74,7 +87,9 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.PhotoPicker do
         :if={@url}
         id={"#{@id}-pick-#{@picks}"}
         hidden
-        phx-mounted={JS.push("editor", value: %{op: "photo_add", url: @url}, target: @target)}
+        phx-mounted={
+          JS.push("editor", value: Map.put(@value || %{op: "photo_add"}, :url, @url), target: @target)
+        }
       ></span>
     </div>
     """

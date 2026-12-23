@@ -5,7 +5,8 @@
 defmodule MishkaCommerce.Orders.OrderLine do
   @moduledoc """
   One line of an order, as it was sold: the name, the options, the price, the discount and the tax of that day. The product
-  may change or go; the line stays, so it keeps the ids of the product and the variant and no key to them.
+  may change or go; the line stays, so it keeps the ids of the product and the variant and no key to them. It keeps its
+  look too, drawn by `MishkaCommerceWeb.Components.swatch/1`.
 
   `product_data` and `variant_data` are what the product's kind kept with them when it was sold: which file, which licence.
   Lines are written with their order. Only a person of the store who changes the order before it is packed changes them
@@ -65,6 +66,7 @@ defmodule MishkaCommerce.Orders.OrderLine do
         :sku,
         :kind,
         :image,
+        :look,
         :option_values,
         :product_data,
         :variant_data,
@@ -134,6 +136,14 @@ defmodule MishkaCommerce.Orders.OrderLine do
     attribute :sku, :string, public?: true, constraints: [max_length: 120]
     attribute :kind, :string, public?: true, constraints: [max_length: 60]
     attribute :image, :string, public?: true, constraints: [max_length: 2000]
+
+    attribute :look, :map do
+      public? true
+      filterable? false
+      sortable? false
+
+      description "What it was drawn with when it was sold (`MishkaCommerce.Catalogue.Look`): a photo, or a colour and an icon."
+    end
 
     attribute :option_values, :map do
       allow_nil? false

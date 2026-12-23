@@ -31,6 +31,11 @@ defmodule MishkaCommerce.Catalogue.Kinds do
   @spec keys(String.t()) :: [String.t()]
   def keys(site_id), do: [@physical | Enum.map(Plugins.infos(ProductKind, site_id), & &1.key)]
 
+  @doc "The icon of a product of each kind the store has, by the kind's key."
+  @spec icons(String.t() | nil) :: %{String.t() => String.t()}
+  def icons(site_id),
+    do: ProductKind |> Plugins.infos(site_id) |> Map.new(&{&1.key, &1.icon})
+
   @doc "Whether a product of the store may be of `kind`."
   @spec known?(String.t(), String.t()) :: boolean()
   def known?(kind, site_id), do: kind in keys(site_id)

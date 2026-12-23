@@ -107,6 +107,24 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingZoneTest do
     assert ["Post", "Fast"] = names(store, zone)
   end
 
+  test "the cheapest is the lowest price of any cart, and what a small one pays", context do
+    %{store: store, zone: zone} = context
+    steps = [%{"from_minor" => 5_000, "price_minor" => 300}]
+    rate!(store, zone, "Post")
+    by_cart = %{kind: "by_total", price_minor: 900, steps: steps}
+    rate!(store, zone, "By cart", by_cart)
+
+    cheapest = context.keeper |> open(zone) |> words("commerce-zone-stat-cheapest")
+    assert cheapest =~ "$3.00"
+    assert cheapest =~ "from a cart of $50.00, a small one pays from $6.00"
+
+    free = [%{"from_minor" => 8_000, "price_minor" => 0}]
+    rate!(store, zone, "Then free", %{by_cart | steps: free})
+    view = open(context.keeper, zone)
+    assert words(view, "commerce-zone-stat-cheapest") =~ "Free"
+    assert words(view, "commerce-zone-stat-free") =~ "$80.00"
+  end
+
   test "deleting the only rate says what that means", %{store: store, zone: zone} = context do
     rate = rate!(store, zone, "Post")
     view = open(context.keeper, zone)

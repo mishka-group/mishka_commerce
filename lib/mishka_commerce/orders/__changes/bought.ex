@@ -3,11 +3,16 @@
 # SPDX-License-Identifier: Apache-2.0
 
 defmodule MishkaCommerce.Orders.Changes.Bought do
-  @moduledoc "Writes the lines of an order with it, and the first line of its history: that it was placed, and by whom."
+  @moduledoc """
+  Writes the lines of an order with it, and the first line of its history: that it was placed, and by whom.
+
+  A line keeps the look it is sold with. One that came without gets the look its variant has now.
+  """
 
   use Ash.Resource.Change
 
   alias Ash.Changeset
+  alias MishkaCommerce.Catalogue.{Look, Looks}
   alias MishkaCommerce.Orders.Changes.Happened
   alias MishkaCommerce.Orders.OrderLine
 
@@ -20,6 +25,7 @@ defmodule MishkaCommerce.Orders.Changes.Bought do
     :sku,
     :kind,
     :image,
+    :look,
     :option_values,
     :product_data,
     :variant_data,
@@ -58,6 +64,7 @@ defmodule MishkaCommerce.Orders.Changes.Bought do
   @spec lines(struct(), [map()]) :: :ok | {:error, term()}
   def lines(%{id: id, site_id: site_id, placed_at: at, currency: currency}, lines) do
     lines
+    |> looked(site_id)
     |> Enum.with_index()
     |> Enum.reject(fn {line, _place} -> is_map_key(line, :id) end)
     |> Enum.map(fn {line, place} ->
@@ -75,4 +82,21 @@ defmodule MishkaCommerce.Orders.Changes.Bought do
       %{errors: errors} -> {:error, Ash.Error.to_error_class(errors)}
     end
   end
+
+  defp looked(lines, site_id) do
+    facts =
+      Looks.facts(for(%{product_id: id} = line <- lines, id && !line[:look], do: id), site_id)
+
+    Enum.map(lines, &Map.put(plain(&1), :look, look(&1, facts)))
+  end
+
+  defp plain(%_struct{} = line), do: Map.from_struct(line)
+  defp plain(line), do: line
+
+  defp look(%{look: %{} = look}, _facts), do: Look.keep(look)
+
+  defp look(%{product_id: id} = line, facts) when is_map_key(facts, id),
+    do: facts[id] |> Look.of(line[:variant_id], line[:option_values]) |> Look.keep()
+
+  defp look(_unknown, _facts), do: nil
 end

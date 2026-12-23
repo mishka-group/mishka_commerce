@@ -134,7 +134,7 @@ defmodule MishkaCommerce.Catalogue.Variant do
       description "Changes the price of one variant, from a list."
       require_atomic? false
       accept [:price_minor, :compare_at_minor]
-      validate present([:price_minor])
+      validate present(:price_minor)
       validate OwnPrice
       validate {TenantContext, require_master: false}
       change Version
@@ -312,6 +312,14 @@ defmodule MishkaCommerce.Catalogue.Variant do
 
     calculate :charged_in, :string, expr(product.charged_in) do
       description "The currency its price is in: its store's."
+    end
+
+    calculate :look, :struct, {MishkaCommerce.Catalogue.Calculations.Look, of: :variant} do
+      public? true
+      filterable? false
+      sortable? false
+      constraints instance_of: MishkaCommerce.Catalogue.Look
+      description "Its photo, or its tile: what every page draws of it."
     end
 
     calculate :units_left, :integer, expr(shelf.to_sell)

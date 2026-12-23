@@ -23,12 +23,12 @@ defmodule MishkaCommerceWeb.Templates.Columns.Store do
   @behaviour MishkaGervaz.Table.Behaviours.ColumnType
   use Phoenix.Component
 
-  alias MishkaCmsCoreWeb.Templates.SiteCell
   alias MishkaCommerceWeb.Components
+  alias MishkaCommerceWeb.Shared.StoreName
 
   @impl true
   def render(_value, _column, record, _ui) do
-    assigns = %{__changed__: nil, name: SiteCell.name(record)}
+    assigns = %{__changed__: nil, name: StoreName.of(record.site_id)}
 
     ~H"""
     <Components.store_label name={@name} />

@@ -65,7 +65,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionCount do
     [collection]
     |> Collections.first(@tiles)
     |> Map.get(id, [])
-    |> Enum.map(&%{photo: &1.listed.photo})
+    |> Enum.map(& &1.listed.look)
   end
 
   @impl true

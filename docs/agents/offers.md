@@ -47,7 +47,10 @@ Locks, in this order: the order's own rows, **customer, discounts by id, code**,
 7. A state is the calculation `state`, for a row, a filter and a number. No job turns it.
 8. A segment is its conditions. `SegmentMember` is for the table and the events, and decides nothing.
 9. An Undo puts back what its own save changed (`Changes.WhatChanged`), and is refused once somebody changed the same since.
-10. What a question asks runs as a function handed to `Ask.ask/4`. An event name of the page is open to whoever can send one.
+10. A discount never widens by itself. No product and no collection means everything, no segment means everybody, so once all
+    it was for is deleted a save that empties the scope is refused (`Validations.NeverWider`) until `for_everything` or
+    `for_everybody` says it on purpose. Meanwhile its state is `:idle`, it gives nothing and counts nowhere as running.
+11. What a question asks runs as a function handed to `Ask.ask/4`. An event name of the page is open to whoever can send one.
 
 ## Traps
 
@@ -65,6 +68,9 @@ Locks, in this order: the order's own rows, **customer, discounts by id, code**,
 - Money of a store with no rate is named (`unrated`, and `:no_rate` of `month_in_dollars`), and never drawn as zero.
 - On All stores a row's money is `month_in_dollars`, since rows of different currencies stand together. A store's own list shows its own.
 - 200 tries in a test are `Guesses.watch/1`, not 200 prices.
+
+- Deleting something a discount can be for says how many are only for it: `Words.only_for/1` ends the question. A page that
+  shows discounts hears it on the area `products` (`Offers.naming/2`).
 
 ## To add something
 

@@ -38,6 +38,8 @@ nearest one there and copy its resource.
   stop the other rows.
 - **A `static true` column's `render` is given only the fields in its `requires`**, not the record: name a calculation there too.
 - **`fixed_filters` are read once**, as the table mounts. A switch that changes them changes the table's `id` too (the Stock log).
+- **On a phone**: a second line is read whole (`truncate max-[980px]:whitespace-normal`), and what is pressed is 44 px high,
+  by padding with the same negative margin where the row must not grow.
 - **A row action with a line under its name**: `render &ProductRow.menu_item/3` and `ui extra %{note: fn -> ... end}`.
 - After a page's own Undo, `Table.reorder(table, records)` draws the rows in the table's order.
 
@@ -45,7 +47,10 @@ nearest one there and copy its resource.
 
     presentation: template (one of ours), ui_adapter MishkaCommerceWeb.UIAdapter
 
-- One `validate present(:field)` for each field: a list of them names attributes in its sentence.
+- One `validate present(:field)` for each field: a list of them says "is required" on the filled ones too
+  (`code_design_test.exs` stops it).
+- A form with a switch between ways (`visible &by_postcode?/1`) names `submit Chosen.Submit`: what the chosen way hides is not
+  sent and cannot refuse, and it is there again for who switches back.
 - The store of a form comes from `Helpers.StoreField` and `Shared.StorePick`, which offer stores only.
 - `FormWindow.attach/1` in `mount`, `FormWindow.open/1` on the button.
 - A page with a secret form is `use Phoenix.LiveView, log: false`.

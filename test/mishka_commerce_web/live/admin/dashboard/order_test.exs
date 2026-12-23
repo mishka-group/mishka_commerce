@@ -9,6 +9,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrderTest do
   import MishkaCommerce.Test.Sales
   import MishkaCommerce.Test.World, only: [person: 2]
 
+  alias MishkaCommerce.Catalogue.Look
   alias MishkaCommerce.Orders.Counting
   alias MishkaCommerce.Test
   alias MishkaCommerce.Test.Hooks.Orders, as: Parts
@@ -59,6 +60,24 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrderTest do
 
   defp next(view), do: words(view, "commerce-order-next")
   defp there?(view, control), do: has_element?(view, "[data-testid=commerce-order-#{control}]")
+
+  test "a line is drawn with the look it was sold with, and a photo of its own wins", context do
+    %{site: site, world: world} = context
+    line = %{quantity: 1, unit_minor: 5000, total_minor: 5000}
+    tile = %{from: "palette", color: "#123456", ink: "#ffffff", icon: "cup"}
+    looks = [tile, %{tile | from: "photo"} |> Map.put(:photo, "/files/own.jpg")]
+
+    lines =
+      for {look, place} <- Enum.with_index(looks) do
+        {:ok, look} = Look.builder(look)
+        Map.merge(line, %{reference: "#{place}", name: "Mug #{place}", look: look})
+      end
+
+    world = sold(world, :sale, lines: lines, items_minor: 10_000, total_minor: 10_000)
+    view = open(site, world)
+    assert has_element?(view, "[data-testid=commerce-order-items] [style*='#123456']")
+    assert has_element?(view, "[data-testid=commerce-order-items] img[src$='own.jpg']")
+  end
 
   describe "from paid to delivered" do
     test "one button leads the way, and each press says what happened", context do

@@ -91,7 +91,7 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderRow do
   @spec picture(map()) :: Phoenix.LiveView.Rendered.t()
   def picture(assigns) do
     ~H"""
-    <Components.swatch photo={@line.image} size={@size} class={@class} />
+    <Components.swatch look={@line.look} size={@size} class={@class} />
     """
   end
 

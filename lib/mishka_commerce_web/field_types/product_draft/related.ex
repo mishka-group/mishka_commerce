@@ -7,7 +7,7 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Related do
 
   use MishkaCommerceWeb.FieldTypes.ProductDraft
 
-  alias MishkaCommerceWeb.Design
+  alias MishkaCommerceWeb.{Components, Design}
 
   @impl true
   def render(assigns, _field) do
@@ -26,7 +26,7 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Related do
         class="flex items-center gap-2.5 border-b border-[#f0efea] py-2 last:border-b-0"
         data-testid={"commerce-editor-beside-#{product["key"]}"}
       >
-        <.thumb photo={product["photo"]} />
+        <Components.swatch look={product["look"]} size={36} />
         <span class="min-w-0 flex-1">
           <bdi class="block text-[12.5px] leading-[1.4] font-bold text-[#17161a]">
             {product["name"]}

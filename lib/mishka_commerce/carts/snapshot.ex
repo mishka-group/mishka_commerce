@@ -73,6 +73,7 @@ defmodule MishkaCommerce.Carts.Snapshot do
 
   use GuardedStruct
 
+  alias MishkaCommerce.Catalogue.Look
   alias MishkaCommerce.Helpers.Shapes
   alias MishkaCommerce.Money
   alias MishkaCommerce.Offers.Applied
@@ -129,6 +130,12 @@ defmodule MishkaCommerce.Carts.Snapshot do
         doc: "Whether it has to be sent or picked up. A file has not."
 
       field :image, String.t(), derives: "validate(optional=[string, max_len=2000])"
+
+      field :look, struct(),
+        struct: Look,
+        doc:
+          "What it is drawn with. A line without one gets the look of its variant as it is sold."
+
       dynamic_field :option_values
       dynamic_field :product_data
       dynamic_field :variant_data

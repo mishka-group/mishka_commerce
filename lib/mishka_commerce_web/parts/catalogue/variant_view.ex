@@ -37,6 +37,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.VariantView do
 
     ~H"""
     <div class="flex flex-col gap-3" data-testid="commerce-variant-view">
+      <Components.swatch look={@listed.look} size={64} class="rounded-[14px]!" />
       <Components.drawer_section title={gettext("Stock")}>
         <Components.facts>
           <:fact label={gettext("To sell")}>{VariantRow.stock(@variant).title}</:fact>

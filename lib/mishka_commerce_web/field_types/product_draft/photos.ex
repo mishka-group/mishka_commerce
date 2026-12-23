@@ -12,6 +12,7 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Photos do
 
   use MishkaCommerceWeb.FieldTypes.ProductDraft
 
+  alias MishkaCommerceWeb.Components
   alias MishkaCommerceWeb.Parts.Catalogue.Editor.PhotoPicker
 
   @impl true
@@ -44,7 +45,11 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Photos do
           data-testid={"commerce-editor-photo-#{photo["key"]}"}
         >
           <span class="relative block">
-            <.thumb photo={photo["url"]} class="aspect-square w-full rounded-[10px]" />
+            <Components.swatch
+              photo={photo["url"]}
+              size={nil}
+              class="aspect-square w-full rounded-[10px]!"
+            />
             <span
               :if={index == 0}
               class="absolute start-1.5 top-1.5 rounded-[7px] bg-[#17161a] px-2 py-[3px] text-[10.5px] font-bold text-white"
