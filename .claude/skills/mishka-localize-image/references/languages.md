@@ -32,8 +32,9 @@ site's main one. The list holds the site's languages alone. When you compare tag
 `Localize.Locale.fallback_chain/2` answers with `resolved_locale_id`.
 
 A language a site drops keeps its texts: they are hidden, and come back with it. Read `Languages.site/1` when you draw, never into a
-module attribute, and on a page that stays open subscribe to `Languages.topic/0` and read again on
-`{:site_languages_changed, site_id}`. A main language can change too, so a text in it may be missing.
+module attribute. A process that keeps the list subscribes to `Languages.topic/0` and reads again on
+`{:site_languages_changed, site_id}`. An admin LiveView does not get that message, as the core's `Nav` hook keeps it for the language
+menu: prove with a test that yours follows. A main language can change too, so a text in it may be missing.
 
 ## Direction
 
@@ -47,8 +48,8 @@ A figure in a template or a message is always formatted: `{@count}` and `"#{perc
 sign to a Persian or an Arabic reader.
 
 - Money is an integer in the smallest unit with its currency. The number of decimals is the currency's (0 for JPY, 3 for KWD) and
-  comes from the library, as do the place of the sign and the digits. A total the reader can check shows all its decimals; CLDR
-  hides those of some currencies (HUF) by default, so say `fractional_digits:` when yours has them.
+  comes from the library, as do the place of the sign and the digits. Pass `currency_digits: :iso` with an amount somebody pays:
+  CLDR's default writes HUF, IDR, IRR and a dozen more with no decimals, and 1,250.50 would read 1,250.
 - What a person types is read with `Localize.Number.Parser`, which knows their digits and separators.
 - Sort names a person reads with `Localized.sort_by/3`. A list the database pages is sorted there; name its ICU collation, or say in
   the `@doc` that the order is the database's.
@@ -72,6 +73,8 @@ gettext(".input {$count :number}\n.match $count\none {{{$count} product}}\n* {{{
 - On a page a value comes wrapped in bidi isolates, which keep an Arabic name in an English sentence in place. They are characters, so
   text that leaves the page (mail, CSV, JSON, a stored note, a log, a page's title) is written with `Localized.plain/3` and a
   `gettext_noop/1` message. `Localized.unmark/1` cleans a sentence a page helper has already made.
+- A number, an amount or a date in a CSV or JSON is the plain value (`1250.50`, `HUF`, `2026-12-23`), as a program reads it. Written
+  for a Persian or an Arabic reader it carries their digits and marks of direction, which `unmark/1` leaves in.
 
 ## Two kinds of words
 
