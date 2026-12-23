@@ -32,7 +32,8 @@ defmodule MishkaCommerce.Delivery.Size do
     with [_all, length, width, height, unit] <- Regex.run(@shape, text),
          [_length, _width, _height] = sides <-
            for(side <- [length, width, height], mm = mm(side, unit), mm in 1..@most, do: mm) do
-      {:ok, [:length_mm, :width_mm, :height_mm] |> Enum.zip(sides) |> Map.new()}
+      named = Enum.zip([:length_mm, :width_mm, :height_mm], sides)
+      {:ok, Map.new(named)}
     else
       _unread -> :error
     end
