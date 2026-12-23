@@ -94,9 +94,9 @@ Do it again for a site that adds a language.
 
 Build every public address with `Languages.url/3`: how a language stands in it is the site's setting. The head's `hreflang` links
 come from `MishkaCmsCore.Runtime.Seo.alternate_links/3`, one for each language the page truly has, and a switcher from
-`Languages.switcher/2`, which names each language in itself. Put editions in `Languages.in_site_order/3` first. A page shown in its
-fallback language names the original as its canonical address. Reading the language out of a path belongs to
-`Localize.Plug.LocalePrefix` in the core's plug.
+`Languages.switcher/2`, which names each language in itself. Put editions in `Languages.in_site_order/3` first. A link to another
+language is an `href`, not a `navigate`: `<html lang dir>` is drawn once for a request. Reading the language out of a path belongs
+to `Localize.Plug.LocalePrefix` in the core's plug.
 
 ## Test it
 

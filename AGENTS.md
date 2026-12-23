@@ -26,6 +26,7 @@ Read these when the task gets there:
 |---|---|
 | start a clone, a server, a browser check, or end a task | `docs/agents/working.md` |
 | write a word a person reads | `docs/agents/words.md` |
+| format a number, money, a date, a list or an order; touch languages, translations or pictures | `.claude/skills/mishka-localize-image/SKILL.md` |
 | add a dependency, a resource, a mix task, a macro or a DSL | `docs/agents/generators.md` |
 | add a page, a route, a menu entry or a hook | `docs/agents/extension-wiring.md`, then `docs/agents/admin-pages.md` |
 | design data, a rule, a reaction or a job | `docs/agents/ash.md`, `docs/agents/guarded-struct.md` |

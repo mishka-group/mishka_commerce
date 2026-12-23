@@ -57,7 +57,8 @@ HEIC needs a libvips built with it (`VIX_COMPILATION_MODE=PLATFORM_PROVIDED_LIBV
 | can this build open or write a format | `Image.decodes?/1`, `Image.encodes?/1` |
 | write without metadata | `Image.write/3` with `strip_metadata: true` |
 
-Open a file once and make every size from the largest variant down; shrink before anything else is done to it.
+Give `Image.thumbnail/3` the path and not an opened picture: libvips then shrinks while it decodes, in a part of the memory. Shrink
+before anything else is done.
 
 ## Test it
 
