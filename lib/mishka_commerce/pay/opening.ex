@@ -157,7 +157,7 @@ defmodule MishkaCommerce.Pay.Opening do
   def open(%Checkout{} = checkout, attrs) do
     asked = Pay.span(:checkout, checkout, fn -> MishkaPay.checkout(attrs) end)
 
-    with {:ok, %{id: page, url: url}} <- asked do
+    with {:ok, %{id: page, url: url}} <- Pay.worded(asked) do
       case Moves.move(checkout, :open, %{checkout_id: page}) do
         {:ok, open} -> {:ok, %{url: url, checkout: open}}
         {:lost, now} -> late(now, page, url)

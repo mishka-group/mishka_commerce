@@ -438,6 +438,18 @@ defmodule MishkaCommerce.Pay.Settling do
     Ash.update!(payment, input, action: action, tenant: payment.site_id, authorize?: false)
   end
 
+  @doc "Runs `fun` with the payment as it is now, under its lock, in a transaction, and answers what it says."
+  @spec locked(Payment.t(), (Payment.t() -> answer)) :: answer when answer: term()
+  def locked(%{id: id, site_id: site_id}, fun) do
+    {:ok, {:said, answer}} =
+      Ash.transaction(Payment, fn ->
+        answer = id |> payment(site_id, :for_update) |> fun.()
+        {:said, answer}
+      end)
+
+    answer
+  end
+
   @doc """
   Writes when the job comes back to `payment` (`MishkaCommerce.Pay.Driving`), unless the provider's word came
   meanwhile and set another time. Nobody is told: nothing a person sees changed.

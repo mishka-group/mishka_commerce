@@ -93,6 +93,15 @@ grep -rn "# TODO" lib
 - The random runs of `life_test.exs` do not notice when the refund cap, the driver, the cap of what an order owes or the mark of
   an attempt given back is taken away. Direct tests do (`owed_test.exs`, `driving_test.exs`, `opening_test.exs`).
 
+- With gervaz after 0.0.16: the date fields of a discount say which day is today in the store (`today`, as the store's clock
+  has it), so its calendar rings the store's day and not UTC's. Until then it rings the day in UTC. The line is
+  `today fn state -> Helpers.TimeZones.today(state.current_user.site_id) end`, tried once in a browser against the gervaz
+  branch; `pre_order_ship_by` of a product and the expected day of a delivery take it too.
+- A refund mishka_pay calls `Invalid` is read once more before it is believed, since a refund sent again after a lost answer is
+  answered so (mishka_pay #84). With that fixed, `Refunding` can believe the answer.
+- Who holds "Give money back" and not the payments, as the ready sets `shop_manager` and `support` do, cannot open
+  "Needs you". The orders lane (4.4) gives it a place on Orders.
+
 ## Settings
 
 - Escape in a window with something typed leaves the keyboard behind the question, and a switch in a table's row loses

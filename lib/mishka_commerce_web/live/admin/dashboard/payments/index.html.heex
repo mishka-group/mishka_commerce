@@ -66,11 +66,20 @@ SPDX-License-Identifier: Apache-2.0
       resource={Payment}
       current_user={@current_user}
     />
+    <p
+      :if={!NeedsRow.may_give_back?(@current_user)}
+      class="mt-3 mb-0 text-[11.5px] font-medium text-[#6f6d68]"
+      data-testid="commerce-payments-needs-no-refund"
+    >
+      {gettext(
+        "You can accept a payment. Giving one back needs the permission \"Give money back to a buyer\" too."
+      )}
+    </p>
   </Components.card>
 
   <div
     :if={@store?}
-    class="grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] items-start gap-4 max-[980px]:grid-cols-1"
+    class="grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] items-start gap-4 max-[1320px]:grid-cols-1"
   >
     <div class="flex min-w-0 flex-col gap-4">
       <Components.card

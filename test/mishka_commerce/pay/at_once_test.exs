@@ -80,6 +80,27 @@ defmodule MishkaCommerce.Pay.AtOnceTest do
     end)
   end
 
+  test "two people who give the same money back while two jobs send it are one refund" do
+    committed(fn world, provider, _orders ->
+      Provider.set(provider, closes: false)
+      cart = Ecto.UUID.generate()
+      old = opened(world, %{cart_id: cart})
+      _new = opened(world, %{cart_id: cart, cart_version: "v2", attempt: 2})
+      payment = paid(world, provider, old)
+      {:ok, _decided} = Pay.give_back(payment, authorize?: false)
+
+      AtOnce.run(4, fn
+        n when n in [1, 2] -> Pay.give_back(payment, authorize?: false)
+        _the_job -> drive(row(world, payment.provider_id))
+      end)
+
+      drives(world)
+      assert %{status: :refunded, give_back_trouble: nil} = row(world, payment.provider_id)
+      assert %{over: 0, refunds: [_one]} = Provider.now(provider)
+      assert needs_you(world) == []
+    end)
+  end
+
   test "held money that is taken and let go at once is a paid order or a person's notice" do
     committed(fn world, provider, _orders ->
       setting(world, "commerce.pay.capture_when_sent", true)
@@ -154,7 +175,7 @@ defmodule MishkaCommerce.Pay.AtOnceTest do
       assert [%{needs: needs, order_id: nil} = other] = needs_you(world)
       assert needs in [:paid_twice, :superseded]
       assert {:error, "" <> _} = Pay.accept(other, authorize?: false)
-      assert {:ok, %{status: :refunded}} = Pay.give_back(other, authorize?: false)
+      assert {:ok, %{status: :refunded}} = sent_back(world, other, authorize?: false)
     end)
   end
 end

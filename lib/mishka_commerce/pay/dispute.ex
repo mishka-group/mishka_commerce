@@ -59,7 +59,7 @@ defmodule MishkaCommerce.Pay.Dispute do
 
     read :open do
       description "The disputes of real money that are not decided yet."
-
+      pagination offset?: true, required?: false, countable: true
       filter expr(key_set == :live and status in ^@open)
     end
 

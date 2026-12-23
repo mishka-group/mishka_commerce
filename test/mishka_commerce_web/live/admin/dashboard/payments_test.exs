@@ -10,13 +10,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentsTest do
   import MishkaCommerce.Test.Pay, only: [made_up: 2]
 
   alias MishkaCommerce.Pay.{Payment, Tenant}
-  alias MishkaCommerce.{Repo, Settings, Test}
-  alias MishkaCommerce.Test.{Bank, Hooks}
+  alias MishkaCommerce.{Repo, Settings, Test, Topics}
+  alias MishkaCommerce.Test.{Bank, Hooks, Shop}
   alias MishkaPay.Test, as: PayTest
 
   @moduletag :store
   @path "/admin/dashboard/commerce/payments"
-  @keeper ["admin:dashboard:commerce:payment"]
+  @bookkeeper ["admin:dashboard:commerce:payment"]
+  @keeper ["admin:dashboard:commerce:refund" | @bookkeeper]
 
   defp opened(site, path \\ @path, names \\ @keeper) do
     {:ok, view, _html} = live(admin_conn(site, names), path)
@@ -158,6 +159,40 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentsTest do
     refute MishkaCommerce.payment!(waits.id, scope(store)).given_back_at
     yes(view)
     assert MishkaCommerce.payment!(waits.id, scope(store)).given_back_at
+
+    another = opened(site)
+
+    for page <- [view, another] do
+      assert words(page, "commerce-payments-needs-card") =~ "Giving back"
+      refute has_element?(page, "[data-testid=commerce-payments-needs-card] button", "Accept")
+    end
+
+    waits.id |> MishkaCommerce.payment!(scope(store)) |> Shop.drive()
+
+    for page <- [view, another, opened(site)] do
+      at_rest(page)
+      said = words(page, "commerce-payments-needs-card")
+      assert said =~ "It is asked again by itself."
+      assert said =~ "Try again"
+      refute has_element?(page, "[data-testid=commerce-payments-needs-card] button", "Accept")
+    end
+
+    row(view, "payment_give_back_again", %{"id" => waits.id})
+    assert words(another |> tap(&at_rest/1), "commerce-payments-needs-card") =~ "Giving back"
+  end
+
+  test "who may not give money back is told so, and sees no button for it", %{
+    site: site,
+    store: store
+  } do
+    connected!(store, :live)
+    waits = payment!(store, %{order_id: nil, needs: :superseded})
+    view = opened(site, @path, @bookkeeper)
+
+    refute has_element?(view, "[data-testid=commerce-payments-needs-card] button", "Give")
+    assert has_element?(view, "[data-testid=commerce-payments-needs-no-refund]")
+    render_hook(view, "payment_give_back_now", %{"id" => waits.id})
+    refute MishkaCommerce.payment!(waits.id, scope(store)).given_back_at
   end
 
   test "another store's payment is out of reach, by its id too", %{site: site} do
@@ -187,11 +222,66 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentsTest do
     [first, second | _more] = MishkaCommerce.pay_ways!(scope(store))
 
     row(view, "move", %{"id" => second.id, "to" => 0})
-    assert [%{id: id} | _more] = MishkaCommerce.pay_ways!(scope(store))
-    assert id == second.id
+    assert order(store) == [second.id, first.id]
+    assert has_element?(view, "[data-role=gervaz-toast]", "moved up.")
+    undo(view)
+    assert order(store) == [first.id, second.id]
 
     row(view, "way_switch", %{"id" => first.id, "on" => false})
     refute MishkaCommerce.pay_way!(first.id, scope(store)).offered
+    undo(view)
+    assert MishkaCommerce.pay_way!(first.id, scope(store)).offered
+  end
+
+  test "ten changes in a row are shown by two reads, not ten", %{site: site, store: store} do
+    connected!(store)
+    view = opened(site)
+    me = self()
+    page = view.pid
+
+    handler = fn _event, _measured, %{query: query}, _config ->
+      if self() == page and query =~ "mishka_commerce_payments" and query =~ "GROUP BY",
+        do: send(me, :read)
+    end
+
+    :telemetry.attach(page, [:mishka_commerce, :repo, :query], handler, nil)
+    for _n <- 1..10, do: Topics.tell("payments", :changed, Ecto.UUID.generate(), site.id)
+    at_rest(view)
+    :telemetry.detach(page)
+
+    # The page and each of its two tables read the report once.
+    assert reads() in 1..6
+  end
+
+  defp reads do
+    receive do
+      :read -> 1 + reads()
+    after
+      0 -> 0
+    end
+  end
+
+  test "an Undo leaves what somebody changed again since", %{site: site, store: store} do
+    connected!(store)
+    view = opened(site)
+    [way | _more] = MishkaCommerce.pay_ways!(scope(store))
+    row(view, "way_switch", %{"id" => way.id, "on" => false})
+
+    way.id
+    |> MishkaCommerce.pay_way!(scope(store))
+    |> MishkaCommerce.offer_pay_way!(scope(store))
+
+    undo(view)
+    assert has_element?(view, "[data-role=gervaz-toast]", "Somebody changed this since")
+    assert MishkaCommerce.pay_way!(way.id, scope(store)).offered
+  end
+
+  defp order(store),
+    do: scope(store) |> MishkaCommerce.pay_ways!() |> Enum.take(2) |> Enum.map(& &1.id)
+
+  defp undo(view) do
+    view |> element("[phx-click=gervaz_toast_undo]") |> render_click()
+    at_rest(view)
   end
 
   defp paypal,
@@ -207,6 +297,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentsTest do
     view |> element("[data-testid=commerce-payments-keep-card]") |> render_click()
     at_rest(view)
     refute Settings.get("commerce.pay.keep_card", site.id) == before
+    undo(view)
+    assert Settings.get("commerce.pay.keep_card", site.id) == before
   end
 
   test "test mode cannot be taken for live, and going live is asked first", %{

@@ -7,6 +7,7 @@ defmodule MishkaCommerce.Pay.OpeningTest do
   use MishkaCommerce.Test.Case, async: true
 
   import MishkaCommerce.Test.Pay, only: [bought: 1, connected: 3, payments: 1]
+  import MishkaCommerce.Test.Shop, only: [sent_back: 3]
 
   alias MishkaCommerce.{Events, Money, Pay}
   alias MishkaCommerce.Pay.{Checkout, Moves}
@@ -178,12 +179,12 @@ defmodule MishkaCommerce.Pay.OpeningTest do
       payment = paid(world, provider, old)
 
       Provider.set(provider, down: true)
-      assert {:error, "" <> _} = Pay.give_back(payment, as(world))
+      assert {:ok, %{status: :paid}} = sent_back(world, payment, as(world))
       # Not sent yet, but no order may take it now.
       world |> act("accepts", &Pay.accept(payment, as(&1))) |> assert_refused("already")
       Provider.set(provider, down: false)
 
-      assert {:ok, %{status: :refunded}} = Pay.give_back(payment, as(world))
+      assert {:ok, %{status: :refunded}} = sent_back(world, payment, as(world))
       world |> act("gives it back", &Pay.give_back(payment, as(&1))) |> assert_refused("already")
       assert %{refunded: 5000} = Provider.now(provider).payments[payment.provider_id]
       assert {:error, :given_back} = Pay.settle(old, payment, order(old))

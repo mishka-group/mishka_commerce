@@ -41,7 +41,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentProvider.Index do
   alias MishkaCommerce.Pay.{Connection, HeardRow, Keys, Report, Setup, Way, WayInfo, WayRow}
   alias MishkaCommerceWeb.{Components, Design, Slots, UIAdapter}
   alias MishkaCommerceWeb.Parts.Pay.{Asked, Can, ConnectWords, ProviderEntry, Words}
-  alias MishkaCommerceWeb.Shared.{FormWindow, Refusal, StoreHost, StoreName, StorePick}
+  alias MishkaCommerceWeb.Shared.{FormWindow, Paced, Refusal, StoreHost, StoreName, StorePick}
   alias MishkaGervaz.Table.Web.Live, as: Table
   alias MishkaGervaz.Toast
   alias MishkaPay.Provider
@@ -79,6 +79,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentProvider.Index do
       |> Windows.attach()
       |> FormWindow.attach()
       |> Toast.attach()
+      |> Paced.attach(&refresh/1)
 
     {:ok, new_socket}
   end
@@ -88,26 +89,27 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentProvider.Index do
 
   defp read(%{assigns: %{site_id: site_id, id: id}} = socket) do
     case MishkaCommerce.public_store_profile(tenant: site_id, not_found_error?: false) do
-      {:ok, %{currency: currency}} ->
-        rows = MishkaCommerce.pay_provider_rows!(Reader.opts(socket.assigns.current_user))
-        read(socket, Enum.find(rows, &(&1.id == id)), currency)
+      {:ok, %{currency: _currency}} ->
+        scope = Reader.opts(socket.assigns.current_user)
+        report = MishkaCommerce.payment_report!(scope)
+        rows = MishkaCommerce.pay_provider_rows!([context: Report.known(report)] ++ scope)
+        read(socket, Enum.find(rows, &(&1.id == id)), report)
 
       _no_store ->
         assign(socket, provider: nil, store?: false)
     end
   end
 
-  defp read(socket, nil, _currency), do: assign(socket, provider: nil, store?: true)
+  defp read(socket, nil, _report), do: assign(socket, provider: nil, store?: true)
 
-  defp read(%{assigns: %{id: id} = assigns} = socket, provider, currency) do
+  defp read(%{assigns: %{id: id} = assigns} = socket, provider, report) do
     scope = Reader.opts(socket.assigns.current_user)
     connection = MishkaCommerce.pay_connection!(id, scope)
-    report = MishkaCommerce.payment_report!(scope)
 
     assign(socket,
       page_title: provider.name,
       store?: true,
-      currency: currency,
+      currency: report.currency,
       provider: provider,
       connection: connection,
       needs_keys?: Keys.needed?(id),
@@ -215,6 +217,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentProvider.Index do
   def handle_info({:row_action, "way_switch", %{"id" => id, "on" => on?}}, socket),
     do: {:noreply, Asked.offer(socket, id, on? == true, &refresh/1)}
 
+  def handle_info({:toast_undo, {:pay, change}}, socket),
+    do: {:noreply, Asked.take_back(socket, change, &refresh/1)}
+
   def handle_info({:form_saved, :create, %Connection{} = connection}, socket) do
     said = Asked.connected(connection, socket.assigns.site_name)
     new_socket = socket |> refresh() |> Toast.push(:ok, said)
@@ -233,7 +238,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentProvider.Index do
     {:noreply, new_socket}
   end
 
-  def handle_info({:commerce, _area, _moment, _about}, socket), do: {:noreply, refresh(socket)}
   def handle_info(_not_ours, socket), do: {:noreply, socket}
 
   defp connect(socket, %{connection: %{state: :off}, id: id}),
