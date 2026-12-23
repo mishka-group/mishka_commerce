@@ -23,6 +23,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionMoves do
   @load [:listed, :drafts_count, :archived_count]
   @switches [:in_menu, :on_home, :hidden]
   @words [:name, :note, :texts]
+  @undo_ms 20_000
 
   @type told :: {:ok | :info | :warn | :error, String.t(), keyword()}
 
@@ -126,7 +127,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionMoves do
     do: gettext("{$product} is out of {$name}.", product: product, name: name)
 
   defp back_at(_id, _product_id, nil), do: []
-  defp back_at(id, product_id, at), do: [undo: {:collection_put_back, id, product_id, at}]
+  defp back_at(id, product_id, at), do: undoing({:collection_put_back, id, product_id, at})
 
   defp product(id, opts) do
     case Ash.get(Product, id, [load: [:listed]] ++ opts) do
@@ -142,7 +143,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionMoves do
       with index when is_integer(index) <- Enum.find_index(rules, &(&1 == rule)),
            {:ok, _less} <- MishkaCommerce.drop_collection_rule(collection, rule, opts) do
         {:ok, gettext("The rule is removed. The list filled itself again."),
-         undo: {:collection_rule_back, id, rule, index}}
+         undoing({:collection_rule_back, id, rule, index})}
       else
         nil -> {:ok, gettext("The rule was gone already."), []}
         refused -> refused
@@ -156,9 +157,8 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionMoves do
     run(id, user, fn collection, opts ->
       with {:ok, _gone} <- MishkaCommerce.remove_collection(collection, opts) do
         {:ok, gettext("{$name} is deleted. Its products are still here.", name: collection.name),
-         undo: {:collection_restore, id, collection.site_id},
-         navigate: CollectionCards.path(),
-         link_label: gettext("Back to collections")}
+         [navigate: CollectionCards.path(), link_label: gettext("Back to collections")] ++
+           undoing({:collection_restore, id, collection.site_id})}
       end
     end)
   end
@@ -184,7 +184,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionMoves do
     do: {:info, gettext("{$name} had them already.", name: name), []}
 
   def added(%{added: added, called: name, collection_id: id} = form) do
-    {:ok, added_words(form, length(added), name), undo: {out_again(form), id, added}}
+    {:ok, added_words(form, length(added), name), undoing({out_again(form), id, added})}
   end
 
   defp out_again(%{rules: _rules}), do: :collection_rules_out
@@ -218,7 +218,10 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionMoves do
   ## Undo
 
   defp undo(_way, _id, same, same), do: []
-  defp undo(way, id, from, to), do: [undo: {:collection_facts, way, id, %{from: from, to: to}}]
+  defp undo(way, id, from, to), do: undoing({:collection_facts, way, id, %{from: from, to: to}})
+
+  # As long as Stock gives: a page that is slow to draw takes its share of it.
+  defp undoing(what), do: [undo: what, ms: @undo_ms]
 
   @doc """
   Takes a press back. What was set is put back only while it still is what the press made it, so nobody's later change is

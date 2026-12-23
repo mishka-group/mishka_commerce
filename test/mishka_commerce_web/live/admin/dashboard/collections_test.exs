@@ -10,8 +10,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CollectionsTest do
   import MishkaCommerce.Test.World, except: [store: 1, store: 2]
 
   alias MishkaCmsCore.ErrorsExceptions.NotFoundError
+  alias MishkaCmsCore.Localized
+  alias MishkaCmsCore.Runtime.Languages
+  alias MishkaCmsCore.Runtime.States.SettingsState
   alias MishkaCommerce.Test
   alias MishkaCommerce.Test.World
+  alias MishkaCommerceWeb.Parts.Catalogue.CollectionMoves
   alias MishkaGervaz.Table.Web.Live
 
   defmodule Season do
@@ -127,6 +131,103 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CollectionsTest do
              world |> all() |> Enum.sort_by(& &1.kind)
   end
 
+  test "a rule half typed does not stop one made by hand, and is there again for one by a rule",
+       %{
+         keeper: keeper,
+         world: world
+       } do
+    view = open(keeper)
+    press(view, "commerce-collections-new")
+    form = element(view, "#commerce-collection-new form")
+    change = &render_change(form, %{"form" => &1})
+
+    change.(%{"name" => "Table", "kind" => "rule"})
+    rules = %{"0" => %{"field" => "price", "op" => "under", "value" => "abc"}}
+    change.(%{"name" => "Table", "kind" => "rule", "rules" => rules})
+    change.(%{"name" => "", "kind" => "hand"})
+    render_submit(form, %{"form" => %{"name" => "", "kind" => "hand"}})
+    assert at_rest(view) =~ "is required"
+    assert change.(%{"name" => "Table", "kind" => "rule"}) =~ ~s(value="abc")
+
+    change.(%{"name" => "Table", "kind" => "hand"})
+    render_submit(form, %{"form" => %{"name" => "Table", "kind" => "hand"}})
+    assert at_rest(view) =~ "is created."
+    assert [%{kind: :hand, rules: []}] = all(world)
+  end
+
+  test "a name half typed in the picker does not stop one by a rule", %{
+    keeper: keeper,
+    world: world
+  } do
+    view = open(keeper)
+    press(view, "commerce-collections-new")
+    form = element(view, "#commerce-collection-new form")
+    picker = element(view, "#commerce-collection-new [phx-hook$=SearchSelect][id*=product_ids]")
+    render_hook(picker, "relation_focus", %{"filter" => "product_ids"})
+
+    render_hook(picker, "relation_search", %{
+      "filter" => "product_ids",
+      "_search_product_ids" => "nothing"
+    })
+
+    render_hook(picker, "relation_close_dropdown", %{"filter" => "product_ids"})
+    assert at_rest(view) =~ "is not in the list"
+
+    rules = %{"0" => %{"field" => "price", "op" => "under", "value" => "30.00"}}
+    params = %{"form" => %{"name" => "Cheap", "kind" => "rule", "rules" => rules}}
+    render_change(form, params)
+    render_submit(form, params)
+    assert at_rest(view) =~ "It filled itself."
+    assert [%{kind: :rule}] = all(world)
+  end
+
+  test "each name says its language, and each language has a line to go under it", %{
+    keeper: keeper,
+    world: world
+  } do
+    world = collection(world, :table)
+    SettingsState.put(site_id(world), "site.languages", %{"value" => ["en", "fa"]})
+    [main, other] = world |> site_id() |> Languages.site() |> Enum.map(&Languages.name/1)
+    view = open(keeper)
+    press(view, "commerce-collections-new")
+    new = view |> element("#commerce-collection-new form") |> render()
+    page = page(keeper, world, :table)
+    press(page, "commerce-collection-words-open")
+    words = page |> element("#commerce-collection-words form") |> render()
+
+    for form <- [Localized.unmark(new), Localized.unmark(words)], language <- [main, other] do
+      assert form =~ "Name in #{language}"
+      assert form =~ "Line under the name in #{language}"
+    end
+  end
+
+  test "every Undo stays for twenty seconds", %{store: store, world: world} do
+    world = world |> selling(:mug) |> selling(:bowl)
+    world = collection(world, :table, products: [:mug])
+    world = collection(world, :cheap, rules: [{"price", "under", 3000}])
+    user = Test.actor(store, :shop_manager)
+    [table, cheap, mug, bowl] = for name <- [:table, :cheap, :mug, :bowl], do: thing(world, name)
+
+    %{rules: [rule]} = cheap
+
+    told = [
+      CollectionMoves.turn(table.id, :hidden, true, user),
+      CollectionMoves.take_out(table.id, mug.id, user),
+      CollectionMoves.drop_rule(cheap.id, rule, user),
+      CollectionMoves.renamed(table, %{table | name: "Other"}),
+      CollectionMoves.added(%{
+        added: [bowl.id],
+        called: "Table",
+        collection_id: table.id,
+        product_ids: [bowl.id]
+      }),
+      CollectionMoves.remove(table.id, user)
+    ]
+
+    for {:ok, _words, opts} <- told, do: assert(%{undo: _undo, ms: 20_000} = Map.new(opts))
+    assert length(told) == 6
+  end
+
   test "the arrows change the order of the menu", %{keeper: keeper, world: world} do
     world = world |> collection(:first, in_menu: true) |> collection(:second, in_menu: true)
     view = open(keeper)
@@ -201,6 +302,16 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CollectionsTest do
     end
 
     defp page(conn, world, name), do: open(conn, "#{@path}/#{thing(world, name).id}")
+
+    defp foot(view) do
+      view
+      |> element("[data-testid=commerce-collection-foot]")
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.text()
+      |> Localized.unmark()
+      |> String.trim()
+    end
 
     defp row(view, world, name, testid) do
       id = thing(world, name).id
@@ -415,6 +526,20 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CollectionsTest do
       assert %{name: "The table", note: "For every day.", slug: ^slug} = now.()
       undo(view)
       assert %{name: ^name, note: nil} = now.()
+    end
+
+    test "a hidden one says that nobody finds it", %{
+      keeper: keeper,
+      world: world
+    } do
+      world = world |> selling(:mug) |> collection(:table, products: [:mug])
+      view = page(keeper, world, :table)
+      assert foot(view) == "1 product, 1 shown on the site."
+      refute has_element?(view, "[data-testid=commerce-collection-address-shut]")
+
+      press(view, "commerce-collection-hidden")
+      assert foot(view) == "1 product. It is hidden, so the site shows none of them."
+      assert has_element?(view, "[data-testid=commerce-collection-address-shut]")
     end
 
     test "it is deleted after a question, and brought back", %{keeper: keeper, world: world} do
