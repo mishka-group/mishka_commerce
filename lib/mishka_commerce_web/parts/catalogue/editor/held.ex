@@ -19,6 +19,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Held do
 
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCommerce.Catalogue.{Kinds, Look, Looks}
+  alias MishkaCommerce.Resources.Calculations.OwnLook
   alias MishkaCommerceWeb.FieldTypes.{Color, StructFields}
   alias MishkaCommerceWeb.Parts.Catalogue.Editor.{Check, Draft}
   alias MishkaGervaz.Errors
@@ -57,20 +58,31 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Held do
   def text(_still_loading, _name), do: ""
 
   @doc """
-  What the product is drawn with while it is filled in: the colour and the icon that are chosen, and those it has while
-  nobody chose (`MishkaCommerce.Catalogue.Look`).
+  What the record is drawn with while it is filled in: the colour and the icon that are chosen, and those it has while
+  nobody chose (`MishkaCommerce.Catalogue.Look`). The record is the product, or one with a tile of its own
+  (`MishkaCommerce.Resources.Fragments.OwnTile`), and `site_id` the store it is of.
   """
   @spec chosen(map()) :: map()
   def chosen(%{form: form} = state) do
-    %{site_id: site_id} = about(state)
-    product = product(state)
+    own = OwnLook.opts(state.static.resource)
+    site_id = if own, do: store(state), else: about(state).site_id
+    record = record(state)
 
     %{
+      site_id: site_id,
       color: form |> value(:color) |> Color.read() |> valid(),
       icon: with("" <- text(state, :icon), do: nil),
-      untouched: Looks.untouched(product && product.id, Looks.palette(site_id)),
-      usual: Map.get(Kinds.icons(site_id), kind(state), Looks.usual_icon())
+      untouched: Looks.untouched(record && record.id, Looks.palette(site_id)),
+      usual: own[:usual] || Map.get(Kinds.icons(site_id), kind(state), Looks.usual_icon()),
+      offered: own[:offered] || Looks.icons()
     }
+  end
+
+  defp store(state) do
+    case record(state) do
+      %{site_id: site_id} -> site_id
+      nil -> state.current_user && state.current_user.site_id
+    end
   end
 
   defp valid(typed) do
@@ -122,8 +134,10 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Held do
 
   @doc "The saved product the form changes, or nothing for one that is new."
   @spec product(map()) :: map() | nil
-  def product(%{mode: :update, form: %{data: %{id: _id} = product}}), do: product
-  def product(_new), do: nil
+  def product(state), do: record(state)
+
+  defp record(%{mode: :update, form: %{data: %{id: _id} = record}}), do: record
+  defp record(_new), do: nil
 
   ## Changes
 

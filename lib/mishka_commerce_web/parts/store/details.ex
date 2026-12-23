@@ -24,6 +24,7 @@ defmodule MishkaCommerceWeb.Parts.Store.Details do
   alias MishkaCommerce.Money
   alias MishkaCommerce.Store.{CurrencyForm, StoreProfile}
   alias MishkaCommerce.Store.Validations.NoAmounts
+  alias MishkaCommerceWeb.Components
   alias MishkaCommerceWeb.FieldTypes.Countries
   alias MishkaCommerceWeb.Shared.FormWindow
   alias MishkaCommerceWeb.UIAdapter
@@ -72,7 +73,12 @@ defmodule MishkaCommerceWeb.Parts.Store.Details do
 
   defp read(%{assigns: %{context: %{site_id: site_id, actor: actor}}} = socket) do
     profile =
-      MishkaCommerce.store_profile!(tenant: site_id, actor: actor, not_found_error?: false)
+      MishkaCommerce.store_profile!(
+        tenant: site_id,
+        actor: actor,
+        load: :look,
+        not_found_error?: false
+      )
 
     assign(socket,
       profile: profile,

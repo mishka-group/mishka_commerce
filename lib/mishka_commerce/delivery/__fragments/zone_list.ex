@@ -11,7 +11,7 @@ defmodule MishkaCommerce.Delivery.Fragments.ZoneList do
   use Spark.Dsl.Fragment, of: Ash.Resource, extensions: [MishkaGervaz.Resource]
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
-  alias MishkaCommerceWeb.FieldTypes.Countries
+  alias MishkaCommerceWeb.FieldTypes.{Color, Countries, IconPick}
   alias MishkaCommerceWeb.FormTemplates.TypedPick
   alias MishkaCommerceWeb.Parts.Delivery.{Fields, Words, ZoneEntry}
   alias MishkaCommerceWeb.Templates.Cards.ZoneCard
@@ -32,7 +32,7 @@ defmodule MishkaCommerce.Delivery.Fragments.ZoneList do
         end
 
         preload do
-          always [:countries, :offered_count, :rates, :weight_unit]
+          always [:look, :countries, :offered_count, :rates, :weight_unit]
         end
       end
 
@@ -121,6 +121,20 @@ defmodule MishkaCommerce.Delivery.Fragments.ZoneList do
                 "Only countries that are in no zone yet. Move a country on the page of its zone."
               )
             end
+          end
+        end
+
+        field :color, Color do
+          ui do
+            span 2
+            label fn -> dgettext("mishka_gervaz", "Colour") end
+          end
+        end
+
+        field :icon, IconPick do
+          ui do
+            span 2
+            label fn -> dgettext("mishka_gervaz", "Icon") end
           end
         end
       end

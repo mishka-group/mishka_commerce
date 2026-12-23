@@ -24,6 +24,7 @@ defmodule MishkaCommerce.Delivery.ShippingZone do
     fragments: [
       MishkaCommerce.Resources.Fragments.DeliveryPolicies,
       MishkaCommerce.Resources.Fragments.EditedByPeople,
+      MishkaCommerce.Resources.Fragments.OwnTile,
       MishkaCommerce.Delivery.Fragments.Kept,
       MishkaCommerce.Delivery.Fragments.TakenAway,
       MishkaCommerce.Delivery.Fragments.ZoneList
@@ -36,7 +37,9 @@ defmodule MishkaCommerce.Delivery.ShippingZone do
   alias MishkaCommerce.Delivery.Calculations.WeightUnit
   alias MishkaCommerce.Delivery.Changes.ZonePlaces
   alias MishkaCommerce.Delivery.{ShippingRate, ZoneCountry}
+  alias MishkaCommerce.Resources.Calculations.OwnLook
 
+  @fields [:name, :color, :icon]
   @needed dgettext_noop("errors", "is required")
   @pick_one dgettext_noop("errors", "Pick at least one country.")
 
@@ -63,6 +66,7 @@ defmodule MishkaCommerce.Delivery.ShippingZone do
   guardedstruct do
     auto_wire true
     field :name, :string, derives: "sanitize(trim, squish)"
+    field :color, :string, derives: "sanitize(trim, downcase)"
   end
 
   actions do
@@ -71,7 +75,7 @@ defmodule MishkaCommerce.Delivery.ShippingZone do
         description "Makes a zone of countries that are in no other one."
         primary? not master?
         multitenancy if(master?, do: :allow_global, else: :enforce)
-        accept if(master?, do: [:site_id, :name], else: [:name])
+        accept if(master?, do: [:site_id | @fields], else: @fields)
         argument :countries, {:array, :string}, constraints: [max_length: 260]
         validate {TenantContext, require_master: master?}
         validate present(:name), message: @needed
@@ -83,10 +87,10 @@ defmodule MishkaCommerce.Delivery.ShippingZone do
     end
 
     update :update do
-      description "Gives it another name."
+      description "Gives it another name, colour or icon."
       primary? true
       require_atomic? false
-      accept [:name]
+      accept @fields
       validate {TenantContext, require_master: false}
       validate present(:name), message: @needed
     end
@@ -146,6 +150,18 @@ defmodule MishkaCommerce.Delivery.ShippingZone do
   calculations do
     calculate :weight_unit, :atom, WeightUnit,
       description: "In which unit the store writes a weight."
+
+    calculate :look,
+              :struct,
+              {OwnLook,
+               usual: "globe",
+               offered: ~w(globe pin home truck route send cloud sun flag store cart star)} do
+      public? true
+      filterable? false
+      sortable? false
+      constraints instance_of: MishkaCommerce.Catalogue.Look
+      description "Its tile: what every page draws of it."
+    end
   end
 
   aggregates do

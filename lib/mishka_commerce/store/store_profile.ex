@@ -50,7 +50,8 @@ defmodule MishkaCommerce.Store.StoreProfile do
     extensions: [AshEvents.Events, GuardedStruct.AshResource, MishkaGervaz.Resource],
     fragments: [
       MishkaCommerce.Resources.Fragments.SettingsPolicies,
-      MishkaCommerce.Resources.Fragments.EditedByPeople
+      MishkaCommerce.Resources.Fragments.EditedByPeople,
+      MishkaCommerce.Resources.Fragments.OwnTile
     ]
 
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
@@ -61,12 +62,13 @@ defmodule MishkaCommerce.Store.StoreProfile do
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
   alias MishkaCommerce.Events
   alias MishkaCommerce.Helpers.{Currencies, TimeZones}
+  alias MishkaCommerce.Resources.Calculations.OwnLook
   alias MishkaCommerce.Resources.Changes.{Ask, Tell}
   alias MishkaCommerce.Store.Validations.NoAmounts
-  alias MishkaCommerceWeb.FieldTypes.Countries
+  alias MishkaCommerceWeb.FieldTypes.{Color, Countries, IconPick}
   alias MishkaCommerceWeb.FormTemplates.TypedPick
 
-  @details [:legal_name, :address, :home_country, :phone, :weight_unit, :time_zone]
+  @details [:legal_name, :address, :home_country, :phone, :weight_unit, :time_zone, :color, :icon]
   @facts @details ++ [:currency, :order_prefix, :plan, :goal_minor]
   @needed dgettext_noop("errors", "is required")
   @names ["admin:dashboard:commerce:settings", "admin:api:commerce:settings"]
@@ -124,6 +126,8 @@ defmodule MishkaCommerce.Store.StoreProfile do
   guardedstruct do
     auto_wire true
 
+    field :color, :string, derives: "sanitize(trim, downcase)"
+
     field :legal_name, :string,
       derives: "sanitize(trim, squish) validate(optional=[string, max_len=80])"
 
@@ -158,7 +162,16 @@ defmodule MishkaCommerce.Store.StoreProfile do
 
       groups do
         group :details do
-          fields [:legal_name, :address, :home_country, :phone, :weight_unit, :time_zone]
+          fields [
+            :legal_name,
+            :address,
+            :home_country,
+            :phone,
+            :weight_unit,
+            :time_zone,
+            :color,
+            :icon
+          ]
 
           ui do
             columns 2
@@ -239,6 +252,27 @@ defmodule MishkaCommerce.Store.StoreProfile do
                 "Reports, \"today\" and the cut-off for same-day sending use this time."
               )
             end
+          end
+        end
+
+        field :color, Color do
+          ui do
+            span 2
+            label fn -> dgettext("mishka_gervaz", "Colour of its mark") end
+
+            description fn ->
+              dgettext(
+                "mishka_gervaz",
+                "The mark stands beside the name of the store. It is the logo of the site until you pick a colour or an icon."
+              )
+            end
+          end
+        end
+
+        field :icon, IconPick do
+          ui do
+            span 2
+            label fn -> dgettext("mishka_gervaz", "Icon of its mark") end
           end
         end
       end
@@ -576,6 +610,22 @@ defmodule MishkaCommerce.Store.StoreProfile do
     has_many :stock_levels, MishkaCommerce.Stock.StockLevel do
       source_attribute :site_id
       destination_attribute :site_id
+    end
+  end
+
+  calculations do
+    calculate :look,
+              :struct,
+              {OwnLook,
+               usual: "store",
+               picture: "site.logo",
+               offered: ~w(store gift cup leaf book phone laptop spark star brush home cart)} do
+      public? true
+      filterable? false
+      sortable? false
+      constraints instance_of: MishkaCommerce.Catalogue.Look
+
+      description "The mark of the store: its site's logo, or its tile once somebody chose a colour or an icon."
     end
   end
 

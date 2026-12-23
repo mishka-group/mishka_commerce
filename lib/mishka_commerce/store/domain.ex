@@ -13,6 +13,7 @@ defmodule MishkaCommerce.Store.Domain do
 
     resource MishkaCommerce.Store.StoreProfile do
       define :store_profile, action: :current
+      define :store_profiles_of_every_store, action: :master_read
       define :public_store_profile, action: :public_current
       define :update_store_profile, action: :update
       define :set_up_store, action: :system_set_up
