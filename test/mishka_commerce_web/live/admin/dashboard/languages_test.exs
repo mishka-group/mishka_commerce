@@ -289,17 +289,18 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.LanguagesTest do
     assert words(view, "commerce-languages-words-ar") =~ "1 of 2 in English"
   end
 
-  test "a language Commerce brings no words in says how many are missing, and where they are written",
+  test "a language whose words are not translated says how many, and where each kind is written",
        %{site: site} do
     SettingsState.put(site.id, "site.languages", %{"value" => ["en", "es", "th"]})
     all = length(MishkaCommerce.Areas.words())
-    note = "[data-testid=commerce-languages-unshipped-th]"
+    note = "[data-testid=commerce-languages-untranslated-th]"
 
     view = opened(site)
-    assert words(view, "commerce-languages-unshipped-th") =~ "no words of the pages in Thai"
-    assert words(view, "commerce-languages-unshipped-th") =~ "#{all} are not written yet"
-    refute has_element?(view, "[data-testid=commerce-languages-unshipped-es]")
-    refute has_element?(view, "[data-testid=commerce-languages-unshipped-en]")
+    assert words(view, "commerce-languages-untranslated-th") =~ "#{all} words are in English"
+    assert has_element?(view, "[data-testid=commerce-languages-untranslated-es]")
+    refute has_element?(view, "[data-testid=commerce-languages-untranslated-en]")
+    assert words(view, "commerce-languages-fixed-how") =~ "Whoever runs the site"
+    refute render(view) =~ ~r/Commerce (ships|brings)/
     refute has_element?(view, note <> " a")
 
     view = opened(site, @keeper ++ ["admin:dashboard:runtime:translation"])

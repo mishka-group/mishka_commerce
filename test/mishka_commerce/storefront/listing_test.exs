@@ -33,9 +33,6 @@ defmodule MishkaCommerce.Storefront.ListingTest do
 
   test "what can be ordered before it is there is called a pre-order" do
     assert MishkaCommerce.Storefront.Words.stock(:pre_order) == "Pre-order"
-
-    assert %{"es" => _, "ar" => _, "fa" => _, "ja" => _} =
-             MishkaCommerce.Storefront.Kit.words()["Pre-order"]
   end
 
   describe "a visitor never sees" do

@@ -45,6 +45,7 @@ defmodule MishkaCommerce.TenantTest do
   alias MishkaCommerce.Buyers.{Segment, SegmentMember}
   alias MishkaCommerce.Delivery.{Box, LocalDelivery, PickupPoint}
   alias MishkaCommerce.Delivery.{ShippingRate, ShippingZone, ZoneCountry}
+  alias MishkaCommerce.Mail
   alias MishkaCommerce.Offers.{Discount, DiscountCode, DiscountUse}
   alias MishkaCommerce.Orders.{Flow, FlowStep, Order, OrderEvent, OrderLine, Placing}
   alias MishkaCommerce.Pay
@@ -374,6 +375,11 @@ defmodule MishkaCommerce.TenantTest do
   end
 
   # Written only from a provider's word, which `test/mishka_commerce/pay` proves.
+  defp seeded(Mail.EmailTemplate, _now), do: %{email: "confirm", on: true}
+
+  defp seeded(Mail.Letter, _now),
+    do: %{email: "confirm", once: "one", channel: "email", language: "en", key: "k", words: %{}}
+
   defp seeded(Pay.Payment, now) do
     %{
       provider: "stripe",

@@ -30,7 +30,7 @@ defmodule MishkaCommerce.Orders.NotesTest do
 
   defp told(user) do
     Notification
-    |> Ash.Query.filter(user_id == ^user.id)
+    |> Ash.Query.filter(user_id == ^user.id and type == "commerce:order:noted")
     |> Ash.read!(authorize?: false, tenant: user.site_id)
   end
 

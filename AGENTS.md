@@ -171,9 +171,10 @@ and gitignored.
     `MishkaCmsCore.Gettext`; this repo has no backend and no `priv/gettext` of its own. No literal string in a
     template, a flash or a notice, and never `inspect/1` or an exception's text for a refusal: it is a translated
     sentence. Messages are MessageFormat 2; text that is stored or leaves a page is
-    `MishkaCmsCore.Localized.plain/3`; a permission name is written whole. While this repo is private its path is
-    never given to the core's collector of messages, which writes public files; how its translations ship is the
-    owner's decision (`FRICTION.md`). The way for each kind of text: `docs/agents/words.md`.
+    `MishkaCmsCore.Localized.plain/3`; a permission name is written whole. **An extension brings
+    English alone** (ADR 0060): no text in another language in `lib` or `priv`, but for the products of the sample shops.
+    The site translates it: a visitor's words on the CMS page Translations, the rest in its own catalogue, gathered by
+    `mix mishka_cms_core.gettext.collect`. The way for each kind of text: `docs/agents/words.md`.
 19. **The code style is the `mishka-code-design` skill, always**: its `SKILL.md` and the reference for the area, before
     writing or changing any Elixir here, even a small fix. No comment stands inside a function, a list or above a `defp`: a
     name or a `@doc` says it. An old comment is put right when its code changes anyway, not in a sweep. The skill is a copy of

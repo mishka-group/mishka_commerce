@@ -10,7 +10,7 @@ defmodule MishkaCommerce.Storefront.Policies do
 
   Commerce never makes one live by itself: a person reads our text (`text/4`) and publishes it as it is (`publish_text/4`), or starts a
   draft of it (`start/4`), changes it and publishes that. The text is a first wording and no advice of a lawyer, and says so on the
-  admin page.
+  admin page. It is written in English and translated in the catalogue of the site (`MishkaCommerce.Storefront.PolicyTexts`).
 
   A page that says who sells takes it from the settings of the store, read as the actor: who may not open those gets no page with them
   and publishes none, and a plugin is handed them only for a page that declares it says so (`seller: true`).
@@ -31,7 +31,7 @@ defmodule MishkaCommerce.Storefront.Policies do
   alias MishkaCommerce.Plugin.PolicyPage
   alias MishkaCommerce.Store.Helpers.ShopLanguages
   alias MishkaCommerce.Store.StoreProfile
-  alias MishkaCommerce.Storefront.{Address, Keeper, Kit, Pages, Visitor, Words}
+  alias MishkaCommerce.Storefront.{Address, Keeper, Pages, PolicyTexts, Visitor, Words}
 
   @kind "commerce:policy:"
   @built_in [
@@ -176,11 +176,11 @@ defmodule MishkaCommerce.Storefront.Policies do
   defp complete(%{seller: seller}) when seller in [:hidden, :lacks], do: {:error, seller}
   defp complete(_text), do: :ok
 
-  defp title(%{label: label}, language),
-    do: Kit.nearest(Kit.words()[label] || %{}, language) || label
-
   @doc """
-  The text a page of rules starts with, for `actor` to read before it is published: `%{title:, language:, parts:, seller:, phone?:}`.
+  The text a page of rules starts with, for `actor` to read before it is published: `%{title:, language:, parts:, english?:, seller:, phone?:}`.
+
+  It is in the language of the shop, and `english?` is true where ours is in English instead, since the catalogue of the site has no
+  translation of it. A plugin answers for the language of its own.
 
   `seller` is how it says who sells: `:none` when the page does not, `:told`, `:lacks` while the legal name or the address is not
   filled in, and `:hidden` for an actor who may not read the settings of the store. A line that says so stands in place of the
@@ -196,11 +196,15 @@ defmodule MishkaCommerce.Storefront.Policies do
       {seller, words, phone?} =
         if kind.seller, do: seller(actor, site_id, opts), else: {:none, nil, false}
 
+      {parts, english?} =
+        parts(kind, if(words, do: Map.put(store, :seller, words), else: store))
+
       {:ok,
        %{
-         title: title(kind, language),
+         title: PolicyTexts.title(kind.label, language),
          language: language,
-         parts: parts(kind, if(words, do: Map.put(store, :seller, words), else: store)),
+         parts: parts,
+         english?: english?,
          seller: seller,
          phone?: phone?
        }}
@@ -290,12 +294,13 @@ defmodule MishkaCommerce.Storefront.Policies do
     """
   end
 
-  defp parts(%{plugin: nil, slug: slug}, store), do: Kit.policy(slug, store)
+  defp parts(%{plugin: nil, slug: slug}, %{language: language} = store),
+    do: PolicyTexts.said(slug, language, %{name: store.name, seller: store[:seller]})
 
-  defp parts(%{plugin: plugin}, store) do
-    case Failure.guarded(plugin, :text, [store]) do
-      {:ok, [_ | _] = parts} -> parts
-      _failed -> []
+  defp parts(%{plugin: plugin}, %{language: language} = store) do
+    case Languages.speaking(language, fn -> Failure.guarded(plugin, :text, [store]) end) do
+      {:ok, [_ | _] = parts} -> {parts, false}
+      _failed -> {[], false}
     end
   end
 
@@ -303,11 +308,14 @@ defmodule MishkaCommerce.Storefront.Policies do
     paragraphs =
       text
       |> String.split(~r/\R{2,}/, trim: true)
-      |> Enum.map_join("\n", &~s(    <p class="whitespace-pre-line leading-7">#{plain(&1)}</p>))
+      |> Enum.map_join(
+        "\n",
+        &~s(    <p class="whitespace-pre-line leading-7" dir="auto">#{plain(&1)}</p>)
+      )
 
     """
       <section class="flex flex-col gap-3">
-        <h2 class="text-xl font-semibold">#{plain(title)}</h2>
+        <h2 class="text-xl font-semibold" dir="auto">#{plain(title)}</h2>
     #{paragraphs}
       </section>\
     """

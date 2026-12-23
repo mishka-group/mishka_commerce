@@ -48,6 +48,7 @@ defmodule MishkaCommerce.Buyers.StoreCredit do
   alias MishkaCommerce.Amount
   alias MishkaCommerce.Buyers.Changes.Posted
   alias MishkaCommerce.Buyers.{Helpers, MoveCredit}
+  alias MishkaCommerce.Buyers.Signals
   alias MishkaCommerce.Buyers.Signals.CustomerMerged
   alias MishkaCommerce.Resources.Calculations.{DoneBy, StoreTime}
 
@@ -123,6 +124,7 @@ defmodule MishkaCommerce.Buyers.StoreCredit do
       change set_attribute(:source, nil), where: argument_equals(:way, :take)
       change relate_actor(:actor)
       change Posted
+      emit Signals, :credit_posted, fields: [:customer_id, credit_id: :id]
     end
 
     create :system_refund do
@@ -132,6 +134,7 @@ defmodule MishkaCommerce.Buyers.StoreCredit do
       validate present(:refund_id)
       change set_attribute(:kind, :refund)
       change Posted
+      emit Signals, :credit_posted, fields: [:customer_id, credit_id: :id]
     end
 
     create :system_spend do
