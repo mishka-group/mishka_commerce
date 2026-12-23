@@ -8,11 +8,9 @@ defmodule MishkaCommerce.Pay.SettlingTest do
   import Ecto.Query, only: [from: 2]
   import MishkaCommerce.Test.Pay
 
-  alias MishkaCommerce.{Money, Pay, Repo}
+  alias MishkaCommerce.{Pay, Repo}
 
   @paid "payment_intent.succeeded"
-
-  defp money(minor, currency \\ "USD"), do: Money.new(minor, currency) |> elem(1)
 
   # A checkout of the current store, opened with the keys it is in now.
   defp opened(world, minor \\ 5000) do
@@ -40,7 +38,7 @@ defmodule MishkaCommerce.Pay.SettlingTest do
     said =
       Map.merge(
         %{
-          "amount" => checkout.total_minor,
+          "amount" => minor(checkout.total),
           "metadata" => %{"mishka_pay_reference" => checkout.id}
         },
         more
@@ -68,7 +66,7 @@ defmodule MishkaCommerce.Pay.SettlingTest do
       id: id,
       cart_id: checkout.cart_id,
       cart_version: checkout.cart_version,
-      total: Pay.Checkout.total(checkout)
+      total: checkout.total
     }
 
     Pay.settle(checkout, payment, Map.merge(order, other))
@@ -150,7 +148,7 @@ defmodule MishkaCommerce.Pay.SettlingTest do
 
     # The caller's own idea of the terms counts for nothing: the stored ones do.
     assert {:error, :another_amount} =
-             settle(%{two | total_minor: 1}, paid(world, "pi_2", two, %{"amount" => 1}), id())
+             settle(%{two | total: money(1)}, paid(world, "pi_2", two, %{"amount" => 1}), id())
 
     three = opened(world)
 

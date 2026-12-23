@@ -8,7 +8,7 @@ defmodule MishkaCommerceWeb.Parts.Pay.ProviderEntry do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Localized
-  alias MishkaCommerce.Money
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Pay.Keys
   alias MishkaCommerce.Plugin.PayWay
   alias MishkaCommerceWeb.Parts.Pay.Words
@@ -53,7 +53,7 @@ defmodule MishkaCommerceWeb.Parts.Pay.ProviderEntry do
   def of_the_money(%{share: share}), do: Words.percent(share)
 
   defp fees(%{by_hand: true}), do: gettext("None")
-  defp fees(%{sums: %{fees: fees}}), do: Money.format(fees)
+  defp fees(%{sums: %{fees: fees}}), do: Amount.words(fees)
 
   defp account(%{state: :not_connected}), do: gettext("not connected")
   defp account(%{state: :broken}), do: gettext("takes no new payments")

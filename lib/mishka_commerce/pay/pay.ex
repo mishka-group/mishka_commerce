@@ -70,8 +70,8 @@ defmodule MishkaCommerce.Pay do
 
   require Ash.Query
 
+  alias MishkaCommerce.{Amount, Events, PluginRun, Settings}
   alias MishkaCommerce.Carts.Snapshot
-  alias MishkaCommerce.{Events, Money, PluginRun, Settings}
 
   alias MishkaCommerce.Pay.{
     Checkout,
@@ -123,7 +123,7 @@ defmodule MishkaCommerce.Pay do
       change of what it holds or costs), and how many times it was tried
     * `:snapshot` - what is being bought, a `MishkaCommerce.Carts.Snapshot`: the order of this attempt is written from
       it (`MishkaCommerce.Carts.Snapshot.of/1` of the checkout), whatever the cart becomes meanwhile
-    * `:total` - a `MishkaCommerce.Money`, what the buyer pays: the total of the snapshot, or it is refused
+    * `:total` - a `Money`, what the buyer pays: the total of the snapshot, or it is refused
     * `:tax` - the `MishkaCommerce.Pay.TaxAnswer` that is in the total, or `nil` when
       `MishkaCommerce.Pay.Tax.calculate/3` said the store collects none. It has to be said
     * `:lines` - `%{name:, quantity:, unit: Money}` each, shown on the provider's page (optional)
@@ -138,14 +138,17 @@ defmodule MishkaCommerce.Pay do
   written at once.
   """
   @spec checkout(String.t(), map()) :: {:ok, map()} | {:error, String.t()}
-  def checkout(
-        site_id,
-        %{way: key, cart_version: _, snapshot: %Snapshot{}, total: %Money{minor: minor}, tax: tax} =
-          asked
-      )
-      when minor > 0 do
+  def checkout(site_id, %{cart_version: _, snapshot: %Snapshot{}, total: total, tax: _} = asked) do
     :ok = Moves.outside!("checkout/2")
 
+    cond do
+      Money.zero?(total) -> free(site_id, asked)
+      Money.positive?(total) and is_map_key(asked, :way) -> priced(site_id, asked)
+      true -> nothing()
+    end
+  end
+
+  defp priced(site_id, %{way: key, tax: tax} = asked) do
     with %WayInfo{} = way <- Enum.find(ways(site_id, sale(asked)), gone(), &(&1.key == key)),
          :ok <- taxed(tax, site_id, asked, way.key_set),
          :ok <- summed(asked),
@@ -154,11 +157,7 @@ defmodule MishkaCommerce.Pay do
     end
   end
 
-  def checkout(
-        site_id,
-        %{cart_version: _, snapshot: %Snapshot{}, total: %Money{minor: 0}, tax: tax} = asked
-      ) do
-    :ok = Moves.outside!("checkout/2")
+  defp free(site_id, %{tax: tax} = asked) do
     way = %{key: @free, provider: @free, by_hand: false, key_set: free_key_set(site_id)}
 
     with :ok <- taxed(tax, site_id, asked, way.key_set),
@@ -167,14 +166,6 @@ defmodule MishkaCommerce.Pay do
       Opening.open(checkout, %{})
     end
   end
-
-  def checkout(_site_id, %{
-        cart_version: _version,
-        snapshot: %Snapshot{},
-        total: _total,
-        tax: _tax
-      }),
-      do: {:error, gettext("There is nothing to pay.")}
 
   defp free_key_set(site_id) do
     modes = for %{state: :on, mode: mode} <- connections(site_id), do: mode
@@ -202,12 +193,12 @@ defmodule MishkaCommerce.Pay do
     asked = Map.merge(asked, %{total: figures.to_ask, lines: nil})
 
     with :ok <- still_there(order),
-         true <- figures.to_ask.minor > 0 || nothing(),
+         true <- Money.positive?(figures.to_ask) || nothing(),
          %WayInfo{} = way <- Enum.find(ways(site_id, sale(asked)), gone(), &(&1.key == key)),
          :ok <- own_money(way, own_keys(order)),
-         terms = way_terms(way, hold?(way, site_id), total.currency),
+         terms = way_terms(way, hold?(way, site_id)),
          {:ok, checkout} <- Opening.order_terms(site_id, order, terms) do
-      open(checkout, way, %{asked | total: Checkout.total(checkout)})
+      open(checkout, way, %{asked | total: checkout.total})
     end
   end
 
@@ -270,18 +261,17 @@ defmodule MishkaCommerce.Pay do
   defdelegate figures(site_id, order_id, total, key_set \\ nil), to: Figures, as: :of
 
   defp summed(%{snapshot: bought, total: total, tax: tax}) do
-    if Snapshot.total(bought) == total and tax_in(bought) == counted(tax),
+    if Amount.same?(Snapshot.total(bought), total) and taxed_as?(bought, tax),
       do: :ok,
       else: {:error, gettext("The total of this cart has to be worked out again.")}
   end
 
-  defp tax_in(%{tax_minor: 0}), do: {0, nil}
-  defp tax_in(%{tax_minor: minor, tax_included: included}), do: {minor, included}
+  defp taxed_as?(bought, nil), do: Money.zero?(Snapshot.tax(bought))
 
-  defp counted(%TaxAnswer{tax_minor: minor, in_prices: in_prices}) when minor > 0,
-    do: {minor, in_prices}
-
-  defp counted(_no_tax), do: {0, nil}
+  defp taxed_as?(bought, %TaxAnswer{tax: tax, in_prices: in_prices}) do
+    Amount.same?(Snapshot.tax(bought), tax) and
+      (Money.zero?(tax) or bought.tax_included == in_prices)
+  end
 
   defp gone, do: {:error, gettext("This way to pay is not offered now. Pick another one.")}
 
@@ -296,7 +286,7 @@ defmodule MishkaCommerce.Pay do
   end
 
   defp taxed(%TaxAnswer{} = tax, site_id, asked, key_set) do
-    sale = %{cart_id: asked.cart_id, currency: asked.total.currency, key_set: key_set}
+    sale = %{cart_id: asked.cart_id, currency: to_string(asked.total.currency), key_set: key_set}
     if Tax.holds?(tax, site_id, sale), do: :ok, else: count_again()
   end
 
@@ -309,8 +299,8 @@ defmodule MishkaCommerce.Pay do
     asked
     |> Map.take([:cart_id, :cart_version, :attempt])
     |> Map.put(:snapshot, kept(asked))
-    |> Map.put(:total_minor, asked.total.minor)
-    |> Map.merge(way_terms(way, hold, asked.total.currency))
+    |> Map.put(:total, asked.total)
+    |> Map.merge(way_terms(way, hold))
   end
 
   defp kept(%{snapshot: bought, tax: nil}), do: Snapshot.dump(bought)
@@ -320,12 +310,11 @@ defmodule MishkaCommerce.Pay do
     Snapshot.dump(%{bought | tax: who})
   end
 
-  defp way_terms(way, hold, currency) do
+  defp way_terms(way, hold) do
     %{
       way: way.key,
       provider: way.provider,
       key_set: way.key_set,
-      currency: currency,
       by_hand: way.by_hand,
       hold: hold
     }
@@ -385,23 +374,16 @@ defmodule MishkaCommerce.Pay do
 
   defp items(%{total: total} = asked) do
     lines = Map.get(asked, :lines) || []
-    sum = Enum.reduce(lines, 0, &(&2 + &1.unit.minor * &1.quantity))
-    whole? = Enum.all?(lines, &(&1.unit.minor > 0 and &1.unit.currency == total.currency))
 
-    if whole? and sum == total.minor,
-      do: Enum.map(lines, &item(&1.name, &1.quantity, &1.unit)),
-      else: [item(gettext("Your order"), 1, total)]
+    if lines != [] and Enum.all?(lines, &charged_in?(&1.unit, total.currency)) and
+         lines |> Enum.map(&{&1.unit, &1.quantity}) |> Amount.sum() |> Amount.same?(total),
+       do: Enum.map(lines, &item(&1.name, &1.quantity, &1.unit)),
+       else: [item(gettext("Your order"), 1, total)]
   end
 
-  defp item(name, quantity, unit),
-    do: %{name: name, quantity: quantity, amount: to_pay(unit)}
+  defp charged_in?(unit, currency), do: unit.currency == currency and Money.positive?(unit)
 
-  @doc "An amount of the shop as mishka_pay takes it. One below zero is a mistake in the code and raises."
-  @spec to_pay(Money.t()) :: Elixir.Money.t()
-  def to_pay(%Money{} = money) do
-    {:ok, money} = Money.to_pay(money)
-    money
-  end
+  defp item(name, quantity, unit), do: %{name: name, quantity: quantity, amount: unit}
 
   @doc """
   Reads a stored attempt at its provider, for the page a buyer comes back to: a payment on it is written as a message
@@ -420,10 +402,10 @@ defmodule MishkaCommerce.Pay do
     :ok = Moves.outside!("place_order/1")
     now = Moves.now(checkout)
 
-    case {now, money_of(now)} do
-      {%{total_minor: 0}, _none} -> placed_free(now)
-      {_checkout, nil} -> :later
-      {_checkout, payment} -> Driving.drive(payment)
+    case {Money.zero?(now.total), money_of(now)} do
+      {true, _none} -> placed_free(now)
+      {false, nil} -> :later
+      {false, payment} -> Driving.drive(payment)
     end
   end
 
@@ -566,7 +548,7 @@ defmodule MishkaCommerce.Pay do
 
   defp money(amount, currency) do
     {:ok, money} = MishkaPay.Money.new(amount, currency)
-    Money.from_pay(money)
+    money
   end
 
   @doc """

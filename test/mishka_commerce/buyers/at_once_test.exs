@@ -10,9 +10,11 @@ defmodule MishkaCommerce.Buyers.AtOnceTest do
   import MishkaCommerce.Test.World
 
   alias MishkaCmsCore.Test.Factory, as: Core
-  alias MishkaCommerce.Buyers
+  alias MishkaCommerce.{Amount, Buyers}
   alias MishkaCommerce.Buyers.{Customer, StoreCredit}
   alias MishkaCommerce.Test.AtOnce
+
+  defp usd(text), do: Amount.of("USD", text)
 
   defp done(answers), do: Enum.count(answers, &match?({:ok, _row}, &1))
 
@@ -20,30 +22,31 @@ defmodule MishkaCommerce.Buyers.AtOnceTest do
 
   test "eight orders that spend the last credit at once leave nothing below zero" do
     AtOnce.committed(fn ->
-      world = world() |> store(:kiln) |> customer(:mara) |> credit(:mara, 1000)
+      world = world() |> store(:kiln) |> customer(:mara) |> credit(:mara, "10.00")
       mara = thing(world, :mara)
 
-      answers = AtOnce.run(8, fn _n -> Buyers.spend_credit(mara, 300, Ash.UUID.generate()) end)
+      answers =
+        AtOnce.run(8, fn _n -> Buyers.spend_credit(mara, usd("3.00"), Ash.UUID.generate()) end)
 
       assert done(answers) == 3
-      assert Buyers.credit(mara).minor == 100
+      assert Amount.plain(Buyers.credit(mara)) == "1.00"
 
       # Each line was counted against the one before it.
-      assert world |> rows(StoreCredit) |> Enum.map(& &1.balance_after_minor) |> Enum.sort() ==
-               [100, 400, 700, 1000]
+      left = world |> rows(StoreCredit) |> Enum.map(& &1.balance_after) |> Enum.sort(Amount)
+      assert Enum.map(left, &Amount.plain/1) == ["1.00", "4.00", "7.00", "10.00"]
     end)
   end
 
   test "one order that pays twice at once pays once" do
     AtOnce.committed(fn ->
-      world = world() |> store(:kiln) |> customer(:mara) |> credit(:mara, 1000)
+      world = world() |> store(:kiln) |> customer(:mara) |> credit(:mara, "10.00")
       order_id = Ash.UUID.generate()
 
       answers =
-        AtOnce.run(5, fn _n -> Buyers.spend_credit(thing(world, :mara), 100, order_id) end)
+        AtOnce.run(5, fn _n -> Buyers.spend_credit(thing(world, :mara), usd("1.00"), order_id) end)
 
       assert done(answers) == 1
-      assert Buyers.credit(thing(world, :mara)).minor == 900
+      assert Amount.plain(Buyers.credit(thing(world, :mara))) == "9.00"
     end)
   end
 
@@ -53,8 +56,8 @@ defmodule MishkaCommerce.Buyers.AtOnceTest do
         world()
         |> store(:kiln)
         |> person(:owner)
-        |> customer(:mara, credit: 500)
-        |> customer(:old_mara, credit: 700)
+        |> customer(:mara, credit: "5.00")
+        |> customer(:old_mara, credit: "7.00")
 
       ways = %{1 => {:mara, :old_mara}, 2 => {:old_mara, :mara}}
 
@@ -66,8 +69,8 @@ defmodule MishkaCommerce.Buyers.AtOnceTest do
 
       assert done(answers) == 1
 
-      assert [%{credit_minor: 1200}] =
-               MishkaCommerce.list_customers!([load: [:credit_minor]] ++ as(world))
+      assert [%{credit: left}] = MishkaCommerce.list_customers!([load: [:credit]] ++ as(world))
+      assert Amount.plain(left) == "12.00"
 
       assert world |> rows(Customer) |> Enum.count(& &1.merged_into_id) == 1
     end)
@@ -80,7 +83,7 @@ defmodule MishkaCommerce.Buyers.AtOnceTest do
         |> store(:kiln)
         |> person(:owner)
         |> customer(:mara)
-        |> customer(:old_mara, credit: 700)
+        |> customer(:old_mara, credit: "7.00")
 
       [_merged, spent] =
         AtOnce.run(2, fn
@@ -92,12 +95,12 @@ defmodule MishkaCommerce.Buyers.AtOnceTest do
             )
 
           2 ->
-            Buyers.spend_credit(thing(world, :old_mara), 200, Ash.UUID.generate())
+            Buyers.spend_credit(thing(world, :old_mara), usd("2.00"), Ash.UUID.generate())
         end)
 
-      left = Enum.sum_by(rows(world, StoreCredit), & &1.amount_minor)
-      assert left == if(match?({:ok, _line}, spent), do: 500, else: 700)
-      assert Buyers.credit(thing(world, :mara)).minor == left
+      left = world |> rows(StoreCredit) |> Enum.map(&{&1.amount, 1}) |> Amount.sum()
+      assert Amount.plain(left) == if(match?({:ok, _line}, spent), do: "5.00", else: "7.00")
+      assert Amount.same?(Buyers.credit(thing(world, :mara)), left)
     end)
   end
 

@@ -283,10 +283,13 @@ defmodule MyShop.Wallet do
     method: "wallet",
     buyer_text: "You confirm it in the app of your bank."
 
-  @most 50_000
+  alias MishkaCommerce.Amount
+
+  @most 500
 
   @impl true
-  def fits?(%{total: %{minor: minor}}, _site_id), do: minor <= @most
+  def fits?(%{total: total}, _site_id),
+    do: Amount.compare(total, Amount.of(total.currency, @most)) != :gt
 end
 ```
 
@@ -301,14 +304,16 @@ end
 defmodule MyShop.WalletTest do
   use MishkaCommerce.Test.PayWayCase,
     plugin: MyShop.Wallet,
-    sale: %{total: %{minor: 50_001, currency: "USD"}, delivery: nil},
+    sale: %{total: MishkaCommerce.Amount.of("USD", "500.01"), delivery: nil},
     async: true
 
-  test "a bigger order pays another way", %{store: store} do
-    fits = &MyShop.Wallet.fits?(%{total: %{minor: &1, currency: "USD"}}, store.site.id)
+  alias MishkaCommerce.Amount
 
-    assert fits.(50_000)
-    refute fits.(50_001)
+  test "a bigger order pays another way", %{store: store} do
+    fits = &MyShop.Wallet.fits?(%{total: Amount.of("USD", &1)}, store.site.id)
+
+    assert fits.("500.00")
+    refute fits.("500.01")
   end
 end
 ```
@@ -326,6 +331,7 @@ defmodule MyShop.FixedTax do
     on_by_default: false,
     priority: 10
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Pay.TaxAnswer
 
   @percent 10
@@ -336,26 +342,28 @@ defmodule MyShop.FixedTax do
   @impl true
   def calculate(%{lines: lines, delivery: delivery, in_prices: in_prices} = request) do
     taxed =
-      for line <- lines, do: %{reference: line.reference, tax_minor: tax(line.amount, in_prices)}
+      for line <- lines, do: %{reference: line.reference, tax: tax(line.amount, in_prices)}
 
-    delivery = tax(delivery, in_prices)
+    delivery = if delivery, do: tax(delivery, in_prices)
+    parts = Enum.reject([delivery | Enum.map(taxed, & &1.tax)], &is_nil/1)
 
     TaxAnswer.builder(%{
       site_id: request.site_id,
       currency: request.currency,
       in_prices: in_prices,
       lines: taxed,
-      delivery_minor: delivery,
-      tax_minor: delivery + Enum.sum_by(taxed, & &1.tax_minor)
+      delivery: delivery,
+      tax: Amount.total(parts, request.currency)
     })
   end
 
   @impl true
   def record(_answer, _reference), do: :ok
 
-  defp tax(nil, _in_prices), do: 0
-  defp tax(%{minor: minor}, true), do: div(minor * @percent, 100 + @percent)
-  defp tax(%{minor: minor}, false), do: div(minor * @percent, 100)
+  defp tax(amount, false), do: Amount.percent(amount, @percent)
+
+  defp tax(amount, true),
+    do: amount |> Money.mult!(@percent) |> Money.div!(100 + @percent) |> Amount.round()
 end
 ```
 

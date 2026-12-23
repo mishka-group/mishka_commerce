@@ -11,10 +11,16 @@ defmodule MishkaCommerce.Pay.GoingBack do
 
   use GuardedStruct
 
+  alias MishkaCommerce.Amount
+
   guardedstruct authorized_fields: true do
     sub_field :refunds, list(struct()), structs: true, authorized_fields: true, default: [] do
       field :reference, String.t(), enforce: true, derives: "validate(string, not_empty)"
-      field :minor, integer(), enforce: true, derives: "validate(integer, min_len=1)"
+
+      field :amount, map(),
+        enforce: true,
+        validator: {Amount, :kept_field},
+        doc: "How much, as `MishkaCommerce.Amount.kept/1` keeps it."
 
       field :state, String.t(),
         default: "asked",
@@ -29,9 +35,8 @@ defmodule MishkaCommerce.Pay.GoingBack do
         derives: "validate(optional=[string])",
         doc: "When the provider said yes, as ISO 8601 text."
 
-      field :outside, integer(),
-        default: 0,
-        derives: "validate(integer, min_len=0)",
+      field :outside, map(),
+        validator: {Amount, :kept_field},
         doc: "What the provider's sum had by then that no refund of ours explains."
     end
   end
@@ -79,33 +84,41 @@ defmodule MishkaCommerce.Pay.GoingBack do
   @spec sent?(payment()) :: boolean()
   def sent?(payment), do: payment |> refunds() |> Enum.any?(&(&1.state == "sent"))
 
-  @doc "What is asked to be given back and is not in the provider's sum, in the smallest unit."
-  @spec minor(payment()) :: non_neg_integer()
-  def minor(payment),
-    do: payment |> refunds() |> Enum.reject(&(&1.state == "seen")) |> Enum.sum_by(& &1.minor)
+  @doc "How much one refund is of."
+  @spec amount(%{:amount => map(), optional(atom()) => any()}) :: Money.t()
+  def amount(%{amount: kept}), do: %Money{} = Amount.held(kept)
+
+  @doc "What is asked to be given back and is not in the provider's sum."
+  @spec asked(payment()) :: Money.t()
+  def asked(payment),
+    do: payment |> refunds() |> Enum.reject(&(&1.state == "seen")) |> together(payment)
+
+  defp together(refunds, %{currency: currency}),
+    do: refunds |> Enum.map(&amount/1) |> Amount.total(currency)
 
   @doc """
-  Whether a payment that `refunded` minor units went back of has the refund `reference` in it, though its answer was
+  Whether a payment of which `refunded` went back has the refund `reference` in it, though its answer was
   lost. Another refund whose answer was lost too may be the one it is: then nobody knows.
   """
-  @spec in_sum?(payment(), String.t(), non_neg_integer()) :: boolean() | :unknown
+  @spec in_sum?(payment(), String.t(), Money.t()) :: boolean() | :unknown
   def in_sum?(payment, reference, refunded) do
     {[ours], others} = payment |> refunds() |> Enum.split_with(&(&1.reference == reference))
     {open, known} = Enum.split_with(others, &(&1.state == "asked"))
-    more = refunded - ours.outside - Enum.sum_by(known, & &1.minor)
+    before = Enum.reject([Amount.held(ours.outside), together(known, payment)], &is_nil/1)
+    more = Enum.reduce(before, refunded, &Money.sub!(&2, &1))
 
     cond do
-      more < ours.minor -> false
-      more - Enum.sum_by(open, & &1.minor) < ours.minor -> :unknown
+      Amount.compare(more, amount(ours)) == :lt -> false
+      Amount.compare(Money.sub!(more, together(open, payment)), amount(ours)) == :lt -> :unknown
       true -> true
     end
   end
 
-  @doc "What went back of a payment by nobody of ours, of the `refunded` minor units of its provider's sum."
-  @spec outside(payment(), non_neg_integer()) :: non_neg_integer()
+  @doc "What went back of a payment by nobody of ours, of the `refunded` of its provider's sum."
+  @spec outside(payment(), Money.t()) :: Money.t()
   def outside(payment, refunded) do
-    seen = for %{state: "seen", minor: minor} <- refunds(payment), do: minor
-    max(refunded - Enum.sum(seen), 0)
+    seen = payment |> refunds() |> Enum.filter(&(&1.state == "seen"))
+    Amount.left(refunded, together(seen, payment))
   end
 
   defp kept(refunds), do: %{refunds: Enum.map(refunds, &plain/1)}

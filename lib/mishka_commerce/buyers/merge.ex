@@ -43,7 +43,6 @@ defmodule MishkaCommerce.Buyers.Merge do
   alias Ash.Error.Changes.InvalidChanges
   alias MishkaCommerce.Buyers.{Address, Customer, CustomerNote, Helpers, Signals}
   alias MishkaCommerce.Buyers.Changes.StillHere
-  alias MishkaCommerce.Money
   alias MishkaCommerce.Offers.DiscountUse
   alias MishkaCommerce.Orders.Order
 
@@ -94,10 +93,11 @@ defmodule MishkaCommerce.Buyers.Merge do
   end
 
   defp credit(id, opts) do
-    case Helpers.balance(id, opts[:tenant]) do
-      %{minor: 0} -> %{key: :credit, count: 0, amount: nil}
-      money -> %{key: :credit, count: 1, amount: money}
-    end
+    left = Helpers.balance(id, opts[:tenant])
+
+    if Money.zero?(left),
+      do: %{key: :credit, count: 0, amount: nil},
+      else: %{key: :credit, count: 1, amount: left}
   end
 
   @doc "Why `one` and `other` cannot become one customer, or nil when they can."

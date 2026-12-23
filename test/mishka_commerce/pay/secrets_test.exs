@@ -89,7 +89,7 @@ defmodule MishkaCommerce.Pay.SecretsTest do
                    cart_version: "v1",
                    snapshot: bought(100),
                    attempt: 1,
-                   total: MishkaCommerce.Money.new(100, "USD") |> elem(1),
+                   total: money(100),
                    success_url: "https://shop.test/a",
                    cancel_url: "https://shop.test/b"
                  })

@@ -10,7 +10,7 @@ defmodule MishkaCommerceWeb.Parts.Pay.NeedsRow do
 
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Localized
-  alias MishkaCommerce.{Money, Pay}
+  alias MishkaCommerce.{Amount, Pay}
   alias MishkaCommerce.Pay.Trouble
   alias MishkaCommerce.Permissions
   alias MishkaCommerceWeb.Parts.Pay.Words
@@ -33,12 +33,12 @@ defmodule MishkaCommerceWeb.Parts.Pay.NeedsRow do
   @doc "What the page of an order says of it first: it is gone, or it came and is not needed."
   @spec title(map()) :: String.t()
   def title(%{needs: :money_gone} = payment),
-    do: gettext("{$amount} of this order is gone", amount: Money.format(Pay.amount(payment)))
+    do: gettext("{$amount} of this order is gone", amount: Amount.words(Pay.amount(payment)))
 
   def title(payment),
     do:
       gettext("{$amount} came that this order does not need",
-        amount: Money.format(Pay.amount(payment))
+        amount: Amount.words(Pay.amount(payment))
       )
 
   @doc "Whether `payment` can be given back, and nobody decided so yet. Never what an order has."

@@ -138,9 +138,9 @@ defmodule MishkaCommerce.Amount do
   @spec compare(Money.t(), Money.t()) :: :lt | :eq | :gt
   def compare(%Money{} = one, %Money{} = other), do: Money.compare!(one, other)
 
-  @doc "Whether two amounts are the same, where one or both may be nothing."
+  @doc "Whether two amounts are the same, where one or both may be nothing. Two of different currencies are not."
   @spec same?(Money.t() | nil, Money.t() | nil) :: boolean()
-  def same?(%Money{} = one, %Money{} = other), do: compare(one, other) == :eq
+  def same?(%Money{} = one, %Money{} = other), do: Money.equal?(one, other)
   def same?(one, other), do: is_nil(one) and is_nil(other)
 
   @doc "What the units of things cost together, `{price, units}` each, all of one currency."
@@ -149,6 +149,17 @@ defmodule MishkaCommerce.Amount do
     priced
     |> Enum.map(fn {price, units} -> Money.mult!(price, units) end)
     |> Enum.reduce(&Money.add!/2)
+  end
+
+  @doc "What amounts come to together: nothing in `currency` when there are none."
+  @spec total([Money.t()], String.t() | atom()) :: Money.t()
+  def total(amounts, currency), do: Enum.reduce(amounts, of(currency, 0), &Money.add!/2)
+
+  @doc "What is left of `one` once `other` is taken off it, never below nothing."
+  @spec left(Money.t(), Money.t()) :: Money.t()
+  def left(%Money{currency: currency} = one, %Money{} = other) do
+    rest = Money.sub!(one, other)
+    if Money.negative?(rest), do: of(currency, 0), else: rest
   end
 
   @doc "The smallest amount above nothing that `currency` has: a cent, a yen, a fils."

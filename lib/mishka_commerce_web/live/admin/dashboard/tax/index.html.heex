@@ -136,7 +136,7 @@ SPDX-License-Identifier: Apache-2.0
           data-testid="commerce-tax-answer"
         >
           <p :if={!@answer} class="m-0 text-xs font-medium text-[#6f6d68]">
-            {gettext("A cart of {$amount} is tried.", amount: Money.format(@cart))}
+            {gettext("A cart of {$amount} is tried.", amount: Amount.words(@cart))}
           </p>
           <div :if={@answer == :asked} class="mk-skel h-24 w-full rounded"></div>
           <Components.banner

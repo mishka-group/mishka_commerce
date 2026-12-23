@@ -24,13 +24,13 @@ defmodule MishkaCommerce.Pay.TaxTest do
 
   import MishkaCommerce.Test.Pay
 
-  alias MishkaCommerce.{Events, Money, Pay}
+  alias MishkaCommerce.{Events, Pay}
   alias MishkaCommerce.Pay.{Tax, TaxAnswer}
   alias MishkaCommerce.Test.Provider
 
   @cart "0193e1a0-0000-7000-8000-000000000001"
 
-  defp usd(minor), do: Money.new(minor, "USD") |> elem(1)
+  defp usd(minor), do: money(minor)
 
   defp cart(more) do
     Map.merge(
@@ -56,11 +56,12 @@ defmodule MishkaCommerce.Pay.TaxTest do
 
   describe "with a tax service" do
     test "each line has its tax, and the delivery its own" do
-      assert {:ok, %TaxAnswer{tax_minor: 350, delivery_minor: 50, in_prices: true} = answer} =
-               count(ready())
+      assert {:ok, %TaxAnswer{in_prices: true} = answer} = count(ready())
+      assert {350, 50} = {minor(answer.tax), minor(answer.delivery)}
 
-      assert {200, 100} = {TaxAnswer.of_line(answer, "a"), TaxAnswer.of_line(answer, "b")}
-      assert TaxAnswer.of_line(answer, "c") == 0
+      assert [200, 100, 0] =
+               Enum.map(["a", "b", "c"], &minor(TaxAnswer.of_line(answer, &1)))
+
       assert answer.key_set == :test
 
       assert_received {:asked, "POST", _path, _key,
@@ -73,7 +74,8 @@ defmodule MishkaCommerce.Pay.TaxTest do
         |> setting("commerce.tax.in_prices", false)
         |> setting("commerce.tax.on_delivery", false)
 
-      assert {:ok, %{tax_minor: 300, delivery_minor: 0, in_prices: false}} = count(world)
+      assert {:ok, %{in_prices: false} = answer} = count(world)
+      assert {300, 0} = {minor(answer.tax), minor(answer.delivery)}
       assert_received {:asked, "POST", _path, _key, params}
       assert params["line_items[0][tax_behavior]"] == "exclusive"
       refute params["shipping_cost[amount]"]
@@ -98,11 +100,13 @@ defmodule MishkaCommerce.Pay.TaxTest do
 
     test "a buyer marked \"no tax\" pays none while the store says so" do
       world = ready()
-      assert {:ok, %{free: true, tax_minor: 0, service: nil}} = count(world, %{no_tax: true})
+      assert {:ok, %{free: true, service: nil} = taxed} = count(world, %{no_tax: true})
+      assert minor(taxed.tax) == 0
       refute_received {:asked, "POST", _path, _key, _params}
 
       world = setting(world, "commerce.tax.free_for_marked", false)
-      assert {:ok, %{free: false, tax_minor: 350}} = count(world, %{no_tax: true})
+      assert {:ok, %{free: false} = taxed} = count(world, %{no_tax: true})
+      assert minor(taxed.tax) == 350
     end
 
     test "an exemption that is withdrawn, or given, is seen at the next ask" do
@@ -114,14 +118,17 @@ defmodule MishkaCommerce.Pay.TaxTest do
       assert Tax.holds?(free, id, sale("USD", :live))
 
       # The buyer is no longer marked.
-      assert {:ok, %{free: false, tax_minor: 350} = taxed} = count(world, %{}, free)
+      assert {:ok, %{free: false} = taxed} = count(world, %{}, free)
+      assert minor(taxed.tax) == 350
       # Marked again: the kept answer that was taxed is not used.
-      assert {:ok, %{free: true, tax_minor: 0}} = count(world, %{no_tax: true}, taxed)
+      assert {:ok, %{free: true} = taxed} = count(world, %{no_tax: true}, taxed)
+      assert minor(taxed.tax) == 0
 
       # The store stopped to free anybody.
       world = setting(world, "commerce.tax.free_for_marked", false)
       refute Tax.holds?(free, id, sale("USD", :live))
-      assert {:ok, %{free: false, tax_minor: 350}} = count(world, %{no_tax: true}, free)
+      assert {:ok, %{free: false} = taxed} = count(world, %{no_tax: true}, free)
+      assert minor(taxed.tax) == 350
     end
 
     test "an answer is of one store, one currency and one set of keys, for an hour at most" do

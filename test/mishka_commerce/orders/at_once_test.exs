@@ -17,7 +17,7 @@ defmodule MishkaCommerce.Orders.AtOnceTest do
   import MishkaCommerce.Test.Stock, only: [assert_stock: 3, stocked: 3]
   import MishkaCommerce.Test.World
 
-  alias MishkaCommerce.Buyers
+  alias MishkaCommerce.{Amount, Buyers}
   alias MishkaCommerce.Offers.DiscountUse
   alias MishkaCommerce.Orders.{Flow, Order, Placing}
   alias MishkaCommerce.Pay
@@ -162,7 +162,7 @@ defmodule MishkaCommerce.Orders.AtOnceTest do
 
       assert [_one] = for({:ok, ended} <- answers, do: ended)
       assert_stock(world, :mug, on_shelf: 3, held: 0, to_sell: 3)
-      assert Buyers.credit(thing(world, :mara)).minor == 1000
+      assert Amount.plain(Buyers.credit(thing(world, :mara))) == "10.00"
       assert MishkaCommerce.get_discount!(thing(world, :spring).id, as(world)).uses_count == 0
       uses = Ash.read!(DiscountUse, tenant: site_id(world), authorize?: false)
       assert [%{returned_at: %DateTime{}}] = uses
@@ -245,7 +245,7 @@ defmodule MishkaCommerce.Orders.AtOnceTest do
         end)
 
       assert Enum.count(answers, &match?({:ok, _ended}, &1)) == 1
-      assert Buyers.credit(thing(world, :mara)).minor == 1000
+      assert Amount.plain(Buyers.credit(thing(world, :mara))) == "10.00"
     end)
   end
 

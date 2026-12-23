@@ -25,8 +25,9 @@ defmodule MishkaCommerce.Pay.Samples do
 
   require Ash.Query
 
+  alias MishkaCommerce.{Amount, Settings}
   alias MishkaCommerce.Dev.{Sample, Samples}
-  alias MishkaCommerce.{Money, Settings}
+  alias MishkaCommerce.Money, as: Old
   alias MishkaCommerce.Pay.{Checkout, Keys, Payment, TaxRegistration, Tenant}
 
   @no_key "a-sample-and-no-key"
@@ -208,11 +209,11 @@ defmodule MishkaCommerce.Pay.Samples do
       site_id: site_id,
       tenant: Tenant.name(site_id, facts.key_set),
       provider_id: "sample-" <> facts.reference,
-      amount: decimal(minor, currency),
-      amount_refunded: decimal(refunded, currency),
-      amount_captured: came && decimal(came, currency),
+      amount: Old.at(minor, currency).amount,
+      amount_refunded: Old.at(refunded, currency).amount,
+      amount_captured: came && Old.at(came, currency).amount,
       currency: currency,
-      fee_minor: if(facts.status in @taken and facts.provider != "offline", do: fee(minor)),
+      fee: fee(facts, Old.at(minor, currency)),
       synced_at: facts.provider_created_at,
       needs_since: facts.provider_created_at,
       drive_at: nil
@@ -234,7 +235,7 @@ defmodule MishkaCommerce.Pay.Samples do
         tenant: row.tenant,
         request_key: book_id(row),
         reference: row.reference,
-        amount: Elixir.Money.new!(row.currency, row.amount),
+        amount: Amount.of(row.currency, row.amount),
         method: row.way,
         opened_at: row.provider_created_at,
         livemode: row.key_set == :live
@@ -250,7 +251,7 @@ defmodule MishkaCommerce.Pay.Samples do
       money = %MoneyReceived{
         provider: "offline",
         payment_id: new.id,
-        amount: Elixir.Money.new!(row.currency, came),
+        amount: Amount.of(row.currency, came),
         reference: row.reference,
         by: by,
         received_at: row.provider_created_at
@@ -272,12 +273,11 @@ defmodule MishkaCommerce.Pay.Samples do
     defp in_the_book(row, _sample), do: row
   end
 
-  defp decimal(minor, currency) do
-    {:ok, money} = Money.new(minor, currency)
-    MishkaCommerce.Pay.to_pay(money).amount
-  end
+  defp fee(%{status: status, provider: provider}, amount)
+       when status in @taken and provider != "offline",
+       do: Amount.percent(amount, "2.9")
 
-  defp fee(minor), do: div(minor * 29, 1000)
+  defp fee(_nothing_taken, _amount), do: nil
 
   @doc "The id of the sample order `number` of a store, the same at every seed."
   @spec order_id(String.t(), String.t()) :: String.t()

@@ -30,6 +30,7 @@ defmodule MishkaCommerce.Test.Pay do
   alias MishkaCommerce.Carts.Snapshot
   alias MishkaCommerce.Pay.{InboxEvent, Keys, Payment, TaxRegistration, Tenant}
   alias MishkaCommerce.Test.World
+  alias MishkaPay.Money, as: PayMoney
   alias MishkaPay.Test, as: PayTest
 
   @controller MishkaCommerceWeb.WebhookController
@@ -88,6 +89,17 @@ defmodule MishkaCommerce.Test.Pay do
   def connection(world, provider \\ "stripe"),
     do: thing(world, {:connection, site_id(world), provider})
 
+  @doc "So many of the smallest unit of `currency`, as a provider writes an amount: `money(1999)` is $19.99."
+  @spec money(integer(), String.t()) :: Money.t()
+  def money(minor, currency \\ "USD") do
+    {:ok, money} = PayMoney.signed_from_minor(minor, currency)
+    money
+  end
+
+  @doc "The other way round: `minor(Money.new(:USD, \"19.99\"))` is 1999."
+  @spec minor(Money.t()) :: integer()
+  def minor(%Money{} = money), do: PayMoney.to_minor(money)
+
   @doc """
   What a buyer buys for `minor` in all: one thing, sent by post, with what `more` says. With `:tax`, an answer of the tax service, the
   tax is on it.
@@ -95,7 +107,7 @@ defmodule MishkaCommerce.Test.Pay do
   @spec bought(non_neg_integer(), String.t(), map()) :: Snapshot.t()
   def bought(minor, currency \\ "USD", more \\ %{}) do
     {tax, more} = Map.pop(more, :tax)
-    {counted, included} = if tax, do: {tax.tax_minor, tax.in_prices}, else: {0, false}
+    {counted, included} = if tax, do: {minor(tax.tax), tax.in_prices}, else: {0, false}
     costs = if included, do: minor, else: minor - counted
     line = %{reference: "one", name: "Mug", quantity: 1, unit_minor: costs, total_minor: costs}
 
@@ -285,7 +297,7 @@ defmodule MishkaCommerce.Test.Pay do
   def assert_paid(world, id, minor) do
     assert [payment] = Enum.filter(payments(world), &(&1.provider_id == id))
     assert payment.status == :paid
-    assert MishkaCommerce.Pay.amount(payment).minor == minor
+    assert minor(MishkaCommerce.Pay.amount(payment)) == minor
     world
   end
 

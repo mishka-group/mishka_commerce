@@ -13,8 +13,11 @@ defmodule MyShop.Wallet do
     method: "wallet",
     buyer_text: "You confirm it in the app of your bank."
 
-  @most 50_000
+  alias MishkaCommerce.Amount
+
+  @most 500
 
   @impl true
-  def fits?(%{total: %{minor: minor}}, _site_id), do: minor <= @most
+  def fits?(%{total: total}, _site_id),
+    do: Amount.compare(total, Amount.of(total.currency, @most)) != :gt
 end

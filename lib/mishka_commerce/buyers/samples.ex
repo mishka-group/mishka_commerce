@@ -12,6 +12,7 @@ defmodule MishkaCommerce.Buyers.Samples do
   """
 
   alias Ash.Changeset
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Buyers.{Customer, StoreCredit}
   alias MishkaCommerce.Dev.{Sample, Samples}
 
@@ -70,7 +71,7 @@ defmodule MishkaCommerce.Buyers.Samples do
       %{
         customer_id: customer.id,
         way: :add,
-        amount: row["amount_minor"],
+        amount: Amount.of(sample.store.currency, row["amount"]),
         source: row["kind"],
         reason: row["reason"]
       },

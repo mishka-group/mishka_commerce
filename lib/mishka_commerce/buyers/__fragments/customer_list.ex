@@ -43,8 +43,7 @@ defmodule MishkaCommerce.Buyers.Fragments.CustomerList do
             :country,
             :takes_emails,
             :is_erased,
-            :credit_minor,
-            :credit_currency
+            :credit
           ]
 
           master [:site]
@@ -107,7 +106,7 @@ defmodule MishkaCommerce.Buyers.Fragments.CustomerList do
 
         column :credit do
           static true
-          requires [:credit_minor, :credit_currency]
+          requires [:credit]
           label fn -> dgettext("mishka_gervaz", "Store credit") end
           render &List.credit/1
 

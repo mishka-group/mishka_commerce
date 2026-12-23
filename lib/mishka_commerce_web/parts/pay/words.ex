@@ -8,7 +8,7 @@ defmodule MishkaCommerceWeb.Parts.Pay.Words do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Localized
-  alias MishkaCommerce.Money
+  alias MishkaCommerce.Amount
 
   @fine 0.92
 
@@ -70,5 +70,5 @@ defmodule MishkaCommerceWeb.Parts.Pay.Words do
   @spec amount(%{:amount => Decimal.t(), :currency => String.t(), optional(atom()) => any()}) ::
           String.t()
   def amount(%{amount: amount, currency: currency}),
-    do: currency |> Elixir.Money.new!(amount) |> Money.from_pay() |> Money.format()
+    do: currency |> Amount.of(amount) |> Amount.words()
 end
