@@ -18,6 +18,8 @@ defmodule MishkaCommerce.Helpers.TimeZones do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
+  alias MishkaCmsCore.Localized
+
   @doc "The time zone of the store `site_id`."
   @spec of(String.t()) :: String.t()
   def of(site_id),
@@ -84,6 +86,6 @@ defmodule MishkaCommerce.Helpers.TimeZones do
     ["Etc/UTC" | Localize.known_timezones()]
     |> Enum.uniq()
     |> Enum.map(&{name(&1), &1})
-    |> Enum.sort_by(&elem(&1, 0))
+    |> Localized.sort_by(&elem(&1, 0))
   end
 end
