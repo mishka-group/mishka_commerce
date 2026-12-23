@@ -13,8 +13,14 @@ defmodule MishkaCommerce.Orders.Fragments.OrderMoves do
   | `:step_back` | a person, `order_move` | takes the last step back, for Undo |
   | `:system_reach` | the area | reaches any later step: the courier, the money |
   | `:hold`, `:release` | a person, `order_move` | keeps it from moving, and lets it go |
+  | `:hold_for_risk` | the area, and a person who takes a release back, `order_move` | holds it for the risk of its payment |
+  | `:answer_risk`, `:look_again` | a person, `order_move` | says that the risk is fine, and takes that back |
+  | `:change` | a person, `order_place` | other quantities, lines, delivery or address (`MishkaCommerce.Orders.Changing`) |
   | `:go_on_unpaid` | a person, `payment` | lets it go on though a part of its money is missing |
   | `:cancel` | a person, `order_cancel` | ends it, once its money is back. The stock and the discounts are free again |
+  | `:give_back` | a person, `refund` | gives money of it back (`MishkaCommerce.Orders.GivingBack`) |
+  | `:cancel_and_give_back` | a person, `order_cancel` and `refund` | gives all its money back and ends it |
+  | `:system_end_unpaid` | the area | ends one whose first money never came (`MishkaCommerce.Orders.Unpaid`) |
   | `:system_count` | the area | writes how its money stands |
   """
 
@@ -25,7 +31,9 @@ defmodule MishkaCommerce.Orders.Fragments.OrderMoves do
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
   alias MishkaCommerce.Buyers.Signals, as: Buyers
   alias MishkaCommerce.Events
-  alias MishkaCommerce.Orders.Changes.{Cancelled, GoesOn, Happened, Money, Now, OnItsWay, Reach}
+  alias MishkaCommerce.Orders.Actions.GiveBack
+  alias MishkaCommerce.Orders.Changes.{Amended, Cancelled, EndsUnpaid, GoesOn, Happened}
+  alias MishkaCommerce.Orders.Changes.{Money, Now, OnItsWay, Reach}
   alias MishkaCommerce.Orders.{Facts, Signals}
   alias MishkaCommerce.Permissions
   alias MishkaCommerce.Resources.Changes.{Ask, Tell}
@@ -38,6 +46,7 @@ defmodule MishkaCommerce.Orders.Fragments.OrderMoves do
       require_atomic? false
       accept []
       argument :to, :string, allow_nil?: false
+      argument :words, :string, constraints: [max_length: 200]
       validate {TenantContext, require_master: false}
       change {Reach, how: :next}
       emit Signals, :order_moved, dynamic?: true, description: "When it reached the step now."
@@ -74,7 +83,46 @@ defmodule MishkaCommerce.Orders.Fragments.OrderMoves do
       change {Ask, question: Events.order_before_change(), payload: &Facts.asked/2, on: :state}
       change Now
       change set_attribute(:held_at, &DateTime.utc_now/0)
+      change set_attribute(:held_for, :person)
       change {Happened, kind: :hold}
+      change {Tell, notice: Events.order_changed(), payload: &Facts.payload/1}
+    end
+
+    update :hold_for_risk do
+      description "Keeps an order whose payment looks risky from moving until somebody looked at it."
+      require_atomic? false
+      accept []
+      validate {TenantContext, require_master: false}
+      change {Ask, question: Events.order_before_change(), payload: &Facts.asked/2, on: :state}
+      change Now
+      change set_attribute(:held_at, &DateTime.utc_now/0)
+      change set_attribute(:held_for, :risk)
+      change set_attribute(:risk_answered_at, nil)
+      change {Happened, kind: :hold}
+      change {Tell, notice: Events.order_changed(), payload: &Facts.payload/1}
+    end
+
+    update :answer_risk do
+      description "Says that somebody looked at the risk of the payment, and it is fine."
+      require_atomic? false
+      accept []
+      validate {TenantContext, require_master: false}
+      change {Ask, question: Events.order_before_change(), payload: &Facts.asked/2, on: :state}
+      change Now
+      change set_attribute(:risk_answered_at, &DateTime.utc_now/0)
+      change {Happened, kind: :risk_answered}
+      change {Tell, notice: Events.order_changed(), payload: &Facts.payload/1}
+    end
+
+    update :look_again do
+      description "Takes the answer about the risk back."
+      require_atomic? false
+      accept []
+      validate {TenantContext, require_master: false}
+      change {Ask, question: Events.order_before_change(), payload: &Facts.asked/2, on: :state}
+      change Now
+      change set_attribute(:risk_answered_at, nil)
+      change {Happened, kind: :look_again}
       change {Tell, notice: Events.order_changed(), payload: &Facts.payload/1}
     end
 
@@ -87,8 +135,34 @@ defmodule MishkaCommerce.Orders.Fragments.OrderMoves do
       change Now
       change set_attribute(:held_at, nil)
       change set_attribute(:hold_reason, nil)
+      change set_attribute(:held_for, nil)
+      change set_attribute(:risk_answered_at, &DateTime.utc_now/0), where: [present(:risk)]
       change {Happened, kind: :release}
       change OnItsWay
+      change {Tell, notice: Events.order_changed(), payload: &Facts.payload/1}
+    end
+
+    update :change do
+      description "Changes what is in the order, how it is sent or where, before it is packed (`MishkaCommerce.Orders.Changing`)."
+      require_atomic? false
+
+      accept [
+        :items_minor,
+        :discount_minor,
+        :delivery_minor,
+        :delivery,
+        :tax_minor,
+        :tax_included,
+        :tax,
+        :ship_to,
+        :total_minor
+      ]
+
+      argument :lines, {:array, :map}, allow_nil?: false, constraints: [min_length: 1]
+      argument :seen, :integer
+      validate {TenantContext, require_master: false}
+      change {Ask, question: Events.order_before_change(), payload: &Facts.asked/2, on: :lines}
+      change Amended
       change {Tell, notice: Events.order_changed(), payload: &Facts.payload/1}
     end
 
@@ -118,10 +192,37 @@ defmodule MishkaCommerce.Orders.Fragments.OrderMoves do
       change {Tell, notice: Events.order_changed(), payload: &Facts.payload/1}
     end
 
+    action :give_back, :struct do
+      description "Gives money of the order back to its buyer, all that is left or `amount_minor`. Final."
+      constraints instance_of: MishkaCommerce.Orders.Order
+      argument :order_id, :uuid, allow_nil?: false
+      argument :press, :string, allow_nil?: false, constraints: [max_length: 100]
+      argument :amount_minor, :integer, constraints: [min: 1]
+      argument :why, :string, constraints: [max_length: 200]
+      run GiveBack
+    end
+
+    action :cancel_and_give_back, :struct do
+      description "Gives all the money of the order back and ends it. Asked again, it goes on where it stopped. Final."
+      constraints instance_of: MishkaCommerce.Orders.Order
+      argument :order_id, :uuid, allow_nil?: false
+      argument :why, :string, constraints: [max_length: 200]
+      run {GiveBack, cancel: true}
+    end
+
+    update :system_end_unpaid do
+      description "Ends an order whose first money never came, or lets it wait on when the store wants that by now."
+      require_atomic? false
+      accept []
+      change EndsUnpaid
+      emit Signals, :order_ended, dynamic?: true, description: "Once it is ended."
+      change {Tell, news: &Facts.end_news/1}
+    end
+
     update :system_count do
       description "Writes how the order's money stands, counted from its payments."
       require_atomic? false
-      accept [:payment_state, :paid_minor, :refunded_minor, :disputed]
+      accept [:payment_way, :payment_state, :paid_minor, :refunded_minor, :disputed, :risk]
       change Money
 
       emit Signals, :order_money,
@@ -143,19 +244,41 @@ defmodule MishkaCommerce.Orders.Fragments.OrderMoves do
   end
 
   policies do
-    policy action([:move, :step_back, :hold, :release]) do
+    policy action([
+             :move,
+             :step_back,
+             :hold,
+             :release,
+             :hold_for_risk,
+             :answer_risk,
+             :look_again
+           ]) do
       authorize_if {AccessPermissions, permissions: Permissions.names(:order_move)}
     end
 
-    policy action(:cancel) do
+    policy action([:give_back, :cancel_and_give_back]) do
+      authorize_if {AccessPermissions, permissions: Permissions.names(:refund)}
+    end
+
+    policy action([:cancel, :cancel_and_give_back]) do
       authorize_if {AccessPermissions, permissions: Permissions.names(:order_cancel)}
+    end
+
+    policy action(:change) do
+      authorize_if {AccessPermissions, permissions: Permissions.names(:order_place)}
     end
 
     policy action(:go_on_unpaid) do
       authorize_if {AccessPermissions, permissions: Permissions.names(:payment)}
     end
 
-    policy action([:system_reach, :system_count, :system_tax_told, :system_move]) do
+    policy action([
+             :system_reach,
+             :system_count,
+             :system_end_unpaid,
+             :system_tax_told,
+             :system_move
+           ]) do
       forbid_if always()
     end
   end

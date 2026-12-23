@@ -13,7 +13,7 @@ defmodule MishkaCommerceWeb.FieldTypes.UnitsEach do
       end
 
   `options` are what is picked, `{label, id}`, read with the form's state. A thing that was just picked starts at `extra`'s
-  `:start` (12), and one that is picked no more is not sent. `:most` in `extra` is the most units of one (9,999). A number
+  `:start` (12), and one that is picked no more is not sent. `:least` and `:most` in `extra` are the bounds of one (1 and 9,999). A number
   that is not right stays as it was typed, and the field says whose it is.
   """
 
@@ -85,16 +85,20 @@ defmodule MishkaCommerceWeb.FieldTypes.UnitsEach do
 
   @impl true
   def validate(%{} = value, config) do
+    least = get_in(config, [:ui, :extra, :least]) || 1
     most = get_in(config, [:ui, :extra, :most]) || @most
 
-    case Enum.find(value, fn {_id, units} -> not (is_integer(units) and units in 1..most) end) do
+    case Enum.find(value, fn {_id, units} ->
+           not (is_integer(units) and units >= least and units <= most)
+         end) do
       nil ->
         {:ok, value}
 
       {id, _units} ->
         {:error,
-         gettext("{$name}: a whole number from 1 to {$most}.",
+         gettext("{$name}: a whole number from {$least} to {$most}.",
            name: name(config[:options], id),
+           least: Localized.number(least),
            most: Localized.number(most)
          )}
     end

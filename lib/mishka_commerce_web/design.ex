@@ -92,6 +92,8 @@ defmodule MishkaCommerceWeb.Design do
       awaiting: {:warn, gettext_noop("Awaiting payment")},
       paid: {:ok, gettext_noop("Paid")},
       on_delivery: {:info, gettext_noop("Pay on delivery")},
+      held: {:info, gettext_noop("Held on the card")},
+      part_paid: {:warn, gettext_noop("Partly paid")},
       partly_refunded: {:info, gettext_noop("Partly refunded")},
       refunded: {:mute, gettext_noop("Refunded")},
       failed: {:bad, gettext_noop("Payment failed")},
@@ -109,7 +111,9 @@ defmodule MishkaCommerceWeb.Design do
       delivered: {:ok, gettext_noop("Delivered")},
       handed_over: {:ok, gettext_noop("Handed over")},
       returned: {:mute, gettext_noop("Returned")},
-      nothing_to_ship: {:mute, gettext_noop("Nothing to ship")}
+      nothing_to_ship: {:mute, gettext_noop("Nothing to ship")},
+      waits: {:mute, gettext_noop("Waits for payment")},
+      cancelled: {:mute, gettext_noop("Canceled")}
     ],
     line: [
       to_pack: {:warn, gettext_noop("To pack")},

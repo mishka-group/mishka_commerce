@@ -1,0 +1,282 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerce.Orders.Making do
+  @moduledoc """
+  An order a person of the store makes for a buyer: a sale by phone, at a market, by message.
+
+      {:ok, wanted} = Making.builder(%{id: id, email: "mara@example.com", lines: [%{variant_id: id, quantity: 2}], sent: false, pay: "link"})
+      {:ok, %Made{order: order, url: url}} = Making.make(wanted, tenant: site_id, actor: seller)
+
+  Prices, automatic discounts, a code, the delivery and the tax are those of the checkout, and the order is placed by the same path
+  (`MishkaCommerce.place_order_by_hand/3`). `id` names the press: sent twice it is one order.
+
+  | `pay` | The money |
+  |---|---|
+  | `link` | a page of the provider, whose address the seller sends the buyer |
+  | the key of a way by hand | is waited for. With `paid: true` the seller has it already |
+  | none | nothing is asked for yet. One order asks for it later |
+
+  The order is there before its money is asked for. When a provider does not answer, `trouble` says so, and the page of the order
+  offers it again.
+  """
+
+  use GuardedStruct
+  use Gettext, backend: MishkaCmsCore.Gettext
+
+  require Ash.Query
+
+  alias MishkaCommerce.Buyers.Customer
+  alias MishkaCommerce.Carts.Snapshot
+  alias MishkaCommerce.{Buyers, Offers, Orders}
+  alias MishkaCommerce.Offers.Cart
+  alias MishkaCommerce.Orders.{Bill, Order, Paying}
+  alias MishkaCommerce.Store.StoreProfile
+
+  guardedstruct authorized_fields: true do
+    field :id, String.t(), enforce: true, derives: "validate(uuid)"
+    field :email, String.t(), derives: "sanitize(trim) validate(optional=[string, max_len=320])"
+    field :name, String.t(), derives: "sanitize(trim) validate(optional=[string, max_len=200])"
+
+    field :customer_id, String.t(),
+      doc: "The customer a person picked, never one of a typed email."
+
+    field :code, String.t(), derives: "sanitize(trim) validate(optional=[string, max_len=100])"
+
+    field :sent, boolean(),
+      default: true,
+      doc: "False when the buyer has it in their hands already."
+
+    field :place, struct(), struct: Snapshot.Place
+    field :delivery, String.t(), doc: "The key of the way it is sent."
+    field :pay, String.t(), doc: "`link`, or the key of a way by hand."
+    field :paid, boolean(), default: false
+    field :back, String.t(), doc: "Where the buyer comes back to from the provider's page."
+
+    sub_field :lines, list(struct()), structs: true, authorized_fields: true, enforce: true do
+      field :variant_id, String.t(), enforce: true, derives: "validate(uuid)"
+
+      field :quantity, integer(),
+        enforce: true,
+        derives: "validate(integer, min_len=1, max_len=999)"
+    end
+  end
+
+  defmodule Made do
+    @moduledoc "The order that was made, the page its buyer pays on, and what stood in the way of its money."
+    use GuardedStruct
+
+    guardedstruct do
+      field :order, struct(), enforce: true
+      field :url, String.t()
+      field :trouble, String.t()
+    end
+  end
+
+  @doc "Makes the order as the person of `opts` (`:tenant`, `:actor`)."
+  @spec make(t(), keyword()) :: {:ok, struct()} | {:refuse, String.t()} | {:error, term()}
+  def make(%__MODULE__{} = wanted, opts) do
+    site_id = Keyword.fetch!(opts, :tenant)
+
+    with {:ok, snapshot} <- snapshot(wanted, site_id),
+         {:ok, order} <- placed(wanted, snapshot, opts) do
+      paid(wanted, order, opts)
+    end
+  end
+
+  defp placed(%{id: id, pay: pay}, %{lines: lines} = snapshot, opts) do
+    way = if pay != "link", do: pay
+
+    case MishkaCommerce.place_order_by_hand(id, snapshot, %{way: way}, opts) do
+      {:ok, order} -> {:ok, order}
+      refused -> Bill.short(lines, refused, opts[:tenant])
+    end
+  end
+
+  defp paid(%{pay: nil} = wanted, order, _opts), do: made(wanted, order, %{})
+  defp paid(wanted, %{total_minor: 0} = order, _opts), do: made(wanted, order, %{})
+
+  defp paid(%{pay: "link"} = wanted, order, _opts) do
+    case Paying.ways(order, :link) do
+      [way | _others] ->
+        case Paying.link(order, way.key, wanted.back) do
+          {:ok, %{url: url}} -> made(wanted, order, %{url: url})
+          {:error, sentence} -> made(wanted, order, %{trouble: sentence})
+        end
+
+      [] ->
+        made(wanted, order, %{trouble: no_way()})
+    end
+  end
+
+  defp paid(%{pay: way, paid: paid?} = wanted, order, opts) do
+    with {:ok, order} <- Paying.by_hand(order, way),
+         {:ok, order} <- if(paid?, do: Paying.came(order, opts), else: {:ok, order}) do
+      made(wanted, order, %{})
+    else
+      {:error, "" <> sentence} -> made(wanted, order, %{trouble: sentence})
+      {:error, _error} -> made(wanted, order, %{trouble: not_marked()})
+    end
+  end
+
+  defp no_way,
+    do: gettext("The store has no way to pay on a page. Turn one on under Payments first.")
+
+  defp not_marked,
+    do: gettext("It could not be marked as paid. Mark it on the page of the order.")
+
+  defp made(%{sent: false}, %{id: id, site_id: site_id} = order, about) do
+    _stays_paid = Orders.reached(id, "delivered", site_id)
+
+    Made.builder(
+      Map.put(about, :order, Ash.get!(Order, order.id, tenant: site_id, authorize?: false))
+    )
+  end
+
+  defp made(_wanted, order, about), do: Made.builder(Map.put(about, :order, order))
+
+  @doc "What the order will say, worked out as the checkout does it, for `make/2` and for the sum the form shows."
+  @spec snapshot(t(), String.t()) :: {:ok, Snapshot.t()} | {:refuse, String.t()}
+  def snapshot(%__MODULE__{} = wanted, site_id) do
+    profile = Ash.read_one!(StoreProfile, tenant: site_id, authorize?: false)
+    buyer = buyer(wanted, site_id)
+    place = place(wanted, profile)
+
+    with :ok <- welcome(wanted, buyer, place, site_id),
+         {:ok, lines} <- Bill.lines(together(wanted.lines), site_id),
+         lines = Enum.map(lines, &%{&1 | delivered: &1.delivered and wanted.sent}),
+         {:ok, sent} <- Bill.delivery(lines, place, wanted.delivery, site_id),
+         {:ok, applied} <- priced(lines, sent, wanted, buyer, profile),
+         lines = Enum.map(lines, &off(&1, applied)),
+         sent = %{sent | delivery_minor: max(sent.delivery_minor - applied.delivery_off_minor, 0)},
+         {:ok, taxed} <- taxed(lines, sent, place, buyer, wanted, profile) do
+      built(taxed, sent, applied, place, buyer, wanted, profile)
+    end
+  end
+
+  defp welcome(wanted, buyer, place, site_id) do
+    email = (buyer && to_string(buyer.email)) || wanted.email
+
+    if Buyers.blocked?(%{email: email, address: place}, site_id),
+      do:
+        {:refuse,
+         gettext(
+           "The store blocked this buyer, so no order is made for them. Unblock them on their page under Customers first."
+         )},
+      else: :ok
+  end
+
+  defp together(lines) do
+    lines
+    |> Enum.group_by(& &1.variant_id, & &1.quantity)
+    |> Enum.map(fn {id, each} -> %{variant_id: id, quantity: Enum.sum(each)} end)
+    |> Enum.sort_by(fn %{variant_id: id} -> Enum.find_index(lines, &(&1.variant_id == id)) end)
+  end
+
+  defp buyer(%{customer_id: "" <> id}, site_id) do
+    Customer
+    |> Ash.Query.filter(id == ^id and is_nil(erased_at) and is_nil(merged_into_id))
+    |> Ash.read_one!(tenant: site_id, authorize?: false)
+  end
+
+  defp buyer(_nobody_picked, _site_id), do: nil
+
+  defp place(%{sent: true, place: %{} = place}, _profile), do: Map.from_struct(place)
+  defp place(_handed_over, %{home_country: country}), do: %{country: country}
+
+  defp priced(lines, sent, wanted, buyer, %{currency: currency, site_id: site_id}) do
+    {:ok, cart} =
+      Cart.builder(%{
+        currency: currency,
+        delivery_minor: sent.delivery_minor,
+        lines:
+          for line <- lines do
+            line
+            |> Map.take([:unit_minor, :quantity, :product_id])
+            |> Map.put(:id, line.reference)
+          end
+      })
+
+    applied = Offers.price(cart, site_id, asked(wanted, buyer, site_id))
+
+    case applied.why_not do
+      %{told_staff: sentence} when wanted.code != nil -> {:refuse, sentence}
+      _counts -> {:ok, applied}
+    end
+  end
+
+  defp asked(%{code: code}, buyer, site_id) do
+    [
+      code: code,
+      visitor: "staff",
+      address: nil,
+      customer: buyer,
+      named: buyer != nil,
+      orders_before: if(buyer, do: before(buyer, site_id), else: 0)
+    ]
+  end
+
+  defp before(%{id: id}, site_id) do
+    Order
+    |> Ash.Query.filter(customer_id == ^id and not test and state != :ended)
+    |> Ash.count!(tenant: site_id, authorize?: false)
+  end
+
+  defp off(%{reference: reference, total_minor: total} = line, %{lines: off}) do
+    off = Map.get(off || %{}, reference, 0)
+    %{line | discount_minor: off, total_minor: total - off}
+  end
+
+  defp taxed(lines, sent, place, buyer, %{id: id}, %{currency: currency, site_id: site_id}) do
+    about = %{
+      site_id: site_id,
+      id: id,
+      currency: currency,
+      place: place,
+      no_tax: buyer != nil and buyer.no_tax == true,
+      delivery_minor: sent.delivery_minor
+    }
+
+    case Bill.tax(lines, about) do
+      :off -> {:ok, %{lines: lines, tax_minor: 0, tax_included: false, tax: nil}}
+      answer -> answer
+    end
+  end
+
+  defp built(taxed, sent, applied, place, buyer, wanted, profile) do
+    items = Enum.sum_by(taxed.lines, &(&1.unit_minor * &1.quantity))
+    off = Enum.sum_by(taxed.lines, & &1.discount_minor)
+    added = if taxed.tax_included, do: 0, else: taxed.tax_minor
+
+    %{
+      currency: profile.currency,
+      language: buyer && buyer.language,
+      email: (buyer && to_string(buyer.email)) || wanted.email,
+      customer_id: buyer && buyer.id,
+      customer_name: (buyer && buyer.name) || wanted.name,
+      lines: taxed.lines,
+      ship_to: if(wanted.sent, do: place),
+      delivery: sent.delivery,
+      tax: taxed.tax,
+      items_minor: items,
+      discount_minor: off,
+      delivery_minor: sent.delivery_minor,
+      tax_minor: taxed.tax_minor,
+      tax_included: taxed.tax_included,
+      total_minor: items - off + sent.delivery_minor + added,
+      discount_code: wanted.code,
+      discounts: if(applied.parts != [], do: applied)
+    }
+    |> Map.reject(fn {_name, value} -> value in [nil, ""] end)
+    |> Snapshot.builder()
+    |> case do
+      {:ok, snapshot} ->
+        {:ok, snapshot}
+
+      {:error, _wrong} ->
+        {:refuse,
+         gettext("This order cannot be made as it is. Look at the address and the delivery.")}
+    end
+  end
+end

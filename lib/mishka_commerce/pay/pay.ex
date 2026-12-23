@@ -48,7 +48,7 @@ defmodule MishkaCommerce.Pay do
   takes (`MishkaCommerce.Pay.SendingBack`). Only a payment settled by hand says who gave the money back.
 
   What asks a provider raises inside a transaction of the caller: `checkout/2`, `checkout_order/3`, `cart_changed/3`,
-  `order_changed/2`, `refresh/1`, `place_order/1`, `capture/1`, `refund/3` and `accept/2`. Only `settle/3` belongs in one.
+  `order_changed/2`, `refresh/1`, `place_order/1`, `capture/1`, `let_go/1`, `refund/3` and `accept/2`. Only `settle/3` belongs in one.
 
   ## What goes wrong
 
@@ -60,7 +60,7 @@ defmodule MishkaCommerce.Pay do
 
   ## Telemetry
 
-    * `[:mishka_cms, :commerce_pay, :checkout | :capture | :refund, :start | :stop | :exception]`, spans with `%{site_id:, provider:,
+    * `[:mishka_cms, :commerce_pay, :checkout | :capture | :cancel | :refund, :start | :stop | :exception]`, spans with `%{site_id:, provider:,
       key_set:}`, and on `:stop` an `outcome:`, `:ok` or the name of the error;
     * `[:mishka_cms, :commerce_pay, :settle]`, `%{count: 1}`, `%{site_id:, provider:, checkout_id:, payment_id:,
       outcome:}`: the answer of the gate, `:ok` or the reason it refused. No amount is in it.
@@ -527,6 +527,32 @@ defmodule MishkaCommerce.Pay do
            |> worded() do
       _or_by_the_job = with {:ok, now} <- Tending.read(payment), do: Driving.drive(now)
       taken
+    end
+  end
+
+  @doc """
+  Lets go of money that is only held on a card (`status: :authorized`): nothing was taken, so nothing is given back. For an
+  order that is cancelled. The payment is read again after, whatever the provider answered, so one that is let go already is.
+  """
+  @spec let_go(Payment.t()) :: :ok | {:error, String.t()}
+  def let_go(%Payment{} = payment) do
+    :ok = Moves.outside!("let_go/1")
+
+    answer =
+      span(:cancel, payment, fn ->
+        MishkaPay.cancel_payment(payment.provider, payment.provider_id, payment.tenant)
+      end)
+
+    case {Tending.read(payment), worded(answer)} do
+      {{:ok, %{status: status} = now}, _answer} when status in [:canceled, :failed] ->
+        _counted = Driving.drive(now)
+        :ok
+
+      {_not_read, {:error, sentence}} ->
+        {:error, sentence}
+
+      {_not_let_go, {:ok, _said}} ->
+        {:error, gettext("The bank has not let go of the money yet. Try again in a minute.")}
     end
   end
 

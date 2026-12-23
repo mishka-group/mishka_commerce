@@ -68,6 +68,21 @@ defmodule MishkaCommerce.Orders.Helpers.Path do
   @spec pickup?(%{:delivery => map() | nil, optional(atom()) => any()}) :: boolean()
   def pickup?(%{delivery: delivery}), do: Shapes.at(delivery, :pickup_point_id) != nil
 
+  @stages %{
+    "placed" => :placed,
+    "paid" => :paid,
+    "packed" => :packed,
+    "shipped" => :shipped,
+    "delivered" => :delivered
+  }
+
+  @doc "The last of the core's own steps up to `key`, whatever steps of the store stand between them."
+  @spec stage([step()], String.t()) :: atom()
+  def stage(steps, key) do
+    {reached, _later} = Enum.split(steps, Enum.find_index(steps, &(&1.key == key)) + 1)
+    reached |> Enum.reverse() |> Enum.find_value(:placed, &@stages[&1.key])
+  end
+
   @doc "The step after the one the order stands on, or nil at the last."
   @spec next([step()], order()) :: step() | nil
   def next(steps, order), do: steps |> of(order) |> later(order) |> List.first()

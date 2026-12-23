@@ -1,0 +1,302 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerce.Orders.SellerTest do
+  @moduledoc "What a person of the store does to an order whose buyer has paid: money back, cancel, change, risk."
+
+  use MishkaCommerce.Test.Case, async: true
+
+  import MishkaCommerce.Test.Buyers, only: [customer: 3]
+  import MishkaCommerce.Test.Catalogue, only: [live: 2, variant: 2]
+  import MishkaCommerce.Test.Pay, only: [connected: 3]
+  import MishkaCommerce.Test.Sales
+  import MishkaCommerce.Test.Shop, except: [orders: 1, paid: 3]
+  import MishkaCommerce.Test.Stock, only: [assert_stock: 3, stocked: 3]
+
+  alias AshOban.Test, as: Jobs
+  alias MishkaCommerce.Orders.{Changing, Counting, Making, Order, Paying}
+  alias MishkaCmsCore.Test.Text
+  alias MishkaCommerce.Test
+  alias MishkaCommerce.Test.{Orders, Provider, Shop}
+
+  setup do
+    world = shop() |> live(:mug) |> stocked(:mug, 5)
+    Orders.real(world)
+    %{world: world, bank: Provider.start()}
+  end
+
+  defp line(world, quantity \\ 1) do
+    %{id: id, product_id: product} = variant(world, :mug)
+
+    %{
+      reference: "one",
+      name: "Mug",
+      quantity: quantity,
+      unit_minor: 5000,
+      total_minor: 5000 * quantity,
+      product_id: product,
+      variant_id: id
+    }
+  end
+
+  defp waits(world, quantity \\ 1) do
+    minor = 5000 * quantity
+    lines = [line(world, quantity)]
+    sold(world, :sale, paid: false, lines: lines, items_minor: minor, total_minor: minor)
+  end
+
+  defp by_card(world, bank, quantity \\ 1) do
+    world = waits(world, quantity)
+    pays(world, bank, now(world, :sale))
+    world
+  end
+
+  defp pays(world, bank, order, more \\ %{}) do
+    {:ok, %{checkout: checkout}} = rest(world, %{id: order.id, total: Counting.total(order)})
+    %{provider_id: id} = Shop.paid(world, bank, checkout, more)
+    drives(world)
+    id
+  end
+
+  defp gives(world, press, more \\ %{}) do
+    sale = thing(world, :sale)
+    sale.id |> MishkaCommerce.give_order_money_back(press, more, as(world)) |> gone(world)
+  end
+
+  defp gone({:ok, _on_its_way}, world) do
+    drives(world)
+    {:ok, now(world, :sale)}
+  end
+
+  defp gone(refused, _world), do: refused
+
+  defp cancels(world, why \\ "Out of clay") do
+    sale = thing(world, :sale)
+    sale.id |> MishkaCommerce.cancel_and_refund_order(%{why: why}, as(world)) |> gone(world)
+  end
+
+  defp changing(facts) do
+    {:ok, asked} = Changing.builder(facts)
+    asked
+  end
+
+  defp changes(world, quantity) do
+    order = now(world, :sale)
+    [line] = order.lines
+    asked = changing(%{lines: [%{line_id: line.id, quantity: quantity}], seen: order.version})
+    Changing.change(order, asked, as(world))
+  end
+
+  describe "money back" do
+    test "a part goes back once, however often one press is sent", context do
+      %{world: world, bank: bank} = context
+      world = by_card(world, bank)
+      assert {:ok, order} = gives(world, "a", %{amount_minor: 2000})
+      assert %{payment_state: :partly_refunded, refunded_minor: 2000, state: :open} = order
+      assert {:ok, %{refunded_minor: 2000}} = gives(world, "a", %{amount_minor: 2000})
+      assert {:error, _more_than_left} = gives(world, "b", %{amount_minor: 3001})
+      assert {:ok, %{payment_state: :refunded, refunded_minor: 5000}} = gives(world, "c")
+      assert Provider.now(bank).over == 0
+    end
+
+    test "who may only read orders gives nothing back", %{world: world, bank: bank} do
+      world = world |> by_card(bank) |> person(:clerk, ["admin:dashboard:commerce:order"])
+      assert {:error, %Ash.Error.Forbidden{}} = gives(world, "a")
+      assert {:error, %Ash.Error.Forbidden{}} = cancels(world)
+      assert now(world, :sale).refunded_minor == 0
+    end
+  end
+
+  describe "cancel and refund" do
+    test "gives all of it back, ends the order and frees the shelf", context do
+      %{world: world, bank: bank} = context
+      world = by_card(world, bank)
+      assert_stock(world, :mug, on_shelf: 5, held: 1, to_sell: 4)
+      assert {:ok, %{state: :ended, end_reason: "Out of clay"} = order} = cancels(world)
+      assert %{payment_state: :refunded, refunded_minor: 5000} = order
+      assert_stock(world, :mug, on_shelf: 5, held: 0, to_sell: 5)
+    end
+
+    test "stays as it is while the provider is down, and the same press ends it later", context do
+      %{world: world, bank: bank} = context
+      world = by_card(world, bank)
+      Provider.set(bank, says: {"refunds", 402})
+      assert {:error, _sentence} = cancels(world)
+      assert %{state: :open} = now(world, :sale)
+      Provider.set(bank, says: nil)
+      assert {:ok, %{state: :ended, refunded_minor: 5000}} = cancels(world)
+    end
+
+    test "lets go of money that is only held on the card", %{world: world, bank: bank} do
+      world = world |> setting("commerce.pay.capture_when_sent", true) |> by_card(bank)
+      assert %{payment_state: :held} = now(world, :sale)
+      assert {:ok, %{state: :ended, paid_minor: 0}} = cancels(world)
+      assert [%{"status" => "canceled"}] = Map.values(Provider.now(bank).payments)
+      assert needs_you(world) == []
+    end
+  end
+
+  describe "changing an order" do
+    test "to less gives the difference back", %{world: world, bank: bank} do
+      world = by_card(world, bank, 3)
+      assert {:ok, changed} = changes(world, 1)
+      assert %{order: %{total_minor: 5000}, trouble: nil} = changed
+      drives(world)
+      assert %{refunded_minor: 10_000} = now(world, :sale)
+      assert changed.gave_back.minor == 10_000
+      assert_stock(world, :mug, on_shelf: 5, held: 1, to_sell: 4)
+      assert [%{quantity: 1, total_minor: 5000}] = now(world, :sale).lines
+      assert %{kind: :changed} = world |> history(:sale) |> Enum.find(&(&1.kind == :changed))
+    end
+
+    test "to more waits for the rest, and is not packed before it came", context do
+      %{world: world, bank: bank} = context
+      world = by_card(world, bank)
+      assert {:ok, %{order: order}} = changes(world, 2)
+      assert %{payment_state: :part_paid, total_minor: 10_000, paid_minor: 5000} = order
+      assert {:error, _not_paid} = MishkaCommerce.move_order(order, "packed", as(world))
+
+      assert [%{key: "stripe:card"} = way | _others] = Paying.ways(order, :link)
+      assert {:ok, %{checkout: checkout}} = Paying.link(order, way.key, "https://shop.test/a")
+      assert checkout.total_minor == 5000
+      Shop.paid(world, bank, checkout)
+      drives(world)
+      assert %{payment_state: :paid} = now(world, :sale)
+    end
+
+    test "to more than the shelf has is refused in words", %{world: world, bank: bank} do
+      world = by_card(world, bank)
+      assert {:refuse, "Only " <> _of_what} = changes(world, 6)
+      assert %{total_minor: 5000} = now(world, :sale)
+    end
+
+    test "that somebody changed meanwhile is refused", %{world: world, bank: bank} do
+      world = by_card(world, bank, 3)
+      before = now(world, :sale)
+      [line] = before.lines
+      assert {:ok, _changed} = changes(world, 2)
+      asked = changing(%{lines: [%{line_id: line.id, quantity: 1}], seen: before.version})
+      assert {:error, error} = Changing.change(before, asked, as(world))
+      assert Enum.join(refusal({:error, error}), " ") =~ "Somebody changed this order"
+      assert %{total_minor: 10_000} = now(world, :sale)
+    end
+
+    test "that waits for a transfer waits for the new sum", %{world: world} do
+      world = world |> connected("offline", mode: :live) |> waits(2)
+      {:ok, order} = Paying.by_hand(now(world, :sale), "offline:bank_transfer")
+      assert %{payment_state: :awaiting, payment_way: "offline:bank_transfer"} = order
+      assert {:ok, %{order: order, trouble: nil}} = changes(world, 1)
+      assert Paying.waiting(order).amount == Decimal.new("50.00")
+      assert needs_you(world) == []
+      assert {:ok, %{payment_state: :paid, paid_minor: 5000}} = Paying.came(order, as(world))
+    end
+  end
+
+  describe "an order made by hand" do
+    defp made(world, facts) do
+      known = %{
+        id: Ash.UUIDv7.generate(),
+        email: "mara@example.com",
+        sent: false,
+        lines: [%{variant_id: variant(world, :mug).id, quantity: 2}]
+      }
+
+      {:ok, wanted} = Making.builder(Map.merge(known, facts))
+      Making.make(wanted, as(world))
+    end
+
+    test "takes the shelf, and one press is one order", %{world: world} do
+      id = Ash.UUIDv7.generate()
+      assert {:ok, %{order: %{channel: :admin} = order}} = made(world, %{id: id})
+      assert {:ok, %{order: %{id: ^id}}} = made(world, %{id: id})
+      assert order.total_minor == 2 * variant(world, :mug).price_minor
+      assert_stock(world, :mug, on_shelf: 5, held: 2, to_sell: 3)
+    end
+
+    test "that is paid and handed over is delivered", %{world: world} do
+      world = connected(world, "offline", mode: :live)
+      facts = %{pay: "offline:bank_transfer", paid: true}
+      assert {:ok, %{order: order, trouble: nil}} = made(world, facts)
+      assert %{payment_state: :paid, state: :done, step_key: "delivered"} = order
+    end
+
+    test "with a link has the page its buyer pays on", %{world: world} do
+      facts = %{pay: "link", back: "https://shop.test/"}
+      assert {:ok, %{url: "https://" <> _page, order: order}} = made(world, facts)
+      assert %{payment_state: :awaiting} = order
+    end
+
+    test "is not made for a buyer the store blocked", %{world: world} do
+      world = customer(world, :mara, email: "mara@example.com")
+      buyer = Test.Buyers.known(world, :mara)
+      {:ok, _blocked} = MishkaCommerce.block_customer(buyer, "Never pays", as(world))
+      assert {:refuse, sentence} = made(world, %{})
+      assert sentence =~ "blocked"
+      assert MishkaCommerce.list_orders!(as(world)) == []
+    end
+
+    test "of more than there is says how many there are", %{world: world} do
+      facts = %{lines: [%{variant_id: variant(world, :mug).id, quantity: 9}]}
+      assert {:refuse, sentence} = made(world, facts)
+      assert Text.unmarked(sentence) =~ "Only 5 of"
+    end
+  end
+
+  describe "the risk of a payment" do
+    defp risky(level),
+      do: %{"latest_charge" => %{"id" => "ch_1", "outcome" => %{"risk_level" => level}}}
+
+    test "that is high holds the order until somebody releases it", context do
+      %{world: world, bank: bank} = context
+      world = waits(world)
+      pays(world, bank, now(world, :sale), risky("highest"))
+      assert %{state: :on_hold, held_for: :risk, risk: :highest} = order = now(world, :sale)
+      assert {:ok, %{state: :open} = order} = MishkaCommerce.release_order(order, as(world))
+      assert {:ok, %{state: :open}} = Counting.count(order.id, site_id(world))
+    end
+
+    test "that is elevated is only marked", %{world: world, bank: bank} do
+      world = waits(world)
+      pays(world, bank, now(world, :sale), risky("elevated"))
+      assert %{state: :open, risk: :elevated, risk_answered_at: nil} = now(world, :sale)
+    end
+  end
+
+  describe "an order nobody pays" do
+    defp overdue(world) do
+      past = DateTime.add(DateTime.utc_now(), -1, :hour)
+      Ash.Seed.update!(now(world, :sale), %{unpaid_until: past}, tenant: site_id(world))
+
+      assert %{failure: 0, discard: 0, cancelled: 0} =
+               Jobs.schedule_and_run_triggers({Order, :end_unpaid})
+
+      now(world, :sale)
+    end
+
+    test "is ended after the days of the store, and its units are for sale again", context do
+      world = waits(context.world)
+      assert %{unpaid_until: %DateTime{}} = now(world, :sale)
+      assert %{state: :ended} = overdue(world)
+      assert_stock(world, :mug, on_shelf: 5, held: 0, to_sell: 5)
+      assert %{by: :system, facts: %{"what" => "unpaid"}} = world |> history(:sale) |> List.last()
+    end
+
+    test "is found at the start of the node for the count in the menu", %{world: world} do
+      world = sold(world, :sale)
+      assert %{failure: 0, discard: 0} = Jobs.schedule_and_run_triggers({Order, :count_to_ship})
+      assert %{state: :open} = now(world, :sale)
+    end
+
+    test "stays when it was paid or put on hold", %{world: world} do
+      world = waits(world)
+      {:ok, _held} = MishkaCommerce.hold_order(now(world, :sale), "She calls back", as(world))
+      assert %{state: :on_hold} = overdue(world)
+    end
+
+    test "waits for ever in a store that wants that", %{world: world} do
+      world = world |> setting("commerce.pay.keep_stock_unpaid", false) |> waits()
+      assert %{unpaid_until: nil} = now(world, :sale)
+    end
+  end
+end
