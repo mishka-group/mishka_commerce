@@ -44,6 +44,20 @@ defmodule MishkaCommerce.MoneyTest do
     assert Money.digits("KWD") == 3
   end
 
+  test "no decimal that is charged is left out, whatever the language's own habit with the currency" do
+    for {minor, currency, shown} <- [
+          {125_050, "HUF", "1,250.50"},
+          {125_050, "COP", "1,250.50"},
+          {1_250_500, "IQD", "1,250.500"},
+          {125_050, "IRR", "1,250.50"},
+          {1250, "JPY", "1,250"},
+          {1250, "KWD", "1.250"}
+        ] do
+      assert Money.format(money(minor, currency)) =~ shown
+      refute Money.format(money(minor, currency)) =~ shown <> "0"
+    end
+  end
+
   test "it goes to mishka_pay and back, and a payment below zero is refused" do
     for {minor, currency} <- [{1999, "USD"}, {500, "JPY"}, {1250, "KWD"}] do
       {:ok, paid} = Money.to_pay(money(minor, currency))
