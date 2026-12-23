@@ -292,6 +292,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrderTest do
       [line] = now(world, :sale).lines
       view = open(site, world)
       press(view, "change")
+      box = element(view, "#commerce-order-change [phx-hook$=SearchSelect][id*=variant_id]")
+      render_hook(box, "relation_focus", %{"filter" => "variant_id"})
+      typed = %{"filter" => "variant_id", "_search_variant_id" => "no such thing"}
+      render_hook(box, "relation_search", typed)
+      assert at_rest(view) =~ "No product on sale fits"
+      render_hook(box, "relation_search", %{typed | "_search_variant_id" => ""})
       fill(view, "change", %{"units" => %{line.id => "2"}})
       assert view |> element("[data-role=gervaz-question]") |> render() =~ "It costs"
       yes(view)

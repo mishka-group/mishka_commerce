@@ -105,6 +105,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrdersTest do
       at_rest(view)
     end
 
+    defp search(view, text) do
+      box = element(view, "#commerce-order-new [phx-hook$=SearchSelect][id*=variant_id]")
+      render_hook(box, "relation_focus", %{"filter" => "variant_id"})
+      typed = %{"filter" => "variant_id", "_search_variant_id" => text}
+      render_hook(box, "relation_search", typed)
+      at_rest(view)
+    end
+
     defp made(world),
       do: Ash.read!(Order, tenant: World.site_id(world), authorize?: false)
 
@@ -135,6 +143,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrdersTest do
                |> Ash.read!()
 
       assert unmarked(OrderForms.sold_label(found)) =~ "$20.00 · 5 in stock"
+    end
+
+    test "finds a product by what is typed, for who has no right to the catalogue", context do
+      view = open(context.site, @makers)
+      view |> element("[data-testid=commerce-orders-new]") |> render_click()
+      at_rest(view)
+      assert unmarked(search(view, "mug")) =~ "$20.00 · 5 in stock"
+      assert search(view, "no such thing") =~ "No product on sale fits"
     end
 
     test "for an address the store does not send to says so, and nothing is made", context do
