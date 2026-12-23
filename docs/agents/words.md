@@ -5,16 +5,12 @@ backend and no `priv/gettext` of its own. Current.
 
 - A module that shows text: `use Gettext, backend: MishkaCmsCore.Gettext`, then `gettext/1,2`
   and `dgettext/2` (a domain only when the core has it).
-- Messages are MessageFormat 2, as the core's Localize layer reads them: `{$name}` placeholders,
-  a literal brace escaped (`\\{`), a plural as one message with `.input {$count :number}` and
-  `.match` (no `ngettext`). A page's values come wrapped in bidi isolates; text that is stored or
-  leaves a page (the API's answer, an invoice, a kept log line, a mail, a
-  name) goes through `MishkaCmsCore.Localized.plain/3` with a `gettext_noop/1` msgid, and has
-  none. A test compares through `MishkaCommerce.ConnCase.unmarked/1`.
+- How a message is written (MessageFormat 2, plural forms, isolates), in which language a task or a job speaks, and how a number,
+  a date or a list is formatted: the `mishka-localize-image` skill, `references/languages.md`. Here a text that leaves the page is
+  the API's answer, an invoice, a kept log line, a mail, a CSV cell or a name, and a test compares through
+  `MishkaCommerce.ConnCase.unmarked/1`.
 - Texts people typed that are joined on one line (an address, the values of a variant) go through
   `MishkaCommerce.Helpers.Bidi`, so an Arabic part does not turn its neighbours round.
-- Work in another process (a task, a job) is worded by the caller, or through
-  `MishkaGervaz.Messages.start_async/4` and `assign_async/4` on a page: a task has no locale.
 - A permission name is written whole (`~w(admin:dashboard:commerce:order admin:dashboard:commerce:refund)`),
   never glued from pieces; a prefix is `{:under, prefix}`.
 - Text declared at compile time (sidebar items, the installer's `extra`,
