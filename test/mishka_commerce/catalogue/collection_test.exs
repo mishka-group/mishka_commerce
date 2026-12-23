@@ -8,7 +8,7 @@ defmodule MishkaCommerce.Catalogue.CollectionTest do
   use MishkaCommerce.Test.Case, async: true
 
   import MishkaCommerce.Test.Catalogue
-  import MishkaCommerce.Test.Stock, only: [stocked: 3]
+  import MishkaCommerce.Test.Stock, only: [hold: 3, ship: 4, stocked: 3, take: 3]
 
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCommerce.Catalogue.{Collections, Product}
@@ -414,6 +414,27 @@ defmodule MishkaCommerce.Catalogue.CollectionTest do
       assert found(world, :all, %{language: main}) == [:mug, :bowl, :vase]
       assert found(world, :all, %{language: other}) == [:mug]
       assert found(world, :all, %{language: "xx"}) == []
+    end
+
+    test "has what this store sent most of lately first, then the newest", %{world: world} do
+      sent = fn world, cart, lines ->
+        world
+        |> act("holds", &hold(&1, cart, lines))
+        |> act("orders", &take(&1, cart, lines))
+        |> act("sends", &ship(&1, cart, :parcel, lines))
+        |> assert_ok()
+      end
+
+      world =
+        world
+        |> stocked(:mug, 9)
+        |> stocked(:bowl, 9)
+        |> collection(:all, rules: [{"price", "over", 1}], sort: :best)
+
+      assert found(world, :all) == [:vase, :bowl, :mug]
+
+      world = world |> sent.(:ana, mug: 3, bowl: 1) |> sent.(:ben, bowl: 1)
+      assert found(world, :all) == [:mug, :bowl, :vase]
     end
 
     test "leaves out what is sold out, in a store that hides it", %{world: world} do

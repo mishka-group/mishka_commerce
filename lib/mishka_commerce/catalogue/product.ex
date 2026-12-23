@@ -722,10 +722,39 @@ defmodule MishkaCommerce.Catalogue.Product do
       argument :language, :string, allow_nil?: false
 
       calculation expr(
-                    first(texts,
-                      field: :name,
-                      query: [filter: expr(language == ^arg(:language))],
-                      authorize?: false
+                    fragment(
+                      "(SELECT t.name FROM mishka_commerce_product_texts t WHERE t.site_id = ? AND t.product_id = ? AND t.language = ?)",
+                      site_id,
+                      id,
+                      ^arg(:language)
+                    )
+                  )
+    end
+
+    calculate :sold_lately, :integer do
+      description """
+      What the store `site_id` sent of it in the last 30 days, counted down as the shelf does: the least is the best. The sales
+      of the store are added up once and not once for each product, so a store of a hundred thousand products is put in order.
+      """
+
+      argument :site_id, :uuid, allow_nil?: false
+
+      calculation expr(
+                    fragment(
+                      """
+                      coalesce(((
+                        SELECT jsonb_object_agg(s.product_id, s.sold) FROM (
+                          SELECT v.product_id, sum(m.quantity) AS sold
+                          FROM mishka_commerce_stock_moves m
+                          JOIN mishka_commerce_variants v ON v.site_id = m.site_id AND v.id = m.variant_id
+                          WHERE m.site_id = ? AND m.kind = 'sold' AND m.inserted_at > ?
+                          GROUP BY v.product_id
+                        ) s
+                      ) ->> ?::text)::bigint, 0)
+                      """,
+                      type(^arg(:site_id), :uuid),
+                      ago(30, :day),
+                      id
                     )
                   )
     end
@@ -843,14 +872,6 @@ defmodule MishkaCommerce.Catalogue.Product do
     end
 
     exists :is_set, :parts, public?: true, authorize?: false
-
-    sum :sold_lately, [:shelf, :late_sales], :quantity do
-      default 0
-      authorize? false
-      multitenancy :bypass
-
-      description "What was sent in the last 30 days, counted down as the shelf does: the least is the best."
-    end
   end
 
   identities do
