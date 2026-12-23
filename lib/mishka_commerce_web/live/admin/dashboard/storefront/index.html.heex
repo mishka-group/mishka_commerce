@@ -15,6 +15,11 @@ SPDX-License-Identifier: Apache-2.0
   >
     <:sub><span data-testid="commerce-storefront-scope">{said_of(assigns)}</span></:sub>
     <:actions :if={@store?}>
+      <ExtensionInstallerPanel.doctor_button
+        setup={@extension_install}
+        id="commerce-kit-upgrade"
+        allowed?={@may_provision?}
+      />
       <IoButton.button what="storefront" only={:export} />
       <Components.action_button
         :if={@builder?}
@@ -60,6 +65,16 @@ SPDX-License-Identifier: Apache-2.0
   </Components.banner>
 
   <%= if @store? do %>
+    <ExtensionInstallerPanel.doctor_modal
+      id="commerce-kit-upgrade"
+      install_id="commerce-provision"
+      setup={@extension_install}
+      kit={@kit_upgrade}
+      site_name={@site_name}
+      allowed?={@may_provision?}
+      actor={@current_user}
+      title={gettext("The shop on this site")}
+    />
     <Components.head_cards cards={stats(assigns)} testid="commerce-storefront-stats" />
 
     <div class="grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] items-start gap-4 max-[1240px]:grid-cols-1">

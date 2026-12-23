@@ -6,10 +6,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StorefrontTest do
   # Not async: `localhost` is served from the node's site cache (`MishkaCommerce.ConnCase`).
   use MishkaCommerce.ConnCase, async: false
 
-  alias MishkaCmsCore.Runtime.Page
+  require Ash.Query
+
+  alias MishkaCmsCore.Runtime.{Component, Page}
+  alias MishkaCmsCore.Runtime.Handlers.UiKitUpgrade
   alias MishkaCmsCore.Runtime.States.SettingsState
   alias MishkaCommerce.{Plugins, Settings, Test}
-  alias MishkaCommerce.Storefront.{Feeds, Pages, Policies}
+  alias MishkaCommerce.Storefront.{Feeds, Kit, Pages, Policies}
   alias MishkaCommerce.Test.World
 
   @moduletag :store
@@ -60,6 +63,22 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StorefrontTest do
 
   defp shown?(site, record), do: Enum.find(Pages.all(site.id), &(&1.record == record)).page.active
 
+  defp block(site, name) do
+    Component
+    |> Ash.Query.for_read(:read_any, %{}, authorize?: false)
+    |> Ash.Query.filter(site_id == ^site.id and name == ^name)
+    |> Ash.read_one!()
+  end
+
+  # A block as a version before this one left it.
+  defp older(site, name, template, digest) do
+    edit =
+      &(&1 |> Ash.Changeset.for_update(:master_update, &2, authorize?: false) |> Ash.update!())
+
+    row = site |> block(name) |> edit.(%{template: template})
+    edit.(row, %{extra: Map.put(row.extra, "ui_kit_digest", digest.(row))})
+  end
+
   test "only who keeps the storefront opens it", %{site: site} do
     assert {:error, {:redirect, _elsewhere}} =
              live(admin_conn(site, ["admin:dashboard:commerce:order"]), @path)
@@ -81,6 +100,30 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StorefrontTest do
 
     undo(view)
     assert shown?(site, "commerce:shop")
+  end
+
+  test "an update writes the blocks nobody edited, and an edited one only when asked", %{
+    keeper: keeper,
+    site: site
+  } do
+    {:ok, _installed} = Kit.install!(site.id)
+    shipped = block(site, "commerce-search-box").template
+    older(site, "commerce-filters", "<p>Older</p>", &UiKitUpgrade.digest/1)
+    older(site, "commerce-search-box", "<p>Mine</p>", fn _row -> "what was installed" end)
+
+    view = open(admin_conn(site, ["*"]))
+    view |> element("#commerce-kit-upgrade-form") |> render_submit()
+    assert has_element?(view, "#commerce-kit-upgrade-ready", "commerce-filters")
+    assert has_element?(view, "#commerce-kit-upgrade-choice", "commerce-search-box")
+
+    press(view, "#commerce-kit-upgrade-safe")
+    refute block(site, "commerce-filters").template == "<p>Older</p>"
+    assert block(site, "commerce-search-box").template == "<p>Mine</p>"
+
+    press(view, "#commerce-kit-upgrade-all")
+    assert block(site, "commerce-search-box").template == shipped
+
+    refute has_element?(open(keeper), "#commerce-kit-upgrade-open")
   end
 
   test "a page of the shop that was deleted is made again", %{keeper: keeper, site: site} do

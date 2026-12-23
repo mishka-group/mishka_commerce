@@ -11,6 +11,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
   The pages themselves are pages of the site, changed in the page builder. Who keeps the storefront may show, stop and publish them
   here (`MishkaCommerce.Storefront.Keeper`). A master on All stores picks the store first.
 
+  Who may set a store up finds the newer blocks and pages of an update of Commerce here, in the core's own window
+  (`MishkaCmsCoreWeb.Live.Admin.Components.ExtensionInstallerPanel`): a block somebody edited is written over only when asked, and a
+  newer page is a draft beside the one that is live.
+
   A plugin joins with a page of rules (`MishkaCommerce.Plugin.PolicyPage`), a search (`MishkaCommerce.Plugin.SearchSource`), a block
   (`MishkaCommerce.Plugin.Block`), a feed (`MishkaCommerce.Plugin.Feed`) or a tag (`MishkaCommerce.Plugin.Tag`). One turned on or off
   shows at once.
@@ -29,7 +33,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
   alias MishkaCmsCore.Runtime.Authoring.Section
   alias MishkaCmsCore.Runtime.{Languages, Seo}
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, Windows}
-  alias MishkaCommerce.{Pay, Permissions, Plugins, Settings, Storefront, Topics}
+  alias MishkaCmsCoreWeb.Live.Admin.Components.{ExtensionInstallerPanel, KitUpgradePanel}
+  alias MishkaCommerce.{Pay, Permissions, Plugins, Provision, Settings, Storefront, Topics}
   alias MishkaCommerce.Plugin.{SearchSource, Tag}
   alias MishkaCommerce.Store.Helpers.ShopLanguages
   alias MishkaCommerce.Store.IoRequest
@@ -103,6 +108,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
         windows: %{search: @search, block: @block},
         blocks_id: @blocks
       )
+      |> newer()
       |> read()
       |> count()
       |> Ask.attach()
@@ -111,6 +117,24 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
       |> Toast.attach()
 
     {:ok, new_socket}
+  end
+
+  defp newer(%{assigns: %{site_id: site_id, current_user: actor}} = socket) do
+    socket
+    |> assign(:may_provision?, site_id != nil and Provision.allowed?(actor, site_id))
+    |> ExtensionInstallerPanel.setup(
+      app: :mishka_commerce,
+      noun: gettext("shop"),
+      manifest: Provision.manifest()
+    )
+    |> ExtensionInstallerPanel.start_on(site_id)
+    |> KitUpgradePanel.setup(
+      kit: "mishka_commerce",
+      app: "mishka_commerce",
+      noun: gettext("blocks of the shop"),
+      pages: &Provision.sample_pages/2,
+      draft_label: gettext("Page of the shop")
+    )
   end
 
   defp read(%{assigns: %{site_id: nil}} = socket), do: assign(socket, :store?, false)
@@ -223,6 +247,22 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
   def handle_event("feed_copied", %{"key" => key}, %{assigns: %{site_id: site_id}} = socket) do
     said = gettext("Copied: {$address}", address: Feeds.address(site_id, key))
     {:noreply, Toast.push(socket, :info, said)}
+  end
+
+  def handle_event("kit_check", _params, %{assigns: %{site_id: site_id}} = socket),
+    do: {:noreply, KitUpgradePanel.check(socket, site_id, socket.assigns.may_provision?)}
+
+  def handle_event("kit_upgrade", %{"mode" => mode}, socket) do
+    new_socket = KitUpgradePanel.upgrade(socket, mode, socket.assigns.may_provision?)
+    {:noreply, refresh(new_socket)}
+  end
+
+  def handle_event("page_drafts", _params, socket),
+    do: {:noreply, KitUpgradePanel.offer(socket, socket.assigns.may_provision?)}
+
+  def handle_event("extension_install", _params, %{assigns: %{site_id: site_id}} = socket) do
+    new_socket = ExtensionInstallerPanel.install(socket, site_id, socket.assigns.may_provision?)
+    {:noreply, refresh(new_socket)}
   end
 
   def handle_event("block_put", _params, socket) do

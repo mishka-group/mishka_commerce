@@ -58,6 +58,10 @@ defmodule MishkaCommerce.Provision do
     }
   end
 
+  @doc "The pages the shop starts with, as this version makes them, to hold those of the site against."
+  @spec sample_pages(map() | String.t(), map() | nil) :: [map()]
+  def sample_pages(site, actor), do: ExtensionProvision.pages(manifest(), site, actor)
+
   @doc "The permission a person needs to set a store up."
   @spec required() :: String.t()
   def required, do: @required
