@@ -39,6 +39,8 @@ post <https://ash-hq.org/blog/introducing-signals/>.
 - A listener's policy lets only the signal in, so no person runs it by hand.
 - **The lock of the event log comes first:** an action AshEvents logs takes one lock for its whole store before it writes its row, and
   keeps it to the end. An action that locks other rows in a `before_action` calls `EventLock.wait/2` before them.
+- **What such an action decides, it decides about the row it locked:** put that row in as `data` of the changeset. A value equal to the
+  one in `data` is dropped as no change, so with the row of an old page the write is lost and the answer is still yes.
 - **Lock order:** when an inline listener locks rows of its own, write down one order for the whole
   chain. A listener that would lock the other way is delivered after commit.
 - The `:ash_signals` compiler runs only in the top project: the CMS runs it for every extension, and

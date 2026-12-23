@@ -17,8 +17,11 @@ job fills. A product is written only when a fact changed, so most sales read one
   levels of the stock. `on_sale_at_once_test.exs` runs buyers, orders, counts and the save of a set against each other,
   and the one of `orders` whole orders, their cancels and a new price. That one found that a set held its parts before it had the lock of
   the store's events, which a new price has first: `EventLock.wait/2` comes before the parts now.
-- **The check stays**: `sold_out_now` and `price_from_now` still work both out, `OnSale.mend/1` compares and sets right, once
-  for a store at the start of a node (100,000 products of an older version took 99 seconds, a store that is right 1.3) and by
+- **How many of its variants** are on sale, low and sold out are kept beside them, in the same write: `on_sale_variants`,
+  `low_variants`, `sold_out_variants`. The tabs and tiles of Products add them up over the live products; before that they asked the
+  stock of every variant of the store. The number a variant is low from ends in `OnSale` too.
+- **The check stays**: `sold_out_now`, `price_from_now`, `on_sale_now`, `low_now` and `gone_now` still work them out, `OnSale.mend/1` compares and sets right, a hundred
+  products at a time, once for a store at the start of a node (100,000 products of an older version took 99 seconds, a store that is right 1.3) and by
   "check and repair" of the extension. `assert_adds_up/1` of the test kit fails when one is off.
 
 What is in a collection is still asked each time and never kept ([0032](0032-what-is-in-a-collection-is-asked-each-time.md)).

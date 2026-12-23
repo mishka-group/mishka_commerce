@@ -249,7 +249,7 @@ end
 - `asks/1` is the one of a field of a segment. It may add an `icon` and a `note`, the sentence that explains it to the seller.
 - `holds/3` is an Ash expression over `MishkaCommerce.Catalogue.Product`. The database asks it each time somebody looks, over every
   product of the store, so it should be one an index can answer. Live products alone are shown, so it need not ask for that.
-- For the stock and the price ask `sold_out` and `price_from`: the product keeps them, always true. Working either out over
+- For the stock and the price ask `sold_out`, `runs_low` and `price_from`: the product keeps them, always true. Working one out over
   `variants` costs seconds in a large store.
 - A number (`kind: :number`) comes to `holds/3` as an integer or a `Decimal` within the `min` and `max` of `asks/1`, from the page
   and from code alike.
