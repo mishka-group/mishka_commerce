@@ -6,13 +6,14 @@ The shop itself (#7) and the page Storefront (#38).
 
 ## Unfinished
 
-This lane is paused. The gate has not run, nothing was seen in a browser yet, and the measurement with 100,000 products is not made. "Next" below is
-part of this lane.
+The gate has not run, nothing was seen in a browser yet, and the measurement with 100,000 products is not made.
 
 ## Done
 
-- **A fresh store has its shop**: the page of all products, the page of one product, fifteen blocks for the page builder, and the words of the
+- **A fresh store has its shop**: the page of all products, of one product and of a collection, seventeen blocks for the page builder, and the words of the
   shop in the languages of the site. A second run changes nothing, and a page somebody edited or moved stays theirs.
+- **A collection** is a list of the shop kept to what is in it, in its own order until a visitor asks for another. The bar of the shop
+  leads to those of the menu, and One collection leads to where a visitor finds it.
 - **Reads as the visitor**: a draft, an archived product, one of another store, one a plugin keeps back and every closed field stay out of
   lists, searches, filters, sorts, feeds, the sitemap and structured data.
 - **One price**: tax words, sale, "from", and the visitor's currency with what is charged. The words of the stock come from Stock.
@@ -24,7 +25,7 @@ part of this lane.
 
 ## Measured with 100,000 products
 
-Not measured yet: it comes with the page of a collection, before this lane ends.
+Not measured yet.
 
 ## Files for agents
 
@@ -38,7 +39,8 @@ The cart and the checkout: "What the cart gets" in the guide. Emails (5.3): `Pol
 ## Different from the board and the issue
 
 - "0.4 s", the time a page takes, is a number nobody measures, so the tile says how many pages were seen in 30 days.
-- The pages of the cart, the checkout, the account and a collection are not listed until they exist.
+- The pages of the cart, the checkout and the account are not listed until they exist.
+- A collection has one address in every language, and its card borrows the photo of a product: it has none of its own.
 - No tag loads, since the CMS has no notice that asks a visitor (ADR 0042), and the card says so.
 - A currency is picked in the address and not from the country of the visitor (ADR 0040, 0042).
 - "Visits and tags" has no link to a report until Reports exists.
@@ -50,5 +52,4 @@ The cart and the checkout: "What the cart gets" in the guide. Emails (5.3): `Pol
 
 ## Next
 
-1. The page of a collection and its blocks, on `MishkaCommerce.public_products_in_collection/3`, once that is on master.
-2. The shared look of products in `Storefront.Look` and `commerce-picture`, with swatches for an option's values.
+1. The shared look of products in `Storefront.Look` and `commerce-picture`, with swatches for an option's values.
