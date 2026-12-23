@@ -135,7 +135,7 @@ defmodule MishkaCommerce.Catalogue.AmountsTest do
     setup do
       world =
         @misleading
-        |> Enum.with_index()
+        |> Stream.with_index()
         |> Enum.reduce(shop(), fn {price, n}, world -> live(world, :"p#{n}", price: price) end)
 
       %{world: world}
