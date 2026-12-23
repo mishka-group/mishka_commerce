@@ -33,7 +33,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
 
   A key or a password that a plugin's kind asks for is never kept: the page says that it must be typed again.
 
-  `?language=` opens it on a language, and `?at=sold_out` at the rule for a variant that is sold out.
+  `?language=` opens it on a language, `?at=sold_out` at the rule for a variant that is sold out, and `?at=weight` at the
+  first weight that is missing.
 
   Four places take a plugin's sections: `commerce:product_edit:sections`, `commerce:product_edit:set`,
   `commerce:product_edit:related` and `commerce:product_edit:sold_out`. The kinds of a product come from
@@ -63,6 +64,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
   alias MishkaCommerce.{Failure, Limits}
   alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerceWeb.{Components, UIAdapter}
+  alias MishkaCommerceWeb.FieldTypes.ProductDraft
   alias MishkaCommerceWeb.Parts.Catalogue.Editor.{Cards, Draft, Held, TakeBack}
   alias MishkaCommerceWeb.Parts.Catalogue.ProductRow
   alias MishkaCommerceWeb.Parts.Offers.Words
@@ -129,6 +131,17 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
   end
 
   defp at(socket, "sold_out"), do: look(socket, "#{@form}-form_sold_out_way")
+
+  defp at(%{assigns: %{product: %{variants: variants}}} = socket, "weight") do
+    case Enum.find(variants, &(&1.active and is_nil(&1.weight_grams))) do
+      nil ->
+        socket
+
+      %{id: id} ->
+        look(socket, ProductDraft.cell_id("#{@form}-form_variants_grid", "#{id}.grams"))
+    end
+  end
+
   defp at(socket, _nowhere), do: socket
 
   defp store(%{assigns: %{current_user: user}} = socket, site_id) do

@@ -304,6 +304,16 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
       assert [%{sold_out_way: :tell_me}] = saved(site)
     end
 
+    test "opens at the weight that is missing", %{site: site, world: world} do
+      world = selling(world, :mug, [])
+      [%{id: id}] = variants(world, :mug)
+      path = "#{@products}/#{thing(world, :mug).id}/edit?at=weight"
+      {:ok, view, _html} = live(admin_conn(site, @keeper), path)
+
+      assert looks_at(ready(view)) == "commerce-product-editor-form_variants_grid-#{id}-grams"
+      assert has_element?(view, "input[id='#{looks_at(view)}']")
+    end
+
     test "opens on the language it was asked for", %{site: site, world: world} do
       world = draft(world, :mug)
       path = "#{@products}/#{thing(world, :mug).id}/edit?language=fa"

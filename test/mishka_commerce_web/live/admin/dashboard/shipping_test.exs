@@ -377,7 +377,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingTest do
   describe "products with no weight" do
     test "are named where a price goes by the weight, and in a cart to try", context do
       %{store: store, zone: zone} = context
-      sells(store, "Moss Mug")
+      world = sells(store, "Moss Mug")
       view = open(context.keeper)
       refute has_element?(view, "[data-testid=commerce-shipping-weightless]")
 
@@ -385,6 +385,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingTest do
       at_rest(view)
       assert words(view, "commerce-shipping-weightless") =~ "1 product has no weight"
       assert words(view, "commerce-shipping-weightless") =~ "Moss Mug"
+      edit = "/products/#{World.thing(world, :thing).id}/edit?at=weight"
+      assert has_element?(view, "[data-testid=commerce-shipping-weightless] a[href$='#{edit}']")
       assert words(view, "commerce-shipping-try-weightless") =~ "With no weight: Moss Mug."
 
       assert words(view, "commerce-shipping-try-left-out") =~
