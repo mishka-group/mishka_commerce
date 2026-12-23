@@ -92,7 +92,6 @@ jobs:
           restore-keys: |
             masters-mix-${{ steps.key.outputs.lock }}
             masters-mix-${{ steps.key.outputs.tools }}
-            masters-mix-
 
       # The committed lock names the siblings' Hex releases. Beside their checkouts Hex would let go of
       # everything those releases ask for and take the newest, so their lines are taken out first: what is
@@ -124,7 +123,7 @@ jobs:
           retention-days: 1
           overwrite: true
 
-      - if: github.ref != 'refs/heads/none' && steps.mix.outputs.cache-hit != 'true'
+      - if: github.ref == 'refs/heads/master' && steps.mix.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: |
@@ -242,12 +241,11 @@ jobs:
           restore-keys: |
             masters-plt-${{ needs.build.outputs.plt }}
             masters-plt-${{ needs.build.outputs.tools }}
-            masters-plt-
 
       - run: mix dialyzer --plt
 
       # Saved before the analysis, so a warning does not cost the next run its PLT.
-      - if: github.ref != 'refs/heads/none' && steps.plt.outputs.cache-hit != 'true'
+      - if: github.ref == 'refs/heads/master' && steps.plt.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: |
