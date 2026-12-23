@@ -25,6 +25,7 @@ defmodule MishkaCommerce.Test.Stock do
   import MishkaCommerce.Test.World
 
   alias AshOban.Test, as: Jobs
+  alias MishkaCommerce.Catalogue.OnSale
   alias MishkaCommerce.Stock
   alias MishkaCommerce.Stock.{BackInStockRequest, Check, Hold, Shelf, StockMark}
   alias MishkaCommerce.Test.World
@@ -134,10 +135,11 @@ defmodule MishkaCommerce.Test.Stock do
     world
   end
 
-  @doc "Every number of the store is what its moves and its holds come to."
+  @doc "Every number of the store is what its moves and its holds come to, and every product keeps what its variants do."
   @spec assert_adds_up(World.t()) :: World.t()
   def assert_adds_up(world) do
     assert Check.drift(site_id(world)) == []
+    assert OnSale.off(site_id(world)) == []
     world
   end
 

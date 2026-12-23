@@ -7,6 +7,7 @@ defmodule MishkaCommerce.Stock.Changes.GiveBack do
 
   use Ash.Resource.Change
 
+  alias MishkaCommerce.Catalogue.OnSale
   alias MishkaCommerce.Stock.Keep
 
   @expired [:mishka_cms, :commerce_stock, :hold_expired]
@@ -15,6 +16,7 @@ defmodule MishkaCommerce.Stock.Changes.GiveBack do
   def change(changeset, _opts, _context) do
     Ash.Changeset.after_action(changeset, fn _changeset, %{site_id: site_id} = hold ->
       ids = Keep.give_all(hold, site_id)
+      OnSale.of_variants(ids, site_id)
 
       :telemetry.execute(@expired, %{variants: length(ids)}, %{site_id: site_id, hold_id: hold.id})
 
