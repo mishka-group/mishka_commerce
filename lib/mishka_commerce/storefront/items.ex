@@ -41,7 +41,11 @@ defmodule MishkaCommerce.Storefront.Items do
   end
 
   defp texts(%{reads: languages}),
-    do: ProductText |> FirstText.nearest_first(languages) |> Ash.Query.select(@text)
+    do:
+      ProductText
+      |> Ash.Query.new()
+      |> FirstText.nearest_first(languages)
+      |> Ash.Query.select(@text)
 
   @doc "What a read of products loads for the first photo of each and nothing more."
   @spec first_photo() :: keyword()

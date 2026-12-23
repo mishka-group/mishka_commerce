@@ -82,14 +82,14 @@ defmodule MishkaCommerce.Settings do
   @doc "The number `value` of `key` in words, with the unit of its definition: `3 days`."
   @spec amount(String.t(), integer()) :: String.t()
   def amount(@prefix <> _key = key, value) when is_integer(value) do
-    case definition(key) do
-      %{unit: "days"} ->
+    case definition(key)[:unit] do
+      "days" ->
         gettext(
           ".input {$count :number}\n.match $count\none {{{$count} day}}\n* {{{$count} days}}",
           count: value
         )
 
-      %{unit: <<_first, _rest::binary>> = unit} ->
+      <<_first, _rest::binary>> = unit ->
         gettext("{$number} {$unit}", number: value, unit: Settings.text(unit))
 
       _no_unit ->
