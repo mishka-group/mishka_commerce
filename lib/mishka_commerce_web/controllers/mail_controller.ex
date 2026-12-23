@@ -41,7 +41,7 @@ defmodule MishkaCommerceWeb.MailController do
         |> BehindLink.told(order)
         |> Map.merge(%{
           heading: Writer.said("Your order"),
-          text: nil,
+          text: BehindLink.where(order),
           link: owed? && %{label: Writer.said("Pay now"), href: Links.pay(key, letter.site_id)}
         })
       end)

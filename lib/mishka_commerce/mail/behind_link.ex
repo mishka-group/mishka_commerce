@@ -53,6 +53,19 @@ defmodule MishkaCommerce.Mail.BehindLink do
     end
   end
 
+  @doc "Where an order is by now, in one sentence, or nil while it waits for its money."
+  @spec where(struct()) :: String.t() | nil
+  def where(%{state: :ended}), do: Writer.said("This order was cancelled.")
+  def where(%{stage: :delivered}), do: Writer.said("It has arrived.")
+  def where(%{stage: :shipped}), do: Writer.said("It is on its way.")
+
+  def where(%{stage: :packed} = order),
+    do: if(Path.pickup?(order), do: Writer.said("It is ready to be picked up."), else: packing())
+
+  def where(order), do: if(Path.cleared?(order), do: packing())
+
+  defp packing, do: Writer.said("We are packing it.")
+
   @doc "Whether something of the order is still to be paid by its buyer."
   @spec owed?(struct()) :: boolean()
   def owed?(%{state: :ended}), do: false

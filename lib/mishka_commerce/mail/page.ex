@@ -43,7 +43,7 @@ defmodule MishkaCommerce.Mail.Page do
           h1 { font: 600 24px/1.25 Fraunces, Georgia, serif; margin: 14px 0 0; }
           p { margin: 10px 0 0; } .store { font-weight: 700; font-size: 14px; margin: 0; }
           dl { margin: 18px 0 0; } dl div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 1px solid #ecebe6; }
-          dt { color: #5c5a54; } dd { margin: 0; text-align: end; } dd bdi { display: block; } .strong dt, .strong dd { font-weight: 700; color: inherit; }
+          dt { color: #5c5a54; } dd { margin: 0; text-align: end; } dd bdi { display: block; } [dir=rtl] dd { text-align: left; } dt small { display: block; } .strong dt, .strong dd { font-weight: 700; color: inherit; }
           form { margin: 18px 0 0; } button { font: inherit; font-weight: 700; width: 100%; min-height: 48px; padding: 10px 18px; border: 0; border-radius: 10px; background: #17161a; color: #fff; cursor: pointer; }
           form + form { margin-top: 10px; } a { color: inherit; }
           button:focus-visible, a:focus-visible { outline: 3px solid #5b57d6; outline-offset: 2px; }
@@ -60,7 +60,10 @@ defmodule MishkaCommerce.Mail.Page do
           <p :for={part <- Html.parts(@text || "")}>{part}</p>
           <dl :if={@lines != [] or @rows != []}>
             <div :for={line <- @lines}>
-              <dt><bdi>{line.name}</bdi> &times;&nbsp;{line.quantity}</dt>
+              <dt>
+                <bdi>{line.name}</bdi>
+                &times;&nbsp;{line.quantity}<small :if={line[:note]}><bdi>{line.note}</bdi></small>
+              </dt>
               <dd><bdi>{line.amount}</bdi></dd>
             </div>
             <div :for={row <- @rows} class={row.strong && "strong"}>

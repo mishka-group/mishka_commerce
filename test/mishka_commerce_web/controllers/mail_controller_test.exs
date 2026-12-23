@@ -54,6 +54,20 @@ defmodule MishkaCommerceWeb.MailControllerTest do
     assert html =~ ~s(<style nonce="#{nonce}">)
   end
 
+  test "the page says where the order is, as the button Track the parcel promises", context do
+    order = placed(context.world)
+    path = "/commerce/emails/order/" <> key(context.site, order)
+
+    for {facts, said} <- [
+          {%{stage: :shipped}, "It is on its way."},
+          {%{stage: :delivered}, "It has arrived."},
+          {%{state: :ended}, "This order was cancelled."}
+        ] do
+      Ash.Seed.update!(order, facts)
+      assert context.guest |> get(path) |> html_response(200) =~ said
+    end
+  end
+
   test "a wrong key is a page that says so", %{guest: guest} do
     assert guest |> get("/commerce/emails/order/nothing") |> html_response(404) =~ "does not work"
   end
