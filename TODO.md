@@ -64,6 +64,24 @@ grep -rn "# TODO" lib
 - With their lanes: the custom fields' card, the payment fee of "Money on one unit", "Ask Automation".
 - The phone board (#64) has a live switch and one sheet for price and stock. Here the phone has the page in one column.
 
+## Order flow
+
+- Drawn when their lane lands, and by nothing until then. Automation (7.x): the tile and the list of workflows that start at a step, and the
+  line that Automation is off. Import / Export (8.1). The pages of orders (5.2): the links from a step to the orders that wait at it.
+  Extend: "Open the plugin" of a plugin's step (#28).
+- In the place of "Where the steps show" stands "What the buyer follows", until the pages and emails it lists exist (#28).
+- Order flow stands under Commerce until Extend exists: that lane gives it `parent: "commerce.extend"` and takes it out of
+  `@before_its_parent` in `areas_test.exs`.
+
+## Orders
+
+- An order that waits for its first money for days is not ended by itself, and none is put on hold for its risk: rules of lane 5.2
+  (#26, #27).
+- An order made by hand has no page yet: `MishkaCommerce.place_order_by_hand/3` is called by lane 5.2 (#26).
+- What a payment's order is, and the tax collected, on the pages of money: lane 5.2 or the numbers lane.
+- An order paid with store credit in a currency the store no longer has cannot be cancelled: the credit has no currency to go
+  back to. The sentence says so.
+
 ## Payments, One provider and Tax
 
 - The queue `mishka_pay_inbox` of mishka_pay's own retry job has to be named in the host's Oban config, beside
