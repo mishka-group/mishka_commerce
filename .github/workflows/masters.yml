@@ -7,14 +7,17 @@ name: Masters
 # Every step of `mix ci` against the masters of the public Mishka packages, for a work branch before it
 # lands. ci.yml checks the same against their Hex releases. The shared workflow cannot do this one: it
 # checks out no sibling, and its custom jobs have no Postgres and no cache.
+#
+# A branch may restore only its own caches and those of master, so master runs too and is the only one
+# that saves: every branch starts from its deps, build and PLT, and the caches stay few.
 on:
   push:
-    branches: ["wt/**"]
+    branches: [master, "wt/**"]
   workflow_dispatch:
 
 concurrency:
   group: masters-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 permissions:
   contents: read
@@ -53,8 +56,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
-      key: ${{ steps.key.outputs.key }}
-      plt: ${{ steps.key.outputs.plt }}
+      plt: ${{ steps.key.outputs.lock }}
+      tools: ${{ steps.key.outputs.tools }}
       lock: ${{ steps.lock.outputs.newer }}
     steps:
       - uses: actions/checkout@v7
@@ -68,25 +71,27 @@ jobs:
 
       - id: key
         env:
-          BASE: ${{ runner.os }}-${{ hashFiles('mishka_commerce/mix.lock', 'mishka_commerce/.tool-versions') }}
+          TOOLS: ${{ runner.os }}-${{ hashFiles('mishka_commerce/.tool-versions') }}
+          LOCK: ${{ hashFiles('mishka_commerce/mix.lock') }}
           SIBLINGS: ${{ needs.siblings.outputs.hash }}
         run: |
           {
-            echo "base=masters-mix-$BASE-"
-            echo "near=masters-mix-$BASE-$SIBLINGS-"
-            echo "key=masters-mix-$BASE-$SIBLINGS-$GITHUB_SHA"
-            echo "plt=masters-plt-$BASE-"
+            echo "tools=$TOOLS-"
+            echo "lock=$TOOLS-$LOCK-"
+            echo "mix=masters-mix-$TOOLS-$LOCK-$SIBLINGS"
           } >> "$GITHUB_OUTPUT"
 
-      - uses: actions/cache@v6
+      # The nearest one is taken: other commits of the siblings, then another lock. Mix renews what differs.
+      - id: mix
+        uses: actions/cache/restore@v6
         with:
           path: |
             mishka_commerce/deps
             mishka_commerce/_build
-          key: ${{ steps.key.outputs.key }}
+          key: ${{ steps.key.outputs.mix }}
           restore-keys: |
-            ${{ steps.key.outputs.near }}
-            ${{ steps.key.outputs.base }}
+            masters-mix-${{ steps.key.outputs.lock }}
+            masters-mix-${{ steps.key.outputs.tools }}
 
       # The committed lock names the siblings' Hex releases. Beside their checkouts Hex would let go of
       # everything those releases ask for and take the newest, so their lines are taken out first: what is
@@ -104,9 +109,27 @@ jobs:
           else
             { echo "newer<<END"; grep -E '^[<>]' <<< "$moved" | sed -E 's/^([<>])  *"([^"]+)": \{:([a-z]+), [^,]+, "([^"]+)".*/\1 \2 \4/'; echo "END"; } >> "$GITHUB_OUTPUT"
           fi
-          cp mix.lock _build/masters.lock
 
       - run: MIX_ENV=test mix compile --warnings-as-errors
+
+      - name: Pack the build for the other jobs
+        run: tar --zstd -cf "$RUNNER_TEMP/build.tar.zst" deps _build mix.lock
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: build
+          path: ${{ runner.temp }}/build.tar.zst
+          compression-level: 0
+          retention-days: 1
+          overwrite: true
+
+      - if: github.ref == 'refs/heads/master' && steps.mix.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            mishka_commerce/deps
+            mishka_commerce/_build
+          key: ${{ steps.key.outputs.mix }}
 
   lock:
     needs: build
@@ -143,7 +166,7 @@ jobs:
         uses: ./mishka_commerce/.github/actions/beside-masters
         with:
           siblings: ${{ needs.siblings.outputs.list }}
-          key: ${{ needs.build.outputs.key }}
+          build: true
 
       - run: mix format --check-formatted
 
@@ -180,7 +203,7 @@ jobs:
         uses: ./mishka_commerce/.github/actions/beside-masters
         with:
           siblings: ${{ needs.siblings.outputs.list }}
-          key: ${{ needs.build.outputs.key }}
+          build: true
 
       - run: mix credo --strict
 
@@ -205,7 +228,7 @@ jobs:
       - uses: ./mishka_commerce/.github/actions/beside-masters
         with:
           siblings: ${{ needs.siblings.outputs.list }}
-          key: ${{ needs.build.outputs.key }}
+          build: true
 
       # Beside other commits of the siblings the nearest PLT is taken, and dialyzer renews what differs.
       - id: plt
@@ -214,19 +237,21 @@ jobs:
           path: |
             ~/.mix/dialyxir_*
             mishka_commerce/_build/test/dialyxir_*
-          key: ${{ needs.build.outputs.plt }}${{ needs.siblings.outputs.hash }}
-          restore-keys: ${{ needs.build.outputs.plt }}
+          key: masters-plt-${{ needs.build.outputs.plt }}${{ needs.siblings.outputs.hash }}
+          restore-keys: |
+            masters-plt-${{ needs.build.outputs.plt }}
+            masters-plt-${{ needs.build.outputs.tools }}
 
       - run: mix dialyzer --plt
 
       # Saved before the analysis, so a warning does not cost the next run its PLT.
-      - if: steps.plt.outputs.cache-hit != 'true'
+      - if: github.ref == 'refs/heads/master' && steps.plt.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: |
             ~/.mix/dialyxir_*
             mishka_commerce/_build/test/dialyxir_*
-          key: ${{ needs.build.outputs.plt }}${{ needs.siblings.outputs.hash }}
+          key: masters-plt-${{ needs.build.outputs.plt }}${{ needs.siblings.outputs.hash }}
 
       - run: mix dialyzer
 
@@ -262,7 +287,7 @@ jobs:
       - uses: ./mishka_commerce/.github/actions/beside-masters
         with:
           siblings: ${{ needs.siblings.outputs.list }}
-          key: ${{ needs.build.outputs.key }}
+          build: true
 
       - run: MIX_ENV=test mix ash.codegen ci
 

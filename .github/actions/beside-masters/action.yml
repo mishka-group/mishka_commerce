@@ -11,8 +11,8 @@ inputs:
   siblings:
     description: One "name commit" per line, each a public repository of mishka-group
     required: true
-  key:
-    description: The build job's cache key; empty restores nothing, for the build job itself
+  build:
+    description: Takes the deps and the build of this run's build job; empty for the build job itself
     default: ""
 
 runs:
@@ -41,16 +41,15 @@ runs:
           https://builds.hex.pm
           https://cdn.jsdelivr.net/hex
 
-    - if: inputs.key != ''
-      uses: actions/cache/restore@v6
+    - if: inputs.build != ''
+      uses: actions/download-artifact@v8
       with:
-        path: |
-          mishka_commerce/deps
-          mishka_commerce/_build
-        key: ${{ inputs.key }}
-        fail-on-cache-miss: true
+        name: build
+        path: ${{ runner.temp }}/build
 
-    # The lock the deps were fetched with: the committed one, unless the job "lock" is red.
-    - if: inputs.key != ''
+    # Its lock is the one the deps were fetched with: the committed one, unless the job "lock" is red.
+    - if: inputs.build != ''
       shell: bash
-      run: cp mishka_commerce/_build/masters.lock mishka_commerce/mix.lock
+      run: |
+        tar --zstd -xf "$RUNNER_TEMP/build/build.tar.zst" -C mishka_commerce
+        rm "$RUNNER_TEMP/build/build.tar.zst"
