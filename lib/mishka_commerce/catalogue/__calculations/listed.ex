@@ -6,7 +6,7 @@ defmodule MishkaCommerce.Catalogue.Calculations.Listed do
   @moduledoc """
   What a line of the products list says of a product, worked out for all of its rows at once:
 
-      %{name: "Stoneware mug", other: "Taza de gres", line: "Hand thrown", photo: "/uploads/...",
+      %{name: "Stoneware mug", other: "Taza de gres", line: "Hand thrown", look: %Look{},
         variants: 6, set?: false, units: 128, shelves: [:in_stock, :low], sold: 12, waiting: 0,
         from: %Money{}, to: %Money{}, currency: "USD"}
 
@@ -30,8 +30,8 @@ defmodule MishkaCommerce.Catalogue.Calculations.Listed do
       :is_set,
       :price_from,
       :price_to,
+      :look,
       texts: [:language, :name, :tagline],
-      main_photo: [:picture],
       shelf: [:position, :to_sell, :state, :sold_lately, :waiting]
     ]
   end
@@ -49,7 +49,7 @@ defmodule MishkaCommerce.Catalogue.Calculations.Listed do
     product.texts
     |> Names.of(languages)
     |> Map.merge(%{
-      photo: photo(product.main_photo),
+      look: product.look,
       variants: length(shelf),
       set?: product.is_set,
       units: units(product, shelf),
@@ -66,7 +66,4 @@ defmodule MishkaCommerce.Catalogue.Calculations.Listed do
 
   defp units(_counted, shelf),
     do: if(Enum.all?(shelf, & &1.to_sell), do: Enum.sum_by(shelf, & &1.to_sell))
-
-  defp photo(%{picture: %{relative_path: path}}), do: path
-  defp photo(_none), do: nil
 end

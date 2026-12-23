@@ -7,7 +7,7 @@ defmodule MishkaCommerce.Catalogue.Calculations.CollectionListed do
   What the card of a collection says, worked out for all the cards of a page at once:
 
       %{count: 18, shown: 16, words: ["Price is under $40"], other: "冬のマグ", unnamed: nil,
-        plugins: [{:on, "Rating"}], tiles: [%{photo: "/uploads/…"}, …]}
+        plugins: [{:on, "Rating"}], tiles: [%Look{}, …]}
 
   `count` is what is in it, drafts of one kept by hand too, and `shown` what the site shows of it. `other` is its name in the
   first other language that has one, and `unnamed` the first language it has none in. `plugins` are those its rules look at, on or
@@ -36,7 +36,7 @@ defmodule MishkaCommerce.Catalogue.Calculations.CollectionListed do
 
     Enum.map(collections, fn %{id: id, site_id: site_id, rules: rules} = collection ->
       Map.merge(standings[id], %{
-        tiles: Enum.map(first[id] || [], &%{photo: &1.listed.photo}),
+        tiles: Enum.map(first[id] || [], & &1.listed.look),
         words: Enum.map(rules, &Conditions.words(&1, fields[site_id])),
         plugins: plugins(rules, site_id),
         other: other(collection),

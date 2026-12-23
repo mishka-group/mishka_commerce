@@ -8,16 +8,17 @@ defmodule MishkaCommerce.Catalogue.Content.Options do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerce.Catalogue.Content
+  alias MishkaCommerce.Catalogue.Content.Swatches
 
   @doc "What the options become, nil when none were given."
   @spec rows([map()] | nil, Content.state()) ::
           {:ok, [Content.row()] | nil} | {:error, [Content.refusal()]}
   def rows(nil, _state), do: {:ok, nil}
 
-  def rows(given, %{current: %{options: held}}) do
+  def rows(given, %{current: %{options: held}, site_id: site_id}) do
     options =
       Enum.map(given, fn option ->
-        %{option | name: clean(option.name), values: Enum.map(option.values, &clean/1)}
+        %{option | name: tidy(option.name), values: Enum.map(option.values, &tidy/1)}
       end)
 
     refusals =
@@ -29,14 +30,16 @@ defmodule MishkaCommerce.Catalogue.Content.Options do
       end)
 
     case refusals do
-      [] -> {:ok, placed(options, held)}
+      [] -> options |> placed(held) |> Swatches.put(options, site_id)
       _some -> {:error, refusals}
     end
   end
 
   defp placed(options, held), do: options |> Enum.with_index() |> Enum.map(&row(&1, held))
 
-  defp clean(text), do: (text || "") |> String.trim() |> String.replace(~r/\s+/u, " ")
+  @doc "A name or a value as it is kept: with no space around it and one between its words."
+  @spec tidy(String.t() | nil) :: String.t()
+  def tidy(text), do: (text || "") |> String.trim() |> String.replace(~r/\s+/u, " ")
 
   defp wrong(%{name: name, values: values}, before) do
     Enum.reject([name(name, Enum.map(before, & &1.name)), values(values)], &is_nil/1)

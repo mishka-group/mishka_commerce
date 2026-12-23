@@ -313,6 +313,14 @@ defmodule MishkaCommerce.Catalogue.Variant do
       description "The currency its price is in: its store's."
     end
 
+    calculate :look, :struct, {MishkaCommerce.Catalogue.Calculations.Look, of: :variant} do
+      public? true
+      filterable? false
+      sortable? false
+      constraints instance_of: MishkaCommerce.Catalogue.Look
+      description "Its photo, or its tile: what every page draws of it."
+    end
+
     calculate :units_left, :integer, expr(shelf.to_sell)
     calculate :sku_key, :string, expr(fragment("lower(?)", sku))
 

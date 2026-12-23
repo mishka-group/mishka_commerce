@@ -104,7 +104,7 @@ defmodule MishkaCommerce.Catalogue.Product do
   }
 
   alias MishkaCommerce.Catalogue.Notifiers.CountProducts
-  alias MishkaCommerce.Catalogue.Validations.{Free, KnownKind, PreOrder, WithinPlan}
+  alias MishkaCommerce.Catalogue.Validations.{Free, KnownIcon, KnownKind, PreOrder, WithinPlan}
   alias MishkaCommerce.Events
   alias MishkaCommerce.Resources.Changes.{Ask, Tell}
   alias MishkaCommerce.Stock.Preparations.OnTheSite
@@ -128,7 +128,9 @@ defmodule MishkaCommerce.Catalogue.Product do
     :tags,
     :custom,
     :kind_data,
-    :draft_step
+    :draft_step,
+    :icon,
+    :color
   ]
 
   postgres do
@@ -185,6 +187,7 @@ defmodule MishkaCommerce.Catalogue.Product do
     field :type, :string, derives: "sanitize(trim, squish)"
 
     field :customs_code, :string, derives: "sanitize(trim)"
+    field :color, :string, derives: "sanitize(trim, downcase)"
   end
 
   actions do
@@ -455,7 +458,12 @@ defmodule MishkaCommerce.Catalogue.Product do
 
   validations do
     validate KnownKind, on: [:create, :update], where: [changing(:kind)]
+    validate KnownIcon, on: [:create, :update], where: [present(:icon), changing(:icon)]
     validate PreOrder, on: [:create, :update]
+
+    validate match(:color, ~r/\A#[0-9a-f]{6}\z/),
+      where: [present(:color), changing(:color)],
+      message: dgettext_noop("errors", "is a colour such as #8f9f7c")
 
     validate match(:customs_code, ~r/^[0-9.]{4,14}$/),
       where: [present(:customs_code), changing(:customs_code)],
@@ -580,6 +588,19 @@ defmodule MishkaCommerce.Catalogue.Product do
       description "Where a person left the making of it. Nothing once it was live."
     end
 
+    attribute :icon, :string do
+      public? true
+      constraints max_length: 80
+
+      description "The icon of its tile. Nothing is the one of its kind (`MishkaCommerce.Catalogue.Look`)."
+    end
+
+    attribute :color, :string do
+      public? true
+      constraints max_length: 7
+      description "The colour of its tile, `#8f9f7c`. Nothing is one of the store's palette."
+    end
+
     attribute :published_at, :utc_datetime_usec do
       public? true
       description "When it last went live."
@@ -700,6 +721,14 @@ defmodule MishkaCommerce.Catalogue.Product do
                           )
                       )
                   )
+    end
+
+    calculate :look, :struct, {MishkaCommerce.Catalogue.Calculations.Look, of: :product} do
+      public? true
+      filterable? false
+      sortable? false
+      constraints instance_of: MishkaCommerce.Catalogue.Look
+      description "Its photo, or its tile: what every page draws of it."
     end
 
     calculate :collections, {:array, :map}, MishkaCommerce.Catalogue.Calculations.CollectionsOf do

@@ -31,6 +31,9 @@ defmodule MishkaCommerce.Plugin.ProductKind do
   and keeps its values in `kind_data`. A cart asks `needs_delivery?/1`, `tracks_stock?/1` and
   `can_sell/2` with a `MishkaCommerce.Plugin.ProductKind.Sold`. These four are fast and write nothing.
 
+  `icon: "gift"` beside the key is what its products have on their tile until a seller picks another
+  (`MishkaCommerce.Catalogue.Look`).
+
   ## After it
 
   Once the order is paid, each line is given to `fulfil/2` as a `MishkaCommerce.Plugin.ProductKind.Line`,
@@ -65,6 +68,12 @@ defmodule MishkaCommerce.Plugin.ProductKind do
         }
 
   guardedstruct using: {__MODULE__, :joins} do
+    field :icon, String.t(),
+      default: "box",
+      derives: "validate(string, regex=^[a-z][a-z0-9-]{0,79}$)",
+      doc:
+        "The icon of its products until a seller picks another: one of Commerce's, `gift`, or a class of the core's icon library."
+
     callback :editor_section, [of :: :product | :variant], module() | nil,
       doc: "The guarded_struct of what it keeps for a product or a variant, or nil for nothing."
 

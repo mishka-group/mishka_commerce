@@ -7,7 +7,7 @@ defmodule MishkaCommerce.Catalogue.Calculations.VariantListed do
   What a line of a list of variants says, worked out for all of its rows at once: the price grid of the page Products, and
   the variants of one product.
 
-      %{product: "Stoneware mug", label: "Oat / 250 ml", photo: "/uploads/...", status: :live, currency: "USD",
+      %{product: "Stoneware mug", label: "Oat / 250 ml", look: %Look{}, status: :live, currency: "USD",
         weight_unit: :metric, price: %Money{}, before: nil, counted?: true, set?: false, follows_parts?: false, places?: false,
         on_shelf: 18, held: 2, to_sell: 16, state: :in_stock, coming: 0, waiting: 0, sold: 12}
 
@@ -29,14 +29,14 @@ defmodule MishkaCommerce.Catalogue.Calculations.VariantListed do
       :option_values,
       :price_minor,
       :compare_at_minor,
+      :look,
       shelf: @shelf,
       product: [
         :status,
         :count_stock,
         :set_price_way,
         texts: [:language, :name, :tagline],
-        options: [:name, :position],
-        main_photo: [:picture]
+        options: [:name, :position]
       ]
     ]
   end
@@ -49,7 +49,7 @@ defmodule MishkaCommerce.Catalogue.Calculations.VariantListed do
     Enum.map(variants, &listed(&1, facts[&1.site_id], &1.site_id in places))
   end
 
-  defp listed(%{product: product, shelf: shelf} = variant, facts, places?) do
+  defp listed(%{product: product, shelf: shelf, look: look} = variant, facts, places?) do
     %{currency: currency, weight_unit: weight_unit} =
       facts || %{currency: nil, weight_unit: :metric}
 
@@ -58,7 +58,7 @@ defmodule MishkaCommerce.Catalogue.Calculations.VariantListed do
     %{
       product: names.name,
       label: Options.label(variant.option_values, product.options),
-      photo: photo(product.main_photo),
+      look: look,
       status: product.status,
       currency: currency,
       weight_unit: weight_unit,
@@ -77,7 +77,4 @@ defmodule MishkaCommerce.Catalogue.Calculations.VariantListed do
       sold: -shelf.sold_lately
     }
   end
-
-  defp photo(%{picture: %{relative_path: path}}), do: path
-  defp photo(_none), do: nil
 end
