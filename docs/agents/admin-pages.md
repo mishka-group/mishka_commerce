@@ -106,7 +106,8 @@ Each hook is one line in the area's `plugins/0`. A card is given `context`
 (`site_id`, `site_name`, `actor`), and hears the store's news as `update(%{heard: message}, socket)`: the moduledoc of
 the page has the whole of it. A setting that is a list tells in "Last changes" what was added and what was
 taken off; a resource that joins `MishkaCommerce.EventLog` gets its sentences and its area in
-`Store.Helpers.ChangeWords`. A refused button says why with `Shared.Refusal.sentence/1`.
+`Store.Helpers.ChangeWords`, and a plugin's defines `MishkaCommerce.Store.Told` (`Test.Assertions.assert_in_words/1` fails one
+without). A refused button says why with `Shared.Refusal.sentence/1`.
 
 ## A search picker takes what was typed
 

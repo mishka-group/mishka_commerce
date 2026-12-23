@@ -7,20 +7,25 @@ defmodule MishkaCommerce.Store.Helpers.ChangeWords do
   A row of the store's history (`MishkaCommerce.EventLog`) in words, for `MishkaCommerce.Store.Helpers.Changes`: one
   sentence that says what happened (`text/2`), and the area of the shop it was in (`area/1`).
 
-  A resource that joins the history gets its clauses here. Until then its rows read as in the CMS's Activity, "Batch
-  updated", in the area "Commerce".
+  A resource of Commerce that joins the history gets its clauses here or in `MishkaCommerce.Store.Helpers.SalesWords`; a
+  plugin's says its own (`MishkaCommerce.Store.Told`). A test asks `missing/1` of each.
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
+  alias AshEvents.Events.Info, as: Events
   alias MishkaCmsCore.Activity.Sources.EventLog, as: Activity
   alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCmsCore.Settings
-  alias MishkaCommerce.Catalogue.Product
+  alias MishkaCommerce.Catalogue.{Collection, Product, Variant}
   alias MishkaCommerce.Delivery.{Box, LocalDelivery, PickupPoint, ShippingRate, ShippingZone}
   alias MishkaCommerce.Money
+  alias MishkaCommerce.Offers.Discount
+  alias MishkaCommerce.Orders.FlowStep
+  alias MishkaCommerce.Pay.{Connection, TaxRegistration, Way}
   alias MishkaCommerce.Stock.Location
+  alias MishkaCommerce.Store.Helpers.SalesWords
   alias MishkaCommerce.Store.{SettingChange, ShownCurrency, StoreProfile}
 
   @hidden "commerce.languages.hidden"
@@ -30,7 +35,12 @@ defmodule MishkaCommerce.Store.Helpers.ChangeWords do
   @spec area(struct()) :: String.t()
   def area(%{resource: StoreProfile}), do: gettext("Settings")
   def area(%{resource: ShownCurrency}), do: gettext("Languages and currencies")
-  def area(%{resource: Product}), do: gettext("Products")
+  def area(%{resource: resource}) when resource in [Product, Variant], do: gettext("Products")
+  def area(%{resource: Collection}), do: gettext("Collections")
+  def area(%{resource: Discount}), do: gettext("Discounts")
+  def area(%{resource: resource}) when resource in [Connection, Way], do: gettext("Payments")
+  def area(%{resource: TaxRegistration}), do: gettext("Tax")
+  def area(%{resource: FlowStep}), do: gettext("Order flow")
   def area(%{resource: Location}), do: gettext("Stock")
   def area(%{resource: resource}) when resource in @delivery, do: gettext("Shipping")
 
@@ -45,37 +55,99 @@ defmodule MishkaCommerce.Store.Helpers.ChangeWords do
     end
   end
 
-  def area(_event), do: gettext("Commerce")
+  def area(%{resource: resource}),
+    do: if(told?(resource), do: resource.told_in(), else: gettext("Commerce"))
 
-  @doc "What happened, given the `name` of the record it happened to, or `nil` when nobody knows it any more."
+  @doc """
+  What happened, given the `name` of the record it happened to, or `nil` when nobody knows it any more. An action nobody
+  gave a sentence (`missing/1`) reads as in the CMS's Activity.
+  """
   @spec text(struct(), String.t() | nil) :: String.t()
-  def text(%{resource: StoreProfile, action: action, data: data}, _name),
-    do: profile(action, data)
+  def text(event, name), do: said(event, name) || Activity.entry_from_record(event).message
 
-  def text(%{resource: ShownCurrency, action: action, data: data} = event, name) do
-    code = data["code"] || name || gettext("a currency")
-    currency(action, data, code) || activity(event)
+  @doc "The actions `resource` writes in the history that have no sentence. None is right."
+  @spec missing(module()) :: [atom()]
+  def missing(resource) do
+    for action <- written(resource),
+        event = %{resource: resource, action: action, data: %{"key" => "commerce.none"}},
+        said(event, nil) in [nil, ""],
+        do: action
   end
 
-  def text(%{resource: SettingChange, data: data}, _name), do: setting(data)
+  defp written(resource) do
+    case Events.events_only_actions(resource) do
+      {:ok, only} -> only
+      :error -> writes(resource) -- Events.events_ignore_actions!(resource)
+    end
+  end
 
-  def text(%{resource: Product, action: action} = event, name),
-    do: product(action, name || gettext("A product")) || activity(event)
+  defp writes(resource) do
+    for %{name: name, type: type} <- Ash.Resource.Info.actions(resource),
+        type in [:create, :update, :destroy],
+        do: name
+  end
 
-  def text(%{resource: Location, action: action} = event, name),
-    do: place(action, name || gettext("A place")) || activity(event)
+  defp said(%{resource: StoreProfile, action: action, data: data}, _name),
+    do: profile(action, data)
 
-  def text(%{resource: ShippingZone, action: action} = event, name),
-    do: zone(action, name || gettext("A zone")) || activity(event)
+  defp said(%{resource: ShownCurrency, action: action, data: data}, name),
+    do: currency(action, data, data["code"] || name || gettext("a currency"))
 
-  def text(%{resource: LocalDelivery, action: action}, _name), do: local_delivery(action)
+  defp said(%{resource: SettingChange, data: data}, _name), do: setting(data)
 
-  def text(%{resource: resource, action: action} = event, name) when resource in @delivery,
-    do: delivery(action, name || event.data["name"] || gettext("A rate")) || activity(event)
+  defp said(%{resource: Product, action: action}, name),
+    do: product(action, name || gettext("A product"))
 
-  def text(event, _name), do: activity(event)
+  defp said(%{resource: Variant}, _name), do: gettext("The variants of a product were changed")
 
-  defp activity(event), do: Activity.entry_from_record(event).message
+  defp said(%{resource: Collection, action: action}, name),
+    do: collection(action, name || gettext("A collection"))
+
+  defp said(%{resource: Location, action: action}, name),
+    do: place(action, name || gettext("A place"))
+
+  defp said(%{resource: ShippingZone, action: action}, name),
+    do: zone(action, name || gettext("A zone"))
+
+  defp said(%{resource: LocalDelivery, action: action}, _name), do: local_delivery(action)
+
+  defp said(%{resource: resource, action: action, data: data}, name) when resource in @delivery,
+    do: delivery(action, name || data["name"] || gettext("A rate"))
+
+  defp said(%{resource: resource, action: action, data: data}, name) do
+    if told?(resource),
+      do: resource.told(action, data, name || data["name"]),
+      else: SalesWords.text(resource, action, data, name || data["name"])
+  end
+
+  defp told?(resource),
+    do: Code.ensure_loaded?(resource) and function_exported?(resource, :told, 3)
+
+  defp collection(action, name) when action in [:create, :master_create],
+    do: gettext("The collection {$name} was made", name: name)
+
+  defp collection(:show, name),
+    do: gettext("Where the collection {$name} shows was changed", name: name)
+
+  defp collection(action, name) when action in [:add_products, :take_out, :place, :arrange],
+    do: gettext("The products of the collection {$name} were changed", name: name)
+
+  defp collection(action, name) when action in [:add_rule, :drop_rule],
+    do: gettext("The rules of the collection {$name} were changed", name: name)
+
+  defp collection(:move_in_menu, name),
+    do: gettext("The collection {$name} was moved in the menu", name: name)
+
+  defp collection(:update, name),
+    do: gettext("The collection {$name} was changed", name: name)
+
+  defp collection(:remove, name),
+    do: gettext("The collection {$name} was deleted", name: name)
+
+  defp collection(:restore, name),
+    do: gettext("The collection {$name} was brought back", name: name)
+
+  defp collection(_other, _name), do: nil
 
   defp zone(action, name) when action in [:take_in, :let_out],
     do: gettext("The countries of {$name} were changed", name: name)
@@ -124,6 +196,9 @@ defmodule MishkaCommerce.Store.Helpers.ChangeWords do
   defp currency(:update, %{"rate" => rate}, code) do
     gettext("The rate of {$code} was set to {$rate}", code: code, rate: decimal(rate))
   end
+
+  defp currency(:update, _data, code),
+    do: gettext("How prices are shown in {$code} was changed", code: code)
 
   defp currency(:switch, %{"on" => true}, code),
     do: gettext("Prices are shown in {$code} again", code: code)
