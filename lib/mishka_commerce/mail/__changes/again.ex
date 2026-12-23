@@ -4,7 +4,8 @@
 
 defmodule MishkaCommerce.Mail.Changes.Again do
   @moduledoc """
-  A new letter for the same thing, as the one it sends again: to the address the order has by now, or to the one the old letter had.
+  A new letter for the same thing, as the one it sends again: to the address the order has by now, or, of no order, to the one the old
+  letter had. An order whose buyer was erased gives none.
   While one waits to go, a second press finds that one.
   """
 
@@ -60,11 +61,8 @@ defmodule MishkaCommerce.Mail.Changes.Again do
 
   defp now(%{order_id: id}, opts) do
     case Ash.get(Order, id, opts) do
-      {:ok, %{email: email} = order} when email not in [nil, ""] ->
-        %{to: email, name: order.customer_name}
-
-      _none ->
-        %{}
+      {:ok, order} -> %{to: order.email, name: order.customer_name}
+      _gone -> %{to: nil, name: nil, phone: nil}
     end
   end
 

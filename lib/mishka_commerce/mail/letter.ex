@@ -278,7 +278,6 @@ defmodule MishkaCommerce.Mail.Letter do
     attribute :to, Email do
       public? true
       sensitive? true
-      filterable? false
       sortable? false
       constraints max_length: 320
     end
@@ -332,7 +331,6 @@ defmodule MishkaCommerce.Mail.Letter do
       allow_nil? false
       sensitive? true
       writable? false
-      filterable? false
       sortable? false
       description "What opens the pages its links lead to."
     end
@@ -363,7 +361,6 @@ defmodule MishkaCommerce.Mail.Letter do
     attribute :delivery_id, :uuid, description: "The core's own row of it."
 
     attribute :message_id, :string do
-      filterable? false
       sortable? false
       constraints max_length: 300
       description "What the provider calls it."

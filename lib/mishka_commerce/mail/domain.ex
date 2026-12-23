@@ -21,7 +21,11 @@ defmodule MishkaCommerce.Mail.Domain do
     resource MishkaCommerce.Mail.Letter do
       define :list_letters, action: :read
       define :get_letter, action: :read, get_by: [:id], not_found_error?: false
-      define :send_letter_again, action: :again
+
+      define :send_letter_again,
+        action: :again,
+        default_options: [return_skipped_upsert?: true]
+
       define :heard_of_letter, action: :system_heard
     end
   end

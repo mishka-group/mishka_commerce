@@ -179,17 +179,20 @@ defmodule MishkaCommerceWeb.MailController do
     if asked in shown, do: asked, else: main
   end
 
-  defp page(conn, language, fun) do
+  defp page(conn, language, fun), do: drawn(conn, 200, language, fun)
+
+  defp drawn(conn, status, language, fun) do
     site_id = tenant(conn)
+    nonce = 16 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
 
     html =
       Writer.speaking(language, site_id, fn ->
         fun.()
-        |> Map.merge(%{store: StoreName.of(site_id), language: language, nonce: nonce(conn)})
+        |> Map.merge(%{store: StoreName.of(site_id), language: language, nonce: nonce})
         |> Page.render()
       end)
 
-    conn |> private() |> send_html(200, html)
+    conn |> private(nonce) |> put_resp_content_type("text/html") |> send_resp(status, html)
   end
 
   defp missing(conn) do
@@ -198,31 +201,21 @@ defmodule MishkaCommerceWeb.MailController do
         send_resp(conn, 404, "")
 
       site_id ->
-        [main | _others] = ShopLanguages.shown(site_id)
-
-        html =
-          Writer.speaking(main, site_id, fn ->
-            Page.render(%{
-              store: StoreName.of(site_id),
-              language: main,
-              nonce: nonce(conn),
-              heading: Writer.said("This link does not work any more.")
-            })
-          end)
-
-        conn |> private() |> send_html(404, html)
+        drawn(conn, 404, language(nil, site_id), fn ->
+          %{heading: Writer.said("This link does not work any more.")}
+        end)
     end
   end
 
-  defp nonce(conn), do: conn.assigns[:csp_nonce] || conn.private[:commerce_nonce] || nil
+  # A browser asks `form-action` about the page a form ends up on too, and a provider's is anywhere.
+  defp private(conn, nonce) do
+    policy =
+      "default-src 'none'; style-src 'nonce-#{nonce}'; form-action 'self' https:; base-uri 'none'; frame-ancestors 'none'"
 
-  defp private(conn) do
     conn
+    |> put_resp_header("content-security-policy", policy)
     |> put_resp_header("cache-control", "no-store")
     |> put_resp_header("referrer-policy", "no-referrer")
     |> put_resp_header("x-robots-tag", "noindex, nofollow")
   end
-
-  defp send_html(conn, status, html),
-    do: conn |> put_resp_content_type("text/html") |> send_resp(status, html)
 end
