@@ -93,8 +93,7 @@ defmodule MishkaCommerce.Catalogue.SamplesTest do
 
       # Two rules also ask that a product is not sold out, and this store has no stock yet.
       full = Enum.reject(collections, &match?([_price, _stock], &1.rules))
-      counts = Catalogue.Collections.standings(full)
-      assert Enum.all?(full, &(counts[&1.id].count > 0))
+      refute Enum.any?(full, &(Catalogue.Collections.count(&1) == {:exact, 0}))
     end
   end
 end

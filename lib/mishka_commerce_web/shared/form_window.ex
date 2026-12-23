@@ -37,6 +37,8 @@ defmodule MishkaCommerceWeb.Shared.FormWindow do
       it as the window opens instead: `open(id, record_id: row.id)`
     * `title`, `sub`, `icon`, `tone` - the head of the window
     * `width` - of the window in pixels (560)
+    * `room` - the least height of its body in pixels, for a form of one picker: the list opens inside the body, which is
+      otherwise as low as the one field
     * `save`, `saving` - the words of the button, and while it saves ("Save", "Saving…")
     * `note` - a line at the start of the foot
     * `defaults`, `preload_aliases`, `url_state` - as `MishkaGervaz.Form.Web.Live` takes them
@@ -105,6 +107,7 @@ defmodule MishkaCommerceWeb.Shared.FormWindow do
        icon: nil,
        tone: :info,
        width: nil,
+       room: nil,
        save: nil,
        saving: nil,
        note: nil,
@@ -164,7 +167,11 @@ defmodule MishkaCommerceWeb.Shared.FormWindow do
         class="sm:w-[min(var(--commerce-window),calc(100vw-48px))]"
         {@chrome}
       >
-        <div class={@foot? && "[&_[data-role=gervaz-form-submit]]:hidden"}>
+        <div
+          class={@foot? && "[&_[data-role=gervaz-form-submit]]:hidden"}
+          style={@room && "min-height: #{@room}px"}
+          data-role="commerce-window-body"
+        >
           <.live_component
             :if={@round > 0}
             module={MishkaGervaz.Form.Web.Live}

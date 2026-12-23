@@ -47,7 +47,7 @@ defmodule MishkaCommerce.Catalogue do
         }
 
   @doc """
-  How many products there are in each state, and how many variants are on sale, in two queries whatever
+  How many products there are in each state, and how many variants are on sale, in four queries whatever
   the number. `all` leaves out the archived. `low` are the live products with a variant that is low or sold
   out, `sold_out` those with nothing left, `waiting` those buyers asked to be told of, `sets` those made of other products, and `low_variants` and `sold_out_variants` their variants. With no
   tenant it counts every store, for a master.
@@ -61,8 +61,7 @@ defmodule MishkaCommerce.Catalogue do
       {:low, :count, query: [filter: [status: :live, runs_low: true]]},
       {:sold_out, :count, query: [filter: [status: :live, sold_out: true]]},
       {:waiting, :count, query: [filter: [status: :live, asked_for: true]]},
-      {:sets, :count, query: [filter: [is_set: true, status: [not_eq: :archived]]]},
-      Collections.loose(opts[:tenant])
+      {:sets, :count, query: [filter: [is_set: true, status: [not_eq: :archived]]]}
     ]
 
     products = Product |> read(opts) |> Ash.aggregate!(counted ++ left, opts)
@@ -82,8 +81,10 @@ defmodule MishkaCommerce.Catalogue do
         opts
       )
 
+    {:exact, loose} = Collections.loose(opts, :every)
+
     products
-    |> Map.put(:all, products.live + products.draft + products.hidden)
+    |> Map.merge(%{all: products.live + products.draft + products.hidden, loose: loose})
     |> Map.merge(variants)
   end
 

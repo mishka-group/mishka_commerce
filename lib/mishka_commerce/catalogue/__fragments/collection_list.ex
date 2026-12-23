@@ -5,7 +5,8 @@
 defmodule MishkaCommerce.Catalogue.Fragments.CollectionList do
   @moduledoc """
   The gallery of the page Collections (#32): a card for each, in the order they were made, six at a time. The counts of its tabs
-  are the page's own numbers (`MishkaCommerce.Catalogue.Collections.numbers/1`).
+  are the page's own numbers (`MishkaCommerce.Catalogue.Collections.counts/1`), and what each holds is counted once its card is
+  there (`MishkaCommerceWeb.Parts.Catalogue.CollectionCount`).
   """
 
   use Spark.Dsl.Fragment, of: Ash.Resource, extensions: [MishkaGervaz.Resource]

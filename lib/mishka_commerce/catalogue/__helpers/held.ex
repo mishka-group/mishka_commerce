@@ -15,10 +15,14 @@ defmodule MishkaCommerce.Catalogue.Helpers.Held do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias Ash.Changeset
+  alias MishkaCommerce.Catalogue.Collection
+  alias MishkaCommerce.Resources.Helpers.EventLock
 
   @doc "The changeset over the locked row, or refused. `kind` is `:hand`, `:rule` or nil for either."
   @spec of(Changeset.t(), :hand | :rule | nil) :: Changeset.t()
   def of(%{data: %{id: id, site_id: site_id}} = changeset, kind) do
+    :ok = EventLock.wait(Collection, site_id)
+
     case MishkaCommerce.system_lock_collection(id, tenant: site_id, authorize?: false) do
       {:ok, %{removed_at: nil} = now} -> of_kind(%{changeset | data: now}, now, kind)
       _gone -> Changeset.add_error(changeset, field: :id, message: gone())

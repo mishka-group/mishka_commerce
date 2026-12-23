@@ -104,7 +104,7 @@ defmodule MishkaCommerce.Catalogue.CollectionRow do
         max_page_size 200
 
         ui do
-          show_total true
+          show_total false
         end
       end
 

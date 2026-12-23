@@ -46,7 +46,7 @@ defmodule MishkaCommerce.ProvisionNodeTest do
     site: site,
     master: master
   } do
-    [check, _stock] = checks(site, master)
+    [check | _others] = checks(site, master)
 
     assert {:problems, [%{id: "missing"}]} = check.run.(site.id, master)
     assert {:ok, _sentence} = check.repair.run.(site.id, master, nil)
@@ -59,7 +59,7 @@ defmodule MishkaCommerce.ProvisionNodeTest do
          master: master
        } do
     world = world() |> MishkaCommerce.Test.World.store(:tea) |> live(:tea) |> stocked(:tea, 4)
-    [_profile, check] = checks(%{site | id: site_id(world)}, master)
+    [_profile, check | _others] = checks(%{site | id: site_id(world)}, master)
     assert check.run.(site_id(world), master) == :ok
 
     [level] =

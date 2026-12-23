@@ -87,6 +87,7 @@ defmodule MishkaCommerce.Catalogue.Variant do
 
     custom_indexes do
       index [:barcode], where: "barcode IS NOT NULL"
+      index [:product_id, :price_minor], where: "active"
     end
   end
 

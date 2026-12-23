@@ -67,16 +67,17 @@ defmodule MishkaCommerce.Catalogue.Fragments.CollectionForm do
           ui do
             label fn -> dgettext("mishka_gervaz", "Name") end
             placeholder fn -> dgettext("mishka_gervaz", "Such as New this winter") end
+            extra %{named: &CollectionForms.name_label/1}
           end
         end
 
         field :note, :textarea do
-          show_on :update
           max_length 140
 
           ui do
             rows 2
             label fn -> dgettext("mishka_gervaz", "Line under the name") end
+            extra %{named: &CollectionForms.note_label/1}
           end
         end
 
@@ -170,7 +171,7 @@ defmodule MishkaCommerce.Catalogue.Fragments.CollectionForm do
       events do
         relation TypedPick.Relation
         validation TypedPick.Validation
-        submit TypedPick.Submit
+        submit CollectionForms.Submit
       end
 
       hooks do
