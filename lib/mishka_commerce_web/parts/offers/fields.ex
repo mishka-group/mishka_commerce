@@ -142,6 +142,14 @@ defmodule MishkaCommerceWeb.Parts.Offers.Fields do
       else: gettext("A whole number from 1 to 100.")
   end
 
+  @doc "What no tick means: everything, unless what the discount was for is deleted."
+  @spec collections_help(map()) :: String.t()
+  def collections_help(state) do
+    if lost_what?(state),
+      do: gettext("Tick one, pick a product below, or turn on \"For everything you sell\"."),
+      else: gettext("Tick none, and pick no product below, and it is for everything you sell.")
+  end
+
   @doc "The box of the amount, with the most the currency allows."
   @spec amount(map()) :: keyword()
   def amount(state) do

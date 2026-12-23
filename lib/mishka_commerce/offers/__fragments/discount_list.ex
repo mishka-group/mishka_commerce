@@ -561,12 +561,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
             span 2
             label fn -> dgettext("mishka_gervaz", "Only for these collections") end
 
-            description fn ->
-              dgettext(
-                "mishka_gervaz",
-                "Tick none, and pick no product below, and it is for everything you sell."
-              )
-            end
+            description &Fields.collections_help/1
           end
         end
 

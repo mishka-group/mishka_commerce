@@ -357,6 +357,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CollectionsElsewhereTest do
 
       html = fills(view, "commerce-discount-edit", %{"collection_ids" => [""]})
       assert html =~ "What it was for is deleted. Pick something else"
+      refute html =~ "Tick none, and pick no product below"
       assert collections_of(here, sale) == [table.id]
 
       cheap = thing(world, :cheap).id

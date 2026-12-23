@@ -311,6 +311,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
       {:ok, view, _html} = live(admin_conn(site, @keeper), path)
 
       assert looks_at(ready(view)) == "commerce-product-editor-form_variants_grid-#{id}-grams"
+      assert has_element?(view, "#{@form} [id^=commerce-editor-look-]")
       assert has_element?(view, "input[id='#{looks_at(view)}']")
     end
 
