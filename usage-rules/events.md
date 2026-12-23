@@ -39,6 +39,14 @@ A module that is a plain mishka_installer hook on the event runs too, for every 
 `order` is a `MishkaCommerce.Orders.Facts`: its ids, amounts, states and lines, the country it goes to and the key of the way it is sent. It
 never has a name, an email, an address or what a buyer wrote. Who may see those reads the order as a person who may.
 
+### If your plugin sells or takes money itself
+
+- A snapshot (`MishkaCommerce.Carts.Snapshot`) names a customer by `customer_id` only when you know who it is: the account that is
+  signed in, or the one a person of the store picked. Never look one up by a typed email. Store credit and a discount for one segment are
+  refused without it.
+- A test order is paid with test keys and a real order with live ones. Say `test: order.test` to `MishkaCommerce.Pay.checkout_order/3`.
+  Money of the other kind pays nothing: it waits for a person of the store.
+
 `move` is a map with `variant_ids`, `kind` and `actor_id`, and what the change is about:
 
 | The person | More keys |

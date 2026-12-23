@@ -32,6 +32,9 @@ defmodule MishkaCommerce.Orders.Placing do
 
   An attempt with test keys writes a test order: no stock, no discount, no credit, no customer, and a number of its own row.
 
+  Test money pays only a test order, and real money only a real one. What comes with the other keys is refused here before it is
+  settled, so the payment stays without an order and waits for a person, who can give it back.
+
   ## Telemetry
 
   `[:mishka_cms, :commerce_orders, :placed]`, `%{count: 1, lines: n}`, `%{site_id:, order_id:, channel:, test:}`, once for each order,
@@ -39,6 +42,8 @@ defmodule MishkaCommerce.Orders.Placing do
   """
 
   @behaviour MishkaCommerce.Pay.Placing
+
+  use Gettext, backend: MishkaCmsCore.Gettext
 
   require Ash.Query
 
@@ -189,6 +194,12 @@ defmodule MishkaCommerce.Orders.Placing do
   end
 
   defp settled(_checkout, _payment, nil), do: {:error, :no_order}
+
+  defp settled(%{key_set: :test}, _payment, %{test: false}),
+    do: {:refuse, gettext("This is test money, and the order is real.")}
+
+  defp settled(%{key_set: :live}, _payment, %{test: true}),
+    do: {:refuse, gettext("This is real money, and the order is a test. Give it back.")}
 
   defp settled(checkout, payment, %{id: id, site_id: site_id} = order) do
     asked = %{

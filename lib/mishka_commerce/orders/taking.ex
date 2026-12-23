@@ -9,6 +9,13 @@ defmodule MishkaCommerce.Orders.Taking do
 
   `{:refuse, sentence}` is for the buyer or the person who presses Accept: a code is used up, a thing is sold out. A test order
   takes its number alone.
+
+  ## A typed email opens nothing
+
+  An order of a guest belongs to the customer of its email, so it is counted for them: a code that is once for each buyer and a first
+  order are judged by it, against whoever typed it. What is somebody's own is given only to the customer the snapshot names by
+  `customer_id`, or the one they were merged into: their store credit, and a discount for one segment. When the one it names is erased
+  or not of the store, nobody is named.
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
@@ -19,6 +26,7 @@ defmodule MishkaCommerce.Orders.Taking do
   alias MishkaCommerce.Buyers.Customer
   alias MishkaCommerce.Carts.Snapshot
   alias MishkaCommerce.Catalogue.Variant
+  alias MishkaCommerce.Offers.Discount
   alias MishkaCommerce.Orders.Order
   alias MishkaCommerce.Store.StoreProfile
 
@@ -42,9 +50,11 @@ defmodule MishkaCommerce.Orders.Taking do
   @doc "Takes everything the order needs, or says why it cannot be placed."
   @spec take(given(), Snapshot.t()) :: {:ok, taken()} | {:refuse, String.t()} | {:error, term()}
   def take(given, %Snapshot{} = snapshot) do
-    with {:ok, customer} <- customer(given, snapshot),
-         {:ok, no_discount} <- discounts(given, snapshot, customer),
-         {:ok, _spent} <- credit(given, snapshot, customer),
+    named = named(given, snapshot)
+
+    with {:ok, customer} <- customer(given, snapshot, named),
+         {:ok, no_discount} <- discounts(given, snapshot, customer, named),
+         {:ok, _spent} <- credit(given, snapshot, named),
          :ok <- on_sale(given, snapshot),
          {:ok, _hold} <- stock(given, snapshot),
          {:ok, number} <- number(given) do
@@ -65,16 +75,14 @@ defmodule MishkaCommerce.Orders.Taking do
 
   def refusal(error), do: {:error, error}
 
-  defp customer(%{test: true}, _snapshot), do: {:ok, nil}
+  defp named(%{test: false, site_id: site_id}, %{customer_id: "" <> _ = id}),
+    do: kept(id, site_id)
 
-  defp customer(%{site_id: site_id}, %{customer_id: "" <> _ = id} = snapshot) do
-    case kept(id, site_id) do
-      nil -> by_email(snapshot, site_id)
-      customer -> {:ok, customer}
-    end
-  end
+  defp named(_given, _nobody), do: nil
 
-  defp customer(%{site_id: site_id}, snapshot), do: by_email(snapshot, site_id)
+  defp customer(%{test: true}, _snapshot, _named), do: {:ok, nil}
+  defp customer(%{site_id: site_id}, snapshot, nil), do: by_email(snapshot, site_id)
+  defp customer(_given, _snapshot, named), do: {:ok, named}
 
   defp kept(id, site_id) do
     case Ash.get!(Customer, id, tenant: site_id, authorize?: false, not_found_error?: false) do
@@ -96,12 +104,20 @@ defmodule MishkaCommerce.Orders.Taking do
 
   defp by_email(_no_email, _site_id), do: {:ok, nil}
 
-  defp discounts(%{test: true}, _snapshot, _customer), do: {:ok, nil}
-  defp discounts(_given, %{discounts: nil}, _customer), do: {:ok, nil}
-  defp discounts(_given, %{discounts: %{parts: []}}, _customer), do: {:ok, nil}
-  defp discounts(_given, _snapshot, nil), do: {:refuse, needs_email()}
+  defp discounts(%{test: true}, _snapshot, _customer, _named), do: {:ok, nil}
+  defp discounts(_given, %{discounts: nil}, _customer, _named), do: {:ok, nil}
+  defp discounts(_given, %{discounts: %{parts: []}}, _customer, _named), do: {:ok, nil}
+  defp discounts(_given, _snapshot, nil, _named), do: {:refuse, needs_email()}
 
-  defp discounts(%{id: id, site_id: site_id, accepted: accepted?}, snapshot, customer) do
+  defp discounts(%{accepted: accepted?} = given, snapshot, customer, named) do
+    case {used(given, snapshot, customer, named), accepted?} do
+      {{:ok, _uses}, _accepted} -> {:ok, nil}
+      {{:refuse, sentence}, true} -> {:ok, sentence}
+      {{:refuse, sentence}, false} -> {:refuse, sentence}
+    end
+  end
+
+  defp used(%{id: id, site_id: site_id}, snapshot, customer, named) do
     order = %{
       id: id,
       customer: customer,
@@ -110,11 +126,18 @@ defmodule MishkaCommerce.Orders.Taking do
       orders_before: &placed_before(&1, id, site_id)
     }
 
-    case {Offers.take(snapshot.discounts, order, site_id), accepted?} do
-      {{:ok, _uses}, _accepted} -> {:ok, nil}
-      {{:refuse, sentence}, true} -> {:ok, sentence}
-      {{:refuse, sentence}, false} -> {:refuse, sentence}
-    end
+    if named == nil and for_a_segment?(snapshot.discounts, site_id),
+      do:
+        {:refuse, gettext("This discount is for customers the store knows. Sign in to use it.")},
+      else: Offers.take(snapshot.discounts, order, site_id)
+  end
+
+  defp for_a_segment?(%{parts: parts}, site_id) do
+    ids = Enum.map(parts, & &1.discount_id)
+
+    Discount
+    |> Ash.Query.filter(id in ^ids and not is_nil(segment_id))
+    |> Ash.exists?(tenant: site_id, authorize?: false)
   end
 
   defp placed_before(customer_ids, id, site_id) do
@@ -125,9 +148,11 @@ defmodule MishkaCommerce.Orders.Taking do
     |> Ash.count!(tenant: site_id, authorize?: false)
   end
 
-  defp credit(%{test: true}, _snapshot, _customer), do: {:ok, nil}
-  defp credit(_given, %{credit_minor: 0}, _customer), do: {:ok, nil}
-  defp credit(_given, _snapshot, nil), do: {:refuse, needs_email()}
+  defp credit(%{test: true}, _snapshot, _named), do: {:ok, nil}
+  defp credit(_given, %{credit_minor: 0}, _named), do: {:ok, nil}
+
+  defp credit(_given, _snapshot, nil),
+    do: {:refuse, gettext("Only the customer it belongs to can pay with store credit.")}
 
   defp credit(%{id: id}, %{credit_minor: minor}, customer) do
     if Buyers.credit(customer).minor < minor,
@@ -136,7 +161,7 @@ defmodule MishkaCommerce.Orders.Taking do
   end
 
   defp needs_email,
-    do: gettext("An order with a discount or store credit needs the email of its buyer.")
+    do: gettext("An order with a discount needs the email of its buyer.")
 
   defp on_sale(%{test: true}, _snapshot), do: :ok
 

@@ -128,7 +128,8 @@ defmodule MishkaCommerce.Pay.Settling do
     end
   end
 
-  defp figures(checkout), do: Figures.of(checkout.site_id, checkout.order_id, asked(checkout))
+  defp figures(checkout),
+    do: Figures.of(checkout.site_id, checkout.order_id, asked(checkout), checkout.key_set)
 
   defp asked(%{for_order_id: nil} = checkout), do: Checkout.total(checkout)
 

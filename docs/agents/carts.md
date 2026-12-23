@@ -23,4 +23,8 @@ from it, never from the cart as it is by then.
 2. A code on the whole cart is shared out over the lines, since the tax and a refund are of a line.
 3. A new field has a default or is optional: attempts that are stored already are read through the new shape.
 4. It names a buyer and an address, so it is `sensitive?` on the row and is in no log, telemetry or job.
-5. A plugin's own data goes into `custom`, whose names are kept as they were given.
+5. `customer_id` says that the shop knows who it is, and is never looked up by a typed email. `credit_minor` needs it (ADR
+   [0033](../adr/0033-an-order-takes-only-what-is-its-own.md)).
+6. A delivery that is not known to be settled is refused: an estimate, one that still `depends_on` something, a key of no known kind, or
+   one that is sent and has no address. Pickup needs none.
+7. A plugin's own data goes into `custom`, whose names are kept as they were given.

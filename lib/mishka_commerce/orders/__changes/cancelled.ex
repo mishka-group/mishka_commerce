@@ -4,7 +4,8 @@
 
 defmodule MishkaCommerce.Orders.Changes.Cancelled do
   @moduledoc """
-  Ends an order: what it kept on the shelf is for sale again, and its discounts may be used again. An order that still has the
+  Ends an order: what it kept on the shelf is for sale again, its discounts may be used again, and the store credit it was paid with
+  is the customer's again, less what a refund of the order returned as credit already. An order that still has the
   buyer's money is refused, so nobody ends one and forgets to pay back.
   """
 
@@ -13,7 +14,7 @@ defmodule MishkaCommerce.Orders.Changes.Cancelled do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias Ash.Changeset
-  alias MishkaCommerce.{Offers, Pay, Stock}
+  alias MishkaCommerce.{Buyers, Offers, Pay, Stock}
   alias MishkaCommerce.Orders.{Counting, Signals}
 
   @impl true
@@ -48,8 +49,9 @@ defmodule MishkaCommerce.Orders.Changes.Cancelled do
   defp freed(changeset, %{id: id, site_id: site_id, test: test} = order) do
     signal = %{order_id: id, test: test, at: order.ended_at}
 
-    with :ok <- Stock.release(site_id, order: id),
+    with {:ok, _returned} <- Buyers.return_credit(id, site_id),
          {:ok, _given_back} <- Offers.give_back(id, site_id),
+         :ok <- Stock.release(site_id, order: id),
          :ok <- Ash.Signals.emit(changeset, Signals, :order_ended, signal, authorize?: false) do
       {:ok, order}
     end

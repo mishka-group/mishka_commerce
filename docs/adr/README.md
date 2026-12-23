@@ -46,5 +46,8 @@ first ones were written with the plan in `docs/plan/`.
 | [0028](0028-the-state-of-a-discount-is-worked-out.md) | The state of a discount is worked out, never kept | discounts |
 | [0029](0029-a-segment-is-conditions-and-tells-only-who-may-see-buyers.md) | A segment is conditions, and tells nothing to who may not see buyers | buyers, discounts |
 | [0030](0030-one-call-says-what-a-cart-may-choose.md) | One call says what a cart may choose, and a price nobody gave is no price | delivery, orders |
+| [0033](0033-an-order-takes-only-what-is-its-own.md) | An order takes only money of its own kind, and gives what is somebody's only to who is named | orders, payments, buyers |
+| [0034](0034-an-order-is-what-was-bought-whole.md) | An order is what was bought, whole, and its money is counted again each time | orders, delivery |
+| [0035](0035-a-step-of-the-flow-is-a-row-that-is-never-lost.md) | A step of the order flow is a row that is never lost | orders |
 
 Take the highest number you can see on every open branch and add one.

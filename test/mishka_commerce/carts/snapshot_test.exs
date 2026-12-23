@@ -16,6 +16,7 @@ defmodule MishkaCommerce.Carts.SnapshotTest do
     delivery_minor: 700,
     tax_minor: 400,
     credit_minor: 100,
+    customer_id: "0190a0a0-0000-7000-8000-000000000001",
     total_minor: 5500
   }
 
@@ -52,6 +53,11 @@ defmodule MishkaCommerce.Carts.SnapshotTest do
     assert wrong(%{lines: [@two]}) == [:lines]
     assert wrong(%{lines: []}) == [:lines]
     assert wrong(%{tax_minor: -400, total_minor: 4700}) == [:tax_minor]
+  end
+
+  test "store credit names whose it is" do
+    assert {:error, errors} = @asked |> Map.delete(:customer_id) |> Snapshot.builder()
+    assert [:customer_id] = Enum.map(errors, & &1.field)
   end
 
   test "what the shape does not know is refused" do

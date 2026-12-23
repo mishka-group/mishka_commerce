@@ -5,7 +5,8 @@
 defmodule MishkaCommerce.Orders.Counting do
   @moduledoc """
   How the money of an order stands, always counted again from its payments (`MishkaCommerce.Pay.figures/3`) and never added up
-  from messages, so one that comes twice, late or in another order changes nothing.
+  from messages, so one that comes twice, late or in another order changes nothing. Only money of the order's own kind counts: test
+  money for a test order, real money for a real one.
 
   | `payment_state` | When |
   |---|---|
@@ -61,7 +62,7 @@ defmodule MishkaCommerce.Orders.Counting do
   end
 
   defp counted(%{id: id, site_id: site_id} = order) do
-    figures = Pay.figures(site_id, id, total(order))
+    figures = Pay.figures(site_id, id, total(order), keys(order))
 
     counted = %{
       payment_state: state(order, figures),
@@ -115,9 +116,12 @@ defmodule MishkaCommerce.Orders.Counting do
 
   defp held?(order), do: attempts?(order, [:held])
 
-  defp attempts?(%{id: id, site_id: site_id}, states) do
+  defp keys(%{test: true}), do: :test
+  defp keys(_real), do: :live
+
+  defp attempts?(%{id: id, site_id: site_id} = order, states) do
     Checkout
-    |> Ash.Query.filter(order_id == ^id and state in ^states)
+    |> Ash.Query.filter(order_id == ^id and state in ^states and key_set == ^keys(order))
     |> Ash.exists?(tenant: site_id, authorize?: false)
   end
 

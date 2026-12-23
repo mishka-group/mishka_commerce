@@ -29,6 +29,7 @@ current. A page that is not reachable from here fails `test/mishka_commerce/agen
 | [agents/carts.md](agents/carts.md) | the snapshot: what is being bought, frozen for each attempt to pay | current; the cart comes with lane 5.1 |
 | [agents/pay.md](agents/pay.md) | getting paid: the calls the other lanes use, what must stay true, the traps | current |
 | [agents/offers.md](agents/offers.md) | discounts and segments, and what carts and orders call | current |
+| [agents/orders.md](agents/orders.md) | orders, how one is placed, the steps they go through, and what the later lanes call | current |
 | [agents/delivery.md](agents/delivery.md) | zones, rates, pickup, local delivery, couriers, and the one call of the checkout | current |
 | [agents/store.md](agents/store.md) | the store, settings, languages, currencies | current |
 | [agents/tables-and-forms.md](agents/tables-and-forms.md) | our gervaz adapter, templates, field types, windows | current |

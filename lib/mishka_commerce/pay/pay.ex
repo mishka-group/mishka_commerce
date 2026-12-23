@@ -186,7 +186,8 @@ defmodule MishkaCommerce.Pay do
   @doc """
   Opens a checkout that pays an order there already is, for what is still owed on it: one whose money was let go, one
   that was made dearer, one of which only a part was taken. `order` says its `:id` and its `:total` now, without what
-  the buyer sent back.
+  the buyer sent back, and `test: true` when it is a test order. A real order is paid with live keys and a test order with
+  test keys, whatever mode the provider is in by now: the other pair opens nothing.
 
   `asked` has the `:way`, `:success_url`, `:cancel_url` and what else `checkout/2` shows the provider. Asked twice it is
   one checkout, and another way ends the one before. What is still held or waited for is not asked for again.
@@ -199,16 +200,28 @@ defmodule MishkaCommerce.Pay do
           {:ok, map()} | {:error, String.t()}
   def checkout_order(site_id, %{id: _id, total: %Money{} = total} = order, %{way: key} = asked) do
     :ok = Moves.outside!("checkout_order/3")
-    figures = figures(site_id, order.id, total)
+    figures = figures(site_id, order.id, total, own_keys(order))
     asked = Map.merge(asked, %{total: figures.to_ask, lines: nil})
 
     with true <- figures.to_ask.minor > 0 || nothing(),
          %WayInfo{} = way <- Enum.find(ways(site_id, sale(asked)), gone(), &(&1.key == key)),
+         :ok <- own_money(way, own_keys(order)),
          terms = way_terms(way, hold?(way, site_id), total.currency),
          {:ok, checkout} <- Opening.order_terms(site_id, order, terms) do
       open(checkout, way, %{asked | total: Checkout.total(checkout)})
     end
   end
+
+  defp own_keys(%{test: true}), do: :test
+  defp own_keys(_real), do: :live
+
+  defp own_money(%{key_set: keys}, keys), do: :ok
+
+  defp own_money(_way, :live),
+    do: {:error, gettext("This order is real, and this way to pay is in test mode.")}
+
+  defp own_money(_way, :test),
+    do: {:error, gettext("This is a test order, and this way to pay takes real money.")}
 
   defp nothing, do: {:error, gettext("There is nothing to pay.")}
 
@@ -228,10 +241,10 @@ defmodule MishkaCommerce.Pay do
 
   @doc """
   What of the order `order_id`, which costs `total` now, is paid, given back, on its way and owed
-  (`MishkaCommerce.Pay.Figures`).
+  (`MishkaCommerce.Pay.Figures`). `key_set` counts the money of those keys alone.
   """
-  @spec figures(String.t(), String.t(), Money.t()) :: Figures.t()
-  defdelegate figures(site_id, order_id, total), to: Figures, as: :of
+  @spec figures(String.t(), String.t(), Money.t(), :test | :live | nil) :: Figures.t()
+  defdelegate figures(site_id, order_id, total, key_set \\ nil), to: Figures, as: :of
 
   defp summed(%{snapshot: bought, total: total, tax: tax}) do
     if Snapshot.total(bought) == total and tax_in(bought) == counted(tax),

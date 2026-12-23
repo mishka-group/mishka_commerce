@@ -47,6 +47,12 @@ defmodule MishkaCommerce.Carts.Snapshot do
 
   An `estimate`, one that still `depends_on` something, and one whose `kind` is not that of its key are refused too.
 
+  ## Whose it is
+
+  `email` is what somebody typed, and proves nothing. `customer_id` says that the shop knows who it is: the customer of the
+  account that is signed in, or the one a person of the store picked. A checkout never fills it from a typed email.
+  `credit_minor` needs it, and so does a discount for one segment (`MishkaCommerce.Orders.Taking`).
+
   **The amounts add up**, or it is not built. All of them are of `currency`, in its smallest unit:
 
     * a line's `total_minor` is `unit_minor` times `quantity`, less its `discount_minor`;
@@ -188,6 +194,9 @@ defmodule MishkaCommerce.Carts.Snapshot do
     cond do
       not sendable?(given[:delivery], given[:ship_to]) ->
         wrong(:delivery, "it has to be settled for the address it goes to")
+
+      is_integer(given[:credit_minor]) and given[:credit_minor] > 0 and given[:customer_id] == nil ->
+        wrong(:customer_id, "store credit is spent by the customer who is named")
 
       Enum.all?([given | lines], &whole?/1) ->
         added_up(given, lines)

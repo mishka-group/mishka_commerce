@@ -30,13 +30,16 @@ defmodule MishkaCommerce.Pay.Figures do
     field :disputed, boolean(), doc: "Whether a buyer's bank asks for a payment of it back."
   end
 
-  @doc "The figures of the order `order_id` that costs `total`."
-  @spec of(String.t(), String.t(), Money.t()) :: t()
-  def of(site_id, order_id, %Money{} = total) do
+  @doc """
+  The figures of the order `order_id` that costs `total`. With a `key_set` only the money of those keys is counted, so a
+  test card pays nothing of a real order.
+  """
+  @spec of(String.t(), String.t(), Money.t(), :test | :live | nil) :: t()
+  def of(site_id, order_id, %Money{} = total, key_set \\ nil) do
     payments =
       site_id
       |> rows(Payment, order_id)
-      |> Enum.filter(&(&1.currency == total.currency))
+      |> Enum.filter(&(&1.currency == total.currency and key_set in [nil, &1.key_set]))
 
     waits =
       for %{state: state} = attempt <- rows(site_id, Checkout, order_id),
