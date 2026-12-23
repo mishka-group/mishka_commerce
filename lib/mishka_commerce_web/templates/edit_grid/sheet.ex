@@ -420,14 +420,18 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
         >
           <Components.glyph name="grid" size={15} class="text-[#b8b5f2]" />
           <span class="text-[13px] font-bold">
-            {Parts.words(@table.options[:grid_title]) || gettext("Editing in a grid")}
+            {title(@table) || gettext("Editing in a grid")}
           </span>
           <span
             class="text-xs font-medium text-[#b9b7c0]"
             role="status"
             data-testid={@table.testid <> "-grid-count"}
           >
-            {said([changes_words(@count), hidden_words(@hidden), !@pressed? && fix_words(@look)])}
+            {said([
+              changes_words(@count, @table.options),
+              hidden_words(@hidden),
+              !@pressed? && fix_words(@look)
+            ])}
           </span>
           <button
             :if={@newer > 0}
@@ -446,7 +450,7 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
             class="h-8 cursor-pointer rounded-[9px] border border-[#3a3940] bg-[#26252b] px-3 text-xs font-bold text-white max-[640px]:h-11"
             data-testid={@table.testid <> "-grid-cancel"}
           >
-            {(@count == 0 && gettext("Close the grid")) || gettext("Cancel")}
+            {(@count == 0 && close_words(@table.options)) || gettext("Cancel")}
           </button>
           <button
             type="submit"
@@ -721,9 +725,17 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
     )
   end
 
-  defp changes_words(0), do: gettext("Nothing changed yet")
+  defp title(%{options: %{grid_title: {module, function}}, state: state}),
+    do: apply(module, function, [state])
 
-  defp changes_words(count),
+  defp title(%{options: options}), do: Parts.words(options[:grid_title])
+
+  defp close_words(options), do: Parts.words(options[:close_label]) || gettext("Close the grid")
+
+  defp changes_words(0, _options), do: gettext("Nothing changed yet")
+  defp changes_words(count, %{changes_label: words}), do: words.(count)
+
+  defp changes_words(count, _options),
     do:
       gettext(
         ".input {$count :number}\n.match $count\none {{{$count} cell changed}}\n* {{{$count} cells changed}}",

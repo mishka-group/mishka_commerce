@@ -13,6 +13,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
   are in the address. A batch that is received or does not come takes its card away with the button that was pressed, so
   the keyboard goes to "Expect a batch" beside it.
 
+  "Count the shelf" is a table of its own in the place of the list (`counting`), over every variant, 40 at a time. A person
+  counts the shelf they stand before, so in a store of several places it asks which one, and a place that is open offers it
+  too. On All stores it counts the Shop of each. The place is fixed for that table: another one is counted after this one is
+  saved or left, and what was typed for one is never saved for another.
+
   ## Places
 
     * `commerce:stock:filters` - a filter of the list, such as a supplier
@@ -47,12 +52,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
   alias MishkaCommerceWeb.{Components, Slots, UIAdapter}
   alias MishkaCommerceWeb.Parts.Stock.{Drawer, List, Rules, Words}
   alias MishkaCommerceWeb.Shared.{FormWindow, LiveSwitch, Refusal, SavedViews, StoreName}
+  alias MishkaCommerceWeb.Templates.EditGrid
   alias MishkaCommerceWeb.Templates.EditGrid.Leaving
   alias MishkaGervaz.Table.Web.{Live, UrlSync}
   alias MishkaGervaz.Toast
   alias Phoenix.LiveView.JS
 
   @list "commerce-stock"
+  @count_rows 40
   @batches "commerce-batches"
   @places "commerce-places"
   @undo_ms 20_000
@@ -62,6 +69,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
     batch: "commerce-stock-batch",
     move: "commerce-stock-move",
     place: "commerce-stock-place-form",
+    which: "commerce-stock-which",
     variant_drawer: "commerce-stock-variant",
     place_drawer: "commerce-stock-place"
   }
@@ -83,8 +91,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
         rules: Rules.read(user),
         variant: nil,
         place: nil,
+        counting: nil,
+        count_rows: %{page_size: @count_rows},
         low: nil,
-        changing: nil,
+        changing: %{},
         moving: %{site_id: user.site_id}
       )
       |> Ask.attach()
@@ -92,7 +102,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
       |> Windows.attach()
       |> FormWindow.attach()
       |> Toast.attach()
-      |> SavedViews.attach(page: "stock", all: gettext("Every variant"), ready: ready())
+      |> SavedViews.attach(page: "stock", all: gettext("Every variant"), ready: [])
       |> LiveSwitch.tables("stock", &all_again/1)
       |> figures()
 
@@ -103,19 +113,22 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
   def handle_params(params, uri, socket),
     do: {:noreply, assign(socket, :url_state, UrlSync.decode(params, uri, Shelf))}
 
-  defp ready do
+  defp ready(figures) do
     [
       %{
+        count: figures.reorder,
         name: gettext("Low or sold out, nothing on its way"),
         filters: %{"mark" => "reorder", "order" => "soonest"},
         note: gettext("Variants of live products that run out and have no batch expected.")
       },
       %{
+        count: figures.waiting,
         name: gettext("Buyers wait for it"),
         filters: %{"mark" => "waiting"},
         note: gettext("Sold out variants that buyers left their email for.")
       },
       %{
+        count: figures.holding,
         name: gettext("Held by orders, runs out soonest"),
         filters: %{"tab" => "held", "order" => "soonest"},
         note: gettext("What open orders hold, with the shortest cover first.")
@@ -123,18 +136,28 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
     ]
   end
 
-  defp figures(%{assigns: %{current_user: user}} = socket),
-    do: assign(socket, figures: Figures.of(user), place_names: place_names(user))
+  defp figures(%{assigns: %{current_user: user}} = socket) do
+    figures = Figures.of(user)
 
-  defp place_names(%{site_id: nil}), do: []
+    socket
+    |> assign(figures: figures, own_places: own_places(user))
+    |> SavedViews.ready(ready(figures))
+  end
 
-  defp place_names(%{site_id: site_id} = user),
-    do: for(%{name: name} <- MishkaCommerce.list_places!(Reader.acting(user, site_id)), do: name)
+  defp own_places(%{site_id: nil}), do: []
+
+  defp own_places(%{site_id: site_id} = user),
+    do: MishkaCommerce.list_places!(Reader.acting(user, site_id))
 
   defp log(way), do: "commerce-stock-moves-" <> way
 
+  defp count(place), do: "commerce-stock-count-" <> place
+
+  defp rows(%{counting: nil}), do: @list
+  defp rows(%{counting: place}), do: count(place)
+
   defp all_again(%{assigns: %{variant: variant, place: place, current_user: user}} = socket) do
-    for id <- [@list, @batches, log(socket.assigns.way), @places],
+    for id <- [rows(socket.assigns), @batches, log(socket.assigns.way), @places],
         do: send_update(Live, id: id, gervaz_refresh: true)
 
     socket
@@ -179,8 +202,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
       nil ->
         {:noreply, gone(socket)}
 
-      %{shelf: shelf} ->
-        low = %{name: Words.variant(shelf), given: %{variant_id: id, low_from: shelf.low_from}}
+      %{shelf: shelf} = variant ->
+        low = %{
+          name: Drawer.low_name(variant, socket.assigns.current_user),
+          given: %{variant_id: id, low_from: shelf.low_from}
+        }
+
         new_socket = socket |> assign(:low, low) |> FormWindow.show(@windows.low)
         {:noreply, new_socket}
     end
@@ -201,6 +228,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
     new_socket = socket |> assign(:moving, given) |> FormWindow.show(@windows.move)
     {:noreply, new_socket}
   end
+
+  def handle_event("stock_count", params, %{assigns: %{keeper?: true, counting: nil}} = socket),
+    do: {:noreply, count_at(socket, params["place"], socket.assigns.own_places)}
+
+  def handle_event("stock_count_over", _params, socket),
+    do: {:noreply, assign(socket, :counting, nil)}
 
   def handle_event("stock_log", %{"option" => way}, socket) when way in ["all", "hand", "orders"],
     do: {:noreply, assign(socket, :way, way)}
@@ -238,6 +271,28 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
+  defp count_at(socket, nil, [_shop, _another | _more]), do: Windows.open(socket, @windows.which)
+  defp count_at(socket, nil, _one_place), do: counting(socket, "shops")
+
+  defp count_at(%{assigns: %{current_user: user}} = socket, id, _places) do
+    case Sheet.place(id, user) do
+      nil -> gone(socket)
+      %{place: %{id: id}} -> counting(socket, id)
+    end
+  end
+
+  defp counting(socket, place) do
+    words =
+      gettext("Type what is on the shelf to sell. Only the rows you change are saved.")
+
+    socket
+    |> Windows.close(@windows.which)
+    |> Windows.close(@windows.place_drawer)
+    |> assign(:counting, place)
+    |> focus_on(count(place) <> "-part")
+    |> Toast.push(:info, words)
+  end
+
   defp gone(socket), do: Toast.push(socket, :info, gettext("It is not here any more."))
 
   defp offer_undo(socket, tone, words, undo),
@@ -274,13 +329,15 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
   def handle_info({:form_saved, :update, %Shelf{} = shelf}, socket) do
     %{current_user: user} = socket.assigns
     group_id = Ash.Resource.get_metadata(shelf, :group_id)
-    now = Drawer.variant(shelf.id, user)
+    now = Drawer.variant(shelf.id, user).shelf
 
-    words =
+    changed =
       gettext("{$variant}: now {$count} to sell.",
-        variant: Words.variant(now.shelf),
-        count: Localized.number(now.shelf.to_sell)
+        variant: Words.variant(now),
+        count: Localized.number(now.to_sell)
       )
+
+    words = join([changed, turned(socket.assigns.changing[:to_sell], now)])
 
     {:noreply, offer_undo(socket, :ok, words, {:groups, [{shelf.site_id, group_id}]})}
   end
@@ -336,14 +393,21 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
   def handle_info({:toast_undo, undo}, socket), do: {:noreply, undo(socket, undo)}
   def handle_info(_message, socket), do: {:noreply, socket}
 
+  defp turned(_before, %{live: false}), do: nil
+  defp turned(_before, %{to_sell: 0}), do: gettext("It shows as sold out.")
+  defp turned(0, _some), do: gettext("Buyers can order it again.")
+  defp turned(_before, _some), do: nil
+
+  defp join(sentences), do: sentences |> Enum.filter(&is_binary/1) |> Enum.join(" ")
+
   defp change(%{assigns: %{current_user: user}} = socket, id) do
     case Drawer.variant(id, user) do
       nil ->
         gone(socket)
 
-      %{shelf: shelf} ->
+      %{shelf: shelf} = variant ->
         socket
-        |> assign(:changing, Drawer.change_sub(shelf))
+        |> assign(:changing, %{sub: Drawer.change_sub(variant, user), to_sell: shelf.to_sell})
         |> FormWindow.show(@windows.change, id)
     end
   end
@@ -465,11 +529,22 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
 
   defp next(%{batches: 0}), do: gettext("no batch is expected")
 
-  defp next(%{batches: count, next_on: day}) do
+  defp next(%{batches: count, next_in: days}) do
     gettext(
-      ".input {$count :number}\n.match $count\none {{{$count} batch, on {$day}}}\n* {{{$count} batches, the next on {$day}}}",
+      ".input {$count :number}\n.match $count\none {{{$count} batch, {$when}}}\n* {{{$count} batches, the next {$when}}}",
       count: count,
-      day: Localized.date(day, :MMMd)
+      when: due(days)
+    )
+  end
+
+  defp due(days) when days < 0, do: gettext("late")
+  defp due(0), do: gettext("today")
+  defp due(days), do: gettext("in {$days}", days: Words.days(days))
+
+  defp every_store(count) do
+    gettext(
+      ".input {$count :number}\n.match $count\none {{{$count} store. It keeps its own stock; the value at cost is in USD.}}\n* {{All {$count} stores. Each store keeps its own stock; the value at cost is summed in USD.}}",
+      count: count
     )
   end
 
@@ -519,11 +594,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
   end
 
   defp places_words([shop]),
-    do: gettext("{$place} is the one place of this store.", place: shop)
+    do: gettext("{$place} is the one place of this store.", place: shop.name)
 
-  defp places_words([_shop, _another | _more] = names) do
+  defp places_words([_shop, _another | _more] = places) do
     gettext("The places of this store are {$places}. Every place counts as stock to sell.",
-      places: names |> Bidi.isolated() |> Localized.list()
+      places: places |> Enum.map(& &1.name) |> Bidi.isolated() |> Localized.list()
     )
   end
 
@@ -533,6 +608,18 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
         "Each store keeps its stock in its own places. Every place counts as stock to sell."
       )
 
-  defp count(list),
-    do: JS.push("switch_template", value: %{template: "commerce_edit_grid"}, target: "#" <> list)
+  attr(:sets, :integer, required: true)
+
+  defp foot(assigns) do
+    ~H"""
+    <p class="m-0 border-t border-[#f0efea] px-5 py-3 text-[11.5px] font-medium text-[#6f6d68] max-[980px]:px-0">
+      {gettext(
+        "To sell is what a buyer can order now; on the shelf is that plus what open orders hold."
+      )}
+      <span :if={@sets > 0}>
+        {gettext("A set counts through its parts, so it adds no units of its own.")}
+      </span>
+    </p>
+    """
+  end
 end

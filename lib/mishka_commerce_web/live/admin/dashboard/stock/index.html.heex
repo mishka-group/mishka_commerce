@@ -4,7 +4,7 @@ SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishk
 SPDX-License-Identifier: Apache-2.0
 --%>
 
-<div class="mk-page group/stock flex flex-col gap-4" data-testid="commerce-stock-page">
+<div class="mk-page flex flex-col gap-4" data-testid="commerce-stock-page">
   <Components.design_styles
     nonce={assigns[:csp_nonce]}
     page={__MODULE__}
@@ -30,11 +30,10 @@ SPDX-License-Identifier: Apache-2.0
     </:sub>
     <:actions>
       <Components.action_button
-        :if={@keeper?}
+        :if={@keeper? and is_nil(@counting)}
         variant={:primary}
         icon="list"
-        phx-click={count(@list)}
-        class="group-has-[[data-testid=commerce-stock-grid]]/stock:hidden"
+        phx-click="stock_count"
         data-testid="commerce-stock-count"
       >
         {gettext("Count the shelf")}
@@ -45,9 +44,7 @@ SPDX-License-Identifier: Apache-2.0
   <Components.banner
     :if={is_nil(@store)}
     icon="globe"
-    title={
-      gettext("All stores. Each store keeps its own stock; the value at cost is summed in USD.")
-    }
+    title={every_store(@figures.stores)}
     testid="commerce-stock-all"
   />
 
@@ -89,7 +86,23 @@ SPDX-License-Identifier: Apache-2.0
     <.live_component module={Live} id={@batches} resource={Batch} current_user={@current_user} />
   </Components.card>
 
+  <div :if={@counting} id={count(@counting) <> "-part"} tabindex="-1" class="outline-none">
+    <.live_component
+      module={Live}
+      id={count(@counting)}
+      resource={Shelf}
+      current_user={@current_user}
+      template={EditGrid}
+      fixed_filters={%{place: @counting}}
+      url_state={@count_rows}
+      url_sync={false}
+    >
+      <:table_footer><.foot sets={@figures.sets} /></:table_footer>
+    </.live_component>
+  </div>
+
   <.live_component
+    :if={is_nil(@counting)}
     module={Live}
     id={@list}
     resource={Shelf}
@@ -109,14 +122,7 @@ SPDX-License-Identifier: Apache-2.0
       </Components.mark_bar>
     </:before_table>
     <:table_footer>
-      <p class="m-0 border-t border-[#f0efea] px-5 py-3 text-[11.5px] font-medium text-[#6f6d68] max-[980px]:px-0">
-        {gettext(
-          "To sell is what a buyer can order now; on the shelf is that plus what open orders hold."
-        )}
-        <span :if={@figures.sets > 0}>
-          {gettext("A set counts through its parts, so it adds no units of its own.")}
-        </span>
-      </p>
+      <.foot sets={@figures.sets} />
     </:table_footer>
   </.live_component>
 
@@ -153,7 +159,7 @@ SPDX-License-Identifier: Apache-2.0
       <Rules.card rules={@rules} />
       <Components.card
         title={gettext("Where the stock is")}
-        sub={places_words(@place_names)}
+        sub={places_words(@own_places)}
         testid="commerce-stock-places"
       >
         <.live_component
@@ -256,6 +262,14 @@ SPDX-License-Identifier: Apache-2.0
           {gettext("Rename")}
         </Components.action_button>
         <Components.action_button
+          :if={!@place.alone? and is_nil(@counting)}
+          phx-click="stock_count"
+          phx-value-place={@place.place.id}
+          data-testid="commerce-stock-place-count"
+        >
+          {gettext("Count this place")}
+        </Components.action_button>
+        <Components.action_button
           :if={!@place.alone?}
           variant={:primary}
           phx-click="stock_move"
@@ -270,13 +284,35 @@ SPDX-License-Identifier: Apache-2.0
   </Windows.drawer>
 
   <div :if={@keeper?}>
+    <UIAdapter.window
+      id={@windows.which}
+      title={gettext("Which place do you count?")}
+      sub={
+        gettext("Count the shelf you stand before. What is in the other places stays as it is.")
+      }
+      icon="store"
+      request_close={Windows.ask_close(@windows.which)}
+    >
+      <div class="flex flex-col gap-2">
+        <Components.action_button
+          :for={place <- @own_places}
+          phx-click="stock_count"
+          phx-value-place={place.id}
+          class="[&>span]:flex [&>span]:w-full [&>span]:justify-between"
+          data-testid="commerce-stock-which-place"
+        >
+          <bdi>{place.name}</bdi>
+          <span class="font-medium text-[#6f6d68]">{Words.units(place.units)}</span>
+        </Components.action_button>
+      </div>
+    </UIAdapter.window>
     <.live_component
       module={FormWindow}
       id={@windows.change}
       resource={Shelf}
       current_user={@current_user}
       title={gettext("Change the stock")}
-      sub={@changing}
+      sub={@changing[:sub]}
       icon="box"
       width={620}
       save={gettext("Save the stock")}

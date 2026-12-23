@@ -599,26 +599,20 @@ defmodule MishkaCommerce.Stock do
 
   @doc """
   Saves a count of the shelf: `%{id:, units:, seen:}` for each variant that changed, `seen` the number it was
-  counted from. All of it or none, in one transaction and under one `group_id`, so it is undone together. The
+  counted from. With `place:` in `opts`, a place of the store as `%{id:, name:}`, the numbers are of that place alone; without
+  one, of every place together. All of it or none, in one transaction and under one `group_id`, so it is undone together. The
   plugins are asked once, about all of them. The errors have the variant's id as their path: `rollback_on_error?` is
   off for each row, so its refusal comes back here, and it still ends the transaction.
   """
   @spec count([map()], keyword()) :: {:ok, String.t()} | {:error, Ash.Error.t()}
   def count(rows, opts) do
     ids = Enum.map(rows, & &1.id)
-    {note, opts} = Keyword.pop_lazy(opts, :note, fn -> count_note(opts[:tenant]) end)
+    {place, opts} = Keyword.pop(opts, :place)
+    {note, opts} = Keyword.pop_lazy(opts, :note, fn -> count_note(opts[:tenant], place) end)
     actor = opts[:actor]
-
-    asked = %{
-      kind: :counted,
-      way: :set,
-      variant_ids: ids,
-      note: note,
-      actor_id: actor && actor.id
-    }
-
+    given = counted(note, place)
+    asked = Map.merge(given, %{variant_ids: ids, actor_id: actor && actor.id})
     group_id = Ash.UUIDv7.generate()
-    given = %{way: :set, kind: :counted, note: note}
 
     with {:ok, context} <-
            Ask.ask(Events.stock_before_move(), %{move: asked}, opts[:tenant], :units),
@@ -645,8 +639,18 @@ defmodule MishkaCommerce.Stock do
     end
   end
 
-  defp count_note(site_id),
+  defp counted(note, nil), do: %{way: :set, kind: :counted, note: note}
+  defp counted(note, %{id: id}), do: Map.put(counted(note, nil), :location_id, id)
+
+  defp count_note(site_id, nil),
     do: gettext("Shelf count of {$day}", day: Date.to_iso8601(TimeZones.today(site_id)))
+
+  defp count_note(site_id, %{name: name}) do
+    gettext("Shelf count of {$day}, {$place}",
+      day: Date.to_iso8601(TimeZones.today(site_id)),
+      place: name
+    )
+  end
 
   defp count_all(rows, ids, given, opts) do
     shelves = Shelf |> Ash.Query.filter(id in ^ids) |> Ash.read!(opts) |> Map.new(&{&1.id, &1})

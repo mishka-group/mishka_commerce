@@ -75,6 +75,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SegmentsTest do
     refute has_element?(view, "[data-testid=commerce-segment-discount]")
   end
 
+  test "with nobody in it says so of the email too", %{keeper: keeper, store: store} do
+    %{id: id} = segment(store, "Hotels", "Hotel")
+    view = open(keeper, "#{@path}?seg=#{id}")
+    assert words(view, "commerce-segment-mail") =~ "nobody yet"
+    refute words(view, "commerce-segment-mail") =~ "everyone"
+  end
+
   test "a segment of another store, or none, picks nothing", %{keeper: keeper} do
     theirs = segment(Test.store(), "Elsewhere")
 

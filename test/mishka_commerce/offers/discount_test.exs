@@ -83,7 +83,7 @@ defmodule MishkaCommerce.Offers.DiscountTest do
             {[code: "OK10", segment_id: Ash.UUID.generate()], "segment"},
             {[code: "OK10", start: :later], "required"},
             {[code: "OK10", start: :later, starts_on: ~D[2020-01-01]], "after today"},
-            {[code: "OK10", ends_on: ~D[2020-01-01]], "before the first day"}
+            {[code: "OK10", ends_on: ~D[2020-01-01]], "The end cannot be before the start ("}
           ],
           do: world |> makes(facts) |> assert_refused(words)
     end

@@ -648,6 +648,8 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
         end
 
         field :ends_on, :date do
+          min &Fields.first_end/1
+
           ui do
             label fn -> dgettext("mishka_gervaz", "Ends, empty for no end") end
 

@@ -275,6 +275,63 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
     end
   end
 
+  describe "the last day" do
+    defp calendar(view, selector) do
+      view |> element("#commerce-discount-new button" <> selector) |> render_click()
+      at_rest(view)
+    end
+
+    defp off?(view, day),
+      do:
+        has_element?(
+          view,
+          "#commerce-discount-new button[id$='-day-#{Date.to_iso8601(day)}'][disabled]"
+        )
+
+    test "cannot be picked before today in the store, nor before the start", %{
+      seller: seller,
+      store: store
+    } do
+      zone = World.another_day()
+
+      MishkaCommerce.set_up_store!(
+        store.profile,
+        %{legal_name: "Tea", address: "1 Quay", time_zone: zone},
+        authorize?: false
+      )
+
+      today = TimeZones.today(store.site.id)
+      view = open(seller)
+      press(view, "commerce-discounts-new")
+      calendar(view, "[phx-click*='picker_open'][phx-click*='ends_on']")
+      refute off?(view, today)
+      calendar(view, "[aria-label='Previous month']")
+      assert off?(view, today |> Date.beginning_of_month() |> Date.add(-1))
+
+      start = Date.add(today, 40)
+      later = %{"start" => "later", "starts_on" => Date.to_iso8601(start)}
+      fill(view, "commerce-discount-new", later, :change)
+      calendar(view, "[aria-label='Next month']")
+      calendar(view, "[aria-label='Next month']")
+      assert off?(view, today |> Date.end_of_month() |> Date.add(1))
+    end
+
+    test "typed before the start is refused in the words of the page", %{
+      seller: seller,
+      store: store
+    } do
+      today = TimeZones.today(store.site.id)
+      view = open(seller)
+      press(view, "commerce-discounts-new")
+      late = %{"ends_on" => today |> Date.add(-9) |> Date.to_iso8601()}
+      html = unmarked(fill(view, "commerce-discount-new", late))
+      day = Localized.date(today)
+      assert html =~ "The end cannot be before the start (#{day})."
+      refute html =~ "Ends, empty for no end The end"
+      refute html =~ "too early"
+    end
+  end
+
   describe "a press" do
     test "on a row pauses, resumes and starts, each with its Undo", %{
       seller: seller,

@@ -130,6 +130,8 @@ grep -rn "# TODO" lib
   and Arabic digits: move each to `MishkaCommerceWeb.FieldTypes.Whole` with its own lane.
 - With gervaz 0.0.16 of Hex the keyboard falls to the page's start after Escape on a page of several windows, and F8 does not
   reach an Undo. Both come with its next release (mishka_gervaz #83): then `@undo_ms` of the Stock page goes too.
+- With the same gervaz "Set to" says "Units is required" before anything was typed: a form of a record that is there showed every
+  error at its first change. Its next release waits with a field nobody was in yet (mishka_gervaz #83).
 - A stock change saved from a row's window leaves the keyboard at the page's start: the news of the change reads the list again
   (`gervaz_refresh`), which draws every row as a new element, and a sale elsewhere does the same to who stands in the list.
   `Table.touch/2` keeps the row, once the news of a level names its variant and the sets it is in. F8 still reaches the Undo.
