@@ -123,18 +123,7 @@ defmodule MishkaCommerce.Pay.WayRow do
       argument :provider, :string
       pagination offset?: true, required?: false, countable: false, default_limit: 100
 
-      prepare fn query, %{actor: actor} ->
-        rows =
-          case actor && FormStore.of(query.tenant, actor) do
-            {:ok, site_id} when is_binary(site_id) ->
-              rows(query, tenant: site_id, actor: actor)
-
-            _no_store ->
-              []
-          end
-
-        Ash.DataLayer.Simple.set_data(query, rows)
-      end
+      prepare fn query, %{actor: actor} -> FormStore.fill(query, actor, &rows/2) end
     end
   end
 

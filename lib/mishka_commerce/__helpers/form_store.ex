@@ -28,6 +28,26 @@ defmodule MishkaCommerce.Helpers.FormStore do
   def of(_tenant, _actor), do: :error
 
   @doc """
+  `query` of a resource without a table, with the rows `read` gives for the store `actor` acts in. It has none when they may
+  not act there, or picked no store.
+
+      prepare fn query, %{actor: actor} -> FormStore.fill(query, actor, &rows/2) end
+
+  `read` is given the query and the options of a read: the store as `:tenant`, and the `:actor`.
+  """
+  @spec fill(Ash.Query.t(), map() | nil, (Ash.Query.t(), keyword() -> [struct()])) ::
+          Ash.Query.t()
+  def fill(query, actor, read) do
+    rows =
+      case actor && of(query.tenant, actor) do
+        {:ok, site_id} when is_binary(site_id) -> read.(query, tenant: site_id, actor: actor)
+        _no_store -> []
+      end
+
+    Ash.DataLayer.Simple.set_data(query, rows)
+  end
+
+  @doc """
   The currency the amounts of a form are typed in: the `currency` the page handed in the form's `defaults`,
   else the one of the record it changes, else the one of the store it is made for. `nil` while a master on
   All stores has picked none.
