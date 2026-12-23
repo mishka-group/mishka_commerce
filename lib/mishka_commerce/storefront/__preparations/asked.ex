@@ -9,7 +9,8 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
   A search is made of `MishkaCommerce.Storefront.SearchFunctions`. It looks in the words of the language of the page and nowhere else, in the parts the store chose
   (`commerce.storefront.search_in`), each through an index of its own: the words of a product, its SKUs, its tags. The three are
   put together once and before the products are read, so a search of a hundred thousand products reads what it found and not all,
-  in a collection that was filled a moment ago too. A tag is looked for as people write it, since the index holds it so.
+  in a collection that was filled a moment ago too: there `IS TRUE` keeps PostgreSQL from joining the two, which it would do row by
+  row while it knows nothing yet of the collection's size. A tag is looked for as people write it, since the index holds it so.
 
   The order a visitor asks for takes the place of the collection's own.
   """
@@ -51,41 +52,45 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
     places = Settings.get(@search_in, site_id)
     codes = asked.codes || []
 
-    Query.filter(
-      query,
-      fragment(
-        """
-        ? IN (WITH found AS MATERIALIZED (
-          SELECT t.product_id FROM mishka_commerce_product_texts t
-          WHERE t.site_id = ? AND t.language = ANY(?) AND t.state = 'live' AND
-            mishka_commerce_words(t.language, t.name, t.tagline, t.description)
-              @@ mishka_commerce_query(?::text::jsonb, ?::text[], ?) AND NOT EXISTS (
-                SELECT 1 FROM mishka_commerce_product_texts n
-                WHERE n.site_id = t.site_id AND n.product_id = t.product_id AND n.state = 'live' AND
-                  array_position(?::text[], n.language::text) < array_position(?::text[], t.language::text)
-              )
-          UNION ALL
-          SELECT v.product_id FROM mishka_commerce_variants v
-          WHERE v.site_id = ? AND v.active AND lower(v.sku) = ANY(?)
-          UNION ALL
-          SELECT p.id FROM mishka_commerce_products p
-          WHERE p.site_id = ? AND p.tags && ?
-        ) SELECT product_id FROM found)
-        """,
-        id,
-        type(^site_id, :uuid),
-        ^asked.reads,
-        ^JSON.encode!(terms),
-        ^asked.reads,
-        ^place(places),
-        ^asked.reads,
-        ^asked.reads,
-        type(^site_id, :uuid),
-        ^if("sku" in places, do: codes, else: []),
-        type(^site_id, :uuid),
-        ^if("tags" in places, do: spelled(codes), else: [])
+    known =
+      expr(
+        fragment(
+          """
+          ? IN (WITH found AS MATERIALIZED (
+            SELECT t.product_id FROM mishka_commerce_product_texts t
+            WHERE t.site_id = ? AND t.language = ANY(?) AND t.state = 'live' AND
+              mishka_commerce_words(t.language, t.name, t.tagline, t.description)
+                @@ mishka_commerce_query(?::text::jsonb, ?::text[], ?) AND NOT EXISTS (
+                  SELECT 1 FROM mishka_commerce_product_texts n
+                  WHERE n.site_id = t.site_id AND n.product_id = t.product_id AND n.state = 'live' AND
+                    array_position(?::text[], n.language::text) < array_position(?::text[], t.language::text)
+                )
+            UNION ALL
+            SELECT v.product_id FROM mishka_commerce_variants v
+            WHERE v.site_id = ? AND v.active AND lower(v.sku) = ANY(?)
+            UNION ALL
+            SELECT p.id FROM mishka_commerce_products p
+            WHERE p.site_id = ? AND p.tags && ?
+          ) SELECT product_id FROM found)
+          """,
+          id,
+          type(^site_id, :uuid),
+          ^asked.reads,
+          ^JSON.encode!(terms),
+          ^asked.reads,
+          ^place(places),
+          ^asked.reads,
+          ^asked.reads,
+          type(^site_id, :uuid),
+          ^if("sku" in places, do: codes, else: []),
+          type(^site_id, :uuid),
+          ^if("tags" in places, do: spelled(codes), else: [])
+        )
       )
-    )
+
+    if asked[:slug],
+      do: Query.filter(query, fragment("(?) IS TRUE", ^known)),
+      else: Query.filter(query, ^known)
   end
 
   defp found(query, _no_search, _site_id), do: query
