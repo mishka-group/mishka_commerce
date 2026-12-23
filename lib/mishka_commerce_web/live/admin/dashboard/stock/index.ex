@@ -217,11 +217,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
     do: {:noreply, change(socket, id)}
 
   def handle_event("stock_move", params, %{assigns: %{keeper?: true}} = socket) do
-    %{current_user: user, place: place} = socket.assigns
+    %{current_user: user} = socket.assigns
 
     given =
-      case {params["from"], place} do
-        {id, %{place: %{id: id, site_id: site_id}}} -> %{site_id: site_id, from_id: id}
+      case params["from"] && Drawer.place(params["from"], user) do
+        %{place: %{id: id, site_id: site_id}} -> %{site_id: site_id, from_id: id}
         _anywhere -> %{site_id: user.site_id}
       end
 
@@ -249,27 +249,32 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
     end
   end
 
-  def handle_event("place_remove", _params, %{assigns: %{place: %{place: place}}} = socket) do
-    %{current_user: user} = socket.assigns
+  def handle_event("place_remove", %{"id" => id}, %{assigns: %{keeper?: true}} = socket) do
+    new_socket =
+      case Drawer.place(id, socket.assigns.current_user) do
+        nil -> gone(socket)
+        %{place: place} -> remove_place(socket, place)
+      end
 
+    {:noreply, new_socket}
+  end
+
+  def handle_event(_event, _params, socket), do: {:noreply, socket}
+
+  defp remove_place(%{assigns: %{current_user: user}} = socket, place) do
     case MishkaCommerce.remove_place(place, Reader.acting(user, place.site_id)) do
       {:ok, _removed} ->
         words = gettext("{$place} is no longer a place of the store.", place: place.name)
 
-        new_socket =
-          socket
-          |> Windows.close(@windows.place_drawer)
-          |> assign(:place, nil)
-          |> offer_undo(:info, words, {:place_back, place})
-
-        {:noreply, new_socket}
+        socket
+        |> Windows.close(@windows.place_drawer)
+        |> assign(:place, nil)
+        |> offer_undo(:info, words, {:place_back, place})
 
       {:error, error} ->
-        {:noreply, Toast.push(socket, :warn, Refusal.sentence(error))}
+        Toast.push(socket, :warn, Refusal.sentence(error))
     end
   end
-
-  def handle_event(_event, _params, socket), do: {:noreply, socket}
 
   defp count_at(socket, nil, [_shop, _another | _more]), do: Windows.open(socket, @windows.which)
   defp count_at(socket, nil, _one_place), do: counting(socket, "shops")

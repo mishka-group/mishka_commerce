@@ -41,6 +41,7 @@ defmodule MishkaCommerceWeb.Shared.FormWindow do
       it as the window opens instead: `open(id, record_id: row.id)`
     * `title`, `sub`, `icon`, `tone` - the head of the window. The first two may be functions of the record it holds
     * `load` - what those two read of the record
+    * `new` - the title while there is no record yet, for a window that both adds and changes one
     * `width` - of the window in pixels (560)
     * `room` - the least height of its body in pixels, for a form of one picker: the list opens inside the body, which is
       otherwise as low as the one field
@@ -110,6 +111,7 @@ defmodule MishkaCommerceWeb.Shared.FormWindow do
        round: 0,
        record_id: nil,
        held: nil,
+       new: nil,
        load: [],
        sub: nil,
        icon: nil,
@@ -186,7 +188,7 @@ defmodule MishkaCommerceWeb.Shared.FormWindow do
     <div id={host(@id)} style={"--commerce-window: #{width(@width, @confirm?)}px"}>
       <UIAdapter.window
         id={@id}
-        title={said(@title, @held, gettext("Change"))}
+        title={said(@title, @held, @new || gettext("Change"))}
         sub={said(@sub, @held, nil)}
         icon={@icon}
         tone={@tone}
