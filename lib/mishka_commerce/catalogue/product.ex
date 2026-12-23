@@ -104,6 +104,7 @@ defmodule MishkaCommerce.Catalogue.Product do
   }
 
   alias MishkaCommerce.Catalogue.Notifiers.CountProducts
+  alias MishkaCommerce.Catalogue.Preparations.InCollection
   alias MishkaCommerce.Catalogue.Validations.{Free, KnownKind, PreOrder, WithinPlan}
   alias MishkaCommerce.Events
   alias MishkaCommerce.Resources.Changes.{Ask, Tell}
@@ -223,6 +224,16 @@ defmodule MishkaCommerce.Catalogue.Product do
       get_by :id
       filter expr(status == :live)
       prepare OnTheSite
+    end
+
+    read :public_in_collection do
+      description "What a visitor reads on the page of a collection, in its order. None of a hidden or a deleted one."
+      argument :slug, :string, allow_nil?: false
+      argument :language, :string
+      filter expr(status == :live)
+      pagination offset?: true, keyset?: true, required?: false, countable: true
+      prepare OnTheSite
+      prepare InCollection
     end
 
     create :create do
@@ -422,7 +433,7 @@ defmodule MishkaCommerce.Catalogue.Product do
       authorize_if always()
     end
 
-    policy action([:public_read, :public_get]) do
+    policy action([:public_read, :public_get, :public_in_collection]) do
       authorize_if always()
     end
 

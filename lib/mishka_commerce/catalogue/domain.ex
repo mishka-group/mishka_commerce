@@ -29,6 +29,7 @@ defmodule MishkaCommerce.Catalogue.Domain do
       define :delete_product, action: :destroy
       define :public_products, action: :public_read
       define :public_product, action: :public_get, args: [:id]
+      define :public_products_in_collection, action: :public_in_collection, args: [:slug]
     end
 
     resource MishkaCommerce.Catalogue.ProductText do

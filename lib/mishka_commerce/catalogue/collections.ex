@@ -46,27 +46,35 @@ defmodule MishkaCommerce.Catalogue.Collections do
   def holding(%{kind: :rule, rules: rules, match: match, site_id: site_id}),
     do: expr(status == :live and ^Conditions.joined(rules, CollectionFields, site_id, match))
 
-  @doc "The products in `collection`, in its order, as a query of the system. `:shown` leaves out what the site does not show."
-  @spec query(Collection.t(), :all | :shown) :: Query.t()
-  def query(%{site_id: site_id} = collection, which \\ :all) do
+  @doc """
+  The products in `collection`, in its order, as a query of the system: for the admin alone, as it has every field, the drafts,
+  and a hidden collection's too. The site asks `MishkaCommerce.public_products_in_collection/3`.
+  """
+  @spec query(Collection.t()) :: Query.t()
+  def query(%{site_id: site_id} = collection) do
     site_id
     |> products()
     |> Query.filter(^holding(collection))
-    |> seen(which, site_id)
     |> in_order(collection)
   end
 
   defp products(site_id),
     do: Query.for_read(Product, :read, %{}, tenant: site_id, authorize?: false)
 
-  defp seen(query, :all, _site_id), do: query
-  defp seen(query, :shown, site_id), do: Query.filter(query, ^OnTheSite.shown(site_id))
+  @doc """
+  A query of products put in the order of `collection`, which is the order of the site. An order by name is by the name in
+  `language`, the main one of the site when not said.
+  """
+  @spec in_order(Query.t(), Collection.t(), String.t() | nil) :: Query.t()
+  def in_order(query, collection, language \\ nil),
+    do: Query.sort(query, order(collection, language))
 
-  @doc "A query of products put in the order of `collection`, which is the order of the site."
-  @spec in_order(Query.t(), Collection.t()) :: Query.t()
-  def in_order(query, collection), do: Query.sort(query, order(collection))
+  defp order(collection, language \\ nil)
 
-  defp order(%{sort: sort} = collection), do: by(sort, collection) ++ [id: :asc]
+  defp order(%{sort: :name, site_id: site_id}, language),
+    do: [{:name_in, {%{language: language || main(site_id)}, :asc_nils_last}}, {:id, :asc}]
+
+  defp order(%{sort: sort} = collection, _language), do: by(sort, collection) ++ [id: :asc]
 
   defp by(:by_hand, %{id: id}), do: [{:place_in, {%{collection_id: id}, :asc_nils_last}}]
 
@@ -76,9 +84,6 @@ defmodule MishkaCommerce.Catalogue.Collections do
   defp by(:newest, _collection), do: [published_at: :desc_nils_last, inserted_at: :desc]
   defp by(:price_up, _collection), do: [price_from: :asc_nils_last]
   defp by(:price_down, _collection), do: [price_from: :desc_nils_last]
-
-  defp by(:name, %{site_id: site_id}),
-    do: [{:name_in, {%{language: main(site_id)}, :asc_nils_last}}]
 
   defp main(site_id), do: hd(Languages.site(site_id))
 

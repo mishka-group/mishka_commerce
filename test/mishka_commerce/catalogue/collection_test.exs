@@ -10,7 +10,8 @@ defmodule MishkaCommerce.Catalogue.CollectionTest do
   import MishkaCommerce.Test.Catalogue
   import MishkaCommerce.Test.Stock, only: [stocked: 3]
 
-  alias MishkaCommerce.Catalogue.Collections
+  alias MishkaCmsCore.Runtime.Languages
+  alias MishkaCommerce.Catalogue.{Collections, Product}
 
   @before_delete "commerce:collection:before_delete"
 
@@ -317,6 +318,104 @@ defmodule MishkaCommerce.Catalogue.CollectionTest do
       assert name == thing(world, :open).name
       assert MishkaCommerce.public_collection!(thing(world, :closed).slug, as(world)) == nil
       assert MishkaCommerce.list_collections!(as(world)) == []
+    end
+  end
+
+  describe "what a visitor finds on the page of one" do
+    defp found(world, name, given \\ %{}, opts \\ []) do
+      names = for {name, %Product{id: id}} <- world.things, into: %{}, do: {id, name}
+
+      thing(world, name).slug
+      |> MishkaCommerce.public_products_in_collection!(
+        given,
+        opts ++ [tenant: site_id(world), actor: nil]
+      )
+      |> Enum.map(&names[&1.id])
+    end
+
+    test "is what is live in it, in its order, by hand and by a rule", %{world: world} do
+      world =
+        world
+        |> draft(:cup, price: 900)
+        |> collection(:table, products: [:vase, :cup, :mug])
+        |> collection(:dear, rules: [{"price", "over", 3000}], sort: :price_down)
+
+      assert found(world, :table) == [:vase, :mug]
+      assert found(world, :dear) == [:vase, :bowl]
+      assert found(world, :dear, %{}, query: [limit: 1, offset: 1]) == [:bowl]
+
+      assert found(world, :dear, %{}, query: [sort_input: "published_at"]) == [:bowl, :vase]
+    end
+
+    test "is nothing of one that is hidden, deleted or another store's", %{world: world} do
+      world =
+        world
+        |> collection(:hidden, products: [:mug], hidden: true)
+        |> collection(:gone, rules: [{"price", "over", 1}])
+        |> does(:gone, "deletes", &MishkaCommerce.remove_collection/2)
+        |> collection(:table, products: [:mug])
+
+      assert found(world, :hidden) == []
+      assert found(world, :gone) == []
+      assert found(world, :table) == [:mug]
+      assert world |> store(:tea) |> live(:whisk) |> found(:table) == []
+    end
+
+    test "never has a closed field, and none can be sorted or filtered by", %{world: world} do
+      %{slug: slug} = world |> collection(:table, products: [:mug]) |> thing(:table)
+      opts = [tenant: site_id(world), actor: nil]
+
+      asked =
+        Product
+        |> Ash.Query.for_read(:public_in_collection, %{slug: slug}, opts)
+        |> Ash.Query.ensure_selected([:tags, :kind_data, :draft_step])
+
+      assert [%{} = mug] = Ash.read!(asked)
+
+      for field <- [:tags, :kind_data, :draft_step],
+          do: assert(%Ash.ForbiddenField{} = Map.fetch!(mug, field))
+
+      for query <- [[sort_input: "tags"], [filter_input: %{tags: %{is_nil: false}}]],
+          do:
+            assert(
+              {:error, _refused} =
+                MishkaCommerce.public_products_in_collection(slug, %{}, [{:query, query} | opts])
+            )
+    end
+
+    test "in a language is what has its words there", %{world: world} do
+      [main, other | _more] = world |> site_id() |> Languages.site()
+
+      world =
+        for name <- [:mug, :bowl], reduce: world do
+          world ->
+            [text] = read(world, name, :texts)
+            words = [%{language: main, name: text.name}, %{language: other, name: "x #{name}"}]
+            act(world, "writes", &save(&1, name, %{content: %{texts: words}}), keep: name)
+        end
+
+      world =
+        world
+        |> act("shows it", fn world ->
+          MishkaCommerce.set_product_language(thing(world, :mug), other, :live, as(world))
+        end)
+        |> assert_ok()
+        |> collection(:all, rules: [{"price", "over", 1}], sort: :price_up)
+
+      assert found(world, :all) == [:mug, :bowl, :vase]
+      assert found(world, :all, %{language: main}) == [:mug, :bowl, :vase]
+      assert found(world, :all, %{language: other}) == [:mug]
+      assert found(world, :all, %{language: "xx"}) == []
+    end
+
+    test "leaves out what is sold out, in a store that hides it", %{world: world} do
+      world =
+        world
+        |> stocked(:mug, 4)
+        |> collection(:all, rules: [{"price", "over", 1}], sort: :price_up)
+        |> setting("commerce.stock.hide_sold_out", true)
+
+      assert found(world, :all) == [:mug]
     end
   end
 
