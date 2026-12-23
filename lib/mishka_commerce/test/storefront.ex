@@ -23,7 +23,7 @@ defmodule MishkaCommerce.Test.Storefront do
   alias MishkaCommerce.Catalogue.Product
   alias MishkaCommerce.{Provision, Test}
   alias MishkaCommerce.Storefront.{Listing, Pages, Thing, Visitor}
-  alias MishkaCommerce.Test.World
+  alias MishkaCommerce.Test.{Mail, World}
 
   @bare %{
     id: "0197",
@@ -82,6 +82,11 @@ defmodule MishkaCommerce.Test.Storefront do
 
     world
   end
+
+  @doc "Writes the word `key` of the shop in `language`, as a person does on the CMS page Translations. Commerce brings none but the English."
+  @spec translated(World.t(), String.t(), String.t(), String.t()) :: World.t()
+  def translated(world, language, key, value),
+    do: Mail.translates(world, language, %{key => value})
 
   @doc """
   Puts the pages of the shop where a site's addresses are looked up, as the boot of a host does, with no row and no compiled

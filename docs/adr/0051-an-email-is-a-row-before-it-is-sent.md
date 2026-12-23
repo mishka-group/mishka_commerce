@@ -23,6 +23,6 @@ gateway tells a second try by. A plugin that ignores the key may tell a buyer tw
 **What came back or was opened** is only known to the provider. The mailer does not hear it, so a plugin of the provider says it with
 `Mail.heard/3`, and the page shows a dash and not a zero until one does.
 
-**What an email says ships in English only**, as in every extension of the CMS. The English is the key of a translation of the site, written on
+**What an email says ships in English only**, by [ADR 0060](0060-an-extension-brings-its-words-in-english-alone.md). The English is the key of a translation of the site, written on
 the CMS page Translations, and a plugin's email does the same. A store may still write its own text in each language on the page Emails, and that
 wins. Files with our own translations were there first and went: they were a second place to translate, which the CMS did not know of.

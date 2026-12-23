@@ -6,8 +6,9 @@ defmodule MishkaCommerce.Provision do
   @moduledoc """
   Sets a site up as a store: the permission names, shared by every site, the store's profile
   (`MishkaCommerce.Store.StoreProfile`), the blocks of the shop (`MishkaCommerce.Storefront.Kit`), its pages
-  (`MishkaCommerce.Storefront.Pages`) and its words in the languages Commerce ships. It writes only what is missing, so a
-  second run changes nothing, and nothing a person edited is written over.
+  (`MishkaCommerce.Storefront.Pages`) and its words, to translate in every language of the site
+  (`MishkaCommerce.Storefront.Words`). It writes only what is missing, so a second run changes nothing, and nothing a
+  person edited is written over.
 
   `MishkaCommerce.Hooks.Install` runs it when the installer is asked for Commerce, and
   `MishkaCommerce.Hooks.Doctor` when a store's profile went missing.

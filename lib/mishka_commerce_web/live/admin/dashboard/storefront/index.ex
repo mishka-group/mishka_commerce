@@ -765,6 +765,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
   defp may?(user, area),
     do: MishkaCmsCore.Settings.permitted?(%{permission: Permissions.names(area)}, user)
 
+  defp spoken(%{english?: true}), do: "en"
+  defp spoken(%{language: language}), do: language
+
   defp read_policy(%{assigns: %{site_id: site_id, current_user: actor}} = socket, slug, phone?) do
     case Policies.text(actor, site_id, slug, phone: phone?) do
       {:ok, text} -> {:ok, assign(socket, :policy, Map.merge(text, %{slug: slug, phone: phone?}))}

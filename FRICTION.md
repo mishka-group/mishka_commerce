@@ -14,7 +14,7 @@ extension; their date is the day they were first seen.
 
 | Date | What was missing or guessed | Where | How it is caught now |
 |---|---|---|---|
-| 2026-11-30 | Carried over: where the translations of a private extension's words live. `mix mishka_cms_core.gettext.extensions` would write them into the core's public `.pot` files | gettext | open (owner decides) |
+| 2026-11-30 | Carried over: where the translations of a private extension's words live. `mix mishka_cms_core.gettext.extensions` would write them into the core's public `.pot` files | gettext | decided (2026-12-23, ADR 0060: English alone, and the site translates it in its own catalogue with `mix mishka_cms_core.gettext.collect`) |
 | 2026-11-30 | Carried over: Hex refused every call on this machine (`Failed to exchange API key for OAuth token`) | local Hex setup | open (owner: `mix hex.user auth`; until then `HEX_OFFLINE=1`, or an empty `HEX_HOME` for `deps.get`) |
 | 2026-11-30 | Carried over: Chrome cannot reach a server started inside the agent's sandbox | browser checks | skill rule (AGENTS.md "Testing": the owner starts the server, or it runs outside the sandbox) |
 | 2026-12-05 | Carried over: the host page ran old JS hooks (console "unknown hook found"): a bun package was never installed and esbuild stalled without a word | host `assets/`, `priv/static/assets/js/app.js` | skill rule (after pulling JS: `cd assets && bun install --frozen-lockfile`, `mix esbuild mishka_cms`, then check that the served `app.js` holds the new code) |
@@ -208,3 +208,4 @@ extension; their date is the day they were first seen.
 | 2026-12-23 | `mix deps.get` in a new worktree lifts swoosh too, not sourceror alone | `mix.lock` | open |
 | 2026-12-23 | A test read a buyer's address through a filter in code and called it a leak: a field policy closes a filter of a person (`filter_input`) and never one the code wrote | `mail/letters_test.exs` | skill rule (`docs/agents/mail.md`; test a closed field with `Ash.Query.filter_input/2`) |
 | 2026-12-23 | An error of a form was shown with `{$word}` in it: gervaz fills `%{word}` alone, and the test of the action never saw the page | `mail/templates.ex` | check:`emails_test.exs` (the form is submitted and its sentence read) |
+| 2026-12-23 | The shop brought its words in four languages from a JSON file, while mishka_blog and mishka_document bring English alone: the way of the siblings was not read first | `priv/storefront/words.json` | check:`code_design_test.exs` "no text is brought in another language than English" |

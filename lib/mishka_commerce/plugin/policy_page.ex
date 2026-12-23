@@ -14,9 +14,15 @@ defmodule MishkaCommerce.Plugin.PolicyPage do
           slug: "cookies",
           links: ["footer"]
 
+        use Gettext, backend: MishkaCmsCore.Gettext
+
+        alias MishkaCmsCore.Localized
+
         @impl true
-        def text(%{name: name, language: _language}),
-          do: [%{title: "What we keep", text: name <> " keeps your cart, and nothing else."}]
+        def text(%{name: name}) do
+          text = gettext_noop("{$store} keeps your cart, and nothing else.")
+          [%{title: gettext("What we keep"), text: Localized.plain("default", text, store: name)}]
+        end
       end
 
   It is a row of the card Policy pages. "Start from a text" makes the page at `/policies/<slug>` as a draft with this text, and
@@ -25,6 +31,9 @@ defmodule MishkaCommerce.Plugin.PolicyPage do
 
   A page that has to say who sells declares `seller: true`, and its `text/1` is given `seller`, the lines to write there. They are of
   the settings of the store: who may not open those reads a line that says so in their place, and cannot publish the page.
+
+  `text/1` is asked while the language of the shop is spoken, so a text of `gettext` is said in it as the catalogue of the site has it.
+  Bring it in English and in no other language.
 
   The text is plain: a title and its paragraphs, and no HTML of it is kept.
   """
@@ -58,7 +67,7 @@ defmodule MishkaCommerce.Plugin.PolicyPage do
                }
              ],
              [%{title: String.t(), text: String.t()}],
-             doc: "The text to start from, in the language asked, or in English."
+             doc: "The text to start from, said with gettext in the language that is spoken."
   end
 
   @doc "The event the plugins of this kind join."

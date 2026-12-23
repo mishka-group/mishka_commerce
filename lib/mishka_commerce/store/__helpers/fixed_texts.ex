@@ -4,9 +4,9 @@
 
 defmodule MishkaCommerce.Store.Helpers.FixedTexts do
   @moduledoc """
-  How many of the texts Commerce ships with (its buttons, the cart, the checkout) are written in a language: counted in the
-  Gettext catalogue of the site, where `mix mishka_cms_core.gettext.collect` gathers them. English is what they are
-  written in.
+  How many of the fixed texts of Commerce (its buttons, the cart, the checkout) are translated in a language. Commerce has them in
+  English alone. The translations are the site's: whoever runs it gathers the texts into its Gettext catalogue with
+  `mix mishka_cms_core.gettext.collect` and translates them there, and there they are counted.
 
   The catalogue is part of the build, so each language is counted once and kept until the next start. The first
   count reads files: ask it away from the page's own process.

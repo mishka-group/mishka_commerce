@@ -16,7 +16,7 @@ defmodule MishkaCommerce.Storefront.Pages do
 
   require Ash.Query
 
-  alias MishkaCmsCore.Runtime.{Languages, Page, PageProvision, SiteLayout}
+  alias MishkaCmsCore.Runtime.{Languages, Page, PageProvision, SiteLayout, Translations}
   alias MishkaCmsCore.Runtime.States.SiteState
   alias MishkaCommerce.Storefront.{Address, BlockSource, Keeper}
 
@@ -64,6 +64,17 @@ defmodule MishkaCommerce.Storefront.Pages do
   @spec first_words() :: [String.t()]
   def first_words,
     do: for(page <- @pages, text <- [page.title, page.description], is_binary(text), do: text)
+
+  @doc "The words the pages ask for in their own templates, beside those of their blocks (`MishkaCommerce.Storefront.Kit.keys/0`)."
+  @spec keys() :: [String.t()]
+  def keys,
+    do:
+      for(
+        page <- @pages,
+        key <- Translations.keys(template(page.record, "")),
+        uniq: true,
+        do: key
+      )
 
   @doc "The pages as a page create takes them, for this site."
   @spec definitions(site()) :: [map()]
