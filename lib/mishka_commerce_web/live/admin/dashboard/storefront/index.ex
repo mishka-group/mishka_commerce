@@ -257,10 +257,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
   def handle_event("page_drafts", _params, socket),
     do: {:noreply, KitUpgradePanel.offer(socket, socket.assigns.may_provision?)}
 
-  def handle_event("extension_install", _params, %{assigns: %{site_id: site_id}} = socket) do
-    new_socket = ExtensionInstallerPanel.install(socket, site_id, socket.assigns.may_provision?)
-    {:noreply, refresh(new_socket)}
-  end
+  def handle_event("extension_install", _params, socket), do: {:noreply, repaired(socket)}
+
+  def handle_event("pages_add", _params, socket), do: {:noreply, add_pages(socket)}
 
   def handle_event("block_put", _params, socket) do
     %{site_id: site_id, current_user: actor} = socket.assigns
@@ -309,7 +308,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
     new_socket =
       case Pages.again(actor, site_id, record) do
         {:ok, %{title: title}} ->
-          socket |> refresh() |> Toast.push(:ok, shown_said(record, title, true))
+          socket |> pages_back() |> Toast.push(:ok, shown_said(record, title, true))
 
         {:error, :there} ->
           refresh(socket)
@@ -455,11 +454,79 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
     end
   end
 
+  defp repaired(%{assigns: %{may_provision?: allowed?}} = socket),
+    do: installed(socket, allowed?, &(&1 |> pages_back() |> told_repair()))
+
+  defp installed(%{assigns: %{site_id: site_id}} = socket, allowed?, then) do
+    ran = ExtensionInstallerPanel.install(socket, site_id, allowed?)
+
+    case ran.assigns.flash do
+      %{"error" => why} -> ran |> clear_flash() |> refresh() |> Toast.push(:error, why)
+      _went_well -> ran |> clear_flash() |> then.()
+    end
+  end
+
+  defp told_repair(%{assigns: %{pages: pages, extension_install: %{message: message}}} = socket) do
+    case gone(pages) do
+      [] ->
+        Toast.push(socket, :ok, message)
+
+      gone ->
+        said =
+          gettext(
+            "Somebody deleted these pages, so they stay away: {$pages}. To have them back, press Add the shop pages.",
+            pages: named(gone)
+          )
+
+        Toast.push(socket, :warn, said)
+    end
+  end
+
+  defp add_pages(%{assigns: %{may_provision?: true}} = socket),
+    do: installed(socket, true, &(&1 |> refresh() |> add_deleted()))
+
+  defp add_pages(socket), do: add_deleted(socket)
+
+  defp add_deleted(%{assigns: %{site_id: site_id, current_user: actor}} = socket) do
+    refused =
+      Enum.find_value(gone(socket.assigns.pages), fn %{id: record} ->
+        case Pages.again(actor, site_id, record) do
+          {:error, error} when error != :there -> error
+          _there_now -> nil
+        end
+      end)
+
+    if refused,
+      do: refused(refresh(socket), refused),
+      else:
+        socket
+        |> pages_back()
+        |> Toast.push(:ok, gettext("The pages are there. Buyers can see the shop."))
+  end
+
+  defp pages_back(%{assigns: %{site_id: site_id}} = socket) do
+    Feeds.changed(site_id)
+    refresh(socket)
+  end
+
+  defp gone(pages), do: Enum.filter(pages, &(&1.state == :missing))
+
+  defp gone_title(gone, pages) when length(gone) == length(pages),
+    do: gettext("Buyers cannot see the shop: its pages are missing.")
+
+  defp gone_title(gone, _pages) do
+    gettext("Buyers cannot see a part of the shop. Missing: {$pages}.",
+      pages: named(gone)
+    )
+  end
+
+  defp named(pages), do: pages |> Enum.map(& &1.title) |> Localized.list()
+
   defp show_page(%{assigns: %{site_id: site_id, current_user: actor}} = socket, record, shown?) do
     with %{page: %{title: title} = page} <- Enum.find(Pages.all(site_id), &(&1.record == record)),
          {:ok, _page} <- Pages.show(actor, page, shown?) do
       socket
-      |> refresh()
+      |> pages_back()
       |> Toast.push(
         if(shown? or record not in @needed, do: :ok, else: :warn),
         shown_said(record, title, shown?),

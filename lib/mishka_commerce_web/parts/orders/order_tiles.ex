@@ -47,7 +47,7 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderTiles do
   def sum(state, total) do
     case {tests?(state), counts(state)} do
       {true, _counts} ->
-        gettext("{$orders}, in no sum.", orders: tests(total))
+        gettext("{$orders}. No total counts them.", orders: tests(total))
 
       {false, %{"worth" => worth}} ->
         gettext("{$orders}, {$paid} paid.",

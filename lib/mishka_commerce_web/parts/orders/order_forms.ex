@@ -159,15 +159,23 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderForms do
     {hand, page} = Enum.split_with(ways, & &1.by_hand)
 
     paid =
-      for way <- hand, do: {gettext("Paid already: {$way}", way: way.label), "paid:" <> way.key}
+      for way <- hand,
+          do: {gettext("{$way}: you have the money already", way: way.label), "paid:" <> way.key}
 
-    waits = for way <- hand, do: {way.label, way.key}
+    waits =
+      for way <- hand,
+          do: {gettext("{$way}: the order waits for the money", way: way.label), way.key}
 
     link =
       if page != [], do: [{gettext("A payment link you send the buyer"), "link"}], else: []
 
-    paid ++ link ++ waits ++ [{gettext("Decide later"), "later"}]
+    paid ++ link ++ waits ++ [{later(ways), "later"}]
   end
+
+  defp later([]),
+    do: gettext("Decide later: no way to take real money is on yet, see Payments")
+
+  defp later(_ways), do: gettext("Decide later")
 
   ## On the page of one order
 

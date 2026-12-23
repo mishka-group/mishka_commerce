@@ -75,6 +75,26 @@ SPDX-License-Identifier: Apache-2.0
       actor={@current_user}
       title={gettext("The shop on this site")}
     />
+    <Components.banner
+      :if={gone(@pages) != []}
+      tone={:bad}
+      title={gone_title(gone(@pages), @pages)}
+      testid="commerce-storefront-gone"
+    >
+      {gettext(
+        "They are added as Commerce ships them. Nothing you changed on the site is touched."
+      )}
+      <:action>
+        <Components.action_button
+          variant={:primary}
+          icon="plus"
+          phx-click="pages_add"
+          phx-disable-with={gettext("Adding…")}
+        >
+          {gettext("Add the shop pages")}
+        </Components.action_button>
+      </:action>
+    </Components.banner>
     <Components.head_cards cards={stats(assigns)} testid="commerce-storefront-stats" />
 
     <div class="grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] items-start gap-4 max-[1240px]:grid-cols-1">
@@ -82,7 +102,7 @@ SPDX-License-Identifier: Apache-2.0
         title={gettext("Pages of the shop")}
         sub={
           gettext(
-            "Made as Commerce was set up, as pages of the site. Every one can be changed in the page builder."
+            "What buyers open: pages of your site that Commerce added. You can change each in the page builder."
           )
         }
         testid="commerce-storefront-pages"

@@ -757,7 +757,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
     |> Enum.filter(&elem(&1, 2))
   end
 
-  defp delivery_price(%{delivery_minor: 0}), do: gettext("Free")
+  defp nothing_came?(money),
+    do: money.paid.minor == 0 and money.held.minor == 0 and money.refunded.minor == 0
+
+  defp delivery_price(%{delivery_minor: 0}), do: gettext("Nothing, it is free")
   defp delivery_price(order), do: OrderWords.money(order, order.delivery_minor)
 
   defp discount(%{discount_code: "" <> code}), do: gettext("Discount, {$code}", code: code)

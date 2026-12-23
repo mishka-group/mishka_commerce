@@ -102,6 +102,13 @@ defmodule MishkaCommerce.Orders.NewForm do
           ui do
             label fn -> dgettext("mishka_gervaz", "Email of the buyer") end
             placeholder fn -> dgettext("mishka_gervaz", "name@example.com") end
+
+            description fn ->
+              dgettext(
+                "mishka_gervaz",
+                "Optional. Leave it empty for somebody who buys in the shop."
+              )
+            end
           end
         end
 

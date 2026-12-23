@@ -6,7 +6,7 @@ defmodule MishkaCommerceWeb.PackingSlipController do
   @moduledoc """
   The packing slips of one or more orders, `/admin/dashboard/commerce/orders/slips?ids=...`: one page of paper for each, for who packs.
   A slip has the number, the address, how it is sent, and each item with its quantity and its SKU. It has no price, as the parcel may
-  be a present.
+  be a present. One of an order that must not go yet says so on the paper.
 
   Its route answers whatever a browser asks for (`accepts: :any`), so the page names its own format.
 
@@ -81,7 +81,7 @@ defmodule MishkaCommerceWeb.PackingSlipController do
     %{
       store: StoreName.of(site_id),
       number: order.number,
-      test: order.test,
+      stop: stop(order),
       day: order.placed_at |> DateTime.shift_zone!(TimeZones.of(site_id)) |> Localized.date(),
       to: address(order),
       sent: OrderWords.sent(order),
@@ -89,6 +89,12 @@ defmodule MishkaCommerceWeb.PackingSlipController do
       units: OrderWords.items(Enum.sum_by(lines, & &1.quantity))
     }
   end
+
+  defp stop(%{test: true}), do: gettext("A test order. Do not send it.")
+  defp stop(%{state: :ended}), do: gettext("Canceled. Do not send it.")
+  defp stop(%{state: :on_hold}), do: gettext("On hold. Do not send it yet.")
+  defp stop(%{stage: :placed}), do: gettext("Not paid yet. Do not send it yet.")
+  defp stop(_goes_on), do: nil
 
   defp address(%{ship_to: place} = order) do
     lines = OrderWords.address(order)
@@ -115,7 +121,7 @@ defmodule MishkaCommerceWeb.PackingSlipController do
           address { font-style: normal; } section { margin-top: 24px; display: flex; gap: 40px; flex-wrap: wrap; }
           ul { list-style: none; margin: 24px 0 0; padding: 0; } li { display: grid; grid-template-columns: 24px 52px 1fr 180px; gap: 8px; padding: 9px 0; border-bottom: 1px solid #d9d7d0; }
           i { width: 16px; height: 16px; border: 1.5px solid #17161a; border-radius: 3px; }
-          small { color: #5c5a54; } .test { font-weight: 700; border: 2px solid #8a5a00; color: #8a5a00; padding: 2px 8px; }
+          small { color: #5c5a54; } .stop { font-weight: 700; border: 2px solid #8a5a00; color: #8a5a00; padding: 2px 8px; }
           @media print { nav { display: none; } body { background: #fff; } article { margin: 0; padding: 0; max-width: none; } }
         </style>
       </head>
@@ -132,7 +138,7 @@ defmodule MishkaCommerceWeb.PackingSlipController do
             </div>
             <div><strong>{slip.store}</strong></div>
           </header>
-          <p :if={slip.test}><span class="test">{gettext("A test order. Do not send it.")}</span></p>
+          <p :if={slip.stop}><span class="stop">{slip.stop}</span></p>
           <section>
             <div>
               <h2>{gettext("Goes to")}</h2>

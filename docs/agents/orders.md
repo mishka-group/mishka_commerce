@@ -56,6 +56,14 @@ that of the moment it was sold. Draw it with `<Components.swatch look={line.look
    any other error is ours, and the job tries again.
 8. A guest cannot read their order afterwards: no read is there yet (`TODO.md`).
 
+## When something does not answer
+
+- `Orders.Bill` gives `{:untaxed, sentence}` when the tax service refuses. The sentence is the seller's: who, why, what else they can choose and
+  where to repair it. The forms put it on their field `tax`; ADR [0047](../adr/0047-a-seller-may-make-an-order-without-the-tax-service.md).
+- `Orders.Paying.came/2` answers a sentence too, never the name of a provider's field.
+- `live/admin/dashboard/sample_orders_test.exs` seeds the stores of `Hooks.Seed` and presses every button they offer. A new button on an order
+  is walked by itself; a new state belongs in `orders/samples.ex`, so that it is.
+
 ## Who may
 
 | Permission | Does |

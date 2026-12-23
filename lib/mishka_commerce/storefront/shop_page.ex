@@ -105,7 +105,7 @@ defmodule MishkaCommerce.Storefront.ShopPage do
           visible fn row, _state -> row.state == :missing end
 
           ui do
-            label fn -> dgettext("mishka_gervaz", "Make it again") end
+            label fn -> dgettext("mishka_gervaz", "Add this page") end
             icon "plus"
           end
         end

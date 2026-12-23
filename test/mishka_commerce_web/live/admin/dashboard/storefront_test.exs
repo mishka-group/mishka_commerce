@@ -128,6 +128,51 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StorefrontTest do
     refute has_element?(open(keeper), "#commerce-kit-upgrade-open")
   end
 
+  defp gone(site, record) do
+    %{page: page} = Enum.find(Pages.all(site.id), &(&1.record == record))
+
+    Page
+    |> Ash.get!(page.id, action: :master_get, authorize?: false)
+    |> Ash.destroy!(action: :master_destroy, authorize?: false)
+  end
+
+  test "repair says what it did, also when nothing was missing", %{site: site} do
+    {:ok, _installed} = Kit.install!(site.id)
+    view = open(admin_conn(site, ["*"]))
+    repair = fn -> view |> element("#commerce-provision-form") |> render_submit() end
+
+    repair.()
+    at_rest(view)
+    assert toast(view) =~ "This site already has everything the shop ships. Nothing to add."
+
+    gone(site, "commerce:shop")
+    repair.()
+    at_rest(view)
+    assert toast(view) =~ "Somebody deleted these pages, so they stay away: Shop."
+
+    view |> element("button", "Add the shop pages") |> render_click()
+    at_rest(view)
+    assert shown?(site, "commerce:shop")
+  end
+
+  test "a shop with no pages says that buyers cannot see it, and one press adds them", %{
+    keeper: keeper,
+    site: site
+  } do
+    refute has_element?(open(keeper), "[data-testid=commerce-storefront-gone]")
+    for %{record: record} <- Pages.all(site.id), do: gone(site, record)
+
+    view = open(keeper)
+    assert words(view, "commerce-storefront-gone") =~ "Buyers cannot see the shop"
+    refute words(view, "commerce-storefront-pages") =~ "Make it again"
+
+    view |> element("button", "Add the shop pages") |> render_click()
+    at_rest(view)
+    for %{record: record} <- Pages.all(site.id), do: assert(shown?(site, record))
+    refute has_element?(view, "[data-testid=commerce-storefront-gone]")
+    assert toast(view) =~ "Buyers can see the shop"
+  end
+
   test "a page of the shop that was deleted is made again", %{keeper: keeper, site: site} do
     %{page: page} = Enum.find(Pages.all(site.id), &(&1.record == "commerce:shop"))
 

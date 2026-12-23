@@ -354,7 +354,8 @@ defmodule MishkaCommerce.Orders.Fragments.OrderTable do
                          foot: {OrderTiles, :foot},
                          columns_place: {__MODULE__, :columns_place},
                          filters_place: {__MODULE__, :filters_place},
-                         bulk_place: {__MODULE__, :bulk_place}
+                         bulk_place: {__MODULE__, :bulk_place},
+                         picked_note: {OrderMoves, :picked_note}
       end
     end
   end
@@ -364,12 +365,15 @@ defmodule MishkaCommerce.Orders.Fragments.OrderTable do
   def every_order?(%{filter_values: values}),
     do: not is_map_key(values, :customer) and not is_map_key(values, :bought)
 
-  @doc "Whether the reader may mark orders as packed. A test order is never sent."
+  @doc "Whether the reader may mark orders as packed, and one of the ticked ones can be."
   @spec packs?(map()) :: boolean()
-  def stores?(state), do: every_order?(state) and Shared.across_tenants?(state)
-  @doc false
   def packs?(%{current_user: user} = state),
-    do: every_order?(state) and OrderMoves.may?(user, :order_move)
+    do:
+      every_order?(state) and OrderMoves.may?(user, :order_move) and
+        OrderMoves.packable(state) != 0
+
+  @doc false
+  def stores?(state), do: every_order?(state) and Shared.across_tenants?(state)
 
   @doc "The counts of the tabs and the tiles, and what the orders the filters show were paid."
   @spec counted(Ash.Query.t(), map()) :: map()

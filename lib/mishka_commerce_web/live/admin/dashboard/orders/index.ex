@@ -82,7 +82,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Orders.Index do
       },
       %{
         name: gettext("On hold this week"),
-        note: gettext("Placed in the last seven days, and somebody has to look."),
+        note: gettext("Placed in the last seven days. Release them or cancel them."),
         filters: %{"lane" => "on_hold", "period" => "week"},
         counted: "on_hold_week"
       },
@@ -106,7 +106,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Orders.Index do
       },
       %{
         name: gettext("Test orders"),
-        note: gettext("Made with test keys. They are in no sum."),
+        note: gettext("Made with test keys. No total counts them."),
         filters: %{"mark" => "test"},
         counted: "tests"
       }

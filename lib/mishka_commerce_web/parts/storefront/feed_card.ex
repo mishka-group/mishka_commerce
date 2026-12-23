@@ -209,9 +209,10 @@ defmodule MishkaCommerceWeb.Parts.Storefront.FeedCard do
     |> Localized.list()
   end
 
+  defp why("no_page"), do: gettext("no page to link to: the page Product is missing or not shown")
   defp why("no_photo"), do: gettext("no photo")
   defp why("no_price"), do: gettext("no price")
   defp why("no_barcode"), do: gettext("no barcode")
   defp why("no_sku"), do: gettext("no SKU")
-  defp why(_other), do: gettext("does not fit")
+  defp why(_other), do: gettext("this feed cannot take it")
 end

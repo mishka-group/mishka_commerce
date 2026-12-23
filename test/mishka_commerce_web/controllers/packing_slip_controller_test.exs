@@ -51,6 +51,14 @@ defmodule MishkaCommerceWeb.PackingSlipControllerTest do
     assert length(String.split(page, "<html")) == 2
   end
 
+  test "of an order that must not go yet says so on the paper", %{site: site, world: world} do
+    world = sold(world, :waits, paid: false)
+    conn = admin_conn(site, @reader)
+    paper = fn name -> conn |> slip([World.thing(world, name)]) |> html_response(200) end
+    assert paper.(:waits) =~ "Not paid yet. Do not send it yet."
+    refute paper.(:sale) =~ "Do not send it"
+  end
+
   test "of another store is not there", %{site: site, world: world} do
     theirs = world |> World.store(:tea) |> sold(:sale)
     conn = admin_conn(site, @reader)

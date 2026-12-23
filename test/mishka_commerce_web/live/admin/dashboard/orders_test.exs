@@ -188,6 +188,32 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrdersTest do
     assert now(world, :new).stage == :paid
   end
 
+  test "the bar of the ticked says how many can be packed, and offers it for those only", %{
+    site: site,
+    world: world
+  } do
+    world = world |> sold(:new) |> sold(:waits, paid: false)
+    view = open(site)
+
+    tick = fn name ->
+      tell(view, "#commerce-orders-table", "toggle_select", %{"id" => World.thing(world, name).id})
+    end
+
+    tick.(:waits)
+    at_rest(view)
+    assert words(view, "commerce-orders-picked") =~ "None of them can be packed now"
+    refute words(view, "commerce-orders-picked") =~ "Mark as packed"
+
+    tick.(:new)
+    at_rest(view)
+    assert words(view, "commerce-orders-picked") =~ "1 of them can be packed now"
+    assert words(view, "commerce-orders-picked") =~ "Mark as packed"
+
+    tick.(:waits)
+    at_rest(view)
+    assert words(view, "commerce-orders-picked") =~ "All of them can be packed"
+  end
+
   test "a new order of somebody else is on the page without a reload", context do
     %{site: site, world: world} = context
     view = open(site)
