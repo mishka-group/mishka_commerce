@@ -35,6 +35,15 @@ defmodule MishkaCommerce.Orders.GivingBack do
     money(Enum.sum(minor), order)
   end
 
+  @doc "The money of `order` a person has to look at, the oldest first: also what came after it was canceled."
+  @spec needing(struct()) :: [Payment.t()]
+  def needing(%{id: id, site_id: site_id}) do
+    Payment
+    |> Ash.Query.filter((order_id == ^id or late_order_id == ^id) and not is_nil(needs))
+    |> Ash.Query.sort(needs_since: :asc)
+    |> Ash.read!(tenant: site_id, authorize?: false)
+  end
+
   @doc """
   Gives `minor` of the order back, or all that is left when it is nil. `press` names the press, `by` who does it, `note` why.
   """

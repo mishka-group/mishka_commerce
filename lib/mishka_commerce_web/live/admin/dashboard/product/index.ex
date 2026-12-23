@@ -104,7 +104,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Product.Index do
   end
 
   defp currency(%{site_id: site_id}),
-    do: MishkaCommerce.store_profile!(tenant: site_id, authorize?: false).currency
+    do: MishkaCommerce.public_store_profile!(tenant: site_id).currency
 
   defp same(%{related_way: :hand}), do: []
   defp same(product), do: Collections.beside(product, @beside)

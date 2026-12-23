@@ -131,10 +131,10 @@ defmodule MishkaCommerce.Orders.OrderList do
     do: expr(state in [:open, :on_hold] and payment_state in [:awaiting, :part_paid])
 
   defp lane("refunded"), do: expr(payment_state in [:refunded, :partly_refunded])
-  defp lane("failed"), do: expr((payment_state == :failed and state != :ended) or disputed)
+  defp lane("failed"), do: expr(troubled)
 
   defp mark("risk"),
-    do: expr(risk in [:elevated, :highest] and is_nil(risk_answered_at) and state != :ended)
+    do: expr(worrying)
 
   defp mark("pickup"), do: expr(picked_up and state != :ended)
 

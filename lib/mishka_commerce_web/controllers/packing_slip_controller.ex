@@ -108,9 +108,8 @@ defmodule MishkaCommerceWeb.PackingSlipController do
           header { display: flex; justify-content: space-between; gap: 20px; }
           h1 { font-size: 22px; margin: 0; } h2 { font-size: 12px; margin: 0 0 4px; color: #5c5a54; }
           address { font-style: normal; } section { margin-top: 24px; display: flex; gap: 40px; flex-wrap: wrap; }
-          table { width: 100%; border-collapse: collapse; margin-top: 24px; } th { text-align: start; font-size: 12px; color: #5c5a54; }
-          td, th { padding: 9px 8px 9px 0; border-bottom: 1px solid #d9d7d0; vertical-align: top; } .n { width: 60px; font-weight: 700; } .t { width: 36px; }
-          .t span { display: inline-block; width: 16px; height: 16px; border: 1.5px solid #17161a; border-radius: 3px; }
+          ul { list-style: none; margin: 24px 0 0; padding: 0; } li { display: grid; grid-template-columns: 24px 52px 1fr 180px; gap: 8px; padding: 9px 0; border-bottom: 1px solid #d9d7d0; }
+          i { width: 16px; height: 16px; border: 1.5px solid #17161a; border-radius: 3px; }
           small { color: #5c5a54; } .test { font-weight: 700; border: 2px solid #8a5a00; color: #8a5a00; padding: 2px 8px; }
           @media print { nav { display: none; } body { background: #fff; } article { margin: 0; padding: 0; max-width: none; } }
         </style>
@@ -141,29 +140,25 @@ defmodule MishkaCommerceWeb.PackingSlipController do
               <bdi>{slip.sent}</bdi>
             </div>
           </section>
-          <table>
-            <thead>
-              <tr>
-                <th class="t"></th>
-                <th class="n">{gettext("Units")}</th>
-                <th>{gettext("Item")}</th>
-                <th>{gettext("SKU")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr :for={line <- slip.lines}>
-                <td class="t"><span></span></td>
-                <td class="n">{line.quantity}</td>
-                <td>
-                  <bdi>{line.name}</bdi>
-                  <div :if={line.variant_name not in [nil, ""]}>
-                    <small><bdi>{line.variant_name}</bdi></small>
-                  </div>
-                </td>
-                <td><bdi>{line.sku}</bdi></td>
-              </tr>
-            </tbody>
-          </table>
+          <ul>
+            <li>
+              <small></small>
+              <small>{gettext("Units")}</small>
+              <small>{gettext("Item")}</small>
+              <small>{gettext("SKU")}</small>
+            </li>
+            <li :for={line <- slip.lines}>
+              <i></i>
+              <strong>{line.quantity}</strong>
+              <div>
+                <bdi>{line.name}</bdi>
+                <div :if={line.variant_name not in [nil, ""]}>
+                  <small><bdi>{line.variant_name}</bdi></small>
+                </div>
+              </div>
+              <bdi>{line.sku}</bdi>
+            </li>
+          </ul>
           <p><strong>{slip.units}</strong></p>
         </article>
         <script nonce={@nonce}>

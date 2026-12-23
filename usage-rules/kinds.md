@@ -6,7 +6,7 @@ store's switch, the event and the checks come with it.
 | List | Status | Contract |
 |---|---|---|
 | `commerce:order:steps` | now | `MishkaCommerce.Plugin.FlowStep` |
-| `commerce:order:documents` | not yet | - |
+| `commerce:order:documents` | now | `MishkaCommerce.Plugin.OrderDocument` |
 | `commerce:product_edit:kinds` | now | `MishkaCommerce.Plugin.ProductKind` |
 | `commerce:product_edit:palettes` | now | `MishkaCommerce.Plugin.Palette` |
 | `commerce:collections:rules` | now | `MishkaCommerce.Plugin.CollectionRule` |

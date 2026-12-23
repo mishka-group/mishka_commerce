@@ -35,16 +35,26 @@ The list (#26), One order (#27), and what a seller does to an order there.
 
 ## How fast, with 100,000 orders in one store
 
-Milliseconds, on a busy Mac: all counts and tiles in one read 185, the sum beside the filters 73 (before it was split by tab), a page of
-14 rows 94, the tab To ship 34, today 22, the ways to pay 325, what a product sold 13. The search by number 985, by SKU 861, for words
-that fit nothing 1320: it reads every row, as there is no trigram index (`TODO.md`).
+Milliseconds: all counts and tiles in one read 86, the sum of every tab 70, a page of 14 rows 43, the tab To ship 12, today 14, the ways
+to pay 81, what a product sold 3. The search by number 269, by SKU 194, for words that fit nothing 290: it reads every row, as there is
+no trigram index (`TODO.md`). On a Mac that was busy with other work the same took two to four times as long.
 
 ## Seen in a browser
 
-Three sample stores, as the master on All stores, at 1440 wide. An order went from paid to delivered with the main button alone.
-What that showed and is cured: the sum was of all tabs and not of the open one, a cancelled order said to print its packing slip,
-the address of the United States was in the order of Germany, a new order that was handed over was refused, and support staff, who
-have no right to the catalogue, could pick no product.
+Three sample stores, as the master on All stores and with one store picked, at 1440 wide, and the list and one order at 375.
+
+Walked: paid to delivered with the main button alone; a new order handed over, its bank transfer marked as there; a hold released; a
+note, and one that names nobody; an order in two tabs, the second follows the first; an order of another store while one is picked;
+money that came for a cancelled order and could not go back (the sample keys are no real ones); the view Test orders; the orders on One
+product and One customer.
+
+What that showed and is cured, with a test for all but the last: the sum was of all tabs and not of the open one; a cancelled order said to print its packing
+slip and that nothing is left to do while money waited; no way to try again to give it back; the picker of a product was dead for the
+staff of a store; an order its buyer has already asked to be packed and sent; a tax nobody could work out read as a refused payment; a
+step of the store's own had no name for who may not read the flow; the orders on a product and a customer were cut off.
+
+Not seen: a refund, a payment link or a held card at a real provider; the pages as a packer or as support (tests do that); the packing
+slip on paper; the links of Order flow (tests open them); dark mode.
 
 ## For whoever changes shared files
 

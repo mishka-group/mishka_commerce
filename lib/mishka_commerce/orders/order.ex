@@ -64,6 +64,7 @@ defmodule MishkaCommerce.Orders.Order do
   alias MishkaCommerce.Events
   alias MishkaCommerce.Offers.Applied
   alias MishkaCommerce.Orders.Actions.MadeByHand
+  alias MishkaCommerce.Orders.Calculations.StepLabel
   alias MishkaCommerce.Orders.Changes.Bought
   alias MishkaCommerce.Orders.{Facts, FlowStep, OrderEvent, OrderLine, Signals}
   alias MishkaCommerce.Permissions
@@ -497,6 +498,7 @@ defmodule MishkaCommerce.Orders.Order do
 
     attribute :goes_on_unpaid_at, :utc_datetime_usec do
       public? true
+      filterable? false
       sortable? false
       description "When a person let it go on though a part of its money is missing."
     end
@@ -505,6 +507,7 @@ defmodule MishkaCommerce.Orders.Order do
       allow_nil? false
       default false
       public? true
+      filterable? false
       sortable? false
       description "Whether a buyer's bank asks for its money back."
     end
@@ -512,11 +515,14 @@ defmodule MishkaCommerce.Orders.Order do
     attribute :risk, :atom do
       constraints one_of: @risks
       public? true
+      filterable? false
+      sortable? false
       description "How risky the provider finds its money. Nothing when no provider said so."
     end
 
     attribute :risk_answered_at, :utc_datetime_usec do
       public? true
+      filterable? false
       sortable? false
       description "When a person looked at the risk and let the order go on."
     end
@@ -566,6 +572,8 @@ defmodule MishkaCommerce.Orders.Order do
 
     attribute :unpaid_until, :utc_datetime_usec do
       public? true
+      filterable? false
+      sortable? false
 
       description "Till when the store waits for its first money (`MishkaCommerce.Orders.Unpaid`). None for one that waits for ever."
     end
@@ -599,7 +607,6 @@ defmodule MishkaCommerce.Orders.Order do
 
     belongs_to :step, FlowStep do
       allow_nil? false
-      read_action :public_name
       description "The row of `step_key`, so the database keeps a step an order stands on."
     end
 
@@ -608,6 +615,12 @@ defmodule MishkaCommerce.Orders.Order do
   end
 
   calculations do
+    calculate :step_label, :string, StepLabel do
+      public? true
+
+      description "What the store calls the step it stands on, for everybody who may read the order."
+    end
+
     calculate :missing_minor,
               :integer,
               expr(fragment("GREATEST(?, 0)", total_minor - paid_minor)) do
@@ -653,6 +666,18 @@ defmodule MishkaCommerce.Orders.Order do
                           contains(string_downcase(sku), string_downcase(^arg(:text)))
                       )
                   )
+    end
+
+    calculate :troubled,
+              :boolean,
+              expr((payment_state == :failed and state != :ended) or disputed) do
+      description "Whether its payment failed or a buyer's bank asks for it back."
+    end
+
+    calculate :worrying,
+              :boolean,
+              expr(risk in [:elevated, :highest] and is_nil(risk_answered_at) and state != :ended) do
+      description "Whether somebody has to look at the risk of its payment."
     end
 
     calculate :overdue,

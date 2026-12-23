@@ -69,7 +69,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
   alias MishkaGervaz.Table.Web.Live
   alias MishkaGervaz.Toast
 
-  @load [:lines, :step, :picked_up]
+  @load [:lines, :step_label, :picked_up]
   @history "commerce-order-history"
   @notes "commerce-order-notes"
   @windows %{

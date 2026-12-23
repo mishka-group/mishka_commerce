@@ -72,7 +72,7 @@ defmodule MishkaCommerce.Orders.Area do
         path: "/admin/dashboard/commerce/orders",
         module: OrdersPage.Index,
         parent: "commerce",
-        order: 5,
+        order: 20,
         permissions: @names
       },
       %{

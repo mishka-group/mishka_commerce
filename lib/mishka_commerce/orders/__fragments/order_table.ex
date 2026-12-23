@@ -44,7 +44,7 @@ defmodule MishkaCommerce.Orders.Fragments.OrderTable do
         end
 
         preload do
-          always [:lines, :step, :picked_up]
+          always [:lines, :step_label, :picked_up]
           master [:site]
         end
       end
@@ -140,7 +140,7 @@ defmodule MishkaCommerce.Orders.Fragments.OrderTable do
 
         column :parcel do
           static true
-          requires [:state, :stage, :step_key, :step, :delivery]
+          requires [:state, :stage, :step_key, :step_label, :delivery]
           label fn -> dgettext("mishka_gervaz", "Delivery") end
           render &OrderRow.delivery/1
 

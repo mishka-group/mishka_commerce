@@ -14,12 +14,10 @@ defmodule MishkaCommerceWeb.Parts.Orders.Desk do
   use GuardedStruct
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  require Ash.Query
-
   alias MishkaCommerce.{Orders, Pay}
   alias MishkaCommerce.Orders.{Changing, Counting, Facts, GivingBack, Paying, Sold}
   alias MishkaCommerce.Orders.Helpers.Path
-  alias MishkaCommerce.Pay.{Keys, Payment}
+  alias MishkaCommerce.Pay.Keys
   alias MishkaCommerce.Plugin.OrderDocument
   alias MishkaCommerceWeb.Parts.Orders.{OrderMoves, OrderWords}
 
@@ -79,7 +77,7 @@ defmodule MishkaCommerceWeb.Parts.Orders.Desk do
   @spec of(struct(), map()) :: t()
   def of(%{site_id: site_id} = order, user) do
     payments = GivingBack.payments(order)
-    late = late(order)
+    late = GivingBack.needing(order)
     money = money(order, payments)
     waiting = Paying.waiting(order)
     {papers, silent} = order |> Facts.of() |> OrderDocument.papers(site_id)
@@ -248,13 +246,6 @@ defmodule MishkaCommerceWeb.Parts.Orders.Desk do
       by_hand: Enum.any?(payments, &(Keys.by_hand?(&1.provider) and Pay.Figures.left(&1) > 0))
     }
     |> Map.reject(fn {_name, value} -> value == false end)
-  end
-
-  defp late(%{id: id, site_id: site_id}) do
-    Payment
-    |> Ash.Query.filter((order_id == ^id or late_order_id == ^id) and not is_nil(needs))
-    |> Ash.Query.sort(needs_since: :asc)
-    |> Ash.read!(tenant: site_id, authorize?: false)
   end
 
   ## The buyer
