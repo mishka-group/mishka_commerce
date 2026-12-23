@@ -3,10 +3,16 @@
 # SPDX-License-Identifier: Apache-2.0
 
 defmodule MishkaCommerce.Mail.Sender do
-  @moduledoc "Who the emails of a store come from: what the core's mailer has for the site, and who may change it."
+  @moduledoc """
+  Who the emails of a store come from: what the core's mailer has for the site, and who may change it.
+
+  Until somebody wrote a name, it is the store's, as its emails say it. The core's own answer is the title of the installation where the
+  site has none, and a buyer does not know that one.
+  """
 
   alias MishkaCmsCore.Mail, as: Mailer
   alias MishkaCmsCore.Settings
+  alias MishkaCommerceWeb.Shared.StoreName
 
   @keys [name: "mailer.from_name", address: "mailer.from", reply: "mailer.reply_to"]
 
@@ -18,11 +24,14 @@ defmodule MishkaCommerce.Mail.Sender do
     address = Mailer.from_address(site_id)
 
     %{
-      name: Mailer.from_name(site_id),
+      name: name(own(site_id).name, site_id),
       address: address,
       reply: Mailer.reply_to(site_id) || address
     }
   end
+
+  defp name("", site_id), do: site_id |> StoreName.of() |> String.replace(~r/[\r\n]+/, " ")
+  defp name(_own, site_id), do: Mailer.from_name(site_id)
 
   @doc "What the store set by itself, empty where the core's own stands."
   @spec own(String.t()) :: t()

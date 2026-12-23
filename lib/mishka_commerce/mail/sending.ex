@@ -26,6 +26,7 @@ defmodule MishkaCommerce.Mail.Sending do
     Moments,
     Plain,
     Sample,
+    Sender,
     Templates,
     Writer
   }
@@ -258,6 +259,8 @@ defmodule MishkaCommerce.Mail.Sending do
   @doc "The email as the core's mailer takes it, with the headers a mail program offers its own stop button by."
   @spec email(ready(), struct()) :: Swoosh.Email.t()
   def email(%{to: to, subject: subject, sheet: sheet}, %{site_id: site_id} = letter) do
+    sender = Sender.of(site_id)
+
     site_id
     |> Mailer.email(
       to: to,
@@ -265,6 +268,7 @@ defmodule MishkaCommerce.Mail.Sending do
       html: Html.render(sheet),
       text: Plain.render(sheet)
     )
+    |> Swoosh.Email.from({sender.name, sender.address})
     |> Swoosh.Email.header("X-Entity-Ref-ID", letter.id)
     |> stop_button(sheet.stop)
   end

@@ -10,6 +10,7 @@ defmodule MishkaCommerce.Mail.ReadingTest do
 
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCommerce.Mail.{Braces, Html, Kind, Plain, Sample, Templates, Writer}
+  alias MishkaCommerceWeb.Shared.StoreName
 
   @marks ~r/[\x{200E}\x{200F}\x{061C}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u
 
@@ -64,5 +65,15 @@ defmodule MishkaCommerce.Mail.ReadingTest do
     world |> sold(:mug, customer_name: "Mara\r\nBcc: all@example.com") |> mails_go()
 
     assert_email_sent(fn email -> assert not (email.subject =~ ~r/[\r\n]/) end)
+  end
+
+  test "it comes from the store by its name, until the store set another" do
+    world = world() |> store(:kiln) |> person(:owner) |> sold(:mug) |> mails_go()
+    name = StoreName.of(site_id(world))
+    assert_email_sent(fn email -> assert {^name, _address} = email.from end)
+
+    MishkaCmsCore.Settings.put("mailer.from_name", "The Kiln desk", site_id: site_id(world))
+    world |> sold(:other) |> mails_go()
+    assert_email_sent(fn email -> assert {"The Kiln desk", _address} = email.from end)
   end
 end

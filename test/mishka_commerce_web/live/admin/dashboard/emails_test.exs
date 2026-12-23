@@ -9,9 +9,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.EmailsTest do
   import MishkaCommerce.Test.{Mail, Sales}
 
   alias MishkaCmsCore.Mail, as: Mailer
+  alias MishkaCmsCore.Settings, as: CoreSettings
   alias MishkaCommerce.Mail.{Domains, Templates}
   alias MishkaCommerce.Settings
   alias MishkaCommerce.Test.World
+  alias MishkaCommerceWeb.Shared.StoreName
 
   @moduletag store: :shop
   @path "/admin/dashboard/commerce/emails"
@@ -190,6 +192,24 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.EmailsTest do
 
     assert Mailer.from_address(site.id) == "shop@example.com"
     assert words(view, "commerce-emails-sender-lines") =~ "us@example.com"
+  end
+
+  test "an email comes from the store by its name, and not from the installation", %{
+    keeper: keeper,
+    site: site,
+    world: world
+  } do
+    title = CoreSettings.get("site.title")
+    on_exit(fn -> CoreSettings.put("site.title", title) end)
+    CoreSettings.put("site.title", "The installation")
+    name = StoreName.of(site.id)
+
+    view = open(keeper)
+    refute words(view, "commerce-emails-sender-lines") =~ "The installation"
+    press(view, "commerce-emails-try")
+    save(view, "commerce-emails-trial", %{"email" => "refund", "language" => "en"})
+    mails_go(world)
+    assert_received {:email, %{subject: "[Test] " <> _rest, from: {^name, _address}}}
   end
 
   test "the records of the domain are looked up, and one that is not there says what to do", %{
