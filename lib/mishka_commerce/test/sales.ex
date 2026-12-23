@@ -42,7 +42,7 @@ defmodule MishkaCommerce.Test.Sales do
   end
 
   @doc """
-  What a buyer buys: one mug for `minor:` (5000), or the `lines:`. Whatever else a snapshot has is taken as it is.
+  What a buyer buys: one mug for `minor:` (5000), or the `lines:`, sent by post. Whatever else a snapshot has is taken as it is.
   """
   @spec snapshot(World.t(), keyword()) :: Snapshot.t()
   def snapshot(world, facts \\ []) do
@@ -54,6 +54,8 @@ defmodule MishkaCommerce.Test.Sales do
         currency: store(world).profile.currency,
         email: "mara@example.com",
         lines: [line],
+        ship_to: %{country: "US"},
+        delivery: %{key: "rate:post", name: "By post"},
         items_minor: minor,
         total_minor: minor
       }

@@ -17,8 +17,37 @@ defmodule MishkaCommerce.Carts.SnapshotTest do
     tax_minor: 400,
     credit_minor: 100,
     customer_id: "0190a0a0-0000-7000-8000-000000000001",
-    total_minor: 5500
+    total_minor: 5500,
+    ship_to: %{country: "US"},
+    delivery: %{key: "rate:1", name: "Post"},
+    discounts: %{
+      currency: "USD",
+      items_minor: 5000,
+      off_minor: 500,
+      total_minor: 4500,
+      plain: nil,
+      parts: [%{discount_id: "one", name: "Spring", kind: "amount", amount_minor: 500}]
+    }
   }
+
+  defp off(minor, delivery \\ 0) do
+    part = %{
+      discount_id: "one",
+      name: "Spring",
+      kind: "amount",
+      amount_minor: minor,
+      delivery_minor: delivery
+    }
+
+    %{
+      currency: "USD",
+      items_minor: 5000,
+      off_minor: minor,
+      delivery_off_minor: delivery,
+      total_minor: 5000 - minor,
+      parts: [part]
+    }
+  end
 
   defp wrong(changes) do
     {:error, errors} = @asked |> Map.merge(changes) |> Snapshot.builder()
@@ -55,6 +84,41 @@ defmodule MishkaCommerce.Carts.SnapshotTest do
     assert wrong(%{tax_minor: -400, total_minor: 4700}) == [:tax_minor]
   end
 
+  describe "a discount" do
+    test "that no rule gave is refused, and so is one that says another amount" do
+      line = %{@two | quantity: 1, unit_minor: 5000, total_minor: 100}
+
+      off = %{
+        lines: [Map.put(line, :discount_minor, 4900)],
+        discount_minor: 4900,
+        total_minor: 1100
+      }
+
+      assert wrong(Map.put(off, :discounts, nil)) == [:discounts]
+      assert wrong(off) == [:discounts]
+
+      assert {:ok, _all_said} =
+               @asked |> Map.merge(off) |> Map.put(:discounts, off(4900)) |> Snapshot.builder()
+    end
+
+    test "is one of its parts, of this cart and in its currency" do
+      assert wrong(%{discounts: %{off(500) | parts: []}}) == [:discounts]
+      assert wrong(%{discounts: %{off(500) | items_minor: 9000}}) == [:discounts]
+      assert wrong(%{discounts: %{off(500) | currency: "EUR"}}) == [:discounts]
+    end
+
+    test "off the delivery is said too" do
+      post = %{key: "rate:1", name: "Post", price_minor: 1000}
+      assert wrong(%{delivery: post}) == [:discounts]
+      assert wrong(%{delivery: post, discounts: off(500, 200)}) == [:discounts]
+
+      assert {:ok, _said} =
+               @asked
+               |> Map.merge(%{delivery: post, discounts: off(500, 300)})
+               |> Snapshot.builder()
+    end
+  end
+
   test "store credit names whose it is" do
     assert {:error, errors} = @asked |> Map.delete(:customer_id) |> Snapshot.builder()
     assert [:customer_id] = Enum.map(errors, & &1.field)
@@ -84,7 +148,22 @@ defmodule MishkaCommerce.Carts.SnapshotTest do
           do: assert({:ok, _snapshot} = sent(%{key: key, name: "Way"}, @home))
 
       assert {:ok, _snapshot} = sent(%{key: "pickup:1", name: "The shop"}, nil)
-      assert {:ok, %{delivery: nil}} = sent(nil, nil)
+    end
+
+    test "is needed by whatever has to be sent, and by nothing else" do
+      assert refused?(nil, @home)
+      file = Map.merge(@two, %{discount_minor: 500, delivered: false})
+      mug = %{file | reference: "real", delivered: true}
+      nothing = %{delivery: nil, ship_to: nil, delivery_minor: 0, total_minor: 4800}
+
+      assert {:ok, %{delivery: nil}} =
+               @asked |> Map.merge(nothing) |> Map.put(:lines, [file]) |> Snapshot.builder()
+
+      assert wrong(%{nothing | delivery_minor: 700, total_minor: 5500} |> Map.put(:lines, [file])) ==
+               [:delivery]
+
+      both = %{lines: [file, mug], items_minor: 10_000, discount_minor: 1000, total_minor: 9300}
+      assert wrong(Map.merge(nothing, both)) == [:delivery]
     end
 
     test "that still depends on something, or is an estimate, is refused with a whole address too" do

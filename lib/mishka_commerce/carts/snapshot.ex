@@ -39,11 +39,14 @@ defmodule MishkaCommerce.Carts.Snapshot do
 
   | `key` | Needs |
   |---|---|
-  | none, when nothing is delivered | nothing |
+  | none | that no line is `delivered`, and that nothing is asked for it |
   | `pickup:<id>` | nothing |
   | `rate:<id>`, `carrier:<key>:<service>` | the country of `ship_to` |
   | `local` | the postcode or the street (`line1`). What it still lacks to be priced comes as `depends_on` |
   | any other | is refused |
+
+  A line is `delivered` unless its cart says that it is not: a file, a class. `MishkaCommerce.Catalogue.Kinds.needs_delivery?/1` knows
+  it, and a cart that forgets to ask sells nothing without a delivery, rather than a parcel nobody sends.
 
   An `estimate`, one that still `depends_on` something, and one whose `kind` is not that of its key are refused too.
 
@@ -52,6 +55,12 @@ defmodule MishkaCommerce.Carts.Snapshot do
   `email` is what somebody typed, and proves nothing. `customer_id` says that the shop knows who it is: the customer of the
   account that is signed in, or the one a person of the store picked. A checkout never fills it from a typed email.
   `credit_minor` needs it, and so does a discount for one segment (`MishkaCommerce.Orders.Taking`).
+
+  ## A discount
+
+  Whatever is off has its reason in `discounts`: without it nothing is off, neither the lines nor the delivery. It is the price of
+  these lines, in this currency, and what its `parts` take off is what the lines and the delivery say. So each discount
+  is judged again as the order is placed, and its use is counted.
 
   **The amounts add up**, or it is not built. All of them are of `currency`, in its smallest unit:
 
@@ -113,6 +122,12 @@ defmodule MishkaCommerce.Carts.Snapshot do
       field :tax_minor, integer(), default: 0, derives: "validate(integer, min_len=0)"
       field :total_minor, integer(), enforce: true, derives: "validate(integer, min_len=0)"
       field :weight_grams, integer(), derives: "validate(optional=[integer, min_len=0])"
+
+      field :delivered, boolean(),
+        default: true,
+        derives: "validate(boolean)",
+        doc: "Whether it has to be sent or picked up. A file has not."
+
       field :image, String.t(), derives: "validate(optional=[string, max_len=2000])"
       dynamic_field :option_values
       dynamic_field :product_data
@@ -189,9 +204,14 @@ defmodule MishkaCommerce.Carts.Snapshot do
 
   @amounts ~w(quantity unit_minor discount_minor tax_minor total_minor items_minor delivery_minor credit_minor)a
 
+  @reasons [:off_minor, :delivery_off_minor]
+
   @doc false
   def main_validator(%{lines: [%{} | _more] = lines} = given) do
     cond do
+      nobody_sends?(given, lines) ->
+        wrong(:delivery, "it is needed for what has to be sent")
+
       not sendable?(given[:delivery], given[:ship_to]) ->
         wrong(:delivery, "it has to be settled for the address it goes to")
 
@@ -207,6 +227,12 @@ defmodule MishkaCommerce.Carts.Snapshot do
   end
 
   def main_validator(_no_line), do: wrong(:lines, "at least one line")
+
+  defp nobody_sends?(%{delivery: %{}}, _lines), do: false
+
+  defp nobody_sends?(given, lines),
+    do:
+      Enum.any?(lines, &(Map.get(&1, :delivered) != false)) or minor(given, :delivery_minor) != 0
 
   defp sendable?(nil, _nothing_to_deliver), do: true
 
@@ -253,10 +279,35 @@ defmodule MishkaCommerce.Carts.Snapshot do
       minor(given, :total_minor) != summed(given) ->
         wrong(:total_minor, "the amounts have to add up to it")
 
+      not reasoned?(given) ->
+        wrong(:discounts, "what is off has to be what its discounts take off")
+
       true ->
         {:ok, given}
     end
   end
+
+  defp reasoned?(%{discounts: %{} = applied} = given) do
+    parts = Map.get(applied, :parts) || []
+    said = Enum.map(@reasons, &minor(applied, &1))
+
+    taken = [
+      Enum.sum_by(parts, &minor(&1, :amount_minor)),
+      Enum.sum_by(parts, &minor(&1, :delivery_minor))
+    ]
+
+    said == taken and
+      said == [minor(given, :discount_minor), off_delivery(given, List.last(said))] and
+      Map.get(applied, :currency) == given[:currency] and
+      minor(applied, :items_minor) == minor(given, :items_minor)
+  end
+
+  defp reasoned?(given), do: minor(given, :discount_minor) == 0 and off_delivery(given, 0) == 0
+
+  defp off_delivery(%{delivery: %{price_minor: price}} = given, _said) when is_integer(price),
+    do: price - minor(given, :delivery_minor)
+
+  defp off_delivery(_no_price_kept, said), do: said
 
   defp full(line), do: minor(line, :unit_minor) * minor(line, :quantity)
 

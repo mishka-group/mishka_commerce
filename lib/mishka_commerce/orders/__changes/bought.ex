@@ -25,6 +25,7 @@ defmodule MishkaCommerce.Orders.Changes.Bought do
     :variant_data,
     :custom,
     :weight_grams,
+    :delivered,
     :quantity,
     :unit_minor,
     :discount_minor,
