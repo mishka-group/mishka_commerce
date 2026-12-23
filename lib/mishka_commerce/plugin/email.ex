@@ -18,10 +18,10 @@ defmodule MishkaCommerce.Plugin.Email do
           advert: true
 
         @impl true
-        def texts do
+        def words do
           %{
-            "en" => %{heading: "How do you like it?", text: "Two minutes of your time help the next buyer a lot."},
-            "es" => %{heading: "¿Qué te ha parecido?", text: "Dos minutos de tu tiempo ayudan mucho al próximo cliente."}
+            heading: "How do you like it, {name}?",
+            text: "Two minutes of your time help the next buyer a lot."
           }
         end
       end
@@ -38,7 +38,8 @@ defmodule MishkaCommerce.Plugin.Email do
   `advert: true` is an email the buyer did not need: it goes only to a customer who said yes to emails, and has a link that stops
   them. An email of an order is not. `needed: true` asks the seller once more before it is switched off.
 
-  `texts/0` has at least English. `use MishkaCommerce.Test.EmailCase, plugin: MyShop.HowDoYouLikeIt` proves one.
+  All it says is English. Each text is a key of the site, translated on the CMS page Translations, and a store may write its own on
+  the page Emails: a plugin ships no other language. `use MishkaCommerce.Test.EmailCase, plugin: MyShop.HowDoYouLikeIt` proves one.
   """
 
   use GuardedStruct, fragments: [MishkaCommerce.Plugin.Base]
@@ -47,7 +48,7 @@ defmodule MishkaCommerce.Plugin.Email do
 
   @groups ~w(orders money returns carts buyers other)
 
-  @typedoc "The words of an email in one language."
+  @typedoc "What an email says, in English."
   @type words :: %{heading: String.t(), text: String.t()}
 
   guardedstruct using: {__MODULE__, :joins} do
@@ -76,8 +77,9 @@ defmodule MishkaCommerce.Plugin.Email do
       derives: "validate(boolean)",
       doc: "Whether the items and the total of its order stand in it."
 
-    callback :texts, [], %{String.t() => words()},
-      doc: "Its words in each language it ships, with `{name}` where the name of the buyer goes."
+    callback :words, [], words(),
+      doc:
+        "Its heading and text in English, with `{name}` where the name of the buyer goes. Up to 70 and 400 letters."
   end
 
   @doc "The event the plugins of this kind join."

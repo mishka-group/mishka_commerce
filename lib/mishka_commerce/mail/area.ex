@@ -11,7 +11,7 @@ defmodule MishkaCommerce.Mail.Area do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  alias MishkaCommerce.Mail.Hooks
+  alias MishkaCommerce.Mail.{Hooks, Words}
   alias MishkaCommerce.Settings
   alias MishkaCommerceWeb.{EmailTextsExportController, MailController}
   alias MishkaCommerceWeb.Live.Admin.Dashboard.Emails
@@ -52,6 +52,9 @@ defmodule MishkaCommerce.Mail.Area do
   end
 
   def routes(_type), do: []
+
+  @impl true
+  def words, do: Words.all()
 
   @impl true
   def topics, do: ["emails"]

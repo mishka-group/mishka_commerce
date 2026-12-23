@@ -188,7 +188,7 @@ defmodule MishkaCommerce.Mail.EmailRow do
         later: kind.later,
         sent: (count && count.sent) || 0,
         opened: if(numbers.opens?, do: Sent.share(count)),
-        missing: Enum.reject(languages, &Templates.written(kind, template, &1))
+        missing: Enum.reject(languages, &Templates.written(kind, template, &1, site_id))
       })
     end
   end

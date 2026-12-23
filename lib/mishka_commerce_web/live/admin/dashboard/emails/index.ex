@@ -24,7 +24,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Emails.Index do
   on_mount(MishkaCmsCore.Accounts.AdminSite)
 
   alias MishkaCmsCore.{Localized, Sidebar}
-  alias MishkaCmsCore.Runtime.Languages
+  alias MishkaCmsCore.Runtime.{Languages, Translations}
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, Windows}
   alias MishkaCommerce.{Events, Plugins, Settings, Topics}
 
@@ -43,6 +43,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Emails.Index do
     Templates,
     TestAddressForm,
     TextsExport,
+    Words,
     Writer
   }
 
@@ -69,6 +70,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Emails.Index do
 
   @path "/admin/dashboard/commerce/emails"
   @settings "/admin/dashboard/commerce/settings"
+  @translations "/admin/dashboard/runtime/translations"
   @extend "/admin/dashboard/commerce/extend"
   @automation "/admin/dashboard/automation"
   @list "commerce-emails-list"
@@ -101,6 +103,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Emails.Index do
         automation: open_to(user, @automation),
         extend: open_to(user, @extend),
         look: open_to(user, @settings),
+        translations: open_to(user, @translations),
         email: nil,
         language: nil,
         records: nil,
@@ -171,7 +174,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Emails.Index do
         code: code,
         about: about,
         braces: Braces.known(kind, site_id),
-        written?: Templates.written(kind, template, language) != nil,
+        written?: words.language == language,
         sheet: Writer.sheet(kind, words, code, about)
       }
     )
@@ -213,17 +216,25 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Emails.Index do
     %{shown: %{kind: kind}, language: language} = socket.assigns
 
     question = [
-      title: gettext("Go back to our text?"),
+      title: gettext("Take your text away?"),
       body:
-        gettext("Your text of \"{$email}\" in {$language} is replaced with the one of Commerce.",
+        gettext(
+          "Buyers no longer get your text of \"{$email}\" in {$language}, but its translation, or the English one.",
           email: Cells.words(kind.label),
           language: Languages.name(language)
         ),
-      confirm_label: gettext("Go back to our text")
+      confirm_label: gettext("Take it away")
     ]
 
     values = %{"id" => kind.key, "language" => language}
     {:noreply, Ask.ask(socket, question, nil, "text_reset", values)}
+  end
+
+  def handle_event("translations", _params, %{assigns: %{translations: "" <> page}} = socket) do
+    %{shown: %{kind: kind}, language: language, site_id: site_id} = socket.assigns
+    :ok = Translations.register(site_id, Words.of(kind))
+    to = path(socket, "#{page}?translations_filter_language=#{language}")
+    {:noreply, push_navigate(socket, to: to)}
   end
 
   def handle_event("text_reset", %{"id" => key, "language" => language}, socket) do
@@ -232,7 +243,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Emails.Index do
     new_socket =
       case Templates.reset(key, language, opts(socket)) do
         {:ok, _template} ->
-          said = gettext("The email has our text again.")
+          said = gettext("Your text is taken away.")
           socket |> refresh() |> Toast.push(:ok, said, undo: {:text, key, before})
 
         {:error, error} ->
@@ -500,6 +511,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Emails.Index do
       %{value: code, label: label}
     end
   end
+
+  defp source(:own), do: gettext("Your own text.")
+  defp source(:translations), do: gettext("The text of the page Translations.")
+  defp source(:english), do: gettext("The English text it came with.")
 
   defp not_written(%{shown: %{words: words}, language: language}) do
     gettext("Not written in {$language} yet. The buyer gets the {$other} text.",

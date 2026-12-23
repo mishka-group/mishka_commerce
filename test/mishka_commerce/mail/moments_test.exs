@@ -37,6 +37,10 @@ defmodule MishkaCommerce.Mail.MomentsTest do
     test "is confirmed once, in the language of its buyer, as HTML and as plain text" do
       world =
         kiln()
+        |> translates("es", %{
+          "Thank you for your order" => "Gracias por tu pedido",
+          "We are packing it now. You get another email when it leaves." => "Gracias, Mara."
+        })
         |> sold(:mug, email: "mara@example.com", customer_name: "Mara", language: "es")
         |> mails_go()
         |> mails_go()

@@ -7,10 +7,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.EmailsTest do
   use MishkaCommerce.ConnCase, async: false
 
   import MishkaCommerce.Test.{Mail, Sales}
+  import MishkaCommerce.Test.World, only: [speaks: 2]
 
   alias MishkaCmsCore.Mail, as: Mailer
   alias MishkaCmsCore.Settings, as: CoreSettings
-  alias MishkaCommerce.Mail.{Domains, Templates}
+  alias MishkaCommerce.Mail.{Domains, Kind, Templates, Words}
   alias MishkaCommerce.Settings
   alias MishkaCommerce.Test.World
   alias MishkaCommerceWeb.Shared.StoreName
@@ -112,7 +113,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.EmailsTest do
 
     save(view, "commerce-emails-text", %{"heading" => "Thanks", "text" => "We pack it, {name}."})
     assert subject(view) =~ "Thanks"
-    assert [%{own: true}] = [written(site)]
+    assert [%{source: :own}] = [written(site)]
+    assert words(view, "commerce-emails-source") =~ "Your own text"
 
     press(view, "commerce-emails-ours")
     view |> element("[data-role=gervaz-question] form") |> render_submit()
@@ -123,8 +125,35 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.EmailsTest do
   end
 
   defp written(site) do
-    {:ok, kind} = MishkaCommerce.Mail.Kind.fetch("confirm", site.id)
-    Templates.written(kind, Templates.of("confirm", site.id), "en")
+    {:ok, kind} = Kind.fetch("confirm", site.id)
+    Templates.written(kind, Templates.of("confirm", site.id), "en", site.id)
+  end
+
+  test "it says where a text is from, and who may translate gets to its words", %{
+    keeper: keeper,
+    site: site,
+    world: world
+  } do
+    speaks(world, ["en", "ar"])
+    view = open(keeper)
+    refute has_element?(view, "[data-testid=commerce-emails-translations]")
+
+    render_click(view, "language", %{"option" => "ar"})
+    at_rest(view)
+    assert words(view, "commerce-emails-not-written") =~ "Not written in Arabic yet"
+    assert words(view, "commerce-emails-source") =~ "English text it came with"
+
+    {:ok, kind} = Kind.fetch("confirm", site.id)
+    translates(world, "ar", Map.new(Words.of(kind), &{&1, "شكرا"}))
+    view = open(admin_conn(site, @keeper ++ ["admin:dashboard:runtime:translation"]))
+    render_click(view, "language", %{"option" => "ar"})
+    at_rest(view)
+    assert subject(view) =~ "شكرا"
+    assert words(view, "commerce-emails-source") =~ "page Translations"
+
+    view |> element("[data-testid=commerce-emails-translations]") |> render_click()
+    {to, _flash} = assert_redirect(view)
+    assert to =~ "/admin/dashboard/runtime/translations?translations_filter_language=ar"
   end
 
   test "a test goes to who asks for it, says so, and is no email of the numbers", %{

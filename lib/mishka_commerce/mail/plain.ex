@@ -6,10 +6,10 @@ defmodule MishkaCommerce.Mail.Plain do
   @moduledoc """
   An email as plain text (`MishkaCommerce.Mail.Sheet`), for a program that shows no HTML and for a channel such as SMS. It says
   the same as the HTML, with each address written out, and has no invisible direction marks: they would be copied with a code
-  or a number (`MishkaCmsCore.Localized.unmark/1`).
+  or a number. Those of a sentence and those an Arabic amount is written with go alike.
   """
 
-  alias MishkaCmsCore.Localized
+  @marks ~r/[\x{200E}\x{200F}\x{061C}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u
 
   @doc "The whole text of the email."
   @spec render(struct()) :: String.t()
@@ -27,7 +27,7 @@ defmodule MishkaCommerce.Mail.Plain do
     ]
     |> Enum.reject(&(&1 in [nil, ""]))
     |> Enum.join("\n\n")
-    |> Localized.unmark()
+    |> String.replace(@marks, "")
     |> Kernel.<>("\n")
   end
 

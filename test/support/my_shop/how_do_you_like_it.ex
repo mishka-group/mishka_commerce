@@ -15,16 +15,10 @@ defmodule MyShop.HowDoYouLikeIt do
     advert: true
 
   @impl true
-  def texts do
+  def words do
     %{
-      "en" => %{
-        heading: "How do you like it, {name}?",
-        text: "Two minutes of your time help the next buyer a lot."
-      },
-      "es" => %{
-        heading: "¿Qué te ha parecido, {name}?",
-        text: "Dos minutos de tu tiempo ayudan mucho al próximo cliente."
-      }
+      heading: "How do you like it, {name}?",
+      text: "Two minutes of your time help the next buyer a lot."
     }
   end
 end

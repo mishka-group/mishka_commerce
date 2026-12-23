@@ -27,7 +27,7 @@ defmodule MishkaCommerce.Mail.TextsExport do
 
     rows =
       for kind <- Kind.all(site_id), language <- ShopLanguages.shown(site_id) do
-        words = Templates.written(kind, changed[kind.key], language)
+        words = Templates.written(kind, changed[kind.key], language, site_id)
         Enum.map(columns, &value(&1, kind, language, words))
       end
 
@@ -39,8 +39,9 @@ defmodule MishkaCommerce.Mail.TextsExport do
   defp value("heading", _kind, _language, words), do: words && words.heading
   defp value("text", _kind, _language, words), do: words && words.text
   defp value("state", _kind, _language, nil), do: gettext("Not written")
-  defp value("state", _kind, _language, %{own: true}), do: gettext("Your text")
-  defp value("state", _kind, _language, _shipped), do: gettext("Our text")
+  defp value("state", _kind, _language, %{source: :own}), do: gettext("Your text")
+  defp value("state", _kind, _language, %{source: :translations}), do: gettext("Translations")
+  defp value("state", _kind, _language, _english), do: gettext("English text")
 
   defp label("email"), do: gettext("Email")
   defp label("language"), do: gettext("Language")

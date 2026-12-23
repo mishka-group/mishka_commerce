@@ -5,11 +5,12 @@
 defmodule MishkaCommerce.Mail.ReadingTest do
   use MishkaCommerce.Test.Case, async: true
 
+  import MishkaCmsCore.Test.Text, only: [unmarked: 1]
   import MishkaCommerce.Test.{Catalogue, Mail, Sales}
   import Swoosh.TestAssertions
 
-  alias MishkaCmsCore.Runtime.Languages
-  alias MishkaCommerce.Mail.{Braces, Html, Kind, Plain, Sample, Templates, Writer}
+  alias MishkaCmsCore.Runtime.{Languages, Translations}
+  alias MishkaCommerce.Mail.{Braces, Html, Kind, Plain, Sample, Templates, Words, Writer}
   alias MishkaCommerceWeb.Shared.StoreName
 
   @marks ~r/[\x{200E}\x{200F}\x{061C}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u
@@ -21,10 +22,14 @@ defmodule MishkaCommerce.Mail.ReadingTest do
     sheet
   end
 
-  test "every email is written in every language Commerce ships, with nothing left open" do
-    world = world() |> store(:kiln) |> speaks(["en", "es", "ja", "ar", "fa"]) |> live(:mug)
+  @arabic "ترجمة "
 
-    for %{key: key} = kind <- Kind.own(), language <- ["en", "es", "ja", "ar", "fa"] do
+  defp arabic(world, keys), do: translates(world, "ar", Map.new(keys, &{&1, @arabic <> &1}))
+
+  test "every email is written in English, and in a language somebody translated, with nothing left open" do
+    world = world() |> store(:kiln) |> speaks(["en", "ar"]) |> live(:mug) |> arabic(Words.all())
+
+    for %{key: key} = kind <- Kind.own(), language <- ["en", "ar"] do
       sheet = sheet(world, kind, language)
       {html, plain} = {Html.render(sheet), Plain.render(sheet)}
 
@@ -35,18 +40,28 @@ defmodule MishkaCommerce.Mail.ReadingTest do
       refute plain =~ "%{"
       refute html =~ "<script"
       if sheet.button, do: assert(plain =~ sheet.button.href)
+
+      if language == "ar",
+        do: for(%{label: label} <- sheet.rows, do: assert(label =~ @arabic, "#{key}: #{label}"))
     end
   end
 
   test "a reader of the right-to-left gets the digits and the amounts of their language" do
     world = world() |> store(:dar) |> person(:owner)
-    world = world |> sold(:mug, language: "ar", email: "sara@example.com") |> mails_go()
+    {:ok, kind} = Kind.fetch("confirm", site_id(world))
+
+    world =
+      world
+      |> arabic(Words.of(kind))
+      |> sold(:mug, language: "ar", email: "sara@example.com")
+      |> mails_go()
+
     assert [%{state: :sent, language: "ar"}] = letters(world, "confirm")
 
     assert_email_sent(fn email ->
       refute email.text_body =~ @marks
       assert email.html_body =~ ~s(dir="rtl")
-      assert email.text_body =~ "شكرا"
+      assert email.text_body =~ @arabic
     end)
   end
 
@@ -67,19 +82,34 @@ defmodule MishkaCommerce.Mail.ReadingTest do
     assert_email_sent(fn email -> assert not (email.subject =~ ~r/[\r\n]/) end)
   end
 
-  test "a store that has no words of an update yet says ours, and never a mix of two languages" do
-    site_id = world() |> store(:kiln) |> site_id()
+  test "a word nobody translated is English, and nothing of another language comes with Commerce" do
+    world = world() |> store(:kiln) |> speaks(["en", "fa"])
 
-    Writer.speaking("fa", site_id, fn ->
-      assert Writer.said("See the order") == "دیدن سفارش"
-      assert Writer.said("Hi %{name},", name: "Sara") =~ "Sara"
-      refute Writer.said("Hi %{name},", name: "Sara") =~ "Hi"
-    end)
+    say = fn ->
+      Words.speaking("fa", site_id(world), fn -> Words.said(:hello_name, name: "Sara") end)
+    end
+
+    assert unmarked(say.()) == "Hi Sara,"
+
+    translates(world, "fa", %{"Hi %{name}," => "سلام {$name}،"})
+    assert unmarked(say.()) == "سلام Sara،"
+  end
+
+  test "each word is a key of the page Translations, and is not taken for one nobody uses" do
+    world = world() |> store(:kiln) |> person(:owner) |> plug_in(MyShop.HowDoYouLikeIt)
+    used = Translations.used_keys(site_id(world))
+
+    for key <- Words.all() ++ ["How do you like it, %{name}?", "Write a review"],
+        do: assert(key in used, key)
+
+    assert Words.all() -- MishkaCommerce.Areas.words() == []
+    assert Enum.filter(Words.all(), &(Braces.used(String.replace(&1, "%{", "")) != [])) == []
   end
 
   test "a value stands at the far edge of its row, whatever letters are in it" do
     world = world() |> store(:dar) |> live(:mug)
     {:ok, kind} = Kind.fetch("confirm", site_id(world))
+    world = arabic(world, Words.of(kind))
     assert world |> sheet(kind, "ar") |> Html.render() =~ ~r/align="left"[^>]*text-align:left/
     assert world |> sheet(kind, "en") |> Html.render() =~ ~r/align="right"[^>]*text-align:right/
   end

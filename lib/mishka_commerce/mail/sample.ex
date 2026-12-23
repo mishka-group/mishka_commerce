@@ -9,11 +9,11 @@ defmodule MishkaCommerce.Mail.Sample do
   """
 
   alias MishkaCommerce.Amount
-  alias MishkaCommerce.Mail.{Goods, Kind, Links, Writer}
+  alias MishkaCommerce.Mail.{Goods, Kind, Links, Words, Writer}
   alias MishkaCommerce.Orders.Unpaid
   alias MishkaCommerce.Store.Helpers.Rates
 
-  @names %{"ar" => "سارة", "fa" => "سارا", "ja" => "佐藤", "es" => "Marta", "en" => "Mara"}
+  @name "Mara"
 
   @doc "What the sample email `kind` is about, for `MishkaCommerce.Mail.Writer.sheet/4`."
   @spec about(Kind.t(), String.t(), String.t()) :: Writer.about()
@@ -21,8 +21,8 @@ defmodule MishkaCommerce.Mail.Sample do
     %{
       site_id: site_id,
       language: language,
-      name: @names[language |> String.split("-") |> hd()] || @names["en"],
-      bought: Writer.speaking(language, site_id, fn -> bought(language, site_id) end),
+      name: @name,
+      bought: Words.speaking(language, site_id, fn -> bought(language, site_id) end),
       words: %{},
       days: Unpaid.days(site_id),
       link: Links.shop(language, site_id),
@@ -66,6 +66,6 @@ defmodule MishkaCommerce.Mail.Sample do
 
   defp rows(total, site_id) do
     %{order_prefix: prefix} = MishkaCommerce.store_profile!(tenant: site_id, authorize?: false)
-    [Writer.row("Order number", "#{prefix}-1001"), Writer.row("Total", total, true)]
+    [Writer.row(:order_number, "#{prefix}-1001"), Writer.row(:total, total, true)]
   end
 end

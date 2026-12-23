@@ -4,7 +4,7 @@
 
 defmodule MishkaCommerce.Mail.Hooks.Words do
   @moduledoc """
-  Names the small words of the emails on `runtime:translations:used_keys`, so "Remove unused" of the page Translations keeps them:
+  Names the words of the emails, those of the plugins of the site too, on `runtime:translations:used_keys`, so "Remove unused" of the page Translations keeps them:
   they stand in no template.
   """
 
@@ -12,13 +12,12 @@ defmodule MishkaCommerce.Mail.Hooks.Words do
     event: "runtime:translations:used_keys",
     initial: %{priority: 61}
 
-  alias MishkaCommerce.Mail.Kind
-  alias MishkaCommerce.Storefront.Kit
+  alias MishkaCommerce.Mail.Words
 
   @impl true
-  def call(%{keys: keys} = data) when is_list(keys) do
-    buttons = for %{button: button} <- Kind.own(), do: button
-    {:reply, %{data | keys: Enum.uniq(keys ++ Map.keys(Kit.mail_words()) ++ buttons)}}
+  def call(%{keys: keys, site_id: site_id} = data) when is_list(keys) do
+    brought = if site_id, do: Words.brought(site_id), else: []
+    {:reply, %{data | keys: Enum.uniq(keys ++ Words.all() ++ brought)}}
   end
 
   def call(data), do: {:reply, data}

@@ -16,6 +16,10 @@ defmodule MishkaCommerce.Test.Mail do
       |> letters("confirm")
   """
 
+  require Ash.Query
+
+  alias MishkaCmsCore.Runtime.States.TranslationsState
+  alias MishkaCmsCore.Runtime.{Translation, Translations}
   alias MishkaCommerce.Mail.Letter
   alias MishkaCommerce.Test.World
 
@@ -25,6 +29,38 @@ defmodule MishkaCommerce.Test.Mail do
     soon = DateTime.add(DateTime.utc_now(), 2, :minute)
     Oban.drain_queue(queue: :commerce, with_recursion: true, with_scheduled: soon)
     world
+  end
+
+  @doc "Writes `%{key => text}` in `language` for the current store, as somebody would on the CMS page Translations."
+  @spec translates(World.t(), String.t(), %{String.t() => String.t()}) :: World.t()
+  def translates(world, language, words) do
+    :ok = world |> World.site_id() |> translate(language, words)
+    world
+  end
+
+  @doc "`translates/3` for a site by its id. The site has to have the language."
+  @spec translate(String.t(), String.t(), %{String.t() => String.t()}) :: :ok
+  def translate(site_id, language, words) do
+    keys = Map.keys(words)
+    :ok = Translations.register(site_id, keys)
+
+    rows =
+      Translation
+      |> Ash.Query.for_read(:read_any, %{}, authorize?: false)
+      |> Ash.Query.filter(site_id == ^site_id and language == ^language and key in ^keys)
+      |> Ash.read!(page: false, authorize?: false)
+
+    if length(rows) != length(keys), do: raise("the site has no #{language}")
+    Enum.each(rows, &fill(&1, words[&1.key]))
+  end
+
+  defp fill(row, text) do
+    %{value: value} =
+      row
+      |> Ash.Changeset.for_update(:master_update, %{value: text}, authorize?: false)
+      |> Ash.update!(authorize?: false)
+
+    TranslationsState.put(row.site_id, row.language, row.key, value)
   end
 
   @doc "The letters of the current store, the first one first, or those of one email."

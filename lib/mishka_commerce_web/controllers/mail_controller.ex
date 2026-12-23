@@ -26,7 +26,7 @@ defmodule MishkaCommerceWeb.MailController do
   import Plug.Conn
 
   alias MishkaCmsCore.Install.Extensions
-  alias MishkaCommerce.Mail.{BehindLink, Links, Page, Writer}
+  alias MishkaCommerce.Mail.{BehindLink, Links, Page, Words}
   alias MishkaCommerce.Store.Helpers.ShopLanguages
   alias MishkaCommerceWeb.Shared.StoreName
 
@@ -40,9 +40,9 @@ defmodule MishkaCommerceWeb.MailController do
         letter
         |> BehindLink.told(order)
         |> Map.merge(%{
-          heading: Writer.said("Your order"),
+          heading: Words.said(:your_order),
           text: BehindLink.where(order),
-          link: owed? && %{label: Writer.said("Pay now"), href: Links.pay(key, letter.site_id)}
+          link: owed? && %{label: Words.said(:pay_now), href: Links.pay(key, letter.site_id)}
         })
       end)
     end)
@@ -63,7 +63,7 @@ defmodule MishkaCommerceWeb.MailController do
           conn |> put_status(303) |> redirect(external: url)
 
         :error ->
-          to_pay(conn, letter, order, "The payment page did not open. Try again in a moment.")
+          to_pay(conn, letter, order, :pay_page_down)
       end
     end)
   end
@@ -79,27 +79,27 @@ defmodule MishkaCommerceWeb.MailController do
       letter
       |> BehindLink.told(order)
       |> Map.merge(%{
-        heading: Writer.said(if BehindLink.owed?(order), do: "Pay now", else: "Your order"),
+        heading: Words.said(if BehindLink.owed?(order), do: :pay_now, else: :your_order),
         text: pay_text(failed, order, ways),
         buttons: buttons
       })
     end)
   end
 
-  defp pay_text("" <> failed, _order, [_way | _more]), do: Writer.said(failed)
-  defp pay_text(_first, _order, [_way | _more]), do: Writer.said("Choose how to pay.")
+  defp pay_text(failed, _order, [_way | _more]) when failed != nil, do: Words.said(failed)
+  defp pay_text(_first, _order, [_way | _more]), do: Words.said(:choose_way)
 
   defp pay_text(_first, order, []),
-    do: if(!BehindLink.owed?(order), do: Writer.said("Nothing is left to pay."))
+    do: if(!BehindLink.owed?(order), do: Words.said(:nothing_to_pay))
 
   @doc "Asks whether the emails stop."
   @spec stop(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def stop(conn, params) do
     asked(conn, params, fn ->
       %{
-        heading: Writer.said("Do you want no more emails like this?"),
-        text: Writer.said("Emails about your own orders still come."),
-        buttons: [%{label: Writer.said("Stop these emails"), action: here(conn)}]
+        heading: Words.said(:stop_them?),
+        text: Words.said(:orders_still),
+        buttons: [%{label: Words.said(:stop), action: here(conn)}]
       }
     end)
   end
@@ -113,13 +113,13 @@ defmodule MishkaCommerceWeb.MailController do
 
     asked(conn, params, fn ->
       if again?,
-        do: %{heading: Writer.said("You get our emails again.")},
+        do: %{heading: Words.said(:come_again)},
         else: %{
-          heading: Writer.said("You get no more emails like this from us."),
-          text: Writer.said("Emails about your own orders still come."),
+          heading: Words.said(:stopped),
+          text: Words.said(:orders_still),
           buttons: [
             %{
-              label: Writer.said("Send them again"),
+              label: Words.said(:send_again),
               action: here(conn),
               name: "again",
               value: "yes"
@@ -134,8 +134,8 @@ defmodule MishkaCommerceWeb.MailController do
   def confirm(conn, params) do
     asked(conn, params, fn ->
       %{
-        heading: Writer.said("Is this your address?"),
-        buttons: [%{label: Writer.said("Yes, tell me"), action: here(conn)}]
+        heading: Words.said(:your_address?),
+        buttons: [%{label: Words.said(:yes), action: here(conn)}]
       }
     end)
   end
@@ -147,7 +147,7 @@ defmodule MishkaCommerceWeb.MailController do
          do: MishkaCommerce.confirm_telling_me(key, tenant: site_id)
 
     asked(conn, params, fn ->
-      %{heading: Writer.said("Thank you. We write to you when it is back.")}
+      %{heading: Words.said(:we_write)}
     end)
   end
 
@@ -187,7 +187,7 @@ defmodule MishkaCommerceWeb.MailController do
     nonce = 16 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
 
     html =
-      Writer.speaking(language, site_id, fn ->
+      Words.speaking(language, site_id, fn ->
         fun.()
         |> Map.merge(%{store: StoreName.of(site_id), language: language, nonce: nonce})
         |> Page.render()
@@ -203,7 +203,7 @@ defmodule MishkaCommerceWeb.MailController do
 
       site_id ->
         drawn(conn, 404, language(nil, site_id), fn ->
-          %{heading: Writer.said("This link does not work any more.")}
+          %{heading: Words.said(:dead_link)}
         end)
     end
   end

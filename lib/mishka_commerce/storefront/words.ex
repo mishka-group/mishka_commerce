@@ -16,7 +16,8 @@ defmodule MishkaCommerce.Storefront.Words do
 
   alias MishkaCmsCore.Runtime.{Languages, Translation, Translations}
   alias MishkaCmsCore.Runtime.States.SiteState
-  alias MishkaCommerce.Storefront.{Area, Kit}
+  alias MishkaCommerce.{Areas, Mail}
+  alias MishkaCommerce.Storefront.Kit
 
   @tax %{included: "Tax included", added: "Plus tax"}
   @stock %{
@@ -76,13 +77,14 @@ defmodule MishkaCommerce.Storefront.Words do
     do: Enum.uniq(@said ++ Map.values(@tax) ++ Map.values(@stock) ++ Map.values(@sorts))
 
   @doc """
-  Puts the words of the shop among the site's, and fills in the ones Commerce ships in its languages. A word somebody wrote
+  Puts the words of the shop and of its emails among the site's, and fills in the ones Commerce ships in its languages. A word somebody wrote
   stays as it is, so a second run changes nothing.
   """
   @spec ensure!(String.t()) :: :ok
   def ensure!(site_id) do
     shipped = Kit.words()
-    :ok = Translations.register(site_id, Area.words())
+    said = Areas.words() ++ Mail.Words.brought(site_id)
+    :ok = Translations.register(site_id, Enum.uniq(said))
 
     for language <- Languages.site(site_id),
         words = words_in(shipped, language),

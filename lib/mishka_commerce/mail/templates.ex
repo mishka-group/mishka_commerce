@@ -4,16 +4,17 @@
 
 defmodule MishkaCommerce.Mail.Templates do
   @moduledoc """
-  The words of a store's emails and their switches, with what Commerce ships where the store wrote nothing
-  (`MishkaCommerce.Mail.EmailTemplate`).
+  The words of a store's emails and their switches, with the site's translation, or the English, where the store wrote nothing
+  (`MishkaCommerce.Mail.EmailTemplate`, `MishkaCommerce.Mail.Words`).
 
   `words/4` is what a buyer who reads in `language` gets, the first there is of:
 
-    1. what the store wrote in it, or what Commerce ships in it;
-    2. the same in the languages it falls back to, and then in the store's main one;
-    3. the English of Commerce.
+    1. what the store wrote in it, or in a language it falls back to;
+    2. what the page Translations has for it;
+    3. the same two in the store's main language, unless the reader reads English;
+    4. the English.
 
-  It answers the language it found, so the page can say that a text is not written yet, and the email is laid out in the
+  It answers the language it found and its `source`, so the page can say whose text it is and that one is not written yet, and the email is laid out in the
   direction of what stands in it.
   """
 
@@ -22,14 +23,15 @@ defmodule MishkaCommerce.Mail.Templates do
   require Ash.Query
 
   alias Ash.Error.Changes.InvalidAttribute
-  alias MishkaCommerce.Mail.{Braces, EmailTemplate, Kind}
+  alias MishkaCmsCore.Runtime.States.TranslationsState
+  alias MishkaCommerce.Mail.{Braces, EmailTemplate, Kind, Words}
   alias MishkaCommerce.Store.Helpers.ShopLanguages
 
   @type words :: %{
           heading: String.t(),
           text: String.t(),
           language: String.t(),
-          own: boolean()
+          source: :own | :translations | :english
         }
 
   @doc "What the store changed, by the key of the email."
@@ -55,30 +57,37 @@ defmodule MishkaCommerce.Mail.Templates do
   @doc "The words a buyer who reads in `language` gets."
   @spec words(Kind.t(), struct() | nil, String.t(), String.t()) :: words()
   def words(kind, template, language, site_id) do
-    site_id
-    |> ShopLanguages.to_read(language)
-    |> Kernel.++(["en"])
-    |> Enum.find_value(&written(kind, template, &1))
+    [main | _others] = shown = ShopLanguages.shown(site_id)
+    chain = for code <- TranslationsState.chain(site_id, language), code in shown, do: code
+    english? = match?("en" <> _region, language)
+    stand_in = if english?, do: [["en"]], else: [[main], ["en"]]
+
+    Enum.find_value([chain | stand_in], &found(kind, template, &1, site_id)) ||
+      said(kind, if(english?, do: language, else: "en"), :english)
   end
 
-  @doc "The words that are there in exactly `language`, the store's own first; nil when it is not written."
-  @spec written(Kind.t(), struct() | nil, String.t()) :: words() | nil
-  def written(kind, template, language) do
-    case own(template, language) do
-      nil -> shipped(kind, language)
-      %{heading: heading, text: text} -> said(heading, text, language, true)
+  @doc "The words a buyer gets when they are there in exactly `language`; nil when it is not written."
+  @spec written(Kind.t(), struct() | nil, String.t(), String.t()) :: words() | nil
+  def written(kind, template, language, site_id) do
+    case words(kind, template, language, site_id) do
+      %{language: ^language} = words -> words
+      _of_another -> nil
     end
   end
 
-  defp shipped(kind, language) do
-    case Kind.shipped(kind, language) do
-      nil -> nil
-      %{heading: heading, text: text} -> said(heading, text, language, false)
+  defp found(_kind, _template, [], _site_id), do: nil
+
+  defp found(kind, template, [asked | _falls_back] = codes, site_id) do
+    case Enum.find_value(codes, &own(template, &1)) do
+      nil -> kind |> Words.translated(asked, site_id) |> said(asked, :translations)
+      %{language: language} = own -> said(own, language, :own)
     end
   end
 
-  defp said(heading, text, language, own),
-    do: %{heading: heading, text: text, language: language, own: own}
+  defp said(nil, _language, _source), do: nil
+
+  defp said(%{heading: heading, text: text}, language, source),
+    do: %{heading: heading, text: text, language: language, source: source}
 
   defp own(nil, _language), do: nil
 
@@ -110,7 +119,7 @@ defmodule MishkaCommerce.Mail.Templates do
     end
   end
 
-  @doc "Goes back to our words in `language`."
+  @doc "Takes the words of the store in `language` away."
   @spec reset(String.t(), String.t(), keyword()) :: {:ok, struct()} | {:error, term()}
   def reset(key, language, opts) do
     change(key, opts, fn template ->

@@ -10,14 +10,28 @@ defmodule MishkaCommerce.Test.EmailCase do
         use MishkaCommerce.Test.EmailCase, plugin: MyShop.HowDoYouLikeIt, async: true
       end
 
-  Its words are there in English and fit; every word in braces is one it may use; and it is written, in each language it ships, as a
-  whole email with no brace left in it. The store it is on for lists it, and no other.
+  It fits and is written in English as a whole email with every word in braces known and none left in it, and so it is in another language once
+  somebody translates it, whichever way they write those words. The store it is on for lists it, and no other.
   """
 
   use ExUnit.CaseTemplate
   @behaviour MishkaCommerce.Test.PluginCase
 
-  alias MishkaCommerce.Mail.{Braces, EmailTemplate, Html, Kind, Plain, Sample, Templates, Writer}
+  alias MishkaCmsCore.Runtime.States.SettingsState
+
+  alias MishkaCommerce.Mail.{
+    Braces,
+    EmailTemplate,
+    Html,
+    Kind,
+    Plain,
+    Sample,
+    Templates,
+    Words,
+    Writer
+  }
+
+  alias MishkaCommerce.Test.Mail
 
   using opts do
     quote do
@@ -28,37 +42,48 @@ defmodule MishkaCommerce.Test.EmailCase do
   @impl MishkaCommerce.Test.PluginCase
   def checks do
     [
-      {"its words are there in English, and fit", &worded/1},
-      {"it is written in each language it ships", &written/1},
+      {"it is written in English, with nothing left open", &written/1},
+      {"it is written as it is translated", &translated/1},
       {"the store it is on for has it, and no other", &listed/1}
     ]
   end
 
-  defp worded(%{plugin: plugin}) do
-    assert %{"en" => _english} = plugin.texts()
-
-    for {language, %{heading: heading, text: text}} <- plugin.texts() do
-      assert String.trim(heading) != "" and String.trim(text) != "", language
-
-      assert String.length(heading) <= EmailTemplate.heading_length(),
-             "the heading of #{language}"
-
-      assert String.length(text) <= EmailTemplate.text_length(), "the text of #{language}"
-    end
+  defp written(%{plugin: plugin, store: %{site: site}}) do
+    assert {%{source: :english} = words, sheet} = drawn(plugin, "en", site.id)
+    assert :ok = Templates.checked(kind(plugin, site.id), words, site.id)
+    assert String.length(words.heading) in 1..EmailTemplate.heading_length()
+    assert String.length(words.text) in 1..EmailTemplate.text_length()
+    assert sheet.language == "en"
   end
 
-  defp written(%{plugin: plugin, store: %{site: site}}) do
-    {:ok, kind} = Kind.fetch(plugin.info().key, site.id)
+  defp translated(%{plugin: plugin, store: %{site: site}}) do
+    :ok = SettingsState.put(site.id, "site.languages", %{"value" => ["en", "de"]})
+    [heading, text, button] = plugin |> kind(site.id) |> Words.of()
 
-    for {language, _words} <- plugin.texts() do
-      words = Templates.written(kind, nil, language)
-      assert :ok = Templates.checked(kind, words, site.id)
-      {:ok, sheet} = Writer.sheet(kind, words, nil, Sample.about(kind, language, site.id))
+    Mail.translate(site.id, "de", %{
+      heading => "(de) " <> heading,
+      text => String.replace(text, ~r/%\{(\w+)\}/, "{$\\1}"),
+      button => "(de) " <> button
+    })
 
-      assert sheet.language == language
-      assert Braces.used(Html.render(sheet)) == []
-      assert Braces.used(Plain.render(sheet)) == []
-    end
+    assert {%{source: :translations, heading: "(de) " <> _rest}, sheet} =
+             drawn(plugin, "de", site.id)
+
+    assert sheet.language == "de"
+  end
+
+  defp kind(plugin, site_id) do
+    {:ok, kind} = Kind.fetch(plugin.info().key, site_id)
+    kind
+  end
+
+  defp drawn(plugin, language, site_id) do
+    kind = kind(plugin, site_id)
+    words = Templates.words(kind, nil, language, site_id)
+    {:ok, sheet} = Writer.sheet(kind, words, nil, Sample.about(kind, language, site_id))
+    assert Braces.used(Html.render(sheet)) == []
+    assert Braces.used(Plain.render(sheet)) == []
+    {words, sheet}
   end
 
   defp listed(%{plugin: plugin, store: %{site: site}, other: %{site: other}}) do

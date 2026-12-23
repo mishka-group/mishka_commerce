@@ -1005,22 +1005,17 @@ defmodule MyShop.HowDoYouLikeIt do
     advert: true
 
   @impl true
-  def texts do
+  def words do
     %{
-      "en" => %{
-        heading: "How do you like it, {name}?",
-        text: "Two minutes of your time help the next buyer a lot."
-      },
-      "es" => %{
-        heading: "¿Qué te ha parecido, {name}?",
-        text: "Dos minutos de tu tiempo ayudan mucho al próximo cliente."
-      }
+      heading: "How do you like it, {name}?",
+      text: "Two minutes of your time help the next buyer a lot."
     }
   end
 end
 ```
 
-- It is a row of the page Emails, switched, worded and tried out like Commerce's own. Ship at least `en`; the seller writes the rest there.
+- It is a row of the page Emails, switched, worded and tried out like Commerce's own. What `words/0` and `button` say is English and
+  nothing else: each is a key of the site, translated on the CMS page Translations. What the seller writes on the page Emails wins over both.
 - Whoever knows the moment has it sent, as often as they like. It goes once for each `once`, in the language of its reader:
   `MishkaCommerce.Mail.post(site_id, "my_shop.review", %{once: order.id, order_id: order.id, link: address})`.
 - `advert: true` is for anything the buyer did not need: it goes only to a customer who said yes, with a link that stops it in one press. Say it

@@ -28,6 +28,7 @@ defmodule MishkaCommerce.Mail.Sending do
     Sample,
     Sender,
     Templates,
+    Words,
     Writer
   }
 
@@ -248,7 +249,7 @@ defmodule MishkaCommerce.Mail.Sending do
   end
 
   defp marked(sheet, %{test: test, trial: trial, site_id: site_id}) when test or trial do
-    mark = Writer.speaking(sheet.language, site_id, fn -> Writer.said("Test") end)
+    mark = Words.speaking(sheet.language, site_id, fn -> Words.said(:test) end)
     %{sheet | subject: "[#{mark}] #{sheet.subject}"}
   end
 

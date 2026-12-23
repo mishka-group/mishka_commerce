@@ -9,7 +9,7 @@ defmodule MishkaCommerce.Mail.TemplatesTest do
   import MishkaCommerce.Test.{Mail, Sales}
   import Swoosh.TestAssertions
 
-  alias MishkaCommerce.Mail.{Kind, Templates}
+  alias MishkaCommerce.Mail.{Kind, Templates, Words}
   alias MishkaCommerce.Store.Helpers.Changes
   alias MishkaCommerceWeb.Shared.StoreName
 
@@ -32,13 +32,36 @@ defmodule MishkaCommerce.Mail.TemplatesTest do
       |> writes("confirm", "en", "Thank you, {name}", "We pack it by hand.")
       |> assert_ok()
 
-    assert %{heading: "Thank you, {name}", own: true} = words(world, "confirm", "en")
-    assert %{language: "es", own: false} = words(world, "confirm", "es")
+    assert %{heading: "Thank you, {name}", source: :own} = words(world, "confirm", "en")
     assert %{language: "en", heading: "Thank you, {name}"} = words(world, "confirm", "fr")
 
     world = writes(world, "confirm", "fr", "Merci", "Nous préparons votre commande.")
     assert %{heading: "Merci"} = words(world, "confirm", "fr")
     assert %{heading: "Thank you, {name}"} = words(world, "confirm", "en")
+  end
+
+  test "what the store wrote wins over the page Translations, and that over English" do
+    {:ok, kind} = Kind.fetch("wait", site_id(world = kiln()))
+    [heading, text, _button] = Words.of(kind)
+    assert text =~ "%{days}"
+    assert %{source: :english, language: "en"} = words(world, "wait", "es")
+
+    world = translates(world, "es", %{heading => "Esperamos tu pago"})
+    assert %{source: :english} = words(world, "wait", "es")
+
+    for said <- ["Lo guardamos %{days}.", "Lo guardamos {$days}."] do
+      translates(world, "es", %{text => said})
+
+      assert %{source: :translations, language: "es", text: "Lo guardamos {days}."} =
+               words(world, "wait", "es")
+    end
+
+    world = writes(world, "wait", "es", "Falta tu pago", "Tienes {days}.") |> assert_ok()
+    assert %{source: :own, heading: "Falta tu pago"} = words(world, "wait", "es")
+    assert %{source: :english} = words(world, "wait", "en")
+
+    translates(world, "en", %{heading => "Still waiting", text => "For {$days}."})
+    assert %{source: :translations, heading: "Still waiting"} = words(world, "wait", "en")
   end
 
   test "goes back to our text, one language at a time" do
@@ -47,8 +70,10 @@ defmodule MishkaCommerce.Mail.TemplatesTest do
     world =
       world |> act("resets", &Templates.reset("confirm", "en", as(&1))) |> assert_ok()
 
-    assert %{own: false, heading: "Thank you for your order"} = words(world, "confirm", "en")
-    assert %{own: true, heading: "C"} = words(world, "confirm", "es")
+    assert %{source: :english, heading: "Thank you for your order"} =
+             words(world, "confirm", "en")
+
+    assert %{source: :own, heading: "C"} = words(world, "confirm", "es")
   end
 
   for {wrong, why} <- [
@@ -106,7 +131,7 @@ defmodule MishkaCommerce.Mail.TemplatesTest do
       |> store(:tea)
       |> person(:owner)
 
-    assert %{own: false} = words(world, "confirm", "en")
+    assert %{source: :english} = words(world, "confirm", "en")
     assert [%{state: :sent}] = world |> sold(:mug) |> mails_go() |> letters("confirm")
   end
 

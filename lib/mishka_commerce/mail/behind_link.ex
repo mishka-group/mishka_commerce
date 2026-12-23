@@ -10,7 +10,7 @@ defmodule MishkaCommerce.Mail.BehindLink do
 
   require Ash.Query
 
-  alias MishkaCommerce.Mail.{Amounts, Letter, Links, Writer}
+  alias MishkaCommerce.Mail.{Amounts, Letter, Links, Words, Writer}
   alias MishkaCommerce.Orders.Helpers.Path
   alias MishkaCommerce.Orders.Paying
 
@@ -40,7 +40,7 @@ defmodule MishkaCommerce.Mail.BehindLink do
     kind = %{key: if(Amounts.given_back?(order), do: "refund", else: place(order)), items: true}
     about = %{order: order, site_id: site_id}
 
-    Writer.speaking(language, site_id, fn ->
+    Words.speaking(language, site_id, fn ->
       %{lines: Writer.lines(kind, about), rows: Writer.rows(kind, about)}
     end)
   end
@@ -55,16 +55,16 @@ defmodule MishkaCommerce.Mail.BehindLink do
 
   @doc "Where an order is by now, in one sentence, or nil while it waits for its money."
   @spec where(struct()) :: String.t() | nil
-  def where(%{state: :ended}), do: Writer.said("This order was cancelled.")
-  def where(%{stage: :delivered}), do: Writer.said("It has arrived.")
-  def where(%{stage: :shipped}), do: Writer.said("It is on its way.")
+  def where(%{state: :ended}), do: Words.said(:cancelled)
+  def where(%{stage: :delivered}), do: Words.said(:arrived)
+  def where(%{stage: :shipped}), do: Words.said(:on_its_way)
 
   def where(%{stage: :packed} = order),
-    do: if(Path.pickup?(order), do: Writer.said("It is ready to be picked up."), else: packing())
+    do: if(Path.pickup?(order), do: Words.said(:ready), else: packing())
 
   def where(order), do: if(Path.cleared?(order), do: packing())
 
-  defp packing, do: Writer.said("We are packing it.")
+  defp packing, do: Words.said(:packing)
 
   @doc "Whether something of the order is still to be paid by its buyer."
   @spec owed?(struct()) :: boolean()

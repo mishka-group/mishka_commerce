@@ -54,13 +54,9 @@ defmodule MishkaCommerce.Storefront.Kit do
   @spec install!(String.t()) :: {:ok, map()} | {:error, term()}
   def install!(site_id), do: UiKitHandler.install_kit!(bundle_path(), site_id: site_id)
 
-  @doc "The words Commerce ships in its languages, those of its emails too, `%{key => %{language => text}}`; the key is the English."
+  @doc "The words the shop ships in its languages, `%{key => %{language => text}}`; the key is the English."
   @spec words() :: %{String.t() => %{String.t() => String.t()}}
-  def words, do: Map.merge(read(priv(["storefront", "words.json"])), mail_words())
-
-  @doc "The words of the emails alone (`MishkaCommerce.Mail.Writer`)."
-  @spec mail_words() :: %{String.t() => %{String.t() => String.t()}}
-  def mail_words, do: read(priv(["mail", "words.json"]))
+  def words, do: read(priv(["storefront", "words.json"]))
 
   @doc "The text a page of rules starts from, in the language of the store or the nearest there is (`nearest/2`), else in English."
   @spec policy(String.t(), %{
