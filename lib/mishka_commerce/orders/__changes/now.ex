@@ -50,5 +50,5 @@ defmodule MishkaCommerce.Orders.Changes.Now do
   defp wrong(:on_hold), do: dgettext("errors", "This order is on hold already.")
   defp wrong(:open), do: dgettext("errors", "This order is not on hold.")
   defp wrong(:done), do: dgettext("errors", "This order is delivered.")
-  defp wrong(:ended), do: dgettext("errors", "This order is cancelled.")
+  defp wrong(:ended), do: dgettext("errors", "This order is canceled.")
 end

@@ -111,7 +111,7 @@ defmodule MishkaCommerce.Pay.Area do
         true,
         gettext_noop("Keep the stock for an unpaid order for some days"),
         gettext_noop(
-          "For a bank transfer and an order paid at pickup. After that the order is cancelled and the stock goes back. How many days is a rule of the store."
+          "For a bank transfer and an order paid at pickup. After that the order is canceled and the stock goes back. How many days is a rule of the store."
         )
       ),
       switch(

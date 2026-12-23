@@ -28,7 +28,7 @@ defmodule MishkaCommerce.Orders.GivingBack do
   @spec left(struct()) :: Money.t()
   def left(order), do: order |> payments() |> Enum.sum_by(&Figures.left/1) |> money(order)
 
-  @doc "What of it is only held on a card, and is let go when the order is cancelled."
+  @doc "What of it is only held on a card, and is let go when the order is canceled."
   @spec held(struct()) :: Money.t()
   def held(order) do
     minor = for %{status: :authorized} = payment <- payments(order), do: Pay.amount(payment).minor
@@ -142,7 +142,7 @@ defmodule MishkaCommerce.Orders.GivingBack do
   defp over(:done),
     do: gettext("This order is delivered. Give its money back with Refund instead.")
 
-  defp over(:ended), do: gettext("This order is cancelled.")
+  defp over(:ended), do: gettext("This order is canceled.")
 
   defp let_go(order) do
     order

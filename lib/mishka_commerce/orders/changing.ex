@@ -78,7 +78,7 @@ defmodule MishkaCommerce.Orders.Changing do
   @doc "Whether the order can still be changed, or the sentence that says why not."
   @spec may(struct()) :: :ok | {:refuse, String.t()}
   def may(%{test: true}), do: {:refuse, gettext("A test order is not changed. Make another one.")}
-  def may(%{state: :ended}), do: {:refuse, gettext("This order is cancelled.")}
+  def may(%{state: :ended}), do: {:refuse, gettext("This order is canceled.")}
   def may(%{state: :done}), do: {:refuse, gettext("This order is delivered.")}
 
   def may(%{disputed: true}),

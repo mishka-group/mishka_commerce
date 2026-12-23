@@ -215,7 +215,7 @@ defmodule MishkaCommerce.Pay do
   defp still_there(_order), do: :ok
 
   @doc false
-  def cancelled, do: gettext("This order is cancelled.")
+  def cancelled, do: gettext("This order is canceled.")
 
   defp own_keys(%{test: true}), do: :test
   defp own_keys(_real), do: :live
@@ -238,7 +238,7 @@ defmodule MishkaCommerce.Pay do
   @spec order_ended(String.t(), String.t()) :: :ok
   defdelegate order_ended(site_id, order_id), to: Settling
 
-  @doc "The payments that came for the order `order_id` after it was cancelled, the newest first."
+  @doc "The payments that came for the order `order_id` after it was canceled, the newest first."
   @spec late(String.t(), String.t()) :: [Payment.t()]
   def late(site_id, order_id) do
     Payment
@@ -608,7 +608,7 @@ defmodule MishkaCommerce.Pay do
 
       {_no_order, %{needs: :order_ended} = now} ->
         _not_accepted = Settling.write(now, :system_unaccept, %{})
-        {:error, gettext("Its order is cancelled. Give the money back.")}
+        {:error, gettext("Its order is canceled. Give the money back.")}
 
       {_no_order, %{order_id: nil} = now} ->
         if waits?(now), do: :ok, else: not_whole(now)

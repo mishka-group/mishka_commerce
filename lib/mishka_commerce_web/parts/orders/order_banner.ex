@@ -103,13 +103,16 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderBanner do
 
   defp too_much(_order, _desk), do: nil
 
-  defp ended(%{state: :ended, end_reason: reason} = order, _desk) do
+  defp ended(%{state: :ended, end_reason: reason} = order, %{late: late}) do
     banner(
       :ended,
       :mute,
       "x",
       gettext("This order was canceled on {$day}", day: day(order.ended_at, order)),
-      reason || gettext("Its stock is for sale again. Nothing is left to do."),
+      joined([
+        reason || gettext("Its stock is for sale again."),
+        if(late == [], do: gettext("Nothing is left to do."))
+      ]),
       []
     )
   end

@@ -152,7 +152,9 @@ SPDX-License-Identifier: Apache-2.0
     testid="commerce-order-late"
   >
     {NeedsRow.why(payment)}
-    <:action :if={@desk.can.give_back and NeedsRow.returnable?(payment)}>
+    <:action :if={
+      @desk.can.give_back and (NeedsRow.returnable?(payment) or NeedsRow.stuck?(payment))
+    }>
       <Components.action_button
         variant={:small}
         phx-click="ask_give_back"
@@ -161,7 +163,7 @@ SPDX-License-Identifier: Apache-2.0
         disabled={@busy != nil}
         data-testid="commerce-order-give-back"
       >
-        {gettext("Give it back")}
+        {if NeedsRow.stuck?(payment), do: gettext("Try again"), else: gettext("Give it back")}
       </Components.action_button>
     </:action>
   </Components.banner>

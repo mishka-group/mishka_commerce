@@ -120,7 +120,7 @@ defmodule MishkaCommerce.Orders.Helpers.Path do
   defp free(%{state: :on_hold}, _how),
     do: {:refuse, gettext("This order is on hold. Release it first.")}
 
-  defp free(%{state: :ended}, _how), do: {:refuse, gettext("This order is cancelled.")}
+  defp free(%{state: :ended}, _how), do: {:refuse, gettext("This order is canceled.")}
   defp free(_order, _how), do: :ok
 
   defp paid(order, key, steps) do

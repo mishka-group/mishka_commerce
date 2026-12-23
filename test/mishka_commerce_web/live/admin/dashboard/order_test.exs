@@ -251,9 +251,19 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrderTest do
       payment = Ash.Seed.update!(payment, late, tenant: order.site_id)
       view = open(site, world)
       assert words(view, "commerce-order-late") =~ "$50.00 came that this order does not need"
+      refute render(view) =~ "Nothing is left to do"
       press(view, "give-back")
       yes(view)
-      assert %{given_back_at: %DateTime{}} = Test.Shop.row(world, payment.provider_id)
+      assert %{given_back_at: %DateTime{}} = given = Test.Shop.row(world, payment.provider_id)
+
+      Ash.Seed.update!(given, %{give_back_trouble: :keys}, tenant: order.site_id)
+      view = open(site, world)
+      assert words(view, "commerce-order-late") =~ "Could not"
+      assert words(view, "commerce-order-give-back") == "Try again"
+      press(view, "give-back")
+      yes(view)
+      assert %{give_back_trouble: nil} = Test.Shop.row(world, payment.provider_id)
+      refute there?(view, "give-back")
     end
 
     test "a link for the rest is made and shown", %{site: site, world: world} do
