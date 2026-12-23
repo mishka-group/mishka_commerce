@@ -14,11 +14,12 @@ defmodule MishkaCommerce.Catalogue.Area do
 
   alias MishkaCmsCoreWeb.DownloadController
   alias MishkaCommerce.Catalogue.{CollectionFile, CollectionsFile}
+  alias MishkaCommerce.Catalogue.Hooks.{CollectionTexts, ProductTexts}
 
   @catalogue ["admin:dashboard:commerce:catalogue"]
 
   @impl true
-  def plugins, do: [MishkaCommerce.Catalogue.Hooks.ProductTexts]
+  def plugins, do: [ProductTexts, CollectionTexts]
 
   @impl true
   def samples, do: [MishkaCommerce.Catalogue.Samples, MishkaCommerce.Catalogue.CollectionSamples]

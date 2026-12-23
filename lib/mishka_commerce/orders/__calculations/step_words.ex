@@ -4,11 +4,12 @@
 
 defmodule MishkaCommerce.Orders.Calculations.StepWords do
   @moduledoc """
-  What a step is called (`say: :label`), what it was called first (`say: :first`) and whether orders go through it now
-  (`say: :on`). The words of a core step and of a plugin's are translated for whoever reads.
+  What a step is called (`say: :label`), what it was called first (`say: :first`), what brings an order to it
+  (`say: :reached`) and whether orders go through it now (`say: :on`). The words of a core step and of a plugin's are translated for whoever reads.
   """
 
   use Ash.Resource.Calculation
+  use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerce.Orders.Flow
   alias MishkaCommerce.Plugin.FlowStep
@@ -32,7 +33,15 @@ defmodule MishkaCommerce.Orders.Calculations.StepWords do
     end
   end
 
-  defp say(:first, %{first_name: name}), do: name
+  defp say(:first, %{name: name, first_name: first}), do: name || first
+  defp say(:reached, %{kind: :core, key: key}), do: Flow.reached_when(key)
+  defp say(:reached, %{kind: :store}), do: gettext("somebody marks it done")
+
+  defp say(:reached, %{key: key}) do
+    plugin = plugin(key)
+    plugin && plugin.info().reached_when
+  end
+
   defp say(:on, %{removed_at: %DateTime{}}), do: false
 
   defp say(:on, %{kind: :plugin, key: key, site_id: site_id}),

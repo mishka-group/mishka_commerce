@@ -372,6 +372,19 @@ defmodule MishkaCommerce.Catalogue.Collections do
     end
   end
 
+  @doc """
+  The automatic collections of the store, each with whether the product is in it now, in the order they were made. The
+  records have `listed`, for the words of their rules.
+  """
+  @spec automatic(String.t(), String.t()) :: [{Collection.t(), boolean()}]
+  def automatic(product_id, site_id) do
+    collections =
+      site_id |> every() |> Query.filter(kind == :rule) |> Query.load(:listed) |> Ash.read!()
+
+    holding = for {_product, id} <- by_rules([product_id], collections, site_id), do: id
+    Enum.map(collections, &{&1, &1.id in holding})
+  end
+
   defp by_hand(_ids, [], _site_id), do: []
 
   defp by_hand(ids, _some, site_id) do

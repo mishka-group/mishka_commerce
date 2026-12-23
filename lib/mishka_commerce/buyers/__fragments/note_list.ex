@@ -104,6 +104,7 @@ defmodule MishkaCommerce.Buyers.Fragments.NoteList do
         template_options testid: "commerce-customer-notes",
                          min_width: 0,
                          row_label: :text,
+                         first: {List, :first_note},
                          more: &List.older/0
       end
     end

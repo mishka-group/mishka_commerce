@@ -33,7 +33,8 @@ and `provision.ex` beside it. Decisions: ADR 0004, 0009, 0010, 0025. Current.
 - **A secret** is named by its struct (`Helpers.Secret.names/1`), sealed by `Changes.SealSecrets` and never sent back to a
   browser. The contract is in the moduledoc of `FieldTypes.StructFields`.
 - **Pausing asks first and tells after**, and drops the sidebar's kept note (`StoreProfile.sidebar/3`).
-- **A resource in `MishkaCommerce.EventLog`** has its sentence and its area in `Store.Helpers.ChangeWords`.
+- **A resource in `MishkaCommerce.EventLog`** has a sentence for each action and its area in
+  `Store.Helpers.ChangeWords`, or `SalesWords`; a plugin's defines `MishkaCommerce.Store.Told`.
 
 A card, a tile, a rule or a bar of texts of your own area: [admin-pages.md](admin-pages.md), "Settings: a card, a tile, a
 switch".

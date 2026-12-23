@@ -11,9 +11,7 @@ SPDX-License-Identifier: Apache-2.0
 >
   <div class="flex items-start justify-between gap-2.5">
     <div class="flex min-w-0 items-center gap-[13px]">
-      <span class="flex size-[46px] flex-none items-center justify-center rounded-[13px] bg-[#f2f1fc] text-[#4f4bcc]">
-        <UIAdapter.icon name="store" class="size-[21px]" />
-      </span>
+      <Components.swatch look={@profile && @profile.look} icon="store" size={46} />
       <div class="min-w-0">
         <h2 class="m-0 font-['Space_Grotesk'] text-[16px] font-semibold text-[#17161a]">
           {@context.site_name}

@@ -110,6 +110,7 @@ defmodule MishkaCommerceWeb.Components do
       @media (max-width: 640px){.mk-filters input[type=text],.mk-filters select{height:44px;font-size:16px}}
       @media (max-width: 640px){label:has(>.mk-check){padding:13px;margin:-13px}}
       @media (max-width: 640px){body:has([data-role=gervaz-question],[data-role=admin-question]) #gervaz-toasts{top:12px;bottom:auto}}
+      @media (min-width: 641px){body[data-gervaz-panel=window] #gervaz-toasts{inset-inline:24px auto;align-items:flex-start}}
       @media (max-width: 640px){body:has([data-testid=commerce-thumb-bar]) main{padding-bottom:66px}}
       @media (prefers-reduced-motion: reduce){.mk-skel,.mk-in,.mk-tick,.mk-new,.mk-blink,.mk-pulse{animation:none}.mk-late{opacity:1;animation:none}.mk-card:hover{transform:none}}
     </style>
@@ -147,9 +148,10 @@ defmodule MishkaCommerceWeb.Components do
     """
   end
 
-  @doc "An icon on a tinted square tile, the mark of a card or a row."
+  @doc "An icon on a tinted square tile, or a picture in its place: the mark of a card or a row."
   attr(:icon, :string, required: true)
   attr(:tone, :atom, default: :info, values: @tones)
+  attr(:image, :string, default: nil, doc: "the address of a picture drawn instead of the icon")
   attr(:size, :integer, default: 34)
   attr(:class, :any, default: nil)
 
@@ -158,14 +160,15 @@ defmodule MishkaCommerceWeb.Components do
     ~H"""
     <span
       class={[
-        "inline-flex flex-none items-center justify-center rounded-[10px]",
-        Design.tone(@tone).bg,
-        Design.tone(@tone).fg,
+        "inline-flex flex-none items-center justify-center overflow-hidden rounded-[10px]",
+        !@image && Design.tone(@tone).bg,
+        !@image && Design.tone(@tone).fg,
         @class
       ]}
       style={"width: #{@size}px; height: #{@size}px"}
     >
-      <.glyph name={@icon} size={div(@size, 2)} />
+      <img :if={@image} src={@image} alt="" class="size-full object-contain" />
+      <.glyph :if={!@image} name={@icon} size={div(@size, 2)} />
     </span>
     """
   end
@@ -400,6 +403,7 @@ defmodule MishkaCommerceWeb.Components do
   attr(:icon, :string, default: nil)
   attr(:tone, :atom, default: :info, values: @tones)
   attr(:sub, :string, default: nil)
+  attr(:pill, :map, default: nil, doc: "a `pill/1` entry beside the title")
   attr(:more, :string, default: nil, doc: "the words of the link on the right")
   attr(:more_navigate, :string, default: nil)
   attr(:class, :any, default: nil)
@@ -412,7 +416,7 @@ defmodule MishkaCommerceWeb.Components do
   def card(assigns) do
     ~H"""
     <section class={[surface(), "min-w-0", @class]} data-testid={@testid}>
-      <.card_head :if={@title} title={@title} icon={@icon} tone={@tone} sub={@sub}>
+      <.card_head :if={@title} title={@title} icon={@icon} tone={@tone} sub={@sub} pill={@pill}>
         {render_slot(@tools)}
         <.link
           :if={@more && @more_navigate}
@@ -433,6 +437,7 @@ defmodule MishkaCommerceWeb.Components do
   attr(:icon, :string, default: nil)
   attr(:tone, :atom, default: :info, values: @tones)
   attr(:sub, :any, default: nil)
+  attr(:pill, :map, default: nil, doc: "a `pill/1` entry beside the title")
   attr(:class, :any, default: "px-5 pt-[18px]")
   slot(:inner_block)
 
@@ -442,9 +447,12 @@ defmodule MishkaCommerceWeb.Components do
     <div class={["flex flex-wrap items-center gap-3", @class]}>
       <.tile :if={@icon} icon={@icon} tone={@tone} />
       <div class="min-w-0 flex-[1_1_220px]">
-        <h2 class={["m-0 text-base font-semibold tracking-[-0.01em] text-[#17161a]", space_font()]}>
-          {@title}
-        </h2>
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class={["m-0 text-base font-semibold tracking-[-0.01em] text-[#17161a]", space_font()]}>
+            {@title}
+          </h2>
+          <.pill :if={@pill} entry={@pill} />
+        </div>
         <div :if={@sub} class="mt-0.5 text-xs font-medium text-[#6f6d68]">{@sub}</div>
       </div>
       {render_slot(@inner_block)}
@@ -802,7 +810,7 @@ defmodule MishkaCommerceWeb.Components do
 
   def button_class(:small),
     do:
-      "mk-b2 inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border border-[#ecebe6] bg-white px-[11px] text-[11.5px] font-bold whitespace-nowrap text-[#3a382f] no-underline max-[640px]:h-11"
+      "mk-b2 inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border border-[#ecebe6] bg-white px-[11px] text-[12px] font-bold whitespace-nowrap text-[#3a382f] no-underline max-[640px]:h-11"
 
   def button_class(:icon),
     do:
@@ -831,7 +839,7 @@ defmodule MishkaCommerceWeb.Components do
     <div
       role="group"
       aria-label={@label}
-      class="flex w-fit max-w-full gap-[3px] overflow-x-auto rounded-[10px] border border-[#ecebe6] bg-[#f6f5f2] p-[3px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      class="flex w-fit max-w-full gap-[3px] overflow-x-auto max-[640px]:flex-wrap rounded-[10px] border border-[#ecebe6] bg-[#f6f5f2] p-[3px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       data-testid={@testid}
     >
       <%= for option <- @options do %>

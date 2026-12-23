@@ -21,6 +21,7 @@ defmodule MishkaCommerceWeb.PiecesTest do
     Tracking
   }
 
+  alias MishkaCommerceWeb.UIAdapter
   alias MishkaCommerceWeb.UIAdapter.Pieces
 
   @path "/admin/dashboard/commerce-pieces/tables"
@@ -45,6 +46,26 @@ defmodule MishkaCommerceWeb.PiecesTest do
     |> LazyHTML.from_document()
     |> LazyHTML.query(selector)
     |> LazyHTML.attribute("class")
+  end
+
+  describe "a text box with a limit" do
+    test "says how much it takes once it is full, and is silent before" do
+      for kind <- [&UIAdapter.text_input/1, &UIAdapter.textarea/1] do
+        draw =
+          &unmarked(render_component(kind, id: "name", name: "name", value: &1, maxlength: 5))
+
+        assert draw.("Boxed") =~ "up to 5 characters"
+        refute draw.("Box") =~ "up to"
+        refute render_component(kind, id: "name", name: "name", value: "Boxed") =~ "up to"
+      end
+    end
+  end
+
+  test "a notice stands aside while a form window is open, so its Save and Cancel stay in reach" do
+    styles = render_component(&Components.design_styles/1, [])
+
+    assert styles =~
+             "body[data-gervaz-panel=window] #gervaz-toasts{inset-inline:24px auto;align-items:flex-start}"
   end
 
   describe "on a phone" do

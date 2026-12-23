@@ -19,3 +19,6 @@ open to a plugin (`Plugin.Palette`, `icon:` of `Plugin.ProductKind`). Icons are 
 
 A photo is still needed to go live. A picture thrown out of the library takes the photo with it, and such a product stays live as its tile. It
 used to refuse every later save, of a price too; now only a save that takes the last photo off itself is refused.
+
+**A zone, a box and the store have a tile of the same shape** (`Fragments.OwnTile`, `Calculations.OwnLook`): a colour and an icon the seller
+may choose, else the palette and the usual icon. A store is drawn by its site's logo until somebody chose one of the two.

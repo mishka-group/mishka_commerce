@@ -5,7 +5,7 @@
 defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Segments.Index do
   @moduledoc """
   The segments of a store, `/admin/dashboard/commerce/segments`: groups of buyers saved as a few conditions, and who is in
-  the one that is picked (`?seg=<id>`) right now. It asks for the customers permission, as it names buyers.
+  the one that is picked (`?seg=<id>`, or the largest) right now. It asks for the customers permission, as it names buyers.
 
   A master on All stores sees those of every store. The list and the form are
   `MishkaCommerce.Buyers.Fragments.SegmentList`, the members `MishkaCommerce.Buyers.Fragments.MemberList`.
@@ -77,6 +77,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Segments.Index do
   @impl true
   def handle_params(params, _uri, socket), do: {:noreply, pick(socket, params["seg"])}
 
+  defp pick(%{assigns: %{numbers: %{largest: %{id: id}}}} = socket, nil), do: pick(socket, id)
+
   defp pick(socket, id) do
     segment = find(id, socket.assigns.current_user)
     if segment && connected?(socket), do: Segments.keep(segment)
@@ -124,11 +126,16 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Segments.Index do
     {:noreply, new_socket}
   end
 
-  def handle_event(
-        "ask_remove",
-        _params,
-        %{assigns: %{picked: %{discounts: []} = segment}} = socket
-      ) do
+  def handle_event("ask_remove", %{"id" => id}, %{assigns: %{current_user: user}} = socket) do
+    case find(id, user) do
+      nil -> {:noreply, all_again(socket)}
+      segment -> {:noreply, ask_remove(segment, socket)}
+    end
+  end
+
+  def handle_event(_event, _params, socket), do: {:noreply, socket}
+
+  defp ask_remove(%{discounts: []} = segment, socket) do
     confirm = [
       title: gettext("Delete {$name}?", name: segment.name),
       body: gettext("Only the saved group goes. The buyers stay."),
@@ -136,12 +143,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Segments.Index do
       confirm_label: gettext("Delete it")
     ]
 
-    {:noreply, Ask.ask(socket, confirm, nil, &removed(&1, segment))}
+    Ask.ask(socket, confirm, nil, &removed(&1, segment))
   end
 
-  def handle_event("ask_remove", _params, %{assigns: %{picked: %{} = segment}} = socket) do
-    [first | _others] = segment.discounts
-
+  defp ask_remove(%{discounts: [first | _others]} = segment, socket) do
     words =
       gettext("{$names} is only for this segment. Change that first, then delete it.",
         names: segment.discounts |> Enum.map(& &1.name) |> Localized.list()
@@ -152,10 +157,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Segments.Index do
         do: [navigate: Offers.List.path(first), link_label: gettext("Open the discount")],
         else: []
 
-    {:noreply, Toast.push(socket, :warn, words, link)}
+    Toast.push(socket, :warn, words, link)
   end
-
-  def handle_event(_event, _params, socket), do: {:noreply, socket}
 
   defp removed(socket, segment) do
     case MishkaCommerce.remove_segment(segment, as(socket, segment)) do
@@ -356,7 +359,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Segments.Index do
 
     ideas = Enum.reject(known_ideas(), &(&1.conditions in saved))
     counts = ideas |> Enum.map(& &1.conditions) |> Segments.counts(site_id)
-    Enum.zip_with(ideas, counts, &Map.put(&1, :now, &2.now))
+    Enum.zip_with(ideas, counts, &counted(&1, &2, site_id))
+  end
+
+  defp counted(%{conditions: conditions} = idea, %{now: now}, site_id) do
+    words = SegmentWords.joined(%{conditions: conditions, site_id: site_id})
+    Map.merge(idea, %{now: now, words: words})
   end
 
   defp known_ideas do
@@ -364,6 +372,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Segments.Index do
       %{
         key: "guest",
         icon: "user",
+        tone: :warn,
         name: gettext("Bought as a guest"),
         text: gettext("Ask them to open an account."),
         conditions: [%{"field" => "guest", "op" => "is", "value" => "yes"}]
@@ -371,6 +380,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Segments.Index do
       %{
         key: "no_mail",
         icon: "mail",
+        tone: :blue,
         name: gettext("Said no to email"),
         text: gettext("Whom a newsletter does not reach."),
         conditions: [%{"field" => "mail", "op" => "is", "value" => "no"}]

@@ -43,7 +43,7 @@ defmodule MishkaCommerce.Orders.Changes.InFlow do
 
     case does do
       :move -> changeset
-      :first_name -> Changeset.force_change_attribute(changeset, :name, nil)
+      :first_name -> first_name(changeset)
       :remove -> Changeset.force_change_attribute(changeset, :removed_at, DateTime.utc_now())
       :restore -> Changeset.force_change_attribute(changeset, :removed_at, nil)
     end
@@ -51,17 +51,32 @@ defmodule MishkaCommerce.Orders.Changes.InFlow do
 
   defp named(changeset, _steps, does) when does in [:move, :remove], do: changeset
 
-  defp named(%{data: %{id: id}} = changeset, steps, does) do
+  defp named(%{data: %{kind: :store}} = changeset, _steps, :first_name) do
+    words =
+      dgettext("errors", "This step is the store's own, so it has only the name you gave it.")
+
+    refused(changeset, :name, words)
+  end
+
+  defp named(%{data: %{id: id, kind: kind}} = changeset, steps, does) do
     first = if does != :add, do: steps |> Enum.find(&(&1.id == id)) |> Map.fetch!(:first_label)
     name = Changeset.get_attribute(changeset, :name) || first
-    changeset = if name == first, do: first_name(changeset), else: changeset
+    changeset = if name == first and kind != :store, do: first_name(changeset), else: changeset
 
     others = for %{on?: true, id: other} = one <- steps, other != id, do: low(one.label)
 
     if low(name) in others,
       do: refused(changeset, :name, dgettext("errors", "Another step has this name.")),
-      else: changeset
+      else: has_name(changeset, kind)
   end
+
+  defp has_name(changeset, :store) do
+    if Changeset.get_attribute(changeset, :name),
+      do: changeset,
+      else: refused(changeset, :name, dgettext("errors", "is required"))
+  end
+
+  defp has_name(changeset, _core_or_plugin), do: changeset
 
   defp first_name(changeset), do: Changeset.force_change_attribute(changeset, :name, nil)
 
@@ -110,13 +125,10 @@ defmodule MishkaCommerce.Orders.Changes.InFlow do
   defp added(changeset, steps, key) do
     {before, later} = Enum.split(steps, at(steps, key) + 1)
     :ok = Flow.place(later, length(before) + 1)
-    name = Changeset.get_attribute(changeset, :name)
 
     Changeset.force_change_attributes(changeset, %{
       key: "own_" <> String.downcase(Ash.UUIDv7.generate()),
       kind: :store,
-      name: nil,
-      first_name: name,
       icon: "flag",
       position: length(before)
     })
