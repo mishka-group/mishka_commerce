@@ -61,6 +61,13 @@ defmodule MishkaCommerceWeb.PiecesTest do
     end
   end
 
+  test "a notice stands aside while a form window is open, so its Save and Cancel stay in reach" do
+    styles = render_component(&Components.design_styles/1, [])
+
+    assert styles =~
+             "body[data-gervaz-panel=window] #gervaz-toasts{inset-inline:24px auto;align-items:flex-start}"
+  end
+
   describe "on a phone" do
     test "the ways back over a page's title are large enough to touch" do
       crumbs = [%{label: "Products", navigate: "/products"}, %{label: "Back", press: "back"}]
