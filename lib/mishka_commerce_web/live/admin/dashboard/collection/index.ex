@@ -20,7 +20,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collection.Index do
 
   TODO: "View on the site" comes with the storefront, and "Sales in 30 days" with the orders lane.
 
-  Any product may come in or go out of it, so the page reads its list again, at most once for a burst. What is counted comes
+  Any product may come in or go out of it, so the page reads its list again, at most once for a burst. A list that leaves the
+  page, as another order or a delete takes it away, is not read again: its read would be stopped half way. What is counted comes
   after the page is drawn, and again at most once a minute (`MishkaCommerceWeb.Shared.Counting`): the news of a product changes the
   answers and not the questions, which are put anew only when the collection itself changed.
   """
@@ -134,10 +135,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collection.Index do
   defp heard(socket), do: socket |> read_again() |> Counting.again()
   defp all_again(socket), do: socket |> read_again() |> Counting.now()
 
-  defp read_again(socket) do
-    if list = socket.assigns[:list], do: send_update(Live, id: list, gervaz_refresh: true)
-    found(socket)
+  defp read_again(%{assigns: before} = socket) do
+    %{assigns: now} = new_socket = found(socket)
+    if same_list?(before, now), do: send_update(Live, id: now.list, gervaz_refresh: true)
+    new_socket
   end
+
+  defp same_list?(_before, %{collection: nil}), do: false
+  defp same_list?(before, now), do: before[:list] == now.list
 
   ## The buttons
 
