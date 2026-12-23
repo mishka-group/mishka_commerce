@@ -100,13 +100,14 @@ The plan's names sit on `PageParts` through `MishkaCommerce.Events.place/1` (ADR
 | a card | `use MishkaCommerce.Slot, place: Events.settings_sections(), area: "main"` (or `"side"`), with a live component |
 | a tile of "Set up elsewhere" | the same with `area: "setup"` and a component that draws `MishkaCommerceWeb.Parts.Store.SetupTile.tile/1` |
 | a switch or a number of "Rules of the store" | `Settings.define(key, :boolean, group: "orders", ...)` in its `settings/0`, and the code that reads it |
-| a bar on Languages, and its rows in "Texts that are missing" | `use MishkaCommerce.Plugin.Texts` (`Catalogue.Hooks.ProductTexts` is one) |
+| a bar on Languages, and its rows in "Texts that are missing" | `use MishkaCommerce.Plugin.Texts` (`Catalogue.Hooks.ProductTexts` and `CollectionTexts` are two) |
 
 Each hook is one line in the area's `plugins/0`. A card is given `context`
 (`site_id`, `site_name`, `actor`), and hears the store's news as `update(%{heard: message}, socket)`: the moduledoc of
 the page has the whole of it. A setting that is a list tells in "Last changes" what was added and what was
 taken off; a resource that joins `MishkaCommerce.EventLog` gets its sentences and its area in
-`Store.Helpers.ChangeWords`. A refused button says why with `Shared.Refusal.sentence/1`.
+`Store.Helpers.ChangeWords`, and a plugin's defines `MishkaCommerce.Store.Told` (`Test.Assertions.assert_in_words/1` fails one
+without). A refused button says why with `Shared.Refusal.sentence/1`.
 
 ## A search picker takes what was typed
 

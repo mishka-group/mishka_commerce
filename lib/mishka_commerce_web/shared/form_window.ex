@@ -27,6 +27,10 @@ defmodule MishkaCommerceWeb.Shared.FormWindow do
     * **Closing asks first** while the form holds changes: the close button, Escape, the backdrop and Cancel
       alike (`MishkaCmsCoreWeb.Live.Admin.Windows`).
     * **A save closes it** (`attach/1`), and the keyboard goes back to the button that opened it.
+    * **It names the record it holds.** On a page where another record can be chosen, the button that was pressed may be
+      from before that choice. So a title that names the record is a function of it, `title={&gettext("Change {$name}",
+      name: &1.label)}` with `load={[:label]}`, and is asked of the record the window opened with. Any other press on the
+      chosen record sends its id for the same reason
     * **Cancel and Save in its foot**, always in reach, 44px high on a phone. A wizard keeps its own Back and
       Next in the form instead.
 
@@ -35,7 +39,9 @@ defmodule MishkaCommerceWeb.Shared.FormWindow do
     * `resource`, `current_user` - the form's
     * `record_id` - the record to change; without one the form makes a new record. A page with many rows gives
       it as the window opens instead: `open(id, record_id: row.id)`
-    * `title`, `sub`, `icon`, `tone` - the head of the window
+    * `title`, `sub`, `icon`, `tone` - the head of the window. The first two may be functions of the record it holds
+    * `load` - what those two read of the record
+    * `new` - the title while there is no record yet, for a window that both adds and changes one
     * `width` - of the window in pixels (560)
     * `room` - the least height of its body in pixels, for a form of one picker: the list opens inside the body, which is
       otherwise as low as the one field
@@ -50,6 +56,7 @@ defmodule MishkaCommerceWeb.Shared.FormWindow do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCoreWeb.Live.Admin.Windows
+  alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerceWeb.FormTemplates.Confirm
   alias MishkaCommerceWeb.UIAdapter
   alias MishkaGervaz.Resource.Info.Form, as: FormInfo
@@ -103,6 +110,9 @@ defmodule MishkaCommerceWeb.Shared.FormWindow do
      assign(socket,
        round: 0,
        record_id: nil,
+       held: nil,
+       new: nil,
+       load: [],
        sub: nil,
        icon: nil,
        tone: :info,
@@ -134,10 +144,29 @@ defmodule MishkaCommerceWeb.Shared.FormWindow do
     do: {:noreply, start_over(socket, params["record_id"])}
 
   defp start_over(socket, record_id) do
+    id = record_id || socket.assigns.record_id
+
     socket
     |> update(:round, &(&1 + 1))
-    |> assign(:opened_with, record_id || socket.assigns.record_id)
+    |> assign(opened_with: id, held: held(id, socket.assigns))
   end
+
+  defp held("" <> id, %{title: title, sub: sub} = assigns)
+       when is_function(title, 1) or is_function(sub, 1) do
+    %{resource: resource, current_user: user, load: load} = assigns
+    action = FormInfo.action_for(resource, :read, is_nil(user.site_id))
+
+    case Ash.get(resource, id, [action: action, load: load] ++ Reader.opts(user)) do
+      {:ok, record} -> record
+      {:error, _gone} -> nil
+    end
+  end
+
+  defp held(_id, _assigns), do: nil
+
+  defp said(words, held, _none) when is_function(words, 1) and not is_nil(held), do: words.(held)
+  defp said(words, _held, none) when is_function(words, 1), do: none
+  defp said(words, _held, _none), do: words
 
   defp host(id), do: id <> "-host"
   defp form_id(id, round), do: "#{id}-form-#{round}"
@@ -159,8 +188,8 @@ defmodule MishkaCommerceWeb.Shared.FormWindow do
     <div id={host(@id)} style={"--commerce-window: #{width(@width, @confirm?)}px"}>
       <UIAdapter.window
         id={@id}
-        title={@title}
-        sub={@sub}
+        title={said(@title, @held, @new || gettext("Change"))}
+        sub={said(@sub, @held, nil)}
         icon={@icon}
         tone={@tone}
         request_close={Windows.ask_close(@id)}

@@ -161,6 +161,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
       kinds: Kinds.choices(site_id),
       types: Catalogue.types(editor),
       collections: Collections.names(site_id, :hand),
+      automatic: [],
       first_stock?: first_stock?(site_id, editor),
       kept: nil,
       kept_version: nil,
@@ -188,6 +189,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
     about = %{
       about
       | language: if(language in about.languages, do: language, else: about.language),
+        automatic: automatic(product),
         kept: kept && kept.params,
         kept_version: kept && kept.version,
         retype?: false
@@ -204,6 +206,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
     )
     |> defaults()
   end
+
+  defp automatic(nil), do: []
+  defp automatic(%{id: id, site_id: site_id}), do: Collections.automatic(id, site_id)
 
   defp title(nil), do: gettext("New product")
   defp title(product), do: gettext("Edit {$name}", name: ProductRow.name(product))

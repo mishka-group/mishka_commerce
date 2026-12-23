@@ -110,6 +110,17 @@ defmodule MishkaCommerce.CodeDesignTest do
              "takes the query, and a test with two stores: #{said(wrong)}"
   end
 
+  test "a window names the record it holds" do
+    wrong =
+      for file <- Path.wildcard("lib/**/*.heex"), name <- elsewhere(File.read!(file)) do
+        "#{file}: @#{name}"
+      end
+
+    assert wrong == [],
+           "The page can show another record by then. Give the title as a function of the record, " <>
+             "`title={&gettext(\"Change {$name}\", name: &1.name)}` (`Shared.FormWindow`): #{said(wrong)}"
+  end
+
   test "a map of a resource has a shape" do
     loose =
       for resource <- Domain.resources(MishkaCommerce) -- @brought,
@@ -149,6 +160,18 @@ defmodule MishkaCommerce.CodeDesignTest do
   end
 
   test "the checks see what they are for" do
+    template = """
+      <button phx-click={FormWindow.open(@edit, record_id: @step.id)}>Change</button>
+      <.live_component
+        module={FormWindow}
+        id={@edit}
+        title={gettext("Change {$step}", step: @step.label)}
+      />
+    """
+
+    assert elsewhere(template) == ["step"]
+    assert elsewhere(String.replace(template, "step: @step", "step: &1")) == []
+
     comments = """
       # Why it is so,
       # and more.
@@ -258,6 +281,16 @@ defmodule MishkaCommerce.CodeDesignTest do
   defp behind({:__aliases__, _, [:Ecto, :Query | _rest]}), do: true
   defp behind({:authorize?, false}), do: true
   defp behind(_other), do: false
+
+  defp elsewhere(template) do
+    for [_all, window, name] <-
+          Regex.scan(~r/FormWindow\.open\(@([\w.]+), record_id: @([\w.]+)\.id\)/, template),
+        [part] <- Regex.scan(~r/<\.live_component\b(?:(?!<\.live_component).)*?\/>/s, template),
+        part =~ "module={FormWindow}" and part =~ "id={@#{window}}",
+        part =~ ~r/\b(title|sub)=\{(?:(?!\n    \w+=).)*@#{Regex.escape(name)}\b/s,
+        uniq: true,
+        do: name
+  end
 
   defp many_needed({:present, _, [[_one, _two | _more]]}), do: true
   defp many_needed({:present, _, [{:@, _, _fields}]}), do: true

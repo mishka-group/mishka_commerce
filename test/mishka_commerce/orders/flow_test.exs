@@ -17,7 +17,8 @@ defmodule MishkaCommerce.Orders.FlowTest do
       summary: "Off the shelf.",
       after: "paid",
       who: "warehouse",
-      target_hours: 4
+      target_hours: 4,
+      reached_when: "the goods are off the shelf"
 
     @impl true
     def ready(%{total_minor: 100}, _site_id), do: {:refuse, "The list is open."}
@@ -139,6 +140,27 @@ defmodule MishkaCommerce.Orders.FlowTest do
     assert "Packed" in labels(world)
   end
 
+  test "a step of the store's own keeps the name it was given, and always has one", %{
+    world: world
+  } do
+    rename = fn world, facts ->
+      does(world, "names it", &MishkaCommerce.update_flow_step(&1, facts, &2))
+    end
+
+    world = world |> adds() |> assert_ok()
+    assert thing(world, :step).name == "Gift wrapping"
+
+    world = world |> rename.(%{name: ""}) |> assert_refused(~r/required/)
+    world = world |> rename.(%{name: "Wrapping"}) |> assert_ok()
+    assert "Wrapping" in labels(world)
+
+    world
+    |> does("takes the first name", &MishkaCommerce.use_first_step_name/2)
+    |> assert_refused(~r/only the name/)
+
+    assert "Wrapping" in labels(world)
+  end
+
   test "two steps have never one name, whatever its letters", %{world: world} do
     world
     |> adds(%{name: "pAcked"})
@@ -176,6 +198,9 @@ defmodule MishkaCommerce.Orders.FlowTest do
                "shipped",
                "delivered"
              ]
+
+      picked = world |> site_id() |> Flow.steps() |> Enum.find(&(&1.kind == :plugin))
+      assert picked.reached_when == "the goods are off the shelf"
 
       world = world |> sold(:mug) |> moves(:mug, "flow_test.picked") |> assert_ok()
       world = switch(world, "flow_test.picked", false)

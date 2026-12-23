@@ -7,6 +7,7 @@ defmodule MishkaCommerceWeb.Pieces.AnyCard do
 
   use Phoenix.Component
 
+  alias MishkaCommerce.Catalogue.Look
   alias MishkaCommerceWeb.Design
   alias MishkaCommerceWeb.Templates.Cards
 
@@ -73,6 +74,7 @@ defmodule MishkaCommerceWeb.Pieces.AnyCard do
       {Cards.ZoneCard,
        %{
          name: "Europe",
+         look: tile("#72889c"),
          places: "27 countries · Austria, Belgium, France and 24 more",
          count: "2 rates",
          note: "1 offered",
@@ -89,6 +91,7 @@ defmodule MishkaCommerceWeb.Pieces.AnyCard do
       {Cards.ZoneCard,
        %{
          name: "Gulf",
+         look: tile("#d2bb8c"),
          places: "6 countries",
          count: "No rate",
          note: "Nothing offered",
@@ -119,6 +122,9 @@ defmodule MishkaCommerceWeb.Pieces.AnyCard do
            %{label: "Waiting", value: "12"}
          ]
        }}
+
+  defp tile(color),
+    do: %Look{from: "option", color: color, ink: Look.ink(color), icon: "globe"}
 
   defp rate(id, name, days, price, on?) do
     %{

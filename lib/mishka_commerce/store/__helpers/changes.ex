@@ -12,14 +12,18 @@ defmodule MishkaCommerce.Store.Helpers.Changes do
   and are not told one by one: the Activity has them.
   """
 
+  alias Ash.Resource.Info
   alias MishkaCmsCore.Activity.Helpers
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCommerce.Catalogue.Product
+  alias MishkaCommerce.Countries
   alias MishkaCommerce.EventLog
+  alias MishkaCommerce.Pay.{Connection, TaxRegistration, Way}
+  alias MishkaCommerce.Plugin.PayWay
   alias MishkaCommerce.Resources.Calculations.DoneBy
-  alias MishkaCommerce.Stock.Location
   alias MishkaCommerce.Store.Helpers.ChangeWords
   alias MishkaCommerce.Store.ShownCurrency
+  alias MishkaPay.Provider
 
   require Ash.Query
 
@@ -60,7 +64,7 @@ defmodule MishkaCommerce.Store.Helpers.Changes do
   end
 
   defp parts do
-    for %{type: :has_many, destination: part} <- Ash.Resource.Info.relationships(Product),
+    for %{type: :has_many, destination: part} <- Info.relationships(Product),
         uniq: true,
         do: part
   end
@@ -68,12 +72,8 @@ defmodule MishkaCommerce.Store.Helpers.Changes do
   defp seen_by(query, :all), do: query
 
   defp seen_by(query, names) do
-    ours =
-      for resource <- Ash.Domain.Info.resources(MishkaCommerce),
-          to_string(resource) in names,
-          do: resource
-
-    Ash.Query.filter(query, resource in ^ours)
+    resources = Enum.map(names, &String.to_existing_atom/1)
+    Ash.Query.filter(query, resource in ^resources)
   end
 
   # What each row is about, by its id. A currency that was removed is named by the row that added it.
@@ -103,12 +103,28 @@ defmodule MishkaCommerce.Store.Helpers.Changes do
     |> Map.new(&{&1.id, &1.name_in})
   end
 
-  defp names(Location, ids, site_id) do
-    Location
-    |> Ash.Query.filter(id in ^ids)
-    |> Ash.read!(tenant: site_id, authorize?: false)
-    |> Map.new(&{&1.id, &1.name})
+  defp names(resource, ids, site_id) do
+    if field = named_by(resource) do
+      resource
+      |> Ash.Query.filter(id in ^ids)
+      |> Ash.Query.load(field)
+      |> Ash.read!(tenant: site_id, authorize?: false)
+      |> Map.new(&{&1.id, name(&1, Map.fetch!(&1, field))})
+    else
+      %{}
+    end
   end
 
-  defp names(_named_by_its_row, _ids, _site_id), do: %{}
+  defp named_by(resource),
+    do: Enum.find([:label, :name, :country, :provider], &Info.public_field(resource, &1))
+
+  defp name(%Way{} = way, _provider),
+    do: way.provider |> PayWay.find(way.method, way.site_id) |> way_name(way)
+
+  defp name(%Connection{}, provider), do: Provider.label_of(provider)
+  defp name(%TaxRegistration{}, country), do: Countries.name(country)
+  defp name(_named, name), do: name
+
+  defp way_name({:ok, plugin}, _way), do: plugin.info().label
+  defp way_name(_off_or_gone, %{provider: provider}), do: Provider.label_of(provider)
 end

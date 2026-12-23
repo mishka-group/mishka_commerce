@@ -16,10 +16,10 @@ defmodule MishkaCommerce.Delivery.Samples do
   @arrives %{"same" => :same, "next" => :next, "pick" => :pick}
   @areas %{"postcode" => :postcode, "distance" => :distance}
   @boxes [
-    {"Small box", "20 × 15 × 10 cm", 120},
-    {"Mailer, padded", "26 × 18 × 4 cm", 40},
-    {"Medium box", "30 × 22 × 15 cm", 210},
-    {"Large box, double wall", "40 × 30 × 25 cm", 420}
+    {"Small box", "20 × 15 × 10 cm", 120, nil},
+    {"Mailer, padded", "26 × 18 × 4 cm", 40, "mail"},
+    {"Medium box", "30 × 22 × 15 cm", 210, nil},
+    {"Large box, double wall", "40 × 30 × 25 cm", 420, nil}
   ]
 
   @doc "Makes what the store has not yet."
@@ -35,8 +35,10 @@ defmodule MishkaCommerce.Delivery.Samples do
 
   defp boxes([tenant: site_id, actor: _owner] = scope) do
     if not Ash.exists?(Box, tenant: site_id, authorize?: false) do
-      for {name, size, grams} <- @boxes,
-          do: MishkaCommerce.create_box!(%{name: name, size: size, weight_grams: grams}, scope)
+      for {name, size, grams, icon} <- @boxes do
+        box = %{name: name, size: size, weight_grams: grams, icon: icon}
+        MishkaCommerce.create_box!(box, scope)
+      end
     end
   end
 

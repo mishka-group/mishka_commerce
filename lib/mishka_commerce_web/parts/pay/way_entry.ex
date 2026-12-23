@@ -23,6 +23,16 @@ defmodule MishkaCommerceWeb.Parts.Pay.WayEntry do
     }
   end
 
+  @doc "The names over the columns of the ways on Payments."
+  @spec head() :: %{name: String.t(), share: String.t(), rate: String.t()}
+  def head do
+    %{
+      name: gettext("Way to pay"),
+      share: gettext("Of the payments"),
+      rate: gettext("Go through")
+    }
+  end
+
   defp note(%{movable: true, open: false, provider_name: name}),
     do: gettext("{$provider} is not connected", provider: name)
 

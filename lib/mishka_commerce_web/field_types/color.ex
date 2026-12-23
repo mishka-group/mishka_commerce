@@ -29,11 +29,13 @@ defmodule MishkaCommerceWeb.FieldTypes.Color do
 
   @impl true
   def render(assigns, _field) do
+    chosen = Held.chosen(assigns.state)
+
     assigns =
       assign(assigns,
         typed: typed(assigns.value),
-        palette: Looks.palette(Held.about(assigns.state).site_id),
-        shown: Held.chosen(assigns.state).untouched
+        palette: Looks.palette(chosen.site_id),
+        shown: chosen.untouched
       )
 
     ~H"""

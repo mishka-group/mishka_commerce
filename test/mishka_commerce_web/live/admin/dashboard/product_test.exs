@@ -63,6 +63,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductTest do
     assert words(view, "commerce-product-status") =~ "Live"
     assert words(view, "commerce-product-variants") =~ variant(world, :mug).sku
     assert words(view, "commerce-product-variants") =~ "$28.00"
+    assert has_element?(view, "[data-testid=commerce-product-variants] [style^='width: 30px']")
     assert words(view, "commerce-product-sums") =~ "1 variant, 7 to sell"
     assert words(view, "commerce-product-happened") =~ "Product made"
     assert words(view, "commerce-product-happened") =~ "Set live"

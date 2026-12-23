@@ -6,7 +6,7 @@ defmodule MishkaCommerceWeb.Templates.Cards.ZoneCard do
   @moduledoc """
   A shipping zone with its rates, one a line (`MishkaCommerceWeb.Templates.Gallery`, `columns: 1`):
 
-      %{name: "Europe", places: "4 countries · Germany, France and 2 more", count: "3 rates", note: "2 offered", on?: true,
+      %{name: "Europe", look: zone.look, places: "4 countries · Germany, France and 2 more", count: "3 rates", note: "2 offered", on?: true,
         blocked?: false,
         rates: [%{id: rate.id, name: "Standard", days: "3 to 5 days", price: "$6.00, free from $80.00", on?: true,
                   pill: Design.pill(:ok, "Offered"), switch: "Stop offering Standard", edit: "Change Standard"}]}
@@ -31,7 +31,7 @@ defmodule MishkaCommerceWeb.Templates.Cards.ZoneCard do
     ~H"""
     <div id={@id} class="overflow-hidden rounded-[14px] border border-[#ecebe6] bg-[#faf9f6]">
       <div class="mk-row flex items-center gap-3 border-b border-[#f0efea] bg-white px-3.5 py-3">
-        <Components.tile icon="globe" tone={(@entry.on? && :blue) || :mute} size={38} />
+        <Components.swatch look={@entry.look} size={38} class={!@entry.on? && "opacity-60"} />
         <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center gap-2">
             <span class="text-[13.5px] font-bold [overflow-wrap:anywhere] text-[#17161a]"><bdi>{@entry.name}</bdi></span>

@@ -94,15 +94,26 @@ defmodule MishkaCommerce.Buyers.Segments do
       now: Enum.sum_by(stores, & &1.now),
       mail: Enum.sum_by(stores, & &1.mail),
       all: Enum.sum_by(stores, & &1.all),
-      largest: each |> List.flatten() |> Enum.max_by(& &1.standing.now, fn -> nil end)
+      largest: each |> List.flatten() |> Enum.max_by(&size/1, fn -> nil end)
     }
   end
+
+  defp size(%{standing: %{now: now}, inserted_at: at}),
+    do: {now, DateTime.to_unix(at, :microsecond)}
 
   defp in_any({site_id, segments}) do
     groups = Enum.map(segments, &holding(&1.conditions, site_id))
     any = Enum.reduce(groups, fn one, any -> expr(^any or ^one) end)
     [in_any | standings] = standings([any | groups], site_id)
     {in_any, Enum.zip_with(segments, standings, &%{&1 | standing: &2})}
+  end
+
+  @doc "How many segments the store has, or all the stores of a master."
+  @spec saved(map()) :: non_neg_integer()
+  def saved(%{site_id: site_id} = actor) do
+    Segment
+    |> Ash.Query.for_read(Reader.action(site_id, :read, :master_read), %{}, Reader.opts(actor))
+    |> Ash.count!()
   end
 
   @doc "Whether the customer is in the segment now."
