@@ -129,3 +129,9 @@ config :mishka_commerce, placing: [MishkaCommerce.Test.Orders]
 
 # A page reads its numbers for every burst, with no wait between two reads (`MishkaCommerceWeb.Shared.LiveSwitch`).
 config :mishka_commerce, live_every: 0
+
+# The counts of the shop are written by each test that looks at them, in its own transaction.
+config :mishka_commerce, MishkaCommerce.Storefront.Tally, every: to_timeout(day: 1)
+
+# A site's new language is written by each test that looks at it, in its own transaction.
+config :mishka_commerce, MishkaCommerce.Storefront.Kept, speak: false

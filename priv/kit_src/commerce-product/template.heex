@@ -1,0 +1,92 @@
+<article
+  :for={item <- product(assigns)}
+  {@rest}
+  data-role="commerce-product"
+  data-product={item.id}
+  class={[
+    "grid gap-8 text-fg lg:gap-14 dark:text-fg-dark",
+    item.page.photos != [] && "lg:grid-cols-2"
+  ]}
+>
+  <.component
+    component_name="commerce-product-photos"
+    site={site_name()}
+    photos={item.page.photos}
+  />
+
+  <div class="flex flex-col gap-6">
+    <header class="flex flex-col gap-2">
+      <h1 class="text-3xl leading-tight font-bold text-balance break-words">{item.name}</h1>
+      <p :if={item.tagline} class="text-base text-dim dark:text-dim-dark">{item.tagline}</p>
+    </header>
+
+    <.component
+      component_name="commerce-price"
+      site={site_name()}
+      price={item.price}
+      large={true}
+    />
+    <.component
+      component_name="commerce-product-options"
+      site={site_name()}
+      options={item.page.options}
+    />
+
+    <p data-role="commerce-product-stock" class="flex items-center gap-2 text-sm font-medium">
+      <span
+        aria-hidden="true"
+        class={[
+          "size-2 rounded-full",
+          (item.note in [:in_stock, :few_left] && "bg-brand dark:bg-brand-dark") ||
+            "bg-dot dark:bg-dot-dark"
+        ]}
+      ></span>
+      {item.stock}
+      <span :if={item.page.ship_by} class="font-normal text-dim dark:text-dim-dark">
+        {t("Sent by %{day}", day: item.page.ship_by)}
+      </span>
+    </p>
+
+    <div :if={@buy != []} data-role="commerce-product-buy">{render_slot(@buy, item)}</div>
+
+    <section
+      :if={item.page.parts != []}
+      class="flex flex-col gap-2"
+      data-role="commerce-product-parts"
+    >
+      <h2 class="text-base font-semibold">{t("In this set")}</h2>
+      <ul role="list" class="flex flex-col divide-y divide-edge dark:divide-edge-dark">
+        <li
+          :for={part <- item.page.parts}
+          class="flex min-h-11 items-center justify-between gap-4 text-sm"
+        >
+          <.link
+            :if={part.href}
+            navigate={part.href}
+            class="underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
+          >{part.name}</.link>
+          <span :if={is_nil(part.href)}>{part.name}</span>
+          <bdi class="text-dim dark:text-dim-dark">× {part.quantity}</bdi>
+        </li>
+      </ul>
+    </section>
+
+    <section
+      :if={item.page.description != []}
+      class="flex flex-col gap-4"
+      data-role="commerce-product-text"
+    >
+      <h2 class="text-base font-semibold">{t("About it")}</h2>
+      <p
+        :for={paragraph <- item.page.description}
+        class="max-w-[65ch] leading-7 whitespace-pre-line text-body dark:text-body-dark"
+      >
+        {paragraph}
+      </p>
+    </section>
+
+    <p :if={item.page.sku} class="text-xs text-dim dark:text-dim-dark">
+      {t("SKU")} <bdi>{item.page.sku}</bdi>
+    </p>
+  </div>
+</article>

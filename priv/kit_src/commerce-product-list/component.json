@@ -1,0 +1,87 @@
+{
+  "name": "commerce-product-list",
+  "description": "The products of the shop, or of what was searched, a page at a time, with how many there are and the order to choose. It says what to do when nothing was found.",
+  "type": "media",
+  "icon": "list",
+  "visitor": true,
+  "attrs": [
+    {
+      "name": "per_page",
+      "type": "integer",
+      "default": 24,
+      "doc": "How many products a page has, from 4 to 48."
+    },
+    {
+      "name": "card",
+      "type": "string",
+      "default": "",
+      "doc": "How a card looks, as the store chose on the page Storefront when left empty.",
+      "values": [
+        "",
+        "plain",
+        "framed",
+        "edge"
+      ]
+    },
+    {
+      "name": "photo",
+      "type": "string",
+      "default": "",
+      "doc": "The shape of the photos, as the store chose when left empty.",
+      "values": [
+        "",
+        "square",
+        "tall",
+        "wide"
+      ]
+    }
+  ],
+  "slots": [
+    {
+      "name": "buy",
+      "doc": "The button of a cart on each card. It is given the product: its buy says which variant and whether it may be bought."
+    }
+  ],
+  "helpers": [
+    {
+      "name": "list",
+      "args": "assigns",
+      "code": "MishkaCommerce.Storefront.listing(site_id(), assigns, per_page: assigns.per_page |> max(4) |> min(48), log: true)"
+    },
+    {
+      "name": "counted",
+      "args": "list",
+      "code": "MishkaCommerce.Storefront.Words.count(list.count, list.at_least?)"
+    },
+    {
+      "name": "called",
+      "args": "sort",
+      "code": "MishkaCommerce.Storefront.Words.sort(sort)"
+    },
+    {
+      "name": "nothing",
+      "args": "list",
+      "code": "if list.asked.q == \"\" and not list.asked.narrowed?, do: t(\"There is nothing in the shop yet.\"), else: t(\"Nothing was found.\")"
+    },
+    {
+      "name": "by",
+      "args": "sort, assigns",
+      "code": "MishkaCommerce.Storefront.here(assigns, %{\"sort\" => to_string(sort)})"
+    },
+    {
+      "name": "page",
+      "args": "page, assigns",
+      "code": "MishkaCommerce.Storefront.here(assigns, %{\"page\" => if(page > 1, do: to_string(page))})"
+    },
+    {
+      "name": "all",
+      "args": "assigns",
+      "code": "MishkaCommerce.Storefront.here(assigns, Map.new([\"q\", \"sort\", \"min\", \"max\", \"stock\", \"option\"], &{&1, nil}))"
+    },
+    {
+      "name": "shape",
+      "args": "asked, which",
+      "code": "if asked in [\"\", nil], do: Map.fetch!(MishkaCommerce.Storefront.look(site_id()), which), else: asked"
+    }
+  ]
+}

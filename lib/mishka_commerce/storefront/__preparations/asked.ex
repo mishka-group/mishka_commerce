@@ -1,0 +1,140 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerce.Storefront.Preparations.Asked do
+  @moduledoc """
+  Keeps `:public_shelf` to what was asked: the language, the words, the price, the stock and the options, in the order asked.
+
+  A search looks in the words of the language of the page and nowhere else, in the parts the store chose
+  (`commerce.storefront.search_in`), each through an index of its own: the words of a product, its SKUs, its tags. The three are
+  put together before the products are read, so a search of a hundred thousand products reads what it found and not all.
+  """
+
+  use Ash.Resource.Preparation
+
+  require Ash.Query
+
+  alias Ash.Query
+  alias MishkaCommerce.Settings
+
+  @search_in "commerce.storefront.search_in"
+
+  @impl true
+  def prepare(%{tenant: site_id} = query, _opts, _context) when is_binary(site_id) do
+    asked = query.arguments
+
+    query
+    |> in_language(asked)
+    |> found(asked, site_id)
+    |> among(asked)
+    |> priced(asked)
+    |> left(asked)
+    |> with_options(asked)
+    |> on_sale(asked)
+    |> in_order(asked)
+  end
+
+  def prepare(query, _opts, _context), do: Query.filter(query, false)
+
+  defp in_language(query, %{language: language}),
+    do: Query.filter(query, exists(texts, language == ^language and state == :live))
+
+  defp found(query, %{terms: terms} = asked, site_id) when is_binary(terms) do
+    places = Settings.get(@search_in, site_id)
+    codes = asked.codes || []
+
+    Query.filter(
+      query,
+      fragment(
+        """
+        ? IN (
+          SELECT t.product_id FROM mishka_commerce_product_texts t
+          WHERE t.site_id = ? AND t.language = ? AND t.state = 'live' AND
+            (setweight(to_tsvector('simple', coalesce(t.name, '')), 'A') || setweight(to_tsvector('simple', coalesce(t.tagline, '') || ' ' || coalesce(t.description, '')), 'B'))
+              @@ to_tsquery('simple', ?)
+          UNION ALL
+          SELECT v.product_id FROM mishka_commerce_variants v
+          WHERE v.site_id = ? AND v.active AND lower(v.sku) = ANY(?)
+          UNION ALL
+          SELECT p.id FROM mishka_commerce_products p
+          WHERE p.site_id = ? AND p.tags && ?
+        )
+        """,
+        id,
+        type(^site_id, :uuid),
+        ^asked.language,
+        ^terms,
+        type(^site_id, :uuid),
+        ^if("sku" in places, do: codes, else: []),
+        type(^site_id, :uuid),
+        ^if("tags" in places, do: spelled(codes), else: [])
+      )
+    )
+  end
+
+  defp found(query, _no_search, _site_id), do: query
+
+  # A tag is kept as a person wrote it, and the index holds it so.
+  defp spelled(codes),
+    do:
+      Enum.uniq(
+        codes ++ Enum.map(codes, &String.capitalize/1) ++ Enum.map(codes, &String.upcase/1)
+      )
+
+  defp among(query, %{among: ids}) when is_list(ids), do: Query.filter(query, id in ^ids)
+  defp among(query, _asked), do: query
+
+  defp priced(query, asked), do: query |> least(asked[:least]) |> most(asked[:most])
+
+  defp least(query, nil), do: query
+
+  defp least(query, minor),
+    do: Query.filter(query, exists(variants, active and price_minor >= ^minor))
+
+  defp most(query, nil), do: query
+
+  defp most(query, minor),
+    do: Query.filter(query, exists(variants, active and price_minor <= ^minor))
+
+  defp left(query, %{in_stock: true}), do: Query.filter(query, not sold_out)
+  defp left(query, _asked), do: query
+
+  defp with_options(query, %{options: options}) when is_map(options) do
+    Enum.reduce(options, query, fn {name, values}, query ->
+      Query.filter(
+        query,
+        exists(variants, active and fragment("? ->> ? = ANY(?)", option_values, ^name, ^values))
+      )
+    end)
+  end
+
+  defp with_options(query, _asked), do: query
+
+  defp on_sale(query, %{on_sale: true}),
+    do: Query.filter(query, exists(variants, active and compare_at_minor > price_minor))
+
+  defp on_sale(query, _asked), do: query
+
+  defp in_order(query, %{order: :best_match, among: ids}) when is_list(ids),
+    do: Query.sort(query, [{:place_among, {%{ids: ids}, :asc}}, {:id, :asc}])
+
+  defp in_order(query, %{order: :best_match, terms: terms, language: language})
+       when is_binary(terms) do
+    named = %{terms: String.replace(terms, ":*AB", ":*A"), language: language}
+
+    Query.sort(query, [{:named_so, {named, :desc}}, {:published_at, :desc_nils_last}, {:id, :asc}])
+  end
+
+  defp in_order(query, %{order: :price_up}),
+    do: Query.sort(query, price_from: :asc_nils_last, id: :asc)
+
+  defp in_order(query, %{order: :price_down}),
+    do: Query.sort(query, price_from: :desc_nils_last, id: :asc)
+
+  defp in_order(query, %{order: :name, language: language}),
+    do: Query.sort(query, [{:name_in, {%{language: language}, :asc_nils_last}}, {:id, :asc}])
+
+  defp in_order(query, _newest),
+    do: Query.sort(query, published_at: :desc_nils_last, inserted_at: :desc, id: :asc)
+end

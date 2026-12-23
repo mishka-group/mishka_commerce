@@ -72,7 +72,8 @@ defmodule MishkaCommerce.Catalogue.Product do
       MishkaCommerce.Resources.Fragments.CataloguePolicies,
       MishkaCommerce.Catalogue.Fragments.ProductFilters,
       MishkaCommerce.Catalogue.Fragments.ProductAdmin,
-      MishkaCommerce.Catalogue.Fragments.ProductForm
+      MishkaCommerce.Catalogue.Fragments.ProductForm,
+      MishkaCommerce.Storefront.Fragments.OnTheShelves
     ]
 
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext

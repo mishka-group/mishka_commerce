@@ -1,0 +1,55 @@
+{
+  "name": "commerce-product-card",
+  "description": "One product in a list: its photo, its name, its price and what there is to know of the stock. The whole card is one link. Drawn by every list of the shop.",
+  "type": "media",
+  "icon": "card",
+  "visitor": false,
+  "attrs": [
+    {
+      "name": "item",
+      "type": "any",
+      "default": null,
+      "doc": "The product, as MishkaCommerce.Storefront.Item has it. Nothing is drawn without one."
+    },
+    {
+      "name": "card",
+      "type": "string",
+      "default": "plain",
+      "doc": "plain is a photo with words under it, framed has a border around both, edge has a border and the photo to its edge.",
+      "values": [
+        "plain",
+        "framed",
+        "edge"
+      ]
+    },
+    {
+      "name": "photo",
+      "type": "string",
+      "default": "square",
+      "doc": "The shape of the photo.",
+      "values": [
+        "square",
+        "tall",
+        "wide"
+      ]
+    }
+  ],
+  "slots": [
+    {
+      "name": "buy",
+      "doc": "The button of a cart, over the link of the card. It is given the product: its buy says which variant and whether it may be bought."
+    }
+  ],
+  "helpers": [
+    {
+      "name": "card_class",
+      "args": "card",
+      "code": "case card do\n  \"framed\" -> \"overflow-hidden rounded-2xl border border-edge bg-surface p-0 dark:border-edge-dark dark:bg-surface-dark [&>div:first-child]:m-3 [&>div:first-child]:rounded-xl\"\n  \"edge\" -> \"overflow-hidden rounded-2xl border border-edge bg-surface dark:border-edge-dark dark:bg-surface-dark\"\n  _plain -> \"\"\nend"
+    },
+    {
+      "name": "photo_class",
+      "args": "photo",
+      "code": "case photo do\n  \"tall\" -> \"aspect-[3/4]\"\n  \"wide\" -> \"aspect-[4/3]\"\n  _square -> \"aspect-square\"\nend"
+    }
+  ]
+}

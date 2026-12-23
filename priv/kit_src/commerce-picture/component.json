@@ -1,0 +1,35 @@
+{
+  "name": "commerce-picture",
+  "description": "The picture of a product, filling the box it is put in: its photo, or its name while it has none. Every block of the shop draws a product's picture with it.",
+  "type": "content",
+  "icon": "image",
+  "visitor": false,
+  "attrs": [
+    {
+      "name": "photo",
+      "type": "any",
+      "default": null,
+      "doc": "The photo, as the shop answers it: the picture and the words to read out."
+    },
+    {
+      "name": "name",
+      "type": "string",
+      "default": "",
+      "doc": "The name of the product, drawn while it has no photo."
+    },
+    {
+      "name": "quiet",
+      "type": "boolean",
+      "default": false,
+      "doc": "Read nothing out, where the name stands beside it."
+    },
+    {
+      "name": "sizes",
+      "type": "string",
+      "default": "100vw",
+      "doc": "How wide it is drawn, for the browser to choose the file."
+    }
+  ],
+  "slots": [],
+  "helpers": []
+}

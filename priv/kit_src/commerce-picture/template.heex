@@ -1,0 +1,16 @@
+<MishkaCmsCore.Runtime.Media.Picture.picture
+  :if={@photo}
+  media={@photo.picture}
+  alt={(@quiet && "") || @photo.alt}
+  sizes={@sizes}
+  class="absolute inset-0 h-full w-full object-cover"
+/>
+<span
+  :if={is_nil(@photo)}
+  {@rest}
+  aria-hidden={@quiet && "true"}
+  data-role="commerce-picture-none"
+  class="absolute inset-0 flex items-center justify-center p-4 text-center text-sm text-dim break-words dark:text-dim-dark"
+>
+  {@name}
+</span>

@@ -1,0 +1,273 @@
+{
+  "Shop": {
+    "es": "Tienda",
+    "ar": "المتجر",
+    "fa": "فروشگاه"
+  },
+  "All products": {
+    "es": "Todos los productos",
+    "ar": "كل المنتجات",
+    "fa": "همه محصولات"
+  },
+  "Search": {
+    "es": "Buscar",
+    "ar": "بحث",
+    "fa": "جستجو"
+  },
+  "Search the shop": {
+    "es": "Buscar en la tienda",
+    "ar": "ابحث في المتجر",
+    "fa": "جستجو در فروشگاه"
+  },
+  "Policies": {
+    "es": "Condiciones",
+    "ar": "السياسات",
+    "fa": "قوانین"
+  },
+  "Refunds and returns": {
+    "es": "Reembolsos y devoluciones",
+    "ar": "الاسترداد والإرجاع",
+    "fa": "بازپرداخت و مرجوعی"
+  },
+  "Privacy": {
+    "es": "Privacidad",
+    "ar": "الخصوصية",
+    "fa": "حریم خصوصی"
+  },
+  "Terms of sale": {
+    "es": "Condiciones de venta",
+    "ar": "شروط البيع",
+    "fa": "شرایط فروش"
+  },
+  "Delivery": {
+    "es": "Envío",
+    "ar": "التوصيل",
+    "fa": "ارسال"
+  },
+  "Tax included": {
+    "es": "Impuestos incluidos",
+    "ar": "شامل الضريبة",
+    "fa": "با احتساب مالیات"
+  },
+  "Plus tax": {
+    "es": "Más impuestos",
+    "ar": "تضاف الضريبة",
+    "fa": "به‌علاوه مالیات"
+  },
+  "In stock": {
+    "es": "En stock",
+    "ar": "متوفر",
+    "fa": "موجود"
+  },
+  "Few left": {
+    "es": "Quedan pocos",
+    "ar": "بقي القليل",
+    "fa": "تعداد کمی مانده"
+  },
+  "Sold out": {
+    "es": "Agotado",
+    "ar": "نفد",
+    "fa": "ناموجود"
+  },
+  "Sold ahead": {
+    "es": "En preventa",
+    "ar": "طلب مسبق",
+    "fa": "پیش‌فروش"
+  },
+  "Best match": {
+    "es": "Más relevantes",
+    "ar": "الأقرب إلى بحثك",
+    "fa": "مرتبط‌ترین"
+  },
+  "Featured": {
+    "es": "Destacados",
+    "ar": "مختارة",
+    "fa": "برگزیده"
+  },
+  "Newest first": {
+    "es": "Más recientes",
+    "ar": "الأحدث أولاً",
+    "fa": "تازه‌ترین"
+  },
+  "Lowest price first": {
+    "es": "Precio más bajo",
+    "ar": "الأقل سعراً",
+    "fa": "ارزان‌ترین"
+  },
+  "Highest price first": {
+    "es": "Precio más alto",
+    "ar": "الأعلى سعراً",
+    "fa": "گران‌ترین"
+  },
+  "By name": {
+    "es": "Por nombre",
+    "ar": "حسب الاسم",
+    "fa": "به ترتیب نام"
+  },
+  "From %{price}": {
+    "es": "Desde {$price}",
+    "ar": "ابتداءً من {$price}",
+    "fa": "از {$price}"
+  },
+  "Up to %{price}": {
+    "es": "Hasta {$price}",
+    "ar": "حتى {$price}",
+    "fa": "تا {$price}"
+  },
+  "Before": {
+    "es": "Antes",
+    "ar": "قبل",
+    "fa": "قبلاً"
+  },
+  "You pay %{price}": {
+    "es": "Pagas {$price}",
+    "ar": "تدفع {$price}",
+    "fa": "مبلغ پرداختی {$price}"
+  },
+  "Filter": {
+    "es": "Filtrar",
+    "ar": "تصفية",
+    "fa": "فیلتر"
+  },
+  "Price": {
+    "es": "Precio",
+    "ar": "السعر",
+    "fa": "قیمت"
+  },
+  "From": {
+    "es": "Desde",
+    "ar": "من",
+    "fa": "از"
+  },
+  "Up to": {
+    "es": "Hasta",
+    "ar": "إلى",
+    "fa": "تا"
+  },
+  "Only what is in stock": {
+    "es": "Solo lo que hay en stock",
+    "ar": "المتوفر فقط",
+    "fa": "فقط کالاهای موجود"
+  },
+  "Show products": {
+    "es": "Ver productos",
+    "ar": "عرض المنتجات",
+    "fa": "نمایش محصولات"
+  },
+  "Remove": {
+    "es": "Quitar",
+    "ar": "إزالة",
+    "fa": "حذف"
+  },
+  "Clear all": {
+    "es": "Quitar todo",
+    "ar": "مسح الكل",
+    "fa": "پاک کردن همه"
+  },
+  "Order": {
+    "es": "Orden",
+    "ar": "الترتيب",
+    "fa": "ترتیب"
+  },
+  "for “%{words}”": {
+    "es": "para «{$words}»",
+    "ar": "لـ «{$words}»",
+    "fa": "برای «{$words}»"
+  },
+  "Try fewer or other words.": {
+    "es": "Prueba con menos palabras o con otras.",
+    "ar": "جرّب كلمات أقل أو كلمات أخرى.",
+    "fa": "کلمات کمتر یا دیگری را امتحان کنید."
+  },
+  "Show every product": {
+    "es": "Ver todos los productos",
+    "ar": "عرض كل المنتجات",
+    "fa": "نمایش همه محصولات"
+  },
+  "There is nothing in the shop yet.": {
+    "es": "Todavía no hay nada en la tienda.",
+    "ar": "لا يوجد شيء في المتجر بعد.",
+    "fa": "هنوز چیزی در فروشگاه نیست."
+  },
+  "Nothing was found.": {
+    "es": "No se ha encontrado nada.",
+    "ar": "لم نجد شيئاً.",
+    "fa": "چیزی پیدا نشد."
+  },
+  "Pages": {
+    "es": "Páginas",
+    "ar": "الصفحات",
+    "fa": "صفحه‌ها"
+  },
+  "Page %{page} of %{pages}": {
+    "es": "Página {$page} de {$pages}",
+    "ar": "صفحة {$page} من {$pages}",
+    "fa": "صفحه {$page} از {$pages}"
+  },
+  "Previous": {
+    "es": "Anterior",
+    "ar": "السابق",
+    "fa": "قبلی"
+  },
+  "Next": {
+    "es": "Siguiente",
+    "ar": "التالي",
+    "fa": "بعدی"
+  },
+  "Photos": {
+    "es": "Fotos",
+    "ar": "الصور",
+    "fa": "عکس‌ها"
+  },
+  "Swipe to see %{count} photos": {
+    "es": "Desliza para ver {$count} fotos",
+    "ar": "اسحب لرؤية {$count} صور",
+    "fa": "برای دیدن {$count} عکس بکشید"
+  },
+  "Sent by %{day}": {
+    "es": "Se envía antes del {$day}",
+    "ar": "يُرسل قبل {$day}",
+    "fa": "ارسال تا {$day}"
+  },
+  "In this set": {
+    "es": "En este conjunto",
+    "ar": "في هذه المجموعة",
+    "fa": "در این مجموعه"
+  },
+  "About it": {
+    "es": "Descripción",
+    "ar": "عن المنتج",
+    "fa": "درباره محصول"
+  },
+  "SKU": {
+    "es": "SKU",
+    "ar": "رمز المنتج",
+    "fa": "کد کالا"
+  },
+  "Goes well with it": {
+    "es": "Combina bien con",
+    "ar": "يناسبه أيضاً",
+    "fa": "همراه با آن"
+  },
+  "Currency": {
+    "es": "Moneda",
+    "ar": "العملة",
+    "fa": "واحد پول"
+  },
+  "More than %{count} products": {
+    "es": "Más de {$count} productos",
+    "ar": "أكثر من {$count} منتج",
+    "fa": "بیش از {$count} محصول"
+  },
+  "The shop is taking a break. You can look around, and buy when it is back.": {
+    "es": "La tienda está en pausa. Puedes mirar, y comprar cuando vuelva.",
+    "ar": "المتجر متوقف مؤقتاً. يمكنك التصفح والشراء عند عودته.",
+    "fa": "فروشگاه موقتاً بسته است. می‌توانید نگاه کنید و پس از بازگشت آن خرید کنید."
+  },
+  "%{count} products": {
+    "en": ".input {$count :number}\n.match $count\none {{{$count} product}}\n* {{{$count} products}}",
+    "es": ".input {$count :number}\n.match $count\none {{{$count} producto}}\n* {{{$count} productos}}",
+    "ar": ".input {$count :number}\n.match $count\nzero {{لا منتجات}}\none {{منتج واحد}}\ntwo {{منتجان}}\nfew {{{$count} منتجات}}\nmany {{{$count} منتجاً}}\n* {{{$count} منتج}}",
+    "fa": ".input {$count :number}\n.match $count\n* {{{$count} محصول}}"
+  }
+}

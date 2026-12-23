@@ -102,8 +102,8 @@ defmodule MishkaCommerce.Store.Area do
         label: gettext_noop("Languages and currencies"),
         path: "/admin/dashboard/commerce/languages",
         module: MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index,
-        parent: "commerce",
-        order: 130,
+        parent: "commerce.storefront",
+        order: 10,
         permissions: ["admin:dashboard:commerce:storefront"]
       },
       %{

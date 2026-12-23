@@ -1,0 +1,51 @@
+<article
+  :if={@item}
+  {@rest}
+  data-role="commerce-card"
+  data-product={@item.id}
+  class={["relative flex h-full flex-col gap-3 text-fg dark:text-fg-dark", card_class(@card)]}
+>
+  <div class={[
+    "relative overflow-hidden bg-sunk dark:bg-sunk-dark",
+    photo_class(@photo),
+    (@card == "plain" && "rounded-2xl") || ""
+  ]}>
+    <.component
+      component_name="commerce-picture"
+      site={site_name()}
+      photo={@item.photo}
+      name={@item.name}
+      quiet={true}
+      sizes="(min-width: 1024px) 280px, (min-width: 640px) 33vw, 50vw"
+    />
+    <span
+      :if={@item.note != :in_stock}
+      data-role="commerce-card-stock"
+      class="absolute start-3 top-3 rounded-full bg-surface px-2.5 py-1 text-xs font-medium text-fg dark:bg-surface-dark dark:text-fg-dark"
+    >
+      {@item.stock}
+    </span>
+  </div>
+
+  <div class={["flex flex-1 flex-col gap-1.5", (@card in ["framed", "edge"] && "px-4 pb-4") || ""]}>
+    <h3 class="text-base leading-snug font-medium break-words">
+      <.link
+        :if={@item.href}
+        navigate={@item.href}
+        class="after:absolute after:inset-0 after:content-[''] rounded-lg hover:text-brand dark:hover:text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
+      >
+        {@item.name}
+      </.link>
+      <span :if={is_nil(@item.href)}>{@item.name}</span>
+    </h3>
+    <p :if={@item.tagline} class="line-clamp-2 text-sm text-dim dark:text-dim-dark">
+      {@item.tagline}
+    </p>
+    <div class="mt-auto pt-1">
+      <.component component_name="commerce-price" site={site_name()} price={@item.price} />
+    </div>
+    <div :if={@buy != []} data-role="commerce-card-buy" class="relative z-[1] pt-2">
+      {render_slot(@buy, @item)}
+    </div>
+  </div>
+</article>

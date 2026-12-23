@@ -1,0 +1,35 @@
+<form
+  :for={action <- [shop(assigns)]}
+  :if={action}
+  {@rest}
+  method="get"
+  action={action}
+  role="search"
+  data-role="commerce-search"
+  class="flex w-full items-end gap-2"
+>
+  <.component
+    :if={@params["currency"]}
+    component_name="commerce-field"
+    site={site_name()}
+    kind="hidden"
+    name="currency"
+    value={@params["currency"]}
+  />
+  <.component
+    component_name="commerce-field"
+    site={site_name()}
+    kind="search"
+    name="q"
+    value={asked(@params)}
+    label={t("Search the shop")}
+    placeholder={t("Search the shop")}
+    quiet={true}
+  />
+  <button
+    type="submit"
+    class="min-h-11 flex-none rounded-xl bg-fg px-5 text-sm font-semibold text-page dark:bg-fg-dark dark:text-page-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
+  >
+    {t("Search")}
+  </button>
+</form>

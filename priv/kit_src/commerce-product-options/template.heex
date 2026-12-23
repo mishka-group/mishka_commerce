@@ -1,0 +1,36 @@
+<div
+  :if={@options != []}
+  {@rest}
+  data-role="commerce-options"
+  class="flex flex-col gap-5 text-fg dark:text-fg-dark"
+>
+  <div
+    :for={option <- @options}
+    role="group"
+    aria-label={option.name}
+    class="flex flex-col gap-2.5"
+  >
+    <p class="text-sm">
+      <span class="font-semibold">{option.name}</span>
+      <span :if={option.chosen} class="text-dim dark:text-dim-dark">{option.chosen}</span>
+    </p>
+    <div class="flex flex-wrap gap-2">
+      <.link
+        :for={value <- option.values}
+        patch={value.href}
+        aria-current={value.chosen? && "true"}
+        data-role="commerce-option"
+        class={[
+          "inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border px-4 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark",
+          (value.chosen? &&
+             "border-fg font-semibold ring-1 ring-fg dark:border-fg-dark dark:ring-fg-dark") ||
+            "border-edge hover:border-edge-hover dark:border-edge-dark",
+          value.gone? && "text-dim line-through dark:text-dim-dark"
+        ]}
+      >
+        {value.value}
+        <span :if={value.gone?} class="sr-only">{t("Sold out")}</span>
+      </.link>
+    </div>
+  </div>
+</div>
