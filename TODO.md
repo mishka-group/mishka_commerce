@@ -155,6 +155,12 @@ grep -rn "# TODO" lib
 - The plan's cap on products is asked for and always answers yes, until the plans lane gives
   `Limits` its numbers. It has no test until then.
 
+## Every action that holds other rows first
+
+- `EventLock.wait/2` comes before the rows an action locks ahead of its own write (`docs/agents/ash.md`). The sets and the
+  collections do it. The usual box (`Delivery.Changes.TheUsual`), the last pick-up point (`NotTheLast`), the places of a zone and the
+  order of the ways to pay (`Pay.Changes.MoveWay`) lock first and wait after, so two people at once can be told of an error there.
+
 ## Stock
 
 - The Stock page has no Import and Export, no "Ask Automation" and no order number in its log until those lanes land.

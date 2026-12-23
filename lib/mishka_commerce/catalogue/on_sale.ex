@@ -26,7 +26,9 @@ defmodule MishkaCommerce.Catalogue.OnSale do
   Two buyers who take the last units of two variants of one product each see the other's as still there. So a caller first
   waits for the products it is about, and only then looks at them. Products that are no sets are taken first and the sets
   after them, each by its id, and every caller has the stock levels it needs before it comes here: call it last, once in a
-  transaction. That is the order for all, so no two wait for each other.
+  transaction. That is the order for all, so no two wait for each other. An action whose event is logged has the lock of the
+  store's events before its own row, so a set waits for that one before it holds its parts
+  (`MishkaCommerce.Resources.Helpers.EventLock`).
 
   ## Telemetry
 
@@ -39,6 +41,7 @@ defmodule MishkaCommerce.Catalogue.OnSale do
   import Ash.Expr, only: [expr: 1]
 
   alias MishkaCommerce.Catalogue.Product
+  alias MishkaCommerce.Resources.Helpers.EventLock
   alias MishkaCommerce.Store.StoreProfile
 
   @at_once 500
@@ -100,6 +103,7 @@ defmodule MishkaCommerce.Catalogue.OnSale do
   def hold_parts([], _site_id), do: :ok
 
   def hold_parts(variant_ids, site_id) do
+    :ok = EventLock.wait(Product, site_id)
     hold(expr(exists(variants, id in ^variant_ids)), site_id)
     :ok
   end
