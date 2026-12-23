@@ -52,7 +52,7 @@ defmodule MishkaCommerce.Pay.Tax do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Localized
-  alias MishkaCommerce.{Events, Failure, PluginRun, Plugins, Settings}
+  alias MishkaCommerce.{Amount, Events, Failure, PluginRun, Plugins, Settings}
   alias MishkaCommerce.Pay.{Checkout, Connection, TaxAnswer, TaxRequest}
   alias MishkaCommerce.Plugin.TaxService
   alias MishkaPay.Provider
@@ -223,13 +223,13 @@ defmodule MishkaCommerce.Pay.Tax do
     end
   end
 
-  defp with_delivery(attrs, %{minor: minor} = delivery, site_id) when minor > 0 do
-    if Settings.get("commerce.tax.on_delivery", site_id),
+  defp with_delivery(attrs, nil, _site_id), do: attrs
+
+  defp with_delivery(attrs, delivery, site_id) do
+    if Money.positive?(delivery) and Settings.get("commerce.tax.on_delivery", site_id),
       do: Map.put(attrs, :delivery, delivery),
       else: attrs
   end
-
-  defp with_delivery(attrs, _nothing, _site_id), do: attrs
 
   defp same?(%TaxAnswer{free: false, hash: hash} = last, request, hash) do
     fresh?(last) and last.site_id == request.site_id and last.currency == request.currency
@@ -253,7 +253,7 @@ defmodule MishkaCommerce.Pay.Tax do
       site_id: request.site_id,
       currency: request.currency,
       in_prices: request.in_prices,
-      tax_minor: 0,
+      tax: Amount.of(request.currency, 0),
       free: true,
       basis: basis,
       expires_at: until(@free_seconds)
@@ -279,9 +279,9 @@ defmodule MishkaCommerce.Pay.Tax do
 
   defp checked({:ok, %TaxAnswer{} = answer}, request) do
     ours? = answer.site_id == request.site_id and answer.currency == request.currency
-    amounts = [answer.tax_minor, answer.delivery_minor | Enum.map(answer.lines, & &1.tax_minor)]
+    amounts = [answer.tax, answer.delivery | Enum.map(answer.lines, & &1.tax)]
 
-    if ours? and Enum.all?(amounts, &(is_integer(&1) and &1 >= 0)),
+    if ours? and Enum.all?(amounts, &counted_in?(&1, request.currency)),
       do: {:ok, answer},
       else: {:error, failed()}
   end
@@ -290,6 +290,11 @@ defmodule MishkaCommerce.Pay.Tax do
     do: {:error, sentence}
 
   defp checked(_wrong, _request), do: {:error, failed()}
+
+  defp counted_in?(%Money{currency: of} = amount, currency),
+    do: to_string(of) == currency and not Money.negative?(amount)
+
+  defp counted_in?(_no_amount, _currency), do: false
 
   defp kept({:ok, %{site_id: site_id} = answer}, service, basis, hash) do
     case basis(site_id, service) do
@@ -313,8 +318,8 @@ defmodule MishkaCommerce.Pay.Tax do
   turned it off since.
   """
   @spec record(TaxAnswer.t(), Checkout.t()) :: :ok | {:error, String.t()}
-  def record(%TaxAnswer{site_id: id, currency: currency} = answer, %Checkout{} = checkout)
-      when id == checkout.site_id and currency == checkout.currency and
+  def record(%TaxAnswer{site_id: id} = answer, %Checkout{} = checkout)
+      when id == checkout.site_id and answer.tax.currency == checkout.total.currency and
              answer.cart_id == checkout.cart_id and
              checkout.state == :settled and answer.key_set in [nil, checkout.key_set],
       do: told(answer, checkout.order_id)

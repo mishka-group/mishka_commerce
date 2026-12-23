@@ -12,6 +12,7 @@ defmodule MyShop.FixedTax do
     on_by_default: false,
     priority: 10
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Pay.TaxAnswer
 
   @percent 10
@@ -22,24 +23,26 @@ defmodule MyShop.FixedTax do
   @impl true
   def calculate(%{lines: lines, delivery: delivery, in_prices: in_prices} = request) do
     taxed =
-      for line <- lines, do: %{reference: line.reference, tax_minor: tax(line.amount, in_prices)}
+      for line <- lines, do: %{reference: line.reference, tax: tax(line.amount, in_prices)}
 
-    delivery = tax(delivery, in_prices)
+    delivery = if delivery, do: tax(delivery, in_prices)
+    parts = Enum.reject([delivery | Enum.map(taxed, & &1.tax)], &is_nil/1)
 
     TaxAnswer.builder(%{
       site_id: request.site_id,
       currency: request.currency,
       in_prices: in_prices,
       lines: taxed,
-      delivery_minor: delivery,
-      tax_minor: delivery + Enum.sum_by(taxed, & &1.tax_minor)
+      delivery: delivery,
+      tax: Amount.total(parts, request.currency)
     })
   end
 
   @impl true
   def record(_answer, _reference), do: :ok
 
-  defp tax(nil, _in_prices), do: 0
-  defp tax(%{minor: minor}, true), do: div(minor * @percent, 100 + @percent)
-  defp tax(%{minor: minor}, false), do: div(minor * @percent, 100)
+  defp tax(amount, false), do: Amount.percent(amount, @percent)
+
+  defp tax(amount, true),
+    do: amount |> Money.mult!(@percent) |> Money.div!(100 + @percent) |> Amount.round()
 end

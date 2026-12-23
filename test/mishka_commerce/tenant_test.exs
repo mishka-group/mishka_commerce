@@ -394,8 +394,7 @@ defmodule MishkaCommerce.TenantTest do
       way: "stripe:card",
       provider: "stripe",
       key_set: :test,
-      total_minor: 1,
-      currency: "USD"
+      total: Money.new(:USD, 1)
     }
   end
 

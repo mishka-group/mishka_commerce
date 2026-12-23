@@ -28,8 +28,7 @@ defmodule MishkaCommerce.Pay.Settling do
 
   require Ash.Query
 
-  alias MishkaCommerce.Money
-  alias MishkaCommerce.Pay
+  alias MishkaCommerce.{Amount, Pay}
   alias MishkaCommerce.Pay.{Checkout, Dispute, Figures, Moves, Payment, Tenant}
 
   @money [:paid, :authorized, :partially_refunded]
@@ -64,10 +63,11 @@ defmodule MishkaCommerce.Pay.Settling do
 
   def settle(%Checkout{}, %Payment{}, _order), do: {:error, :another_store}
 
-  def settle(%Checkout{total_minor: 0} = checkout, nil, order),
-    do: in_cart(checkout, &free(&1, &2, order))
-
-  def settle(%Checkout{}, nil, _order), do: {:error, :not_paid}
+  def settle(%Checkout{total: total} = checkout, nil, order) do
+    if Money.zero?(total),
+      do: in_cart(checkout, &free(&1, &2, order)),
+      else: {:error, :not_paid}
+  end
 
   defp in_cart(checkout, fun) do
     decided =
@@ -126,8 +126,7 @@ defmodule MishkaCommerce.Pay.Settling do
   @spec paid_in_full?(Checkout.t()) :: boolean()
   def paid_in_full?(%Checkout{} = checkout) do
     case Moves.now(checkout) do
-      %{state: :settled, total_minor: 0} -> true
-      %{state: :settled} = checkout -> checkout |> figures() |> full?()
+      %{state: :settled, total: total} = now -> Money.zero?(total) or full?(figures(now))
       _not_settled -> false
     end
   end
@@ -135,7 +134,7 @@ defmodule MishkaCommerce.Pay.Settling do
   defp figures(checkout),
     do: Figures.of(checkout.site_id, checkout.order_id, asked(checkout), checkout.key_set)
 
-  defp asked(%{for_order_id: nil} = checkout), do: Checkout.total(checkout)
+  defp asked(%{for_order_id: nil, total: total}), do: total
 
   defp asked(%{order_id: order_id, site_id: site_id} = checkout) do
     first =
@@ -143,11 +142,11 @@ defmodule MishkaCommerce.Pay.Settling do
       |> Ash.Query.filter(order_id == ^order_id and is_nil(for_order_id))
       |> Ash.read_one!(tenant: site_id, authorize?: false)
 
-    Checkout.total(first || checkout)
+    (first || checkout).total
   end
 
   defp full?(figures) do
-    figures.owed.minor == 0 and figures.refunded.minor == 0 and figures.going_back.minor == 0 and
+    Enum.all?([figures.owed, figures.refunded, figures.going_back], &Money.zero?/1) and
       not figures.disputed
   end
 
@@ -370,10 +369,10 @@ defmodule MishkaCommerce.Pay.Settling do
       payment.tenant != Tenant.name(checkout.site_id, checkout.key_set) ->
         {:error, :another_key_set}
 
-      payment.currency != checkout.currency ->
+      payment.currency != to_string(checkout.total.currency) ->
         {:error, :another_currency}
 
-      Pay.amount(payment) != Checkout.total(checkout) ->
+      not Amount.same?(Pay.amount(payment), checkout.total) ->
         {:error, :another_amount}
 
       true ->
@@ -390,7 +389,7 @@ defmodule MishkaCommerce.Pay.Settling do
     cond do
       order.cart_id != checkout.cart_id -> {:error, :another_cart}
       order.cart_version != checkout.cart_version -> {:error, :cart_changed}
-      order.total != Checkout.total(checkout) -> {:error, :another_total}
+      not Amount.same?(order.total, checkout.total) -> {:error, :another_total}
       true -> :ok
     end
   end
@@ -399,13 +398,17 @@ defmodule MishkaCommerce.Pay.Settling do
   defp owed(%{order_id: nil, for_order_id: nil}, _order, _of_order), do: :ok
 
   defp owed(checkout, %{total: total}, of_order) do
-    has = Enum.sum_by(of_order, &(Figures.taken(&1) - Pay.refunded(&1).minor))
-
     cond do
-      total.currency != checkout.currency -> {:error, :another_currency}
-      has + checkout.total_minor > total.minor -> {:error, :paid_twice}
+      total.currency != checkout.total.currency -> {:error, :another_currency}
+      Amount.compare(with_it(of_order, checkout.total), total) == :gt -> {:error, :paid_twice}
       true -> :ok
     end
+  end
+
+  defp with_it(of_order, asked) do
+    of_order
+    |> Enum.map(&Money.sub!(Figures.taken(&1), Pay.refunded(&1)))
+    |> Enum.reduce(asked, &Money.add!/2)
   end
 
   @doc """
@@ -422,7 +425,7 @@ defmodule MishkaCommerce.Pay.Settling do
     do: undisputed(checkout, payment, {:held, :held})
 
   defp standing(%{order_id: "" <> _}, payment) do
-    case {Figures.taken(payment) > 0, whole(payment)} do
+    case {Money.positive?(Figures.taken(payment)), whole(payment)} do
       {true, :ok} -> {:ok, {:settled, :ok}}
       {true, _not_all_of_it} -> {:ok, {:settled, :part}}
       {false, _nothing} -> {:error, :not_paid}
@@ -441,7 +444,7 @@ defmodule MishkaCommerce.Pay.Settling do
     do: with(:ok <- whole(payment), do: {:ok, {:settled, :ok}})
 
   defp part(payment) do
-    if Figures.taken(payment) > 0 and not disputed?(payment),
+    if Money.positive?(Figures.taken(payment)) and not disputed?(payment),
       do: {:ok, {:settled, :part}},
       else: {:error, :partly_taken}
   end

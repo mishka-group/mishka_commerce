@@ -17,9 +17,8 @@ defmodule MishkaCommerce.Pay.TaxServices.OfProvider do
     summary: gettext_noop("It counts the tax of each cart where you are registered."),
     priority: 50
 
-  alias MishkaCommerce.Pay
+  alias MishkaCommerce.{Amount, Pay}
   alias MishkaCommerce.Pay.{Tax, TaxAnswer, Tenant}
-  alias MishkaPay.Money, as: PayMoney
 
   @impl true
   def state(site_id) do
@@ -59,7 +58,7 @@ defmodule MishkaCommerce.Pay.TaxServices.OfProvider do
       for line <- request.lines do
         %{
           reference: line.reference,
-          amount: Pay.to_pay(line.amount),
+          amount: line.amount,
           quantity: line.quantity,
           tax_behavior: behavior
         }
@@ -75,18 +74,21 @@ defmodule MishkaCommerce.Pay.TaxServices.OfProvider do
     }
 
     if request.delivery,
-      do: Map.put(asked, :shipping, Pay.to_pay(request.delivery)),
+      do: Map.put(asked, :shipping, request.delivery),
       else: asked
   end
 
   defp with_code(item, nil), do: item
   defp with_code(item, code), do: Map.put(item, :tax_code, code)
 
-  defp answer(counted, request, account) do
-    lines =
-      Enum.map(counted.items, &%{reference: &1.reference, tax_minor: minor(&1.amount_tax)})
+  defp answer(counted, %{currency: currency} = request, account) do
+    nothing = Amount.of(currency, 0)
+    lines = Enum.map(counted.items, &%{reference: &1.reference, tax: &1.amount_tax || nothing})
 
-    tax = minor(counted.tax_amount_exclusive) + minor(counted.tax_amount_inclusive)
+    tax =
+      [counted.tax_amount_exclusive, counted.tax_amount_inclusive]
+      |> Enum.reject(&is_nil/1)
+      |> Amount.total(currency)
 
     TaxAnswer.builder(%{
       site_id: request.site_id,
@@ -94,17 +96,15 @@ defmodule MishkaCommerce.Pay.TaxServices.OfProvider do
       ref: counted.id,
       provider: account.provider,
       key_set: account.key_set,
-      currency: request.currency,
+      currency: currency,
       in_prices: request.in_prices,
-      tax_minor: tax,
-      delivery_minor: tax - Enum.sum_by(lines, & &1.tax_minor),
+      tax: tax,
+      delivery:
+        lines |> Enum.map(& &1.tax) |> Amount.total(currency) |> then(&Money.sub!(tax, &1)),
       lines: lines,
       expires_at: counted.expires_at
     })
   end
-
-  defp minor(nil), do: 0
-  defp minor(money), do: PayMoney.to_minor(money)
 
   @impl true
   def record(%{provider: provider, ref: ref} = answer, reference) do

@@ -8,14 +8,14 @@ defmodule MishkaCommerce.PayTest do
   import MishkaCommerce.Test.Pay
   import Phoenix.LiveViewTest, only: [render_component: 2]
 
-  alias MishkaCommerce.{Money, Pay}
+  alias MishkaCommerce.Pay
   alias MishkaCommerce.Pay.Way
   alias MishkaCommerce.Plugin.PayWay
   alias MishkaCommerceWeb.Components
 
   @paid "payment_intent.succeeded"
 
-  defp usd(minor), do: Money.new(minor, "USD") |> elem(1)
+  defp usd(minor), do: money(minor)
 
   defp asked(more) do
     asked =
@@ -35,7 +35,7 @@ defmodule MishkaCommerce.PayTest do
         more
       )
 
-    Map.put_new(asked, :snapshot, bought(max(asked.total.minor, 0)))
+    Map.put_new(asked, :snapshot, bought(max(minor(asked.total), 0)))
   end
 
   defp order(checkout, id) do
@@ -43,7 +43,7 @@ defmodule MishkaCommerce.PayTest do
       id: id,
       cart_id: checkout.cart_id,
       cart_version: checkout.cart_version,
-      total: Pay.Checkout.total(checkout)
+      total: checkout.total
     }
   end
 
@@ -351,8 +351,10 @@ defmodule MishkaCommerce.PayTest do
           method: "limited"
 
         @impl true
-        def fits?(%{total: %{minor: 13}}, _site_id), do: raise("broken")
-        def fits?(%{total: %{minor: minor}}, _site_id), do: minor <= 1000
+        def fits?(%{total: total}, _site_id) do
+          if Money.zero?(total), do: raise("broken")
+          Money.compare!(total, Money.new(:USD, 10)) != :gt
+        end
       end
 
       world = world() |> store(:kiln) |> plug_in(Limited) |> connected()
@@ -362,7 +364,7 @@ defmodule MishkaCommerce.PayTest do
       refute "stripe:limited" in Enum.map(Pay.ways(id, sale.(1001)), & &1.key)
 
       ExUnit.CaptureLog.capture_log(fn ->
-        refute "stripe:limited" in Enum.map(Pay.ways(id, sale.(13)), & &1.key)
+        refute "stripe:limited" in Enum.map(Pay.ways(id, sale.(0)), & &1.key)
       end)
     end
   end
@@ -410,7 +412,7 @@ defmodule MishkaCommerce.PayTest do
         assert {:ok, _given} = Pay.refund(payment, usd(500), reference: "r-1", by: by)
         worked(world)
         assert [%{status: :partially_refunded} = payment] = payments(world)
-        assert Pay.refunded(payment).minor == 500
+        assert minor(Pay.refunded(payment)) == 500
         refute Pay.paid_in_full?(asked)
       end
     end

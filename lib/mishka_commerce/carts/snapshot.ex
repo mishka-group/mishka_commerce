@@ -77,7 +77,7 @@ defmodule MishkaCommerce.Carts.Snapshot do
   alias MishkaCommerce.Catalogue.Look
   alias MishkaCommerce.Delivery.Helpers.WholeNumbers
   alias MishkaCommerce.Helpers.Shapes
-  alias MishkaCommerce.Money
+  alias MishkaCommerce.Money, as: Old
   alias MishkaCommerce.Offers.Applied
 
   defmodule Place do
@@ -101,7 +101,7 @@ defmodule MishkaCommerce.Carts.Snapshot do
   end
 
   guardedstruct authorized_fields: true do
-    field :currency, String.t(), enforce: true, validator: {Money, :currency_field}
+    field :currency, String.t(), enforce: true, validator: {Old, :currency_field}
     field :language, String.t(), derives: "validate(optional=[string, max_len=20])"
     field :email, String.t(), derives: "sanitize(trim) validate(optional=[string, max_len=320])"
     field :customer_id, String.t(), derives: "validate(optional=[uuid])"
@@ -360,8 +360,9 @@ defmodule MishkaCommerce.Carts.Snapshot do
 
   @doc "What the buyer pays."
   @spec total(t()) :: Money.t()
-  def total(%__MODULE__{total_minor: minor, currency: currency}) do
-    {:ok, total} = Money.new(minor, currency)
-    total
-  end
+  def total(%__MODULE__{total_minor: minor, currency: currency}), do: Old.at(minor, currency)
+
+  @doc "The tax in it, or on it."
+  @spec tax(t()) :: Money.t()
+  def tax(%__MODULE__{tax_minor: minor, currency: currency}), do: Old.at(minor, currency)
 end

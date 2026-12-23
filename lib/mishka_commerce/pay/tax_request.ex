@@ -11,18 +11,19 @@ defmodule MishkaCommerce.Pay.TaxRequest do
 
   use GuardedStruct
 
-  alias MishkaCommerce.Money
-
   guardedstruct authorized_fields: true do
     field :site_id, String.t(), enforce: true, derives: "validate(not_nil_value, string)"
     field :currency, String.t(), enforce: true, derives: "validate(not_nil_value, string)"
     field :in_prices, boolean(), enforce: true, doc: "Whether the amounts hold the tax already."
     field :address, map(), enforce: true, derives: "validate(not_nil_value, map)"
-    field :delivery, struct(), struct: Money, doc: "What is taxed of the delivery, nil for none."
+
+    field :delivery, Money.t(),
+      validator: {MishkaPay.Money, :signed_field},
+      doc: "What is taxed of the delivery, nil for none."
 
     sub_field :lines, list(struct()), structs: true do
       field :reference, String.t(), enforce: true, derives: "validate(string, not_empty)"
-      field :amount, struct(), enforce: true, struct: Money
+      field :amount, Money.t(), enforce: true, validator: {MishkaPay.Money, :signed_field}
       field :quantity, integer(), enforce: true, derives: "validate(integer, min_len=1)"
       field :tax_code, String.t(), derives: "validate(optional=[string])"
     end
@@ -45,8 +46,10 @@ defmodule MishkaCommerce.Pay.TaxRequest do
   defp reference(line), do: if(is_map(line), do: line[:reference])
   defp amount(line), do: if(is_map(line), do: line[:amount])
 
-  defp below?(amount), do: match?(%{minor: minor} when is_integer(minor) and minor < 0, amount)
-  defp other?(amount, currency), do: match?(%{currency: other} when other != currency, amount)
+  defp below?(amount), do: is_struct(amount, Money) and Money.negative?(amount)
+
+  defp other?(%Money{currency: other}, currency), do: to_string(other) != currency
+  defp other?(_none, _currency), do: false
 
   defp wrong(message), do: {:error, [%{field: :lines, action: :main_validator, message: message}]}
 end

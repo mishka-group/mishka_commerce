@@ -11,7 +11,7 @@ defmodule MishkaCommerce.Pay.LifeTest do
   use ExUnitProperties
 
   import MishkaCommerce.Test.Pay,
-    only: [bought: 3, connected: 3, connection: 1, payments: 1, worked: 1]
+    only: [bought: 3, connected: 3, connection: 1, minor: 1, payments: 1, worked: 1]
 
   import MishkaCommerce.Test.Provider, only: [now: 1, put: 4, set: 2]
   import MishkaCommerce.Test.Shop
@@ -75,17 +75,17 @@ defmodule MishkaCommerce.Pay.LifeTest do
            "an order of no attempt, or of two"
 
     assert first.cart_id == cart
-    assert first.total_minor == @prices[Snapshot.of(first).custom["cart"]]
+    assert minor(first.total) == @prices[Snapshot.of(first).custom["cart"]]
 
     for %{state: :settled} = attempt <- attempts, attempt.order_id == order.id do
       payment = Enum.find(payments, &(&1.id == attempt.payment_id))
       assert payment.order_id == order.id
       {asked, taken} = books(run, payment)
-      assert asked == attempt.total_minor, "settled by another sum"
+      assert asked == minor(attempt.total), "settled by another sum"
       assert taken > 0, "settled, and nothing was taken"
 
       if {order.id, :part} not in Orders.said(run.orders),
-        do: assert(taken == attempt.total_minor, "settled, and not all of it was taken")
+        do: assert(taken == minor(attempt.total), "settled, and not all of it was taken")
     end
 
     if Pay.paid_in_full?(first), do: paid!(run, order.id, first, payments)
@@ -93,13 +93,13 @@ defmodule MishkaCommerce.Pay.LifeTest do
 
   defp paid!(run, id, first, payments) do
     has = for payment <- payments, payment.order_id == id, do: net(run, payment)
-    assert Enum.sum(has) >= first.total_minor, "paid in full, says who?"
+    assert Enum.sum(has) >= minor(first.total), "paid in full, says who?"
     refute Enum.any?(payments, &(&1.order_id == id and &1.disputed))
   end
 
   # What the one that took the money says of a payment: what was asked and what it took.
   defp books(_run, %{provider: "offline"} = payment),
-    do: {Pay.amount(payment).minor, Pay.Figures.taken(payment)}
+    do: {minor(Pay.amount(payment)), minor(Pay.Figures.taken(payment))}
 
   defp books(run, payment) do
     kept = now(run.agent).payments[payment.provider_id]
@@ -111,7 +111,7 @@ defmodule MishkaCommerce.Pay.LifeTest do
     taken - refunded(run, payment)
   end
 
-  defp refunded(_run, %{provider: "offline"} = payment), do: Pay.refunded(payment).minor
+  defp refunded(_run, %{provider: "offline"} = payment), do: minor(Pay.refunded(payment))
   defp refunded(run, payment), do: now(run.agent).payments[payment.provider_id][:refunded] || 0
 
   # The other shop hears of every sale here, and none of them is its own to touch.
@@ -347,13 +347,13 @@ defmodule MishkaCommerce.Pay.LifeTest do
     cart = run.carts[who].id
 
     with %{total: total} = order <- Orders.all(run.orders)[cart] do
-      now = %{order | total: usd(total.minor + dearer)}
+      now = %{order | total: Money.add!(total, usd(dearer))}
       Orders.costs(run.orders, cart, now.total)
       :ok = Pay.order_changed(site_id(run.world), now)
       owed = Pay.figures(site_id(run.world), order.id, now.total).to_ask
 
       with {:ok, %{checkout: checkout}} <- rest(run.world, now, way) do
-        assert checkout.total_minor == owed.minor
+        assert minor(checkout.total) == minor(owed)
         worked(run.world)
       end
     end

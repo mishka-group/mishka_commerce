@@ -5,7 +5,7 @@
 defmodule MishkaCommerce.Pay.SendingBackTest do
   use MishkaCommerce.Test.Case, async: true
 
-  import MishkaCommerce.Test.Pay, only: [connection: 1]
+  import MishkaCommerce.Test.Pay, only: [connection: 1, minor: 1]
   import MishkaCommerce.Test.Shop
 
   alias MishkaCommerce.Pay
@@ -186,7 +186,7 @@ defmodule MishkaCommerce.Pay.SendingBackTest do
       payment = lost(now, usd(3000))
       Provider.set(now.provider, down: true)
       assert {:error, _sentence} = Pay.refund(payment, usd(3000), reference: "r-1")
-      assert MishkaCommerce.Pay.GoingBack.minor(row(now.world, now.id)) == 3000
+      assert minor(MishkaCommerce.Pay.GoingBack.asked(row(now.world, now.id))) == 3000
     end
 
     test "is not mistaken for one that somebody made at the provider's own page", now do
@@ -198,7 +198,7 @@ defmodule MishkaCommerce.Pay.SendingBackTest do
       })
 
       assert {:error, _refused} = Pay.refund(payment, usd(3000), reference: "r-1")
-      assert MishkaCommerce.Pay.GoingBack.minor(row(now.world, now.id)) == 0
+      assert minor(MishkaCommerce.Pay.GoingBack.asked(row(now.world, now.id))) == 0
       assert back(now) == {4000, 0}
     end
   end

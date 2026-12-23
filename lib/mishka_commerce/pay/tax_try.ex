@@ -11,7 +11,6 @@ defmodule MishkaCommerce.Pay.TaxTry do
   In the United States a rate is that of an address and not of a state alone, so a state is asked for at its capital.
   """
 
-  alias MishkaCommerce.Money
   alias MishkaCommerce.Pay.{Tax, TaxRegistration}
 
   @capitals %{
@@ -87,7 +86,7 @@ defmodule MishkaCommerce.Pay.TaxTry do
   def ask(site_id, %Money{} = items, place) do
     asked = %{
       cart_id: "try-" <> place.id,
-      currency: items.currency,
+      currency: to_string(items.currency),
       address: address(place),
       lines: [%{reference: "one", amount: items, quantity: 1, tax_code: nil}],
       delivery: nil,
@@ -107,12 +106,8 @@ defmodule MishkaCommerce.Pay.TaxTry do
   defp address(%{country: country, region: nil}), do: %{country: country}
   defp address(%{country: country, region: region}), do: %{country: country, state: region}
 
-  defp said(%Money{minor: minor} = items, %{tax_minor: tax, in_prices: inside?}) do
-    %{
-      items: items,
-      tax: %{items | minor: tax},
-      total: %{items | minor: if(inside?, do: minor, else: minor + tax)},
-      inside?: inside?
-    }
+  defp said(items, %{tax: tax, in_prices: inside?}) do
+    total = if inside?, do: items, else: Money.add!(items, tax)
+    %{items: items, tax: tax, total: total, inside?: inside?}
   end
 end

@@ -11,6 +11,7 @@ defmodule MishkaCommerce.Orders.TaxTold do
   require Ash.Query
 
   alias MishkaCommerce.Helpers.Shapes
+  alias MishkaCommerce.Money, as: Old
   alias MishkaCommerce.Orders.OrderLine
   alias MishkaCommerce.Pay.{Checkout, Tax, TaxAnswer}
 
@@ -46,17 +47,17 @@ defmodule MishkaCommerce.Orders.TaxTold do
         key_set: checkout.key_set,
         currency: order.currency,
         in_prices: order.tax_included,
-        tax_minor: order.tax_minor,
+        tax: Old.at(order.tax_minor, order.currency),
         lines: lines(order)
       })
 
     answer
   end
 
-  defp lines(%{id: id, site_id: site_id}) do
+  defp lines(%{id: id, site_id: site_id, currency: currency}) do
     OrderLine
     |> Ash.Query.for_read(:my_lines, %{order_id: id}, tenant: site_id, authorize?: false)
     |> Ash.read!()
-    |> Enum.map(&Map.take(&1, [:reference, :tax_minor]))
+    |> Enum.map(&%{reference: &1.reference, tax: Old.at(&1.tax_minor, currency)})
   end
 end

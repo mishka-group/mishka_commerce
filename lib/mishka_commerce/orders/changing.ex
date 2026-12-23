@@ -36,9 +36,11 @@ defmodule MishkaCommerce.Orders.Changing do
   use GuardedStruct
   use Gettext, backend: MishkaCmsCore.Gettext
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Buyers.Customer
   alias MishkaCommerce.Carts.Snapshot
   alias MishkaCommerce.Helpers.Shapes
+  alias MishkaCommerce.Money, as: Old
   alias MishkaCommerce.Orders.{Bill, Counting, GivingBack, Making, Order, Paying}
   alias MishkaCommerce.Pay
 
@@ -333,7 +335,7 @@ defmodule MishkaCommerce.Orders.Changing do
   defp waited(order) do
     case Paying.waiting(order) do
       nil -> nil
-      payment -> if Pay.amount(payment).minor != left_to_pay(order), do: payment
+      payment -> if Old.from_pay(Pay.amount(payment)).minor != left_to_pay(order), do: payment
     end
   end
 
@@ -381,13 +383,14 @@ defmodule MishkaCommerce.Orders.Changing do
   end
 
   @doc "What the store has of the order's money beyond what it costs, and has not sent back yet."
-  @spec too_much(struct()) :: MishkaCommerce.Money.t()
+  @spec too_much(struct()) :: Old.t()
   def too_much(%{id: id, site_id: site_id} = order) do
     total = Counting.total(order)
     figures = Pay.figures(site_id, id, total)
-    has = figures.paid.minor - figures.refunded.minor - figures.going_back.minor
-    over = if order.state == :ended, do: has, else: has - total.minor
-    %{total | minor: over |> max(0) |> min(GivingBack.left(order).minor)}
+    back = Money.add!(figures.refunded, figures.going_back)
+    owed = if order.state == :ended, do: back, else: Money.add!(back, total)
+    over = figures.paid |> Amount.left(owed) |> Old.from_pay()
+    %{over | minor: min(over.minor, GivingBack.left(order).minor)}
   end
 
   defp worded("" <> sentence, _otherwise), do: sentence

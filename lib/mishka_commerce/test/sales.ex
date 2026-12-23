@@ -24,7 +24,7 @@ defmodule MishkaCommerce.Test.Sales do
   import MishkaCommerce.Test.World
 
   alias MishkaCommerce.Carts.Snapshot
-  alias MishkaCommerce.{Money, Pay}
+  alias MishkaCommerce.Money, as: Old
   alias MishkaCommerce.Orders.{Counting, Flow, Placing}
   alias MishkaCommerce.Pay.{Payment, Tenant}
   alias MishkaCommerce.Test.World
@@ -68,8 +68,7 @@ defmodule MishkaCommerce.Test.Sales do
   @doc "The money of an order, all that is owed or `minor`, as a provider told of it."
   @spec pay(World.t(), struct(), non_neg_integer() | nil) :: struct()
   def pay(world, %{id: id, currency: currency} = order, minor \\ nil) do
-    {:ok, money} = Money.new(minor || order.total_minor, currency)
-    amount = Pay.to_pay(money).amount
+    amount = Old.at(minor || order.total_minor, currency).amount
     now = DateTime.utc_now()
 
     payment =

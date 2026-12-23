@@ -75,7 +75,7 @@ defmodule MishkaCommerce.CodeDesignTest do
   @makes %{"lib/mishka_commerce/amount.ex" => "it checks the text first"}
 
   # Names an amount shares with a text, a number or a list elsewhere.
-  @not_names [:amount, :given, :least, :most]
+  @not_names [:amount, :given, :least, :most, :total]
 
   @rounds %{"lib/mishka_commerce/amount.ex" => "the one place that says half up"}
 

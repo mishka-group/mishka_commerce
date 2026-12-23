@@ -15,6 +15,7 @@ defmodule MishkaCommerce.Pay.Opening do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Pay
   alias MishkaCommerce.Pay.{Checkout, Figures, Moves, Settling, Tenant, Tending}
 
@@ -54,15 +55,14 @@ defmodule MishkaCommerce.Pay.Opening do
   end
 
   defp for_order(site_id, %{id: order_id, total: total}, terms, attempts) do
-    %{to_ask: %{minor: minor}} = Figures.of(site_id, order_id, total, terms.key_set)
-    terms = Map.merge(terms, %{for_order_id: order_id, total_minor: minor, cart_version: "order"})
+    %{to_ask: owed} = Figures.of(site_id, order_id, total, terms.key_set)
+    terms = Map.merge(terms, %{for_order_id: order_id, total: owed, cart_version: "order"})
     open = Enum.filter(attempts, &Moves.payable?/1)
-    names = Map.keys(Map.delete(terms, :hold))
-    same = Enum.find(open, &(Map.take(&1, names) == Map.take(terms, names)))
+    same = Enum.find(open, &same?(&1, Map.delete(terms, :hold)))
 
     cond do
       Enum.any?(attempts, & &1.ended_order_id) -> {:error, Pay.cancelled()}
-      minor == 0 -> {:error, gettext("There is nothing to pay.")}
+      Money.zero?(owed) -> {:error, gettext("There is nothing to pay.")}
       Enum.any?(open, &Settling.money_on?/1) -> {:error, on_its_way()}
       same != nil -> {:ok, same}
       true -> {:new, written(site_id, Map.put(terms, :attempt, next(attempts)), attempts), open}
@@ -100,11 +100,14 @@ defmodule MishkaCommerce.Pay.Opening do
   end
 
   defp again(same, terms) do
-    asked = Map.drop(terms, [:hold, :snapshot])
-
-    if Moves.payable?(same) and Map.take(same, Map.keys(asked)) == asked,
+    if Moves.payable?(same) and same?(same, Map.drop(terms, [:hold, :snapshot])),
       do: {:ok, same},
       else: {:error, changed()}
+  end
+
+  defp same?(attempt, terms) do
+    {total, others} = Map.pop!(terms, :total)
+    Amount.same?(attempt.total, total) and Map.take(attempt, Map.keys(others)) == others
   end
 
   @doc "The cart is not what it was: ends the attempts of another version, but for one that has its money."
@@ -116,13 +119,16 @@ defmodule MishkaCommerce.Pay.Opening do
   @doc "The order costs something else now: ends what was opened to pay it, when it asks for more or less than is owed."
   @spec order_changed(String.t(), %{
           :id => String.t(),
-          :total => MishkaCommerce.Money.t(),
+          :total => Money.t(),
           optional(atom()) => any()
         }) :: :ok
   def order_changed(site_id, %{id: order_id, total: total}) do
     ends(site_id, group(site_id, order_id), fn attempt ->
       attempt.for_order_id == order_id and
-        Figures.of(site_id, order_id, total, attempt.key_set).to_ask != Checkout.total(attempt)
+        not Amount.same?(
+          Figures.of(site_id, order_id, total, attempt.key_set).to_ask,
+          attempt.total
+        )
     end)
   end
 
@@ -146,8 +152,11 @@ defmodule MishkaCommerce.Pay.Opening do
           {:ok, %{url: String.t() | nil, checkout: Checkout.t()}} | {:error, String.t()}
   def open(%Checkout{checkout_id: "" <> _} = checkout, _attrs), do: reopen(checkout)
 
-  # Nothing to pay, so no provider and no page. Its order can be placed at once.
-  def open(%Checkout{total_minor: 0} = checkout, _attrs) do
+  def open(%Checkout{} = checkout, attrs) do
+    if Money.zero?(checkout.total), do: free(checkout), else: asked(checkout, attrs)
+  end
+
+  defp free(checkout) do
     case Moves.move(checkout, :open, %{}, from: [:opening]) do
       {:ok, open} -> {:ok, %{url: nil, checkout: open}}
       {:lost, %{state: :open} = open} -> {:ok, %{url: nil, checkout: open}}
@@ -155,7 +164,7 @@ defmodule MishkaCommerce.Pay.Opening do
     end
   end
 
-  def open(%Checkout{} = checkout, attrs) do
+  defp asked(checkout, attrs) do
     asked = Pay.span(:checkout, checkout, fn -> MishkaPay.checkout(attrs) end)
 
     with {:ok, %{id: page, url: url}} <- Pay.worded(asked) do

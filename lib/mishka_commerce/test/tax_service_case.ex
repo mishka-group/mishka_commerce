@@ -17,7 +17,7 @@ defmodule MishkaCommerce.Test.TaxServiceCase do
 
   use ExUnit.CaseTemplate
 
-  alias MishkaCommerce.Money
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Pay.{TaxAnswer, TaxRequest}
   alias MishkaCommerce.Test.PluginCase
 
@@ -46,7 +46,7 @@ defmodule MishkaCommerce.Test.TaxServiceCase do
       assert answer.in_prices == in_prices
 
       lines = Enum.map(request.lines, &TaxAnswer.of_line(answer, &1.reference))
-      assert Enum.sum(lines) + answer.delivery_minor == answer.tax_minor
+      assert Amount.same?(Enum.reduce(lines, answer.delivery, &Money.add!/2), answer.tax)
       assert :ok = plugin.record(answer, Ecto.UUID.generate())
     end
   end
@@ -55,7 +55,7 @@ defmodule MishkaCommerce.Test.TaxServiceCase do
 
   defp request(store, in_prices) do
     currency = store.profile.currency
-    amount = &(&1 |> Money.new(currency) |> elem(1))
+    amount = &Amount.of(currency, &1)
 
     {:ok, request} =
       TaxRequest.builder(%{
@@ -64,10 +64,10 @@ defmodule MishkaCommerce.Test.TaxServiceCase do
         in_prices: in_prices,
         address: %{country: "US", postal_code: "10001", state: "NY"},
         lines: [
-          %{reference: "one", amount: amount.(1000), quantity: 1},
-          %{reference: "two", amount: amount.(2500), quantity: 3}
+          %{reference: "one", amount: amount.(10), quantity: 1},
+          %{reference: "two", amount: amount.(25), quantity: 3}
         ],
-        delivery: amount.(500)
+        delivery: amount.(5)
       })
 
     request

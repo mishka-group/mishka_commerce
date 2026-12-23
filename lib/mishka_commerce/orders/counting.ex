@@ -27,7 +27,8 @@ defmodule MishkaCommerce.Orders.Counting do
 
   require Ash.Query
 
-  alias MishkaCommerce.{Events, Money, Pay, Settings}
+  alias MishkaCommerce.{Amount, Events, Pay, Settings}
+  alias MishkaCommerce.Money, as: Old
   alias MishkaCommerce.Orders.Helpers.Path
   alias MishkaCommerce.Orders.Order
   alias MishkaCommerce.Pay.Checkout
@@ -37,10 +38,7 @@ defmodule MishkaCommerce.Orders.Counting do
 
   @doc "What the buyer pays for the order."
   @spec total(struct()) :: Money.t()
-  def total(%{total_minor: minor, currency: currency}) do
-    {:ok, total} = Money.new(minor, currency)
-    total
-  end
+  def total(%{total_minor: minor, currency: currency}), do: Old.at(minor, currency)
 
   @doc "Counts the money of an order and writes it, in one transaction. nil for an order the store has not."
   @spec count(String.t(), String.t()) :: {:ok, Order.t() | nil} | {:error, term()}
@@ -71,8 +69,8 @@ defmodule MishkaCommerce.Orders.Counting do
     counted = %{
       payment_way: order.payment_way,
       payment_state: state(order, figures),
-      paid_minor: figures.paid.minor,
-      refunded_minor: figures.refunded.minor,
+      paid_minor: Old.from_pay(figures.paid).minor,
+      refunded_minor: Old.from_pay(figures.refunded).minor,
       disputed: figures.disputed,
       risk: figures.risk
     }
@@ -133,29 +131,38 @@ defmodule MishkaCommerce.Orders.Counting do
     )
   end
 
-  defp state(%{total_minor: 0}, %{paid: %{minor: 0}}), do: :paid
-
-  defp state(order, %{paid: %{minor: 0}} = figures) do
+  defp state(order, %{paid: paid} = figures) do
     cond do
-      figures.coming.minor > 0 and held?(order) -> :held
-      figures.coming.minor > 0 and at_the_door?(order) -> :on_delivery
-      figures.coming.minor > 0 -> :awaiting
+      Money.positive?(paid) -> with_money(order, total(order), figures)
+      Money.zero?(total(order)) -> :paid
+      true -> without_money(order, Money.positive?(figures.coming))
+    end
+  end
+
+  defp without_money(order, coming?) do
+    cond do
+      coming? and held?(order) -> :held
+      coming? and at_the_door?(order) -> :on_delivery
+      coming? -> :awaiting
       attempts?(order, [:closed]) -> :failed
       true -> :awaiting
     end
   end
 
-  defp state(%{total_minor: total} = order, %{paid: %{minor: paid}} = figures) do
-    %{refunded: %{minor: refunded}, coming: %{minor: coming}} = figures
+  defp with_money(order, total, %{paid: paid, refunded: refunded, coming: coming}) do
+    short? = Amount.compare(paid, total) == :lt
 
     cond do
-      refunded >= paid -> :refunded
-      refunded > 0 -> :partly_refunded
-      paid < total and paid + coming >= total and held?(order) -> :held
-      paid < total -> :part_paid
+      Amount.compare(refunded, paid) != :lt -> :refunded
+      Money.positive?(refunded) -> :partly_refunded
+      short? and enough?(paid, coming, total) and held?(order) -> :held
+      short? -> :part_paid
       true -> :paid
     end
   end
+
+  defp enough?(paid, coming, total),
+    do: paid |> Money.add!(coming) |> Amount.compare(total) != :lt
 
   @doc "Whether money for the order is held on a card."
   @spec held?(struct()) :: boolean()

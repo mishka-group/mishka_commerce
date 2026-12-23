@@ -18,7 +18,7 @@ defmodule MishkaCommerce.Orders.Changes.Cancelled do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias Ash.Changeset
-  alias MishkaCommerce.{Buyers, Offers, Pay, Stock}
+  alias MishkaCommerce.{Amount, Buyers, Offers, Pay, Stock}
   alias MishkaCommerce.Money, as: Old
   alias MishkaCommerce.Orders.{Counting, Signals}
 
@@ -54,8 +54,8 @@ defmodule MishkaCommerce.Orders.Changes.Cancelled do
 
   defp holds_money?(%{id: id, site_id: site_id} = order) do
     figures = Pay.figures(site_id, id, Counting.total(order))
-    kept = figures.paid.minor - figures.refunded.minor - figures.going_back.minor
-    kept > 0 or Counting.held?(order)
+    back = Money.add!(figures.refunded, figures.going_back)
+    Amount.compare(figures.paid, back) == :gt or Counting.held?(order)
   end
 
   @doc "Gives back what the order that just ended had taken."

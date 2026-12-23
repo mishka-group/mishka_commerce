@@ -6,9 +6,10 @@ defmodule MishkaCommerce.Pay.OwedTest do
   # What an order owes, a second payment of it, and what goes back.
   use MishkaCommerce.Test.Case, async: true
 
-  import MishkaCommerce.Test.Pay, only: [payments: 1]
+  import MishkaCommerce.Test.Pay, only: [minor: 1, payments: 1]
   import MishkaCommerce.Test.Shop
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Pay
   alias MishkaCommerce.Pay.{Moves, Tending}
   alias MishkaCommerce.Test.{Orders, Provider}
@@ -31,7 +32,7 @@ defmodule MishkaCommerce.Pay.OwedTest do
 
     for name <- [:paid, :refunded, :going_back, :coming, :owed, :to_ask],
         into: %{},
-        do: {name, Map.fetch!(figures, name).minor}
+        do: {name, minor(Map.fetch!(figures, name))}
   end
 
   # Without the marks that keep an amount together in a line written from right to left.
@@ -54,7 +55,7 @@ defmodule MishkaCommerce.Pay.OwedTest do
     assert {:ok, %{url: url, checkout: again}} = rest(world, order)
     assert {:ok, %{url: ^url, checkout: %{id: id}}} = rest(world, order)
     assert id == again.id
-    assert again.total_minor == 5000
+    assert minor(again.total) == 5000
 
     world |> paid(provider, again) |> drive()
     assert %{state: :settled, order_id: order_id} = Moves.now(again)
@@ -71,7 +72,8 @@ defmodule MishkaCommerce.Pay.OwedTest do
     dearer = %{order | total: usd(7000)}
     Orders.costs(now.orders, checkout.cart_id, dearer.total)
 
-    assert {:ok, %{checkout: %{total_minor: 2000} = rest}} = rest(world, dearer)
+    assert {:ok, %{checkout: rest}} = rest(world, dearer)
+    assert minor(rest.total) == 2000
     # Another way ends the one before; the same sum of the same order is never open twice.
     assert [_one] = world |> attempts() |> Enum.filter(&Moves.payable?/1)
 
@@ -238,7 +240,12 @@ defmodule MishkaCommerce.Pay.OwedTest do
       world = shop()
       %{payment: payment, order: order} = ordered(world)
       at = DateTime.utc_now() |> DateTime.add(-1, :second) |> DateTime.to_iso8601()
-      sent = %{refunds: [%{reference: "a", minor: 100, state: "sent", id: "re_1", at: at}]}
+
+      sent = %{
+        refunds: [
+          %{reference: "a", amount: Amount.kept(usd(100)), state: "sent", id: "re_1", at: at}
+        ]
+      }
 
       Pay.Settling.write(payment, :system_going_back, %{
         going_back: sent,

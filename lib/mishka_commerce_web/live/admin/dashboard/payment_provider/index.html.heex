@@ -296,9 +296,9 @@ SPDX-License-Identifier: Apache-2.0
         testid="commerce-provider-costs"
       >
         <Components.facts lines>
-          <:fact label={gettext("Went through it")}>{Money.format(@sums.paid)}</:fact>
+          <:fact label={gettext("Went through it")}>{Amount.words(@sums.paid)}</:fact>
           <:fact label={gettext("Payments")}>{Localized.number(@sums.through)}</:fact>
-          <:fact label={gettext("Provider fees")}>{Money.format(@sums.fees)}</:fact>
+          <:fact label={gettext("Provider fees")}>{Amount.words(@sums.fees)}</:fact>
           <:fact label={gettext("Of what it moved")}>
             {Words.percent(Report.share(@sums.fees, @sums.paid))}
           </:fact>

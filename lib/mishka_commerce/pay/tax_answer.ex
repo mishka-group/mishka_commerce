@@ -5,12 +5,14 @@
 defmodule MishkaCommerce.Pay.TaxAnswer do
   @moduledoc """
   The tax of a cart (`MishkaCommerce.Pay.Tax.calculate/3`), kept in its snapshot and copied to the order. The
-  amounts are whole numbers of the currency's smallest unit. `lines` has the tax of each line,
+  amounts are of its `currency`, and what is left out is nothing. `lines` has the tax of each line,
   under the reference it was asked with (`of_line/2`).
   With `in_prices` the tax is part of what the lines cost already; without it, it is added.
   """
 
   use GuardedStruct
+
+  alias MishkaCommerce.Amount
 
   guardedstruct authorized_fields: true do
     field :site_id, String.t(), enforce: true, derives: "validate(not_nil_value, string)"
@@ -25,20 +27,18 @@ defmodule MishkaCommerce.Pay.TaxAnswer do
     field :currency, String.t(), enforce: true, derives: "validate(not_nil_value, string)"
     field :in_prices, boolean(), enforce: true
 
-    field :tax_minor, integer(),
+    field :tax, struct(),
       enforce: true,
-      derives: "validate(not_nil_value, integer, min_len=0)"
+      validator: {MishkaPay.Money, :field},
+      doc: "All of it: a `Money`, or the map JSON gives."
 
-    field :delivery_minor, integer(),
-      default: 0,
-      derives: "validate(not_nil_value, integer, min_len=0)"
+    field :delivery, struct(),
+      validator: {MishkaPay.Money, :field},
+      doc: "What of it is on the delivery."
 
     sub_field :lines, [struct()], structs: true, authorized_fields: true, default: [] do
       field :reference, String.t(), enforce: true, derives: "validate(not_nil_value, string)"
-
-      field :tax_minor, integer(),
-        enforce: true,
-        derives: "validate(not_nil_value, integer, min_len=0)"
+      field :tax, struct(), enforce: true, validator: {MishkaPay.Money, :field}
     end
 
     field :free, boolean(), default: false, doc: "Whether the buyer pays no tax at all."
@@ -51,9 +51,21 @@ defmodule MishkaCommerce.Pay.TaxAnswer do
       doc: "Until when it may be used. One with no end is never used again."
   end
 
-  @doc "The tax of the line `reference`, 0 for one the answer does not have."
-  @spec of_line(t(), String.t()) :: non_neg_integer()
-  def of_line(%__MODULE__{lines: lines}, reference) do
-    Enum.find_value(lines, 0, &(&1.reference == reference && &1.tax_minor))
+  @doc false
+  def main_validator(%{currency: currency} = given) do
+    amounts = [given[:tax], given[:delivery] | Enum.map(given[:lines] || [], &Map.get(&1, :tax))]
+
+    if amounts |> Enum.map(&Amount.held/1) |> Enum.all?(&in_currency?(&1, currency)),
+      do: {:ok, Map.put(given, :delivery, given[:delivery] || Amount.of(currency, 0))},
+      else: {:error, [%{field: :tax, action: :main_validator, message: "is of its currency"}]}
+  end
+
+  defp in_currency?(nil, _currency), do: true
+  defp in_currency?(%Money{currency: of}, currency), do: to_string(of) == currency
+
+  @doc "The tax of the line `reference`, nothing for one the answer does not have."
+  @spec of_line(t(), String.t()) :: Money.t()
+  def of_line(%__MODULE__{lines: lines, currency: currency}, reference) do
+    Enum.find_value(lines, &(&1.reference == reference && &1.tax)) || Amount.of(currency, 0)
   end
 end
