@@ -35,7 +35,8 @@ defmodule MishkaCommerce.Delivery do
         {:refuse, sentence} -> back_to_the_delivery_step(sentence)
       end
 
-  Only `:ok` is a price the buyer agreed to. An estimate, and an offer that still depends on a postcode, are refused.
+  Only `:ok` is a price the buyer agreed to. An estimate, and an offer that still depends on a postcode, are refused. A buyer
+  who fetches the order needs no address, so a pickup is no estimate.
 
   ## What a visitor is told: `promise/1`
 
@@ -57,7 +58,6 @@ defmodule MishkaCommerce.Delivery do
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCommerce.Catalogue
   alias MishkaCommerce.Catalogue.Product
-  alias MishkaCommerce.Countries
   alias MishkaCommerce.Countries
 
   alias MishkaCommerce.Delivery.{
@@ -116,11 +116,11 @@ defmodule MishkaCommerce.Delivery do
     with {:ok, answer} <- offers(facts, opts), do: chosen(answer, key, seen)
   end
 
-  defp chosen(%{estimate: true, status: :offered}, _key, _seen),
-    do: {:refuse, gettext("Say where your order goes first.")}
-
   defp chosen(answer, key, seen) do
     case Answer.fetch(answer, key) do
+      {:ok, %{estimate: true}} ->
+        {:refuse, gettext("Say where your order goes first.")}
+
       {:ok, %{depends_on: nil, price_minor: ^seen} = offer} ->
         {:ok, offer}
 

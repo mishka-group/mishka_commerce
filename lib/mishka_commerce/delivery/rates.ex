@@ -101,12 +101,14 @@ defmodule MishkaCommerce.Delivery.Rates do
         asks_postcode: asks_postcode?(facts, asked),
         status: status,
         zone: facts.zone && Map.take(facts.zone, [:id, :name]),
-        offers: for({:ok, offer} <- found, do: offer),
+        offers: for({:ok, offer} <- found, do: Map.put(offer, :estimate, guess?(offer, asked))),
         left_out: for({:left_out, left} <- found, left.why != :none, do: left)
       })
 
     answer
   end
+
+  defp guess?(%{kind: kind}, %{country: country}), do: is_nil(country) and kind != :pickup
 
   defp asks_postcode?(%{local: %{by: :postcode}}, _asked), do: true
   defp asks_postcode?(%{local: %{by: :distance}}, %{site_id: site_id}), do: measures?(site_id)

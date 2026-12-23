@@ -14,8 +14,9 @@ defmodule MishkaCommerce.Delivery.Answer do
     * `:nothing_to_send`: nothing of the cart goes in a parcel, so there is nothing to choose.
 
   `offers` come in the order a buyer sees them, and the first is picked. An offer whose `depends_on` is set was given to a
-  buyer whose postcode or distance is not known yet, and is asked again once it is. Neither such an offer nor any of an
-  `estimate` can be chosen (`MishkaCommerce.Delivery.choose/3`).
+  buyer whose postcode or distance is not known yet, and is asked again once it is. An offer of an
+  `estimate` says so itself, except a pickup, which needs no address. Neither kind can be chosen
+  (`MishkaCommerce.Delivery.choose/3`).
 
   `left_out` is what is not offered to this cart, for the seller's eyes, and `why`:
 
@@ -109,6 +110,11 @@ defmodule MishkaCommerce.Delivery.Answer do
       field :valid_until, DateTime.t(), doc: "Till when the courier holds the price."
       dynamic_field :custom
       field :depends_on, atom(), derives: "validate(enum=Atom[postcode::distance])"
+
+      field :estimate, boolean(),
+        default: false,
+        derives: "validate(boolean)",
+        doc: "Whether nobody said where it goes, so the price is a guess."
     end
 
     sub_field :left_out, list(struct()), structs: true, authorized_fields: true, default: [] do
@@ -168,6 +174,8 @@ defmodule MishkaCommerce.Delivery.Answer do
 
   `off_minor:` is what a discount takes off the delivery (`MishkaCommerce.Offers.Applied`, `delivery_off_minor`). The buyer
   pays `delivery_minor`, and `price_minor` of the delivery stays what the way cost.
+
+  An offer that is not settled says so here too, by its `estimate` or `depends_on`, and the snapshot refuses it.
   """
   @spec to_snapshot(struct(), keyword()) :: %{delivery: map(), delivery_minor: non_neg_integer()}
   def to_snapshot(%{price_minor: minor, place: place} = offer, opts \\ []) do
@@ -186,9 +194,14 @@ defmodule MishkaCommerce.Delivery.Answer do
         :valid_until,
         :needs_label,
         :pickup_point_id,
+        :estimate,
         :custom
       ])
-      |> Map.merge(%{kind: to_string(offer.kind), pickup: place && Map.from_struct(place)})
+      |> Map.merge(%{
+        kind: to_string(offer.kind),
+        depends_on: offer.depends_on && to_string(offer.depends_on),
+        pickup: place && Map.from_struct(place)
+      })
       |> Map.reject(fn {_name, value} -> value in [nil, "", %{}] end)
 
     %{
