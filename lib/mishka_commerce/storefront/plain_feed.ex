@@ -5,7 +5,8 @@
 defmodule MishkaCommerce.Storefront.PlainFeed do
   @moduledoc """
   The feed Commerce has by itself: every product with a photo and a price, as RSS with the names of its fields most shopping
-  sites read (`g:price`, `g:availability`), one item a variant. It asks for no barcode.
+  sites read (`g:price`, `g:availability`), one item a variant. It asks for no barcode. A sign XML 1.0 has no place for is
+  left out of a text.
   """
 
   use MishkaCommerce.Plugin.Feed,
@@ -64,7 +65,6 @@ defmodule MishkaCommerce.Storefront.PlainFeed do
   defp tag(_name, nil), do: []
   defp tag(name, text), do: ["<", name, ">", safe(text), "</", name, ">\n"]
 
-  # What XML 1.0 has no place for is left out, and the rest written as text.
   defp safe(text) do
     text
     |> String.replace(

@@ -11,7 +11,8 @@ defmodule MishkaCommerce.Storefront.Policies do
   Commerce never makes one live: `start/3` writes a draft from a text to begin with, and a person reads it, changes it and
   publishes it. The text is for reading, not advice of a lawyer, and says so on the admin page.
 
-  A state is `:missing`, `:draft` or `:live`.
+  A state is `:missing`, `:draft` or `:live`, and who keeps the storefront sees it without a right to the CMS's own pages. A text of a
+  plugin and the name of a store are written as text, never as markup of the page.
   """
 
   require Ash.Query
@@ -101,7 +102,6 @@ defmodule MishkaCommerce.Storefront.Policies do
     end
   end
 
-  # Whether a page is there is no secret of the admin who keeps the storefront, who may not have the CMS's own pages.
   defp pages(site_id) do
     Page
     |> Ash.Query.for_read(:read_any, %{}, authorize?: false)
@@ -195,7 +195,6 @@ defmodule MishkaCommerce.Storefront.Policies do
     """
   end
 
-  # Text of a plugin or of a store's name is never read as markup of the page.
   defp plain(text) do
     text
     |> Phoenix.HTML.html_escape()

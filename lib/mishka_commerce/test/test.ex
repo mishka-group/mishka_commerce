@@ -88,16 +88,20 @@ defmodule MishkaCommerce.Test do
   end
 
   @doc """
-  A new store: a site, set up as an install sets it up. `overrides` are the site's
+  A new store: a site, set up as an install sets it up, without the pages of the shop (`open/2`). `overrides` are the site's
   (`MishkaCmsCore.Test.Factory.create_site!/1`).
   """
   @spec store(keyword()) :: store()
   def store(overrides \\ []), do: overrides |> Factory.create_site!() |> open()
 
-  @doc "Makes `site` a store."
-  @spec open(struct()) :: store()
-  def open(site) do
-    {:ok, _report} = Provision.ensure!(site.id, %{}, actor: account(nil, ["*"]))
+  @doc """
+  Makes `site` a store. `shop: true` writes the pages, the blocks and the words of the shop too, as an install does: few tests look
+  at them, and they are three quarters of the work.
+  """
+  @spec open(struct(), keyword()) :: store()
+  def open(site, opts \\ []) do
+    {:ok, _report} =
+      Provision.ensure!(site.id, %{}, actor: account(nil, ["*"]), shop: opts[:shop] == true)
 
     %{site: site, profile: MishkaCommerce.store_profile!(tenant: site.id, authorize?: false)}
   end

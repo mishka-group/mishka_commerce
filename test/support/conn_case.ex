@@ -6,7 +6,7 @@ defmodule MishkaCommerce.ConnCase do
   @moduledoc """
   Test case for the admin pages: a sandboxed connection, `localhost` served as the CMS serves its
   first site (`MishkaCmsCore.Test.Admin.serve_localhost!/1`), and `conn` signed in as a master.
-  `@tag :store` makes that site a store too (`MishkaCommerce.Test.open/1`), as `store`.
+  `@tag :store` makes that site a store too (`MishkaCommerce.Test.open/2`), as `store`, and `@tag store: :shop` one with its pages.
 
   A page reads its site from a cache of the whole node, so a module that uses this is `async: false`.
   """
@@ -35,7 +35,12 @@ defmodule MishkaCommerce.ConnCase do
     served = Admin.serve_localhost!(%{})
 
     if tags[:store],
-      do: Map.put(served, :store, MishkaCommerce.Test.open(served.site)),
+      do:
+        Map.put(
+          served,
+          :store,
+          MishkaCommerce.Test.open(served.site, shop: tags[:store] == :shop)
+        ),
       else: served
   end
 

@@ -12,7 +12,8 @@ defmodule MishkaCommerce.Storefront.Hooks.PageSeo do
   the others of `var_docs`.
 
   The address is always the plain one: a product read in another currency or with a variant chosen is the same product, and a
-  search or a narrowed list asks not to be kept (`noindex, follow`).
+  search or a narrowed list, of which there is no end, asks not to be kept (`noindex, follow`). The words the page was made with are
+  said in its language, and what a seller wrote as it is.
 
   A store turns the rich data and the drawn share picture on and off (`commerce.storefront.rich_data`,
   `commerce.storefront.share_picture`); without the picture a link shows the photo of the product.
@@ -68,10 +69,8 @@ defmodule MishkaCommerce.Storefront.Hooks.PageSeo do
     }
   end
 
-  # What the page was made with is said in the language of the page, what a seller wrote as it is.
   defp ours(text), do: if(text in Pages.first_words(), do: Words.said(text), else: text)
 
-  # A search and a narrowed list have no end of addresses, each a part of what the plain one has.
   defp narrowed(params) when is_map(params) do
     if Enum.any?(Listing.parameters(), &is_map_key(params, &1)),
       do: [Seo.stored_tag("meta", %{"name" => "robots"}, "noindex, follow")],

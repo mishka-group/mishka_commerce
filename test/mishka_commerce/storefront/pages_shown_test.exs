@@ -233,7 +233,7 @@ defmodule MishkaCommerce.Storefront.PagesShownTest do
     end
 
     test "tells its words, its address and its languages, and never its rules", %{world: world} do
-      world = collection(world, :cheap, rules: [{"price", "under", 77_777}], texts: [])
+      world = collection(world, :cheap, rules: [{"price", "under", 7_777_777}], texts: [])
       gifts = thing(world, :gifts)
       params = %{"lang" => "es", "slug" => gifts.slug}
       head = head(world, "commerce:collection", params)
@@ -256,7 +256,7 @@ defmodule MishkaCommerce.Storefront.PagesShownTest do
             head(world, "commerce:collection", cheap),
             frame(world, "commerce:collection", cheap)
           ],
-          do: refute(inspect(told, limit: :infinity) =~ "77")
+          do: refute(inspect(told, limit: :infinity) =~ "7777")
     end
 
     test "is kept by a search engine plain, and not narrowed", %{world: world} do

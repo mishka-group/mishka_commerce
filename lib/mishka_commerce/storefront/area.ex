@@ -116,7 +116,6 @@ defmodule MishkaCommerce.Storefront.Area do
     ]
   end
 
-  # What the checkout asks and offers. The checkout reads them, and the page Storefront keeps them.
   defp checkout do
     [
       checkout("guest", true,

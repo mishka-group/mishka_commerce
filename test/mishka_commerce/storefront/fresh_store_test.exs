@@ -28,8 +28,8 @@ defmodule MishkaCommerce.Storefront.FreshStoreTest do
   defp again(world),
     do: Provision.ensure!(site_id(world), %{}, actor: Test.actor(store(world), :master))
 
-  # `store/2` sets the store up as the installer does, and gives it its languages after.
   defp set_up(world) do
+    world = furnished(world)
     :ok = Words.follow(site_id(world))
     _taken_in = :sys.get_state(TranslationsState)
     shop_pages(world)
@@ -74,7 +74,7 @@ defmodule MishkaCommerce.Storefront.FreshStoreTest do
   end
 
   test "a page a seller moved and wrote anew is left as it is, and not written again where it was" do
-    world = store(world(), :kiln)
+    world = world() |> store(:kiln) |> furnished()
     master = Test.actor(store(world), :master)
     %{page: shop} = Enum.find(Pages.all(site_id(world)), &(&1.record == "commerce:shop"))
     mine = %{path: "/:lang/things", template: "<p>Mine</p>"}

@@ -53,6 +53,25 @@ defmodule MishkaCommerce.Storefront.Tally do
     ArgumentError -> :not_running
   end
 
+  @doc """
+  What the page Storefront says of the last days: the pages seen, the searches that found nothing, and how many places the
+  store delivers to. They are counts and tell nobody's name, so who keeps the storefront needs no right to Shipping.
+  """
+  @spec numbers(String.t()) :: %{
+          visits: term(),
+          nothing: [SearchTerm.t()],
+          zones: non_neg_integer()
+        }
+  def numbers(site_id) do
+    scope = [tenant: site_id, authorize?: false]
+
+    %{
+      visits: MishkaCommerce.count_visits!(scope),
+      nothing: MishkaCommerce.list_found_nothing!(scope ++ [query: [limit: 5]]),
+      zones: scope |> MishkaCommerce.list_shipping_zones!() |> length()
+    }
+  end
+
   @doc "Notes that products of the store changed, so its feeds are built again."
   @spec changed(String.t()) :: :ok
   def changed(site_id) do

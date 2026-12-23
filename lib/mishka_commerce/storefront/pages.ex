@@ -10,6 +10,8 @@ defmodule MishkaCommerce.Storefront.Pages do
 
   `definitions/1` is what `MishkaCommerce.Provision` writes for a site that lacks them, and what the CMS compares a site's own with
   when it offers a newer one. A page somebody has is never written over.
+
+  Who keeps the storefront may have no right to the CMS's own pages, and still sees here which of the shop's are there.
   """
 
   require Ash.Query
@@ -17,6 +19,9 @@ defmodule MishkaCommerce.Storefront.Pages do
   alias MishkaCmsCore.Runtime.{Languages, Page, PageProvision, SiteLayout}
   alias MishkaCmsCore.Runtime.States.SiteState
   alias MishkaCommerce.Storefront.{Address, BlockSource, Keeper}
+
+  @typedoc "The site the pages are for: its row, or its id and its name."
+  @type site :: %{:id => String.t(), :name => String.t(), optional(atom()) => term()}
 
   @shop "/:#{Languages.capture()}/shop"
   @pages [
@@ -61,7 +66,7 @@ defmodule MishkaCommerce.Storefront.Pages do
     do: for(page <- @pages, text <- [page.title, page.description], is_binary(text), do: text)
 
   @doc "The pages as a page create takes them, for this site."
-  @spec definitions(%{id: String.t(), name: String.t()}) :: [map()]
+  @spec definitions(site()) :: [map()]
   def definitions(%{id: site_id, name: site}) do
     layout_id = SiteLayout.layout_id(site_id)
 
@@ -79,7 +84,7 @@ defmodule MishkaCommerce.Storefront.Pages do
   end
 
   @doc "Those of `definitions/1` the site has none of, wherever a person moved the ones it has: what a run of the installer writes."
-  @spec missing(%{id: String.t(), name: String.t()}) :: [map()]
+  @spec missing(site()) :: [map()]
   def missing(%{id: site_id} = site) do
     there = Enum.map(kept(site_id), & &1.extra["record"])
     Enum.reject(definitions(site), &(&1.extra["record"] in there))
@@ -194,8 +199,6 @@ defmodule MishkaCommerce.Storefront.Pages do
         do: Map.put(kind, :page, Enum.find(rows, &(&1.extra["record"] == kind.record)))
   end
 
-  # Whether the shop has its pages is no secret of the admin who keeps the storefront, who may have no
-  # right to the CMS's own pages.
   defp kept(site_id) do
     records = Enum.map(@pages, & &1.record)
 

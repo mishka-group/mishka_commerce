@@ -21,6 +21,7 @@ defmodule MishkaCommerce.Test.Storefront do
 
   alias MishkaCmsCore.Runtime.States.{SiteState, WebRunTimeMetaDataState}
   alias MishkaCommerce.Catalogue.Product
+  alias MishkaCommerce.{Provision, Test}
   alias MishkaCommerce.Storefront.{Listing, Pages, Thing, Visitor}
   alias MishkaCommerce.Test.World
 
@@ -71,6 +72,15 @@ defmodule MishkaCommerce.Test.Storefront do
   def sees(world, address, opts \\ []) do
     names = for {name, %Product{id: id}} <- world.things, into: %{}, do: {id, name}
     for item <- listing(world, address, opts).items, do: names[item.id]
+  end
+
+  @doc "Writes the pages, the blocks and the words of the shop, as an install does and `store/2` does not."
+  @spec furnished(World.t()) :: World.t()
+  def furnished(world) do
+    {:ok, _report} =
+      Provision.ensure!(site_id(world), %{}, actor: Test.actor(store(world), :master))
+
+    world
   end
 
   @doc """

@@ -6,7 +6,7 @@ defmodule MishkaCommerce.Storefront.Source do
   @moduledoc """
   What a page of the shop read once, for its head, its frame and its blocks (`MishkaCmsCore.Runtime.PageSource`): who looks, and on
   the page of a product or a collection that one. It is read as the visitor and is theirs: a block takes from it only what it would have
-  read itself, for the same site, person, language and currency.
+  read itself, for the same site, person, language and currency. A page counts as seen once, and not again when it is patched.
   """
 
   use GuardedStruct
@@ -73,7 +73,6 @@ defmodule MishkaCommerce.Storefront.Source do
 
   defp of_page(_the_shop, visitor, _params), do: struct!(__MODULE__, visitor: visitor)
 
-  # A patch within a page is no new visit.
   defp counted(%__MODULE__{} = source, visitor, kind, nil) do
     Tally.seen(visitor, kind)
     source

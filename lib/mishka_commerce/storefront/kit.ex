@@ -12,7 +12,8 @@ defmodule MishkaCommerce.Storefront.Kit do
   `mix mishka_commerce.kit.build` writes it. `docs/agents/storefront.md` says how to change one.
 
   Beside it are the words the shop ships in other languages (`words/0`) and the texts a page of rules starts from (`policy/2`),
-  both plain JSON in `priv/storefront/`.
+  both plain JSON in `priv/storefront/`, read once, as a release never changes them while it runs. What a page hands a block by itself is
+  no setting of `blocks/0`, since no seller chooses it.
   """
 
   alias MishkaCmsCore.Runtime.Handlers.UiKitHandler
@@ -40,7 +41,6 @@ defmodule MishkaCommerce.Storefront.Kit do
         }
   end
 
-  # What a page hands over by itself is no choice of the seller.
   defp setting(%{"name" => name, "type" => type, "opts" => %{"doc" => doc} = opts})
        when type != "any" and name != "language",
        do: [
@@ -58,7 +58,11 @@ defmodule MishkaCommerce.Storefront.Kit do
   def words, do: read(priv(["storefront", "words.json"]))
 
   @doc "The text a page of rules starts from, in the language of the store when there is one, else in English."
-  @spec policy(String.t(), %{name: String.t(), language: String.t()}) :: [
+  @spec policy(String.t(), %{
+          :name => String.t(),
+          :language => String.t(),
+          optional(atom()) => term()
+        }) :: [
           %{title: String.t(), text: String.t()}
         ]
   def policy(slug, %{name: name, language: language}) do
@@ -70,7 +74,7 @@ defmodule MishkaCommerce.Storefront.Kit do
 
   defp priv(path), do: Path.join([:code.priv_dir(:mishka_commerce) | path])
 
-  # The files are part of the release and never change while it runs.
+  # sobelow_skip ["Traversal.FileModule"]
   defp read(path) do
     key = {__MODULE__, path}
 

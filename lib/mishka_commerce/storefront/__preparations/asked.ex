@@ -9,7 +9,9 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
   A search looks in the words of the language of the page and nowhere else, in the parts the store chose
   (`commerce.storefront.search_in`), each through an index of its own: the words of a product, its SKUs, its tags. The three are
   put together once and before the products are read, so a search of a hundred thousand products reads what it found and not all,
-  in a collection that was filled a moment ago too.
+  in a collection that was filled a moment ago too. A tag is looked for as people write it, since the index holds it so.
+
+  The order a visitor asks for takes the place of the collection's own.
   """
 
   use Ash.Resource.Preparation
@@ -79,7 +81,6 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
 
   defp found(query, _no_search, _site_id), do: query
 
-  # A tag is kept as a person wrote it, and the index holds it so.
   defp spelled(codes),
     do:
       Enum.uniq(
@@ -125,7 +126,6 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
 
   defp on_sale(query, _asked), do: query
 
-  # The collection is put in its own order there, which the visitor's takes the place of.
   defp in_collection(query, %{slug: slug, order: order}, context) when is_binary(slug) do
     within = InCollection.prepare(query, [], context)
     if order == :featured, do: within, else: Query.unset(within, :sort)

@@ -36,6 +36,7 @@ defmodule MishkaCommerceWeb.FeedControllerTest do
     conn = get(guest, @path)
     assert response(conn, 200) =~ "<rss"
     assert ["application/rss+xml" <> _charset] = get_resp_header(conn, "content-type")
+    assert ["default-src 'none'; sandbox"] = get_resp_header(conn, "content-security-policy")
     [tag] = get_resp_header(conn, "etag")
 
     assert guest |> put_req_header("if-none-match", tag) |> get(@path) |> response(304) == ""

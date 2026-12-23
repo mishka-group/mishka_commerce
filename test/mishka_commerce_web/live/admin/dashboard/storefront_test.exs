@@ -15,7 +15,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StorefrontTest do
   alias MishkaCommerce.Storefront.{Feeds, Kit, Pages, Policies}
   alias MishkaCommerce.Test.World
 
-  @moduletag :store
+  @moduletag store: :shop
   @path "/admin/dashboard/commerce/storefront"
   @keeper ["admin:dashboard:commerce:storefront"]
 
@@ -70,8 +70,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StorefrontTest do
     |> Ash.read_one!()
   end
 
-  # A block as a version before this one left it.
-  defp older(site, name, template, digest) do
+  defp left_by_an_older_version(site, name, template, digest) do
     edit =
       &(&1 |> Ash.Changeset.for_update(:master_update, &2, authorize?: false) |> Ash.update!())
 
@@ -108,8 +107,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StorefrontTest do
   } do
     {:ok, _installed} = Kit.install!(site.id)
     shipped = block(site, "commerce-search-box").template
-    older(site, "commerce-filters", "<p>Older</p>", &UiKitUpgrade.digest/1)
-    older(site, "commerce-search-box", "<p>Mine</p>", fn _row -> "what was installed" end)
+    left_by_an_older_version(site, "commerce-filters", "<p>Older</p>", &UiKitUpgrade.digest/1)
+
+    left_by_an_older_version(site, "commerce-search-box", "<p>Mine</p>", fn _row ->
+      "what was installed"
+    end)
 
     view = open(admin_conn(site, ["*"]))
     view |> element("#commerce-kit-upgrade-form") |> render_submit()

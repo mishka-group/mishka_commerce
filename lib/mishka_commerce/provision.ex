@@ -25,6 +25,7 @@ defmodule MishkaCommerce.Provision do
   alias MishkaCmsCore.Accounts.AdminSite
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Install
+  alias MishkaCmsCore.Install.Bootstrap
   alias MishkaCmsCore.Runtime.{ExtensionProvision, Site}
   alias MishkaCommerce.Permissions
   alias MishkaCommerce.Stock.Places
@@ -97,7 +98,8 @@ defmodule MishkaCommerce.Provision do
   end
 
   @doc """
-  Gives the site what it is missing, and answers what was written. `opts` takes `:actor`; `answers`
+  Gives the site what it is missing, and answers what was written. `opts` takes `:actor`, and `shop: false` for a store with no pages,
+  blocks and words of the shop yet, which a later run brings; `answers`
   moves its pages, as `MishkaCmsCore.Runtime.ExtensionProvision.moved/2` takes them. Refused with a sentence for who may not, and with the plugin's
   when one refuses the store (`commerce:store:before_create`).
   """
@@ -106,27 +108,32 @@ defmodule MishkaCommerce.Provision do
     actor = opts[:actor]
 
     if allowed?(actor, site_id),
-      do: written(site_id, answers, actor),
+      do: written(site_id, answers, actor, Keyword.get(opts, :shop, true)),
       else:
         {:error, gettext("Setting the store up needs the permission {$name}.", name: @required)}
   end
 
-  defp written(site_id, answers, actor) do
+  defp written(site_id, answers, actor, shop?) do
     with {:ok, store} <- ensure_profile(site_id, actor) do
-      missing = %{manifest() | pages: &Pages.missing/1}
-      shipped = ExtensionProvision.ensure!(missing, site_id, answers)
-      brought = Blocks.ensure!(site_id)
-      :ok = Words.ensure!(site_id)
-      _feeds = Feeds.all(site_id)
-
-      {:ok,
-       Map.merge(shipped, %{
-         version: version(),
-         components: shipped.components ++ brought,
-         store: store,
-         shop: Places.main(site_id).id
-       })}
+      wrote = shipped(site_id, answers, shop?)
+      about = %{version: version(), store: store, shop: Places.main(site_id).id}
+      {:ok, Map.merge(wrote, about)}
     end
+  end
+
+  defp shipped(_site_id, _answers, false) do
+    {:ok, %{created: created}} = Bootstrap.ensure_permissions(Permissions.all())
+    none = Map.new([:components, :pages, :snippets, :renamed_pages, :skipped_pages], &{&1, []})
+    Map.put(none, :permissions, Enum.map(created, & &1.name))
+  end
+
+  defp shipped(site_id, answers, true) do
+    missing = %{manifest() | pages: &Pages.missing/1}
+    shipped = ExtensionProvision.ensure!(missing, site_id, answers)
+    brought = Blocks.ensure!(site_id)
+    :ok = Words.ensure!(site_id)
+    _feeds = Feeds.all(site_id)
+    %{shipped | components: shipped.components ++ brought}
   end
 
   defp version do

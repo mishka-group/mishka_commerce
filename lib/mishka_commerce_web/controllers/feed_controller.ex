@@ -8,7 +8,8 @@ defmodule MishkaCommerceWeb.FeedController do
   is on the pages of the shop too, so it asks for nobody; a feed that is off, not built yet, or of a site that is no store
   answers 404.
 
-  A reader that has the file already (`If-None-Match`) is told so and sent nothing.
+  A reader that has the file already (`If-None-Match`) is told so and sent nothing. A plugin names the type of its
+  file, so a browser is told to run nothing of it.
   """
 
   use Phoenix.Controller, formats: []
@@ -39,12 +40,14 @@ defmodule MishkaCommerceWeb.FeedController do
       |> put_resp_header("etag", tag)
       |> put_resp_header("cache-control", "public, max-age=600")
       |> put_resp_header("x-content-type-options", "nosniff")
+      |> put_resp_header("content-security-policy", "default-src 'none'; sandbox")
 
     if tag in get_req_header(conn, "if-none-match"),
       do: send_resp(conn, 304, ""),
       else: sent(conn, file)
   end
 
+  # sobelow_skip ["XSS.ContentType"]
   defp sent(conn, file) do
     conn = conn |> put_resp_content_type(file.content_type) |> send_chunked(200)
 

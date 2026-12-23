@@ -278,7 +278,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductCards do
     [main | _others] = Languages.site(site_id)
 
     with %{slug: slug} when is_binary(slug) <-
-           Enum.find(texts, &(&1.language == main and &1.status == :live)),
+           Enum.find(texts, &(&1.language == main and &1.state == :live)),
          address when is_binary(address) <-
            Address.plain(site_id, "commerce:product", main, %{"slug" => slug}) do
       Seo.absolute(address, Address.base(site_id))

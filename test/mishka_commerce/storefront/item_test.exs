@@ -88,8 +88,7 @@ defmodule MishkaCommerce.Storefront.ItemTest do
       |> Map.fetch!(:page)
       |> Map.fetch!(:description)
 
-    assert length(paragraphs) == 2
-    assert Enum.all?(paragraphs, &is_binary/1)
+    assert [<<_first, _rest::binary>>, <<_second, _more::binary>>] = paragraphs
   end
 
   test "a paused store shows its products and sells none" do

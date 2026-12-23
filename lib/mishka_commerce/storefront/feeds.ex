@@ -9,7 +9,8 @@ defmodule MishkaCommerce.Storefront.Feeds do
 
   The products are read as a guest, in the main language of the shop, a hundred at a time, and what a plugin keeps back
   (`commerce:product:before_show`) is in no feed. A feed is a file made ahead (`MishkaCommerce.Storefront.ProductFeed`): a request
-  for it reads the file and never the products.
+  for it reads the file and never the products. A product counts once, and is in when one of its variants is.
+  Its parts are packed here and nowhere else, a thousand things in each, so unpacking one is bounded.
   """
 
   require Ash.Query
@@ -120,6 +121,7 @@ defmodule MishkaCommerce.Storefront.Feeds do
     end
   end
 
+  # sobelow_skip ["DOS.Decompression"]
   defp part(feed, place) do
     case MishkaCommerce.public_feed_part(feed.id, feed.version, place, tenant: feed.site_id) do
       {:ok, %{body: body}} -> {:zlib.gunzip(body), place + 1}
@@ -209,7 +211,6 @@ defmodule MishkaCommerce.Storefront.Feeds do
     |> Stream.flat_map(&Items.told(&1, visitor))
   end
 
-  # A product counts once, in when one of its variants is.
   defp told_of(told, {product, notes}, plugin, visitor) do
     answers =
       product

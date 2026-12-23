@@ -53,6 +53,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
     PolicyRow,
     SearchRules,
     ShopPage,
+    Tally,
     Terms
   }
 
@@ -175,23 +176,19 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
          do: Seo.absolute(address, Address.base(site_id))
   end
 
-  # What is counted over the whole shop is read beside the page, which does not wait for it.
   defp count(%{assigns: %{store?: false}} = socket), do: socket
 
   defp count(%{assigns: %{site_id: site_id}} = socket),
     do: start_async(socket, :numbers, fn -> numbers(site_id) end)
 
   defp numbers(site_id) do
-    scope = [tenant: site_id, authorize?: false]
-
-    %{
+    site_id
+    |> Tally.numbers()
+    |> Map.merge(%{
       products: Storefront.on_sale(site_id),
-      visits: MishkaCommerce.count_visits!(scope),
-      nothing: MishkaCommerce.list_found_nothing!(scope ++ [query: [limit: 5]]),
       items: Storefront.few(site_id, %{}, :newest, @drawn),
-      zones: length(MishkaCommerce.list_shipping_zones!(scope)),
       ways: length(Pay.ways(site_id))
-    }
+    })
   end
 
   @impl true
