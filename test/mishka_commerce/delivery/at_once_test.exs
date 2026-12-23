@@ -4,6 +4,10 @@
 
 defmodule MishkaCommerce.Delivery.AtOnceTest do
   # No sandbox: each person has a connection of their own, and what they do is committed.
+  #
+  # The one who locks a row for others must have the event log first, or each waits for what the other has. Who read a
+  # row before somebody saved it is told so, and that is the only no there is. The change starts a little later each
+  # round, to meet the lock at every step.
   use ExUnit.Case, async: false
 
   import MishkaCommerce.Test.Delivery
@@ -123,9 +127,6 @@ defmodule MishkaCommerce.Delivery.AtOnceTest do
   end
 
   describe "one changes a row while another holds it for theirs, and nobody waits for the other:" do
-    # The one who locks must have the event log first, or each waits for what the other has. Who read a row before
-    # somebody saved it is told so, and that is the only no there is. The change starts a little later each round, to
-    # meet the lock at every step.
     defp both(world, name, holds, change) do
       for round <- 1..@rounds, now = refresh(world, name) do
         answers =
