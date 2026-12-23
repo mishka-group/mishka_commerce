@@ -8,7 +8,10 @@
   <h2 :if={@heading != ""} class="text-2xl leading-tight font-bold">{@heading}</h2>
   <ul role="list" class="grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-3">
     <li :for={group <- groups} class="relative flex flex-col gap-3">
-      <div class={["overflow-hidden rounded-2xl bg-sunk dark:bg-sunk-dark", photo_class(@photo)]}>
+      <div class={[
+        "relative overflow-hidden rounded-2xl bg-sunk dark:bg-sunk-dark",
+        photo_class(@photo)
+      ]}>
         <.component
           component_name="commerce-picture"
           site={site_name()}

@@ -98,7 +98,7 @@ defmodule MishkaCommerceWeb.Parts.Storefront.BlockCard do
             :if={@table.actions?}
             table={@table}
             record={@record}
-            class="flex-none max-[640px]:[&_button]:size-11"
+            class="flex-none justify-end [&_.lbl]:sr-only [&_button]:size-[30px] [&_button]:justify-center [&_button]:p-0 max-[640px]:[&_button]:size-11"
           />
         </div>
         <p class="m-0 text-[11px] leading-normal font-medium text-[#6f6d68]">{@record.what}</p>

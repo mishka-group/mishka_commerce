@@ -48,7 +48,7 @@ defmodule MishkaCommerce.Storefront.PolicyRow do
           render &PageRow.policy/1
 
           ui do
-            width "minmax(0,1fr)"
+            width "minmax(100px,1fr)"
             extra %{phone: :title}
           end
         end
@@ -58,7 +58,7 @@ defmodule MishkaCommerce.Storefront.PolicyRow do
           render &PageRow.address/1
 
           ui do
-            width "minmax(0,1.5fr)"
+            width "minmax(130px,1.5fr)"
           end
         end
 
@@ -67,7 +67,7 @@ defmodule MishkaCommerce.Storefront.PolicyRow do
 
           ui do
             type Columns.Chips
-            width "minmax(0,1fr)"
+            width "minmax(100px,1fr)"
             extra %{of: {PageRow, :links}, most: 3}
           end
         end
@@ -147,7 +147,7 @@ defmodule MishkaCommerce.Storefront.PolicyRow do
       presentation do
         ui_adapter MishkaCommerceWeb.UIAdapter
         template MiniRows
-        template_options testid: "commerce-policy-pages", row_label: :name
+        template_options testid: "commerce-policy-pages", row_label: :name, min_width: 680
       end
     end
   end

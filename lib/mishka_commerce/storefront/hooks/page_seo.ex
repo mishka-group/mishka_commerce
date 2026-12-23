@@ -23,7 +23,17 @@ defmodule MishkaCommerce.Storefront.Hooks.PageSeo do
 
   alias MishkaCmsCore.Runtime.Seo
   alias MishkaCommerce.Settings
-  alias MishkaCommerce.Storefront.{Address, Editions, Groups, Listing, RichData, Source, Words}
+
+  alias MishkaCommerce.Storefront.{
+    Address,
+    Editions,
+    Groups,
+    Listing,
+    Pages,
+    RichData,
+    Source,
+    Words
+  }
 
   @impl true
   def call(%{record: "commerce:shop"} = seo) do
@@ -46,13 +56,20 @@ defmodule MishkaCommerce.Storefront.Hooks.PageSeo do
   defp list(seo) do
     url = plain(seo, "commerce:shop", %{}) || seo.url
 
+    [title, description] = Enum.map([seo.title, seo.description], &ours/1)
+
     %{
       seo
-      | url: url,
+      | title: title,
+        description: description,
+        url: url,
         tags: narrowed(seo.params),
-        schema: rich(seo, [RichData.list(seo.title, seo.description, url, seo.language)])
+        schema: rich(seo, [RichData.list(title, description, url, seo.language)])
     }
   end
+
+  # What the page was made with is said in the language of the page, what a seller wrote as it is.
+  defp ours(text), do: if(text in Pages.first_words(), do: Words.said(text), else: text)
 
   # A search and a narrowed list have no end of addresses, each a part of what the plain one has.
   defp narrowed(params) when is_map(params) do

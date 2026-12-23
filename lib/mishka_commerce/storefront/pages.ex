@@ -55,6 +55,11 @@ defmodule MishkaCommerce.Storefront.Pages do
   @spec kinds() :: [%{record: String.t(), title: String.t(), blocks: [String.t()]}]
   def kinds, do: Enum.map(@pages, &Map.take(&1, [:record, :title, :blocks]))
 
+  @doc "The titles and descriptions the pages are made with, which are keys of the shop's words."
+  @spec first_words() :: [String.t()]
+  def first_words,
+    do: for(page <- @pages, text <- [page.title, page.description], is_binary(text), do: text)
+
   @doc "The pages as a page create takes them, for this site."
   @spec definitions(%{id: String.t(), name: String.t()}) :: [map()]
   def definitions(%{id: site_id, name: site}) do

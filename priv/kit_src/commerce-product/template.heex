@@ -79,9 +79,9 @@
       <h2 class="text-base font-semibold">{t("About it")}</h2>
       <p
         :for={paragraph <- item.page.description}
-        class="max-w-[65ch] leading-7 whitespace-pre-line text-body dark:text-body-dark"
+        class="max-w-[65ch] leading-7 text-body dark:text-body-dark"
       >
-        {paragraph}
+        <span class="whitespace-pre-line">{paragraph}</span>
       </p>
     </section>
 

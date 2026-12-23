@@ -29,7 +29,7 @@ defmodule MishkaCommerce.Provision do
   alias MishkaCommerce.Permissions
   alias MishkaCommerce.Stock.Places
   alias MishkaCommerce.Store.StoreProfile
-  alias MishkaCommerce.Storefront.{Blocks, Kit, Pages, Words}
+  alias MishkaCommerce.Storefront.{Blocks, Feeds, Kit, Pages, Words}
 
   @required "admin:dashboard:runtime:site"
 
@@ -113,6 +113,7 @@ defmodule MishkaCommerce.Provision do
       shipped = ExtensionProvision.ensure!(missing, site_id, answers)
       brought = Blocks.ensure!(site_id)
       :ok = Words.ensure!(site_id)
+      _feeds = Feeds.all(site_id)
 
       {:ok,
        Map.merge(shipped, %{

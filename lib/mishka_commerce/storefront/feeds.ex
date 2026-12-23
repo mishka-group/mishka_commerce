@@ -67,21 +67,28 @@ defmodule MishkaCommerce.Storefront.Feeds do
     end
   end
 
-  @doc "Asks for every feed of the store again, as its products changed. It is built ten minutes after the last at the soonest."
+  @doc """
+  Asks for every feed of the store again, as its products changed, the first time too. It is built ten minutes after the last at
+  the soonest.
+  """
   @spec changed(String.t()) :: :ok | {:error, term()}
   def changed(site_id) do
+    opts = [tenant: site_id, authorize?: false, return_errors?: true]
+    keys = for plugin <- Plugins.all(Feed, site_id), do: %{key: plugin.info().key}
+
+    with :ok <- keys |> Ash.bulk_create(ProductFeed, :system_open, opts) |> done(),
+         do: noted(opts)
+  end
+
+  defp noted(opts) do
     ProductFeed
     |> Ash.Query.filter(is_nil(changed_at) or changed_at <= built_at)
-    |> Ash.bulk_update(:system_changed, %{},
-      tenant: site_id,
-      authorize?: false,
-      return_errors?: true
-    )
-    |> case do
-      %Ash.BulkResult{status: :success} -> :ok
-      %Ash.BulkResult{errors: errors} -> {:error, errors}
-    end
+    |> Ash.bulk_update(:system_changed, %{}, opts)
+    |> done()
   end
+
+  defp done(%Ash.BulkResult{status: :success}), do: :ok
+  defp done(%Ash.BulkResult{errors: errors}), do: {:error, errors}
 
   ## Reading one
 

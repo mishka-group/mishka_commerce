@@ -45,7 +45,7 @@ defmodule MishkaCommerce.Storefront.ShopPage do
           label fn -> dgettext("mishka_gervaz", "Page") end
 
           ui do
-            width "minmax(0,1fr)"
+            width "minmax(92px,1fr)"
             extra %{phone: :title}
           end
         end
@@ -55,7 +55,7 @@ defmodule MishkaCommerce.Storefront.ShopPage do
           render &PageRow.address/1
 
           ui do
-            width "minmax(0,1.2fr)"
+            width "minmax(110px,1.2fr)"
           end
         end
 
@@ -64,7 +64,7 @@ defmodule MishkaCommerce.Storefront.ShopPage do
 
           ui do
             type Columns.Chips
-            width "minmax(0,1.4fr)"
+            width "minmax(120px,1.4fr)"
             extra %{of: {PageRow, :blocks}, most: 3}
           end
         end
@@ -144,7 +144,7 @@ defmodule MishkaCommerce.Storefront.ShopPage do
       presentation do
         ui_adapter MishkaCommerceWeb.UIAdapter
         template MiniRows
-        template_options testid: "commerce-shop-pages", row_label: :title
+        template_options testid: "commerce-shop-pages", row_label: :title, min_width: 620
       end
     end
   end

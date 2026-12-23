@@ -138,6 +138,15 @@ defmodule MishkaCommerce.Storefront.FeedsTest do
     assert due?.()
   end
 
+  test "a store whose admin page nobody opened has its feeds as soon as a product changes" do
+    world = store(world(), :plain)
+    opts = [tenant: site_id(world), authorize?: false]
+    for row <- Ash.read!(ProductFeed, opts), do: Ash.destroy!(row, opts)
+    assert due(world) == []
+    :ok = Feeds.changed(site_id(world))
+    assert [_the_plain_one | _] = due(world)
+  end
+
   defp due(world) do
     trigger = AshOban.Info.oban_trigger(ProductFeed, :build)
 
