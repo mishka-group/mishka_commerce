@@ -86,8 +86,17 @@ defmodule MishkaCommerce.Orders.Actions.FromForm do
          {:ok, bill} <- Changing.bill(order, asked) do
       {:ok, %{form | asked: asked, more_minor: bill.more_minor}}
     else
-      {:refuse, sentence} -> {:error, wrong(field, sentence)}
-      {:error, _wrong} -> {:error, wrong(field, gettext("Look at what you typed again."))}
+      {:refuse, sentence} ->
+        {:error, wrong(field, sentence)}
+
+      {:error, _wrong} ->
+        {:error,
+         wrong(
+           field,
+           gettext(
+             "Nothing was changed: something here does not fit. Check what you typed, and try again."
+           )
+         )}
     end
   end
 
@@ -113,8 +122,14 @@ defmodule MishkaCommerce.Orders.Actions.FromForm do
     |> put(:place, if(sent?, do: place(form)))
     |> Making.builder()
     |> case do
-      {:ok, wanted} -> sent(wanted, site_id)
-      {:error, _wrong} -> {:refuse, gettext("Look at what you typed again.")}
+      {:ok, wanted} ->
+        sent(wanted, site_id)
+
+      {:error, _wrong} ->
+        {:refuse,
+         gettext(
+           "Nothing was made: something here does not fit. Check how many it is, the email and the address, and try again."
+         )}
     end
   end
 
@@ -149,7 +164,11 @@ defmodule MishkaCommerce.Orders.Actions.FromForm do
     Variant
     |> Ash.Query.filter(id == ^variant_id)
     |> Ash.Query.select([:id, :site_id])
-    |> Ash.Query.for_read(Reader.action(site_id, :read, :master_read), %{}, Reader.opts(actor))
+    |> Ash.Query.for_read(
+      Reader.action(site_id, :public_read, :master_read),
+      %{},
+      Reader.opts(actor)
+    )
     |> Ash.read_one()
     |> case do
       {:ok, %{site_id: site_id}} -> {:ok, site_id}

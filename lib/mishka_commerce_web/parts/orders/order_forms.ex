@@ -22,17 +22,20 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderForms do
   @spec sold(Ash.Query.t(), map()) :: Ash.Query.t()
   def sold(query, state) do
     case FormStore.store(state) do
-      nil ->
-        Ash.Query.filter(query, false)
-
-      site_id ->
-        [main | _others] = Languages.site(site_id)
-
-        query
-        |> Ash.Query.filter(site_id == ^site_id and active and product.status == :live)
-        |> Ash.Query.load([:units_left, :charged_in, name_in: %{language: main}])
-        |> Ash.Query.sort([:product_id, :position])
+      nil -> Ash.Query.filter(query, false)
+      site_id -> on_sale(query, site_id)
     end
+  end
+
+  @doc "What of `query` the store `site_id` sells, with what `sold_label/1` says of it."
+  @spec on_sale(Ash.Query.t(), String.t()) :: Ash.Query.t()
+  def on_sale(query, site_id) do
+    [main | _others] = Languages.site(site_id)
+
+    query
+    |> Ash.Query.filter(site_id == ^site_id and active and product.status == :live)
+    |> Ash.Query.load([:units_left, :charged_in, name_in: %{language: main}])
+    |> Ash.Query.sort([:product_id, :position])
   end
 
   @doc "How a variant reads in the picker: with its price and how many are left."

@@ -6,15 +6,19 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrdersTest do
   # Not async: `localhost` is served from the node's site cache (`MishkaCommerce.ConnCase`).
   use MishkaCommerce.ConnCase, async: false
 
-  import MishkaCommerce.Test.Catalogue, only: [live: 2, variant: 2]
+  import MishkaCommerce.Test.Catalogue, only: [variant: 2]
   import MishkaCommerce.Test.Pay, only: [connected: 3]
   import MishkaCommerce.Test.Sales
   import MishkaCommerce.Test.Stock, only: [stocked: 3]
 
+  require Ash.Query
+
+  alias MishkaCommerce.Catalogue.Variant
   alias MishkaCommerce.{Events, Test}
   alias MishkaCommerce.Orders.Order
   alias MishkaCommerce.Test.Hooks.Orders, as: Parts
   alias MishkaCommerce.Test.World
+  alias MishkaCommerceWeb.Parts.Orders.OrderForms
 
   @moduletag :store
   @path "/admin/dashboard/commerce/orders"
@@ -85,10 +89,18 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrdersTest do
     @makers ["admin:dashboard:commerce:order_place" | @reader]
 
     setup %{world: world} do
-      %{world: world |> live(:mug) |> stocked(:mug, 5) |> connected("offline", mode: :live)}
+      %{
+        world:
+          world
+          |> Test.Catalogue.live(:mug)
+          |> stocked(:mug, 5)
+          |> connected("offline", mode: :live)
+      }
     end
 
     defp make(view, values) do
+      view |> element("[data-testid=commerce-orders-new]") |> render_click()
+      at_rest(view)
       view |> element("#commerce-order-new form") |> render_submit(%{"form" => values})
       at_rest(view)
     end
@@ -109,6 +121,20 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrdersTest do
 
       assert words(view, "commerce-orders-page") =~ "is created in"
       assert [%{channel: :admin, payment_state: :awaiting, ship_to: nil}] = made(world)
+    end
+
+    test "offers what is on sale to somebody who has no right to the catalogue", context do
+      %{world: world, site: site} = context
+      world = World.person(world, :support)
+
+      assert [found] =
+               Variant
+               |> Ash.Query.for_read(:public_read, %{}, World.as(world))
+               |> OrderForms.on_sale(site.id)
+               |> Ash.Query.filter(contains(known_as, "mug"))
+               |> Ash.read!()
+
+      assert unmarked(OrderForms.sold_label(found)) =~ "$20.00 · 5 in stock"
     end
 
     test "for an address the store does not send to says so, and nothing is made", context do

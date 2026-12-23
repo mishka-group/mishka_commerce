@@ -119,7 +119,7 @@ defmodule MishkaCommerce.Orders.NewForm do
           resource MishkaCommerce.Catalogue.Variant
           mode :search
           page_size 20
-          load_action {:master_read, :read}
+          load_action {:master_read, :public_read}
           load &OrderForms.sold/2
           search_field :known_as
           display_field &OrderForms.sold_label/1
