@@ -9,7 +9,8 @@ defmodule MishkaCommerce.Mail.Amounts do
   would count with.
   """
 
-  alias MishkaCommerce.{Amount, Buyers, Money}
+  alias MishkaCommerce.{Amount, Buyers}
+  alias MishkaCommerce.Money, as: Old
   alias MishkaCommerce.Orders.Helpers.Path
 
   @type of :: :items | :discount | :delivery | :tax | :credit | :total | :paid | :given_back
@@ -51,14 +52,14 @@ defmodule MishkaCommerce.Mail.Amounts do
 
   @doc "Whether a line of store credit gave some."
   @spec added?(struct()) :: boolean()
-  def added?(%{amount_minor: minor}), do: minor > 0
+  def added?(%{amount: amount}), do: Money.positive?(amount)
 
   @doc "The store credit a customer has now."
   @spec credit(struct()) :: String.t()
-  def credit(customer), do: customer |> Buyers.credit() |> Money.now() |> Amount.words()
+  def credit(customer), do: customer |> Buyers.credit() |> Amount.words()
 
   defp worded(0, _order), do: nil
   defp worded(minor, order), do: format(minor, order)
 
-  defp format(minor, %{currency: currency}), do: minor |> Money.at(currency) |> Amount.words()
+  defp format(minor, %{currency: currency}), do: minor |> Old.at(currency) |> Amount.words()
 end

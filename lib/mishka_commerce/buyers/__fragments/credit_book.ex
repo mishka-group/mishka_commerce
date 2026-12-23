@@ -39,7 +39,7 @@ defmodule MishkaCommerce.Buyers.Fragments.CreditBook do
         default_sort inserted_at: :desc
 
         column :kind do
-          requires [:source, :reason, :amount_minor, :done_by]
+          requires [:source, :reason, :amount, :done_by]
           label fn -> dgettext("mishka_gervaz", "What it was") end
 
           ui do
@@ -49,10 +49,8 @@ defmodule MishkaCommerce.Buyers.Fragments.CreditBook do
           end
         end
 
-        column :amount_minor do
-          requires [:currency]
+        column :amount do
           label fn -> dgettext("mishka_gervaz", "Amount") end
-          format fn _state, line, _minor -> Lines.credit_money(line) end
 
           ui do
             type Columns.Change
@@ -129,7 +127,7 @@ defmodule MishkaCommerce.Buyers.Fragments.CreditBook do
         field :amount, MishkaCommerceWeb.FieldTypes.Money do
           virtual true
           required true
-          options fn state -> MishkaCommerceWeb.FieldTypes.Money.options(state, min: 1) end
+          options &List.credit_bounds/1
 
           ui do
             label fn -> dgettext("mishka_gervaz", "Amount") end

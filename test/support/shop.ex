@@ -9,15 +9,15 @@ defmodule MishkaCommerce.Test.Shop do
   """
 
   import Ecto.Query, only: [from: 2]
-  import MishkaCommerce.Test.Pay, only: [bought: 1, payments: 1]
+  import MishkaCommerce.Test.Pay, only: [bought: 1, money: 1, payments: 1]
   import MishkaCommerce.Test.World
 
   alias MishkaCommerce.Carts.Snapshot
-  alias MishkaCommerce.{Money, Pay}
+  alias MishkaCommerce.Pay
   alias MishkaCommerce.Pay.{Checkout, Payment}
   alias MishkaCommerce.Test.{Orders, Provider}
 
-  def usd(minor), do: Money.new(minor, "USD") |> elem(1)
+  def usd(minor), do: money(minor)
 
   def shop(world \\ world(), key \\ :kiln, opts \\ []) do
     world

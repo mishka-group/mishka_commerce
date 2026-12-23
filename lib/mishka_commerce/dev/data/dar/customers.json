@@ -18,7 +18,7 @@
     "tax_number": "100234567800003",
     "credit": [
       {
-        "amount_minor": 6000,
+        "amount": "6.00",
         "kind": "refund",
         "reason": "A bag of beans arrived open. Kept as credit, not sent back to the card.",
         "days_ago": 34

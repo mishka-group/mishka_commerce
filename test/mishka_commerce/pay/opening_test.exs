@@ -6,10 +6,10 @@ defmodule MishkaCommerce.Pay.OpeningTest do
   # Rows of the table in docs/handoffs/2026-12-22-getting-paid.md that a random run seldom meets, or whose words count.
   use MishkaCommerce.Test.Case, async: true
 
-  import MishkaCommerce.Test.Pay, only: [bought: 1, connected: 3, payments: 1]
+  import MishkaCommerce.Test.Pay, only: [bought: 1, connected: 3, minor: 1, money: 1, payments: 1]
   import MishkaCommerce.Test.Shop, only: [sent_back: 3]
 
-  alias MishkaCommerce.{Events, Money, Pay}
+  alias MishkaCommerce.{Events, Pay}
   alias MishkaCommerce.Pay.{Checkout, Moves}
   alias MishkaCommerce.Test.Provider
 
@@ -17,7 +17,7 @@ defmodule MishkaCommerce.Pay.OpeningTest do
   @changed "This checkout has changed. Go back to your cart and try again."
   @coming "Your payment is on its way to the store. Wait a moment."
 
-  defp usd(minor), do: Money.new(minor, "USD") |> elem(1)
+  defp usd(minor), do: money(minor)
 
   defp shop(mode \\ :test) do
     world() |> store(:kiln) |> connected("stripe", mode: mode) |> switch("provider_tax", false)
@@ -36,7 +36,7 @@ defmodule MishkaCommerce.Pay.OpeningTest do
     }
 
     asked = Map.merge(asked, more)
-    Pay.checkout(site_id(world), Map.put(asked, :snapshot, bought(asked.total.minor)))
+    Pay.checkout(site_id(world), Map.put(asked, :snapshot, bought(minor(asked.total))))
   end
 
   defp opened(world, cart, more \\ %{}) do
@@ -52,7 +52,7 @@ defmodule MishkaCommerce.Pay.OpeningTest do
       id: Ecto.UUID.generate(),
       cart_id: checkout.cart_id,
       cart_version: checkout.cart_version,
-      total: Checkout.total(checkout)
+      total: checkout.total
     }
   end
 

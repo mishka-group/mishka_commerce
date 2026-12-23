@@ -61,6 +61,8 @@ defmodule MishkaCommerce.Buyers.Customer do
   alias MishkaCmsCore.Runtime.Resources.Changes.TenantFromSite
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
 
+  alias MishkaCommerce.Amount
+
   alias MishkaCommerce.Buyers.{
     Address,
     Consent,
@@ -74,7 +76,7 @@ defmodule MishkaCommerce.Buyers.Customer do
     StoreCredit
   }
 
-  alias MishkaCommerce.Buyers.Calculations.InOtherLetters
+  alias MishkaCommerce.Buyers.Calculations.{Credit, InOtherLetters}
   alias MishkaCommerce.Buyers.Changes.{FirstFacts, Happened, StillHere, Tagged}
   alias MishkaCommerce.Buyers.Types.Email
   alias MishkaCommerce.Buyers.Validations.EmailIsTheirs
@@ -611,7 +613,11 @@ defmodule MishkaCommerce.Buyers.Customer do
       description "Whether its email has letters beside a to z."
     end
 
-    calculate :has_credit, :boolean, expr(credit_minor > 0) do
+    calculate :credit, Amount, Credit do
+      description "The store credit they have, or nil without a line."
+    end
+
+    calculate :has_credit, :boolean, expr(credit_worth > 0) do
       description "What a list is put in the order of the credit by first, before the currency and the sum."
     end
 
@@ -634,11 +640,11 @@ defmodule MishkaCommerce.Buyers.Customer do
   end
 
   aggregates do
-    sum :credit_minor, :credits, :amount_minor do
-      default 0
+    sum :credit_worth, :credits, :worth do
       authorize? false
       multitenancy :bypass
-      description "The store credit they have, in the smallest unit."
+
+      description "What their store credit is worth as a number, for a sort and a filter, or nil without a line."
     end
 
     first :credit_currency, :credits, :currency do

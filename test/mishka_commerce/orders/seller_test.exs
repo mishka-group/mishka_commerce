@@ -160,7 +160,7 @@ defmodule MishkaCommerce.Orders.SellerTest do
 
       assert [%{key: "stripe:card"} = way | _others] = Paying.ways(order, :link)
       assert {:ok, %{checkout: checkout}} = Paying.link(order, way.key, "https://shop.test/a")
-      assert checkout.total_minor == 5000
+      assert Money.equal?(checkout.total, Money.new(:USD, 50))
       Shop.paid(world, bank, checkout)
       drives(world)
       assert %{payment_state: :paid} = now(world, :sale)

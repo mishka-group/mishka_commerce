@@ -5,25 +5,25 @@
 defmodule MishkaCommerceWeb.Templates.Columns.Change do
   @moduledoc """
   What a line of a ledger adds or takes, green or red with its sign, and when under it. The value is the
-  amount (`MishkaCommerce.Money`); `extra at:` names the moment.
+  amount; `extra at:` names the moment.
   """
 
   @behaviour MishkaGervaz.Table.Behaviours.ColumnType
   use Phoenix.Component
 
   alias MishkaCmsCore.Localized
-  alias MishkaCommerce.Money
+  alias MishkaCommerce.Amount
   alias MishkaCommerceWeb.Components
   alias MishkaCommerceWeb.Templates.Columns.Extra
 
   @impl true
-  def render(%Money{minor: minor} = money, column, record, _ui) do
+  def render(%Money{} = money, column, record, _ui) do
     at = Extra.read(column, :at, record)
 
     assigns = %{
       __changed__: nil,
-      added?: minor > 0,
-      shown: Money.format(%{money | minor: abs(minor)}),
+      added?: Money.positive?(money),
+      shown: money |> Money.abs() |> Amount.words(),
       ago: Localized.ago(at),
       full: Localized.datetime(at)
     }

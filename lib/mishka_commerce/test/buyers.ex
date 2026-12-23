@@ -11,7 +11,7 @@ defmodule MishkaCommerce.Test.Buyers do
       world()
       |> store(:kiln)
       |> customer(:mara, tags: ["wholesale"], address: %{city: "Portland", country: "US"})
-      |> credit(:mara, 1800)
+      |> credit(:mara, "18.00")
       |> agrees(:mara)
       |> account(:mara_signed_in, email: :mara)
 
@@ -27,7 +27,7 @@ defmodule MishkaCommerce.Test.Buyers do
   alias MishkaCmsCore.Test.Factory, as: Core
   alias MishkaCommerce.Buyers
   alias MishkaCommerce.Buyers.{Address, Consent, Customer, CustomerNote}
-  alias MishkaCommerce.Test.World
+  alias MishkaCommerce.Test.{Catalogue, World}
 
   @doc """
   A customer of the current store. `facts` are the action's own fields, and three short ways: `address:`, a map
@@ -65,7 +65,7 @@ defmodule MishkaCommerce.Test.Buyers do
   end
 
   defp with_credit(world, _name, nil), do: world
-  defp with_credit(world, name, minor), do: credit(world, name, minor)
+  defp with_credit(world, name, amount), do: credit(world, name, amount)
 
   @doc "One more address of the customer kept under `name`, in Portland unless `facts` say another."
   @spec address(World.t(), atom(), map()) :: World.t()
@@ -75,10 +75,11 @@ defmodule MishkaCommerce.Test.Buyers do
     world
   end
 
-  @doc "Store credit for a customer, as a refund gives it."
-  @spec credit(World.t(), atom(), pos_integer()) :: World.t()
-  def credit(world, name, minor) do
-    {:ok, _line} = Buyers.refund_as_credit(thing(world, name), minor, Ash.UUID.generate())
+  @doc "Store credit for a customer, as a refund gives it: an amount as `MishkaCommerce.Test.Catalogue.money_of/2` takes it."
+  @spec credit(World.t(), atom(), Money.t() | String.t() | pos_integer()) :: World.t()
+  def credit(world, name, amount) do
+    amount = Catalogue.money_of(world, amount)
+    {:ok, _line} = Buyers.refund_as_credit(thing(world, name), amount, Ash.UUID.generate())
     world
   end
 

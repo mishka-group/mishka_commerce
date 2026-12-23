@@ -70,8 +70,7 @@ defmodule MishkaCommerce.Buyers.CustomerEvent do
 
     sub_field :facts, :map do
       authorized_fields true
-      field :amount_minor, :integer, derives: "validate(optional=[integer])"
-      field :currency, :string, derives: "validate(optional=[string, max_len=3])"
+      field :amount, :map, validator: {MishkaCommerce.Amount, :kept_field}
       field :consent, :string, derives: "validate(optional=[string, max_len=20])"
       field :source, :string, derives: "validate(optional=[string, max_len=40])"
       field :fields, {:array, :string}, derives: "validate(optional=[list])"

@@ -14,7 +14,8 @@ defmodule MishkaCommerce.Buyers.Changes.Posted do
   A ledger has one currency, its store's. After a store changed its currency a line is refused while something
   is left in the old one: that is taken away or spent first.
 
-  A line that takes is in the ledger's own currency, whatever the store counts in now. A merge writes one line of its
+  A line that takes is in the ledger's own currency, whatever the store counts in now, and an amount in another one is
+  refused. A merge writes one line of its
   own in the history, and none for the credit it moves.
   """
 
@@ -23,15 +24,16 @@ defmodule MishkaCommerce.Buyers.Changes.Posted do
 
   alias Ash.Changeset
   alias Ash.Error.Changes.{InvalidAttribute, InvalidChanges}
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Buyers.Changes.{Happened, StillHere}
   alias MishkaCommerce.Buyers.Helpers
-  alias MishkaCommerce.Money
 
   @missing dgettext_noop("errors", "This customer is not one of the store.")
   @old_currency dgettext_noop(
                   "errors",
                   "There is credit left in the currency the store had before. Take it away first."
                 )
+  @another dgettext_noop("errors", "is in another currency than the balance")
 
   @impl true
   def change(changeset, opts, context) do
@@ -52,9 +54,10 @@ defmodule MishkaCommerce.Buyers.Changes.Posted do
 
     with [customer] <- Helpers.lock([customer_id], site_id),
          nil <- if(!opts[:merging], do: StillHere.why_not(customer)),
-         %{minor: left, currency: currency} <- Helpers.balance(customer_id, site_id),
-         :ok <- same_currency(left, currency, way(changeset, opts), site_id) do
-      put(changeset, left, currency, signed(changeset, opts))
+         left = Helpers.balance(customer_id, site_id),
+         way = way(changeset, opts),
+         :ok <- same_currency(left, way, site_id) do
+      put(changeset, left, signed(Changeset.get_argument(changeset, :amount), way))
     else
       [] -> refused(changeset, @missing)
       sentence when is_binary(sentence) -> refused(changeset, sentence)
@@ -64,61 +67,62 @@ defmodule MishkaCommerce.Buyers.Changes.Posted do
   defp refused(changeset, sentence),
     do: Changeset.add_error(changeset, InvalidChanges.exception(fields: [:id], message: sentence))
 
-  defp signed(changeset, opts) do
-    amount = Changeset.get_argument(changeset, :amount)
-    if way(changeset, opts) == :take, do: -amount, else: amount
-  end
+  defp signed(amount, :take), do: Money.negate!(amount)
+  defp signed(amount, :add), do: amount
 
   defp way(changeset, opts), do: opts[:way] || Changeset.get_argument(changeset, :way) || :add
 
-  defp same_currency(0, _currency, _way, _site_id), do: :ok
-  defp same_currency(_left, _currency, :take, _site_id), do: :ok
+  defp same_currency(_left, :take, _site_id), do: :ok
 
-  defp same_currency(_left, currency, _add, site_id) do
-    case MishkaCommerce.public_store_profile!(tenant: site_id, authorize?: false) do
-      %{currency: ^currency} -> :ok
-      _changed -> @old_currency
+  defp same_currency(%Money{currency: currency} = left, :add, site_id) do
+    if Money.zero?(left) or to_string(currency) == charged_in(site_id),
+      do: :ok,
+      else: @old_currency
+  end
+
+  defp charged_in(site_id),
+    do: MishkaCommerce.public_store_profile!(tenant: site_id, authorize?: false).currency
+
+  defp put(changeset, %Money{currency: currency} = left, %Money{currency: currency} = amount) do
+    after_it = Money.add!(left, amount)
+
+    if Money.negative?(after_it) do
+      Changeset.add_error(changeset, short(left))
+    else
+      changeset
+      |> Changeset.force_change_attribute(:amount, amount)
+      |> Changeset.force_change_attribute(:balance_after, after_it)
     end
   end
 
-  defp put(changeset, left, currency, amount) when left + amount < 0 do
-    Changeset.add_error(changeset, short(left, currency))
-  end
+  defp put(changeset, _left, _in_another_currency),
+    do: Changeset.add_error(changeset, field: :amount, message: @another)
 
-  defp put(changeset, left, currency, amount) do
-    changeset
-    |> Changeset.force_change_attribute(:amount_minor, amount)
-    |> Changeset.force_change_attribute(:currency, currency)
-    |> Changeset.force_change_attribute(:balance_after_minor, left + amount)
-  end
-
-  defp short(0, _currency),
-    do: [field: :amount, message: dgettext_noop("errors", "has no balance to be taken from")]
-
-  defp short(left, currency) do
-    {:ok, money} = Money.new(left, currency)
-
-    InvalidAttribute.exception(
-      field: :amount,
-      message: dgettext_noop("errors", "is more than the balance, which is %{left}"),
-      vars: [left: Money.format(money)]
-    )
+  defp short(left) do
+    if Money.zero?(left),
+      do: [field: :amount, message: dgettext_noop("errors", "has no balance to be taken from")],
+      else:
+        InvalidAttribute.exception(
+          field: :amount,
+          message: dgettext_noop("errors", "is more than the balance, which is %{left}"),
+          vars: [left: Amount.words(left)]
+        )
   end
 
   defp written(_changeset, %{kind: :moved}, _context), do: {:ok, nil}
 
   defp written(changeset, line, context) do
     facts = %{
-      "amount_minor" => abs(line.amount_minor),
-      "currency" => line.currency,
+      "amount" => line.amount |> Money.abs() |> Amount.kept(),
       "source" => line.source && to_string(line.source)
     }
 
     Happened.write(line, kind(line), facts, Happened.staff(changeset, context))
   end
 
-  defp kind(%{kind: :by_hand, amount_minor: amount}) when amount > 0, do: :credit_given
-  defp kind(%{kind: :by_hand}), do: :credit_taken
+  defp kind(%{kind: :by_hand, amount: amount}),
+    do: if(Money.positive?(amount), do: :credit_given, else: :credit_taken)
+
   defp kind(%{kind: :refund}), do: :credit_refund
   defp kind(%{kind: :spent}), do: :credit_spent
   defp kind(%{kind: :expired}), do: :credit_expired

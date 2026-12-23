@@ -38,7 +38,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Tax.Index do
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Localized
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, Windows}
-  alias MishkaCommerce.{Events, Money, Permissions, Settings, Topics}
+  alias MishkaCommerce.{Amount, Events, Permissions, Settings, Topics}
   alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerce.Pay.{Report, Tax, TaxRegistration, TaxTry}
   alias MishkaCommerce.Store.Helpers.Rates
@@ -120,13 +120,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Tax.Index do
   defp places({:off, _why}, _scope), do: []
 
   defp cart(%{currency: currency} = report) do
-    case Report.sums(report) do
-      %{through: count, paid: %Money{minor: minor} = paid} when count > 0 and minor >= count ->
-        %{paid | minor: div(minor, count)}
-
-      _nothing_paid ->
-        currency |> Rates.example() |> Money.from_pay()
-    end
+    %{through: count, paid: paid} = Report.sums(report)
+    usual = if count > 0, do: paid |> Money.div!(count) |> Amount.round()
+    if usual && Money.positive?(usual), do: usual, else: Rates.example(currency)
   end
 
   defp untaxed(scope) do
@@ -445,13 +441,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Tax.Index do
   defp price_note(%{settings: %{@in_prices => true}, cart: cart}) do
     gettext(
       "A price of {$amount} is what the buyer pays. Where a tax counts, it is taken out of the price, not added.",
-      amount: Money.format(cart)
+      amount: Amount.words(cart)
     )
   end
 
   defp price_note(%{cart: cart}) do
     gettext("A price of {$amount} is without tax. Where a tax counts, it is added on top.",
-      amount: Money.format(cart)
+      amount: Amount.words(cart)
     )
   end
 
@@ -461,21 +457,21 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Tax.Index do
         key: "items",
         label: gettext("Items"),
         note: nil,
-        value: Money.format(items),
+        value: Amount.words(items),
         strong?: false
       },
       %{
         key: "tax",
         label: gettext("Tax"),
-        note: if(inside? and tax.minor > 0, do: gettext("already inside the line above")),
-        value: if(tax.minor == 0, do: gettext("None"), else: Money.format(tax)),
+        note: if(inside? and Money.positive?(tax), do: gettext("already inside the line above")),
+        value: if(Money.zero?(tax), do: gettext("None"), else: Amount.words(tax)),
         strong?: false
       },
       %{
         key: "total",
         label: gettext("The buyer pays"),
         note: nil,
-        value: Money.format(total),
+        value: Amount.words(total),
         strong?: true
       }
     ]
@@ -489,18 +485,22 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Tax.Index do
     |> Enum.join(" ")
   end
 
-  defp answer_why(place, %{tax: %{minor: 0}}),
-    do:
-      gettext("The service adds no tax to a cart sent to {$place}.", place: TaxPlace.name(place))
+  defp answer_why(place, %{tax: tax, inside?: inside?}) do
+    cond do
+      Money.zero?(tax) ->
+        gettext("The service adds no tax to a cart sent to {$place}.",
+          place: TaxPlace.name(place)
+        )
 
-  defp answer_why(place, %{inside?: true}) do
-    gettext("The tax of {$place} is already inside the prices, so the total does not grow.",
-      place: TaxPlace.name(place)
-    )
+      inside? ->
+        gettext("The tax of {$place} is already inside the prices, so the total does not grow.",
+          place: TaxPlace.name(place)
+        )
+
+      true ->
+        gettext("The tax of {$place} is added at the checkout.", place: TaxPlace.name(place))
+    end
   end
-
-  defp answer_why(place, _added),
-    do: gettext("The tax of {$place} is added at the checkout.", place: TaxPlace.name(place))
 
   defp capital,
     do: gettext("The rate is that of its capital; another town can have its own.")

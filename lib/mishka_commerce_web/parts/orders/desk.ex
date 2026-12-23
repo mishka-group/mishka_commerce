@@ -14,7 +14,8 @@ defmodule MishkaCommerceWeb.Parts.Orders.Desk do
   use GuardedStruct
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  alias MishkaCommerce.{Orders, Pay}
+  alias MishkaCommerce.{Amount, Orders, Pay}
+  alias MishkaCommerce.Money, as: Old
   alias MishkaCommerce.Orders.{Changing, Counting, Facts, GivingBack, Paying, Sold}
   alias MishkaCommerce.Orders.Helpers.Path
   alias MishkaCommerce.Pay.Keys
@@ -229,21 +230,26 @@ defmodule MishkaCommerceWeb.Parts.Orders.Desk do
   defp money(%{id: id, site_id: site_id} = order, payments) do
     total = Counting.total(order)
     figures = Pay.figures(site_id, id, total, if(order.test, do: :test, else: :live))
-    fees = for %{fee_minor: fee} <- payments, is_integer(fee), do: fee
-    back = figures.refunded.minor + figures.going_back.minor
+    fees = for %{fee: %Money{} = fee} <- payments, do: fee
+    fee = Amount.total(fees, total.currency)
+    gone = figures.refunded |> Money.add!(figures.going_back) |> Money.add!(fee)
 
     %{
-      total: total,
-      paid: figures.paid,
-      refunded: figures.refunded,
-      going_back: figures.going_back,
-      missing: %{total | minor: Path.missing(order)},
+      total: Old.from_pay(total),
+      paid: Old.from_pay(figures.paid),
+      refunded: Old.from_pay(figures.refunded),
+      going_back: Old.from_pay(figures.going_back),
+      missing: %{Old.from_pay(total) | minor: Path.missing(order)},
       left: GivingBack.left(order),
       held: GivingBack.held(order),
       too_much: Changing.too_much(order),
-      fees: fees != [] && %{total | minor: Enum.sum(fees)},
-      kept: %{total | minor: max(figures.paid.minor - back - Enum.sum(fees), 0)},
-      by_hand: Enum.any?(payments, &(Keys.by_hand?(&1.provider) and Pay.Figures.left(&1) > 0))
+      fees: fees != [] && fee,
+      kept: Amount.left(figures.paid, gone),
+      by_hand:
+        Enum.any?(
+          payments,
+          &(Keys.by_hand?(&1.provider) and Money.positive?(Pay.Figures.left(&1)))
+        )
     }
     |> Map.reject(fn {_name, value} -> value == false end)
   end

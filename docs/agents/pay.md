@@ -37,6 +37,9 @@ so: [ADR 0020](../adr/0020-a-payment-settles-only-its-own-stored-attempt.md) and
   copy of what is bought: write the order from `MishkaCommerce.Carts.Snapshot.of(checkout)`. Make one with
   `Snapshot.builder/1`, which refuses amounts that do not add up. Its total and its tax have to be the `total:` and the
   `tax:` that are asked for, or the checkout is refused.
+- Every amount here is a `%Money{}`: `total:` of a checkout, the figures, a refund, the tax. A payment has one `currency` and its
+  amounts as numbers, as mishka_pay keeps it: read them by `Pay.amount/1` and `Pay.refunded/1`; its `fee` is an amount already. A refund on the payment
+  (`going_back`) keeps its amount as `Amount.kept/1` wrote it. Compare with `Amount.same?/2` and `Amount.compare/2`.
 - `Pay.checkout_order/3` asks for what an order still owes, never for more, one attempt at a time.
 - `Pay.cart_changed/3` and `Pay.order_changed/2` end what asks for something else by now. Call them after commit.
 - `Pay.settle/3` is the gate: an order counts as paid only by it, and says so once. It belongs in the transaction that

@@ -22,7 +22,7 @@ defmodule MishkaCommerce.Pay.Refunding do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  alias MishkaCommerce.{Money, Pay}
+  alias MishkaCommerce.{Amount, Pay}
   alias MishkaCommerce.Pay.{Figures, GoingBack, Keys, Payment, Settling, Tending, Trouble}
   alias MishkaPay.Errors.MissingCredentials
   alias MishkaPay.Provider
@@ -39,11 +39,11 @@ defmodule MishkaCommerce.Pay.Refunding do
     reference = Keyword.fetch!(opts, :reference)
 
     case ask(payment, money, reference) do
-      {:ask, minor} ->
-        sent(payment, minor, reference, opts)
+      {:ask, amount} ->
+        sent(payment, amount, reference, opts)
 
-      {:ask_first, minor} ->
-        payment |> sent(minor, reference, opts) |> never_asked(payment, reference)
+      {:ask_first, amount} ->
+        payment |> sent(amount, reference, opts) |> never_asked(payment, reference)
 
       {:done, refund} ->
         {:ok, refund}
@@ -53,16 +53,14 @@ defmodule MishkaCommerce.Pay.Refunding do
     end
   end
 
-  defp sent(payment, minor, reference, opts) do
-    {:ok, money} = Money.new(minor, payment.currency)
-
+  defp sent(payment, amount, reference, opts) do
     attrs =
       Map.merge(
         %{
           provider: payment.provider,
           tenant: payment.tenant,
           payment_id: payment.provider_id,
-          amount: Pay.to_pay(money),
+          amount: amount,
           reference: reference
         },
         by_hand(payment, opts)
@@ -84,58 +82,53 @@ defmodule MishkaCommerce.Pay.Refunding do
       else: %{}
   end
 
-  defp ask(payment, money, reference) do
-    Settling.locked(payment, fn now ->
-      case {GoingBack.find(now, reference), amount(now, money)} do
-        {nil, {:ok, minor}} ->
-          asked(now, reference, minor)
+  defp ask(payment, money, reference),
+    do: Settling.locked(payment, &decided(&1, money, reference))
 
-        {%{minor: had} = kept, _any} when money == :all or had == money.minor ->
-          again(now, kept)
-
-        {%{}, _another} ->
-          {:error, gettext("This refund was asked for with another amount.")}
-
-        {nil, {:error, sentence}} ->
-          {:error, sentence}
-      end
-    end)
+  defp decided(now, money, reference) do
+    case GoingBack.find(now, reference) do
+      nil -> with({:ok, amount} <- amount(now, money), do: asked(now, reference, amount))
+      kept -> if(same?(kept, money), do: again(now, kept), else: {:error, another()})
+    end
   end
+
+  defp another, do: gettext("This refund was asked for with another amount.")
+
+  defp same?(_kept, :all), do: true
+  defp same?(kept, money), do: kept |> GoingBack.amount() |> Amount.same?(money)
 
   defp amount(%{needs: :not_from_shop}, _money),
     do: {:error, gettext("This payment was not made in this store.")}
 
   defp amount(payment, :all), do: fits(payment, Figures.left(payment))
 
-  defp amount(%{currency: currency} = payment, %Money{currency: currency, minor: minor}),
-    do: fits(payment, minor)
+  defp amount(payment, %Money{} = money) do
+    if to_string(money.currency) == payment.currency,
+      do: fits(payment, money),
+      else: {:error, gettext("Money goes back in the currency it was paid in.")}
+  end
 
-  defp amount(_payment, _money),
-    do: {:error, gettext("Money goes back in the currency it was paid in.")}
-
-  defp fits(payment, minor) do
+  defp fits(payment, amount) do
     left = Figures.left(payment)
 
     cond do
-      left == 0 -> {:error, gettext("Nothing is left to give back.")}
-      minor < 1 -> {:error, gettext("Say how much to give back.")}
-      minor > left -> {:error, too_much(left, payment.currency)}
-      true -> {:ok, minor}
+      Money.zero?(left) -> {:error, gettext("Nothing is left to give back.")}
+      not Money.positive?(amount) -> {:error, gettext("Say how much to give back.")}
+      Amount.compare(amount, left) == :gt -> {:error, too_much(left)}
+      true -> {:ok, amount}
     end
   end
 
-  defp too_much(left, currency) do
-    {:ok, left} = Money.new(left, currency)
-    gettext("Only {$left} is left to give back.", left: Money.format(left))
+  defp too_much(left),
+    do: gettext("Only {$left} is left to give back.", left: Amount.words(left))
+
+  defp asked(payment, reference, amount) do
+    outside = GoingBack.outside(payment, Pay.refunded(payment))
+    write(payment, reference, %{amount: Amount.kept(amount), outside: Amount.kept(outside)})
+    {:ask_first, amount}
   end
 
-  defp asked(payment, reference, minor) do
-    outside = GoingBack.outside(payment, Pay.refunded(payment).minor)
-    write(payment, reference, %{minor: minor, outside: outside})
-    {:ask_first, minor}
-  end
-
-  defp again(_payment, %{state: "asked", minor: minor}), do: {:ask, minor}
+  defp again(_payment, %{state: "asked"} = kept), do: {:ask, GoingBack.amount(kept)}
 
   defp again(payment, kept) do
     case built(payment, kept) do
@@ -144,14 +137,12 @@ defmodule MishkaCommerce.Pay.Refunding do
     end
   end
 
-  defp built(payment, %{minor: minor, reference: reference, id: id}) do
-    {:ok, amount} = Money.new(minor, payment.currency)
-
+  defp built(payment, %{reference: reference, id: id} = kept) do
     MishkaPay.Refund.builder(%{
       provider: payment.provider,
       tenant: payment.tenant,
       payment_id: payment.provider_id,
-      amount: Pay.to_pay(amount),
+      amount: GoingBack.amount(kept),
       reference: reference,
       id: id
     })
@@ -222,7 +213,7 @@ defmodule MishkaCommerce.Pay.Refunding do
   defp ours?(_another, _reference), do: false
 
   defp in_sum(payment, reference) do
-    case GoingBack.in_sum?(payment, reference, Pay.refunded(payment).minor) do
+    case GoingBack.in_sum?(payment, reference, Pay.refunded(payment)) do
       true -> built(payment, GoingBack.find(payment, reference))
       false -> {:ok, nil}
       :unknown -> {:error, :no_answer}

@@ -20,14 +20,14 @@ defmodule MishkaCommerce.Buyers.MoveCredit do
       ) do
     opts = [tenant: site_id, authorize?: false]
 
-    case Helpers.balance(from_id, site_id) do
-      %{minor: 0} ->
-        :ok
+    left = Helpers.balance(from_id, site_id)
 
-      %{minor: left} ->
-        with {:ok, _taken} <- line(from_id, :take, left, opts),
-             {:ok, _given} <- line(to_id, :add, left, opts),
-             do: :ok
+    if Money.zero?(left) do
+      :ok
+    else
+      with {:ok, _taken} <- line(from_id, :take, left, opts),
+           {:ok, _given} <- line(to_id, :add, left, opts),
+           do: :ok
     end
   end
 

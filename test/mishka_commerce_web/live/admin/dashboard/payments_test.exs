@@ -55,7 +55,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentsTest do
           amount: Decimal.new("64.00"),
           amount_captured: Decimal.new("64.00"),
           currency: "USD",
-          fee_minor: 200,
+          fee: Money.new(:USD, 2),
           order_id: Ecto.UUID.generate(),
           needs: nil,
           synced_at: DateTime.utc_now(),

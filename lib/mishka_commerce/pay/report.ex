@@ -28,7 +28,7 @@ defmodule MishkaCommerce.Pay.Report do
   require Ash.Query
 
   alias AshPostgres.DataLayer.Info
-  alias MishkaCommerce.Money
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Pay.Payment
 
   @taken [:paid, :partially_refunded, :refunded]
@@ -90,7 +90,7 @@ defmodule MishkaCommerce.Pay.Report do
           count: count(payment.id),
           amount: sum(coalesce(payment.amount_captured, payment.amount)),
           refunded: sum(payment.amount_refunded),
-          fees: type(sum(payment.fee_minor), :integer)
+          fees: type(sum(fragment("(?).amount", payment.fee)), :decimal)
         }
       )
 
@@ -111,7 +111,7 @@ defmodule MishkaCommerce.Pay.Report do
       rate: rate(count(through), failed),
       paid: money(ours, :amount, currency),
       back: money(ours, :refunded, currency),
-      fees: %Money{minor: Enum.sum_by(ours, &(&1.fees || 0)), currency: currency}
+      fees: money(ours, :fees, currency)
     }
   end
 
@@ -122,15 +122,18 @@ defmodule MishkaCommerce.Pay.Report do
 
   defp money(groups, field, currency) do
     groups
-    |> Enum.map(&Map.fetch!(&1, field))
+    |> Enum.map(&(Map.fetch!(&1, field) || 0))
     |> Enum.reduce(Decimal.new(0), &Decimal.add/2)
-    |> then(&Elixir.Money.new!(currency, &1))
-    |> Money.from_pay()
+    |> then(&Amount.of(currency, &1))
   end
 
   @doc "The part one amount is of another of the same currency, between 0 and 1. Nothing while there is no money."
   @spec share(Money.t(), Money.t()) :: float() | nil
-  def share(%Money{minor: some}, %Money{minor: all}), do: part(some, all)
+  def share(%Money{} = some, %Money{} = all) do
+    if Money.zero?(all),
+      do: nil,
+      else: some.amount |> Decimal.div(all.amount) |> Decimal.to_float()
+  end
 
   @doc "The part `some` is of `all`, between 0 and 1. Nothing while there are none."
   @spec part(non_neg_integer(), non_neg_integer()) :: float() | nil

@@ -14,6 +14,7 @@ defmodule MishkaCommerce.Orders.WhoseMoneyTest do
 
   alias MishkaCommerce.Amount
   alias MishkaCommerce.{Buyers, Pay}
+  alias MishkaCommerce.Money, as: Old
   alias MishkaCommerce.Orders.{Counting, Placing}
   alias MishkaCommerce.Test.{Orders, Provider, Shop}
 
@@ -40,7 +41,7 @@ defmodule MishkaCommerce.Orders.WhoseMoneyTest do
 
   defp owes(order, test?), do: %{id: order.id, total: Counting.total(order), test: test?}
 
-  defp left(world), do: Buyers.credit(known(world, :mara)).minor
+  defp left(world), do: Old.from_pay(Buyers.credit(known(world, :mara))).minor
 
   defp cancels(world, order),
     do: MishkaCommerce.cancel_order(order, %{end_reason: "Changed mind"}, as(world))
@@ -172,7 +173,12 @@ defmodule MishkaCommerce.Orders.WhoseMoneyTest do
       assert {:ok, order} = by_hand(world, [customer_id: id] ++ @with_credit)
 
       {:ok, _line} =
-        Buyers.refund_as_credit(known(world, :mara), 400, Ash.UUID.generate(), order.id)
+        Buyers.refund_as_credit(
+          known(world, :mara),
+          Amount.of("USD", 4),
+          Ash.UUID.generate(),
+          order.id
+        )
 
       assert {:ok, _ended} = cancels(world, order)
       assert left(world) == 1000

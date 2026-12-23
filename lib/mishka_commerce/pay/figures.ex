@@ -16,8 +16,7 @@ defmodule MishkaCommerce.Pay.Figures do
 
   require Ash.Query
 
-  alias MishkaCommerce.Money
-  alias MishkaCommerce.Pay
+  alias MishkaCommerce.{Amount, Pay}
   alias MishkaCommerce.Pay.{Checkout, GoingBack, Payment, Settling}
 
   guardedstruct enforce: true do
@@ -40,17 +39,18 @@ defmodule MishkaCommerce.Pay.Figures do
   test card pays nothing of a real order.
   """
   @spec of(String.t(), String.t(), Money.t(), :test | :live | nil) :: t()
-  def of(site_id, order_id, %Money{} = total, key_set \\ nil) do
+  def of(site_id, order_id, %Money{currency: currency} = total, key_set \\ nil) do
     payments =
       site_id
       |> rows(Payment, order_id)
-      |> Enum.filter(&(&1.currency == total.currency and key_set in [nil, &1.key_set]))
+      |> Enum.filter(&(&1.currency == to_string(currency) and key_set in [nil, &1.key_set]))
 
     waits =
-      for %{state: state} = attempt <- rows(site_id, Checkout, order_id),
+      for %{state: state, total: %{currency: ^currency} = asked} = attempt <-
+            rows(site_id, Checkout, order_id),
           state in [:waiting, :held],
           into: %{},
-          do: {attempt.payment_id, attempt.total_minor}
+          do: {attempt.payment_id, asked}
 
     count(payments, waits, total)
   end
@@ -61,27 +61,33 @@ defmodule MishkaCommerce.Pay.Figures do
     |> Ash.read!(tenant: site_id, authorize?: false)
   end
 
-  defp count(payments, waits, total) do
-    paid = Enum.sum_by(payments, &taken/1)
-    refunded = Enum.sum_by(payments, &Pay.refunded(&1).minor)
-    going_back = Enum.sum_by(payments, &GoingBack.minor/1)
-    coming = Enum.sum_by(payments, &max(Map.get(waits, &1.id, 0) - taken(&1), 0))
-    owed = max(total.minor - paid + refunded + going_back, 0)
+  defp count(payments, waits, %{currency: currency} = total) do
+    paid = together(payments, currency, &taken/1)
+    refunded = together(payments, currency, &Pay.refunded/1)
+    going_back = together(payments, currency, &GoingBack.asked/1)
+    coming = together(payments, currency, &still_to_come(&1, waits[&1.id]))
+    owed = total |> Money.add!(refunded) |> Money.add!(going_back) |> Amount.left(paid)
 
     {:ok, figures} =
       builder(%{
-        paid: %{total | minor: paid},
-        refunded: %{total | minor: refunded},
-        going_back: %{total | minor: going_back},
-        coming: %{total | minor: coming},
-        owed: %{total | minor: owed},
-        to_ask: %{total | minor: max(owed - coming, 0)},
+        paid: paid,
+        refunded: refunded,
+        going_back: going_back,
+        coming: coming,
+        owed: owed,
+        to_ask: Amount.left(owed, coming),
         disputed: Enum.any?(payments, &Settling.disputed?/1),
         risk: risk(payments)
       })
 
     figures
   end
+
+  defp together(payments, currency, of_one),
+    do: payments |> Enum.map(of_one) |> Amount.total(currency)
+
+  defp still_to_come(%{currency: currency}, nil), do: Amount.of(currency, 0)
+  defp still_to_come(payment, asked), do: Amount.left(asked, taken(payment))
 
   @risks [{"highest", :highest}, {"elevated", :elevated}, {"normal", :normal}]
   @has_money [:paid, :authorized, :partially_refunded, :refunded]
@@ -91,19 +97,21 @@ defmodule MishkaCommerce.Pay.Figures do
     Enum.find_value(@risks, fn {level, risk} -> level in levels && risk end)
   end
 
-  @doc "What the store took of a payment, in the smallest unit: a part, when only a part was taken."
-  @spec taken(Payment.t()) :: non_neg_integer()
+  @doc "What the store took of a payment: a part, when only a part was taken."
+  @spec taken(Payment.t()) :: Money.t()
   def taken(%{amount_captured: %Decimal{} = taken} = payment),
-    do: Pay.amount(%{payment | amount: taken}).minor
+    do: Pay.amount(%{payment | amount: taken})
 
   def taken(%{status: status} = payment)
       when status in [:paid, :partially_refunded, :refunded],
-      do: Pay.amount(payment).minor
+      do: Pay.amount(payment)
 
-  def taken(_no_money_yet), do: 0
+  def taken(%{currency: currency}), do: Amount.of(currency, 0)
 
   @doc "What can still be given back of a payment."
-  @spec left(Payment.t()) :: non_neg_integer()
-  def left(payment),
-    do: max(taken(payment) - Pay.refunded(payment).minor - GoingBack.minor(payment), 0)
+  @spec left(Payment.t()) :: Money.t()
+  def left(payment) do
+    back = Money.add!(Pay.refunded(payment), GoingBack.asked(payment))
+    payment |> taken() |> Amount.left(back)
+  end
 end

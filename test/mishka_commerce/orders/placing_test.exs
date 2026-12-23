@@ -330,7 +330,7 @@ defmodule MishkaCommerce.Orders.PlacingTest do
     more = %{lines: [line], items_minor: 5000, credit_minor: 1000, customer_id: id}
     paid(world, bank, buys(world, bought(4000, "USD", more)))
     assert [%{credit_minor: 1000, total_minor: 4000, customer_id: ^id}] = orders(world)
-    assert MishkaCommerce.Buyers.credit(known(world, :mara)).minor == 0
+    assert Money.zero?(MishkaCommerce.Buyers.credit(known(world, :mara)))
   end
 
   test "a test order takes nothing and has a number of its own row", %{bank: bank} do

@@ -9,7 +9,7 @@ defmodule MishkaCommerce.Buyers.BuyerTest do
 
   alias MishkaCmsCore.Accounts.User
   alias MishkaCmsCore.Test.Factory, as: Core
-  alias MishkaCommerce.Buyers
+  alias MishkaCommerce.{Amount, Buyers}
   alias MishkaCommerce.Buyers.{Address, Consent, Customer, StoreCredit}
 
   defp shop, do: store(world(), :kiln)
@@ -74,7 +74,8 @@ defmodule MishkaCommerce.Buyers.BuyerTest do
 
       assert thing(world, :mine).id == thing(world, :mara).id
       assert [%{line1: "14 Clay Street"}] = MishkaCommerce.my_addresses!(as(world))
-      assert [%{amount_minor: 1800}] = MishkaCommerce.my_credit!(as(world))
+      assert [%{amount: refund}] = MishkaCommerce.my_credit!(as(world))
+      assert Money.equal?(refund, Money.new(:USD, 18))
     end
 
     test "an account with no guest's row gets its own, the same one each time" do
@@ -131,7 +132,8 @@ defmodule MishkaCommerce.Buyers.BuyerTest do
 
       assert [%{line1: "14 Clay Street"}] = MishkaCommerce.my_addresses!(as(world))
       assert [line] = MishkaCommerce.my_credit!(as(world))
-      assert %{amount_minor: 1800, balance_after_minor: 1800} = line
+      assert Amount.plain(line.amount) == "18.00"
+      assert Amount.same?(line.balance_after, line.amount)
       assert %Ash.ForbiddenField{} = line.reason
       assert %Ash.ForbiddenField{} = line.actor_id
     end
@@ -156,7 +158,7 @@ defmodule MishkaCommerce.Buyers.BuyerTest do
             &MishkaCommerce.merge_customer(mara, thing(&1, :ivo).id, as(&1)),
             &MishkaCommerce.change_credit_by_hand(
               mara.id,
-              %{amount: 100, reason: "Me", source: :gift},
+              %{amount: Money.new(:USD, 1), reason: "Me", source: :gift},
               as(&1)
             )
           ] do
