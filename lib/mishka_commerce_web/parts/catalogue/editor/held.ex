@@ -9,7 +9,8 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Held do
   The page hands the form what it knows of the store in the default `about:`
 
     * `:site_id`, `:currency`, `:languages` (the main one first) and `:language`, the one that is open;
-    * `:kinds`, as `MishkaCommerce.Catalogue.Kinds.choices/1` gives them, and `:types`, the store's own words;
+    * `:kinds`, as `MishkaCommerce.Catalogue.Kinds.choices/1` gives them, `:types`, the store's own words,
+      and `:collections`, those kept by hand;
     * `:first_stock?`, whether this person may count the first stock of a new variant here;
     * `:kept`, what they typed before and did not save (`MishkaCommerce.Catalogue.KeptEdit`).
   """
@@ -24,7 +25,15 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Held do
   alias MishkaGervaz.Form.Web.State.Helpers, as: StateHelpers
   alias MishkaGervaz.Helpers
 
-  @nowhere %{site_id: nil, currency: nil, languages: [], language: nil, kinds: [], types: []}
+  @nowhere %{
+    site_id: nil,
+    currency: nil,
+    languages: [],
+    language: nil,
+    kinds: [],
+    types: [],
+    collections: []
+  }
   @sections [:texts, :options, :variants, :photos, :parts, :related]
   @search ~w(slug seo_title seo_description)
 
@@ -168,6 +177,27 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Held do
   @doc "What is kept, with the mark that a secret must be typed again."
   @spec retype(map()) :: map()
   def retype(kept), do: Map.put(kept, @retype, true)
+
+  @older "older"
+
+  @doc """
+  `fields` to keep over what was `kept` before and nobody answered yet (its `version` of the product with it). Both are
+  kept, and `older/1` reads the one below again.
+  """
+  @spec over(map(), map() | nil, integer() | nil) :: map()
+  def over(fields, nil, _version), do: fields
+
+  def over(fields, %{} = kept, version),
+    do: Map.put(fields, @older, %{"params" => kept, "version" => version})
+
+  @doc "What was kept before `kept` and is not answered yet: `{fields, version}`."
+  @spec older(map() | nil) :: {map() | nil, integer() | nil}
+  def older(%{@older => %{"params" => %{} = params} = older}), do: {params, older["version"]}
+  def older(_nothing_below), do: {nil, nil}
+
+  @doc "The fields of the form in `kept`, without the marks beside them."
+  @spec of_form(map()) :: map()
+  def of_form(kept), do: Map.drop(kept, [@retype, @older])
 
   defp variants(%{"draft" => %{"variants" => rows}}) when is_list(rows), do: rows
   defp variants(_no_draft), do: []

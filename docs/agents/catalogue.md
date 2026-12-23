@@ -1,8 +1,9 @@
 # Catalogue: for an agent who changes it
 
-Products with their words, options, variants, photos and sets, and the pages Products, One product and the editor.
-Code: `lib/mishka_commerce/catalogue/`. Pages: `lib/mishka_commerce_web/live/admin/dashboard/products/`, `product/` and `product_edit/`,
-their parts in `lib/mishka_commerce_web/parts/catalogue/`. Decisions: ADR 0004, 0013, 0019, 0025. Current.
+Products with their words, options, variants, photos and sets, and the pages Products, One product, the editor,
+Collections and One collection.
+Code: `lib/mishka_commerce/catalogue/`. Pages: `lib/mishka_commerce_web/live/admin/dashboard/products/`, `product/`, `product_edit/`, `collections/` and `collection/`,
+their parts in `lib/mishka_commerce_web/parts/catalogue/`. Decisions: ADR 0004, 0013, 0019, 0025, 0032. Current.
 
 ## Where things are
 
@@ -14,6 +15,11 @@ their parts in `lib/mishka_commerce_web/parts/catalogue/`. Decisions: ADR 0004, 
 | the page that adds and edits | `Live…ProductEdit.Index`, then `parts/catalogue/editor/`: `Draft` (the rows as typed, pure), `Check` (its mistakes and what the save sends), `Held` (reads the form), `Events`, `Picks`, `Validation`, `Submit` (its handlers) |
 | what was typed and not saved | `Catalogue.KeptEdit`, one row for each person and product |
 | what a line of the list says | `Catalogue.Calculations.Listed`, one batched calculation |
+| what a collection is, its actions | the moduledoc of `Catalogue.Collection`; its rows by hand in `CollectionItem` |
+| what is in one, in which order, how many | `Catalogue.Collections`, the only place that turns a collection into a query |
+| what a rule can look at | `Catalogue.CollectionFields`; the shape and the checks shared with segments are `conditions/` |
+| the forms and tables of the two pages | the fragments `CollectionList` and `CollectionForm`, and the resources with no table `CollectionRow`, `MenuEntry`, `AddForm`, `RuleForm` |
+| what a button of them does and undoes | `Parts.Catalogue.CollectionMoves` |
 | the tests | `test/mishka_commerce/catalogue/`, `test/mishka_commerce_web/live/admin/dashboard/product*_test.exs` |
 
 ## What others call
@@ -28,7 +34,21 @@ their parts in `lib/mishka_commerce_web/parts/catalogue/`. Decisions: ADR 0004, 
 | `Catalogue.Kinds` | the one door to a product kind; a kind that fails refuses the sale and breaks no page |
 | `Catalogue.Holds.free/3` | whether variants may go; `Stock.keeps/2` is its one holder, the next holder is a line in `Holds` |
 
+| `public_collections`, `public_menu_collections`, `public_collection(slug)` | what the site may show: no hidden and no deleted one, and without their rules |
+| `Collections.query(collection, :shown)` | the products a buyer sees in it, in its order, as a query to page through |
+| `CollectionWords.in_language/2` | its name and line in a language, or in the main one |
+| `Collections.beside/2` | live products of the same collections, for "Shown with this product" |
+| `Collections.ids_of/2` | the collections of each product of a cart, in a fixed number of queries |
+
 ## What must stay true
+
+- **Being put in a collection does not change the version of a product.** So the editor sends `collection_ids` only when a tick
+  changed, and `Editor.Words.together/3` does those changes to what is true now. The Undo of a save does the same.
+- **What is in a collection by rule is asked, never kept** (ADR 0032). A new screen takes `Collections.holding/1` or `in_one/2` into its
+  own query; it never reads the ids first.
+- **Only `Collection`'s own actions write `CollectionItem`**, under a lock of the collection, so two people who add at once give no
+  place twice. The menu's order locks the store's rows by id and then reads them again: under READ COMMITTED a sorted locking read
+  gives the old order.
 
 - **Only a product's own save writes its parts** (`Checks.FromProduct`). Texts, variants, photos and set rows have no
   save of their own.

@@ -30,7 +30,7 @@ defmodule MishkaCommerce.Catalogue do
   require Ash.Query
 
   alias MishkaCmsCore.Runtime.{Languages, Media}
-  alias MishkaCommerce.Catalogue.{Product, ProductType, Variant}
+  alias MishkaCommerce.Catalogue.{Collections, Product, ProductType, Variant}
   alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerce.Stock
   alias MishkaCommerce.Stock.Shelf
@@ -61,7 +61,8 @@ defmodule MishkaCommerce.Catalogue do
       {:low, :count, query: [filter: [status: :live, runs_low: true]]},
       {:sold_out, :count, query: [filter: [status: :live, sold_out: true]]},
       {:waiting, :count, query: [filter: [status: :live, asked_for: true]]},
-      {:sets, :count, query: [filter: [is_set: true, status: [not_eq: :archived]]]}
+      {:sets, :count, query: [filter: [is_set: true, status: [not_eq: :archived]]]},
+      Collections.loose(opts[:tenant])
     ]
 
     products = Product |> read(opts) |> Ash.aggregate!(counted ++ left, opts)
@@ -242,5 +243,29 @@ defmodule MishkaCommerce.Catalogue do
     |> Ash.Query.filter(relative_path in ^paths and type == :images)
     |> Ash.Query.limit(1)
     |> Ash.read_one!(page: false)
+  end
+
+  @doc "Whether the store has every one of these products."
+  @spec known?([String.t()], String.t()) :: boolean()
+  def known?(ids, site_id) do
+    ids = Enum.uniq(ids)
+
+    Product
+    |> Ash.Query.filter(id in ^ids)
+    |> Ash.count!(tenant: site_id, authorize?: false) == length(ids)
+  end
+
+  @doc "The names of these products of the store, in the main language, by name. One that is gone is left out."
+  @spec names([String.t()], String.t()) :: [String.t()]
+  def names([], _site_id), do: []
+
+  def names(ids, site_id) do
+    Product
+    |> Ash.Query.filter(id in ^ids)
+    |> Ash.Query.load(:listed)
+    |> Ash.read!(tenant: site_id, authorize?: false)
+    |> Enum.map(& &1.listed.name)
+    |> Enum.reject(&is_nil/1)
+    |> Enum.sort()
   end
 end

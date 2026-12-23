@@ -5,12 +5,15 @@
 defmodule MishkaCommerce.Catalogue.Area do
   @moduledoc """
   The catalogue area: products with their texts, options, variants, photos and sets, and collections, with the pages
-  Products, One product and the product editor. Collections come with their own lane.
+  Products, One product, the product editor, Collections and One collection.
   """
 
   @behaviour MishkaCommerce.Area
 
   use Gettext, backend: MishkaCmsCore.Gettext
+
+  alias MishkaCmsCoreWeb.DownloadController
+  alias MishkaCommerce.Catalogue.{CollectionFile, CollectionsFile}
 
   @catalogue ["admin:dashboard:commerce:catalogue"]
 
@@ -18,7 +21,7 @@ defmodule MishkaCommerce.Catalogue.Area do
   def plugins, do: [MishkaCommerce.Catalogue.Hooks.ProductTexts]
 
   @impl true
-  def samples, do: [MishkaCommerce.Catalogue.Samples]
+  def samples, do: [MishkaCommerce.Catalogue.Samples, MishkaCommerce.Catalogue.CollectionSamples]
 
   @impl true
   def routes(:admin) do
@@ -32,7 +35,21 @@ defmodule MishkaCommerce.Catalogue.Area do
       {:live, "/commerce/products/:id/edit",
        MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index, :edit},
       {:live, "/commerce/products/:id", MishkaCommerceWeb.Live.Admin.Dashboard.Product.Index,
-       :show}
+       :show},
+      {:live, "/commerce/collections", MishkaCommerceWeb.Live.Admin.Dashboard.Collections.Index,
+       :index},
+      DownloadController.route(
+        "/commerce/collections/export/:id",
+        CollectionsFile,
+        {CollectionsFile, :file}
+      ),
+      DownloadController.route(
+        "/commerce/collections/:id/products",
+        CollectionFile,
+        {CollectionFile, :file}
+      ),
+      {:live, "/commerce/collections/:id",
+       MishkaCommerceWeb.Live.Admin.Dashboard.Collection.Index, :show}
     ]
   end
 
@@ -67,6 +84,24 @@ defmodule MishkaCommerce.Catalogue.Area do
         module: MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index,
         nav: false,
         mark: "commerce.products",
+        permissions: @catalogue
+      },
+      %{
+        key: "commerce.collections",
+        label: gettext_noop("Collections"),
+        path: "/admin/dashboard/commerce/collections",
+        module: MishkaCommerceWeb.Live.Admin.Dashboard.Collections.Index,
+        parent: "commerce.products",
+        order: 10,
+        permissions: @catalogue
+      },
+      %{
+        key: "commerce.collection",
+        label: gettext_noop("Collection"),
+        path: "/admin/dashboard/commerce/collections",
+        module: MishkaCommerceWeb.Live.Admin.Dashboard.Collection.Index,
+        nav: false,
+        mark: "commerce.collections",
         permissions: @catalogue
       }
     ]

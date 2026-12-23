@@ -12,7 +12,8 @@ defmodule MishkaCommerceWeb.Templates.Parts do
   ## `template_options` every template takes
 
     * `testid`: the first part of the list's test ids; the id the page gives the table when not said
-    * `min_width`: the pixels under which the columns scroll sideways, 860 when not said
+    * `min_width`: the pixels under which the columns scroll sideways, 860 when not said, and never less than
+      the columns drawn need
     * `dense`: `true` for the 10px rows of Orders and Products, 13px otherwise
     * `more`: the words of the button that reads the next rows, a text or a function
     * `empty_text`: the line under the words of an empty list, a text or a function
@@ -53,6 +54,11 @@ defmodule MishkaCommerceWeb.Templates.Parts do
   Under 980px a row is a card. `ui do extra %{phone: …} end` says where a column goes in it: `:title` (the
   first line), `:aside` (its other end), `:line` (a line of its own), `:pill` (beside its like),
   `:hide`; without it the value takes half the width under its column's name.
+
+  ## The column that stays
+
+  In the edit grid one column stays in sight while the others scroll sideways: the first, or the one with
+  `ui do extra %{stays: true} end`, for a list whose first column does not tell its rows apart.
   """
 
   use Phoenix.Component
@@ -590,21 +596,40 @@ defmodule MishkaCommerceWeb.Templates.Parts do
 
   ## The grid of columns
 
+  # The room of `px-5` and `gap-3`, the classes of every row.
+  @side 20
+  @gap 12
+
   @doc "The `grid-template-columns` of a row: the tick, the columns, a plugin's columns, the buttons."
   @spec tracks(map()) :: String.t()
-  def tracks(%{
-        columns: columns,
-        parts: parts,
-        ticks?: ticks?,
-        actions?: actions?,
-        static: static
-      }) do
+  def tracks(table), do: "grid-template-columns: " <> Enum.join(all_tracks(table), " ")
+
+  defp all_tracks(%{
+         columns: columns,
+         parts: parts,
+         ticks?: ticks?,
+         actions?: actions?,
+         static: static
+       }) do
     own = Enum.map(columns, &track/1)
     joined = Enum.map(parts.columns_place, fn _part -> "minmax(90px,1fr)" end)
     buttons = if actions?, do: [actions_track(static)], else: []
     tick = if ticks?, do: ["18px"], else: []
 
-    "grid-template-columns: " <> Enum.join(tick ++ own ++ joined ++ buttons, " ")
+    tick ++ own ++ joined ++ buttons
+  end
+
+  defp least_width(table) do
+    tracks = all_tracks(table)
+    room = 2 * @side + (length(tracks) - 1) * @gap
+    Enum.max([table.options[:min_width] || 860, Enum.sum_by(tracks, &least/1) + room])
+  end
+
+  defp least(track) do
+    case Regex.run(~r/(\d+)px/, track) do
+      [_all, pixels] -> String.to_integer(pixels)
+      nil -> 0
+    end
   end
 
   defp track(%{ui: %{width: width}}) when is_binary(width), do: width
@@ -626,7 +651,7 @@ defmodule MishkaCommerceWeb.Templates.Parts do
         role="table"
         aria-label={words(@table.options[:label]) || gettext("The list")}
         class="relative min-w-(--commerce-sheet) max-[980px]:min-w-0"
-        style={"--commerce-sheet: #{@table.options[:min_width] || 860}px"}
+        style={"--commerce-sheet: #{least_width(@table)}px"}
       >
         {render_slot(@inner_block)}
       </div>
@@ -634,8 +659,22 @@ defmodule MishkaCommerceWeb.Templates.Parts do
     """
   end
 
+  @doc """
+  What keeps `column` in sight while its sheet is scrolled sideways on a wide page, `nil` for a column that
+  scrolls away: the one of `columns` with `extra %{stays: true}` stays, the first when none has it.
+  """
+  @spec stays([map()], map()) :: String.t() | nil
+  def stays([first | _rest] = columns, column) do
+    staying = Enum.find(columns, first, &(ui(&1, :extra)[:stays] == true))
+
+    if staying.name == column.name,
+      do:
+        "min-[981px]:sticky min-[981px]:start-0 min-[981px]:z-[1] min-[981px]:-ms-3 min-[981px]:ps-3"
+  end
+
   @doc "The names of the columns, the sortable ones as buttons, with the tick that picks every row."
   attr(:table, :map, required: true)
+  attr(:stays, :boolean, default: false, doc: "one column stays in sight (`stays/2`)")
 
   @spec head(map()) :: Phoenix.LiveView.Rendered.t()
   def head(assigns) do
@@ -660,7 +699,12 @@ defmodule MishkaCommerceWeb.Templates.Parts do
         :for={column <- @table.columns}
         role="columnheader"
         aria-sort={sorted(@table, column)}
-        class={["min-w-0", align(column), ui(column, :header_class)]}
+        class={[
+          "min-w-0",
+          align(column),
+          ui(column, :header_class),
+          @stays && [stays(@table.columns, column), "min-[981px]:bg-[#faf9f6]"]
+        ]}
       >
         <button
           :if={sortable?(@table, column)}

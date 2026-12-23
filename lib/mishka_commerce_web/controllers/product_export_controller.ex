@@ -18,7 +18,7 @@ defmodule MishkaCommerceWeb.ProductExportController do
   alias MishkaCommerce.Catalogue.ProductExport
   alias MishkaCommerce.Helpers.TimeZones
 
-  @filters ~w(state type q mark)
+  @filters ~w(state type collection q mark)
 
   @doc "The address of the file of what is asked for."
   @spec path(ProductExport.wanted(), String.t() | nil) :: String.t()

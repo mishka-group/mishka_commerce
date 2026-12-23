@@ -134,6 +134,17 @@ SPDX-License-Identifier: Apache-2.0
     rows={(@ticked && :ticked) || :all}
     counts={%{all: @export.all, shown: @export.shown || 0, ticked: length(@ticked || [])}}
   />
+  <.live_component
+    module={FormWindow}
+    id={@ids.collect}
+    resource={AddForm}
+    current_user={@current_user}
+    title={gettext("Add to a collection")}
+    sub={gettext("They go to the end of it. One that is in it already stays where it is.")}
+    icon="layers"
+    save={gettext("Add them")}
+    defaults={@into}
+  />
   <SavedViews.window views={@saved_views} user={@current_user} />
 
   <iframe

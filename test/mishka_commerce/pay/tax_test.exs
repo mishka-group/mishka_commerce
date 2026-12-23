@@ -25,7 +25,8 @@ defmodule MishkaCommerce.Pay.TaxTest do
   import MishkaCommerce.Test.Pay
 
   alias MishkaCommerce.{Events, Money, Pay}
-  alias MishkaCommerce.Pay.{Tax, TaxAnswer, TaxRegistration}
+  alias MishkaCommerce.Pay.{Tax, TaxAnswer}
+  alias MishkaCommerce.Test.Provider
 
   @cart "0193e1a0-0000-7000-8000-000000000001"
 
@@ -154,6 +155,7 @@ defmodule MishkaCommerce.Pay.TaxTest do
       world = ready() |> person(:owner)
       assert {:ok, answer} = count(world)
       MishkaCommerce.collect_tax!(%{country: "DE"}, as(world))
+      tax_tended(site_id(world))
       refute Tax.holds?(answer, site_id(world), sale("USD", :test))
       assert {:ok, %{ref: ref}} = count(world, %{}, answer)
       refute ref == answer.ref
@@ -299,43 +301,158 @@ defmodule MishkaCommerce.Pay.TaxTest do
   describe "a place" do
     defp collect(world, attrs), do: MishkaCommerce.collect_tax(attrs, as(world))
 
-    test "is registered at the service first, once, and stopped there too" do
-      world = ready() |> person(:owner)
+    defp places(world), do: MishkaCommerce.tax_places!(:test, as(world))
 
-      world =
-        world
-        |> act("collects in Germany", &collect(&1, %{country: "DE", tax_number: "DE 12.3/4"}),
-          keep: :place
-        )
-        |> assert_ok()
-        |> tap(fn _world ->
-          assert_received {:asked, "POST", "/v1/tax/registrations", _key, %{"country" => "DE"}}
-        end)
-        |> act("collects there again", &collect(&1, %{country: "DE"}))
-        |> assert_refused("The store collects tax there already.")
+    defp place(world, id),
+      do: MishkaCommerce.tax_registration!(id, as(world))
 
-      refute_received {:asked, "POST", "/v1/tax/registrations", _key, _params}
-
-      assert %{
-               state: :collecting,
-               key_set: :test,
-               provider: "stripe",
-               provider_ref: "taxreg_" <> _
-             } =
-               thing(world, :place)
-
-      world
-      |> act("stops", &MishkaCommerce.stop_collecting_tax(thing(&1, :place), as(&1)))
-      |> assert_ok()
-      |> act("collects there later", &collect(&1, %{country: "DE"}))
-      |> assert_ok()
+    defp there(provider) do
+      for {_id, %{"status" => "active"} = place} <- Provider.now(provider).places,
+          do: place["country"]
     end
 
-    test "is not written when the service refuses" do
+    defp added do
       world = ready() |> person(:owner)
-      MishkaPay.Test.stub_http(&Plug.Conn.send_resp(&1, 500, "down"))
-      world |> act("collects", &collect(&1, %{country: "DE"})) |> assert_refused()
-      assert Ash.read!(TaxRegistration, as(world)) == []
+      provider = Provider.start()
+      {:ok, place} = collect(world, %{country: "DE"})
+      %{world: world, provider: provider, id: place.id, site: site_id(world)}
+    end
+
+    defp tended(now) do
+      tax_tended(now.site)
+      place(now.world, now.id)
+    end
+
+    test "a press asks nobody, the job registers it once, and stops it there too" do
+      now = added()
+
+      assert %{state: :starting, key_set: :test, provider: "stripe", provider_ref: nil} =
+               place(now.world, now.id)
+
+      assert there(now.provider) == []
+
+      now.world
+      |> act("collects there again", &collect(&1, %{country: "DE"}))
+      |> assert_refused("The store collects tax there already.")
+
+      assert %{state: :collecting, provider_ref: "taxreg_" <> _, trouble: nil} = tended(now)
+      assert there(now.provider) == ["DE"]
+
+      {:ok, %{state: :stopping}} =
+        MishkaCommerce.stop_collecting_tax(place(now.world, now.id), as(now.world))
+
+      assert there(now.provider) == ["DE"]
+      assert %{state: :stopped} = tended(now)
+      assert there(now.provider) == []
+
+      now.world |> act("collects there later", &collect(&1, %{country: "DE"})) |> assert_ok()
+    end
+
+    test "whose answer is lost is found at the service, and not registered twice" do
+      now = added()
+      Provider.set(now.provider, down: {:lost, "registrations"})
+      assert %{state: :starting, trouble: :busy, tend_at: %DateTime{}} = tended(now)
+      assert there(now.provider) == ["DE"]
+      assert [%{state: :starting}] = places(now.world)
+
+      Provider.set(now.provider, down: false)
+      assert %{state: :collecting, trouble: nil} = tended(now)
+      assert there(now.provider) == ["DE"]
+    end
+
+    test "that is stopped after its answer was lost is ended there" do
+      now = added()
+      Provider.set(now.provider, down: {:lost, "registrations"})
+      tended(now)
+      Provider.set(now.provider, down: false)
+
+      {:ok, _stopping} =
+        MishkaCommerce.stop_collecting_tax(place(now.world, now.id), as(now.world))
+
+      assert %{state: :stopped} = tended(now)
+      assert there(now.provider) == []
+    end
+
+    test "that is stopped while it is asked for is ended once the answer is there" do
+      now = added()
+
+      Provider.set(now.provider,
+        during: fn _id ->
+          {:ok, _stopping} =
+            MishkaCommerce.stop_collecting_tax(place(now.world, now.id), as(now.world))
+        end
+      )
+
+      assert %{state: :stopping, provider_ref: "taxreg_" <> _} = tended(now)
+      assert there(now.provider) == ["DE"]
+      assert %{state: :stopped} = tended(now)
+      assert there(now.provider) == []
+    end
+
+    test "whose job died while it asked is not taken for stopped too early" do
+      now = added()
+      asked(now, DateTime.utc_now())
+
+      {:ok, _stopping} =
+        MishkaCommerce.stop_collecting_tax(place(now.world, now.id), as(now.world))
+
+      assert %{state: :stopping, trouble: :no_answer} = tended(now)
+
+      asked(now, DateTime.add(DateTime.utc_now(), -5, :minute))
+      assert %{state: :stopped} = tended(now)
+    end
+
+    defp asked(now, at) do
+      Ash.update!(place(now.world, now.id), %{asked_at: at},
+        action: :system_tended,
+        authorize?: false
+      )
+    end
+
+    test "the service refuses says so, is tried once more on a press, and can be taken away" do
+      now = added()
+      Provider.set(now.provider, says: {"registrations", 400})
+      assert %{state: :starting, trouble: :refused, tend_at: nil} = tended(now)
+      assert [%{trouble: :refused}] = places(now.world)
+
+      {:ok, %{trouble: nil}} =
+        MishkaCommerce.try_tax_place_again(place(now.world, now.id), as(now.world))
+
+      assert %{trouble: :refused} = tended(now)
+
+      {:ok, _stopping} =
+        MishkaCommerce.stop_collecting_tax(place(now.world, now.id), as(now.world))
+
+      assert %{state: :stopped} = tended(now)
+    end
+
+    test "the service does not let go of stays, until the seller takes it off the list" do
+      now = added()
+      tended(now)
+      Provider.set(now.provider, says: {"registrations", 400})
+
+      {:ok, stopping} =
+        MishkaCommerce.stop_collecting_tax(place(now.world, now.id), as(now.world))
+
+      assert {:error, _nothing_wrong_yet} =
+               MishkaCommerce.forget_tax_place(stopping, as(now.world))
+
+      assert %{state: :stopping, trouble: :refused} = stuck = tended(now)
+      assert [%{state: :stopping}] = places(now.world)
+      {:ok, %{state: :stopped}} = MishkaCommerce.forget_tax_place(stuck, as(now.world))
+      assert places(now.world) == []
+      now.world |> act("collects there later", &collect(&1, %{country: "DE"})) |> assert_ok()
+    end
+
+    test "tells how each try went" do
+      now = added()
+      id = now.id
+      event = [:mishka_cms, :commerce_pay, :tax_place]
+      ref = :telemetry_test.attach_event_handlers(self(), [event])
+      tended(now)
+
+      assert_received {^event, ^ref, %{count: 1, tries: 1},
+                       %{place_id: ^id, provider: "stripe", outcome: :done}}
     end
 
     test "needs a service, a country and a number that is one" do

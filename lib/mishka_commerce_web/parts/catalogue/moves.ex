@@ -74,6 +74,8 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Moves do
   @doc false
   def picked_restore(ids, state), do: picked(:restore, ids, state)
   @doc false
+  def picked_collection(ids, state), do: picked(:collection, ids, state)
+  @doc false
   def picked_export(ids, state), do: picked(:export, ids, state)
 
   @doc "The question before the `count` picked products are archived. The table may not know how many they are."
@@ -117,6 +119,16 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Moves do
   end
 
   ## For the page
+
+  @doc "The store the products `ids` are of, or `:several` when they are of more than one, or `:none`."
+  @spec store([String.t()], map()) :: String.t() | :several | :none
+  def store(ids, user) do
+    case ids |> read(user) |> Map.values() |> Enum.map(& &1.site_id) |> Enum.uniq() do
+      [site_id] -> site_id
+      [] -> :none
+      _more -> :several
+    end
+  end
 
   @doc """
   Answers a row action's event of the table (`product_publish`, `product_archive`, ...) on the product `id`.

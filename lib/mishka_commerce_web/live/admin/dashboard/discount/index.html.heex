@@ -166,7 +166,7 @@ SPDX-License-Identifier: Apache-2.0
           <:fact label={gettext("Gives")}>{Kinds.gives(@discount)}</:fact>
           <:fact label={gettext("How")}>{how(@discount)}</:fact>
           <:fact label={gettext("Cart from")}>{from(@discount)}</:fact>
-          <:fact :if={limited(@discount)} label={gettext("For")}>{limited(@discount)}</:fact>
+          <:fact :if={@only} label={gettext("For")}>{@only}</:fact>
           <:fact label={gettext("Who")}><bdi>{who(@discount)}</bdi></:fact>
           <:fact label={gettext("How often")}>{often(@discount)}</:fact>
           <:fact label={gettext("Together with")}>{together(@discount)}</:fact>

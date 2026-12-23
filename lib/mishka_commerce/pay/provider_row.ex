@@ -108,15 +108,7 @@ defmodule MishkaCommerce.Pay.ProviderRow do
       primary? true
       pagination offset?: true, required?: false, countable: false, default_limit: 50
 
-      prepare fn query, %{actor: actor} ->
-        rows =
-          case actor && FormStore.of(query.tenant, actor) do
-            {:ok, site_id} when is_binary(site_id) -> rows(tenant: site_id, actor: actor)
-            _no_store -> []
-          end
-
-        Ash.DataLayer.Simple.set_data(query, rows)
-      end
+      prepare fn query, %{actor: actor} -> FormStore.fill(query, actor, &rows/2) end
     end
   end
 
@@ -138,9 +130,9 @@ defmodule MishkaCommerce.Pay.ProviderRow do
     attribute :share, :float, public?: true
   end
 
-  defp rows(scope) do
+  defp rows(query, scope) do
     connections = scope |> MishkaCommerce.pay_connections!() |> Map.new(&{&1.provider, &1})
-    report = MishkaCommerce.payment_report!(scope)
+    report = Report.for_rows(query, scope)
     all = Report.sums(report)
     offered = Enum.map(Provider.offered(), & &1.id())
 

@@ -9,13 +9,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Payments.Index do
     * **Providers**: every one that is installed, with where the store stands (`MishkaCommerce.Pay.ProviderRow`). One is
       connected here and opens its own page.
     * **Needs you**: money that came and has no order (`MishkaCommerce.Pay.Fragments.PaymentNeeds`). It is accepted or
-      given back, by the rules of `MishkaCommerce.Pay`.
+      given back, by the rules of `MishkaCommerce.Pay`. Who may not give money back sees no button, and reads why.
     * **Ways to pay** in the order a buyer sees them (`MishkaCommerce.Pay.WayRow`), with the payment step as the buyer sees
       it.
     * **What failed and why**, and the rules of the money, which are settings of the store.
 
-  The figures are of the last 30 days and of real money alone (`MishkaCommerce.Pay.Report`). Nothing here calls a provider
-  but a press on "Give back". A link to a page of another lane is drawn once that page is there
+  The figures are of the last 30 days and of real money alone (`MishkaCommerce.Pay.Report`). Nothing here calls a
+  provider: "Give back" is sent by a job, and the row says how far it is. A link to a page of another lane is drawn once that page is there
   (`MishkaCommerceWeb.Shared.Pages`).
 
   A provider is a plugin of Mishka Pay and stands in the list by being installed; a way to pay is a plugin of
@@ -38,8 +38,18 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Payments.Index do
   alias MishkaCommerce.{Money, Pay, Settings, Topics}
   alias MishkaCommerce.Pay.{Connection, Payment, ProviderRow, Report, Tax, WayRow}
   alias MishkaCommerceWeb.{Components, Design, UIAdapter}
-  alias MishkaCommerceWeb.Parts.Pay.{Asked, Words}
-  alias MishkaCommerceWeb.Shared.{FormWindow, Pages, Refusal, StoreHost, StoreName, StorePick}
+  alias MishkaCommerceWeb.Parts.Pay.{Asked, NeedsRow, Words}
+
+  alias MishkaCommerceWeb.Shared.{
+    FormWindow,
+    Paced,
+    Pages,
+    Refusal,
+    StoreHost,
+    StoreName,
+    StorePick
+  }
+
   alias MishkaGervaz.Table.Web.Live, as: Table
   alias MishkaGervaz.Toast
 
@@ -81,6 +91,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Payments.Index do
       |> Windows.attach()
       |> FormWindow.attach()
       |> Toast.attach()
+      |> Paced.attach(&refresh/1)
 
     {:ok, new_socket}
   end
@@ -96,21 +107,22 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Payments.Index do
 
   defp read(socket, site_id, currency) do
     scope = Reader.opts(socket.assigns.current_user)
-    providers = MishkaCommerce.pay_provider_rows!(scope)
     report = MishkaCommerce.payment_report!(scope)
+    known = [context: Report.known(report)] ++ scope
+    providers = MishkaCommerce.pay_provider_rows!(known)
     by_hand = for %{by_hand: true, id: id} <- providers, do: id
 
     assign(socket,
       store?: true,
       currency: currency,
       providers: providers,
-      ways: MishkaCommerce.pay_way_rows!(scope),
+      ways: MishkaCommerce.pay_way_rows!(known),
       paid: Report.sums(report, &(&1.provider not in by_hand)),
       all: Report.sums(report),
       reasons: Report.reasons(report),
       blocked: Report.blocked(report),
-      disputes: scope |> MishkaCommerce.open_disputes!() |> length(),
-      waiting: waiting(scope),
+      disputes: count(&MishkaCommerce.open_disputes!/1, scope),
+      waiting: count(&MishkaCommerce.payments_that_need_you!/1, scope),
       rules: Asked.rules(),
       settings: Map.new(@after_failure ++ @rules, &{&1, Settings.get(&1, site_id)}),
       prices_with_tax?: Settings.get("commerce.tax.in_prices", site_id),
@@ -136,17 +148,15 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Payments.Index do
 
   defp paid_usual(report), do: report |> Report.sums() |> usual_cart()
 
-  defp waiting(scope) do
-    %{count: count} =
-      MishkaCommerce.payments_that_need_you!([page: [limit: 1, count: true]] ++ scope)
-
-    count
-  end
+  defp count(list, scope), do: list.([page: [limit: 1, count: true]] ++ scope).count
 
   defp tax_places(site_id, scope) do
     case Tax.account(site_id) do
-      {:ok, %{key_set: key_set}} -> key_set |> MishkaCommerce.tax_places!(scope) |> length()
-      {:off, _why} -> 0
+      {:ok, %{key_set: key_set}} ->
+        key_set |> MishkaCommerce.tax_places!(scope) |> Enum.count(&(&1.state == :collecting))
+
+      {:off, _why} ->
+        0
     end
   end
 
@@ -173,7 +183,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Payments.Index do
          socket,
          id,
          &Pay.give_back/2,
-         gettext("The money is on its way back to the buyer.")
+         gettext("The provider is being asked to give the money back.")
        )}
 
   @impl true
@@ -184,7 +194,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Payments.Index do
     do: {:noreply, connect(socket, Enum.find(socket.assigns.providers, &(&1.id == id)))}
 
   def handle_info({:row_action, "move", %{"id" => id, "to" => to}}, socket),
-    do: {:noreply, move(socket, id, to)}
+    do: {:noreply, Asked.move(socket, id, to, &in_order/1)}
+
+  def handle_info({:toast_undo, {:pay, change}}, socket),
+    do: {:noreply, Asked.take_back(socket, change, &in_order/1)}
 
   def handle_info({:row_action, "way_switch", %{"id" => id, "on" => on?}}, socket),
     do: {:noreply, Asked.offer(socket, id, on? == true, &refresh/1)}
@@ -194,6 +207,16 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Payments.Index do
 
   def handle_info({:row_action, "payment_give_back", %{"id" => id}}, socket),
     do: {:noreply, Asked.payment(socket, id, "payment_give_back_now", :give_back)}
+
+  def handle_info({:row_action, "payment_give_back_again", %{"id" => id}}, socket) do
+    {:noreply,
+     with_payment(
+       socket,
+       id,
+       &Pay.give_back/2,
+       gettext("The provider is being asked once more. The money goes back once.")
+     )}
+  end
 
   def handle_info({:row_action, "payment_put_away", %{"id" => id}}, socket) do
     {:noreply,
@@ -214,7 +237,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Payments.Index do
     {:noreply, new_socket}
   end
 
-  def handle_info({:commerce, _area, _moment, _about}, socket), do: {:noreply, refresh(socket)}
   def handle_info(_not_ours, socket), do: {:noreply, socket}
 
   defp connect(socket, %{state: :broken, id: id}), do: Asked.reconnect(socket, id, &refresh/1)
@@ -224,16 +246,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Payments.Index do
 
   defp connect(socket, nil), do: refresh(socket)
 
-  defp move(socket, id, to) do
-    with {:ok, way} <- MishkaCommerce.pay_way(id, Reader.opts(socket.assigns.current_user)),
-         {:ok, _moved} <-
-           MishkaCommerce.move_pay_way(way, to, Reader.opts(socket.assigns.current_user)) do
-      new_socket = read(socket)
-      Table.reorder(@tables.ways, new_socket.assigns.ways)
-      new_socket
-    else
-      {:error, error} -> socket |> refresh() |> Toast.push(:error, Refusal.sentence(error))
-    end
+  defp in_order(socket) do
+    new_socket = refresh(socket)
+    Table.reorder(@tables.ways, new_socket.assigns.ways)
+    new_socket
   end
 
   defp with_payment(socket, id, fun, said) do

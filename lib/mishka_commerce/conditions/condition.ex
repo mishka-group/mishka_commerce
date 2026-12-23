@@ -2,14 +2,14 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-defmodule MishkaCommerce.Buyers.Condition do
+defmodule MishkaCommerce.Conditions.Condition do
   @moduledoc """
-  One condition of a segment as a seller fills it in, whoever sends it: the form, an import or the API.
+  One condition of a segment or a collection as a seller fills it in, whoever sends it: the form, an import or the API.
 
       Condition.builder(%{"field" => "tag", "op" => "has", "value" => "Studio", "asks" => tag})
 
-  `asks` is the field as the store has it now (one of `MishkaCommerce.Buyers.SegmentFields.all/1`), a plugin's too: it says
-  how one may compare and what kind of value it takes. A key that is none of these is refused.
+  `asks` is the field as the store has it now (`c:MishkaCommerce.Conditions.all/1`), a plugin's too: it says how one may
+  compare and what kind of value it takes. A key that is none of these is refused.
   """
 
   use GuardedStruct
@@ -46,10 +46,15 @@ defmodule MishkaCommerce.Buyers.Condition do
   defp value?(%{kind: :none}, _value), do: true
   defp value?(_asks, nil), do: false
   defp value?(%{kind: :choice, choices: choices}, value), do: List.keymember?(choices, value, 1)
-  defp value?(%{kind: :number}, value) when is_integer(value), do: true
+  defp value?(%{kind: :number} = asks, value) when is_integer(value), do: within?(asks, value)
 
-  defp value?(%{kind: kind}, value) when is_map_key(@values, kind),
-    do: match?({:ok, _value}, Validate.run(@values[kind], value))
+  defp value?(%{kind: kind} = asks, value) when is_map_key(@values, kind),
+    do: match?({:ok, _value}, Validate.run(@values[kind], value)) and within?(asks, value)
 
   defp value?(_unknown_kind, _value), do: false
+
+  defp within?(asks, value) when is_integer(value),
+    do: value >= (asks[:min] || value) and value <= (asks[:max] || value)
+
+  defp within?(_no_number, _value), do: true
 end

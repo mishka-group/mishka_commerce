@@ -21,7 +21,7 @@ grep -rn "# TODO" lib
 - "Languages and currencies" stands under Commerce until Storefront exists: the storefront lane (4.3) gives it
   `parent: "commerce.storefront"` with its page, and takes it out of `@before_its_parent` in `areas_test.exs` (#38, #39).
 - Each lane puts its own pages under the parent of #3's table: Live view and Reports under Overview; Fulfilment,
-  Returns and Abandoned carts under Orders; Collections under Products; Segments under Customers; Tax and Payouts under
+  Returns and Abandoned carts under Orders; Segments under Customers; Tax and Payouts under
   Payments; Emails under Storefront; Order flow, Rules, Custom fields and Developers under Extend; Stores and Plan and
   usage under Settings.
 - Who may open Stock and not Products (the ready set `packer`) has no Stock in the menu with the core of Hex (0.0.10);
@@ -57,14 +57,14 @@ grep -rn "# TODO" lib
 
 - With the orders lane: "Units sold, 30 days", the sales in money, "Best selling first" (#29); "Sales" and "Latest orders
   with it" (#30). Until then the list counts the units sent.
-- With Collections (lane 3.3): their filter, tile, bulk action and chips, and "same collection" of the related ones.
+- "Same collection" of the related products (#31): the ways to fill them are hand and best sold.
 - With the Io lane (8.1): Import, and an export as Excel or JSON that runs in the background.
 - With the storefront: "View on the site" and the whole address. Now the card shows, and copies, the last part of it.
 - The colour of an option value, so a card, a variant and the editor show their swatches (#29, #30, #31). The editor shows a
   variant's photo until then.
 - The editor has no box for a variant's barcode or its low mark (both are kept, and Stock sets the low mark), and an option
   value cannot be renamed: it is removed and added (#31).
-- Draw when their lanes land, in the editor: collections, custom fields, "Ask Automation" (#31).
+- Draw when their lanes land, in the editor: custom fields, "Ask Automation" (#31).
 - A plugin's kind cannot keep a key on a product: `kind_data` is not sealed, so the save refuses it. Sealing it needs
   `SealSecrets` for the product and for its variants, inside the save of `content:`.
 - With their lanes: the custom fields' card, the payment fee of "Money on one unit", "Ask Automation".
@@ -78,6 +78,15 @@ grep -rn "# TODO" lib
   the order of a payment, "Lines to watch", the tax collected, "For the tax office". Import / Export (6.1).
 - The random runs of `life_test.exs` do not notice when the refund cap, the driver, the cap of what an order owes or the mark of
   an attempt given back is taken away. Direct tests do (`owed_test.exs`, `driving_test.exs`, `opening_test.exs`).
+
+- With gervaz after 0.0.16: the date fields of a discount say which day is today in the store (`today`, as the store's clock
+  has it), so its calendar rings the store's day and not UTC's. Until then it rings the day in UTC. The line is
+  `today fn state -> Helpers.TimeZones.today(state.current_user.site_id) end`, tried once in a browser against the gervaz
+  branch; `pre_order_ship_by` of a product and the expected day of a delivery take it too.
+- A refund mishka_pay calls `Invalid` is read once more before it is believed, since a refund sent again after a lost answer is
+  answered so (mishka_pay #84). With that fixed, `Refunding` can believe the answer.
+- Who holds "Give money back" and not the payments, as the ready sets `shop_manager` and `support` do, cannot open
+  "Needs you". The orders lane (4.4) gives it a place on Orders.
 
 ## Settings
 
@@ -154,7 +163,6 @@ grep -rn "# TODO" lib
 - "Try it on a cart" counts with an example delivery of 7.00. `MishkaCommerce.Delivery.offers/2` has the store's real prices now:
   the lane that next opens One discount asks it.
 - `?code=` in the shop's address is read by nobody until the cart's pages (5.1).
-- A discount for some products or collections works (`product_ids`, `collection_ids`) and has no field in the form.
 - The page tests of products, stock, customers, languages and settings wait by a number of renders: `ConnCase.at_rest/1` is there for them.
 
 ## Shipping and One shipping zone

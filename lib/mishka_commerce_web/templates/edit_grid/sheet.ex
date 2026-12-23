@@ -471,7 +471,7 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
           </p>
         </div>
         <Parts.sheet table={@table} class={!@shown? && "hidden"}>
-          <Parts.head table={@table} />
+          <Parts.head table={@table} stays />
           <div role="rowgroup">
             <div
               :for={row <- @rows}
@@ -487,7 +487,10 @@ defmodule MishkaCommerceWeb.Templates.EditGrid.Sheet do
                 class={[
                   "min-w-0 max-[980px]:text-start",
                   Parts.align(column),
-                  at == 0 && "max-[980px]:col-span-2"
+                  at == 0 && "max-[980px]:col-span-2",
+                  Parts.stays(@table.columns, column),
+                  "min-[981px]:bg-white",
+                  at > 0 && "min-[981px]:[&_:is(input,select)]:scroll-ms-64"
                 ]}
               >
                 <span

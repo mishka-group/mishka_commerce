@@ -74,7 +74,11 @@ defmodule MishkaCommerce.Catalogue.Fragments.ProductForm do
         end
 
         group :where do
-          fields [:type]
+          fields [:type, :collection_ids]
+
+          ui do
+            columns 1
+          end
         end
 
         group :beside do
@@ -204,6 +208,21 @@ defmodule MishkaCommerce.Catalogue.Fragments.ProductForm do
                 "mishka_gervaz",
                 "Your own word for what it is. Lists and reports sort by it."
               )
+            end
+          end
+        end
+
+        field :collection_ids, :multi_select do
+          virtual true
+          options &Words.collections/1
+          visible &Words.collections?/1
+          derive_value &Words.in_collections/1
+
+          ui do
+            label fn -> dgettext("mishka_gervaz", "Collections kept by hand") end
+
+            description fn ->
+              dgettext("mishka_gervaz", "It goes to the end of each one you tick.")
             end
           end
         end

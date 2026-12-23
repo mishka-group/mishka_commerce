@@ -22,8 +22,9 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Submit do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerce.Catalogue
+  alias MishkaCommerce.Catalogue.Collections
   alias MishkaCommerceWeb.FormTemplates.{Meanwhile, TypedPick}
-  alias MishkaCommerceWeb.Parts.Catalogue.Editor.{Check, Draft, Held, Validation}
+  alias MishkaCommerceWeb.Parts.Catalogue.Editor.{Check, Draft, Held, Validation, Words}
   alias MishkaGervaz.Form.Web.Events.SubmitHandler
   alias Phoenix.Component
 
@@ -44,6 +45,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Submit do
       wrong ->
         errors = Map.merge(typed.errors, wrong)
         refused = State.update(typed, errors: errors, failed_saves: typed.failed_saves + 1)
+        look_at_problems()
         Component.assign(socket, :form_state, refused)
     end
   end
@@ -60,8 +62,27 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Submit do
       "goes_to" => goes_to(params["status_to"], Held.product(state)),
       "tax_kind" => tax_kind(params["taxed"], Held.product(state))
     })
+    |> in_collections(params, state)
     |> without_kind(state)
   end
+
+  defp in_collections(posted, params, state) do
+    product = Held.product(state)
+    before = Words.in_collections(product)
+    mine = ticked(params["collection_ids"])
+
+    if Words.collections?(state) and Enum.sort(mine) != Enum.sort(before),
+      do: Map.put(posted, "collection_ids", Words.together(mine, before, in_now(product))),
+      else: Map.delete(posted, "collection_ids")
+  end
+
+  defp in_now(%{id: id, site_id: site_id}),
+    do: Words.in_collections(%{collections: Collections.of_products([id], site_id)[id]})
+
+  defp in_now(nil), do: []
+
+  defp ticked(ids) when is_list(ids), do: Enum.reject(ids, &(&1 == ""))
+  defp ticked(_none), do: []
 
   defp goes_to("live", %{status: :archived}), do: "draft"
   defp goes_to(to, %{status: status}), do: if(to != to_string(status), do: off_the_site(to))
@@ -98,11 +119,15 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Submit do
   @doc "The form's `on_error` hook: each refusal at its cell, and what somebody else saved in between taken in."
   @spec on_error(Phoenix.HTML.Form.t(), map()) :: map()
   def on_error(%{source: source} = form, state) do
+    look_at_problems()
+
     case Meanwhile.on_error(form, state) do
       ^state -> placed(source, state)
       fresh -> taken_in(source, fresh)
     end
   end
+
+  defp look_at_problems, do: send(self(), {:editor_look, "commerce-editor-problems"})
 
   defp placed(source, state) do
     {of_parts, others} = Enum.split_with(source.source.errors, &Check.of_parts?/1)
@@ -144,7 +169,13 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Submit do
     params
     |> follow("status_to", to_string(before.status), to_string(now.status))
     |> follow("taxed", to_string(before.tax_kind != "none"), to_string(now.tax_kind != "none"))
+    |> follow_collections(Words.in_collections(before), Words.in_collections(now))
   end
+
+  defp follow_collections(%{"collection_ids" => ids} = params, before, now),
+    do: Map.put(params, "collection_ids", ids |> ticked() |> Words.together(before, now))
+
+  defp follow_collections(params, _before, _now), do: params
 
   defp follow(params, name, before, now),
     do: if(to_string(params[name]) == before, do: Map.put(params, name, now), else: params)

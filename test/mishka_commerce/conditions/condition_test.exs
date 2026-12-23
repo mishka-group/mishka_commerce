@@ -2,12 +2,12 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-defmodule MishkaCommerce.Buyers.ConditionTest do
+defmodule MishkaCommerce.Conditions.ConditionTest do
   @moduledoc "One condition of a segment, for each kind of value a field may ask for."
 
   use ExUnit.Case, async: true
 
-  alias MishkaCommerce.Buyers.Condition
+  alias MishkaCommerce.Conditions.Condition
 
   @ops [{"is over", "over"}]
 

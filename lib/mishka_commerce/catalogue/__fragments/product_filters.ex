@@ -18,7 +18,7 @@ defmodule MishkaCommerce.Catalogue.Fragments.ProductFilters do
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerce.Catalogue
-  alias MishkaCommerce.Catalogue.ProductList
+  alias MishkaCommerce.Catalogue.{Collections, ProductList}
   alias MishkaCommerce.Helpers.Reader
 
   @every &__MODULE__.every_product?/1
@@ -72,6 +72,20 @@ defmodule MishkaCommerce.Catalogue.Fragments.ProductFilters do
           ui do
             label fn -> dgettext("mishka_gervaz", "Type") end
             prompt dgettext_noop("mishka_gervaz", "Every type")
+          end
+        end
+
+        filter :collection, :select do
+          options &Collections.choices/1
+          visible @every
+
+          apply fn query, value, %{current_user: user} ->
+            ProductList.narrow(query, :collection, value, user.site_id)
+          end
+
+          ui do
+            label fn -> dgettext("mishka_gervaz", "Collection") end
+            prompt dgettext_noop("mishka_gervaz", "Every collection")
           end
         end
 

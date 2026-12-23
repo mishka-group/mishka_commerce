@@ -62,4 +62,5 @@ What was bought in test mode stays a test. It is in no figure of your shop.
 | "The saved keys can no longer be read" | Paste them once more |
 | "This is a live key. Put it with the live keys." | Copy the key that begins with `sk_test_` |
 | A message was "Not believed" | The signing secret is of another address or of the other mode. Copy it again |
-| A payment stands in "Needs you" | Money came and no order was made. **Accept** makes the order, **Give back** returns the money |
+| A payment stands in "Needs you" | Money came and no order was made. **Accept** makes the order, **Give back** returns the money, and needs the permission "Give money back to a buyer" too |
+| It says "Giving back…" for long | The provider has not answered yet and is asked again by itself. The money goes back once, however often **Try again** is pressed |

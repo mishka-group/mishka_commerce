@@ -75,11 +75,17 @@ defmodule MishkaCommerce.Pay.Tending do
   defp paid(_checkout, nil), do: {:ok, nil}
 
   defp paid(checkout, payment_id) do
-    with {:ok, %{status: status}} <- read(checkout, payment_id), do: {:ok, status}
+    case read(checkout, payment_id) do
+      {:ok, %{status: status}} -> {:ok, status}
+      {:error, _not_read} -> {:error, Pay.not_open()}
+    end
   end
 
-  @doc "Reads a payment at its provider again and writes it, as its message would."
-  @spec read(Payment.t()) :: {:ok, Payment.t()} | {:error, String.t()}
+  @doc """
+  Reads a payment at its provider again and writes it, as its message would. `MishkaCommerce.Pay.Trouble` names the
+  error.
+  """
+  @spec read(Payment.t()) :: {:ok, Payment.t()} | {:error, term()}
   def read(%Payment{} = payment), do: read(payment, payment.provider_id)
 
   defp read(%{provider: provider, site_id: site_id} = of, payment_id) do
@@ -87,11 +93,11 @@ defmodule MishkaCommerce.Pay.Tending do
 
     case Ash.create(Payment, asked, action: :sync, tenant: site_id, authorize?: false) do
       {:ok, payment} -> {:ok, payment}
-      {:error, error} -> kept(MishkaPay.Ash.stale?(error), of, payment_id)
+      {:error, error} -> kept(of, payment_id, error, MishkaPay.Ash.stale?(error))
     end
   end
 
-  defp kept(true, %{provider: provider, site_id: site_id}, payment_id) do
+  defp kept(%{provider: provider, site_id: site_id}, payment_id, _error, true) do
     payment =
       Payment
       |> Ash.Query.filter(provider == ^provider and provider_id == ^payment_id)
@@ -100,7 +106,7 @@ defmodule MishkaCommerce.Pay.Tending do
     {:ok, payment}
   end
 
-  defp kept(false, _of, _payment_id), do: {:error, Pay.not_open()}
+  defp kept(_of, _payment_id, error, false), do: {:error, error}
 
   defp tenant(%{site_id: site_id, key_set: key_set}), do: Tenant.name(site_id, key_set)
 end

@@ -92,6 +92,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Cards do
             <:tools>
               <Components.action_button
                 :if={@ready? and Grid.room?(@state)}
+                id="commerce-editor-option-add"
                 variant={:small}
                 icon="plus"
                 phx-click="editor"
@@ -186,10 +187,20 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Cards do
           <.fold
             id="commerce-editor-fold-where"
             title={gettext("Where it shows")}
-            sub={gettext("Its type")}
+            sub={gettext("Its type, and the pages of the site it is listed on.")}
             open?={!@new?}
           >
             <Live.group form={@form} name={:where} />
+            <div :if={(rules = by_rule(@product)) != []} data-testid="commerce-editor-by-rule">
+              <div class="text-[12px] font-bold text-[#3a382f]">
+                {gettext("Automatic collections, as it is saved now")}
+              </div>
+              <div class="mt-1.5 flex flex-wrap gap-1.5">
+                <Components.chip :for={collection <- rules} icon="bolt">
+                  <bdi>{collection.name}</bdi>
+                </Components.chip>
+              </div>
+            </div>
           </.fold>
 
           <.fold
@@ -250,6 +261,11 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Cards do
     </div>
     """
   end
+
+  defp by_rule(%{collections: collections}) when is_list(collections),
+    do: Enum.filter(collections, &(&1.kind == :rule))
+
+  defp by_rule(_new), do: []
 
   defp set_line(%{"parts" => []}) do
     gettext(
@@ -382,7 +398,8 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Cards do
     <div
       id="commerce-editor-problems"
       role="alert"
-      class="rounded-[14px] border border-[#f0d5dc] bg-[#fbeef1] px-4 py-3"
+      tabindex="-1"
+      class="scroll-mt-24 outline-none rounded-[14px] border border-[#f0d5dc] bg-[#fbeef1] px-4 py-3"
       data-testid="commerce-editor-problems"
     >
       <div class="flex items-center gap-2 text-[13px] font-bold text-[#a23a52]">
@@ -453,7 +470,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Cards do
       title={gettext("You have changes from before that are not saved")}
       testid="commerce-editor-kept"
     >
-      {kept_words(@about, @product)} {gettext("What you type now takes their place.")}
+      {kept_words(@about, @product)}
       <:action>
         <Components.action_button
           variant={:small}

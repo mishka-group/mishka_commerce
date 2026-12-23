@@ -84,6 +84,7 @@ defmodule MishkaCommerce.Catalogue.Product do
 
   alias MishkaCommerce.Catalogue.{
     Bundle,
+    CollectionItem,
     Content,
     OptionType,
     Photo,
@@ -95,6 +96,7 @@ defmodule MishkaCommerce.Catalogue.Product do
 
   alias MishkaCommerce.Catalogue.Changes.{
     Duplicate,
+    InCollections,
     KeepSellable,
     SaveContent,
     SetLanguage,
@@ -228,11 +230,13 @@ defmodule MishkaCommerce.Catalogue.Product do
       primary? true
       accept @facts
       argument :content, Content.Type
+      argument :collection_ids, {:array, :uuid}, constraints: [max_length: 500]
       argument :goes_to, :atom, constraints: [one_of: @off_the_site]
       validate {TenantContext, require_master: false}
       validate WithinPlan
       change set_attribute(:status, arg(:goes_to)), where: present(:goes_to)
       change SaveContent
+      change InCollections
       change {Tell, notice: Events.product_created(), payload: :product}
     end
 
@@ -265,6 +269,7 @@ defmodule MishkaCommerce.Catalogue.Product do
       require_atomic? false
       accept @facts
       argument :content, Content.Type
+      argument :collection_ids, {:array, :uuid}, constraints: [max_length: 500]
       argument :goes_to, :atom, constraints: [one_of: @off_the_site]
       validate {TenantContext, require_master: false}
       validate {Free, from: :sets}, where: argument_equals(:goes_to, :archived)
@@ -278,6 +283,7 @@ defmodule MishkaCommerce.Catalogue.Product do
       change set_attribute(:status, arg(:goes_to)), where: present(:goes_to)
       change Version
       change SaveContent
+      change InCollections
       change KeepSellable
       change {Tell, notice: Events.product_updated(), payload: :product}
     end
@@ -613,6 +619,8 @@ defmodule MishkaCommerce.Catalogue.Product do
       filter expr(active)
     end
 
+    has_many :collection_items, CollectionItem
+
     has_many :public_texts, ProductText, read_action: :public_read, public?: true
     has_many :public_options, OptionType, read_action: :public_read, public?: true
 
@@ -649,6 +657,19 @@ defmodule MishkaCommerce.Catalogue.Product do
                   )
     end
 
+    calculate :place_in, :integer do
+      description "Its place in a collection kept by hand."
+      argument :collection_id, :uuid, allow_nil?: false
+
+      calculation expr(
+                    first(collection_items,
+                      field: :position,
+                      query: [filter: expr(collection_id == ^arg(:collection_id))],
+                      authorize?: false
+                    )
+                  )
+    end
+
     calculate :called, :boolean do
       description "Whether `text` is in a name or a tagline of any language, or in the type."
       argument :text, :string, allow_nil?: false, constraints: [max_length: 200]
@@ -679,6 +700,10 @@ defmodule MishkaCommerce.Catalogue.Product do
                           )
                       )
                   )
+    end
+
+    calculate :collections, {:array, :map}, MishkaCommerce.Catalogue.Calculations.CollectionsOf do
+      description "The collections it is in now, by hand and by a rule."
     end
 
     calculate :known_as,
@@ -737,6 +762,14 @@ defmodule MishkaCommerce.Catalogue.Product do
     end
 
     exists :is_set, :parts, public?: true, authorize?: false
+
+    sum :sold_lately, [:shelf, :late_sales], :quantity do
+      default 0
+      authorize? false
+      multitenancy :bypass
+
+      description "What was sent in the last 30 days, counted down as the shelf does: the least is the best."
+    end
   end
 
   identities do

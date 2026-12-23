@@ -23,7 +23,7 @@ current. A page that is not reachable from here fails `test/mishka_commerce/agen
 
 | Guide | Area | Status |
 |---|---|---|
-| [agents/catalogue.md](agents/catalogue.md) | products, variants, sets, the pages Products, One product and the editor | current |
+| [agents/catalogue.md](agents/catalogue.md) | products, variants, sets, collections, and their pages | current |
 | [agents/buyers.md](agents/buyers.md) | customers, consent, credit, merge | current |
 | [agents/stock.md](agents/stock.md) | what is held and on the shelf, and what carts and orders call | current |
 | [agents/carts.md](agents/carts.md) | the snapshot: what is being bought, frozen for each attempt to pay | current; the cart comes with lane 5.1 |
@@ -81,9 +81,9 @@ line here, under its area.
 | Area | Handoffs |
 |---|---|
 | the project and its skeleton | [project setup](handoffs/2026-12-21-project-setup.md), [skeleton](handoffs/2026-12-21-skeleton.md) |
-| catalogue | [data](handoffs/2026-12-22-catalogue-data.md), [pages](handoffs/2026-12-22-products.md), [the edit grid put right](handoffs/2026-12-22-gridfix.md), [the product editor](handoffs/2026-12-22-product-editor.md) |
+| catalogue | [data](handoffs/2026-12-22-catalogue-data.md), [pages](handoffs/2026-12-22-products.md), [the edit grid put right](handoffs/2026-12-22-gridfix.md), [the product editor](handoffs/2026-12-22-product-editor.md), [collections](handoffs/2026-12-22-collections.md) |
 | buyers | [data and pages](handoffs/2026-12-22-buyers.md) |
-| getting paid | [the core](handoffs/2026-12-22-getting-paid.md) |
+| getting paid | [the core](handoffs/2026-12-22-getting-paid.md), [the pages put right](handoffs/2026-12-22-payfix.md) |
 | discounts and segments | [data and pages](handoffs/2026-12-22-discounts-segments.md) |
 | delivery | [data and pages](handoffs/2026-12-22-shipping.md) |
 | stock | [data and page](handoffs/2026-12-22-stock.md) |

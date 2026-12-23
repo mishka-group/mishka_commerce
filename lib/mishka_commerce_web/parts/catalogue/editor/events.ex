@@ -20,7 +20,8 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Events do
 
   A pick of the two search boxes, `add_part` and `add_related`, becomes a row and leaves the box empty.
 
-  A row that moved keeps the focus on the button that moved it.
+  A row that moved keeps the focus on the button that moved it. A new option takes the focus to its name, and one that is
+  taken away leaves it on the option before it, or on "Add an option" when there is none.
   """
 
   use MishkaGervaz.Form.Web.Events
@@ -48,7 +49,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Events do
       %{kept: %{"draft" => %{} = kept} = fields} ->
         send(self(), :editor_brought_back)
         draft = state |> Draft.held() |> Draft.again(kept)
-        given = fields |> Map.delete("retype") |> Map.put("draft", {:whole, draft})
+        given = fields |> Held.of_form() |> Map.put("draft", {:whole, draft})
 
         # The fields of a kind are read by the kind that is picked, so it comes first.
         %{assigns: %{form_state: of_kind}} =
@@ -65,6 +66,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Events do
   def handle("editor", %{"op" => op} = params, %{assigns: %{form_state: state}} = socket) do
     answered = op |> step(params, Draft.held(state), state) |> answer(socket)
     stay_on(op, params, state)
+    follow_options(state, answered)
     {:noreply, answered}
   end
 
@@ -72,8 +74,11 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Events do
         "question_confirm",
         _params,
         %{assigns: %{question: %{event: @lost, params: %{"draft" => draft}}}} = socket
-      ),
-      do: {:noreply, put(assign(socket, :question, nil), draft)}
+      ) do
+    answered = socket |> assign(:question, nil) |> put(draft)
+    follow_options(socket.assigns.form_state, answered)
+    {:noreply, answered}
+  end
 
   def handle(event, params, socket), do: super(event, params, socket)
 
@@ -82,6 +87,31 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Events do
        do: send(self(), {:editor_look, "#{id}-form_#{@boxes[list]}-#{key}-#{way}"})
 
   defp stay_on(_op, _params, _state), do: :ok
+
+  defp follow_options(%{static: %{id: id}} = before, %{assigns: %{form_state: now}}) do
+    had = option_keys(before)
+    has = option_keys(now)
+
+    case {has -- had, had -- has} do
+      {[key | _more], _gone} ->
+        send(self(), {:editor_look, "#{id}-form_variants_grid-#{key}"})
+
+      {[], [gone | _more]} ->
+        send(self(), {:editor_look, beside(had, has, gone, id)})
+
+      {[], []} ->
+        :ok
+    end
+  end
+
+  defp option_keys(state), do: Enum.map(Draft.held(state)["options"], & &1["key"])
+
+  defp beside(_had, [], _gone, _id), do: "commerce-editor-option-add"
+
+  defp beside(had, has, gone, id) do
+    at = max(Enum.find_index(had, &(&1 == gone)) - 1, 0)
+    "#{id}-form_variants_grid-#{Enum.at(has, at)}"
+  end
 
   @doc "Puts what a step made of the draft on the form: the draft, why it was refused, or the question before it."
   @spec answer(Draft.step(), Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()

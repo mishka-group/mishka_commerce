@@ -44,6 +44,7 @@ plugin is for.
 | texts to translate | `MishkaCommerce.Test.TextsCase` |
 | a kind of discount | `MishkaCommerce.Test.DiscountKindCase` |
 | a field of a segment | `MishkaCommerce.Test.SegmentFieldCase` |
+| a rule of a collection | `MishkaCommerce.Test.CollectionRuleCase` |
 | a way to pay | `MishkaCommerce.Test.PayWayCase` |
 | a tax service | `MishkaCommerce.Test.TaxServiceCase` |
 | a price for the delivery | `MishkaCommerce.Test.RateCase` |

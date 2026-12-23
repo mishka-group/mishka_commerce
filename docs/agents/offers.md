@@ -15,9 +15,12 @@ every option are in the moduledoc of `MishkaCommerce.Offers`; why it is so is in
 | wrong tries and who is told | `offers/guesses.ex` |
 | what a kind gives, and plugins' kinds | `offers/kinds.ex`, `plugin/discount_kind.ex` |
 | the numbers of the pages | `offers/figures.ex`: the database adds up, and no read answers more than a few rows |
-| segments: who fits, how many, joined and left | `buyers/segments.ex`; the fields a condition may look at in `buyers/segment_fields.ex`; the shape of one condition in `buyers/condition.ex` |
+| segments: who fits, how many, joined and left | `buyers/segments.ex`; the fields a condition may look at in `buyers/segment_fields.ex`; the shape of one condition in `conditions/condition.ex`, and what a collection's rules share with it in `conditions/conditions.ex` |
 | the pages | `live/admin/dashboard/discounts/`, `discount/`, `segments/`; their words and cells in `parts/offers/`, `parts/buyers/segment_*.ex` |
 | test verbs | `MishkaCommerce.Test.Offers`: `discount`, `segment`, `price`, `buys`, `cancels` |
+
+A line of a cart needs its `product_id` alone. `Facts.gathered/2` reads which collections the product is in, at the price, in "Try
+it on a cart" and again as the order is placed, so a product that left the discount's collection between the two is refused.
 
 ## The calls, and what they promise
 

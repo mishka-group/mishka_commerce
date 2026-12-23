@@ -16,6 +16,26 @@ defmodule MishkaCommerce.Helpers.FormStoreTest do
     assert FormStore.of("b", %{site_id: "a"}) == :error
   end
 
+  test "a resource without a table is filled for the store its reader acts in, and for no other" do
+    query = Ash.Query.new(MishkaCommerce.Pay.WayRow)
+
+    filled = fn tenant, actor ->
+      query
+      |> Ash.Query.set_tenant(tenant)
+      |> FormStore.fill(actor, fn _query, scope -> [scope] end)
+    end
+
+    assert filled.("b", %{site_id: nil}) ==
+             Ash.DataLayer.Simple.set_data(Ash.Query.set_tenant(query, "b"), [
+               [tenant: "b", actor: %{site_id: nil}]
+             ])
+
+    for {tenant, actor} <- [{"b", %{site_id: "a"}}, {nil, %{site_id: nil}}, {"b", nil}] do
+      assert filled.(tenant, actor) ==
+               Ash.DataLayer.Simple.set_data(Ash.Query.set_tenant(query, tenant), [])
+    end
+  end
+
   test "a form's currency is the page's, the record's, or the picked store's" do
     %{site: site} = Test.store()
 
