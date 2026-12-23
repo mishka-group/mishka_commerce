@@ -192,8 +192,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrderTest do
                "Somebody was faster"
 
       assert now(world, :sale).stage == :packed
-      steps = for %{kind: :step, step_key: "packed"} = event <- history(world, :sale), do: event
-      assert length(steps) == 1
+
+      assert [_only] =
+               for(%{kind: :step, step_key: "packed"} = event <- history(world, :sale), do: event)
     end
   end
 

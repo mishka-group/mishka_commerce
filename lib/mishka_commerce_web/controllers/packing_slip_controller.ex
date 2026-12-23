@@ -24,7 +24,6 @@ defmodule MishkaCommerceWeb.PackingSlipController do
   alias MishkaCommerceWeb.Parts.Orders.{OrderMoves, OrderWords}
   alias MishkaCommerceWeb.Shared.StoreName
   alias MishkaCommerceWeb.SidebarMenu
-  alias Phoenix.HTML.Safe
 
   @most 100
 
@@ -40,14 +39,16 @@ defmodule MishkaCommerceWeb.PackingSlipController do
       when is_binary(ids) do
     with true <- may?(user), [_first | _more] = orders <- orders(ids, user) do
       assigns = %{
-        __changed__: nil,
         slips: Enum.map(orders, &slip/1),
         nonce: conn.assigns[:csp_nonce],
         language: Gettext.get_locale(MishkaCmsCore.Gettext)
       }
 
-      page = assigns |> sheet() |> Safe.to_iodata()
-      conn |> put_resp_content_type("text/html") |> send_resp(200, page)
+      conn
+      |> put_root_layout(false)
+      |> put_layout(false)
+      |> put_view(html: __MODULE__)
+      |> render(:sheet, assigns)
     else
       _none -> missing()
     end
@@ -91,7 +92,8 @@ defmodule MishkaCommerceWeb.PackingSlipController do
     if Shapes.at(place, :name) in [nil, ""], do: [OrderWords.buyer(order) | lines], else: lines
   end
 
-  defp sheet(assigns) do
+  @doc false
+  def sheet(assigns) do
     ~H"""
     <!DOCTYPE html>
     <html lang={@language} dir={Languages.direction(@language)}>
