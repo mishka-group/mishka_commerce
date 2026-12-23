@@ -110,6 +110,7 @@ defmodule MishkaCommerceWeb.Components do
       @media (max-width: 640px){.mk-filters input[type=text],.mk-filters select{height:44px;font-size:16px}}
       @media (max-width: 640px){label:has(>.mk-check){padding:13px;margin:-13px}}
       @media (max-width: 640px){body:has([data-role=gervaz-question],[data-role=admin-question]) #gervaz-toasts{top:12px;bottom:auto}}
+      @media (min-width: 641px){body[data-gervaz-panel=window] #gervaz-toasts{inset-inline:24px auto;align-items:flex-start}}
       @media (max-width: 640px){body:has([data-testid=commerce-thumb-bar]) main{padding-bottom:66px}}
       @media (prefers-reduced-motion: reduce){.mk-skel,.mk-in,.mk-tick,.mk-new,.mk-blink,.mk-pulse{animation:none}.mk-late{opacity:1;animation:none}.mk-card:hover{transform:none}}
     </style>
@@ -809,7 +810,7 @@ defmodule MishkaCommerceWeb.Components do
 
   def button_class(:small),
     do:
-      "mk-b2 inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border border-[#ecebe6] bg-white px-[11px] text-[11.5px] font-bold whitespace-nowrap text-[#3a382f] no-underline max-[640px]:h-11"
+      "mk-b2 inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] border border-[#ecebe6] bg-white px-[11px] text-[12px] font-bold whitespace-nowrap text-[#3a382f] no-underline max-[640px]:h-11"
 
   def button_class(:icon),
     do:

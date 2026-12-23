@@ -36,7 +36,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.PhotoPicker do
   @impl true
   def render(assigns) do
     ~H"""
-    <div id={@id} class="flex flex-col gap-3">
+    <div id={@id} class={["flex min-w-0 flex-col gap-3", @open? && "basis-full"]}>
       <UIAdapter.button
         :if={@value}
         look={:plain}

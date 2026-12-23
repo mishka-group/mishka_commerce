@@ -65,7 +65,30 @@ defmodule MishkaCommerce.Catalogue.Fragments.VariantAdmin do
           end
         end
 
+        column :shown do
+          static true
+          requires [:listed, :sku, :active]
+          visible @list
+          label fn -> dgettext("mishka_gervaz", "Variant") end
+          format fn _state, variant, _value -> VariantRow.label(variant) end
+
+          ui do
+            type Columns.Product
+            width "minmax(160px,1.2fr)"
+
+            extra %{
+              phone: :title,
+              stays: true,
+              tile: 30,
+              look: {VariantRow, :look},
+              sub: {VariantRow, :sub},
+              mark: {VariantRow, :mark}
+            }
+          end
+        end
+
         column :sku do
+          visible @grid
           label fn -> dgettext("mishka_gervaz", "Variant") end
           format fn _state, variant, _value -> VariantRow.label(variant) end
 

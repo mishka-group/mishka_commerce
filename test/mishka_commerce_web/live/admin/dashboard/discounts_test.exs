@@ -723,9 +723,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
     test "is deleted only once it does not run, and comes back", %{seller: seller, store: store} do
       spring = discount(store, "Spring")
       view = open(seller, "#{@path}/#{spring.id}")
-      assert press(view, "commerce-discount-remove") =~ "Pause it first."
+      assert words(view, "commerce-discount-remove-card") =~ "Pause it first."
+      assert has_element?(view, "[data-testid=commerce-discount-remove][disabled]")
+      assert render_click(view, "ask_remove") =~ "Pause it first."
 
       press(view, "commerce-discount-pause")
+      refute words(view, "commerce-discount-remove-card") =~ "Pause it first."
       press(view, "commerce-discount-remove")
       view |> element("[data-role=gervaz-question] form") |> render_submit(%{})
       at_rest(view)

@@ -6,7 +6,8 @@ defmodule MishkaCommerceWeb.Templates.Columns.Product do
   @moduledoc """
   A product's picture, its name and one muted line. The value is the name; `extra` names where the rest
   is read from: `sub`, `mark` (words in colour before it), and `look`
-  (`MishkaCommerce.Catalogue.Look`), each a field or `{module, function}` of the record. `plain: true` draws no picture, for a variant beside its product.
+  (`MishkaCommerce.Catalogue.Look`), each a field or `{module, function}` of the record. `plain: true` draws no picture, for
+  a variant beside its product, and `tile: 30` a small one: its photo, or its colour with no icon.
   """
 
   @behaviour MishkaGervaz.Table.Behaviours.ColumnType
@@ -23,12 +24,14 @@ defmodule MishkaCommerceWeb.Templates.Columns.Product do
       sub: Extra.read(column, :sub, record),
       mark: Extra.read(column, :mark, record),
       look: Extra.read(column, :look, record),
-      plain?: Extra.get(column, :plain, false)
+      plain?: Extra.get(column, :plain, false),
+      tile: Extra.get(column, :tile, nil)
     }
 
     ~H"""
     <span class="flex min-w-0 items-center gap-3">
-      <Components.swatch :if={!@plain?} look={@look} size={40} />
+      <Components.swatch :if={!@plain? && !@tile} look={@look} size={40} />
+      <Components.swatch :if={@tile} look={@look} size={@tile} icon_size={0} class="rounded-[9px]!" />
       <span class="min-w-0">
         <span class="block truncate text-[13px] font-bold text-[#17161a] max-[980px]:whitespace-normal"><bdi>{@name}</bdi></span>
         <span
