@@ -52,6 +52,18 @@ defmodule MishkaCommerce.Extend.Fragments.SettingsForm do
         end
       end
 
+      submit do
+        create do
+          label fn -> dgettext("mishka_gervaz", "Save") end
+          loading_label fn -> dgettext("mishka_gervaz", "Saving…") end
+        end
+
+        update do
+          label fn -> dgettext("mishka_gervaz", "Save") end
+          loading_label fn -> dgettext("mishka_gervaz", "Saving…") end
+        end
+      end
+
       presentation do
         ui_adapter MishkaCommerceWeb.UIAdapter
         template MishkaCommerceWeb.FormTemplates.Cards

@@ -61,9 +61,9 @@ SPDX-License-Identifier: Apache-2.0
     <Components.card
       title={gettext("Health, 30 days")}
       sub={gettext("What Commerce asked and told the plugins, and what went wrong.")}
-      pill={HealthCard.pill(@plugins)}
       testid="commerce-extend-health"
     >
+      <:tools><Components.pill entry={HealthCard.pill(@plugins)} /></:tools>
       <HealthCard.lines plugins={@plugins} />
       <p class="mt-2.5 mb-0 text-[11px] font-medium text-[#6f6d68]">
         {gettext(

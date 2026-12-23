@@ -86,6 +86,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DevelopersTest do
     view = opened(site)
     view |> element("[data-testid=commerce-developers-hook-open]") |> render_click()
     at_rest(view)
+    assert view |> element("#commerce-developers-hook") |> render() =~ "Add a webhook"
     form = element(view, "#commerce-developers-hook form")
 
     render_submit(form, %{
@@ -115,10 +116,18 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DevelopersTest do
     Req.Test.stub(Sending, &Plug.Conn.send_resp(&1, 500, "no"))
     Catalogue.draft(%{World.world() | here: :shop, stores: %{shop: store}}, :mug)
 
-    for _try <- 1..5 do
+    due = fn ->
       for call <- MishkaCommerce.webhook_deliveries!(scope(store)),
           do: Ash.Seed.update!(call, %{next_try_at: DateTime.utc_now()}, tenant: site.id)
+    end
 
+    run()
+    due.()
+    waiting = words(opened(site), "commerce-developers-deliveries-card")
+    assert waiting =~ "500, again in a minute"
+
+    for _try <- 2..5 do
+      due.()
       run()
     end
 

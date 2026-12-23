@@ -122,8 +122,16 @@ SPDX-License-Identifier: Apache-2.0
         testid="commerce-module-places"
       >
         <div
+          :if={places(@plugin) != []}
+          class="grid grid-cols-[minmax(0,1.15fr)_minmax(0,1.5fr)_120px] gap-3 border-y border-[#ecebe6] bg-[#faf9f6] px-5 py-2 text-[11px] font-bold text-[#6f6d68] max-[640px]:hidden"
+        >
+          <span>{gettext("Place")}</span>
+          <span>{gettext("What goes there")}</span>
+          <span>{gettext("Page")}</span>
+        </div>
+        <div
           :for={part <- places(@plugin)}
-          class="grid grid-cols-[minmax(0,1.15fr)_minmax(0,1.5fr)_120px] gap-3 border-t border-[#f0efea] px-5 py-2.5 max-[640px]:grid-cols-1 max-[640px]:gap-1"
+          class="grid grid-cols-[minmax(0,1.15fr)_minmax(0,1.5fr)_120px] items-center gap-3 border-t border-[#f0efea] px-5 py-2.5 max-[640px]:grid-cols-1 max-[640px]:gap-1"
         >
           <bdi
             dir="ltr"
@@ -158,8 +166,16 @@ SPDX-License-Identifier: Apache-2.0
         testid="commerce-module-moments"
       >
         <div
+          :if={moments(@plugin) != []}
+          class="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1.5fr)] gap-3 border-y border-[#ecebe6] bg-[#faf9f6] px-5 py-2 text-[11px] font-bold text-[#6f6d68] max-[640px]:hidden"
+        >
+          <span>{gettext("Moment")}</span>
+          <span>{gettext("When")}</span>
+          <span>{gettext("What it may do")}</span>
+        </div>
+        <div
           :for={part <- moments(@plugin)}
-          class="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1.5fr)] gap-3 border-t border-[#f0efea] px-5 py-2.5 max-[640px]:grid-cols-1 max-[640px]:gap-1"
+          class="grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1.5fr)] items-center gap-3 border-t border-[#f0efea] px-5 py-2.5 max-[640px]:grid-cols-1 max-[640px]:gap-1"
         >
           <bdi
             dir="ltr"
@@ -252,9 +268,9 @@ SPDX-License-Identifier: Apache-2.0
       <Components.card
         title={gettext("Health, 30 days")}
         sub={gettext("What it was asked and told, and what went wrong.")}
-        pill={HealthCard.pill([@plugin])}
         testid="commerce-module-health"
       >
+        <:tools><Components.pill entry={HealthCard.pill([@plugin])} /></:tools>
         <HealthCard.days :if={@plugin.health.runs > 0} health={@plugin.health} />
         <div class="mt-3">
           <HealthCard.failures health={@plugin.health} />

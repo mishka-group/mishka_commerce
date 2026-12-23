@@ -121,6 +121,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ExtendTest do
     test "its settings are a form of its struct, and a secret never comes back", %{site: site} do
       view = opened(site, "#{@path}/#{@key}")
       form = element(view, "[data-testid=commerce-module-settings] form")
+      assert render(form) =~ "Save"
+      refute render(form) =~ "Create"
       assert render(form) =~ "Points for each unit"
 
       render_submit(form, %{

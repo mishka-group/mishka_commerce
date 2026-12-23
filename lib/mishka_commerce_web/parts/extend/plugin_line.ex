@@ -34,7 +34,7 @@ defmodule MishkaCommerceWeb.Parts.Extend.PluginLine do
     ~H"""
     <div
       id={@id}
-      class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.75fr)_190px] items-start gap-4 border-b border-[#f0efea] py-3.5 max-[980px]:grid-cols-1 max-[980px]:gap-2.5 max-[980px]:px-5"
+      class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.75fr)_190px] items-start gap-4 border-b border-[#f0efea] px-5 py-3.5 max-[980px]:grid-cols-1 max-[980px]:gap-2.5"
     >
       <span class="flex min-w-0 items-start gap-[11px]">
         <Components.tile icon="puzzle" mark={@entry.mark} size={38} />
@@ -71,7 +71,12 @@ defmodule MishkaCommerceWeb.Parts.Extend.PluginLine do
           <Components.glyph name="lock" size={12} class="mt-0.5 flex-none" />{@entry.note}
         </span>
       </span>
-      <Parts.row_buttons :if={@table.actions?} table={@table} record={@record} class="w-full" />
+      <Parts.row_buttons
+        :if={@table.actions?}
+        table={@table}
+        record={@record}
+        class="w-full [&>div]:w-full"
+      />
     </div>
     """
   end

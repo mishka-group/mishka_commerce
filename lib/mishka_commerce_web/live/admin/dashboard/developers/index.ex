@@ -268,7 +268,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Developers.Index do
           title: delivery.event,
           sub: gettext("What this call says"),
           text: json(Body.of(delivery)),
-          note: gettext("The record as it is now. A call reads it as it leaves.")
+          note:
+            if(delivery.test,
+              do: gettext("Made-up values, since it is a test."),
+              else: gettext("The record as it is now. A call reads it as it leaves.")
+            )
         }
 
         new_socket = socket |> assign(:body, body) |> Windows.open(@windows.body, :drawer)

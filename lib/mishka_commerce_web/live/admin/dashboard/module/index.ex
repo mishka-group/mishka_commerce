@@ -138,12 +138,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Module.Index do
     gettext("Installed once. It joins at {$places}.", places: PluginWords.joins(plugin))
   end
 
-  defp sub(%{plugin: plugin, site_name: store}) do
-    said = [store: store, places: PluginWords.joins(plugin)]
+  defp sub(%{plugin: plugin}) do
+    said = [places: PluginWords.joins(plugin)]
 
     if PluginRow.on_somewhere?(plugin),
-      do: gettext("On in {$store}. It joins at {$places}.", said),
-      else: gettext("Installed, and off in {$store}. It joins at {$places}.", said)
+      do: gettext("On in this store. It joins at {$places}.", said),
+      else: gettext("Installed, and off in this store. It joins at {$places}.", said)
   end
 
   defp stats(%{plugin: %{health: health} = plugin}) do

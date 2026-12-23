@@ -38,12 +38,12 @@ defmodule MishkaCommerceWeb.Parts.Extend.Turning do
   defp failed(socket, refresh, sentence),
     do: socket |> refresh.() |> Toast.push(:error, sentence)
 
-  defp said(true, names), do: gettext("{$plugin} is on in {$store}.", names)
+  defp said(true, names), do: gettext("In {$store}, {$plugin} is on now.", names)
 
   defp said(false, names),
     do:
       gettext(
-        "{$plugin} is off in {$store}. Its parts are gone there, its settings are kept.",
+        "In {$store}, {$plugin} is off now. Its parts are gone there, its settings are kept.",
         names
       )
 end

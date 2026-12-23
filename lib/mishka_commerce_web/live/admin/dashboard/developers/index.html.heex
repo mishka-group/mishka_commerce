@@ -10,6 +10,7 @@ SPDX-License-Identifier: Apache-2.0
     title={gettext("Developers")}
     crumbs={[
       %{label: gettext("Commerce"), navigate: path(@socket, "/admin/dashboard/commerce")},
+      %{label: gettext("Extend"), navigate: path(@socket, "/admin/dashboard/commerce/extend")},
       %{label: gettext("Developers")}
     ]}
   >
@@ -58,7 +59,7 @@ SPDX-License-Identifier: Apache-2.0
         store: @site_name
       )
     }
-    body_class="p-0"
+    body_class="pt-3"
     testid="commerce-developers-keys-card"
   >
     <.live_component
@@ -174,7 +175,7 @@ SPDX-License-Identifier: Apache-2.0
     :if={@store?}
     title={gettext("Deliveries")}
     sub={gettext("Every call of the last 30 days, with what your server answered.")}
-    body_class="p-0"
+    body_class="pt-3"
     testid="commerce-developers-deliveries-card"
   >
     <:tools>
@@ -198,9 +199,9 @@ SPDX-License-Identifier: Apache-2.0
   <Components.card
     :if={@store?}
     title={gettext("The API")}
-    pill={Design.pill(:mute, gettext("Not open yet"))}
     testid="commerce-developers-api"
   >
+    <:tools><Components.pill entry={Design.pill(:mute, gettext("Not open yet"))} /></:tools>
     <p class="m-0 text-[12.5px] font-medium text-[#3a382f]">
       {gettext(
         "The store does not answer an API yet. Its address will stand here once it does, and the keys you make now will open it. Until then a webhook is the way to hear from the store."
@@ -243,7 +244,7 @@ SPDX-License-Identifier: Apache-2.0
     id={@windows.hook}
     resource={Webhook}
     current_user={@current_user}
-    title={gettext("Change the events")}
+    title={&gettext("Change what {$host} hears", host: HookWords.host(&1))}
     new={gettext("Add a webhook")}
     icon="link"
   />

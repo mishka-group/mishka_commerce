@@ -85,10 +85,13 @@ defmodule MishkaCommerceWeb.Parts.Extend.DeliveryCells do
   defp pill(%{state: :waiting, tries: 0}), do: Design.pill(:info, gettext("On its way"))
 
   defp pill(%{state: :waiting, next_try_at: at} = delivery) do
-    Design.pill(
-      :warn,
-      gettext("{$why}, again {$when}", why: why(delivery), when: Localized.ago(at))
-    )
+    if at && DateTime.after?(at, DateTime.utc_now()),
+      do:
+        Design.pill(
+          :warn,
+          gettext("{$why}, again {$when}", why: why(delivery), when: Localized.ago(at))
+        ),
+      else: Design.pill(:warn, gettext("{$why}, again in a minute", why: why(delivery)))
   end
 
   defp pill(%{state: :lost, failure: :off}),
