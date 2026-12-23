@@ -10,6 +10,7 @@ current. A page that is not reachable from here fails `test/mishka_commerce/agen
 | [../AGENTS.md](../AGENTS.md) | the agent rules: what to read first, the hard rules, the loop | current |
 | [the `mishka-code-design` skill](../.claude/skills/mishka-code-design/SKILL.md) | how Mishka code is written; comes before everything else | current |
 | [the `verify` skill](../.claude/skills/verify/SKILL.md) | see a change working as a person would | current; its start from nothing was not run yet |
+| [the `mishka-localize-image` skill](../.claude/skills/mishka-localize-image/SKILL.md) | languages and pictures: which call of the core, Localize, localize_web and Image, and how to test it | current |
 | [../REVIEW.md](../REVIEW.md) | what matters in a review here | current |
 | [../dependency-rules.md](../dependency-rules.md) | links to the usage rules of every dependency; made by a tool | current |
 | [contracts.md](contracts.md) | fixed shapes: when a landing is done, report, commit, PR, issue, handoff | current |
