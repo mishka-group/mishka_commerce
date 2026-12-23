@@ -289,6 +289,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
     |> Windows.close(@windows.which)
     |> Windows.close(@windows.place_drawer)
     |> assign(:counting, place)
+    |> focus_on(count(place) <> "-part")
     |> Toast.push(:info, words)
   end
 

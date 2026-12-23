@@ -114,9 +114,9 @@ defmodule MishkaCommerce.Stock.Fragments.ShelfTable do
 
         column :held do
           static true
-          requires [:held]
+          requires [:held, :is_set, :by_place]
           label fn -> dgettext("mishka_gervaz", "Held by orders") end
-          render &List.held/1
+          render &List.held/2
 
           ui do
             width "96px"
@@ -126,9 +126,9 @@ defmodule MishkaCommerce.Stock.Fragments.ShelfTable do
 
         column :on_shelf do
           static true
-          requires [:on_shelf, :is_set]
+          requires [:on_shelf, :is_set, :by_place]
           label fn -> dgettext("mishka_gervaz", "On the shelf") end
-          render &List.on_shelf/1
+          render &List.on_shelf/2
 
           ui do
             width "88px"

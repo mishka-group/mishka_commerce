@@ -103,14 +103,30 @@ defmodule MishkaCommerceWeb.Parts.Stock.List do
     """
   end
 
-  @doc "The units open orders hold."
-  @spec held(map()) :: Phoenix.LiveView.Rendered.t()
-  def held(%{held: units}), do: number(units, Localized.number(units), "text-[#17161a]")
+  @doc "The units open orders hold, of the one place while it is counted."
+  @spec held(map(), map()) :: Phoenix.LiveView.Rendered.t()
+  def held(shelf, state) do
+    %{held: units} = lying(shelf, state)
+    number(units, Localized.number(units), "text-[#17161a]")
+  end
 
-  @doc "The units that are there, held ones too. A set has its parts."
-  @spec on_shelf(map()) :: Phoenix.LiveView.Rendered.t()
-  def on_shelf(%{is_set: true}), do: number(1, gettext("its parts"), "text-[#6f6d68]")
-  def on_shelf(%{on_shelf: units}), do: number(1, Localized.number(units), "text-[#17161a]")
+  @doc "The units that are there, held ones too, of the one place while it is counted. A set has its parts."
+  @spec on_shelf(map(), map()) :: Phoenix.LiveView.Rendered.t()
+  def on_shelf(%{is_set: true}, _state), do: number(1, gettext("its parts"), "text-[#6f6d68]")
+
+  def on_shelf(shelf, state) do
+    %{on_shelf: units} = lying(shelf, state)
+    number(1, Localized.number(units), "text-[#17161a]")
+  end
+
+  defp lying(%{is_set: false} = shelf, %{filter_values: %{place: _counted}} = state) do
+    case counted_place(shelf, state) do
+      %{free: free, held: held} -> %{held: held, on_shelf: free + held}
+      _all_or_gone -> shelf
+    end
+  end
+
+  defp lying(shelf, _state), do: shelf
 
   @doc "The units of batches on their way."
   @spec coming(map()) :: Phoenix.LiveView.Rendered.t()

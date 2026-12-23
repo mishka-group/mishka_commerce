@@ -86,19 +86,20 @@ SPDX-License-Identifier: Apache-2.0
     <.live_component module={Live} id={@batches} resource={Batch} current_user={@current_user} />
   </Components.card>
 
-  <.live_component
-    :if={@counting}
-    module={Live}
-    id={count(@counting)}
-    resource={Shelf}
-    current_user={@current_user}
-    template={EditGrid}
-    fixed_filters={%{place: @counting}}
-    url_state={@count_rows}
-    url_sync={false}
-  >
-    <:table_footer><.foot sets={@figures.sets} /></:table_footer>
-  </.live_component>
+  <div :if={@counting} id={count(@counting) <> "-part"} tabindex="-1" class="outline-none">
+    <.live_component
+      module={Live}
+      id={count(@counting)}
+      resource={Shelf}
+      current_user={@current_user}
+      template={EditGrid}
+      fixed_filters={%{place: @counting}}
+      url_state={@count_rows}
+      url_sync={false}
+    >
+      <:table_footer><.foot sets={@figures.sets} /></:table_footer>
+    </.live_component>
+  </div>
 
   <.live_component
     :if={is_nil(@counting)}
@@ -297,7 +298,7 @@ SPDX-License-Identifier: Apache-2.0
           :for={place <- @own_places}
           phx-click="stock_count"
           phx-value-place={place.id}
-          class="justify-between!"
+          class="[&>span]:flex [&>span]:w-full [&>span]:justify-between"
           data-testid="commerce-stock-which-place"
         >
           <bdi>{place.name}</bdi>

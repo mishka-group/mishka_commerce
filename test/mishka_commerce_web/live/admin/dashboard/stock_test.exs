@@ -621,6 +621,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
       html = unmarked(at_rest(view))
       assert html =~ "Counting the shelf: Storeroom"
       assert html =~ "In Storeroom · 4 in Shop"
+      assert view |> words("commerce-stock-grid") |> unmarked() =~ ~r/On the shelf\s+2\s/
       assert has_element?(view, "[name='rows[#{id}][to_sell]'][value='2']")
 
       form = element(view, "[data-testid=commerce-stock-grid]")
