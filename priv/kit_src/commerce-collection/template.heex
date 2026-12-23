@@ -1,0 +1,14 @@
+<header
+  :for={group <- of(assigns)}
+  {@rest}
+  data-role="commerce-collection"
+  class="flex max-w-2xl flex-col gap-3 text-fg dark:text-fg-dark"
+>
+  <h1 :if={@collection == ""} class="text-4xl leading-tight font-bold break-words">
+    {group.name}
+  </h1>
+  <h2 :if={@collection != ""} class="text-2xl leading-tight font-bold break-words">
+    {group.name}
+  </h2>
+  <p :if={group.note} class="text-lg leading-relaxed text-dim dark:text-dim-dark">{group.note}</p>
+</header>

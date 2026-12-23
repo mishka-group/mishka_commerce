@@ -39,6 +39,7 @@ defmodule MishkaCommerce.Pay.Samples do
   }
   @statuses %{
     "paid" => :paid,
+    "part" => :paid,
     "disputed" => :paid,
     "pending" => :pending,
     "cod" => :pending,
@@ -46,6 +47,14 @@ defmodule MishkaCommerce.Pay.Samples do
     "partial" => :partially_refunded,
     "refunded" => :refunded
   }
+
+  @taken [:paid, :partially_refunded, :refunded]
+  @risks %{"look" => "elevated", "high" => "highest"}
+
+  @doc "The risk the provider finds in the payment of a sample order, in the words of a provider."
+  @spec risk(map()) :: String.t()
+  def risk(%{"risk" => %{"level" => level}}), do: Map.fetch!(@risks, level)
+  def risk(_nothing_odd), do: "normal"
 
   @doc "Connects the providers and writes the payments the store has not yet."
   @spec run(Sample.t()) :: Samples.filled()
@@ -104,7 +113,9 @@ defmodule MishkaCommerce.Pay.Samples do
     status = Map.fetch!(@statuses, row["payment"])
     at = Samples.ago(sample, row["placed_minutes_ago"], :minute)
 
-    write(sample, row["total_minor"], %{
+    if row["late"], do: came_late(sample, row)
+
+    write(sample, row["paid_minor"] || row["total_minor"], %{
       provider: provider,
       way: way,
       reference: number,
@@ -113,6 +124,7 @@ defmodule MishkaCommerce.Pay.Samples do
       refunded_minor: row["refunded_minor"],
       failure_code: if(status == :failed, do: "insufficient_funds"),
       disputed: row["payment"] == "disputed",
+      risk_level: if(status in @taken, do: risk(row)),
       order_id: order_id(sample.site_id, number),
       needs: nil,
       provider_created_at: at
@@ -132,9 +144,24 @@ defmodule MishkaCommerce.Pay.Samples do
     })
   end
 
+  defp came_late(sample, %{"number" => number, "total_minor" => minor}) do
+    write(sample, minor, %{
+      provider: "stripe",
+      way: "card",
+      reference: number <> "-late",
+      key_set: :live,
+      status: :paid,
+      refunded_minor: 0,
+      risk_level: "normal",
+      needs: :order_ended,
+      late_order_id: order_id(sample.site_id, number),
+      provider_created_at: Samples.ago(sample, 200, :minute)
+    })
+  end
+
   defp write(%{site_id: site_id, store: %{currency: currency}}, minor, facts) do
     {refunded, facts} = Map.pop!(facts, :refunded_minor)
-    taken? = facts.status in [:paid, :partially_refunded, :refunded]
+    taken? = facts.status in @taken
     amount = decimal(minor, currency)
 
     row =
@@ -147,7 +174,6 @@ defmodule MishkaCommerce.Pay.Samples do
         amount_captured: if(taken?, do: amount),
         currency: currency,
         fee_minor: if(taken? and facts.provider != "offline", do: fee(minor)),
-        risk_level: if(taken?, do: "normal"),
         synced_at: facts.provider_created_at,
         needs_since: facts.provider_created_at,
         drive_at: nil

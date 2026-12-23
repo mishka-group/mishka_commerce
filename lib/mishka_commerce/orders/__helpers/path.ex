@@ -61,12 +61,33 @@ defmodule MishkaCommerce.Orders.Helpers.Path do
     Enum.filter(steps, &(&1.key == order.step_key or (&1.on? and goes?(&1, order))))
   end
 
-  defp goes?(%{key: "shipped"}, order), do: not pickup?(order)
+  defp goes?(%{key: "packed"}, order), do: not handed?(order)
+  defp goes?(%{key: "shipped"}, order), do: not pickup?(order) and not handed?(order)
   defp goes?(_step, _order), do: true
+
+  @doc "Whether the store made it for a buyer who has it already, so that its money is all it waits for."
+  @spec handed?(order()) :: boolean()
+  def handed?(%{channel: :admin, delivery: nil, ship_to: nil}), do: true
+  def handed?(_another), do: false
 
   @doc "Whether the buyer picks it up."
   @spec pickup?(%{:delivery => map() | nil, optional(atom()) => any()}) :: boolean()
   def pickup?(%{delivery: delivery}), do: Shapes.at(delivery, :pickup_point_id) != nil
+
+  @stages %{
+    "placed" => :placed,
+    "paid" => :paid,
+    "packed" => :packed,
+    "shipped" => :shipped,
+    "delivered" => :delivered
+  }
+
+  @doc "The last of the core's own steps up to `key`, whatever steps of the store stand between them."
+  @spec stage([step()], String.t()) :: atom()
+  def stage(steps, key) do
+    {reached, _later} = Enum.split(steps, Enum.find_index(steps, &(&1.key == key)) + 1)
+    reached |> Enum.reverse() |> Enum.find_value(:placed, &@stages[&1.key])
+  end
 
   @doc "The step after the one the order stands on, or nil at the last."
   @spec next([step()], order()) :: step() | nil
@@ -99,7 +120,7 @@ defmodule MishkaCommerce.Orders.Helpers.Path do
   defp free(%{state: :on_hold}, _how),
     do: {:refuse, gettext("This order is on hold. Release it first.")}
 
-  defp free(%{state: :ended}, _how), do: {:refuse, gettext("This order is cancelled.")}
+  defp free(%{state: :ended}, _how), do: {:refuse, gettext("This order is canceled.")}
   defp free(_order, _how), do: :ok
 
   defp paid(order, key, steps) do

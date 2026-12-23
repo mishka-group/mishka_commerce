@@ -1,0 +1,16 @@
+{
+  "name": "commerce-paused-note",
+  "description": "Says that nothing can be bought now, while the store is paused. It draws nothing while it sells.",
+  "type": "media",
+  "icon": "pause",
+  "visitor": false,
+  "attrs": [],
+  "slots": [],
+  "helpers": [
+    {
+      "name": "note",
+      "args": "",
+      "code": "MishkaCommerce.Storefront.paused(site_id())"
+    }
+  ]
+}

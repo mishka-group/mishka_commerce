@@ -31,11 +31,15 @@ defmodule MishkaCommerce.Orders.Changes.Now do
       {:hold, :open} ->
         AshStateMachine.transition_state(changeset, :on_hold)
 
+      {:hold_for_risk, :open} ->
+        AshStateMachine.transition_state(changeset, :on_hold)
+
       {:release, :on_hold} ->
         AshStateMachine.transition_state(changeset, :open)
 
       {action, state}
-      when action in [:cancel, :go_on_unpaid] and state in [:open, :on_hold] ->
+      when action in [:cancel, :go_on_unpaid, :answer_risk, :look_again] and
+             state in [:open, :on_hold] ->
         changeset
 
       _another ->
@@ -46,5 +50,5 @@ defmodule MishkaCommerce.Orders.Changes.Now do
   defp wrong(:on_hold), do: dgettext("errors", "This order is on hold already.")
   defp wrong(:open), do: dgettext("errors", "This order is not on hold.")
   defp wrong(:done), do: dgettext("errors", "This order is delivered.")
-  defp wrong(:ended), do: dgettext("errors", "This order is cancelled.")
+  defp wrong(:ended), do: dgettext("errors", "This order is canceled.")
 end

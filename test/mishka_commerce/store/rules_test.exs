@@ -33,7 +33,10 @@ defmodule MishkaCommerce.Store.RulesTest do
     assert [
              %{kind: :switch, on: true, label: "Order without an account"},
              %{kind: :number, value: 3, unit: "days", min: 1, max: 14}
-           ] = Rule.rows("orders", site.id)
+           ] =
+             "orders"
+             |> Rule.rows(site.id)
+             |> Enum.filter(&String.starts_with?(&1.id, "commerce.test."))
   end
 
   test "a number is saved inside its limits, for one store", %{store: store, keeper: keeper} do

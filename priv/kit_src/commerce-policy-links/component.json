@@ -1,0 +1,28 @@
+{
+  "name": "commerce-policy-links",
+  "description": "Links to the pages of rules that are live: refunds, privacy, the terms of sale and delivery.",
+  "type": "navigations",
+  "icon": "file",
+  "visitor": true,
+  "attrs": [
+    {
+      "name": "place",
+      "type": "string",
+      "default": "footer",
+      "doc": "Which of them: those a footer, a checkout or an email links to.",
+      "values": [
+        "footer",
+        "checkout",
+        "emails"
+      ]
+    }
+  ],
+  "slots": [],
+  "helpers": [
+    {
+      "name": "links",
+      "args": "assigns",
+      "code": "MishkaCommerce.Storefront.policies(site_id(), assigns, assigns.place)"
+    }
+  ]
+}

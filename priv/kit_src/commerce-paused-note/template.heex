@@ -1,0 +1,10 @@
+<p
+  :for={note <- [note()]}
+  :if={note}
+  {@rest}
+  role="status"
+  data-role="commerce-paused"
+  class="rounded-2xl bg-warn-wash px-5 py-4 text-sm text-warn-ink dark:bg-warn-wash-dark dark:text-warn-ink-dark"
+>
+  {note}
+</p>

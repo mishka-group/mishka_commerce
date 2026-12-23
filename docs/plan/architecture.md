@@ -465,6 +465,7 @@ in the test kit.
 | `ReturnReason`, `ReturnWay` | `commerce:returns:reasons`, `commerce:returns:ways` | a key, a label, what it needs | `ReturnKindCase` |
 | `DiscountKind` | `commerce:discount:kinds` (the page name `commerce:discounts:kinds` is the same list) | a settings shape, `apply/2` on a priced cart | `DiscountKindCase` |
 | `SegmentField` | `commerce:segments:fields` | a field, its ops, a filter builder | `SegmentFieldCase` |
+| `OrderDocument` | `commerce:order:documents` | `of/2`: the papers of an order that are there | `OrderDocumentCase` |
 | `FlowStepKind` | `commerce:order:steps` | a step key, a label, `ready?/1`, `enter/1`, what the buyer sees | `FlowStepCase` |
 | `TaxService` | `commerce:tax:services` | `calculate/1`, `record/2` | `TaxServiceCase` |
 | `PayWay` | `commerce:provider:methods`, `commerce:payments:providers` | labels and help for a provider's methods; never provider code | `PayWayCase` |

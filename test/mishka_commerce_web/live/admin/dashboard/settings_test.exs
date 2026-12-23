@@ -190,7 +190,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SettingsTest do
     assert words(view, "commerce-settings-role-packer") =~ "1"
     assert words(view, "commerce-settings-tile-languages") =~ "USD"
     assert words(view, "commerce-settings-pause") =~ "The store is not open yet"
-    refute has_element?(view, "[data-testid=commerce-settings-rules-card]")
+    assert words(view, "commerce-settings-rules-card") =~ "Cancel an unpaid order after"
     refute has_element?(view, "[data-testid=commerce-settings-roles-users]")
     refute has_element?(view, "[data-testid=commerce-settings-changes-activity]")
   end
@@ -298,13 +298,18 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SettingsTest do
       refute words(view, "commerce-settings-rules-card") =~ "Hide what is sold out"
 
       view
-      |> element("[data-testid=commerce-settings-rules-card] button[role=switch]")
+      |> element(
+        "[data-testid=commerce-settings-rules-card] [aria-label='Order without an account']"
+      )
       |> render_click()
 
       at_rest(view)
       refute Settings.get("commerce.test.guests", store.site.id)
 
-      view |> element("[data-opens=commerce-settings-rule]") |> render_click()
+      view
+      |> element("[data-opens=commerce-settings-rule][phx-click*='commerce.test.unpaid_days']")
+      |> render_click()
+
       at_rest(view)
       form = element(view, "#commerce-settings-rule form")
 

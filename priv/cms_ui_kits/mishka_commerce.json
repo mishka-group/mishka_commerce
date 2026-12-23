@@ -1,0 +1,1566 @@
+{
+  "$schema": "mishka.ui_kit.bundle.v3",
+  "components": [
+    {
+      "active": true,
+      "attrs": [
+        {
+          "name": "heading",
+          "opts": {
+            "default": "",
+            "doc": "The words above the collections. Left empty, none are drawn."
+          },
+          "type": "string"
+        },
+        {
+          "name": "which",
+          "opts": {
+            "default": "home",
+            "doc": "Which collections: those a seller put on the home page, those of the menu, or all.",
+            "values": [
+              "home",
+              "menu",
+              "all"
+            ]
+          },
+          "type": "string"
+        },
+        {
+          "name": "how_many",
+          "opts": {
+            "default": 6,
+            "doc": "How many collections at most, from 1 to 24."
+          },
+          "type": "integer"
+        },
+        {
+          "name": "photo",
+          "opts": {
+            "default": "",
+            "doc": "The shape of the photos, as the store chose when left empty.",
+            "values": [
+              "",
+              "square",
+              "tall",
+              "wide"
+            ]
+          },
+          "type": "string"
+        },
+        {
+          "name": "language",
+          "opts": {
+            "default": "",
+            "doc": "The language to speak. A page hands over its own; left empty, the main one of the shop."
+          },
+          "type": "string"
+        },
+        {
+          "name": "params",
+          "opts": {
+            "default": {},
+            "doc": "What the address asks, as the page has it in @query_params."
+          },
+          "type": "any"
+        },
+        {
+          "name": "current_user",
+          "opts": {
+            "default": null,
+            "doc": "Who is signed in. Everything is read as them, and as a guest without one."
+          },
+          "type": "any"
+        },
+        {
+          "name": "page_source",
+          "opts": {
+            "default": null,
+            "doc": "What the page read already, so the block does not read it again."
+          },
+          "type": "any"
+        },
+        {
+          "name": "rest",
+          "opts": {},
+          "type": "global"
+        }
+      ],
+      "body": null,
+      "dependencies": [
+        "commerce-picture"
+      ],
+      "description": "The collections of the shop, each with a photo out of it, its name and the line under it. It draws nothing while there are none.",
+      "examples": [],
+      "extra": {
+        "icon": "grid",
+        "ui_kit": "mishka_commerce"
+      },
+      "format": "heex",
+      "helpers": [
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site_id])",
+          "name": "site_id"
+        },
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site])",
+          "name": "site_name"
+        },
+        {
+          "args": "assigns",
+          "code": "which =\n  case assigns.which do\n    \"menu\" -> :menu\n    \"all\" -> :all\n    _home -> :home\n  end\n\nMishkaCommerce.Storefront.collections(site_id(), assigns, which, assigns.how_many)",
+          "name": "groups"
+        },
+        {
+          "args": "photo",
+          "code": "case if(photo in [\"\", nil], do: MishkaCommerce.Storefront.look(site_id()).photo, else: photo) do\n  \"tall\" -> \"aspect-[3/4]\"\n  \"wide\" -> \"aspect-[4/3]\"\n  _square -> \"aspect-square\"\nend",
+          "name": "photo_class"
+        }
+      ],
+      "name": "commerce-collection-list",
+      "permissions": [],
+      "precompile": false,
+      "priority": 0,
+      "required": false,
+      "site_id": null,
+      "slots": [],
+      "stateful": false,
+      "type": "media",
+      "template": "<section\n  :for={groups <- [groups(assigns)]}\n  :if={groups != []}\n  {@rest}\n  data-role=\"commerce-collections\"\n  class=\"flex flex-col gap-6 text-fg dark:text-fg-dark\"\n>\n  <h2 :if={@heading != \"\"} class=\"text-2xl leading-tight font-bold\">{@heading}</h2>\n  <ul role=\"list\" class=\"grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-3\">\n    <li :for={group <- groups} class=\"relative flex flex-col gap-3\">\n      <div class={[\n        \"relative overflow-hidden rounded-2xl bg-sunk dark:bg-sunk-dark\",\n        photo_class(@photo)\n      ]}>\n        <.component\n          component_name=\"commerce-picture\"\n          site={site_name()}\n          photo={group.photo}\n          name={group.name}\n          quiet={true}\n          sizes=\"(min-width: 1024px) 380px, 50vw\"\n        />\n      </div>\n      <h3 class=\"text-lg leading-snug font-semibold break-words\">\n        <.link\n          :if={group.href}\n          navigate={group.href}\n          class=\"after:absolute after:inset-0 after:content-[''] rounded-lg hover:text-brand dark:hover:text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\"\n        >\n          {group.name}\n        </.link>\n        <span :if={is_nil(group.href)}>{group.name}</span>\n      </h3>\n      <p :if={group.note} class=\"line-clamp-2 text-sm text-dim dark:text-dim-dark\">\n        {group.note}\n      </p>\n    </li>\n  </ul>\n</section>"
+    },
+    {
+      "active": true,
+      "attrs": [
+        {
+          "name": "collection",
+          "opts": {
+            "default": "",
+            "doc": "The last part of a collection's address, such as under-40. Left empty it is the collection of the page."
+          },
+          "type": "string"
+        },
+        {
+          "name": "language",
+          "opts": {
+            "default": "",
+            "doc": "The language to speak. A page hands over its own; left empty, the main one of the shop."
+          },
+          "type": "string"
+        },
+        {
+          "name": "params",
+          "opts": {
+            "default": {},
+            "doc": "What the address asks, as the page has it in @query_params."
+          },
+          "type": "any"
+        },
+        {
+          "name": "current_user",
+          "opts": {
+            "default": null,
+            "doc": "Who is signed in. Everything is read as them, and as a guest without one."
+          },
+          "type": "any"
+        },
+        {
+          "name": "page_source",
+          "opts": {
+            "default": null,
+            "doc": "What the page read already, so the block does not read it again."
+          },
+          "type": "any"
+        },
+        {
+          "name": "rest",
+          "opts": {},
+          "type": "global"
+        }
+      ],
+      "body": null,
+      "dependencies": [],
+      "description": "The name of a collection and the line under it: the top of the page of a collection, or of a part of any other page.",
+      "examples": [],
+      "extra": {
+        "icon": "folder",
+        "ui_kit": "mishka_commerce"
+      },
+      "format": "heex",
+      "helpers": [
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site_id])",
+          "name": "site_id"
+        },
+        {
+          "args": "assigns",
+          "code": "MishkaCommerce.Storefront.collection(site_id(), assigns, assigns.collection)",
+          "name": "of"
+        }
+      ],
+      "name": "commerce-collection",
+      "permissions": [],
+      "precompile": false,
+      "priority": 0,
+      "required": false,
+      "site_id": null,
+      "slots": [],
+      "stateful": false,
+      "type": "media",
+      "template": "<header\n  :for={group <- of(assigns)}\n  {@rest}\n  data-role=\"commerce-collection\"\n  class=\"flex max-w-2xl flex-col gap-3 text-fg dark:text-fg-dark\"\n>\n  <h1 :if={@collection == \"\"} class=\"text-4xl leading-tight font-bold break-words\">\n    {group.name}\n  </h1>\n  <h2 :if={@collection != \"\"} class=\"text-2xl leading-tight font-bold break-words\">\n    {group.name}\n  </h2>\n  <p :if={group.note} class=\"text-lg leading-relaxed text-dim dark:text-dim-dark\">{group.note}</p>\n</header>"
+    },
+    {
+      "active": true,
+      "attrs": [
+        {
+          "name": "language",
+          "opts": {
+            "default": "",
+            "doc": "The language to speak. A page hands over its own; left empty, the main one of the shop."
+          },
+          "type": "string"
+        },
+        {
+          "name": "params",
+          "opts": {
+            "default": {},
+            "doc": "What the address asks, as the page has it in @query_params."
+          },
+          "type": "any"
+        },
+        {
+          "name": "current_user",
+          "opts": {
+            "default": null,
+            "doc": "Who is signed in. Everything is read as them, and as a guest without one."
+          },
+          "type": "any"
+        },
+        {
+          "name": "page_source",
+          "opts": {
+            "default": null,
+            "doc": "What the page read already, so the block does not read it again."
+          },
+          "type": "any"
+        },
+        {
+          "name": "rest",
+          "opts": {},
+          "type": "global"
+        }
+      ],
+      "body": null,
+      "dependencies": [],
+      "description": "The currencies a visitor may read the prices in. It draws nothing while the store shows one alone.",
+      "examples": [],
+      "extra": {
+        "icon": "coin",
+        "ui_kit": "mishka_commerce"
+      },
+      "format": "heex",
+      "helpers": [
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site_id])",
+          "name": "site_id"
+        },
+        {
+          "args": "assigns",
+          "code": "MishkaCommerce.Storefront.currencies(site_id(), assigns)",
+          "name": "currencies"
+        }
+      ],
+      "name": "commerce-currency-pick",
+      "permissions": [],
+      "precompile": false,
+      "priority": 0,
+      "required": false,
+      "site_id": null,
+      "slots": [],
+      "stateful": false,
+      "type": "navigations",
+      "template": "<nav\n  :for={currencies <- [currencies(assigns)]}\n  :if={currencies != []}\n  {@rest}\n  aria-label={t(\"Currency\")}\n  data-role=\"commerce-currencies\"\n  class=\"flex flex-wrap gap-1\"\n>\n  <.link\n    :for={currency <- currencies}\n    patch={currency.href}\n    aria-current={currency.chosen? && \"true\"}\n    class={[\n      \"inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\",\n      (currency.chosen? &&\n         \"bg-chip-wash font-semibold text-fg dark:bg-chip-wash-dark dark:text-fg-dark\") ||\n        \"text-dim hover:text-fg dark:text-dim-dark dark:hover:text-fg-dark\"\n    ]}\n  >\n    {currency.code}\n  </.link>\n</nav>"
+    },
+    {
+      "active": true,
+      "attrs": [
+        {
+          "name": "kind",
+          "opts": {
+            "default": "text",
+            "doc": "text is a line, search a search box, amount a price, tick a box to tick, hidden a value nobody sees.",
+            "values": [
+              "text",
+              "search",
+              "amount",
+              "tick",
+              "hidden"
+            ]
+          },
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "opts": {
+            "default": "",
+            "doc": "The name its value is sent under."
+          },
+          "type": "string"
+        },
+        {
+          "name": "value",
+          "opts": {
+            "default": null,
+            "doc": "What it holds."
+          },
+          "type": "any"
+        },
+        {
+          "name": "label",
+          "opts": {
+            "default": "",
+            "doc": "What it is for. Always read out, also when it is not drawn."
+          },
+          "type": "string"
+        },
+        {
+          "name": "quiet",
+          "opts": {
+            "default": false,
+            "doc": "Do not draw the label, only read it out."
+          },
+          "type": "boolean"
+        },
+        {
+          "name": "placeholder",
+          "opts": {
+            "default": "",
+            "doc": "An example inside the empty field."
+          },
+          "type": "string"
+        },
+        {
+          "name": "checked",
+          "opts": {
+            "default": false,
+            "doc": "Whether a tick is on."
+          },
+          "type": "boolean"
+        },
+        {
+          "name": "longest",
+          "opts": {
+            "default": 100,
+            "doc": "The most letters it takes."
+          },
+          "type": "integer"
+        },
+        {
+          "name": "rest",
+          "opts": {},
+          "type": "global"
+        }
+      ],
+      "body": null,
+      "dependencies": [],
+      "description": "One input of a form of the shop, with its label: a line of text, a search, an amount, a tick or a hidden value. Every form of the shop draws its inputs with it, so changing it here changes them all.",
+      "examples": [],
+      "extra": {
+        "icon": "edit",
+        "ui_kit": "mishka_commerce"
+      },
+      "format": "heex",
+      "helpers": [],
+      "name": "commerce-field",
+      "permissions": [],
+      "precompile": false,
+      "priority": 0,
+      "required": false,
+      "site_id": null,
+      "slots": [],
+      "stateful": false,
+      "type": "forms",
+      "template": "<input :if={@kind == \"hidden\"} type=\"hidden\" name={@name} value={@value} />\n\n<label\n  :if={@kind == \"tick\"}\n  {@rest}\n  data-role=\"commerce-field\"\n  class=\"flex min-h-11 cursor-pointer items-center gap-3 text-sm text-fg dark:text-fg-dark\"\n>\n  <input\n    type=\"checkbox\"\n    name={@name}\n    value={@value}\n    checked={@checked}\n    class=\"size-5 flex-none accent-brand dark:accent-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\"\n  />\n  <span>{@label}</span>\n</label>\n\n<label\n  :if={@kind in [\"text\", \"search\", \"amount\"]}\n  {@rest}\n  data-role=\"commerce-field\"\n  class=\"flex min-w-0 flex-1 flex-col gap-1.5 text-sm text-dim dark:text-dim-dark\"\n>\n  <span class={@quiet && \"sr-only\"}>{@label}</span>\n  <input\n    type={(@kind == \"search\" && \"search\") || \"text\"}\n    inputmode={(@kind == \"amount\" && \"decimal\") || nil}\n    enterkeyhint={(@kind == \"search\" && \"search\") || nil}\n    name={@name}\n    value={@value}\n    placeholder={@placeholder}\n    maxlength={@longest}\n    autocomplete=\"off\"\n    class=\"w-full min-w-0 min-h-11 rounded-xl border border-edge bg-surface px-4 text-base text-fg dark:border-edge-dark dark:bg-surface-dark dark:text-fg-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\"\n  />\n</label>"
+    },
+    {
+      "active": true,
+      "attrs": [
+        {
+          "name": "language",
+          "opts": {
+            "default": "",
+            "doc": "The language to speak. A page hands over its own; left empty, the main one of the shop."
+          },
+          "type": "string"
+        },
+        {
+          "name": "params",
+          "opts": {
+            "default": {},
+            "doc": "What the address asks, as the page has it in @query_params."
+          },
+          "type": "any"
+        },
+        {
+          "name": "current_user",
+          "opts": {
+            "default": null,
+            "doc": "Who is signed in. Everything is read as them, and as a guest without one."
+          },
+          "type": "any"
+        },
+        {
+          "name": "page_source",
+          "opts": {
+            "default": null,
+            "doc": "What the page read already, so the block does not read it again."
+          },
+          "type": "any"
+        },
+        {
+          "name": "rest",
+          "opts": {},
+          "type": "global"
+        }
+      ],
+      "body": null,
+      "dependencies": [
+        "commerce-field"
+      ],
+      "description": "What narrows a list of products: the price, what is in stock and the options the store chose. Each choice that is on is a word with a cross to take it off.",
+      "examples": [],
+      "extra": {
+        "icon": "filter",
+        "ui_kit": "mishka_commerce"
+      },
+      "format": "heex",
+      "helpers": [
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site_id])",
+          "name": "site_id"
+        },
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site])",
+          "name": "site_name"
+        },
+        {
+          "args": "assigns",
+          "code": "{MishkaCommerce.Storefront.filters(site_id(), assigns), MishkaCommerce.Storefront.asked(site_id(), assigns)}",
+          "name": "asked_for"
+        },
+        {
+          "args": "assigns",
+          "code": "for name <- [\"q\", \"sort\", \"currency\"], value = assigns.params[name], is_binary(value), do: {name, value}",
+          "name": "others"
+        },
+        {
+          "args": "asked, assigns",
+          "code": "price =\n  for {name, words, value} <- [{\"min\", \"From %{price}\", asked.min}, {\"max\", \"Up to %{price}\", asked.max}],\n      value,\n      do: {t(words, price: value), MishkaCommerce.Storefront.here(assigns, %{name => nil})}\n\nstock =\n  if asked.stock?,\n    do: [{t(\"In stock\"), MishkaCommerce.Storefront.here(assigns, %{\"stock\" => nil})}],\n    else: []\n\noptions =\n  for {name, values} <- asked.options, value <- values do\n    left = Map.reject(%{asked.options | name => values -- [value]}, fn {_name, left} -> left == [] end)\n    {value, MishkaCommerce.Storefront.here(assigns, %{\"option\" => left})}\n  end\n\nprice ++ stock ++ options",
+          "name": "chosen"
+        },
+        {
+          "args": "assigns",
+          "code": "MishkaCommerce.Storefront.here(assigns, %{\"min\" => nil, \"max\" => nil, \"stock\" => nil, \"option\" => nil})",
+          "name": "none"
+        }
+      ],
+      "name": "commerce-filters",
+      "permissions": [],
+      "precompile": false,
+      "priority": 0,
+      "required": false,
+      "site_id": null,
+      "slots": [],
+      "stateful": false,
+      "type": "forms",
+      "template": "<div\n  :for={{filters, asked} <- [asked_for(assigns)]}\n  :if={filters.price? or filters.stock? or filters.options != []}\n  {@rest}\n  data-role=\"commerce-filters\"\n  class=\"flex flex-col gap-3 text-fg dark:text-fg-dark\"\n>\n  <details\n    open={asked.narrowed?}\n    class=\"group rounded-2xl border border-edge bg-surface dark:border-edge-dark dark:bg-surface-dark\"\n  >\n    <summary class=\"flex min-h-12 cursor-pointer items-center justify-between rounded-2xl px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\">\n      {t(\"Filter\")}\n      <svg\n        width=\"16\"\n        height=\"16\"\n        viewBox=\"0 0 24 24\"\n        fill=\"none\"\n        stroke=\"currentColor\"\n        stroke-width=\"2\"\n        aria-hidden=\"true\"\n        class=\"transition-transform group-open:rotate-180\"\n      >\n        <path d=\"M6 9l6 6 6-6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"></path>\n      </svg>\n    </summary>\n    <form method=\"get\" class=\"flex flex-col gap-6 border-t border-edge p-4 dark:border-edge-dark\">\n      <.component\n        :for={{name, value} <- others(assigns)}\n        component_name=\"commerce-field\"\n        site={site_name()}\n        kind=\"hidden\"\n        name={name}\n        value={value}\n      />\n      <div class=\"grid gap-6 sm:grid-cols-2 lg:grid-cols-3\">\n        <fieldset :if={filters.price?} class=\"flex flex-col gap-2\">\n          <legend class=\"mb-2 text-sm font-semibold\">{t(\"Price\")}</legend>\n          <div class=\"flex gap-3\">\n            <.component\n              component_name=\"commerce-field\"\n              site={site_name()}\n              kind=\"amount\"\n              name=\"min\"\n              value={asked.min}\n              label={t(\"From\")}\n              longest={20}\n            />\n            <.component\n              component_name=\"commerce-field\"\n              site={site_name()}\n              kind=\"amount\"\n              name=\"max\"\n              value={asked.max}\n              label={t(\"Up to\")}\n              longest={20}\n            />\n          </div>\n        </fieldset>\n        <fieldset :for={option <- filters.options} class=\"flex flex-col\">\n          <legend class=\"text-sm font-semibold\">{option.name}</legend>\n          <div class=\"grid max-h-64 grid-cols-2 gap-x-4 overflow-y-auto\">\n            <.component\n              :for={value <- option.values}\n              component_name=\"commerce-field\"\n              site={site_name()}\n              kind=\"tick\"\n              name={\"option[\" <> option.name <> \"][]\"}\n              value={value}\n              label={value}\n              checked={value in Map.get(asked.options, option.name, [])}\n            />\n          </div>\n        </fieldset>\n        <.component\n          :if={filters.stock?}\n          component_name=\"commerce-field\"\n          site={site_name()}\n          kind=\"tick\"\n          name=\"stock\"\n          value=\"1\"\n          label={t(\"Only what is in stock\")}\n          checked={asked.stock?}\n        />\n      </div>\n      <button\n        type=\"submit\"\n        class=\"min-h-11 self-start rounded-xl bg-fg px-6 text-sm font-semibold text-page dark:bg-fg-dark dark:text-page-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\"\n      >\n        {t(\"Show products\")}\n      </button>\n    </form>\n  </details>\n\n  <ul\n    :if={asked.narrowed?}\n    role=\"list\"\n    class=\"flex flex-wrap gap-2\"\n    data-role=\"commerce-filters-on\"\n  >\n    <li :for={{label, href} <- chosen(asked, assigns)}>\n      <.link\n        patch={href}\n        class=\"inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark border-edge bg-surface dark:border-edge-dark dark:bg-surface-dark\"\n      >\n        <span class=\"sr-only\">{t(\"Remove\")}</span> {label} <span aria-hidden=\"true\">×</span>\n      </.link>\n    </li>\n    <li>\n      <.link\n        patch={none(assigns)}\n        class=\"inline-flex min-h-11 items-center px-2 text-sm text-brand underline underline-offset-4 dark:text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\"\n      >\n        {t(\"Clear all\")}\n      </.link>\n    </li>\n  </ul>\n</div>"
+    },
+    {
+      "active": true,
+      "attrs": [
+        {
+          "name": "rest",
+          "opts": {},
+          "type": "global"
+        }
+      ],
+      "body": null,
+      "dependencies": [],
+      "description": "Says that nothing can be bought now, while the store is paused. It draws nothing while it sells.",
+      "examples": [],
+      "extra": {
+        "icon": "pause",
+        "ui_kit": "mishka_commerce"
+      },
+      "format": "heex",
+      "helpers": [
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site_id])",
+          "name": "site_id"
+        },
+        {
+          "args": "",
+          "code": "MishkaCommerce.Storefront.paused(site_id())",
+          "name": "note"
+        }
+      ],
+      "name": "commerce-paused-note",
+      "permissions": [],
+      "precompile": false,
+      "priority": 0,
+      "required": false,
+      "site_id": null,
+      "slots": [],
+      "stateful": false,
+      "type": "media",
+      "template": "<p\n  :for={note <- [note()]}\n  :if={note}\n  {@rest}\n  role=\"status\"\n  data-role=\"commerce-paused\"\n  class=\"rounded-2xl bg-warn-wash px-5 py-4 text-sm text-warn-ink dark:bg-warn-wash-dark dark:text-warn-ink-dark\"\n>\n  {note}\n</p>"
+    },
+    {
+      "active": true,
+      "attrs": [
+        {
+          "name": "photo",
+          "opts": {
+            "default": null,
+            "doc": "The photo, as the shop answers it: the picture and the words to read out."
+          },
+          "type": "any"
+        },
+        {
+          "name": "look",
+          "opts": {
+            "default": null,
+            "doc": "What the product looks like with no photo, as the shop answers it."
+          },
+          "type": "any"
+        },
+        {
+          "name": "name",
+          "opts": {
+            "default": "",
+            "doc": "The name of the product, drawn when there is neither."
+          },
+          "type": "string"
+        },
+        {
+          "name": "quiet",
+          "opts": {
+            "default": false,
+            "doc": "Read nothing out, where the name stands beside it."
+          },
+          "type": "boolean"
+        },
+        {
+          "name": "sizes",
+          "opts": {
+            "default": "100vw",
+            "doc": "How wide it is drawn, for the browser to choose the file."
+          },
+          "type": "string"
+        },
+        {
+          "name": "rest",
+          "opts": {},
+          "type": "global"
+        }
+      ],
+      "body": null,
+      "dependencies": [],
+      "description": "The picture of a product, filling the box it is put in: its photo, or the colour and the icon a seller gave it while it has none. Every block of the shop draws a product's picture with it.",
+      "examples": [],
+      "extra": {
+        "icon": "image",
+        "ui_kit": "mishka_commerce"
+      },
+      "format": "heex",
+      "helpers": [],
+      "name": "commerce-picture",
+      "permissions": [],
+      "precompile": false,
+      "priority": 0,
+      "required": false,
+      "site_id": null,
+      "slots": [],
+      "stateful": false,
+      "type": "content",
+      "template": "<MishkaCmsCore.Runtime.Media.Picture.picture\n  :if={@photo}\n  media={@photo.picture}\n  alt={(@quiet && \"\") || @photo.alt}\n  sizes={@sizes}\n  class=\"absolute inset-0 h-full w-full object-cover\"\n/>\n<img\n  :if={is_nil(@photo) && @look && @look.photo}\n  src={MishkaCommerceWeb.Components.at(@look.photo)}\n  alt={(@quiet && \"\") || @name}\n  loading=\"lazy\"\n  class=\"absolute inset-0 h-full w-full object-cover\"\n/>\n<span\n  :if={is_nil(@photo) && @look && is_nil(@look.photo)}\n  aria-hidden=\"true\"\n  data-role=\"commerce-picture-tile\"\n  class=\"absolute inset-0 flex items-center justify-center\"\n  style={\"background: #{@look.color}; color: #{@look.ink}\"}\n>\n  <MishkaCommerceWeb.Components.look_icon name={@look.icon} size={56} />\n</span>\n<span\n  :if={is_nil(@photo) && is_nil(@look)}\n  {@rest}\n  aria-hidden={@quiet && \"true\"}\n  data-role=\"commerce-picture-none\"\n  class=\"absolute inset-0 flex items-center justify-center p-4 text-center text-sm text-dim break-words dark:text-dim-dark\"\n>\n  {@name}\n</span>"
+    },
+    {
+      "active": true,
+      "attrs": [
+        {
+          "name": "place",
+          "opts": {
+            "default": "footer",
+            "doc": "Which of them: those a footer, a checkout or an email links to.",
+            "values": [
+              "footer",
+              "checkout",
+              "emails"
+            ]
+          },
+          "type": "string"
+        },
+        {
+          "name": "language",
+          "opts": {
+            "default": "",
+            "doc": "The language to speak. A page hands over its own; left empty, the main one of the shop."
+          },
+          "type": "string"
+        },
+        {
+          "name": "params",
+          "opts": {
+            "default": {},
+            "doc": "What the address asks, as the page has it in @query_params."
+          },
+          "type": "any"
+        },
+        {
+          "name": "current_user",
+          "opts": {
+            "default": null,
+            "doc": "Who is signed in. Everything is read as them, and as a guest without one."
+          },
+          "type": "any"
+        },
+        {
+          "name": "page_source",
+          "opts": {
+            "default": null,
+            "doc": "What the page read already, so the block does not read it again."
+          },
+          "type": "any"
+        },
+        {
+          "name": "rest",
+          "opts": {},
+          "type": "global"
+        }
+      ],
+      "body": null,
+      "dependencies": [],
+      "description": "Links to the pages of rules that are live: refunds, privacy, the terms of sale and delivery.",
+      "examples": [],
+      "extra": {
+        "icon": "file",
+        "ui_kit": "mishka_commerce"
+      },
+      "format": "heex",
+      "helpers": [
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site_id])",
+          "name": "site_id"
+        },
+        {
+          "args": "assigns",
+          "code": "MishkaCommerce.Storefront.policies(site_id(), assigns, assigns.place)",
+          "name": "links"
+        }
+      ],
+      "name": "commerce-policy-links",
+      "permissions": [],
+      "precompile": false,
+      "priority": 0,
+      "required": false,
+      "site_id": null,
+      "slots": [],
+      "stateful": false,
+      "type": "navigations",
+      "template": "<nav\n  :for={links <- [links(assigns)]}\n  :if={links != []}\n  {@rest}\n  aria-label={t(\"Policies\")}\n  data-role=\"commerce-policies\"\n>\n  <ul role=\"list\" class=\"flex flex-wrap gap-x-5 gap-y-1 text-sm text-dim dark:text-dim-dark\">\n    <li :for={link <- links}>\n      <.link\n        navigate={link.href}\n        class=\"inline-flex min-h-11 items-center underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\"\n      >{link.title}</.link>\n    </li>\n  </ul>\n</nav>"
+    },
+    {
+      "active": true,
+      "attrs": [
+        {
+          "name": "price",
+          "opts": {
+            "default": null,
+            "doc": "The price, as MishkaCommerce.Storefront.Price has it. Nothing is drawn without one."
+          },
+          "type": "any"
+        },
+        {
+          "name": "large",
+          "opts": {
+            "default": false,
+            "doc": "Draw it large, as on the page of a product."
+          },
+          "type": "boolean"
+        },
+        {
+          "name": "rest",
+          "opts": {},
+          "type": "global"
+        }
+      ],
+      "body": null,
+      "dependencies": [],
+      "description": "The price of a product: what it costs now, what it cost before a sale, whether other choices cost more, the tax in words and what is charged in the currency of the store. It works out nothing itself.",
+      "examples": [],
+      "extra": {
+        "icon": "coin",
+        "ui_kit": "mishka_commerce"
+      },
+      "format": "heex",
+      "helpers": [
+        {
+          "args": "kind",
+          "code": "MishkaCommerce.Storefront.Words.tax(kind)",
+          "name": "tax"
+        }
+      ],
+      "name": "commerce-price",
+      "permissions": [],
+      "precompile": false,
+      "priority": 0,
+      "required": false,
+      "site_id": null,
+      "slots": [],
+      "stateful": false,
+      "type": "media",
+      "template": "<div\n  :if={@price}\n  {@rest}\n  data-role=\"commerce-price\"\n  class=\"flex flex-col gap-1 text-fg dark:text-fg-dark\"\n>\n  <p class={[\n    \"flex flex-wrap items-baseline gap-x-2.5 gap-y-1 font-semibold\",\n    (@large && \"text-2xl\") || \"text-base\"\n  ]}>\n    <span data-role=\"commerce-price-now\">\n      {(@price.from? && t(\"From %{price}\", price: @price.now)) || @price.now}\n    </span>\n    <s\n      :if={@price.before}\n      data-role=\"commerce-price-before\"\n      class=\"text-sm font-normal text-dim dark:text-dim-dark\"\n    >\n      <span class=\"sr-only\">{t(\"Before\")}</span> {@price.before}\n    </s>\n    <span\n      :if={@price.before && @price.percent_off > 0}\n      data-role=\"commerce-price-off\"\n      class=\"rounded-full bg-warn-wash px-2 py-0.5 text-xs text-warn-ink dark:bg-warn-wash-dark dark:text-warn-ink-dark\"\n    >\n      <bdi>-{@price.percent_off}%</bdi>\n    </span>\n  </p>\n  <p :if={@price.tax || (@large && @price.charged)} class=\"text-xs text-dim dark:text-dim-dark\">\n    <span :if={@price.tax} data-role=\"commerce-price-tax\">{tax(@price.tax)}</span>\n    <span :if={@large && @price.charged} data-role=\"commerce-price-charged\">\n      {t(\"You pay %{price}\", price: @price.charged)}\n    </span>\n  </p>\n</div>"
+    },
+    {
+      "active": true,
+      "attrs": [
+        {
+          "name": "item",
+          "opts": {
+            "default": null,
+            "doc": "The product, as MishkaCommerce.Storefront.Item has it. Nothing is drawn without one."
+          },
+          "type": "any"
+        },
+        {
+          "name": "card",
+          "opts": {
+            "default": "plain",
+            "doc": "plain is a photo with words under it, framed has a border around both, edge has a border and the photo to its edge.",
+            "values": [
+              "plain",
+              "framed",
+              "edge"
+            ]
+          },
+          "type": "string"
+        },
+        {
+          "name": "photo",
+          "opts": {
+            "default": "square",
+            "doc": "The shape of the photo.",
+            "values": [
+              "square",
+              "tall",
+              "wide"
+            ]
+          },
+          "type": "string"
+        },
+        {
+          "name": "rest",
+          "opts": {},
+          "type": "global"
+        }
+      ],
+      "body": null,
+      "dependencies": [
+        "commerce-picture",
+        "commerce-price"
+      ],
+      "description": "One product in a list: its photo, its name, its price and what there is to know of the stock. The whole card is one link. Drawn by every list of the shop.",
+      "examples": [],
+      "extra": {
+        "icon": "card",
+        "ui_kit": "mishka_commerce"
+      },
+      "format": "heex",
+      "helpers": [
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site])",
+          "name": "site_name"
+        },
+        {
+          "args": "card",
+          "code": "case card do\n  \"framed\" -> \"overflow-hidden rounded-2xl border border-edge bg-surface p-0 dark:border-edge-dark dark:bg-surface-dark [&>div:first-child]:m-3 [&>div:first-child]:rounded-xl\"\n  \"edge\" -> \"overflow-hidden rounded-2xl border border-edge bg-surface dark:border-edge-dark dark:bg-surface-dark\"\n  _plain -> \"\"\nend",
+          "name": "card_class"
+        },
+        {
+          "args": "photo",
+          "code": "case photo do\n  \"tall\" -> \"aspect-[3/4]\"\n  \"wide\" -> \"aspect-[4/3]\"\n  _square -> \"aspect-square\"\nend",
+          "name": "photo_class"
+        }
+      ],
+      "name": "commerce-product-card",
+      "permissions": [],
+      "precompile": false,
+      "priority": 0,
+      "required": false,
+      "site_id": null,
+      "slots": [
+        {
+          "name": "buy",
+          "opts": {
+            "doc": "The button of a cart, over the link of the card. It is given the product: its buy says which variant and whether it may be bought."
+          }
+        }
+      ],
+      "stateful": false,
+      "type": "media",
+      "template": "<article\n  :if={@item}\n  {@rest}\n  data-role=\"commerce-card\"\n  data-product={@item.id}\n  class={[\"relative flex h-full flex-col gap-3 text-fg dark:text-fg-dark\", card_class(@card)]}\n>\n  <div class={[\n    \"relative overflow-hidden bg-sunk dark:bg-sunk-dark\",\n    photo_class(@photo),\n    (@card == \"plain\" && \"rounded-2xl\") || \"\"\n  ]}>\n    <.component\n      component_name=\"commerce-picture\"\n      site={site_name()}\n      photo={@item.photo}\n      look={@item.look}\n      name={@item.name}\n      quiet={true}\n      sizes=\"(min-width: 1024px) 280px, (min-width: 640px) 33vw, 50vw\"\n    />\n    <span\n      :if={@item.note != :in_stock}\n      data-role=\"commerce-card-stock\"\n      class=\"absolute start-3 top-3 rounded-full bg-surface px-2.5 py-1 text-xs font-medium text-fg dark:bg-surface-dark dark:text-fg-dark\"\n    >\n      {@item.stock}\n    </span>\n  </div>\n\n  <div class={[\"flex flex-1 flex-col gap-1.5\", (@card in [\"framed\", \"edge\"] && \"px-4 pb-4\") || \"\"]}>\n    <h3 class=\"text-base leading-snug font-medium break-words\">\n      <.link\n        :if={@item.href}\n        navigate={@item.href}\n        class=\"after:absolute after:inset-0 after:content-[''] rounded-lg hover:text-brand dark:hover:text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\"\n      >\n        {@item.name}\n      </.link>\n      <span :if={is_nil(@item.href)}>{@item.name}</span>\n    </h3>\n    <p :if={@item.tagline} class=\"line-clamp-2 text-sm text-dim dark:text-dim-dark\">\n      {@item.tagline}\n    </p>\n    <div class=\"mt-auto pt-1\">\n      <.component component_name=\"commerce-price\" site={site_name()} price={@item.price} />\n    </div>\n    <div :if={@buy != []} data-role=\"commerce-card-buy\" class=\"relative z-[1] pt-2\">\n      {render_slot(@buy, @item)}\n    </div>\n  </div>\n</article>"
+    },
+    {
+      "active": true,
+      "attrs": [
+        {
+          "name": "heading",
+          "opts": {
+            "default": "",
+            "doc": "The words above the products. Left empty, none are drawn."
+          },
+          "type": "string"
+        },
+        {
+          "name": "which",
+          "opts": {
+            "default": "newest",
+            "doc": "Which products: the newest, those whose price was higher before, or the first of a collection.",
+            "values": [
+              "newest",
+              "on_sale",
+              "collection"
+            ]
+          },
+          "type": "string"
+        },
+        {
+          "name": "collection",
+          "opts": {
+            "default": "",
+            "doc": "With which set to collection: the last part of its address, such as under-40."
+          },
+          "type": "string"
+        },
+        {
+          "name": "how_many",
+          "opts": {
+            "default": 4,
+            "doc": "How many products at most, from 1 to 48."
+          },
+          "type": "integer"
+        },
+        {
+          "name": "more_text",
+          "opts": {
+            "default": "",
+            "doc": "The words of the link to the whole shop. Left empty, no link is drawn."
+          },
+          "type": "string"
+        },
+        {
+          "name": "card",
+          "opts": {
+            "default": "",
+            "doc": "How a card looks, as the store chose on the page Storefront when left empty.",
+            "values": [
+              "",
+              "plain",
+              "framed",
+              "edge"
+            ]
+          },
+          "type": "string"
+        },
+        {
+          "name": "photo",
+          "opts": {
+            "default": "",
+            "doc": "The shape of the photos, as the store chose when left empty.",
+            "values": [
+              "",
+              "square",
+              "tall",
+              "wide"
+            ]
+          },
+          "type": "string"
+        },
+        {
+          "name": "language",
+          "opts": {
+            "default": "",
+            "doc": "The language to speak. A page hands over its own; left empty, the main one of the shop."
+          },
+          "type": "string"
+        },
+        {
+          "name": "params",
+          "opts": {
+            "default": {},
+            "doc": "What the address asks, as the page has it in @query_params."
+          },
+          "type": "any"
+        },
+        {
+          "name": "current_user",
+          "opts": {
+            "default": null,
+            "doc": "Who is signed in. Everything is read as them, and as a guest without one."
+          },
+          "type": "any"
+        },
+        {
+          "name": "page_source",
+          "opts": {
+            "default": null,
+            "doc": "What the page read already, so the block does not read it again."
+          },
+          "type": "any"
+        },
+        {
+          "name": "rest",
+          "opts": {},
+          "type": "global"
+        }
+      ],
+      "body": null,
+      "dependencies": [
+        "commerce-product-card"
+      ],
+      "description": "A few products on any page: the newest, those on sale, or the first of a collection. It draws nothing while there are none.",
+      "examples": [],
+      "extra": {
+        "icon": "grid",
+        "ui_kit": "mishka_commerce"
+      },
+      "format": "heex",
+      "helpers": [
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site_id])",
+          "name": "site_id"
+        },
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site])",
+          "name": "site_name"
+        },
+        {
+          "args": "assigns",
+          "code": "which =\n  case assigns.which do\n    \"on_sale\" -> :on_sale\n    \"collection\" -> {:collection, assigns.collection}\n    _newest -> :newest\n  end\n\nMishkaCommerce.Storefront.few(site_id(), assigns, which, assigns.how_many)",
+          "name": "products"
+        },
+        {
+          "args": "assigns",
+          "code": "MishkaCommerce.Storefront.address(site_id(), assigns)",
+          "name": "all"
+        },
+        {
+          "args": "asked, which",
+          "code": "if asked in [\"\", nil], do: Map.fetch!(MishkaCommerce.Storefront.look(site_id()), which), else: asked",
+          "name": "shape"
+        }
+      ],
+      "name": "commerce-product-grid",
+      "permissions": [],
+      "precompile": false,
+      "priority": 0,
+      "required": false,
+      "site_id": null,
+      "slots": [
+        {
+          "name": "buy",
+          "opts": {
+            "doc": "The button of a cart on each card. It is given the product: its buy says which variant and whether it may be bought."
+          }
+        }
+      ],
+      "stateful": false,
+      "type": "media",
+      "template": "<section\n  :for={items <- [products(assigns)]}\n  :if={items != []}\n  {@rest}\n  data-role=\"commerce-grid\"\n  class=\"flex flex-col gap-6 text-fg dark:text-fg-dark\"\n>\n  <div class=\"flex flex-wrap items-baseline justify-between gap-3\">\n    <h2 :if={@heading != \"\"} class=\"text-2xl font-bold leading-tight\">{@heading}</h2>\n    <.link\n      :if={@more_text != \"\" and all(assigns)}\n      navigate={all(assigns)}\n      class=\"inline-flex min-h-11 items-center text-sm text-brand underline-offset-4 hover:underline dark:text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\"\n    >\n      {@more_text}\n    </.link>\n  </div>\n  <ul role=\"list\" class=\"grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4\">\n    <li :for={item <- items}>\n      <.component\n        component_name=\"commerce-product-card\"\n        site={site_name()}\n        item={item}\n        card={shape(@card, :card)}\n        photo={shape(@photo, :photo)}\n        buy={@buy}\n      />\n    </li>\n  </ul>\n</section>"
+    },
+    {
+      "active": true,
+      "attrs": [
+        {
+          "name": "collection",
+          "opts": {
+            "default": "",
+            "doc": "The last part of a collection's address, such as under-40, for the products of that one. Left empty it is the collection of the page, or the whole shop."
+          },
+          "type": "string"
+        },
+        {
+          "name": "per_page",
+          "opts": {
+            "default": 24,
+            "doc": "How many products a page has, from 4 to 48."
+          },
+          "type": "integer"
+        },
+        {
+          "name": "card",
+          "opts": {
+            "default": "",
+            "doc": "How a card looks, as the store chose on the page Storefront when left empty.",
+            "values": [
+              "",
+              "plain",
+              "framed",
+              "edge"
+            ]
+          },
+          "type": "string"
+        },
+        {
+          "name": "photo",
+          "opts": {
+            "default": "",
+            "doc": "The shape of the photos, as the store chose when left empty.",
+            "values": [
+              "",
+              "square",
+              "tall",
+              "wide"
+            ]
+          },
+          "type": "string"
+        },
+        {
+          "name": "language",
+          "opts": {
+            "default": "",
+            "doc": "The language to speak. A page hands over its own; left empty, the main one of the shop."
+          },
+          "type": "string"
+        },
+        {
+          "name": "params",
+          "opts": {
+            "default": {},
+            "doc": "What the address asks, as the page has it in @query_params."
+          },
+          "type": "any"
+        },
+        {
+          "name": "current_user",
+          "opts": {
+            "default": null,
+            "doc": "Who is signed in. Everything is read as them, and as a guest without one."
+          },
+          "type": "any"
+        },
+        {
+          "name": "page_source",
+          "opts": {
+            "default": null,
+            "doc": "What the page read already, so the block does not read it again."
+          },
+          "type": "any"
+        },
+        {
+          "name": "rest",
+          "opts": {},
+          "type": "global"
+        }
+      ],
+      "body": null,
+      "dependencies": [
+        "commerce-product-card"
+      ],
+      "description": "The products of the shop, of a collection, or of what was searched, a page at a time, with how many there are and the order to choose. It says what to do when nothing was found.",
+      "examples": [],
+      "extra": {
+        "icon": "list",
+        "ui_kit": "mishka_commerce"
+      },
+      "format": "heex",
+      "helpers": [
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site_id])",
+          "name": "site_id"
+        },
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site])",
+          "name": "site_name"
+        },
+        {
+          "args": "assigns",
+          "code": "MishkaCommerce.Storefront.listing(site_id(), assigns, collection: assigns.collection, per_page: assigns.per_page |> max(4) |> min(48), log: true)",
+          "name": "list"
+        },
+        {
+          "args": "list",
+          "code": "MishkaCommerce.Storefront.Words.count(list.count, list.at_least?)",
+          "name": "counted"
+        },
+        {
+          "args": "sort",
+          "code": "MishkaCommerce.Storefront.Words.sort(sort)",
+          "name": "called"
+        },
+        {
+          "args": "list",
+          "code": "if list.asked.q == \"\" and not list.asked.narrowed?, do: t(\"There is nothing here yet.\"), else: t(\"Nothing was found.\")",
+          "name": "nothing"
+        },
+        {
+          "args": "sort, assigns",
+          "code": "MishkaCommerce.Storefront.here(assigns, %{\"sort\" => to_string(sort)})",
+          "name": "by"
+        },
+        {
+          "args": "page, assigns",
+          "code": "MishkaCommerce.Storefront.here(assigns, %{\"page\" => if(page > 1, do: to_string(page))})",
+          "name": "page"
+        },
+        {
+          "args": "assigns",
+          "code": "MishkaCommerce.Storefront.here(assigns, Map.new([\"q\", \"sort\", \"min\", \"max\", \"stock\", \"option\"], &{&1, nil}))",
+          "name": "all"
+        },
+        {
+          "args": "asked, which",
+          "code": "if asked in [\"\", nil], do: Map.fetch!(MishkaCommerce.Storefront.look(site_id()), which), else: asked",
+          "name": "shape"
+        }
+      ],
+      "name": "commerce-product-list",
+      "permissions": [],
+      "precompile": false,
+      "priority": 0,
+      "required": false,
+      "site_id": null,
+      "slots": [
+        {
+          "name": "buy",
+          "opts": {
+            "doc": "The button of a cart on each card. It is given the product: its buy says which variant and whether it may be bought."
+          }
+        }
+      ],
+      "stateful": false,
+      "type": "media",
+      "template": "<section\n  :for={list <- list(assigns)}\n  {@rest}\n  data-role=\"commerce-list\"\n  class=\"flex flex-col gap-6 text-fg dark:text-fg-dark\"\n>\n  <div class=\"flex flex-wrap items-center justify-between gap-x-6 gap-y-2\">\n    <p data-role=\"commerce-list-count\" role=\"status\" class=\"text-sm text-dim dark:text-dim-dark\">\n      {counted(list)}\n      <span :if={list.asked.q != \"\"}>{t(\"for “%{words}”\", words: list.asked.q)}</span>\n    </p>\n    <nav\n      :if={list.count > 1}\n      aria-label={t(\"Order\")}\n      class=\"-mx-1 flex max-w-full gap-1 overflow-x-auto p-1\"\n      data-role=\"commerce-list-order\"\n    >\n      <.link\n        :for={sort <- list.asked.sorts}\n        patch={by(sort, assigns)}\n        aria-current={sort == list.asked.sort && \"true\"}\n        class={[\n          \"inline-flex min-h-11 flex-none items-center rounded-full px-3 text-sm whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\",\n          (sort == list.asked.sort && \"bg-chip-wash font-semibold dark:bg-chip-wash-dark\") ||\n            \"text-dim hover:text-fg dark:text-dim-dark dark:hover:text-fg-dark\"\n        ]}\n      >\n        {called(sort)}\n      </.link>\n    </nav>\n  </div>\n\n  <ul\n    :if={list.items != []}\n    role=\"list\"\n    class=\"grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4\"\n  >\n    <li :for={item <- list.items}>\n      <.component\n        component_name=\"commerce-product-card\"\n        site={site_name()}\n        item={item}\n        card={shape(@card, :card)}\n        photo={shape(@photo, :photo)}\n        buy={@buy}\n      />\n    </li>\n  </ul>\n\n  <div\n    :if={list.items == []}\n    data-role=\"commerce-list-empty\"\n    class=\"flex flex-col items-center gap-3 rounded-2xl border border-dashed border-edge px-6 py-16 text-center dark:border-edge-dark\"\n  >\n    <p class=\"text-lg font-semibold\">{list.refused || nothing(list)}</p>\n    <p\n      :if={list.asked.q != \"\" and is_nil(list.refused)}\n      class=\"text-sm text-dim dark:text-dim-dark\"\n    >\n      {t(\"Try fewer or other words.\")}\n    </p>\n    <.link\n      :if={list.asked.q != \"\" or list.asked.narrowed?}\n      patch={all(assigns)}\n      class=\"inline-flex min-h-11 items-center text-sm text-brand underline underline-offset-4 dark:text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\"\n    >\n      {t(\"Show every product\")}\n    </.link>\n  </div>\n\n  <nav\n    :if={list.pages > 1}\n    aria-label={t(\"Pages\")}\n    data-role=\"commerce-list-pages\"\n    class=\"flex items-center justify-center gap-3 pt-4\"\n  >\n    <.link\n      :if={list.page > 1}\n      patch={page(list.page - 1, assigns)}\n      rel=\"prev\"\n      class=\"inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark border-edge dark:border-edge-dark\"\n    >\n      {t(\"Previous\")}\n    </.link>\n    <span class=\"text-sm text-dim dark:text-dim-dark\">\n      {t(\"Page %{page} of %{pages}\", page: list.page, pages: list.pages)}\n    </span>\n    <.link\n      :if={list.page < list.pages}\n      patch={page(list.page + 1, assigns)}\n      rel=\"next\"\n      class=\"inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark border-edge dark:border-edge-dark\"\n    >\n      {t(\"Next\")}\n    </.link>\n  </nav>\n</section>"
+    },
+    {
+      "active": true,
+      "attrs": [
+        {
+          "name": "options",
+          "opts": {
+            "default": [],
+            "doc": "The options with their values, as the page of a product has them."
+          },
+          "type": "any"
+        },
+        {
+          "name": "rest",
+          "opts": {},
+          "type": "global"
+        }
+      ],
+      "body": null,
+      "dependencies": [],
+      "description": "The choices of a product, such as its size: each value is a link to the product with it chosen, so it works everywhere. What is sold out can still be looked at.",
+      "examples": [],
+      "extra": {
+        "icon": "layers",
+        "ui_kit": "mishka_commerce"
+      },
+      "format": "heex",
+      "helpers": [],
+      "name": "commerce-product-options",
+      "permissions": [],
+      "precompile": false,
+      "priority": 0,
+      "required": false,
+      "site_id": null,
+      "slots": [],
+      "stateful": false,
+      "type": "forms",
+      "template": "<div\n  :if={@options != []}\n  {@rest}\n  data-role=\"commerce-options\"\n  class=\"flex flex-col gap-5 text-fg dark:text-fg-dark\"\n>\n  <div\n    :for={option <- @options}\n    role=\"group\"\n    aria-label={option.name}\n    class=\"flex flex-col gap-2.5\"\n  >\n    <p class=\"text-sm\">\n      <span class=\"font-semibold\">{option.name}</span>\n      <span :if={option.chosen} class=\"text-dim dark:text-dim-dark\">{option.chosen}</span>\n    </p>\n    <div class=\"flex flex-wrap gap-2\">\n      <.link\n        :for={value <- option.values}\n        patch={value.href}\n        aria-current={value.chosen? && \"true\"}\n        data-role=\"commerce-option\"\n        class={[\n          \"inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border px-4 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\",\n          (value.chosen? &&\n             \"border-fg font-semibold ring-1 ring-fg dark:border-fg-dark dark:ring-fg-dark\") ||\n            \"border-edge hover:border-edge-hover dark:border-edge-dark\",\n          value.gone? && \"text-dim line-through dark:text-dim-dark\"\n        ]}\n      >\n        <img\n          :if={value.swatch && value.swatch.photo}\n          src={MishkaCommerceWeb.Components.at(value.swatch.photo)}\n          alt=\"\"\n          data-role=\"commerce-swatch\"\n          class=\"me-2 size-6 flex-none rounded-full object-cover ring-1 ring-edge dark:ring-edge-dark\"\n        />\n        <span\n          :if={value.swatch && is_nil(value.swatch.photo)}\n          aria-hidden=\"true\"\n          data-role=\"commerce-swatch\"\n          class=\"me-2 size-6 flex-none rounded-full ring-1 ring-edge dark:ring-edge-dark\"\n          style={\"background: #{value.swatch.color}\"}\n        ></span>\n        {value.value}\n        <span :if={value.gone?} class=\"sr-only\">{t(\"Sold out\")}</span>\n      </.link>\n    </div>\n  </div>\n</div>"
+    },
+    {
+      "active": true,
+      "attrs": [
+        {
+          "name": "photos",
+          "opts": {
+            "default": [],
+            "doc": "The photos, the first one first."
+          },
+          "type": "any"
+        },
+        {
+          "name": "rest",
+          "opts": {},
+          "type": "global"
+        }
+      ],
+      "body": null,
+      "dependencies": [
+        "commerce-picture"
+      ],
+      "description": "The photos of a product. On a phone they are swiped, on a wide screen the first is large and the others are under it.",
+      "examples": [],
+      "extra": {
+        "icon": "image",
+        "ui_kit": "mishka_commerce"
+      },
+      "format": "heex",
+      "helpers": [
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site])",
+          "name": "site_name"
+        }
+      ],
+      "name": "commerce-product-photos",
+      "permissions": [],
+      "precompile": false,
+      "priority": 0,
+      "required": false,
+      "site_id": null,
+      "slots": [],
+      "stateful": false,
+      "type": "media",
+      "template": "<div :if={@photos != []} {@rest} data-role=\"commerce-photos\" class=\"flex flex-col gap-3\">\n  <ul\n    role=\"list\"\n    tabindex=\"0\"\n    aria-label={t(\"Photos\")}\n    class=\"flex snap-x snap-mandatory gap-3 overflow-x-auto rounded-2xl lg:grid lg:grid-cols-4 lg:overflow-visible focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\"\n  >\n    <li\n      :for={{photo, place} <- Enum.with_index(@photos)}\n      class={[\n        \"relative aspect-square w-full flex-none snap-center overflow-hidden rounded-2xl bg-sunk dark:bg-sunk-dark\",\n        place == 0 && \"lg:col-span-4\"\n      ]}\n    >\n      <.component\n        component_name=\"commerce-picture\"\n        site={site_name()}\n        photo={photo}\n        sizes={\n          (place == 0 && \"(min-width: 1024px) 560px, 100vw\") || \"(min-width: 1024px) 140px, 100vw\"\n        }\n      />\n    </li>\n  </ul>\n  <p :if={length(@photos) > 1} class=\"text-center text-xs text-dim lg:hidden dark:text-dim-dark\">\n    {t(\"Swipe to see %{count} photos\", count: length(@photos))}\n  </p>\n</div>"
+    },
+    {
+      "active": true,
+      "attrs": [
+        {
+          "name": "slug",
+          "opts": {
+            "default": "",
+            "doc": "The end of the address of a product to show on any page, as in /shop/stoneware-mug. Left empty, the product of the page."
+          },
+          "type": "string"
+        },
+        {
+          "name": "language",
+          "opts": {
+            "default": "",
+            "doc": "The language to speak. A page hands over its own; left empty, the main one of the shop."
+          },
+          "type": "string"
+        },
+        {
+          "name": "params",
+          "opts": {
+            "default": {},
+            "doc": "What the address asks, as the page has it in @query_params."
+          },
+          "type": "any"
+        },
+        {
+          "name": "current_user",
+          "opts": {
+            "default": null,
+            "doc": "Who is signed in. Everything is read as them, and as a guest without one."
+          },
+          "type": "any"
+        },
+        {
+          "name": "page_source",
+          "opts": {
+            "default": null,
+            "doc": "What the page read already, so the block does not read it again."
+          },
+          "type": "any"
+        },
+        {
+          "name": "rest",
+          "opts": {},
+          "type": "global"
+        }
+      ],
+      "body": null,
+      "dependencies": [
+        "commerce-picture",
+        "commerce-price",
+        "commerce-product-options",
+        "commerce-product-photos"
+      ],
+      "description": "The product of a page: its photos, name, price, choices, stock and text. On the page of a product it shows that one; anywhere else, the one you name.",
+      "examples": [],
+      "extra": {
+        "icon": "bag",
+        "ui_kit": "mishka_commerce"
+      },
+      "format": "heex",
+      "helpers": [
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site_id])",
+          "name": "site_id"
+        },
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site])",
+          "name": "site_name"
+        },
+        {
+          "args": "assigns",
+          "code": "MishkaCommerce.Storefront.product(site_id(), assigns, assigns.slug)",
+          "name": "product"
+        }
+      ],
+      "name": "commerce-product",
+      "permissions": [],
+      "precompile": false,
+      "priority": 0,
+      "required": false,
+      "site_id": null,
+      "slots": [
+        {
+          "name": "buy",
+          "opts": {
+            "doc": "The button of the cart. It is given the product: its buy says which variant is chosen and whether it may be bought."
+          }
+        }
+      ],
+      "stateful": false,
+      "type": "media",
+      "template": "<article\n  :for={item <- product(assigns)}\n  {@rest}\n  data-role=\"commerce-product\"\n  data-product={item.id}\n  class=\"grid gap-8 text-fg lg:grid-cols-2 lg:gap-14 dark:text-fg-dark\"\n>\n  <.component\n    component_name=\"commerce-product-photos\"\n    site={site_name()}\n    photos={item.page.photos}\n  />\n  <div\n    :if={item.page.photos == []}\n    class=\"relative aspect-[4/3] self-start overflow-hidden rounded-2xl bg-sunk lg:aspect-square dark:bg-sunk-dark\"\n  >\n    <.component\n      component_name=\"commerce-picture\"\n      site={site_name()}\n      look={item.look}\n      name={item.name}\n      quiet={true}\n    />\n  </div>\n\n  <div class=\"flex flex-col gap-6\">\n    <header class=\"flex flex-col gap-2\">\n      <h1 class=\"text-3xl leading-tight font-bold text-balance break-words\">{item.name}</h1>\n      <p :if={item.tagline} class=\"text-base text-dim dark:text-dim-dark\">{item.tagline}</p>\n    </header>\n\n    <.component\n      component_name=\"commerce-price\"\n      site={site_name()}\n      price={item.price}\n      large={true}\n    />\n    <.component\n      component_name=\"commerce-product-options\"\n      site={site_name()}\n      options={item.page.options}\n    />\n\n    <p data-role=\"commerce-product-stock\" class=\"flex items-center gap-2 text-sm font-medium\">\n      <span\n        aria-hidden=\"true\"\n        class={[\n          \"size-2 rounded-full\",\n          (item.note in [:in_stock, :few_left] && \"bg-brand dark:bg-brand-dark\") ||\n            \"bg-dot dark:bg-dot-dark\"\n        ]}\n      ></span>\n      {item.stock}\n      <span :if={item.page.ship_by} class=\"font-normal text-dim dark:text-dim-dark\">\n        {t(\"Sent by %{day}\", day: item.page.ship_by)}\n      </span>\n    </p>\n\n    <div :if={@buy != []} data-role=\"commerce-product-buy\">{render_slot(@buy, item)}</div>\n\n    <section\n      :if={item.page.parts != []}\n      class=\"flex flex-col gap-2\"\n      data-role=\"commerce-product-parts\"\n    >\n      <h2 class=\"text-base font-semibold\">{t(\"In this set\")}</h2>\n      <ul role=\"list\" class=\"flex flex-col divide-y divide-edge dark:divide-edge-dark\">\n        <li\n          :for={part <- item.page.parts}\n          class=\"flex min-h-11 items-center justify-between gap-4 text-sm\"\n        >\n          <.link\n            :if={part.href}\n            navigate={part.href}\n            class=\"underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\"\n          >{part.name}</.link>\n          <span :if={is_nil(part.href)}>{part.name}</span>\n          <bdi class=\"text-dim dark:text-dim-dark\">× {part.quantity}</bdi>\n        </li>\n      </ul>\n    </section>\n\n    <section\n      :if={item.page.description != []}\n      class=\"flex flex-col gap-4\"\n      data-role=\"commerce-product-text\"\n    >\n      <h2 class=\"text-base font-semibold\">{t(\"About it\")}</h2>\n      <p\n        :for={paragraph <- item.page.description}\n        class=\"max-w-[65ch] leading-7 text-body dark:text-body-dark\"\n      >\n        <span class=\"whitespace-pre-line\">{paragraph}</span>\n      </p>\n    </section>\n\n    <p :if={item.page.sku} class=\"text-xs text-dim dark:text-dim-dark\">\n      {t(\"SKU\")} <bdi>{item.page.sku}</bdi>\n    </p>\n  </div>\n</article>"
+    },
+    {
+      "active": true,
+      "attrs": [
+        {
+          "name": "heading",
+          "opts": {
+            "default": "",
+            "doc": "The words above them, ours when left empty."
+          },
+          "type": "string"
+        },
+        {
+          "name": "how_many",
+          "opts": {
+            "default": 4,
+            "doc": "How many at most, from 1 to 12."
+          },
+          "type": "integer"
+        },
+        {
+          "name": "card",
+          "opts": {
+            "default": "",
+            "doc": "How a card looks, as the store chose on the page Storefront when left empty.",
+            "values": [
+              "",
+              "plain",
+              "framed",
+              "edge"
+            ]
+          },
+          "type": "string"
+        },
+        {
+          "name": "photo",
+          "opts": {
+            "default": "",
+            "doc": "The shape of the photos, as the store chose when left empty.",
+            "values": [
+              "",
+              "square",
+              "tall",
+              "wide"
+            ]
+          },
+          "type": "string"
+        },
+        {
+          "name": "language",
+          "opts": {
+            "default": "",
+            "doc": "The language to speak. A page hands over its own; left empty, the main one of the shop."
+          },
+          "type": "string"
+        },
+        {
+          "name": "params",
+          "opts": {
+            "default": {},
+            "doc": "What the address asks, as the page has it in @query_params."
+          },
+          "type": "any"
+        },
+        {
+          "name": "current_user",
+          "opts": {
+            "default": null,
+            "doc": "Who is signed in. Everything is read as them, and as a guest without one."
+          },
+          "type": "any"
+        },
+        {
+          "name": "page_source",
+          "opts": {
+            "default": null,
+            "doc": "What the page read already, so the block does not read it again."
+          },
+          "type": "any"
+        },
+        {
+          "name": "rest",
+          "opts": {},
+          "type": "global"
+        }
+      ],
+      "body": null,
+      "dependencies": [
+        "commerce-product-card"
+      ],
+      "description": "The products beside the one of the page: those the seller chose, or what is bought together with it. It draws nothing while there are none.",
+      "examples": [],
+      "extra": {
+        "icon": "link",
+        "ui_kit": "mishka_commerce"
+      },
+      "format": "heex",
+      "helpers": [
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site_id])",
+          "name": "site_id"
+        },
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site])",
+          "name": "site_name"
+        },
+        {
+          "args": "assigns",
+          "code": "case MishkaCommerce.Storefront.product(site_id(), assigns) do\n  [item] -> MishkaCommerce.Storefront.related(site_id(), assigns, item, assigns.how_many |> max(1) |> min(12))\n  [] -> []\nend",
+          "name": "beside"
+        },
+        {
+          "args": "asked, which",
+          "code": "if asked in [\"\", nil], do: Map.fetch!(MishkaCommerce.Storefront.look(site_id()), which), else: asked",
+          "name": "shape"
+        }
+      ],
+      "name": "commerce-related-products",
+      "permissions": [],
+      "precompile": false,
+      "priority": 0,
+      "required": false,
+      "site_id": null,
+      "slots": [
+        {
+          "name": "buy",
+          "opts": {
+            "doc": "The button of a cart on each card. It is given the product: its buy says which variant and whether it may be bought."
+          }
+        }
+      ],
+      "stateful": false,
+      "type": "media",
+      "template": "<section\n  :for={items <- [beside(assigns)]}\n  :if={items != []}\n  {@rest}\n  data-role=\"commerce-related\"\n  class=\"flex flex-col gap-6 text-fg dark:text-fg-dark\"\n>\n  <h2 class=\"text-2xl font-bold leading-tight\">\n    {(@heading != \"\" && @heading) || t(\"Goes well with it\")}\n  </h2>\n  <ul role=\"list\" class=\"grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4\">\n    <li :for={item <- items}>\n      <.component\n        component_name=\"commerce-product-card\"\n        site={site_name()}\n        item={item}\n        card={shape(@card, :card)}\n        photo={shape(@photo, :photo)}\n        buy={@buy}\n      />\n    </li>\n  </ul>\n</section>"
+    },
+    {
+      "active": true,
+      "attrs": [
+        {
+          "name": "language",
+          "opts": {
+            "default": "",
+            "doc": "The language to speak. A page hands over its own; left empty, the main one of the shop."
+          },
+          "type": "string"
+        },
+        {
+          "name": "params",
+          "opts": {
+            "default": {},
+            "doc": "What the address asks, as the page has it in @query_params."
+          },
+          "type": "any"
+        },
+        {
+          "name": "current_user",
+          "opts": {
+            "default": null,
+            "doc": "Who is signed in. Everything is read as them, and as a guest without one."
+          },
+          "type": "any"
+        },
+        {
+          "name": "page_source",
+          "opts": {
+            "default": null,
+            "doc": "What the page read already, so the block does not read it again."
+          },
+          "type": "any"
+        },
+        {
+          "name": "rest",
+          "opts": {},
+          "type": "global"
+        }
+      ],
+      "body": null,
+      "dependencies": [
+        "commerce-field"
+      ],
+      "description": "The search of the shop: a box and a button that lead to the list of what was found.",
+      "examples": [],
+      "extra": {
+        "icon": "search",
+        "ui_kit": "mishka_commerce"
+      },
+      "format": "heex",
+      "helpers": [
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site_id])",
+          "name": "site_id"
+        },
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site])",
+          "name": "site_name"
+        },
+        {
+          "args": "assigns",
+          "code": "\"commerce:shop\" |> then(&MishkaCommerce.Storefront.address(site_id(), %{assigns | params: %{}}, &1))",
+          "name": "shop"
+        },
+        {
+          "args": "params",
+          "code": "case params do\n  %{\"q\" => q} when is_binary(q) -> q\n  _none -> \"\"\nend",
+          "name": "asked"
+        }
+      ],
+      "name": "commerce-search-box",
+      "permissions": [],
+      "precompile": false,
+      "priority": 0,
+      "required": false,
+      "site_id": null,
+      "slots": [],
+      "stateful": false,
+      "type": "forms",
+      "template": "<form\n  :for={action <- [shop(assigns)]}\n  :if={action}\n  {@rest}\n  method=\"get\"\n  action={action}\n  role=\"search\"\n  data-role=\"commerce-search\"\n  class=\"flex w-full items-end gap-2\"\n>\n  <.component\n    :if={@params[\"currency\"]}\n    component_name=\"commerce-field\"\n    site={site_name()}\n    kind=\"hidden\"\n    name=\"currency\"\n    value={@params[\"currency\"]}\n  />\n  <.component\n    component_name=\"commerce-field\"\n    site={site_name()}\n    kind=\"search\"\n    name=\"q\"\n    value={asked(@params)}\n    label={t(\"Search the shop\")}\n    placeholder={t(\"Search the shop\")}\n    quiet={true}\n  />\n  <button\n    type=\"submit\"\n    class=\"min-h-11 flex-none rounded-xl bg-fg px-5 text-sm font-semibold text-page dark:bg-fg-dark dark:text-page-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\"\n  >\n    {t(\"Search\")}\n  </button>\n</form>"
+    }
+  ],
+  "icons": [],
+  "js_hooks": [],
+  "name": "mishka_commerce",
+  "stylesheets": [],
+  "version": "0.1.0"
+}

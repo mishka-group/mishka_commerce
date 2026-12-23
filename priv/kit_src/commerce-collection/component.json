@@ -1,0 +1,23 @@
+{
+  "name": "commerce-collection",
+  "description": "The name of a collection and the line under it: the top of the page of a collection, or of a part of any other page.",
+  "type": "media",
+  "icon": "folder",
+  "visitor": true,
+  "attrs": [
+    {
+      "name": "collection",
+      "type": "string",
+      "default": "",
+      "doc": "The last part of a collection's address, such as under-40. Left empty it is the collection of the page."
+    }
+  ],
+  "slots": [],
+  "helpers": [
+    {
+      "name": "of",
+      "args": "assigns",
+      "code": "MishkaCommerce.Storefront.collection(site_id(), assigns, assigns.collection)"
+    }
+  ]
+}

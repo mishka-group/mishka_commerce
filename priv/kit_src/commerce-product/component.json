@@ -1,0 +1,28 @@
+{
+  "name": "commerce-product",
+  "description": "The product of a page: its photos, name, price, choices, stock and text. On the page of a product it shows that one; anywhere else, the one you name.",
+  "type": "media",
+  "icon": "bag",
+  "visitor": true,
+  "attrs": [
+    {
+      "name": "slug",
+      "type": "string",
+      "default": "",
+      "doc": "The end of the address of a product to show on any page, as in /shop/stoneware-mug. Left empty, the product of the page."
+    }
+  ],
+  "slots": [
+    {
+      "name": "buy",
+      "doc": "The button of the cart. It is given the product: its buy says which variant is chosen and whether it may be bought."
+    }
+  ],
+  "helpers": [
+    {
+      "name": "product",
+      "args": "assigns",
+      "code": "MishkaCommerce.Storefront.product(site_id(), assigns, assigns.slug)"
+    }
+  ]
+}

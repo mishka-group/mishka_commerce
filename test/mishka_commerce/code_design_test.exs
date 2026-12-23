@@ -21,7 +21,11 @@ defmodule MishkaCommerce.CodeDesignTest do
     "lib/mishka_commerce/pay/pay.ex" => "money that is not ours yet has no action to tell it",
     "lib/mishka_commerce/pay/tax.ex" => "the plugin may change the lines, which are read back",
     "lib/mishka_commerce/resources/__changes/ask.ex" => "the shared change",
-    "lib/mishka_commerce/resources/__changes/tell.ex" => "the shared change"
+    "lib/mishka_commerce/resources/__changes/tell.ex" => "the shared change",
+    "lib/mishka_commerce/storefront/listing.ex" =>
+      "the plugin may change the words of a search, which is no action",
+    "lib/mishka_commerce/storefront/shown.ex" =>
+      "it asks of a read, for each product a visitor gets"
   }
 
   @structs %{
@@ -32,6 +36,8 @@ defmodule MishkaCommerce.CodeDesignTest do
     {MishkaCommerce.Buyers.Customer, :custom} => "the admin's own fields: a schema as data (#56)",
     {MishkaCommerce.Buyers.Segment, :conditions} =>
       "`Condition.builder/1` with the fields of the store",
+    {MishkaCommerce.Orders.ChangeForm, :units} =>
+      "a form with no table: `Orders.Changing` checks each count",
     {MishkaCommerce.Orders.Order, :custom} => "the admin's own fields: a schema as data (#56)",
     {MishkaCommerce.Orders.OrderLine, :custom} =>
       "the admin's own fields: a schema as data (#56)",
@@ -60,7 +66,10 @@ defmodule MishkaCommerce.CodeDesignTest do
     {MishkaCommerce.Offers.Discount, :data} => "the kind's own module, through `Gives`",
     {MishkaCommerce.Pay.Connection, :live_keys} => "the provider's own module, sealed",
     {MishkaCommerce.Pay.Connection, :test_keys} => "the provider's own module, sealed",
-    {MishkaCommerce.Stock.Shelf, :option_values} => "read only: the variant's"
+    {MishkaCommerce.Stock.Shelf, :option_values} => "read only: the variant's",
+    {MishkaCommerce.Storefront.ProductFeed, :examples} =>
+      "written by the job that builds the feed, from no input",
+    {MishkaCommerce.Storefront.ProductFeed, :left_out} => "its names are the reasons a feed gives"
   }
 
   # Their maps are declared by AshEvents and by mishka_pay.
@@ -220,7 +229,7 @@ defmodule MishkaCommerce.CodeDesignTest do
     |> Enum.chunk_by(&(&1 =~ ~r/^\s*#/))
     |> Enum.chunk_every(2, 1, :discard)
     |> Enum.count(fn [[first | _lines], [next | _more]] ->
-      first =~ ~r/^\s*#(?! TODO| credo:)/ and next =~ ~r/^\s*defp /
+      first =~ ~r/^\s*#(?! TODO| credo:| sobelow_skip )/ and next =~ ~r/^\s*defp /
     end)
   end
 

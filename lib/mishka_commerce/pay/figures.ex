@@ -28,6 +28,11 @@ defmodule MishkaCommerce.Pay.Figures do
     field :owed, struct(), doc: "Still to be paid. Never below zero."
     field :to_ask, struct(), doc: "What a new payment may ask for: `owed` less `coming`."
     field :disputed, boolean(), doc: "Whether a buyer's bank asks for a payment of it back."
+
+    field :risk, atom(),
+      enforce: false,
+      doc:
+        "How risky the providers find the money they have: `:normal`, `:elevated`, `:highest`, or nothing when none says."
   end
 
   @doc """
@@ -71,10 +76,19 @@ defmodule MishkaCommerce.Pay.Figures do
         coming: %{total | minor: coming},
         owed: %{total | minor: owed},
         to_ask: %{total | minor: max(owed - coming, 0)},
-        disputed: Enum.any?(payments, &Settling.disputed?/1)
+        disputed: Enum.any?(payments, &Settling.disputed?/1),
+        risk: risk(payments)
       })
 
     figures
+  end
+
+  @risks [{"highest", :highest}, {"elevated", :elevated}, {"normal", :normal}]
+  @has_money [:paid, :authorized, :partially_refunded, :refunded]
+
+  defp risk(payments) do
+    levels = for %{status: status, risk_level: level} <- payments, status in @has_money, do: level
+    Enum.find_value(@risks, fn {level, risk} -> level in levels && risk end)
   end
 
   @doc "What the store took of a payment, in the smallest unit: a part, when only a part was taken."

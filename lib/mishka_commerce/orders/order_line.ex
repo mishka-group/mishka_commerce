@@ -9,7 +9,8 @@ defmodule MishkaCommerce.Orders.OrderLine do
   look too, drawn by `MishkaCommerceWeb.Components.swatch/1`.
 
   `product_data` and `variant_data` are what the product's kind kept with them when it was sold: which file, which licence.
-  Lines are written with their order and changed by no action. The database holds that a line adds up.
+  Lines are written with their order. Only a person of the store who changes the order before it is packed changes them
+  (`MishkaCommerce.Orders.Changing`). The database holds that a line adds up.
   """
 
   use Ash.Resource,
@@ -80,6 +81,15 @@ defmodule MishkaCommerce.Orders.OrderLine do
         :total_minor
       ]
     end
+
+    update :system_amend do
+      description "Other amounts of a line, as its order was changed."
+      accept [:position, :quantity, :discount_minor, :tax_minor, :total_minor]
+    end
+
+    destroy :system_drop do
+      description "A line that was taken out of its order."
+    end
   end
 
   policies do
@@ -88,7 +98,7 @@ defmodule MishkaCommerce.Orders.OrderLine do
       authorize_if expr(order.customer.user_id == ^actor(:id))
     end
 
-    policy action(:system_write) do
+    policy action([:system_write, :system_amend, :system_drop]) do
       forbid_if always()
     end
   end

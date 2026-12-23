@@ -81,13 +81,13 @@ defmodule MishkaCommerce.Orders.LateMoneyTest do
     drives(world)
     assert_late(world, order, id)
     assert {:error, sentence} = rest(world, owes(order))
-    assert sentence =~ "cancelled"
+    assert sentence =~ "canceled"
   end
 
   test "nobody is asked to pay an order that is known to be cancelled", %{world: world} do
     world = world |> waits() |> cancels()
     assert {:error, sentence} = rest(world, Map.put(owes(thing(world, :sale)), :state, :ended))
-    assert sentence =~ "cancelled"
+    assert sentence =~ "canceled"
     assert attempts(world) == []
   end
 

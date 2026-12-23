@@ -117,7 +117,7 @@ defmodule MishkaCommerce.Orders.MovesTest do
     )
     |> assert_ok()
     |> act("packs it", &MishkaCommerce.move_order(now(&1, :cup), "packed", as(&1)))
-    |> assert_refused(~r/cancelled/)
+    |> assert_refused(~r/canceled/)
   end
 
   test "one paid while it was on hold goes to Paid as it is released", %{world: world} do

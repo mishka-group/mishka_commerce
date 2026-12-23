@@ -1,0 +1,28 @@
+<div :if={@photos != []} {@rest} data-role="commerce-photos" class="flex flex-col gap-3">
+  <ul
+    role="list"
+    tabindex="0"
+    aria-label={t("Photos")}
+    class="flex snap-x snap-mandatory gap-3 overflow-x-auto rounded-2xl lg:grid lg:grid-cols-4 lg:overflow-visible focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
+  >
+    <li
+      :for={{photo, place} <- Enum.with_index(@photos)}
+      class={[
+        "relative aspect-square w-full flex-none snap-center overflow-hidden rounded-2xl bg-sunk dark:bg-sunk-dark",
+        place == 0 && "lg:col-span-4"
+      ]}
+    >
+      <.component
+        component_name="commerce-picture"
+        site={site_name()}
+        photo={photo}
+        sizes={
+          (place == 0 && "(min-width: 1024px) 560px, 100vw") || "(min-width: 1024px) 140px, 100vw"
+        }
+      />
+    </li>
+  </ul>
+  <p :if={length(@photos) > 1} class="text-center text-xs text-dim lg:hidden dark:text-dim-dark">
+    {t("Swipe to see %{count} photos", count: length(@photos))}
+  </p>
+</div>

@@ -48,7 +48,7 @@ defmodule MishkaCommerce.Pay do
   takes (`MishkaCommerce.Pay.SendingBack`). Only a payment settled by hand says who gave the money back.
 
   What asks a provider raises inside a transaction of the caller: `checkout/2`, `checkout_order/3`, `cart_changed/3`,
-  `order_changed/2`, `refresh/1`, `place_order/1`, `capture/1`, `refund/3` and `accept/2`. Only `settle/3` belongs in one.
+  `order_changed/2`, `refresh/1`, `place_order/1`, `capture/1`, `let_go/1`, `refund/3` and `accept/2`. Only `settle/3` belongs in one.
 
   ## What goes wrong
 
@@ -60,7 +60,7 @@ defmodule MishkaCommerce.Pay do
 
   ## Telemetry
 
-    * `[:mishka_cms, :commerce_pay, :checkout | :capture | :refund, :start | :stop | :exception]`, spans with `%{site_id:, provider:,
+    * `[:mishka_cms, :commerce_pay, :checkout | :capture | :cancel | :refund, :start | :stop | :exception]`, spans with `%{site_id:, provider:,
       key_set:}`, and on `:stop` an `outcome:`, `:ok` or the name of the error;
     * `[:mishka_cms, :commerce_pay, :settle]`, `%{count: 1}`, `%{site_id:, provider:, checkout_id:, payment_id:,
       outcome:}`: the answer of the gate, `:ok` or the reason it refused. No amount is in it.
@@ -215,7 +215,7 @@ defmodule MishkaCommerce.Pay do
   defp still_there(_order), do: :ok
 
   @doc false
-  def cancelled, do: gettext("This order is cancelled.")
+  def cancelled, do: gettext("This order is canceled.")
 
   defp own_keys(%{test: true}), do: :test
   defp own_keys(_real), do: :live
@@ -238,7 +238,7 @@ defmodule MishkaCommerce.Pay do
   @spec order_ended(String.t(), String.t()) :: :ok
   defdelegate order_ended(site_id, order_id), to: Settling
 
-  @doc "The payments that came for the order `order_id` after it was cancelled, the newest first."
+  @doc "The payments that came for the order `order_id` after it was canceled, the newest first."
   @spec late(String.t(), String.t()) :: [Payment.t()]
   def late(site_id, order_id) do
     Payment
@@ -530,6 +530,32 @@ defmodule MishkaCommerce.Pay do
     end
   end
 
+  @doc """
+  Lets go of money that is only held on a card (`status: :authorized`): nothing was taken, so nothing is given back. For an
+  order that is cancelled. The payment is read again after, whatever the provider answered, so one that is let go already is.
+  """
+  @spec let_go(Payment.t()) :: :ok | {:error, String.t()}
+  def let_go(%Payment{} = payment) do
+    :ok = Moves.outside!("let_go/1")
+
+    answer =
+      span(:cancel, payment, fn ->
+        MishkaPay.cancel_payment(payment.provider, payment.provider_id, payment.tenant)
+      end)
+
+    case {Tending.read(payment), worded(answer)} do
+      {{:ok, %{status: status} = now}, _answer} when status in [:canceled, :failed] ->
+        _counted = Driving.drive(now)
+        :ok
+
+      {_not_read, {:error, sentence}} ->
+        {:error, sentence}
+
+      {_not_let_go, {:ok, _said}} ->
+        {:error, gettext("The bank has not let go of the money yet. Try again in a minute.")}
+    end
+  end
+
   @doc "What a payment is for, as the shop counts money."
   @spec amount(Payment.t()) :: Money.t()
   def amount(%Payment{} = payment), do: money(payment.amount, payment.currency)
@@ -582,7 +608,7 @@ defmodule MishkaCommerce.Pay do
 
       {_no_order, %{needs: :order_ended} = now} ->
         _not_accepted = Settling.write(now, :system_unaccept, %{})
-        {:error, gettext("Its order is cancelled. Give the money back.")}
+        {:error, gettext("Its order is canceled. Give the money back.")}
 
       {_no_order, %{order_id: nil} = now} ->
         if waits?(now), do: :ok, else: not_whole(now)

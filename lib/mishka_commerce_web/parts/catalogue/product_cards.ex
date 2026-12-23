@@ -9,17 +9,18 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductCards do
   A card leads to another page only while that page is there (`MishkaCommerceWeb.Shared.Pages`), so none has a link that
   goes nowhere.
 
-  TODO: its address on the site comes with the storefront, and the fee of the payment, on `unit/1`, with the payments lane.
+  TODO: the fee of the payment, on `unit/1`, comes with the payments lane.
   """
 
   use Phoenix.Component
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Localized
-  alias MishkaCmsCore.Runtime.Languages
+  alias MishkaCmsCore.Runtime.{Languages, Seo}
   alias MishkaCmsCore.Runtime.States.SiteState
   alias MishkaCommerce.Catalogue.Helpers.Stores
   alias MishkaCommerce.Catalogue.Kinds
+  alias MishkaCommerce.Storefront.Address
   alias MishkaCommerceWeb.{Components, Design, UIAdapter}
 
   alias MishkaCommerceWeb.Parts.Catalogue.{
@@ -163,7 +164,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductCards do
     assigns =
       assign(assigns,
         languages: ProductWords.languages(assigns.product),
-        slug: slug(assigns.product),
+        slug: shown_at(assigns.product) || slug(assigns.product),
         editor: Pages.path("/commerce/products/:id/edit", id: assigns.product.id)
       )
 
@@ -270,6 +271,23 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductCards do
 
     Enum.find_value(texts, fn text -> text.language == main && text.slug end)
   end
+
+  @doc "The whole address a buyer finds it at in the main language of the shop, nil while it is not live there."
+  @spec shown_at(map()) :: String.t() | nil
+  def shown_at(%{status: :live, texts: texts, site_id: site_id}) do
+    [main | _others] = Languages.site(site_id)
+
+    with %{slug: slug} when is_binary(slug) <-
+           Enum.find(texts, &(&1.language == main and &1.state == :live)),
+         address when is_binary(address) <-
+           Address.plain(site_id, "commerce:product", main, %{"slug" => slug}) do
+      Seo.absolute(address, Address.base(site_id))
+    else
+      _not_shown -> nil
+    end
+  end
+
+  def shown_at(_product), do: nil
 
   @doc "The products shown beside it. `same` are those of its collections, which follow what is bought together."
   attr(:product, :map, required: true)

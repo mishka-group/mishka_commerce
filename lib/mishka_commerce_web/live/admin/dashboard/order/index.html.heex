@@ -1,0 +1,597 @@
+<%!--
+SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+
+SPDX-License-Identifier: Apache-2.0
+--%>
+
+<RecordPage.not_here
+  :if={is_nil(@order)}
+  title={gettext("This order is not here")}
+  text={gettext("The link may be old, or the order belongs to another store.")}
+  back={gettext("All orders")}
+  navigate={path(@socket, "/admin/dashboard/commerce/orders")}
+  testid="commerce-order-not-here"
+/>
+
+<div :if={@order} class="mk-page flex flex-col gap-4" data-testid="commerce-order-page">
+  <Components.design_styles
+    nonce={assigns[:csp_nonce]}
+    page={__MODULE__}
+    user={@current_user}
+    counts={assigns[:sidebar_counts]}
+  />
+  <Components.page_head
+    title={gettext("Order {$number}", number: @order.number)}
+    crumbs={[
+      %{label: gettext("Commerce"), navigate: path(@socket, "/admin/dashboard/commerce")},
+      %{label: gettext("Orders"), navigate: path(@socket, "/admin/dashboard/commerce/orders")},
+      %{label: @order.number}
+    ]}
+    live_held={@live_held}
+    testid="commerce-order-head"
+  >
+    <:pill>
+      <Components.pill entry={OrderWords.payment(@order)} testid="commerce-order-payment-pill" />
+      <Components.pill entry={OrderWords.delivery(@order)} testid="commerce-order-delivery-pill" />
+      <Components.chip :if={@order.test} icon="beaker" testid="commerce-order-test-chip">
+        {gettext("Test order")}
+      </Components.chip>
+      <Components.store_label :if={@store} name={@store} />
+    </:pill>
+    <:sub>{under(@order, @zone)}</:sub>
+    <:actions>
+      <Slots.actions name={Events.order_actions()} user={@user} record={@order} />
+      <Components.action_button
+        :if={@desk.can.slip}
+        icon="print"
+        href={PackingSlipController.path([@order.id])}
+        target="_blank"
+        data-testid="commerce-order-slip"
+      >
+        {gettext("Packing slip")}
+      </Components.action_button>
+      <Components.action_button
+        :if={@desk.can.hold}
+        icon="pause"
+        phx-click="ask_hold"
+        phx-value-order={@order.id}
+        disabled={@busy != nil}
+        data-testid="commerce-order-hold"
+      >
+        {gettext("Put on hold")}
+      </Components.action_button>
+      <Components.action_button
+        :if={@desk.can.refund}
+        icon="back"
+        class="border-[#f3c9d2] text-[#a23a52]"
+        phx-click={FormWindow.open(@windows.refund)}
+        disabled={@busy != nil}
+        aria-haspopup="dialog"
+        data-testid="commerce-order-refund"
+      >
+        {gettext("Refund")}
+      </Components.action_button>
+      <Components.action_button
+        :if={@desk.can.cancel}
+        icon="x"
+        phx-click="ask_cancel"
+        phx-value-order={@order.id}
+        disabled={@busy != nil}
+        data-testid="commerce-order-cancel"
+      >
+        {(@desk.can.cancel == :refund && gettext("Cancel and refund")) ||
+          gettext("Cancel the order")}
+      </Components.action_button>
+      <Components.action_button
+        :if={@desk.next}
+        variant={:primary}
+        icon={@desk.next.icon}
+        phx-click={@desk.next.event}
+        phx-value-order={@order.id}
+        phx-value-to={@desk.next.to}
+        disabled={@busy != nil}
+        data-testid="commerce-order-next"
+      >
+        {@desk.next.label}
+      </Components.action_button>
+    </:actions>
+  </Components.page_head>
+
+  <p
+    :if={@busy}
+    role="status"
+    class="m-0 text-[12.5px] font-bold text-[#4f4bcc]"
+    data-testid="commerce-order-busy"
+  >
+    {busy_words(@busy)}
+  </p>
+
+  <Components.banner
+    :if={@order.test}
+    tone={:warn}
+    icon="beaker"
+    title={gettext("This is a test order")}
+    testid="commerce-order-test"
+  >
+    {gettext(
+      "It was made with test keys. Do not send it: it holds no stock, took no money and is in no report."
+    )}
+  </Components.banner>
+
+  <Components.banner
+    :if={@banner}
+    tone={@banner.tone}
+    icon={@banner.icon}
+    title={@banner.title}
+    testid={"commerce-order-banner-#{@banner.key}"}
+  >
+    {@banner.text}
+    <:action :if={@banner.buttons != []}>
+      <Components.action_button
+        :for={button <- @banner.buttons}
+        variant={:small}
+        phx-click={button.event}
+        phx-value-order={@order.id}
+        disabled={@busy != nil}
+        data-testid={"commerce-order-banner-#{button.event}"}
+      >
+        {button.label}
+      </Components.action_button>
+    </:action>
+  </Components.banner>
+
+  <Components.banner
+    :for={payment <- @desk.late}
+    tone={:bad}
+    icon="coin"
+    title={
+      gettext("{$amount} came that this order does not need",
+        amount: Money.format(Pay.amount(payment))
+      )
+    }
+    testid="commerce-order-late"
+  >
+    {NeedsRow.why(payment)}
+    <:action :if={
+      @desk.can.give_back and (NeedsRow.returnable?(payment) or NeedsRow.stuck?(payment))
+    }>
+      <Components.action_button
+        variant={:small}
+        phx-click="ask_give_back"
+        phx-value-order={@order.id}
+        phx-value-id={payment.id}
+        disabled={@busy != nil}
+        data-testid="commerce-order-give-back"
+      >
+        {if NeedsRow.stuck?(payment), do: gettext("Try again"), else: gettext("Give it back")}
+      </Components.action_button>
+    </:action>
+  </Components.banner>
+
+  <Components.banner
+    :if={@link}
+    tone={:ok}
+    icon="link"
+    title={gettext("Send this link to the buyer")}
+    testid="commerce-order-link"
+  >
+    {gettext("They pay on the page of your payment provider, and the order shows it by itself.")}
+    <bdi
+      id="commerce-order-link-text"
+      class={[
+        "mt-1 block select-all [overflow-wrap:anywhere] text-[12px]",
+        Components.mono_font()
+      ]}
+    >{@link}</bdi>
+    <:action>
+      <Components.action_button
+        variant={:small}
+        icon="copy"
+        phx-click={
+          JS.dispatch("mishka:copy", to: "#commerce-order-link-text", detail: %{text: @link})
+        }
+        data-testid="commerce-order-link-copy"
+      >
+        {gettext("Copy the link")}
+      </Components.action_button>
+      <Components.action_button
+        variant={:small}
+        phx-click="close_link"
+        data-testid="commerce-order-link-close"
+      >
+        {gettext("Close")}
+      </Components.action_button>
+    </:action>
+  </Components.banner>
+
+  <Components.card testid="commerce-order-steps-card">
+    <Components.steps_strip
+      steps={stops(@desk.steps)}
+      label={gettext("How far the order is")}
+      testid="commerce-order-steps"
+    />
+  </Components.card>
+
+  <div class="grid grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] items-start gap-4 max-[1180px]:grid-cols-1">
+    <div class="flex min-w-0 flex-col gap-4">
+      <Components.card
+        title={gettext("Items")}
+        sub={OrderWords.items(Enum.sum_by(@order.lines, & &1.quantity))}
+        testid="commerce-order-items"
+      >
+        <:tools :if={@desk.can.change}>
+          <Components.action_button
+            variant={:small}
+            icon="edit"
+            phx-click={FormWindow.open(@windows.change)}
+            disabled={@busy != nil}
+            aria-haspopup="dialog"
+            data-testid="commerce-order-change"
+          >
+            {gettext("Change this order")}
+          </Components.action_button>
+        </:tools>
+        <ul class="m-0 flex list-none flex-col p-0">
+          <li
+            :for={line <- @order.lines}
+            class="flex items-center gap-3 border-b border-[#f0efea] py-3 first:pt-0"
+            data-testid="commerce-order-line"
+          >
+            <OrderRow.picture line={line} />
+            <div class="min-w-0 flex-1">
+              <.link
+                :if={@desk.can.product and line.product_id}
+                navigate={path(@socket, "/admin/dashboard/commerce/products/#{line.product_id}")}
+                class="text-[13px] font-bold [overflow-wrap:anywhere] text-[#17161a] no-underline hover:underline"
+              >
+                <bdi>{line.name}</bdi>
+              </.link>
+              <span
+                :if={!(@desk.can.product and line.product_id)}
+                class="text-[13px] font-bold [overflow-wrap:anywhere] text-[#17161a]"
+              >
+                <bdi>{line.name}</bdi>
+              </span>
+              <div class="text-[11.5px] font-medium [overflow-wrap:anywhere] text-[#6f6d68]">
+                {Bidi.dotted([line.variant_name, line.sku])}
+              </div>
+            </div>
+            <div class="flex-none text-end">
+              <div class={["text-[13px] font-semibold text-[#17161a]", Components.space_font()]}>
+                {OrderWords.money(@order, line.total_minor)}
+              </div>
+              <div class="text-[11px] font-medium text-[#6f6d68]">
+                {Bidi.dotted([each(line, @order), off(line, @order)])}
+              </div>
+            </div>
+          </li>
+        </ul>
+        <div class="grid grid-cols-2 gap-x-8 gap-y-4 pt-4 max-[640px]:grid-cols-1">
+          <div>
+            <h3 class="m-0 mb-1.5 text-[12px] font-bold text-[#5c5a54]">
+              {gettext("What the buyer pays")}
+            </h3>
+            <Components.facts lines testid="commerce-order-bill">
+              <:fact :for={{label, amount, _shown} <- bill(@order)} label={label}>
+                {amount}
+              </:fact>
+              <:fact label={gettext("Total")}>
+                <strong>{Money.format(@desk.money.total)}</strong>
+              </:fact>
+            </Components.facts>
+          </div>
+          <div>
+            <h3 class="m-0 mb-1.5 text-[12px] font-bold text-[#5c5a54]">
+              {gettext("What the store keeps")}
+            </h3>
+            <Components.facts lines testid="commerce-order-kept">
+              <:fact label={gettext("Paid")}>{Money.format(@desk.money.paid)}</:fact>
+              <:fact :if={@desk.money.held.minor > 0} label={gettext("Held on the card")}>
+                {Money.format(@desk.money.held)}
+              </:fact>
+              <:fact :if={@desk.money.refunded.minor > 0} label={gettext("Went back")}>
+                {Money.format(@desk.money.refunded)}
+              </:fact>
+              <:fact :if={@desk.money.going_back.minor > 0} label={gettext("On its way back")}>
+                {Money.format(@desk.money.going_back)}
+              </:fact>
+              <:fact :if={@desk.money.fees} label={gettext("Fee of the provider")}>
+                {Money.format(@desk.money.fees)}
+              </:fact>
+              <:fact label={gettext("Kept")}>
+                <strong>{Money.format(@desk.money.kept)}</strong>
+              </:fact>
+            </Components.facts>
+          </div>
+        </div>
+      </Components.card>
+
+      <Components.card title={gettext("Delivery")} testid="commerce-order-delivery">
+        <:tools>
+          <Components.pill entry={OrderWords.delivery(@order)} />
+        </:tools>
+        <Components.facts lines testid="commerce-order-delivery-facts">
+          <:fact label={gettext("How it is sent")}>{OrderWords.sent(@order)}</:fact>
+          <:fact :if={pickup(@order)} label={gettext("Where they pick it up")}>
+            <bdi>{pickup(@order)}</bdi>
+          </:fact>
+          <:fact :if={@order.delivery} label={gettext("The buyer pays for it")}>
+            {delivery_price(@order)}
+          </:fact>
+        </Components.facts>
+        <p class="mt-3 mb-0 text-[11.5px] font-medium text-[#6f6d68]">
+          {to_do(@order)}
+        </p>
+      </Components.card>
+
+      <Slots.place name={Events.order_main()} user={@user} record={@order} />
+
+      <Components.card title={gettext("What happened")} testid="commerce-order-history-card">
+        <.live_component
+          module={Live}
+          id={@history}
+          resource={OrderEvent}
+          current_user={@user}
+          fixed_filters={%{order: @order.id, about: "history"}}
+        />
+        <Slots.place name={Events.order_timeline()} user={@user} record={@order} />
+      </Components.card>
+
+      <Components.card title={gettext("Documents")} testid="commerce-order-documents">
+        <ul class="m-0 flex list-none flex-col gap-2 p-0">
+          <li :if={@desk.can.slip} class="flex items-center gap-3">
+            <Components.tile icon="print" size={32} />
+            <.link
+              href={PackingSlipController.path([@order.id])}
+              target="_blank"
+              class="min-w-0 flex-1 text-[12.5px] font-bold text-[#17161a]"
+            >
+              {gettext("Packing slip")}
+              <span class="block text-[11px] font-medium text-[#6f6d68]">
+                {gettext("For the parcel. It has no price.")}
+              </span>
+            </.link>
+          </li>
+          <li
+            :for={paper <- @desk.papers}
+            class="flex items-center gap-3"
+            data-testid="commerce-order-paper"
+          >
+            <Components.tile icon={paper.icon} size={32} />
+            <.link
+              href={paper.path}
+              target="_blank"
+              class="min-w-0 flex-1 text-[12.5px] font-bold text-[#17161a]"
+            >
+              <bdi>{paper.title}</bdi>
+              <span :if={paper.note} class="block text-[11px] font-medium text-[#6f6d68]">
+                {paper.note}
+              </span>
+            </.link>
+          </li>
+        </ul>
+        <p
+          :if={@desk.papers == [] and not @desk.can.slip}
+          class="m-0 text-[12.5px] font-medium text-[#6f6d68]"
+        >
+          {gettext("This order has no paper.")}
+        </p>
+        <p
+          :for={name <- @desk.silent}
+          class="mt-2 mb-0 text-[11.5px] font-medium text-[#a23a52]"
+          data-testid="commerce-order-paper-silent"
+        >
+          {gettext(
+            "{$plugin} did not answer, so its papers are missing here. Open the page again later.",
+            plugin: name
+          )}
+        </p>
+      </Components.card>
+
+      <Components.card
+        title={gettext("Notes")}
+        sub={gettext("Only your team sees them.")}
+        testid="commerce-order-notes-card"
+      >
+        <:tools>
+          <Components.action_button
+            variant={:small}
+            icon="plus"
+            phx-click={FormWindow.open(@windows.note)}
+            aria-haspopup="dialog"
+            data-testid="commerce-order-note-add"
+          >
+            {gettext("Note")}
+          </Components.action_button>
+        </:tools>
+        <.live_component
+          module={Live}
+          id={@notes}
+          resource={OrderEvent}
+          current_user={@user}
+          fixed_filters={%{order: @order.id, about: "notes"}}
+        />
+      </Components.card>
+    </div>
+
+    <div class="flex min-w-0 flex-col gap-4">
+      <Components.card title={gettext("Customer")} testid="commerce-order-customer">
+        <div class="flex items-center gap-3">
+          <Components.avatar name={OrderWords.buyer(@order)} size={42} />
+          <div class="min-w-0 flex-1">
+            <div class="truncate text-[13.5px] font-bold text-[#17161a]">
+              <bdi>{OrderWords.buyer(@order)}</bdi>
+            </div>
+            <div :if={@order.email} class="truncate text-[12px] font-semibold text-[#6f6d68]">
+              <bdi>{@order.email}</bdi>
+            </div>
+          </div>
+        </div>
+        <Components.facts lines testid="commerce-order-customer-facts">
+          <:fact :if={@buyer} label={gettext("Orders here")}>
+            {Localized.number(@buyer.orders)}
+          </:fact>
+          <:fact :if={@buyer} label={gettext("Spent")}>{Money.format(@buyer.spent)}</:fact>
+          <:fact :if={@order.language} label={gettext("Ordered in")}>
+            {Languages.name(@order.language)}
+          </:fact>
+        </Components.facts>
+        <Components.action_button
+          :if={@desk.can.customer}
+          class="mt-3 w-full"
+          variant={:secondary}
+          icon="user"
+          navigate={path(@socket, "/admin/dashboard/commerce/customers/#{@order.customer_id}")}
+          data-testid="commerce-order-customer-open"
+        >
+          {gettext("Open the customer")}
+        </Components.action_button>
+      </Components.card>
+
+      <Components.card
+        title={(pickup(@order) && gettext("Picked up")) || gettext("Ship to")}
+        testid="commerce-order-place"
+      >
+        <:tools :if={@desk.can.place}>
+          <Components.action_button
+            variant={:small}
+            icon="edit"
+            phx-click={FormWindow.open(@windows.place)}
+            disabled={@busy != nil}
+            aria-haspopup="dialog"
+            data-testid="commerce-order-place-edit"
+          >
+            {gettext("Edit")}
+          </Components.action_button>
+        </:tools>
+        <address class="text-[12.5px] font-semibold text-[#3a382f] not-italic">
+          <div :for={line <- OrderWords.address(@order)}><bdi>{line}</bdi></div>
+          <div :if={phone(@order)}><bdi>{phone(@order)}</bdi></div>
+          <div :if={OrderWords.address(@order) == []} class="font-medium text-[#6f6d68]">
+            {gettext("It has no address: nothing is sent.")}
+          </div>
+        </address>
+      </Components.card>
+
+      <Slots.place name={Events.order_side()} user={@user} record={@order} />
+
+      <Components.card title={gettext("Payment")} testid="commerce-order-payment">
+        <:tools>
+          <Components.pill entry={OrderWords.payment(@order)} />
+        </:tools>
+        <Components.facts lines testid="commerce-order-payment-facts">
+          <:fact label={gettext("Paid with")}>{paid_with(@order, attempt(@desk))}</:fact>
+          <:fact :if={@order.paid_at} label={gettext("Paid on")}>
+            {moment(@order.paid_at, @zone)}
+          </:fact>
+          <:fact :if={attempt(@desk)} label={gettext("Through")}>
+            {MishkaPay.Provider.label_of(attempt(@desk).provider)}
+          </:fact>
+          <:fact :if={attempt(@desk) && attempt(@desk).provider_id} label={gettext("Reference")}>
+            <bdi class={["[overflow-wrap:anywhere]", Components.mono_font()]}>
+              {attempt(@desk).provider_id}
+            </bdi>
+          </:fact>
+          <:fact
+            :if={@desk.money.missing.minor > 0 and @order.state != :ended}
+            label={gettext("Still to pay")}
+          >
+            {Money.format(@desk.money.missing)}
+          </:fact>
+        </Components.facts>
+        <div
+          :if={@order.risk || Slots.parts(Events.order_risk(), @user, %{record: @order}) != []}
+          class="mt-3 border-t border-[#f0efea] pt-3"
+          data-testid="commerce-order-risk"
+        >
+          <div class="flex items-center justify-between gap-3">
+            <span class="text-[12.5px] font-bold text-[#17161a]">
+              {gettext("Risk of the payment")}
+            </span>
+            <Components.pill entry={risk(@order)} />
+          </div>
+          <p class="mt-1 mb-0 text-[11.5px] font-medium text-[#6f6d68]">{risk_words(@order)}</p>
+          <Components.action_button
+            :if={@desk.can.answer}
+            class="mt-2.5"
+            variant={:small}
+            icon="check"
+            phx-click="risk_fine"
+            phx-value-order={@order.id}
+            data-testid="commerce-order-risk-fine"
+          >
+            {gettext("It is fine")}
+          </Components.action_button>
+          <Slots.place name={Events.order_risk()} user={@user} record={@order} />
+        </div>
+      </Components.card>
+
+      <Components.card title={gettext("Tax")} testid="commerce-order-tax">
+        <Components.facts lines>
+          <:fact label={gettext("Tax")}>{OrderWords.money(@order, @order.tax_minor)}</:fact>
+        </Components.facts>
+        <p class="mt-1 mb-0 text-[11.5px] font-medium text-[#6f6d68]">{tax_kept(@order)}</p>
+      </Components.card>
+    </div>
+  </div>
+
+  <.live_component
+    :if={@desk.can.refund}
+    module={FormWindow}
+    id={@windows.refund}
+    resource={RefundForm}
+    current_user={@user}
+    title={gettext("Refund {$number}", number: @order.number)}
+    sub={gettext("A refund cannot be taken back. A new charge is a new order.")}
+    icon="back"
+    width={520}
+    save={gettext("Go on")}
+    defaults={@refund}
+  />
+  <.live_component
+    :if={@desk.can.change}
+    module={FormWindow}
+    id={@windows.change}
+    resource={ChangeForm}
+    current_user={@user}
+    title={gettext("Change {$number}", number: @order.number)}
+    sub={gettext("Until it is packed. You see what it costs before anything is changed.")}
+    icon="edit"
+    width={620}
+    save={gettext("Work it out")}
+    defaults={@change}
+  />
+  <.live_component
+    :if={@desk.can.place}
+    module={FormWindow}
+    id={@windows.place}
+    resource={PlaceForm}
+    current_user={@user}
+    title={gettext("Where {$number} goes", number: @order.number)}
+    sub={
+      gettext(
+        "The country stays {$country}. For another one, cancel this order and make a new one.",
+        country: OrderWords.country(@place[:country])
+      )
+    }
+    icon="pin"
+    width={600}
+    save={gettext("Go on")}
+    defaults={@place}
+  />
+  <.live_component
+    module={FormWindow}
+    id={@windows.note}
+    resource={OrderEvent}
+    current_user={@user}
+    title={gettext("Note on {$number}", number: @order.number)}
+    sub={gettext("Only your team sees it.")}
+    icon="edit"
+    width={520}
+    save={gettext("Save the note")}
+    defaults={@note}
+  />
+
+  <Ask.window question={@question} />
+  <Toast.toasts toasts={@gervaz_toasts} ui={UIAdapter} />
+</div>

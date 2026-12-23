@@ -18,13 +18,16 @@ defmodule MishkaCommerce.Orders.Counting do
   | `:partly_refunded`, `:refunded` | a part or all of what came went back |
   | `:failed` | nothing came and nothing will |
 
+  Money a provider finds very risky puts an order that is not packed yet on hold, once, while the store wants that
+  (`commerce.orders.hold_risky`). Who releases it has answered the risk.
+
   The first money that lets an order go on brings it to the step Paid, whoever counts first
   (`MishkaCommerce.Orders.Helpers.Path.cleared?/1`).
   """
 
   require Ash.Query
 
-  alias MishkaCommerce.{Events, Money, Pay}
+  alias MishkaCommerce.{Events, Money, Pay, Settings}
   alias MishkaCommerce.Orders.Helpers.Path
   alias MishkaCommerce.Orders.Order
   alias MishkaCommerce.Pay.Checkout
@@ -61,30 +64,65 @@ defmodule MishkaCommerce.Orders.Counting do
     )
   end
 
-  defp counted(%{id: id, site_id: site_id} = order) do
+  defp counted(%{id: id, site_id: site_id} = unread) do
+    order = %{unread | payment_way: unread.payment_way || paid_with(unread)}
     figures = Pay.figures(site_id, id, total(order), keys(order))
 
     counted = %{
+      payment_way: order.payment_way,
       payment_state: state(order, figures),
       paid_minor: figures.paid.minor,
       refunded_minor: figures.refunded.minor,
-      disputed: figures.disputed
+      disputed: figures.disputed,
+      risk: figures.risk
     }
 
-    with {:ok, order} <- written(order, :system_count, counted),
+    with {:ok, order} <- written(unread, :system_count, counted),
          {:ok, order} <- on_its_way(order),
+         {:ok, order} <- risky(order),
          do: order
   end
 
-  @doc "Brings an open order whose money lets it go on from Placed to Paid. Any other stays as it is."
-  @spec on_its_way(Order.t()) :: {:ok, Order.t()} | {:error, term()}
-  def on_its_way(%{step_key: "placed", state: :open} = order) do
-    if Path.cleared?(order),
-      do: written(order, :system_reach, %{to: "paid"}, Ask.told(Events.order_before_step())),
+  @doc "The key of the way the last payment of the order was made with, or nil."
+  @spec paid_with(struct()) :: String.t() | nil
+  def paid_with(%{id: id, site_id: site_id}) do
+    Checkout
+    |> Ash.Query.filter(order_id == ^id and not is_nil(payment_id))
+    |> Ash.Query.sort(id: :desc)
+    |> Ash.Query.limit(1)
+    |> Ash.Query.select([:way])
+    |> Ash.read_one!(tenant: site_id, authorize?: false)
+    |> case do
+      %{way: way} -> way
+      nil -> nil
+    end
+  end
+
+  defp risky(%{risk: :highest, risk_answered_at: nil, state: :open, stage: stage} = order)
+       when stage in [:placed, :paid] do
+    if Settings.get("commerce.orders.hold_risky", order.site_id) == true,
+      do: written(order, :hold_for_risk, %{}, Ask.told(Events.order_before_change())),
       else: {:ok, order}
   end
 
+  defp risky(order), do: {:ok, order}
+
+  @doc """
+  Brings an open order whose money lets it go on from Placed to Paid, and to Delivered when its buyer has it already. Any other
+  stays as it is.
+  """
+  @spec on_its_way(Order.t()) :: {:ok, Order.t()} | {:error, term()}
+  def on_its_way(%{step_key: "placed", state: :open} = order) do
+    with true <- Path.cleared?(order) || {:ok, order},
+         {:ok, order} <- reached(order, "paid"),
+         true <- Path.handed?(order) || {:ok, order},
+         do: reached(order, "delivered")
+  end
+
   def on_its_way(order), do: {:ok, order}
+
+  defp reached(order, key),
+    do: written(order, :system_reach, %{to: key}, Ask.told(Events.order_before_step()))
 
   defp written(order, action, input, context \\ %{}) do
     Ash.update(order, input,
