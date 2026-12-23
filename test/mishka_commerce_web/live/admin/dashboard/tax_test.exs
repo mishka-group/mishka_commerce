@@ -9,7 +9,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.TaxTest do
   import MishkaCommerce.Test.Pay, only: [bank: 1, made_up: 2, tax_tended: 1]
 
   alias MishkaCommerce.{Settings, Test}
-  alias MishkaCommerce.Test.{Hooks, Provider}
+  alias MishkaCommerce.Test.{Catalogue, Hooks, Provider, World}
   alias MishkaCommerce.Topics
 
   @moduletag :store
@@ -162,6 +162,17 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.TaxTest do
     owner = opened(site, ["admin:dashboard:commerce:*"])
     assert words(owner, "commerce-tax-kind-standard") =~ "0 products"
     assert words(owner, "commerce-tax-untaxed") =~ "No buyer"
+  end
+
+  test "an archived product is not counted", %{site: site, store: store} do
+    world = %{World.world() | here: :shop, stores: %{shop: store}}
+    world = world |> Catalogue.live(:mug) |> Catalogue.live(:bowl)
+    owner = opened(site, ["admin:dashboard:commerce:*"])
+    assert words(owner, "commerce-tax-kind-standard") =~ "2 products"
+
+    MishkaCommerce.archive_product!(World.thing(world, :mug), tenant: site.id, authorize?: false)
+    owner = opened(site, ["admin:dashboard:commerce:*"])
+    assert words(owner, "commerce-tax-kind-standard") =~ "1 product"
   end
 
   test "a plugin's part stands with the business buyers", %{site: site, store: store} do
