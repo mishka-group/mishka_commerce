@@ -342,6 +342,7 @@ defmodule MishkaCommerceWeb.Components do
   attr(:icon, :string, default: nil)
   attr(:tone, :atom, default: :info, values: @tones)
   attr(:sub, :string, default: nil)
+  attr(:pill, :map, default: nil, doc: "a `pill/1` entry beside the title")
   attr(:more, :string, default: nil, doc: "the words of the link on the right")
   attr(:more_navigate, :string, default: nil)
   attr(:class, :any, default: nil)
@@ -354,7 +355,7 @@ defmodule MishkaCommerceWeb.Components do
   def card(assigns) do
     ~H"""
     <section class={[surface(), "min-w-0", @class]} data-testid={@testid}>
-      <.card_head :if={@title} title={@title} icon={@icon} tone={@tone} sub={@sub}>
+      <.card_head :if={@title} title={@title} icon={@icon} tone={@tone} sub={@sub} pill={@pill}>
         {render_slot(@tools)}
         <.link
           :if={@more && @more_navigate}
@@ -375,6 +376,7 @@ defmodule MishkaCommerceWeb.Components do
   attr(:icon, :string, default: nil)
   attr(:tone, :atom, default: :info, values: @tones)
   attr(:sub, :any, default: nil)
+  attr(:pill, :map, default: nil, doc: "a `pill/1` entry beside the title")
   attr(:class, :any, default: "px-5 pt-[18px]")
   slot(:inner_block)
 
@@ -384,9 +386,12 @@ defmodule MishkaCommerceWeb.Components do
     <div class={["flex flex-wrap items-center gap-3", @class]}>
       <.tile :if={@icon} icon={@icon} tone={@tone} />
       <div class="min-w-0 flex-[1_1_220px]">
-        <h2 class={["m-0 text-base font-semibold tracking-[-0.01em] text-[#17161a]", space_font()]}>
-          {@title}
-        </h2>
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class={["m-0 text-base font-semibold tracking-[-0.01em] text-[#17161a]", space_font()]}>
+            {@title}
+          </h2>
+          <.pill :if={@pill} entry={@pill} />
+        </div>
         <div :if={@sub} class="mt-0.5 text-xs font-medium text-[#6f6d68]">{@sub}</div>
       </div>
       {render_slot(@inner_block)}

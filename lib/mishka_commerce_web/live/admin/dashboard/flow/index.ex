@@ -38,6 +38,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Flow.Index do
   @table "commerce-flow-steps"
   @windows %{add: "commerce-flow-add", edit: "commerce-flow-edit"}
   @facts [:name, :who, :target_hours]
+  @undo_ms 20_000
 
   @impl true
   def mount(_params, _session, %{assigns: %{current_user: user}} = socket) do
@@ -126,7 +127,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Flow.Index do
     do: step |> FlowMoves.move(steps, to, scope(socket)) |> done(socket)
 
   defp done({:ok, words, undo}, socket),
-    do: socket |> refresh() |> Toast.push(:ok, words, undo: undo)
+    do: socket |> refresh() |> Toast.push(:ok, words, undo: undo, ms: @undo_ms)
 
   defp done({:error, words}, socket), do: socket |> refresh() |> Toast.push(:error, words)
 
@@ -164,7 +165,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Flow.Index do
     before = Enum.find(steps, &(&1.id == id))
     undo = before && {:flow, id, {:facts, Map.take(before, @facts)}}
     words = gettext("{$step} is saved.", step: name(step))
-    new_socket = socket |> refresh() |> Toast.push(:ok, words, undo: undo)
+    new_socket = socket |> refresh() |> Toast.push(:ok, words, undo: undo, ms: @undo_ms)
     {:noreply, new_socket}
   end
 
@@ -205,7 +206,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Flow.Index do
     )
   end
 
-  defp stats(%{steps: steps, report: %{waiting: waiting}} = assigns) do
+  defp stats(%{steps: steps, report: %{waiting: waiting}}) do
     middle = steps |> Enum.drop(1) |> Enum.drop(-1)
     count = Enum.sum_by(middle, &(waiting[&1.key] || 0))
     most = Enum.max_by(middle, &(waiting[&1.key] || 0))
@@ -227,7 +228,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Flow.Index do
         testid: "commerce-flow-stat-waiting"
       },
       %{
-        label: whole_way(assigns),
+        label: whole_way(steps),
         value: took(List.last(steps).age_seconds),
         note: target_said(steps),
         icon: "clock",
@@ -238,7 +239,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Flow.Index do
   end
 
   defp kinds_said(count) do
-    gettext("{$core} of the core, {$plugin} of a plugin, {$store} of the store",
+    gettext("{$core} always there, {$plugin} from an add-on, {$store} yours",
       core: FlowWords.number(count[:core] || 0),
       plugin: FlowWords.number(count[:plugin] || 0),
       store: FlowWords.number(count[:store] || 0)
@@ -254,7 +255,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Flow.Index do
     )
   end
 
-  defp whole_way(%{steps: steps}) do
+  defp whole_way(steps) do
     gettext("{$first} to {$last}", first: hd(steps).label, last: List.last(steps).label)
   end
 
@@ -262,17 +263,66 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Flow.Index do
   defp took(seconds), do: FlowWords.took(seconds)
 
   defp target_said(steps) do
-    case Enum.sum_by(steps, & &1.target_hours) do
+    case hours(steps) do
       0 -> gettext("no target")
       hours -> gettext("the target is {$time}", time: FlowWords.took(hours * 3_600))
     end
   end
 
-  defp legend do
-    for kind <- [:core, :plugin, :store] do
-      {word, about} = FlowWords.source(kind)
-      %{kind: kind, about: about, pill: Design.pill(FlowEntry.tone(kind), word)}
-    end
+  defp hours(steps), do: Enum.sum_by(steps, & &1.target_hours)
+
+  defp legend, do: Enum.map([:core, :plugin, :store], &kind/1)
+
+  defp kind(kind) do
+    {word, about} = FlowWords.source(kind)
+    %{about: about, pill: Design.pill(FlowEntry.tone(kind), word)}
+  end
+
+  defp time_tiles(steps) do
+    %{age_seconds: age} = List.last(steps)
+    target = hours(steps) * 3_600
+
+    [
+      %{
+        label: whole_way(steps),
+        value: took(age),
+        note: target_said(steps),
+        late?: is_integer(age) and target > 0 and age > target,
+        testid: "commerce-flow-times-way"
+      },
+      Map.put(slow_tile(slowest(steps), longest(steps)), :testid, "commerce-flow-times-slow")
+    ]
+  end
+
+  defp slow_tile(%{label: name, took_seconds: seconds, target_hours: hours}, _longest) do
+    note =
+      gettext("{$time} against {$target}",
+        time: FlowWords.took(seconds),
+        target: FlowWords.took(hours * 3_600)
+      )
+
+    %{label: gettext("Slowest step"), value: name, note: note, late?: true}
+  end
+
+  defp slow_tile(nil, nil) do
+    %{
+      label: gettext("Longest wait"),
+      value: gettext("None yet"),
+      note: gettext("no order went through yet"),
+      late?: false
+    }
+  end
+
+  defp slow_tile(nil, %{label: name, took_seconds: seconds} = step) do
+    {_time, about} = real(step)
+    note = gettext("{$time}, {$about}", time: FlowWords.took(seconds), about: about)
+    %{label: gettext("Longest wait"), value: name, note: note, late?: false}
+  end
+
+  defp longest(steps) do
+    steps
+    |> Enum.filter(& &1.took_seconds)
+    |> Enum.max_by(& &1.took_seconds, fn -> nil end)
   end
 
   defp real(%{took_seconds: nil}),
@@ -314,29 +364,33 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Flow.Index do
 
     [
       {gettext("Who does it"), FlowWords.who(step.who), gettext("named on the order")},
-      {gettext("Target"), FlowWords.target(step.target_hours),
+      {gettext("Should be done within"), FlowWords.within(step.target_hours),
        gettext("for an order to reach it")},
-      {gettext("Really takes"), real, about},
+      {gettext("Time it took, last 30 days"), real, about},
       {label, count, note}
     ]
   end
 
-  defp times([_placed | waited_for]) do
-    for %{key: key, label: name, target_hours: hours, took_seconds: took} = step <- waited_for do
-      target = hours * 3_600
-      scale = Enum.max([took || 0, target, 1]) * 1.18
+  defp times([%{key: key, label: name} | waited_for]) do
+    at_once = gettext("At once")
+    placed = %{key: key, name: name, value: 0, max: 1, mark: nil, tone: :ok, real: at_once}
+    [Map.put(placed, :target, FlowWords.target(0)) | Enum.map(waited_for, &time/1)]
+  end
 
-      %{
-        key: key,
-        name: name,
-        value: took || 0,
-        max: scale,
-        mark: if(hours > 0, do: round(target / scale * 100)),
-        tone: if(late?(step), do: :warn, else: :ok),
-        real: if(took, do: FlowWords.took(took), else: gettext("No order yet")),
-        target: FlowWords.target(hours)
-      }
-    end
+  defp time(%{key: key, label: name, target_hours: hours, took_seconds: took} = step) do
+    target = hours * 3_600
+    scale = Enum.max([took || 0, target, 1]) * 1.18
+
+    %{
+      key: key,
+      name: name,
+      value: took || 0,
+      max: scale,
+      mark: if(hours > 0, do: round(target / scale * 100)),
+      tone: if(late?(step), do: :warn, else: :ok),
+      real: if(took, do: FlowWords.took(took), else: gettext("No order yet")),
+      target: FlowWords.target(hours)
+    }
   end
 
   defp slowest(steps) do
@@ -346,9 +400,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Flow.Index do
   end
 
   defp tip(nil, steps) do
-    case steps
-         |> Enum.filter(& &1.took_seconds)
-         |> Enum.max_by(& &1.took_seconds, fn -> nil end) do
+    case longest(steps) do
       nil ->
         gettext("No order went through the steps in the last 30 days.")
 
@@ -386,8 +438,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Flow.Index do
   defp edit_sub(%{kind: :store}, store), do: gettext("A step {$store} added.", store: store)
 
   defp edit_sub(%{kind: :plugin}, _store),
-    do: gettext("A step of a plugin. The name, the team and the target are yours to set.")
+    do: gettext("A step from an add-on. The name, the team and the target are yours to set.")
 
   defp edit_sub(_core, _store),
-    do: gettext("A step of the core. The name, the team and the target are yours to set.")
+    do:
+      gettext("A step that is always there. The name, the team and the target are yours to set.")
 end

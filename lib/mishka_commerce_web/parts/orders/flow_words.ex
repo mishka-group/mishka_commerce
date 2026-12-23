@@ -32,6 +32,11 @@ defmodule MishkaCommerceWeb.Parts.Orders.FlowWords do
   def target(0), do: gettext("No target")
   def target(hours), do: gettext("Within {$time}", time: took(hours * 3_600))
 
+  @doc "The time of a target alone, under words that say it is one."
+  @spec within(non_neg_integer()) :: String.t()
+  def within(0), do: gettext("No target")
+  def within(hours), do: took(hours * 3_600)
+
   defp tenth(number) do
     rounded = Float.round(number, 1)
     if rounded == trunc(rounded), do: trunc(rounded), else: rounded
@@ -95,13 +100,13 @@ defmodule MishkaCommerceWeb.Parts.Orders.FlowWords do
   @doc "Where a step comes from, in one word and in a sentence."
   @spec source(:core | :plugin | :store) :: {String.t(), String.t()}
   def source(:core),
-    do: {gettext("Core"), gettext("Comes with Commerce. Every order goes through it.")}
+    do: {gettext("Always there"), gettext("Comes with Commerce. Every order goes through it.")}
 
   def source(:plugin),
-    do: {gettext("Plugin"), gettext("Added by a plugin. It leaves with the plugin.")}
+    do: {gettext("From an add-on"), gettext("Added by a plugin. It leaves with the plugin.")}
 
   def source(:store),
-    do: {gettext("This store"), gettext("Added on this page. It can be moved and deleted.")}
+    do: {gettext("Yours"), gettext("Added on this page. It can be moved and deleted.")}
 
   @doc "Why a step keeps its place."
   @spec fixed(map()) :: String.t()
@@ -114,7 +119,7 @@ defmodule MishkaCommerceWeb.Parts.Orders.FlowWords do
 
   def fixed(%{kind: :core, label: name}) do
     gettext(
-      "{$step} is a step of the core. Every order goes through it, so it keeps its place and cannot be deleted. You can rename it.",
+      "{$step} is always there. Every order goes through it, so it keeps its place and cannot be deleted. You can rename it.",
       step: name
     )
   end

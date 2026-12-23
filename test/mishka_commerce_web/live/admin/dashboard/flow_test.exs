@@ -86,7 +86,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.FlowTest do
     view = open(context.keeper)
     cards = words(view, "commerce-flow-steps-card")
     for name <- ~w(Placed Paid Packed Shipped Delivered), do: assert(cards =~ name)
-    assert words(view, "commerce-flow-stat-steps") =~ "5 of the core"
+    assert words(view, "commerce-flow-stat-steps") =~ "5 always there"
 
     render_click(view, "step_open", %{"key" => "packed"})
     assert_patch(view, @path <> "?step=packed")
@@ -134,6 +134,26 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.FlowTest do
     assert labels(store) == ["Placed", "Paid", "Gift wrapping", "Packed", "Shipped", "Delivered"]
     assert said(view) =~ "Gift wrapping is a step of"
     assert words(view, "commerce-flow-step") =~ "3. Gift wrapping"
+    refute has_element?(view, "[data-testid=commerce-flow-step-renamed]")
+
+    press(view, "commerce-flow-step-edit")
+    form = view |> element("#commerce-flow-edit") |> render() |> unmarked()
+    assert form =~ ~s(value="Gift wrapping")
+    assert form =~ "Up to 24 characters."
+    refute form =~ "It first was"
+  end
+
+  test "the card says when a step is reached, and the times show the whole way", context do
+    %{store: store} = context
+    Ash.Seed.update!(step(store, "packed"), %{took_seconds: 180_000, took_count: 3})
+    Ash.Seed.update!(step(store, "delivered"), %{age_seconds: 400_000, took_count: 3})
+    view = open(context.keeper, @path <> "?step=paid")
+    assert words(view, "commerce-flow-step") =~ "Always there"
+    assert words(view, "commerce-flow-step") =~ "Reached when: the money arrives."
+    assert words(view, "commerce-flow-times-way") =~ "4.6 days"
+    assert words(view, "commerce-flow-times-slow") =~ "Packed"
+    assert words(view, "commerce-flow-time-placed") =~ "At once"
+    assert words(view, "commerce-flow-times-legend") =~ "Real time"
   end
 
   test "a name that is taken stays in the form with the reason", %{store: store} = context do
@@ -162,7 +182,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.FlowTest do
     })
 
     assert %{label: "Boxed", who: "warehouse", target_hours: 30} = step(store, "packed")
-    assert words(view, "commerce-flow-step-renamed") =~ "This step first was Packed."
+    assert words(view, "commerce-flow-step-renamed") =~ "It first was Packed."
+    assert words(view, "commerce-flow-step-first-name") == "Go back to \"Packed\""
     press(view, "commerce-flow-step-first-name")
     assert %{label: "Packed", target_hours: 30} = step(store, "packed")
     undo(view)
