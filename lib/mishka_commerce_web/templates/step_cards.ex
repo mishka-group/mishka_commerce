@@ -22,7 +22,7 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
   `icons?: true` draws the buttons of a line as their icons, with the words for who listens, and on a phone puts them
   under the words.
 
-  A line of a thing with a picture has `photo:` (an address, or nil for none yet), `price:`, `stock:` and a `pill:`
+  A line of a thing with a picture has `look:` (`MishkaCommerce.Catalogue.Look`), `price:`, `stock:` and a `pill:`
   (`MishkaCommerceWeb.Design.pill/2`).
 
   Only `name` is needed. `look: :flow` draws the cards beside each other with an arrow between; without it,
@@ -212,8 +212,8 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
         size={28}
       />
       <Components.swatch
-        :if={is_map_key(@step.entry, :photo)}
-        photo={@step.entry.photo}
+        :if={@step.entry[:look]}
+        look={@step.entry.look}
         size={36}
         class={@step.entry[:off?] && "opacity-50 grayscale"}
       />

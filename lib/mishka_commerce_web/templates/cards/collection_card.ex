@@ -8,7 +8,7 @@ defmodule MishkaCommerceWeb.Templates.Cards.CollectionCard do
 
       %{name: "Winter mugs", other_name: "冬のマグ", pill: Design.pill(:ok, "By rule"), count: "18 products",
         note: "Everything tagged winter…", chips: ["In the menu", %{text: "1 draft", tone: :warn}], store: "Kiln & Co.",
-        tiles: [%{photo: nil, swatch: "#e2d6bf", icon: "cup"}, …]}
+        tiles: [%Look{}, …]}
 
   The first four `tiles` are drawn as a square of small pictures. A chip is a word, or a map with its `text` and a `tone`, or
   `plugin: true` for one a plugin brought. `dim?: true` draws a card that is not on the site quieter.
@@ -29,9 +29,8 @@ defmodule MishkaCommerceWeb.Templates.Cards.CollectionCard do
       >
         <Components.swatch
           :for={tile <- tiles(@entry[:tiles])}
-          photo={tile[:photo]}
-          swatch={tile[:swatch]}
-          icon={tile[:icon] || "plus"}
+          look={tile}
+          icon="plus"
           size={50}
         />
       </div>

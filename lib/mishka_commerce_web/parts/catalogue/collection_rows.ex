@@ -25,7 +25,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionRows do
     %{
       name: ProductRow.name(product),
       note: Bidi.dotted([ProductRow.variants_words(listed.variants), listed.line]),
-      photo: listed.photo,
+      look: listed.look,
       price: ProductRow.price_words(product),
       stock: stock(product),
       pill: Design.entry(:product, status),

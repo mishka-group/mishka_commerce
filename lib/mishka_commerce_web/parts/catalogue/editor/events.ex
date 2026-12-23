@@ -10,6 +10,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Events do
   | `op` | What |
   |---|---|
   | `option_add`, `option_remove`, `value_add`, `value_remove`, `apply` | the options and their variants |
+  | `value_rename`, `value_picture`, `value_bare` | what a value of an option is called, its picture, by its `url`, and taking that away |
   | `photo_add` | a picture of the media library, by its `url` |
   | `remove`, `move` | a row of the photos, the parts or the products beside it |
   | `fill`, `language_state`, `follow_name` | a language |
@@ -172,6 +173,16 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Events do
   defp step("value_remove", %{"key" => key, "name" => value}, draft, _state),
     do: Draft.remove_value(draft, key, value)
 
+  defp step("value_rename", %{"option" => key, "name" => value, "value" => typed}, draft, _state),
+    do: Draft.rename_value(draft, key, value, typed)
+
+  defp step("value_picture", %{"key" => key, "name" => value, "url" => url}, draft, state)
+       when is_binary(url),
+       do: of_library(url, state, &Draft.value_picture(draft, key, value, &1))
+
+  defp step("value_bare", %{"key" => key, "name" => value}, draft, _state),
+    do: Draft.value_picture(draft, key, value, nil)
+
   defp step("apply", params, draft, _state), do: Draft.apply_to_all(draft, params)
 
   defp step("remove", %{"list" => list, "key" => key}, draft, _state)
@@ -191,12 +202,15 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Events do
   defp step("follow_name", %{"language" => language}, draft, _state),
     do: Draft.follow_name(draft, language)
 
-  defp step("photo_add", %{"url" => url}, draft, state) when is_binary(url) do
+  defp step("photo_add", %{"url" => url}, draft, state) when is_binary(url),
+    do: of_library(url, state, &Draft.add_photo(draft, &1))
+
+  defp step(_unknown, _params, draft, _state), do: {:ok, draft}
+
+  defp of_library(url, state, take) do
     case Catalogue.picture(url, Held.about(state).site_id) do
-      %{} = media -> Draft.add_photo(draft, media)
+      %{} = media -> take.(media)
       nil -> {:refuse, gettext("That picture is not in this site's library.")}
     end
   end
-
-  defp step(_unknown, _params, draft, _state), do: {:ok, draft}
 end

@@ -154,7 +154,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionPanels do
           :for={{product, rule} <- @outside}
           class="relative flex items-center gap-2.5 border-b border-[#f0efea] py-2 last:border-b-0 hover:bg-[#fcfbf9]"
         >
-          <Components.swatch photo={ProductRow.photo(product)} size={30} />
+          <Components.swatch look={ProductRow.look(product)} size={30} />
           <span class="min-w-0 flex-1">
             <.link
               navigate={CollectionRows.path(product)}

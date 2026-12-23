@@ -43,6 +43,12 @@ defmodule MishkaCommerceWeb.FormTemplates.Editor do
         fields={%{"op" => "value_add", "key" => key}}
         myself={@myself}
       />
+      <.beside
+        :for={%{"key" => key} <- @options}
+        id={"#{@static.id}-names-#{key}"}
+        fields={%{"op" => "names"}}
+        myself={@myself}
+      />
       <.beside id={"#{@static.id}-apply"} fields={%{"op" => "apply"}} myself={@myself} />
     </div>
     """
