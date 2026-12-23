@@ -13,6 +13,7 @@ defmodule MishkaCommerce.Offers.OrderTest do
   require Ash.Query
 
   alias MishkaCmsCore.Notify.Notification
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Helpers.TimeZones
   alias MishkaCommerce.Offers
   alias MishkaCommerce.Offers.{DiscountUse, Figures, Guesses}
@@ -36,8 +37,8 @@ defmodule MishkaCommerce.Offers.OrderTest do
   describe "the price" do
     test "is of the typed code, however it is typed, and writes nothing", %{world: world} do
       world = discount(world, :spring, code: "SPRING10")
-      assert price(world, " spring10 ").off_minor == 480
-      assert price(world, nil).off_minor == 0
+      assert Amount.plain(price(world, " spring10 ").off) == "4.80"
+      assert Amount.plain(price(world, nil).off) == "0.00"
       assert price(world, "").why_not == nil
       assert reason(price(world, "SPRING99")) == :unknown
       assert uses(world, :spring) == 0
@@ -49,9 +50,9 @@ defmodule MishkaCommerce.Offers.OrderTest do
         world
         |> discount(:ten, automatic: true, code: nil)
         |> discount(:draft, automatic: true, code: nil, percent: 90, start: :draft)
-        |> discount(:big_carts, automatic: true, code: nil, percent: 50, cart_from_minor: 99_900)
+        |> discount(:big_carts, automatic: true, code: nil, percent: 50, cart_from: "999.00")
 
-      assert price(world, nil).off_minor == 480
+      assert Amount.plain(price(world, nil).off) == "4.80"
     end
 
     test "another store's code is no code here", %{world: world} do
@@ -71,7 +72,7 @@ defmodule MishkaCommerce.Offers.OrderTest do
       assert reason(price(world, "ONCE", by: :finn)) == nil
       assert reason(price(world, "ONCE")) == nil
       assert reason(price(world, "FIRST", by: :mara, orders_before: 1)) == :not_first
-      assert price(world, "FIRST", by: :mara).off_minor == 480
+      assert Amount.plain(price(world, "FIRST", by: :mara).off) == "4.80"
     end
 
     test "once is once for who is named, and once for who only typed the email", %{world: world} do
@@ -113,7 +114,7 @@ defmodule MishkaCommerce.Offers.OrderTest do
           percent: nil
         )
 
-      assert price(world, "SPRING10").total_minor == 4_320
+      assert Amount.plain(price(world, "SPRING10").total) == "43.20"
       world = setting(world, Offers.with_free_delivery_key(), false)
       assert reason(price(world, "SPRING10")) == :free_delivery
     end
@@ -144,8 +145,8 @@ defmodule MishkaCommerce.Offers.OrderTest do
 
       stopped = price(world, "SPRING10", visitor: me)
       assert reason(stopped) == :slow_down
-      assert stopped.off_minor == 240
-      assert price(world, "SPRING10", visitor: "another " <> me).off_minor == 480
+      assert Amount.plain(stopped.off) == "2.40"
+      assert Amount.plain(price(world, "SPRING10", visitor: "another " <> me).off) == "4.80"
     end
 
     test "of one network is stopped after 100 wrong ones, and of a shared proxy is not", %{
@@ -161,7 +162,7 @@ defmodule MishkaCommerce.Offers.OrderTest do
         guessed(world, 99, address: first)
         assert reason(price(world, "GUESS", address: first)) == :unknown
         assert reason(price(world, "SPRING10", address: near)) == :slow_down
-        assert price(world, "SPRING10", address: far).off_minor == 480
+        assert Amount.plain(price(world, "SPRING10", address: far).off) == "4.80"
       end
 
       for shared <- ["10.0.0.7", "127.0.0.1", "172.20.0.2", "192.168.1.4", "fd00::1", "nonsense"] do
@@ -184,14 +185,14 @@ defmodule MishkaCommerce.Offers.OrderTest do
       guessed(world, 20, visitor: "one cookie")
 
       guest = price(world, "SPRING10", by: :mara, address: "151.101.1.1")
-      assert guest.off_minor == 480
+      assert Amount.plain(guest.off) == "4.80"
       assert {:ok, _order} = order(guest, thing(world, :mara), cart(world))
 
       signed_in = price(world, "SPRING10", [address: "81.2.69.200"] ++ ana)
-      assert signed_in.off_minor == 480
+      assert Amount.plain(signed_in.off) == "4.80"
       assert {:ok, _order} = order(signed_in, thing(world, :account), cart(world))
 
-      assert price(world, nil, code_id: kept, address: "81.2.69.200").off_minor == 480
+      assert Amount.plain(price(world, nil, code_id: kept, address: "81.2.69.200").off) == "4.80"
     end
 
     test "of many codes tells the sellers once, who may still sell", %{world: world} do
@@ -237,7 +238,8 @@ defmodule MishkaCommerce.Offers.OrderTest do
           ],
           do: assert(reason(price(world, "SPRING10", claim ++ net)) == :slow_down)
 
-      assert price(world, "SPRING10", [by: :account, user: ana] ++ net).off_minor == 480
+      assert Amount.plain(price(world, "SPRING10", [by: :account, user: ana] ++ net).off) ==
+               "4.80"
     end
 
     test "with an account has ten of the account, whatever the cookie", %{world: world} do
@@ -248,10 +250,10 @@ defmodule MishkaCommerce.Offers.OrderTest do
         |> signs_in(:account)
 
       ana = [by: :account, user: person(world)]
-      for _n <- 1..12, do: assert(price(world, "SPRING10", ana).off_minor == 480)
+      for _n <- 1..12, do: assert(Amount.plain(price(world, "SPRING10", ana).off) == "4.80")
       for n <- 1..10, do: assert(reason(price(world, "GUESS#{n}", ana)) == :unknown)
       assert reason(price(world, "SPRING10", ana)) == :slow_down
-      assert price(world, "SPRING10").off_minor == 480
+      assert Amount.plain(price(world, "SPRING10").off) == "4.80"
     end
 
     test "a kept code is judged as a typed one, and a wrong one is not kept", %{world: world} do
@@ -287,13 +289,15 @@ defmodule MishkaCommerce.Offers.OrderTest do
         Offers.price(cart, site_id(world), customer: thing(world, :mara))
       end
 
-      assert Offers.price(cart, site_id(world)).off_minor == 0
+      assert Amount.plain(Offers.price(cart, site_id(world)).off) == "0.00"
     end
 
     test "a right code is no guess", %{world: world} do
       world = discount(world, :spring, code: "SPRING10")
       me = "visitor-#{System.unique_integer()}"
-      for _n <- 1..15, do: assert(price(world, "SPRING10", visitor: me).off_minor == 480)
+
+      for _n <- 1..15,
+          do: assert(Amount.plain(price(world, "SPRING10", visitor: me).off) == "4.80")
     end
   end
 
@@ -306,7 +310,14 @@ defmodule MishkaCommerce.Offers.OrderTest do
         |> assert_ok()
 
       order = thing(world, :one)
-      assert [%{amount_minor: 480, delivery_minor: 0, sales_minor: 5_020}] = order.uses
+      assert [use] = order.uses
+
+      assert Enum.map([use.amount, use.delivery, use.sales], &Amount.plain/1) == [
+               "4.80",
+               "0.00",
+               "50.20"
+             ]
+
       assert uses(world, :spring) == 1
       assert thing(again(world, :spring), :spring).state == :used_up
 
@@ -379,7 +390,7 @@ defmodule MishkaCommerce.Offers.OrderTest do
     test "judges the days, the least, the products and the cart again", %{world: world} do
       world = Test.Catalogue.draft(world, :lamp)
       product = thing(world, :lamp).id
-      line = %{id: "line", unit_minor: 4_800, quantity: 1}
+      line = %{id: "line", unit: "48.00", quantity: 1}
       with_product = [lines: [Map.put(line, :product_id, product)]]
 
       world = discount(world, :spring, code: "SPRING10")
@@ -396,10 +407,10 @@ defmodule MishkaCommerce.Offers.OrderTest do
       assert {:refuse, ended} = order(priced, mara, cart(world))
       assert ended == Offers.WhyNot.new(:ended).sentence
 
-      change.(%{ends_on: nil, cart_from_minor: 5_000})
+      change.(%{ends_on: nil, cart_from: Amount.of("USD", 50)})
       assert {:refuse, "Add " <> _more} = order(priced, mara, cart(world))
 
-      change.(%{cart_from_minor: 0, product_ids: [product]})
+      change.(%{cart_from: Amount.of("USD", 0), product_ids: [product]})
       assert {:refuse, fits} = order(priced, mara, cart(world))
       assert fits == Offers.WhyNot.new(:nothing_fits).sentence
       priced = price(world, "SPRING10", by: :mara, cart: with_product)
@@ -499,21 +510,24 @@ defmodule MishkaCommerce.Offers.OrderTest do
 
     test "may change what comes off, or refuse it", %{world: world} do
       world = discount(world, :spring, code: "SPRING10")
-      changed = answer(world, @event, fn payload -> {:ok, %{payload | amount_minor: 100}} end)
-      assert price(changed, "SPRING10").off_minor == 100
+
+      changed =
+        answer(world, @event, fn payload -> {:ok, %{payload | amount: Amount.of("USD", 1)}} end)
+
+      assert Amount.plain(price(changed, "SPRING10").off) == "1.00"
 
       other = world() |> store(:kiln) |> discount(:spring, code: "SPRING10")
       refused = answer(other, @event, fn _payload -> {:refuse, "Not on Sundays."} end)
       applied = price(refused, "SPRING10")
-      assert {applied.off_minor, applied.why_not.sentence} == {0, "Not on Sundays."}
+      assert {Amount.plain(applied.off), applied.why_not.sentence} == {"0.00", "Not on Sundays."}
     end
 
     test "that raises refuses the discount, and the cart still has its price", %{world: world} do
       world = discount(world, :spring, code: "SPRING10")
       broken = answer(world, @event, fn _payload -> raise "SPRING10 of mara@example.com" end)
       applied = price(broken, "SPRING10")
-      assert applied.off_minor == 0
-      assert applied.total_minor == 5_500
+      assert Amount.plain(applied.off) == "0.00"
+      assert Amount.plain(applied.total) == "55.00"
       assert reason(applied) == :refused
     end
   end
@@ -532,8 +546,8 @@ defmodule MishkaCommerce.Offers.OrderTest do
     numbers = Figures.numbers(person(world))
     assert numbers.states.on == 2 and numbers.states.draft == 1
     assert numbers.uses == 2 and numbers.orders == 2
-    assert numbers.sales.minor == 5_020 + 4_800
-    assert numbers.given.minor == 480 + 700
+    assert Amount.plain(numbers.sales) == "98.20"
+    assert Amount.plain(numbers.given) == "11.80"
 
     days = Figures.by_day(thing(world, :spring), actor: person(world))
     assert length(days) == 30
@@ -545,6 +559,7 @@ defmodule MishkaCommerce.Offers.OrderTest do
         [load: [:month_uses, :month_sales, :month_given]] ++ as(world)
       )
 
-    assert {spring.month_uses, spring.month_sales, spring.month_given} == {1, 5_020, 480}
+    assert {spring.month_uses, Amount.plain(spring.month_sales), Amount.plain(spring.month_given)} ==
+             {1, "50.20", "4.80"}
   end
 end

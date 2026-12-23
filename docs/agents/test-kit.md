@@ -100,7 +100,8 @@ is proved with `MishkaCommerce.Test.AtOnce`: `committed/1` runs on real connecti
 
 ## Discounts in a test
 
-`import MishkaCommerce.Test.Offers`: `discount/3`, `segment/3`, `price/3`, `buys/4` and `cancels/2`. A plugin's kind is proved with
+`import MishkaCommerce.Test.Offers`: `discount/3`, `segment/3`, `price/3`, `buys/4` and `cancels/2`. An amount is said as text in the store's
+money: `discount(world, :five, kind: "amount", amount: "5.00")`, `price(world, code, cart: [costs: "48", delivery: "7"])`. A plugin's kind is proved with
 `MishkaCommerce.Test.DiscountKindCase`, a plugin's condition with `MishkaCommerce.Test.SegmentFieldCase`, a
 plugin's rule of a collection with `MishkaCommerce.Test.CollectionRuleCase`.
 

@@ -9,14 +9,16 @@ defmodule MishkaCommerce.Offers.Cart do
       {:ok, cart} =
         Cart.builder(%{
           currency: "USD",
-          delivery_minor: 700,
-          lines: [%{id: line.id, unit_minor: 2400, quantity: 2, product_id: product.id}]
+          delivery: Amount.of("USD", 7),
+          lines: [%{id: line.id, unit: Amount.of("USD", 24), quantity: 2, product_id: product.id}]
         })
 
-  Amounts are whole numbers of the currency's smallest unit.
+  Every amount is in the cart's `currency`, or it is no cart.
   """
 
   use GuardedStruct
+
+  alias MishkaCommerce.Amount
 
   guardedstruct do
     field :currency, String.t(), enforce: true
@@ -27,9 +29,9 @@ defmodule MishkaCommerce.Offers.Cart do
       doc: "One line of a cart as a discount sees it." do
       field :id, String.t(), enforce: true, doc: "Of the cart's line; the answer names it."
 
-      field :unit_minor, integer(),
+      field :unit, Money.t(),
         enforce: true,
-        derives: "validate(integer, min_len=0)",
+        validator: {MishkaPay.Money, :field},
         doc: "The price of one, before any discount."
 
       field :quantity, integer(), enforce: true, derives: "validate(integer, min_len=1)"
@@ -40,14 +42,38 @@ defmodule MishkaCommerce.Offers.Cart do
         doc: "The collections the product is in. Left out, `MishkaCommerce.Offers` reads them."
     end
 
-    field :delivery_minor, integer(),
-      derives: "validate(integer, min_len=0)",
+    field :delivery, Money.t(),
+      validator: {MishkaPay.Money, :field},
       doc: "What the picked way of delivery costs. Nothing while the buyer has not picked one."
 
     field :delivery_free, boolean(),
       default: false,
       doc: "Whether the store's own rate is free for this cart already."
   end
+
+  @doc false
+  def main_validator(%{currency: currency} = given) do
+    amounts = [
+      Map.get(given, :delivery) | Enum.map(Map.get(given, :lines) || [], &Map.get(&1, :unit))
+    ]
+
+    if Enum.any?(amounts, &another?(Amount.held(&1), currency)),
+      do:
+        {:error,
+         [
+           %{
+             field: :lines,
+             action: :main_validator,
+             message: "every amount is in the currency of the cart"
+           }
+         ]},
+      else: {:ok, given}
+  end
+
+  def main_validator(given), do: {:ok, given}
+
+  defp another?(%Money{currency: own}, currency), do: to_string(own) != currency
+  defp another?(nil, _currency), do: false
 
   @doc "The cart with its lines, and the collections of each, in one order, so two readings of the same cart are equal."
   @spec sorted(t()) :: t()
@@ -57,6 +83,7 @@ defmodule MishkaCommerce.Offers.Cart do
   end
 
   @doc "What the items cost together."
-  @spec items(t()) :: non_neg_integer()
-  def items(%__MODULE__{lines: lines}), do: Enum.sum_by(lines, &(&1.unit_minor * &1.quantity))
+  @spec items(t()) :: Money.t()
+  def items(%__MODULE__{lines: lines, currency: currency}),
+    do: Amount.sum([{Amount.of(currency, 0), 1} | Enum.map(lines, &{&1.unit, &1.quantity})])
 end

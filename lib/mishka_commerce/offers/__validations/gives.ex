@@ -14,7 +14,7 @@ defmodule MishkaCommerce.Offers.Validations.Gives do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias Ash.Changeset
-  alias MishkaCommerce.Money
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Offers.Kinds
 
   @needed dgettext_noop("errors", "is required")
@@ -31,16 +31,15 @@ defmodule MishkaCommerce.Offers.Validations.Gives do
   defp gives("percent", changeset, _site_id), do: filled(changeset, [:percent])
 
   defp gives("amount", changeset, site_id) do
-    with :ok <- filled(changeset, [:amount_minor]) do
-      currency = currency(changeset, site_id)
-      {:ok, most} = Money.new(Kinds.most(currency), currency)
+    with :ok <- filled(changeset, [:amount]) do
+      most = changeset |> currency(site_id) |> Kinds.most()
 
-      if Changeset.get_attribute(changeset, :amount_minor) > most.minor,
+      if beyond?(Changeset.get_attribute(changeset, :amount), most),
         do:
           {:error,
-           field: :amount_minor,
+           field: :amount,
            message: dgettext_noop("errors", "is at most %{most}"),
-           vars: [most: Money.format(most)]},
+           vars: [most: Amount.words(most)]},
         else: :ok
     end
   end
@@ -55,6 +54,9 @@ defmodule MishkaCommerce.Offers.Validations.Gives do
       {:error, message} -> {:error, field: :data, message: message}
     end
   end
+
+  defp beyond?(%{currency: own} = amount, %{currency: currency} = most),
+    do: own == currency and Amount.compare(amount, most) == :gt
 
   defp filled(changeset, fields) do
     case Enum.find(fields, &is_nil(Changeset.get_attribute(changeset, &1))) do

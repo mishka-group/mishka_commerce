@@ -10,6 +10,7 @@ defmodule MishkaCommerce.Buyers.SegmentTest do
   import MishkaCommerce.Test.Buyers
   import MishkaCommerce.Test.Offers
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Buyers.{Consent, Customer, Segment, SegmentFile, SegmentMember, Segments}
   alias MishkaCommerce.Test
 
@@ -149,12 +150,12 @@ defmodule MishkaCommerce.Buyers.SegmentTest do
       studios = thing(world, :studios)
       world = discount(world, :spring, code: "STUDIO10", segment_id: studios.id)
 
-      assert price(world, "STUDIO10", by: :mara).off_minor == 480
+      assert Amount.plain(price(world, "STUDIO10", by: :mara).off) == "4.80"
       assert price(world, "STUDIO10", by: :finn).why_not.reason == :not_yours
       assert price(world, "STUDIO10").why_not.reason == :not_yours
 
       MishkaCommerce.tag_customer!(thing(world, :finn), "studio", as(world))
-      assert price(world, "STUDIO10", by: :finn).off_minor == 480
+      assert Amount.plain(price(world, "STUDIO10", by: :finn).off) == "4.80"
 
       Ash.Seed.update!(thing(again(world, :spring), :spring), %{segment_id: Ash.UUID.generate()})
       assert price(world, "STUDIO10", by: :mara).why_not.reason == :idle

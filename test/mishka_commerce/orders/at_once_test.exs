@@ -143,7 +143,7 @@ defmodule MishkaCommerce.Orders.AtOnceTest do
         |> credit(:mara, 1000)
         |> discount(:spring, code: "SPRING")
 
-      applied = price(world, "SPRING", by: :mara, cart: [minor: 5000, delivery_minor: 0])
+      applied = price(world, "SPRING", by: :mara, cart: [costs: "50", delivery: "0"])
 
       world =
         sold(world, :sale,

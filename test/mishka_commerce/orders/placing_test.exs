@@ -14,9 +14,11 @@ defmodule MishkaCommerce.Orders.PlacingTest do
   import MishkaCommerce.Test.Shop, except: [orders: 1, paid: 3]
   import MishkaCommerce.Test.Stock, only: [assert_stock: 3, place: 2, stocked: 3, stocked: 4]
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.{Areas, Events, Offers, Pay}
   alias MishkaCommerce.Carts.Snapshot
   alias MishkaCommerce.Delivery.Answer
+  alias MishkaCommerce.Delivery.Helpers.WholeNumbers
   alias MishkaCommerce.Orders.{Order, Placing}
   alias MishkaCommerce.Stock.Levels
   alias MishkaCommerce.Test.{Orders, Provider, Shop}
@@ -257,8 +259,8 @@ defmodule MishkaCommerce.Orders.PlacingTest do
       {:ok, cart} =
         Offers.Cart.builder(%{
           currency: "USD",
-          lines: [%{id: "one", unit_minor: 5000, quantity: 1}],
-          delivery_minor: 0
+          lines: [%{id: "one", unit: Amount.of("USD", 50), quantity: 1}],
+          delivery: Amount.of("USD", 0)
         })
 
       applied =
@@ -270,19 +272,21 @@ defmodule MishkaCommerce.Orders.PlacingTest do
           address: nil
         )
 
+      off = WholeNumbers.minor(applied.off)
+
       line = %{
         reference: "one",
         name: "Mug",
         quantity: 1,
         unit_minor: 5000,
-        discount_minor: applied.off_minor,
-        total_minor: 5000 - applied.off_minor
+        discount_minor: off,
+        total_minor: 5000 - off
       }
 
       more = %{
         lines: [line],
         items_minor: 5000,
-        discount_minor: applied.off_minor,
+        discount_minor: off,
         email: "#{name}@example.com",
         discount_code: code,
         discounts: applied

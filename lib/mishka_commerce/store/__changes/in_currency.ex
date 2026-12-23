@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-defmodule MishkaCommerce.Delivery.Changes.InCurrency do
+defmodule MishkaCommerce.Store.Changes.InCurrency do
   @moduledoc """
   Writes down the currency the amounts of a new row are in: the store's, on that day. An amount of `amounts` that nobody
   sent is nothing in that currency:

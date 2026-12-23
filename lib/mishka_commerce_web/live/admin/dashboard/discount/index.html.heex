@@ -140,17 +140,14 @@ SPDX-License-Identifier: Apache-2.0
                     <bdi>{thing(line)}</bdi>
                   </span>
                   <span class="block text-[11px] font-medium text-[#6f6d68]">
-                    {Localized.number(line.quantity)} × {Words.money(
-                      line.unit_minor,
-                      @discount.currency
-                    )}
+                    {Localized.number(line.quantity)} × {Amount.words(line.unit)}
                   </span>
                 </span>
                 <span class={[
                   "whitespace-nowrap text-[12.5px] font-semibold text-[#17161a]",
                   Components.space_font()
                 ]}>
-                  {Words.money(line.quantity * line.unit_minor, @discount.currency)}
+                  {line.unit |> Money.mult!(line.quantity) |> Amount.words()}
                 </span>
               </li>
             </ul>

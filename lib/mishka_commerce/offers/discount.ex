@@ -49,6 +49,7 @@ defmodule MishkaCommerce.Offers.Discount do
 
   alias MishkaCmsCore.Runtime.Resources.Changes.TenantFromSite
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Buyers.{Helpers, Segment}
   alias MishkaCommerce.Catalogue.{Collection, Product}
 
@@ -71,16 +72,18 @@ defmodule MishkaCommerce.Offers.Discount do
   alias MishkaCommerce.Offers.Kinds
   alias MishkaCommerce.Offers.Validations.{Gives, NeverWider, OfTheStore}
   alias MishkaCommerce.Resources.Changes.SealSecrets
+  alias MishkaCommerce.Store.Changes.InCurrency
+  alias MishkaCommerce.Store.Validations.OfStore
 
   @needed dgettext_noop("errors", "is required")
   @rules [
     :name,
     :percent,
-    :amount_minor,
+    :amount,
     :buy_count,
     :get_count,
     :data,
-    :cart_from_minor,
+    :cart_from,
     :limit_total,
     :once_per_customer,
     :first_order_only,
@@ -106,6 +109,14 @@ defmodule MishkaCommerce.Offers.Discount do
       check_constraint :percent, "discount_percent",
         check: "percent BETWEEN 1 AND 100",
         message: "is not between 1 and 100"
+
+      check_constraint :amount, "discount_amounts",
+        check: "(amount).amount > 0 AND (cart_from).amount >= 0",
+        message: "is less than nothing"
+
+      check_constraint :amount, "discount_one_currency",
+        check: "(amount).currency_code = currency AND (cart_from).currency_code = currency",
+        message: "is in another currency than the discount"
 
       check_constraint :uses_count, "discount_uses_count",
         check: "uses_count >= 0",
@@ -206,6 +217,8 @@ defmodule MishkaCommerce.Offers.Discount do
       argument :start, :atom, default: :now, constraints: [one_of: [:now, :later, :draft]]
       validate {TenantContext, require_master: false}
       validate present(:name), message: @needed
+      change {InCurrency, amounts: [:cart_from]}
+      validate {OfStore, fields: [:amount, :cart_from]}
       validate Gives
       validate OfTheStore
       change Runs
@@ -221,6 +234,8 @@ defmodule MishkaCommerce.Offers.Discount do
       validate {TenantContext, require_master: true}
       validate present(:name), message: @needed
       change TenantFromSite
+      change {InCurrency, amounts: [:cart_from]}
+      validate {OfStore, fields: [:amount, :cart_from]}
       validate Gives
       validate OfTheStore
       change Runs
@@ -248,6 +263,7 @@ defmodule MishkaCommerce.Offers.Discount do
       validate present(:name), message: @needed
       change OnPurpose
       validate NeverWider
+      validate {OfStore, fields: [:amount, :cart_from]}
       validate Gives
       validate OfTheStore
       change Runs
@@ -398,10 +414,10 @@ defmodule MishkaCommerce.Offers.Discount do
       constraints min: 1, max: 100
     end
 
-    attribute :amount_minor, :integer do
+    attribute :amount, Amount do
       public? true
-      constraints min: 1
-      description "What it takes off, in the smallest unit of the currency."
+      constraints min: "0.0001"
+      description "What it takes off."
     end
 
     attribute :buy_count, :integer, public?: true, constraints: [min: 1, max: 100]
@@ -424,11 +440,10 @@ defmodule MishkaCommerce.Offers.Discount do
 
     attribute :automatic, :boolean, allow_nil?: false, default: false, public?: true
 
-    attribute :cart_from_minor, :integer do
+    attribute :cart_from, Amount do
       allow_nil? false
-      default 0
       public? true
-      constraints min: 0, max: 100_000_000_000
+      constraints min: 0, max: Amount.most()
       description "What the items cost together at least, before any discount."
     end
 
@@ -596,7 +611,7 @@ defmodule MishkaCommerce.Offers.Discount do
     end
 
     calculate :month_in_dollars, :term, MonthInDollars do
-      description "What it brought and gave away in 30 days, in US cents, for a master over all stores."
+      description "What it brought and gave away in 30 days, in US dollars, for a master over all stores."
     end
 
     calculate :has_code, :boolean, expr(exists(codes, is_nil(retired_at) and is_nil(batch)))
@@ -638,18 +653,16 @@ defmodule MishkaCommerce.Offers.Discount do
 
     count :month_uses, :uses_of_month, authorize?: false, multitenancy: :bypass
 
-    sum :month_sales, :uses_of_month, :sales_minor do
-      default 0
+    sum :month_sales, :uses_of_month, :sales do
       authorize? false
       multitenancy :bypass
-      description "What the orders of 30 days that used it came to."
+      description "What the orders of 30 days that used it came to. Nothing when there was none."
     end
 
-    sum :month_given, :uses_of_month, :given_minor do
-      default 0
+    sum :month_given, :uses_of_month, :given do
       authorize? false
       multitenancy :bypass
-      description "What those buyers did not pay, the delivery too."
+      description "What those buyers did not pay, the delivery too. Nothing when there was none."
     end
   end
 

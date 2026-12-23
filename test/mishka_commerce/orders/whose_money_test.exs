@@ -12,6 +12,7 @@ defmodule MishkaCommerce.Orders.WhoseMoneyTest do
   import MishkaCommerce.Test.Sales
   import MishkaCommerce.Test.Shop, except: [orders: 1, paid: 3]
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.{Buyers, Pay}
   alias MishkaCommerce.Orders.{Counting, Placing}
   alias MishkaCommerce.Test.{Orders, Provider, Shop}
@@ -187,8 +188,8 @@ defmodule MishkaCommerce.Orders.WhoseMoneyTest do
         |> segment(:studios, [{"tag", "has", "Studio"}])
 
       world = discount(world, :club, code: "CLUB", segment_id: thing(world, :studios).id)
-      applied = price(world, "CLUB", by: :mara, cart: [minor: 5000])
-      assert applied.off_minor == 500
+      applied = price(world, "CLUB", by: :mara, cart: [costs: "50"])
+      assert Amount.plain(applied.off) == "5.00"
 
       line = %{
         reference: "line",

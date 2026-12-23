@@ -74,7 +74,8 @@ defmodule MishkaCommerce.CodeDesignTest do
 
   @makes %{"lib/mishka_commerce/amount.ex" => "it checks the text first"}
 
-  @not_names [:amount, :least, :most]
+  # Names an amount shares with a text, a number or a list elsewhere.
+  @not_names [:amount, :given, :least, :most]
 
   @rounds %{"lib/mishka_commerce/amount.ex" => "the one place that says half up"}
 
@@ -403,7 +404,8 @@ defmodule MishkaCommerce.CodeDesignTest do
   defp many_needed({:present, _, [{:@, _, _fields}]}), do: true
   defp many_needed(_other), do: false
 
-  defp amounts, do: for({_resource, %{name: name}} <- fields(MishkaCommerce.Amount), do: name)
+  defp amounts,
+    do: for({_resource, %{name: name}} <- fields(MishkaCommerce.Amount), uniq: true, do: name)
 
   defp fields(type) do
     for resource <- Domain.resources(MishkaCommerce) -- @brought,

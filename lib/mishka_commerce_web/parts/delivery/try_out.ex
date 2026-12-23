@@ -18,7 +18,6 @@ defmodule MishkaCommerceWeb.Parts.Delivery.TryOut do
   alias MishkaCommerce.Amount
   alias MishkaCommerce.Catalogue
   alias MishkaCommerce.Delivery
-  alias MishkaCommerce.Delivery.Helpers.WholeNumbers
   alias MishkaCommerce.Delivery.{Kinds, Places}
   alias MishkaCommerce.Offers.Examples
   alias MishkaCommerce.Plugin.ProductKind.Sold
@@ -48,7 +47,7 @@ defmodule MishkaCommerceWeb.Parts.Delivery.TryOut do
     %{lines: picked} =
       site_id |> Examples.carts(currency) |> Enum.find(&(to_string(&1.key) == size))
 
-    lines = Enum.map(picked, &(&1 |> line() |> WholeNumbers.line(currency)))
+    lines = Enum.map(picked, &line/1)
     weighed = Enum.filter(lines, &(&1.delivered and is_integer(&1.weight_grams)))
     unweighed = Enum.filter(lines, &(&1.delivered and is_nil(&1.weight_grams)))
 
@@ -63,13 +62,13 @@ defmodule MishkaCommerceWeb.Parts.Delivery.TryOut do
 
   defp line(%{variant: nil} = thing) do
     thing
-    |> Map.take([:name, :quantity, :unit_minor])
+    |> Map.take([:name, :quantity, :unit])
     |> Map.merge(%{weight_grams: @weight, delivered: true})
   end
 
   defp line(%{variant: %{product: product} = variant} = thing) do
     thing
-    |> Map.take([:name, :quantity, :unit_minor])
+    |> Map.take([:name, :quantity, :unit])
     |> Map.merge(%{
       variant_id: variant.id,
       kind: product.kind,

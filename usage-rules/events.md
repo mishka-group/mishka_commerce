@@ -33,7 +33,7 @@ A module that is a plain mishka_installer hook on the event runs too, for every 
 | `commerce:store:before_create` | now | `store`: a map of `site_id` and `order_prefix`, as there is no profile yet | nothing | the site is made no store, and the installer shows the sentence |
 | `commerce:store:before_pause` | now | `store`: the `MishkaCommerce.Store.StoreProfile` | nothing | refused on `state`; the store stays open |
 | `commerce:customer:before_merge` | now | `customer`: who stays; `other`: who is merged into them | nothing | refused on `id`; both stay |
-| `commerce:discount:before_apply` | now | `discount`: its `id`, `name` and `kind`; `cart`; `amount_minor`: what it takes off | `amount_minor` | this discount takes nothing off, and the buyer reads the sentence |
+| `commerce:discount:before_apply` | now | `discount`: its `id`, `name` and `kind`; `cart`; `amount`: what it takes off, as `Money` | `amount` | this discount takes nothing off, and the buyer reads the sentence |
 | `commerce:tax:before_calculate` | now | `lines`: each with `reference`, `amount` and `quantity`; `address`; `currency` | `lines` | the tax is not worked out, so the checkout stops with the sentence |
 | `commerce:order:before_place` | now | `order`: the facts of the order, with no number yet | nothing | no order is made. A payment that is there waits for a person of the store, who reads the sentence |
 | `commerce:order:before_step` | now | `order`; `step`: the key of the step it is about to reach | nothing | refused on `step_key`; the order stays where it is. Not asked when the money brings it to Paid |

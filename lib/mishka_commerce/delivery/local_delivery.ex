@@ -28,8 +28,9 @@ defmodule MishkaCommerce.Delivery.LocalDelivery do
   alias MishkaCmsCore.Runtime.Resources.Changes.TenantFromSite
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
   alias MishkaCommerce.Amount
-  alias MishkaCommerce.Delivery.Changes.{InCurrency, TidyPostcodes}
+  alias MishkaCommerce.Delivery.Changes.TidyPostcodes
   alias MishkaCommerce.Delivery.Validations.Reaches
+  alias MishkaCommerce.Store.Changes.InCurrency
   alias MishkaCommerce.Store.Validations.OfStore
 
   @amounts [:price, :smallest]

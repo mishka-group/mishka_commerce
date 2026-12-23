@@ -25,7 +25,9 @@ defmodule MishkaCommerce.Test.Offers do
 
   require Ash.Query
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Buyers.Segment
+  alias MishkaCommerce.Money, as: Old
   alias MishkaCommerce.Offers
   alias MishkaCommerce.Offers.{Cart, Discount, DiscountUse}
   alias MishkaCommerce.Test.World
@@ -39,8 +41,19 @@ defmodule MishkaCommerce.Test.Offers do
     known = %{name: word, kind: "percent", percent: 10, code: code(), once_per_customer: false}
 
     world
-    |> thing(name, create!(world, Discount, Map.merge(known, Map.new(facts))))
+    |> thing(name, create!(world, Discount, known |> Map.merge(Map.new(facts)) |> paid(world)))
     |> again(name)
+  end
+
+  @doc "The facts of a discount, an amount said as text (`\"5.00\"`) in the currency of the store."
+  @spec paid(map(), World.t()) :: map()
+  def paid(facts, world),
+    do: in_currency(facts, [:amount, :cart_from], store(world).profile.currency)
+
+  defp in_currency(facts, names, currency) do
+    for {name, "" <> text} <- Map.take(facts, names),
+        into: facts,
+        do: {name, Amount.of(currency, text)}
   end
 
   @doc "A code no other test uses."
@@ -67,15 +80,22 @@ defmodule MishkaCommerce.Test.Offers do
     thing(world, name, create!(world, Segment, %{name: word, conditions: rows}))
   end
 
-  @doc "A cart of the store's own currency. `facts` are the cart's; `minor:` is what its one line costs."
+  @doc """
+  A cart of the store's own currency. `facts` are the cart's, an amount as text (`"48.00"`); `costs:` is what its one line
+  costs.
+  """
   @spec cart(World.t(), keyword()) :: Cart.t()
   def cart(world, facts \\ []) do
-    {minor, facts} = Keyword.pop(facts, :minor, 4_800)
-    line = %{id: "line", unit_minor: minor, quantity: 1}
+    {costs, facts} = Keyword.pop(facts, :costs, "48")
+    known = [currency: store(world).profile.currency, delivery: "7"]
+    facts = known |> Keyword.merge(facts) |> Map.new()
+    lines = Map.get(facts, :lines, [%{id: "line", unit: costs, quantity: 1}])
+    lines = Enum.map(lines, &in_currency(&1, [:unit], facts.currency))
 
     {:ok, cart} =
-      %{currency: store(world).profile.currency, lines: [line], delivery_minor: 700}
-      |> Map.merge(Map.new(facts))
+      facts
+      |> in_currency([:delivery], facts.currency)
+      |> Map.put(:lines, lines)
       |> Cart.builder()
 
     cart
@@ -134,7 +154,7 @@ defmodule MishkaCommerce.Test.Offers do
       customer: customer,
       named: Keyword.get(opts, :named, false),
       cart: cart,
-      sales_minor: applied.total_minor,
+      sales_minor: Old.from_pay(applied.total).minor,
       orders_before: &orders_of(&1, site_id)
     }
 

@@ -15,6 +15,8 @@ defmodule MishkaCommerce.TenantTest do
 
   alias MishkaCmsCore.Test.Factory, as: Core
 
+  alias MishkaCommerce.Amount
+
   alias MishkaCommerce.Buyers.{
     Address,
     Consent,
@@ -183,8 +185,9 @@ defmodule MishkaCommerce.TenantTest do
       |> Map.merge(%{
         order_id: Ash.UUID.generate(),
         currency: "USD",
-        amount_minor: 100,
-        sales_minor: 900,
+        amount: Amount.of("USD", 1),
+        delivery: Amount.of("USD", 0),
+        sales: Amount.of("USD", 9),
         day: ~D[2026-12-22]
       })
 

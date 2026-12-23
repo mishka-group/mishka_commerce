@@ -14,6 +14,7 @@ defmodule MishkaCommerce.Delivery.SettledTest do
   alias MishkaCommerce.Carts.Snapshot
   alias MishkaCommerce.Delivery
   alias MishkaCommerce.Delivery.{Answer, Rates, Request, ShippingRate, Told}
+  alias MishkaCommerce.Money, as: Old
   alias MishkaCommerce.Test
 
   @offer %{
@@ -131,14 +132,23 @@ defmodule MishkaCommerce.Delivery.SettledTest do
   end
 
   describe "what the order keeps" do
+    defp nothing, do: Amount.of("USD", 0)
+
     defp free_delivery(minor) do
-      part = %{discount_id: "one", name: "Free", kind: "free_delivery", delivery_minor: minor}
+      part = %{
+        discount_id: "one",
+        name: "Free",
+        kind: "free_delivery",
+        amount: nothing(),
+        delivery: Old.at(minor, "USD")
+      }
 
       %{
         currency: "USD",
-        items_minor: 4_800,
-        delivery_off_minor: minor,
-        total_minor: 4_800,
+        items: Amount.of("USD", 48),
+        off: nothing(),
+        delivery_off: Old.at(minor, "USD"),
+        total: Amount.of("USD", 48),
         plain: nil,
         parts: [part]
       }

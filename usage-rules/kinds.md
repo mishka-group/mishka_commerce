@@ -160,9 +160,10 @@ defmodule MishkaCommerce.Test.Kinds.SecondCheaper do
   @impl true
   def take_off(%{"percent" => percent}, lines, _currency) do
     off =
-      for {%{id: id, unit_minor: unit, quantity: quantity}, _left} <- lines,
-          into: %{},
-          do: {id, div(unit * div(quantity, 2) * percent, 100)}
+      for {%{id: id, unit: unit, quantity: quantity}, _left} <- lines, into: %{} do
+        cheaper = Money.mult!(unit, div(quantity, 2))
+        {id, Amount.percent(cheaper, percent)}
+      end
 
     {:ok, off}
   end
@@ -170,9 +171,9 @@ end
 ```
 
 - `fields/0` is a guarded_struct of what a seller fills in, or `nil`. It is checked as the discount is saved.
-- `take_off/3` gets each line that counts with what is left of it, in the smallest unit of the currency, and answers what
-  comes off by the line's id. It runs at every price: pure, no query. More than what is left is cut, and one that raises
-  takes nothing off.
+- `take_off/3` gets each line that counts, its `unit` as a `Money`, with what is left of it, and answers what comes off by the
+  line's id, as `Money` of the cart's currency. It runs at every price: pure, no query. More than what is left is cut. An amount in
+  another currency or with part of a cent takes nothing off that line, and one that raises takes nothing off at all.
 
 ```elixir
 defmodule MishkaCommerce.Test.Kinds.SecondCheaperTest do

@@ -34,10 +34,11 @@ defmodule MishkaCommerce.Delivery.ShippingRate do
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
   alias MishkaCommerce.Amount
   alias MishkaCommerce.Delivery.Calculations.WeightUnit
-  alias MishkaCommerce.Delivery.Changes.{InCurrency, OfItsKind, Placed}
+  alias MishkaCommerce.Delivery.Changes.{OfItsKind, Placed}
   alias MishkaCommerce.Delivery.{Kinds, ShippingZone}
   alias MishkaCommerce.Delivery.Validations.{Fits, Priced}
   alias MishkaCommerce.Resources.Changes.SealSecrets
+  alias MishkaCommerce.Store.Changes.InCurrency
   alias MishkaCommerce.Store.Validations.OfStore
 
   @amounts [:price, :per_kg, :free_from]
