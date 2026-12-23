@@ -72,7 +72,7 @@ defmodule MishkaCommerce.Pay.ConnectionTest do
   end
 
   describe "a set of keys" do
-    if Code.ensure_loaded?(Bank) do
+    if by_hand?() do
       test "a live key is refused among the test keys, and the reverse" do
         world = world() |> store(:kiln) |> connected() |> person(:owner)
 
@@ -165,7 +165,7 @@ defmodule MishkaCommerce.Pay.ConnectionTest do
       assert {:error, _none} = Credentials.fetch("paypal", Tenant.name(kiln, :test))
     end
 
-    if Code.ensure_loaded?(Bank) do
+    if by_hand?() do
       test "the keys say whose they are by the store's own name, however it was asked" do
         world = world() |> store(:kiln) |> connected()
         own = Tenant.name(site_id(world), :test)
@@ -211,7 +211,7 @@ defmodule MishkaCommerce.Pay.ConnectionTest do
   end
 
   test "a provider with no keys is live by itself, with a text for each of its ways" do
-    if :offline_payment in MishkaPay.Ash.Resource.Kinds.kinds() do
+    if by_hand?() do
       world = world() |> store(:kiln) |> person(:owner)
       connection = MishkaCommerce.connect_provider!(%{provider: "offline"}, as(world))
       assert %{mode: :live, state: :on} = connection

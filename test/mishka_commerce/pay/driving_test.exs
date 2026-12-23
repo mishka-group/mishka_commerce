@@ -6,14 +6,12 @@ defmodule MishkaCommerce.Pay.DrivingTest do
   # Money finds its order though what heard of it died, and an order is written once however often it is told.
   use MishkaCommerce.Test.Case, async: true
 
-  import MishkaCommerce.Test.Pay, only: [connected: 3, payments: 1, worked: 1]
+  import MishkaCommerce.Test.Pay, only: [by_hand?: 0, connected: 3, payments: 1, worked: 1]
   import MishkaCommerce.Test.Shop
 
   alias MishkaCommerce.Pay
   alias MishkaCommerce.Pay.{Moves, Payment}
   alias MishkaCommerce.Test.{Orders, Provider}
-
-  defp by_hand?, do: :mark_paid in Enum.map(Ash.Resource.Info.actions(Payment), & &1.name)
 
   # As the scheduler finds them: due, whatever store they are of.
   defp due(world) do

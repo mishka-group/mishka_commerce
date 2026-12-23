@@ -17,6 +17,8 @@ defmodule MishkaCommerce.Pay.Samples do
   A payment by hand is in the store's own book too (`MishkaCommerce.Pay.OfflinePayment`), under an id of that book, so a person can say that
   its money came. A row an older seed wrote without that is mended by the next one.
 
+  With a mishka_pay that has no payment by hand, an order of the data that is paid so is paid by card (`Dev.Samples.rows/2`).
+
   A payment is not told by a provider here, so its row is written as it would be after that. Its `reference` is the number
   of the order, and `order_id/2` is the id the order's own sample takes.
   """
@@ -25,9 +27,7 @@ defmodule MishkaCommerce.Pay.Samples do
 
   alias MishkaCommerce.Dev.{Sample, Samples}
   alias MishkaCommerce.{Money, Settings}
-  alias MishkaCommerce.Pay.{Checkout, Keys, OfflinePayment, Payment, TaxRegistration, Tenant}
-  alias MishkaPay.MoneyReceived
-  alias MishkaPay.Providers.Offline.Ledger
+  alias MishkaCommerce.Pay.{Checkout, Keys, Payment, TaxRegistration, Tenant}
 
   @no_key "a-sample-and-no-key"
   @connected %{
@@ -221,47 +221,55 @@ defmodule MishkaCommerce.Pay.Samples do
 
   defp write(row, %{site_id: site_id}), do: Ash.Seed.seed!(Payment, row, tenant: site_id)
 
-  defp booked(%{provider: "offline"} = row, %{actor: %{name: by}}) do
-    new = %Ledger{
-      id: book_id(row),
-      tenant: row.tenant,
-      request_key: book_id(row),
-      reference: row.reference,
-      amount: Elixir.Money.new!(row.currency, row.amount),
-      method: row.way,
-      opened_at: row.provider_created_at,
-      livemode: row.key_set == :live
-    }
-
-    {:ok, kept} = new |> with_money(row, by) |> OfflinePayment.open_payment()
-    %{row | provider_id: kept.id}
-  end
-
+  defp booked(%{provider: "offline"} = row, sample), do: in_the_book(row, sample)
   defp booked(row, _sample), do: row
 
-  defp with_money(new, %{amount_captured: nil}, _by), do: new
+  if :offline_payment in MishkaPay.Ash.Resource.Kinds.kinds() do
+    alias MishkaPay.MoneyReceived
+    alias MishkaPay.Providers.Offline.Ledger
 
-  defp with_money(new, %{amount_captured: came} = row, by) do
-    money = %MoneyReceived{
-      provider: "offline",
-      payment_id: new.id,
-      amount: Elixir.Money.new!(row.currency, came),
-      reference: row.reference,
-      by: by,
-      received_at: row.provider_created_at
-    }
+    defp in_the_book(%{provider: "offline"} = row, %{actor: %{name: by}}) do
+      new = %Ledger{
+        id: book_id(row),
+        tenant: row.tenant,
+        request_key: book_id(row),
+        reference: row.reference,
+        amount: Elixir.Money.new!(row.currency, row.amount),
+        method: row.way,
+        opened_at: row.provider_created_at,
+        livemode: row.key_set == :live
+      }
 
-    {:ok, taken, _number} = Ledger.received(new, money)
-    taken
-  end
+      {:ok, kept} = new |> with_money(row, by) |> MishkaCommerce.Pay.OfflinePayment.open_payment()
+      %{row | provider_id: kept.id}
+    end
 
-  defp book_id(%{site_id: site_id, reference: number}) do
-    text =
-      :sha256
-      |> :crypto.hash("sample payment " <> site_id <> number)
-      |> Base.encode32(case: :lower)
+    defp with_money(new, %{amount_captured: nil}, _by), do: new
 
-    "off_" <> binary_part(text, 0, 26)
+    defp with_money(new, %{amount_captured: came} = row, by) do
+      money = %MoneyReceived{
+        provider: "offline",
+        payment_id: new.id,
+        amount: Elixir.Money.new!(row.currency, came),
+        reference: row.reference,
+        by: by,
+        received_at: row.provider_created_at
+      }
+
+      {:ok, taken, _number} = Ledger.received(new, money)
+      taken
+    end
+
+    defp book_id(%{site_id: site_id, reference: number}) do
+      text =
+        :sha256
+        |> :crypto.hash("sample payment " <> site_id <> number)
+        |> Base.encode32(case: :lower)
+
+      "off_" <> binary_part(text, 0, 26)
+    end
+  else
+    defp in_the_book(row, _sample), do: row
   end
 
   defp decimal(minor, currency) do

@@ -49,6 +49,12 @@ The names are in [test-kit.md](test-kit.md); the shape is the rule for what an a
    nothing.
 6. The suite's setup (registry, repo, Oban, sweep) runs once in `test_helper.exs`, not per test.
 
+## Which libraries are under test
+
+CI tests against the **released** `mishka_pay`, core and gervaz, the lab against the **unreleased** ones in the folders beside this one, so a
+green lab does not prove CI. What only a newer library has is asked for in one place: a payment by hand is `Test.Pay.by_hand?/0` in a test and
+`Pay.Keys.by_hand?/1` in the code. A page offers nothing the library does not have.
+
 ## Speed
 
 A store costs about 16 ms and 23 queries, with a person in it 18 ms and 28. The first use of an event in

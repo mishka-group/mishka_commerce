@@ -30,3 +30,4 @@ jobs:
       # the migrations are generated here, never committed.
       postgres: true
       pre-test: mix ash.codegen ci
+      partitions: 3

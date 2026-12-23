@@ -7,6 +7,8 @@ defmodule MishkaCommerce.Dev.SamplesTest do
   # says what it is in the application's environment.
   use MishkaCommerce.DataCase, async: false
 
+  import MishkaCommerce.Test.Pay, only: [by_hand?: 0]
+
   alias MishkaCmsCore.Accounts.User
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCmsCore.Runtime.States.SettingsState
@@ -14,7 +16,6 @@ defmodule MishkaCommerce.Dev.SamplesTest do
   alias MishkaCommerce.Hooks.Seed
   alias MishkaCommerce.Pay.Payment
   alias MishkaCommerce.Test
-  alias MishkaCommerce.Test.Bank
 
   setup do
     settings = SettingsState.snapshot()
@@ -114,7 +115,7 @@ defmodule MishkaCommerce.Dev.SamplesTest do
         {providers, payments != [], countries}
       end
 
-    by_hand = if Code.ensure_loaded?(Bank), do: ["offline"], else: []
+    by_hand = if by_hand?(), do: ["offline"], else: []
 
     assert paid == [
              {by_hand ++ ["stripe"], true, []},

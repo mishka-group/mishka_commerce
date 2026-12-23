@@ -14,6 +14,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SampleOrdersTest do
   # Not async: `localhost` is served from the node's site cache (`MishkaCommerce.ConnCase`).
   use MishkaCommerce.ConnCase, async: false
 
+  import MishkaCommerce.Test.Pay, only: [by_hand?: 0]
+
   require Ash.Query
 
   alias MishkaCmsCore.Runtime.States.SettingsState
@@ -173,7 +175,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SampleOrdersTest do
     assert silent == []
     assert odd == []
 
-    assert came != [] and Enum.all?(came, fn {_number, words} -> words =~ "paid" end),
+    assert (came != [] or not by_hand?()) and
+             Enum.all?(came, fn {_number, words} -> words =~ "paid" end),
            inspect(came)
 
     assert tried |> Enum.map(&elem(&1, 1)) |> Enum.uniq() |> length() > 5

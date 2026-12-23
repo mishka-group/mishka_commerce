@@ -9,7 +9,7 @@ defmodule MishkaCommerce.Orders.SellerTest do
 
   import MishkaCommerce.Test.Buyers, only: [customer: 3]
   import MishkaCommerce.Test.Catalogue, only: [live: 2, variant: 2]
-  import MishkaCommerce.Test.Pay, only: [connected: 3]
+  import MishkaCommerce.Test.Pay, only: [by_hand?: 0, connected: 3]
   import MishkaCommerce.Test.Sales
   import MishkaCommerce.Test.Shop, except: [orders: 1, paid: 3]
   import MishkaCommerce.Test.Stock, only: [assert_stock: 3, stocked: 3]
@@ -183,14 +183,16 @@ defmodule MishkaCommerce.Orders.SellerTest do
       assert %{total_minor: 10_000} = now(world, :sale)
     end
 
-    test "that waits for a transfer waits for the new sum", %{world: world} do
-      world = world |> connected("offline", mode: :live) |> waits(2)
-      {:ok, order} = Paying.by_hand(now(world, :sale), "offline:bank_transfer")
-      assert %{payment_state: :awaiting, payment_way: "offline:bank_transfer"} = order
-      assert {:ok, %{order: order, trouble: nil}} = changes(world, 1)
-      assert Paying.waiting(order).amount == Decimal.new("50.00")
-      assert needs_you(world) == []
-      assert {:ok, %{payment_state: :paid, paid_minor: 5000}} = Paying.came(order, as(world))
+    if by_hand?() do
+      test "that waits for a transfer waits for the new sum", %{world: world} do
+        world = world |> connected("offline", mode: :live) |> waits(2)
+        {:ok, order} = Paying.by_hand(now(world, :sale), "offline:bank_transfer")
+        assert %{payment_state: :awaiting, payment_way: "offline:bank_transfer"} = order
+        assert {:ok, %{order: order, trouble: nil}} = changes(world, 1)
+        assert Paying.waiting(order).amount == Decimal.new("50.00")
+        assert needs_you(world) == []
+        assert {:ok, %{payment_state: :paid, paid_minor: 5000}} = Paying.came(order, as(world))
+      end
     end
   end
 
@@ -262,29 +264,35 @@ defmodule MishkaCommerce.Orders.SellerTest do
       assert {:ok, %{tax_minor: 1000, more_minor: ^total}} = Changing.bill(order, asked)
     end
 
-    test "whose payment is in no book of the store says so in words", %{world: world} do
-      world = connected(world, "offline", mode: :live)
-      {:ok, %{order: order}} = made(world, %{pay: "offline:bank_transfer"})
-      payment = Paying.waiting(order)
-      Ash.Seed.update!(payment, %{provider_id: "elsewhere"}, tenant: site_id(world))
-      assert {:error, "Nothing was changed: " <> _why} = Paying.came(order, as(world))
+    if by_hand?() do
+      test "whose payment is in no book of the store says so in words", %{world: world} do
+        world = connected(world, "offline", mode: :live)
+        {:ok, %{order: order}} = made(world, %{pay: "offline:bank_transfer"})
+        payment = Paying.waiting(order)
+        Ash.Seed.update!(payment, %{provider_id: "elsewhere"}, tenant: site_id(world))
+        assert {:error, "Nothing was changed: " <> _why} = Paying.came(order, as(world))
+      end
     end
 
-    test "that was handed over is done once its money comes, and only then", %{world: world} do
-      world = connected(world, "offline", mode: :live)
-      assert {:ok, %{order: order, trouble: nil}} = made(world, %{pay: "offline:bank_transfer"})
-      assert %{payment_state: :awaiting, state: :open, step_key: "placed"} = order
-      assert Enum.map(MishkaCommerce.Orders.path(order), & &1.key) == ~w(placed paid delivered)
-      assert {:ok, order} = Paying.came(order, as(world))
-      assert %{payment_state: :paid, state: :done, step_key: "delivered"} = order
-      assert_stock(world, :mug, to_sell: 3)
+    if by_hand?() do
+      test "that was handed over is done once its money comes, and only then", %{world: world} do
+        world = connected(world, "offline", mode: :live)
+        assert {:ok, %{order: order, trouble: nil}} = made(world, %{pay: "offline:bank_transfer"})
+        assert %{payment_state: :awaiting, state: :open, step_key: "placed"} = order
+        assert Enum.map(MishkaCommerce.Orders.path(order), & &1.key) == ~w(placed paid delivered)
+        assert {:ok, order} = Paying.came(order, as(world))
+        assert %{payment_state: :paid, state: :done, step_key: "delivered"} = order
+        assert_stock(world, :mug, to_sell: 3)
+      end
     end
 
-    test "that is paid and handed over is delivered", %{world: world} do
-      world = connected(world, "offline", mode: :live)
-      facts = %{pay: "offline:bank_transfer", paid: true}
-      assert {:ok, %{order: order, trouble: nil}} = made(world, facts)
-      assert %{payment_state: :paid, state: :done, step_key: "delivered"} = order
+    if by_hand?() do
+      test "that is paid and handed over is delivered", %{world: world} do
+        world = connected(world, "offline", mode: :live)
+        facts = %{pay: "offline:bank_transfer", paid: true}
+        assert {:ok, %{order: order, trouble: nil}} = made(world, facts)
+        assert %{payment_state: :paid, state: :done, step_key: "delivered"} = order
+      end
     end
 
     test "with a link has the page its buyer pays on", %{world: world} do
