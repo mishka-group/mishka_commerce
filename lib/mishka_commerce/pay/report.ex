@@ -12,6 +12,11 @@ defmodule MishkaCommerce.Pay.Report do
       Report.sums(report, &(&1.provider == "stripe"))
       #=> %{through: 41, failed: 3, rate: 0.93, paid: %Money{}, fees: %Money{}, back: %Money{}}
 
+  `paid` is what the providers took. Money that is only held went through, and is no part of it until it is taken; of a
+  payment that was taken in part, the part counts.
+
+  A page that has the report hands it to the rows it reads (`known/1`), so they do not ask for it again.
+
   Only real money of this store counts (the calculation `sale?` of `MishkaCommerce.Pay.Payment`). An amount in a
   currency the store charged in before is counted as a payment and left out of the sums. One query answers all of it. It
   is written with Ecto over the action's own query, since Ash has no "group by".
@@ -25,7 +30,8 @@ defmodule MishkaCommerce.Pay.Report do
   alias MishkaCommerce.Money
   alias MishkaCommerce.Pay.Payment
 
-  @through [:paid, :partially_refunded, :refunded, :authorized]
+  @taken [:paid, :partially_refunded, :refunded]
+  @through [:authorized | @taken]
   @reasons [:declined, :bank_check, :no_money, :another]
   @no_money ~w(insufficient_funds withdrawal_count_limit_exceeded card_velocity_exceeded)
   @declined ~w(card_declined generic_decline do_not_honor do_not_try_again call_issuer expired_card incorrect_cvc
@@ -45,6 +51,15 @@ defmodule MishkaCommerce.Pay.Report do
     %{currency: currency} = MishkaCommerce.public_store_profile!(tenant: site_id)
     %{currency: currency, groups: groups(site_id)}
   end
+
+  @doc "What a page that has the `report` already hands to a read of `ProviderRow` or `WayRow`, so it is not made again."
+  @spec known(t()) :: map()
+  def known(report), do: %{pay_report: report}
+
+  @doc "The report a read was handed, or one that is read as `scope` says."
+  @spec for_rows(Ash.Query.t(), keyword()) :: t()
+  def for_rows(%{context: %{pay_report: report}}, _scope), do: report
+  def for_rows(_query, scope), do: MishkaCommerce.payment_report!(scope)
 
   defp groups(site_id) do
     {:ok, sales} =
@@ -72,7 +87,7 @@ defmodule MishkaCommerce.Pay.Report do
           risk_level: payment.risk_level,
           currency: payment.currency,
           count: count(payment.id),
-          amount: sum(payment.amount),
+          amount: sum(coalesce(payment.amount_captured, payment.amount)),
           refunded: sum(payment.amount_refunded),
           fees: type(sum(payment.fee_minor), :integer)
         }
@@ -87,7 +102,7 @@ defmodule MishkaCommerce.Pay.Report do
     groups = Enum.filter(groups, which)
     through = Enum.filter(groups, &(&1.status in @through))
     failed = groups |> Enum.filter(&(&1.status == :failed)) |> count()
-    ours = Enum.filter(through, &(&1.currency == currency))
+    ours = Enum.filter(through, &(&1.currency == currency and &1.status in @taken))
 
     %{
       through: count(through),

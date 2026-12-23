@@ -6,10 +6,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.TaxTest do
   # Not async: `localhost` is served from the node's site cache (`MishkaCommerce.ConnCase`).
   use MishkaCommerce.ConnCase, async: false
 
-  import MishkaCommerce.Test.Pay, only: [bank: 1, made_up: 2]
+  import MishkaCommerce.Test.Pay, only: [bank: 1, made_up: 2, tax_tended: 1]
 
   alias MishkaCommerce.{Settings, Test}
-  alias MishkaCommerce.Test.Hooks
+  alias MishkaCommerce.Test.{Hooks, Provider}
+  alias MishkaCommerce.Topics
 
   @moduletag :store
   @path "/admin/dashboard/commerce/tax"
@@ -34,8 +35,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.TaxTest do
     view
   end
 
-  defp place!(store, country \\ "DE"),
-    do: MishkaCommerce.collect_tax!(%{country: country}, scope(store))
+  defp place!(store, country \\ "DE") do
+    place = MishkaCommerce.collect_tax!(%{country: country}, scope(store))
+    tax_tended(store.site.id)
+    place
+  end
 
   test "a place is added at the tax service, and stopped after a question", %{
     site: site,
@@ -58,12 +62,76 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.TaxTest do
              MishkaCommerce.tax_places!(:test, scope(store))
 
     assert words(view, "commerce-tax-places-card") =~ "Germany"
+    assert words(view, "commerce-tax-places-card") =~ "Being asked for"
+    assert words(view, "commerce-tax-stat-places") =~ "0"
+
+    tax_tended(site.id)
+    at_rest(view)
+    assert words(view, "commerce-tax-places-card") =~ "Since"
+    assert words(view, "commerce-tax-stat-places") =~ "1"
 
     send(view.pid, {:row_action, "tax_stop", %{"id" => place.id}})
     assert unmarked(render(view)) =~ "Stop collecting tax in Germany?"
     view |> element("[data-role=gervaz-question] form") |> render_submit()
     at_rest(view)
+    assert words(view, "commerce-tax-places-card") =~ "Being stopped"
+    tax_tended(site.id)
+    at_rest(view)
+    refute words(view, "commerce-tax-places-card") =~ "Germany"
     assert MishkaCommerce.tax_places!(:test, scope(store)) == []
+  end
+
+  test "a press waits for no provider, and a place it refuses says why with a way on", %{
+    site: site,
+    store: store
+  } do
+    provider = Provider.start()
+    Provider.set(provider, down: true)
+    %{id: id} = place = place!(store)
+    view = opened(site)
+    assert words(view, "commerce-tax-places-card") =~ "has not answered yet"
+
+    Provider.set(provider, down: false, says: {"registrations", 400})
+    send(view.pid, {:row_action, "tax_again", %{"id" => id}})
+    at_rest(view)
+    assert words(view, "commerce-tax-places-card") =~ "Being asked for"
+    assert Provider.now(provider).places == %{}
+
+    tax_tended(site.id)
+    at_rest(view)
+    assert words(view, "commerce-tax-places-card") =~ "Could not start"
+    assert words(view, "commerce-tax-places-card") =~ "Try again"
+
+    MishkaCommerce.stop_collecting_tax!(place, scope(store))
+
+    tax_tended(site.id)
+    at_rest(view)
+    assert words(view, "commerce-tax-places-card") =~ "Could not stop"
+  end
+
+  test "what a cart is charged stays while the store goes on, and is asked once", %{
+    site: site,
+    store: store
+  } do
+    place = place!(store)
+    view = opened(site)
+    press = "[data-testid='commerce-tax-try-place-#{place.id}']"
+    view |> element(press) |> render_click()
+    at_rest(view)
+    assert_received {:asked, "POST", "/v1/tax/calculations", _key, _params}
+
+    Topics.tell("products", :changed, place.id, site.id)
+    at_rest(view)
+    assert words(view, "commerce-tax-answer-total") =~ "$24.00"
+
+    view |> element(press) |> render_click()
+    at_rest(view)
+    assert words(view, "commerce-tax-answer-total") =~ "$24.00"
+    refute_received {:asked, "POST", "/v1/tax/calculations", _key, _params}
+
+    MishkaCommerce.stop_collecting_tax!(place, scope(store))
+    at_rest(view)
+    refute has_element?(view, "[data-testid=commerce-tax-answer-total]")
   end
 
   test "a cart is tried at the service, on a press alone", %{site: site, store: store} do

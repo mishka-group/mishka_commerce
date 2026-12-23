@@ -30,9 +30,16 @@ defmodule MishkaCommerceWeb.Shared.StoreSwitch do
     end)
   end
 
-  @doc "Turns the setting `key` of `area` over, in the store of the page's `site_id`, and says so."
-  @spec flip(Socket.t(), String.t(), module(), (Socket.t() -> Socket.t())) :: Socket.t()
-  def flip(%{assigns: %{site_id: site_id, current_user: actor}} = socket, key, area, refresh) do
+  @doc """
+  Turns the setting `key` of `area` over, in the store of the page's `site_id`, and says so.
+
+  With `undo: fn on? -> what end` the toast has an Undo button: `what` is given to the page as
+  `MishkaGervaz.Toast.push/4` says, and `on?` is what the setting is now.
+  """
+  @spec flip(Socket.t(), String.t(), module(), (Socket.t() -> Socket.t()), keyword()) ::
+          Socket.t()
+  def flip(socket, key, area, refresh, opts \\ []) do
+    %{site_id: site_id, current_user: actor} = socket.assigns
     on? = not Settings.get(key, site_id)
 
     case Settings.put(actor, key, on?, site_id) do
@@ -44,10 +51,13 @@ defmodule MishkaCommerceWeb.Shared.StoreSwitch do
             do: gettext("{$what}: on now.", said),
             else: gettext("{$what}: off now.", said)
 
-        socket |> refresh.() |> Toast.push(:ok, sentence)
+        socket |> refresh.() |> Toast.push(:ok, sentence, undo(opts[:undo], on?))
 
       {:error, error} ->
         Toast.push(socket, :error, Refusal.sentence(error))
     end
   end
+
+  defp undo(nil, _on?), do: []
+  defp undo(what, on?), do: [undo: what.(on?)]
 end

@@ -28,6 +28,11 @@ defmodule MishkaCommerce.Pay.GoingBack do
       field :at, String.t(),
         derives: "validate(optional=[string])",
         doc: "When the provider said yes, as ISO 8601 text."
+
+      field :outside, integer(),
+        default: 0,
+        derives: "validate(integer, min_len=0)",
+        doc: "What the provider's sum had by then that no refund of ours explains."
     end
   end
 
@@ -78,6 +83,30 @@ defmodule MishkaCommerce.Pay.GoingBack do
   @spec minor(payment()) :: non_neg_integer()
   def minor(payment),
     do: payment |> refunds() |> Enum.reject(&(&1.state == "seen")) |> Enum.sum_by(& &1.minor)
+
+  @doc """
+  Whether a payment that `refunded` minor units went back of has the refund `reference` in it, though its answer was
+  lost. Another refund whose answer was lost too may be the one it is: then nobody knows.
+  """
+  @spec in_sum?(payment(), String.t(), non_neg_integer()) :: boolean() | :unknown
+  def in_sum?(payment, reference, refunded) do
+    {[ours], others} = payment |> refunds() |> Enum.split_with(&(&1.reference == reference))
+    {open, known} = Enum.split_with(others, &(&1.state == "asked"))
+    more = refunded - ours.outside - Enum.sum_by(known, & &1.minor)
+
+    cond do
+      more < ours.minor -> false
+      more - Enum.sum_by(open, & &1.minor) < ours.minor -> :unknown
+      true -> true
+    end
+  end
+
+  @doc "What went back of a payment by nobody of ours, of the `refunded` minor units of its provider's sum."
+  @spec outside(payment(), non_neg_integer()) :: non_neg_integer()
+  def outside(payment, refunded) do
+    seen = for %{state: "seen", minor: minor} <- refunds(payment), do: minor
+    max(refunded - Enum.sum(seen), 0)
+  end
 
   defp kept(refunds), do: %{refunds: Enum.map(refunds, &plain/1)}
 

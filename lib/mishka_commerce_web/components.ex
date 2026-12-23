@@ -500,7 +500,7 @@ defmodule MishkaCommerceWeb.Components do
             <span :if={!@navigate}>{@label}</span>
           </div>
           <div class={[
-            "overflow-hidden text-xl font-semibold tracking-[-0.02em] text-[#17161a]",
+            "text-xl font-semibold tracking-[-0.02em] text-[#17161a] [overflow-wrap:anywhere] max-[400px]:text-base",
             space_font()
           ]}>
             <span class="mk-tick" id={"tick-#{:erlang.phash2({@label, @value})}"}>{@value}</span>

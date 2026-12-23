@@ -7,10 +7,14 @@ defmodule MishkaCommerce.Pay.TaxRegistration do
   A place a store collects tax in, with the tax number it prints there. The place is registered at the tax
   service of the store's payment provider, which works the tax of each cart out; Commerce keeps no rate.
 
-  `:collect` writes the row first, `:starting`, so a second person is refused by the database, then asks the
-  provider outside the transaction: the place is `:collecting` when it agreed, and the row goes away when it
-  refused. `:stop` tells the provider first. A cart is taxed there from then on, and an order that is placed never
-  changes. Registering with the tax office itself stays the seller's job.
+  No press asks the provider. `:collect` writes the row, `:starting`, and `:stop` makes it `:stopping`; both start the job
+  `:tend`, which asks the tax service (`MishkaCommerce.Pay.TaxPlacing`) until the place is `:collecting` or `:stopped`.
+  The identity `one_active` refuses a second person. What the service may be taxing is always one of `:of_mode`, with what
+  is in the way (`trouble`): `:try_again` asks once more, and `:stop` ends a place at any moment. `:forget` is for one the
+  service does not let go of, as when its keys are gone: the row is `:stopped`, and the seller ends it at the provider.
+
+  A cart is taxed there from `:collecting` on, and an order that is placed never changes. Registering with the tax office
+  itself stays the seller's job.
 
   A place is collected once for each set of keys (`key_set`): the provider's test account and its live one know
   nothing of each other.
@@ -24,7 +28,7 @@ defmodule MishkaCommerce.Pay.TaxRegistration do
     domain: MishkaCommerce,
     data_layer: AshPostgres.DataLayer,
     notifiers: [Ash.Notifier.PubSub],
-    extensions: [AshEvents.Events],
+    extensions: [AshEvents.Events, AshOban],
     fragments: [
       MishkaCommerce.Resources.Fragments.PaymentPolicies,
       MishkaCommerce.Pay.Fragments.TaxPlaces
@@ -32,7 +36,10 @@ defmodule MishkaCommerce.Pay.TaxRegistration do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  alias MishkaCommerce.Pay.Changes.AtTaxService
+  import AshOban.Changes.BuiltinChanges, only: [run_oban_trigger: 1]
+
+  alias MishkaCommerce.Pay.Changes.{TaxAccount, TendTaxPlace}
+  alias MishkaCommerce.Pay.Trouble
 
   @number_said dgettext_noop(
                  "errors",
@@ -51,7 +58,24 @@ defmodule MishkaCommerce.Pay.TaxRegistration do
 
   events do
     event_log MishkaCommerce.EventLog
-    only_actions [:collect, :stop, :write_number]
+    only_actions [:collect, :stop, :forget, :write_number]
+  end
+
+  oban do
+    triggers do
+      trigger :tend do
+        action :tend
+        where expr(not is_nil(tend_at) and tend_at <= now())
+        queue :commerce_pay
+        scheduler_cron "* * * * *"
+        max_attempts 1
+        lock_for_update? false
+        read_action :to_tend
+        use_tenant_from_record? true
+        worker_module_name __MODULE__.TendWorker
+        scheduler_module_name __MODULE__.TendScheduler
+      end
+    end
   end
 
   actions do
@@ -68,8 +92,14 @@ defmodule MishkaCommerce.Pay.TaxRegistration do
       filter expr(state != :stopped and key_set == ^arg(:key_set))
     end
 
+    read :to_tend do
+      description "The places of every store the job comes back to."
+      multitenancy :allow_global
+      pagination keyset?: true, required?: false
+    end
+
     create :collect do
-      description "Starts collecting tax in a place, at the tax service first."
+      description "Has the job start collecting tax in a place."
       primary? true
       accept [:country, :region, :tax_number]
       validate match(:country, ~r/\A[A-Z]{2}\z/)
@@ -79,27 +109,63 @@ defmodule MishkaCommerce.Pay.TaxRegistration do
         where: present(:tax_number),
         message: @number_said
 
-      change {AtTaxService, call: :collect}
+      change TaxAccount
+      change set_attribute(:tend_at, &DateTime.utc_now/0)
+      change run_oban_trigger(:tend)
     end
 
     update :stop do
-      description "Stops collecting tax there. Orders that are placed do not change."
+      description "Has the job stop collecting tax there. Orders that are placed do not change."
       primary? true
-      require_atomic? false
       accept []
-      validate attribute_does_not_equal(:state, :stopped)
-      change {AtTaxService, call: :stop}
+      change filter(expr(state in [:starting, :collecting]))
+      change set_attribute(:state, :stopping)
+      change set_attribute(:trouble, nil)
+      change set_attribute(:tend_at, &DateTime.utc_now/0)
+      change set_attribute(:tend_tries, 0)
+      change run_oban_trigger(:tend)
     end
 
-    update :system_started do
-      description "The tax service agreed."
-      accept [:provider_ref]
-      change set_attribute(:state, :collecting)
-      change set_attribute(:started_at, &DateTime.utc_now/0)
+    update :try_again do
+      description "Has the job ask the tax service once more, now."
+      accept []
+      change filter(expr(state in [:starting, :stopping]))
+      change set_attribute(:trouble, nil)
+      change set_attribute(:tend_at, &DateTime.utc_now/0)
+      change set_attribute(:tend_tries, 0)
+      change run_oban_trigger(:tend)
     end
 
-    destroy :system_undo do
-      description "The tax service refused, so it was never a place."
+    update :forget do
+      description "Takes a place off the list that the tax service does not end. The seller ends it there."
+      accept []
+      change filter(expr(state == :stopping and not is_nil(trouble)))
+      change set_attribute(:state, :stopped)
+      change set_attribute(:stopped_at, &DateTime.utc_now/0)
+      change set_attribute(:tend_at, nil)
+    end
+
+    update :tend do
+      description "Brings the place to where a person wants it, at the tax service."
+      accept []
+      require_atomic? false
+      transaction? false
+      change TendTaxPlace
+    end
+
+    update :system_tended do
+      description "Writes how far the place is at the tax service."
+
+      accept [
+        :state,
+        :provider_ref,
+        :started_at,
+        :stopped_at,
+        :trouble,
+        :tend_at,
+        :tend_tries,
+        :asked_at
+      ]
     end
 
     update :write_number do
@@ -114,7 +180,11 @@ defmodule MishkaCommerce.Pay.TaxRegistration do
   end
 
   policies do
-    policy action([:system_started, :system_undo]) do
+    bypass AshOban.Checks.AshObanInteraction do
+      authorize_if always()
+    end
+
+    policy action([:to_tend, :tend, :system_tended]) do
       forbid_if always()
     end
   end
@@ -127,7 +197,6 @@ defmodule MishkaCommerce.Pay.TaxRegistration do
     publish_all :create, ["area", "payments", "changed"]
     publish_all :update, ["tax_registration", [nil, :site_id], "updated"]
     publish_all :update, ["area", "payments", "changed"]
-    publish_all :destroy, ["tax_registration", [nil, :site_id], "destroyed"]
   end
 
   attributes do
@@ -154,7 +223,23 @@ defmodule MishkaCommerce.Pay.TaxRegistration do
       allow_nil? false
       public? true
       default :starting
-      constraints one_of: [:starting, :collecting, :stopped]
+      constraints one_of: [:starting, :collecting, :stopping, :stopped]
+    end
+
+    attribute :trouble, :atom do
+      public? true
+      constraints one_of: Trouble.names()
+      description "Why the tax service has not done it yet (`MishkaCommerce.Pay.Trouble`)."
+    end
+
+    attribute :tend_at, :utc_datetime_usec do
+      description "When the job comes back to it."
+    end
+
+    attribute :tend_tries, :integer, allow_nil?: false, default: 0
+
+    attribute :asked_at, :utc_datetime_usec do
+      description "When the tax service was asked to start it, until its answer is known."
     end
 
     attribute :provider, :string, allow_nil?: false, public?: true

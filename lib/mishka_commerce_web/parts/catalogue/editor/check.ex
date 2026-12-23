@@ -28,6 +28,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
   alias MishkaCommerceWeb.Parts.Catalogue.Editor.Draft
   alias MishkaGervaz.Errors
 
+  @most_minor 2_000_000_000
   @most_grams 1_000_000
   @most_units 99_999
   @search ~w(.slug .seo_title .seo_description)
@@ -181,7 +182,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
   end
 
   defp amount(typed, %{currency: currency}, least),
-    do: Money.read(typed, currency: currency, min: least)
+    do: Money.read(typed, currency: currency, min: least, max: @most_minor)
 
   defp whole(typed, most) do
     with false <- Draft.blank?(typed),
