@@ -145,6 +145,30 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
       assert words(view, "commerce-discounts-back") =~ "10.5"
     end
 
+    test "has what runs first and the drafts last, or the order a person picks", %{
+      seller: seller,
+      store: store
+    } do
+      later = Date.add(TimeZones.today(store.site.id), 9)
+      discount(store, "Spring")
+      discount(store, "Autumn", %{start: :later, starts_on: later})
+      discount(store, "Winter", %{start: :draft})
+      view = open(seller)
+      assert in_order(view) == ["SPRING", "AUTUMN", "WINTER"]
+
+      view
+      |> element("#commerce-discounts form[phx-change=filter]")
+      |> render_change(%{"order" => "newest"})
+
+      at_rest(view)
+      assert in_order(view) == ["WINTER", "AUTUMN", "SPRING"]
+    end
+
+    defp in_order(view) do
+      rows = view |> element("#commerce-discounts") |> render()
+      ~r/SPRING|AUTUMN|WINTER/ |> Regex.scan(rows) |> List.flatten() |> Enum.uniq()
+    end
+
     test "names the button that copies a code by what it copies", %{seller: seller, store: store} do
       discount(store, "Spring")
       view = open(seller)

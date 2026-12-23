@@ -534,6 +534,23 @@ defmodule MishkaCommerce.Offers.Discount do
       constraints one_of: [:draft, :ended, :used_up, :idle, :scheduled, :off, :on]
     end
 
+    calculate :turn,
+              :integer,
+              expr(
+                cond do
+                  state == :on -> 0
+                  state == :off -> 1
+                  state == :idle -> 2
+                  state == :scheduled -> 3
+                  state == :draft -> 5
+                  true -> 4
+                end
+              ) do
+      public? true
+
+      description "Where its state stands in the list: what runs first, what is over and the drafts last."
+    end
+
     calculate :for_nothing,
               :boolean,
               expr(

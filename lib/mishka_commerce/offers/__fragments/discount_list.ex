@@ -65,7 +65,7 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
       end
 
       columns do
-        default_sort inserted_at: :desc
+        default_sort turn: :asc, inserted_at: :desc
 
         column :name do
           static true
@@ -214,6 +214,16 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
             prompt dgettext_noop("mishka_gervaz", "Gives anything")
           end
         end
+
+        filter :order, :select do
+          options &List.order_options/0
+          apply &List.ordered/3
+
+          ui do
+            label fn -> dgettext("mishka_gervaz", "In order of") end
+            prompt dgettext_noop("mishka_gervaz", "Running first")
+          end
+        end
       end
 
       row_actions do
@@ -241,6 +251,8 @@ defmodule MishkaCommerce.Offers.Fragments.DiscountList do
           ui do
             label fn -> dgettext("mishka_gervaz", "Copy the code") end
             icon "copy"
+
+            class "mk-b2 inline-flex size-9 cursor-pointer items-center justify-center rounded-[10px] border border-[#ecebe6] bg-white text-[#5c5a54] max-[640px]:min-w-11 [&_.lbl]:sr-only"
           end
         end
 

@@ -83,8 +83,15 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.VariantRow do
     do: %{title: "∞", states: [], note: gettext("not counted"), tone: :mute}
 
   def stock(%{listed: %{to_sell: units, state: state}}) do
-    %{tone: tone, label: words} = Design.entry(:stock, state)
-    %{title: Localized.number(units || 0), states: [], note: words, tone: tone}
+    entry = Design.entry(:stock, state)
+
+    %{
+      title: Localized.number(units || 0),
+      states: [],
+      pill: entry,
+      note: entry.label,
+      tone: entry.tone
+    }
   end
 
   @doc "The number on the shelf, or why there is none."

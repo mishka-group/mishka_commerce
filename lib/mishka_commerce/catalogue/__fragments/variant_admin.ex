@@ -157,7 +157,7 @@ defmodule MishkaCommerce.Catalogue.Fragments.VariantAdmin do
 
           ui do
             type Columns.Stock
-            width "84px"
+            width "124px"
             extra %{of: {VariantRow, :stock}, phone: :aside}
           end
         end
@@ -209,7 +209,7 @@ defmodule MishkaCommerce.Catalogue.Fragments.VariantAdmin do
       row_actions do
         actions_layout do
           inline [:open]
-          width "80px"
+          width "44px"
         end
 
         action :open do
@@ -224,6 +224,8 @@ defmodule MishkaCommerce.Catalogue.Fragments.VariantAdmin do
           ui do
             label fn -> dgettext("mishka_gervaz", "Open") end
             icon "eye"
+
+            class "mk-b2 inline-flex size-9 cursor-pointer items-center justify-center rounded-[10px] border border-[#ecebe6] bg-white text-[#5c5a54] max-[640px]:min-w-11 [&_.lbl]:sr-only"
           end
         end
 
