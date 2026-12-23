@@ -36,8 +36,11 @@ defmodule MishkaCommerce.Delivery.Near do
     if Enum.any?(entries, &in?(parts(&1), typed)), do: :near, else: :outside
   end
 
-  def said(%{by: :distance, distance: most}, %{distance: far}, _measures?) when is_number(far),
-    do: if(far <= most, do: :near, else: :outside)
+  def said(%{by: :distance, distance: most}, %{distance: far}, _measures?)
+      when is_number(far) and far <= most,
+      do: :near
+
+  def said(%{by: :distance}, %{distance: far}, _measures?) when is_number(far), do: :outside
 
   def said(%{by: :distance}, request, true),
     do: if(addressed?(request), do: :not_measured, else: :distance)
