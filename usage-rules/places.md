@@ -63,6 +63,14 @@ end
 | `commerce:product_edit:sold_out` | now | under "When sold out" | the same | - |
 | `commerce:stock:filters` | now | beside the filters of Stock | none | it draws; the list is not narrowed by it |
 | `commerce:stock:locations` | now | under the places | none | - |
+| `commerce:orders:filters` | now | beside the filters of Orders | none | it draws; the list is not narrowed by it |
+| `commerce:orders:columns` | now | a column of the list | the order with its lines | - |
+| `commerce:orders:bulk_actions` | now | the bar of the picked orders | none | its press runs `handle`, given `"ids"`: the picked orders its person may read, a hundred at most |
+| `commerce:order:actions` | now | the head of One order | the order with its lines | a button; with no look of its own its press runs `handle` |
+| `commerce:order:main` | now | the wide column | the same | - |
+| `commerce:order:timeline` | now | under "What happened" | the same | - |
+| `commerce:order:side` | now | the narrow column | the same | - |
+| `commerce:order:risk` | now | under the risk of the payment | the same | what you know of the risk. It holds nothing by itself |
 | `commerce:customers:tiles` | now | the tiles over the list | none | - |
 | `commerce:customers:groups` | now | the groups over the list | none | - |
 | `commerce:customer:actions` | now | the head of One customer | the customer | a button; with no look of its own its press runs `handle` |
@@ -86,14 +94,6 @@ The page, or the spot on it, is not built. The names are fixed.
 |---|---|
 | `commerce:overview:cards` | not yet |
 | `commerce:overview:needs` | not yet |
-| `commerce:orders:filters` | not yet |
-| `commerce:orders:bulk_actions` | not yet |
-| `commerce:orders:columns` | not yet |
-| `commerce:order:actions` | not yet |
-| `commerce:order:main` | not yet |
-| `commerce:order:timeline` | not yet |
-| `commerce:order:side` | not yet |
-| `commerce:order:risk` | not yet |
 | `commerce:shipment:actions` | not yet |
 | `commerce:shipment:side` | not yet |
 | `commerce:shipping:pickup` | now |
