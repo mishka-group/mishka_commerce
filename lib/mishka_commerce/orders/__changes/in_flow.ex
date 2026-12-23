@@ -167,7 +167,12 @@ defmodule MishkaCommerce.Orders.Changes.InFlow do
   defp before_last, do: dgettext("errors", "A step of your own comes before the last one.")
 
   defp most,
-    do: dgettext("errors", "A store has at most {$count} steps of its own.", count: Flow.most())
+    do:
+      dgettext(
+        "errors",
+        ".input {$count :number}\n.match $count\none {{A store has at most {$count} step of its own.}}\n* {{A store has at most {$count} steps of its own.}}",
+        count: Flow.most()
+      )
 
   defp refused(changeset, field, message),
     do: Changeset.add_error(changeset, field: field, message: message)

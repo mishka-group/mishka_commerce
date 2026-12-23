@@ -16,7 +16,6 @@ defmodule MishkaCommerce.Catalogue.Preparations.InCollection do
 
   use Ash.Resource.Preparation
 
-  import Ash.Expr, only: [expr: 1]
   require Ash.Query
 
   alias Ash.Query
@@ -42,17 +41,11 @@ defmodule MishkaCommerce.Catalogue.Preparations.InCollection do
 
   defp at(_slug, _site_id), do: nil
 
-  defp of(query, %{site_id: site_id} = collection, language) do
+  defp of(query, collection, language) do
     query
     |> Query.filter(^Collections.holding(collection))
-    |> said_in(language, main(site_id))
     |> Collections.in_order(collection, language)
   end
-
-  defp said_in(query, main, main), do: query
-
-  defp said_in(query, language, _main),
-    do: Query.filter(query, ^expr(exists(texts, language == ^language and state == :live)))
 
   defp main(site_id), do: hd(Languages.site(site_id))
 end

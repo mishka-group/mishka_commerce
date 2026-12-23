@@ -339,7 +339,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
     changed =
       gettext("{$variant}: now {$count} to sell.",
         variant: Words.variant(now),
-        count: Localized.number(now.to_sell)
+        count: now.to_sell
       )
 
     words = join([changed, turned(socket.assigns.changing[:to_sell], now)])
@@ -351,7 +351,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
     words =
       gettext("{$variant} counts as low from {$count} now.",
         variant: form.called,
-        count: Localized.number(form.low_from)
+        count: form.low_from
       )
 
     new_socket = socket |> all_again() |> Toast.push(:ok, words)
@@ -544,7 +544,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
 
   defp due(days) when days < 0, do: gettext("late")
   defp due(0), do: gettext("today")
-  defp due(days), do: gettext("in {$days}", days: Words.days(days))
+
+  defp due(days),
+    do:
+      gettext(
+        ".input {$count :number}\n.match $count\none {{in {$count} day}}\n* {{in {$count} days}}",
+        count: days
+      )
 
   defp every_store(count) do
     gettext(

@@ -51,6 +51,12 @@ defmodule MishkaCommerce.Area do
   @doc "The module that writes the order of a payment (`MishkaCommerce.Pay.Placing`)."
   @callback placing() :: [module()]
 
+  @doc """
+  The words the area's pages say to a visitor: the keys of `MishkaCmsCore.Runtime.Translations`, in English. The page Languages
+  and currencies counts how many are written.
+  """
+  @callback words() :: [String.t()]
+
   @optional_callbacks plugins: 0,
                       routes: 1,
                       menu: 0,
@@ -58,5 +64,6 @@ defmodule MishkaCommerce.Area do
                       topics: 0,
                       samples: 0,
                       listeners: 0,
-                      placing: 0
+                      placing: 0,
+                      words: 0
 end

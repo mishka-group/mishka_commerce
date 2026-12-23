@@ -50,7 +50,8 @@ defmodule MishkaCommerce.Storefront.PriceTest do
   test "a sale says the price before, and only a higher one" do
     sale = [%{price_minor: 1500, compare_at_minor: 2000}]
     world = world() |> store(:plain) |> live(:cup, variants: sale)
-    assert %{now: "$15.00", before: "$20.00", percent_off: 25} = price(world, :cup)
+    assert %{now: "$15.00", before: "$20.00", percent_off: 25, off: off} = price(world, :cup)
+    assert MishkaCmsCore.Localized.unmark(off) == "-25%"
   end
 
   test "a visitor reads their own currency, and is told what is charged" do

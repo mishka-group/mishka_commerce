@@ -11,6 +11,7 @@ defmodule MishkaCommerce.Storefront.Fragments.OnTheShelves do
 
   use Spark.Dsl.Fragment, of: Ash.Resource, authorizers: [Ash.Policy.Authorizer]
 
+  alias MishkaCommerce.Catalogue.Calculations.NameIn
   alias MishkaCommerce.Stock.Preparations.OnTheSite
   alias MishkaCommerce.Storefront.Preparations.Asked
 
@@ -65,13 +66,24 @@ defmodule MishkaCommerce.Storefront.Fragments.OnTheShelves do
   calculations do
     calculate :named_so, :boolean do
       description "Whether its name, and not only its text, has the words of a search."
-      argument :language, :string, allow_nil?: false
+      argument :languages, {:array, :string}, allow_nil?: false
       argument :terms, :string, allow_nil?: false, constraints: [max_length: 2_000]
 
       calculation expr(
                     exists(
                       texts,
-                      language == ^arg(:language) and
+                      state == :live and language in ^arg(:languages) and
+                        not exists(
+                          product.texts,
+                          state == :live and
+                            fragment(
+                              "array_position(?::text[], ?::text) < array_position(?::text[], ?::text)",
+                              ^arg(:languages),
+                              language,
+                              ^arg(:languages),
+                              parent(language)
+                            )
+                        ) and
                         fragment(
                           "setweight(to_tsvector('simple', coalesce(?, '')), 'A') @@ to_tsquery('simple', ?)",
                           name,
@@ -79,6 +91,11 @@ defmodule MishkaCommerce.Storefront.Fragments.OnTheShelves do
                         )
                     )
                   )
+    end
+
+    calculate :shown_as, :string, {NameIn, live?: true} do
+      description "The name a visitor who reads `language` sees, for the order of a list. The order is the database's."
+      argument :language, :string, allow_nil?: false
     end
 
     calculate :place_among, :integer do

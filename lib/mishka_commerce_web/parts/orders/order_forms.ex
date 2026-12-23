@@ -12,7 +12,6 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderForms do
 
   require Ash.Query
 
-  alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCommerce.Helpers.{Bidi, FormStore}
   alias MishkaCommerce.{Money, Pay}
@@ -34,18 +33,16 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderForms do
 
     query
     |> Ash.Query.filter(site_id == ^site_id and active and product.status == :live)
-    |> Ash.Query.load([:units_left, :charged_in, name_in: %{language: main}])
+    |> Ash.Query.load([:units_left, :charged_in, :options_label, name_in: %{language: main}])
     |> Ash.Query.sort([:product_id, :position])
   end
 
   @doc "How a variant reads in the picker: with its price and how many are left."
   @spec sold_label(map()) :: String.t()
   def sold_label(variant) do
-    options = variant.option_values |> Map.values() |> Enum.join(" / ")
-
     Bidi.dotted([
       variant.name_in,
-      options,
+      variant.options_label,
       variant.sku,
       price(variant),
       units_left(variant.units_left)
@@ -62,7 +59,7 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderForms do
   end
 
   defp units_left(units) when is_integer(units),
-    do: gettext("{$count} in stock", count: Localized.number(units))
+    do: gettext("{$count} in stock", count: units)
 
   defp units_left(_not_counted), do: nil
 

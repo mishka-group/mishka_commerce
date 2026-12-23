@@ -110,15 +110,11 @@ SPDX-License-Identifier: Apache-2.0
       </Components.card>
 
       <Components.card
-        title={gettext("Two kinds of text")}
-        sub={
-          gettext(
-            "Your texts are translated in this admin. The fixed texts of the shop come with the release."
-          )
-        }
+        title={gettext("Three kinds of text")}
+        sub={gettext("Where each word of the shop is written, and when a change shows.")}
         testid="commerce-languages-kinds"
       >
-        <div class="grid grid-cols-2 gap-3 max-[640px]:grid-cols-1">
+        <div class="grid grid-cols-3 gap-3 max-[900px]:grid-cols-1">
           <Components.block class="px-3.5 py-[13px]">
             <div class="flex items-center gap-2 text-[12.5px] font-bold text-[#17161a]">
               <Components.glyph name="edit" size={14} />{gettext("Your texts")}
@@ -126,6 +122,16 @@ SPDX-License-Identifier: Apache-2.0
             <p class="mt-1.5 mb-0 text-xs leading-normal font-medium text-[#6f6d68]">
               {gettext(
                 "What you write yourself, such as the name of a product. Kept with the store and live at once."
+              )}
+            </p>
+          </Components.block>
+          <Components.block class="px-3.5 py-[13px]">
+            <div class="flex items-center gap-2 text-[12.5px] font-bold text-[#17161a]">
+              <Components.glyph name="lang" size={14} />{gettext("Words of the pages")}
+            </div>
+            <p class="mt-1.5 mb-0 text-xs leading-normal font-medium text-[#6f6d68]">
+              {gettext(
+                "What the pages of the shop say around your texts. Written on the page Translations of the CMS and live at once."
               )}
             </p>
           </Components.block>
@@ -141,8 +147,55 @@ SPDX-License-Identifier: Apache-2.0
           </Components.block>
         </div>
 
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
+          <h3 class="m-0 text-[12.5px] font-bold text-[#17161a]">
+            {gettext("Words of the pages")}
+          </h3>
+          <Components.action_button
+            :if={translations?(@current_user)}
+            variant={:small}
+            navigate={path(@socket, translations())}
+            data-testid="commerce-languages-translations"
+          >
+            {gettext("Open Translations")}
+          </Components.action_button>
+        </div>
+        <div data-testid="commerce-languages-words" aria-busy={is_nil(@said) && "true"}>
+          <div :if={is_nil(@said)} class="mk-skel mt-1 h-9 w-full rounded"></div>
+          <p
+            :if={@said && fixed_rows(@languages, @said) == []}
+            class="mt-1 mb-0 text-xs font-medium text-[#6f6d68]"
+          >
+            {gettext("The pages of the shop have no words of their own yet.")}
+          </p>
+          <.counted_row
+            :for={row <- (@said && fixed_rows(@languages, @said)) || []}
+            row={row}
+            words={words_said(row)}
+            testid={"commerce-languages-words-#{row.code}"}
+          >
+            <p
+              :if={unshipped?(row)}
+              class="col-span-3 m-0 text-xs font-medium text-[#6f6d68]"
+              data-testid={"commerce-languages-unshipped-#{row.code}"}
+            >
+              {unshipped_said(row)}
+              <.link
+                :if={translations?(@current_user)}
+                navigate={path(@socket, translations(row.code))}
+                class="font-bold text-[#4f4bcc]"
+              >{gettext("Write them")}</.link>
+            </p>
+          </.counted_row>
+        </div>
+        <p class="mt-3 mb-0 text-[11.5px] font-medium text-[#6f6d68]">
+          {gettext(
+            "A word that is not written in a language is shown in the one it falls back to, and then in English."
+          )}
+        </p>
+
+        <h3 class="mt-4 mb-0 text-[12.5px] font-bold text-[#17161a]">{gettext("Fixed texts")}</h3>
         <div
-          class="mt-3"
           data-testid="commerce-languages-fixed"
           aria-busy={is_nil(@fixed) && "true"}
         >
@@ -155,27 +208,12 @@ SPDX-License-Identifier: Apache-2.0
               "The catalogue of this site has no text of Commerce yet, so its fixed texts are in English."
             )}
           </p>
-          <div
+          <.counted_row
             :for={row <- (@fixed && fixed_rows(@languages, @fixed)) || []}
-            class="grid grid-cols-[110px_minmax(0,1fr)_auto] items-center gap-3 border-b border-[#f0efea] py-[9px] last:border-b-0"
-            data-testid={"commerce-languages-fixed-#{row.code}"}
-          >
-            <span class="text-[12.5px] font-bold text-[#17161a]">{row.name}</span>
-            <Components.meter
-              value={row.done}
-              max={row.all}
-              label={row.name}
-              shown={fixed_said(row)}
-              tone={if row.done == row.all, do: :ok, else: :warn}
-              class="h-1.5 w-full"
-            />
-            <span class={[
-              "text-xs font-medium",
-              (row.done == row.all && "text-[#177a53]") || "text-[#8a5a00]"
-            ]}>
-              {fixed_said(row)}
-            </span>
-          </div>
+            row={row}
+            words={fixed_said(row)}
+            testid={"commerce-languages-fixed-#{row.code}"}
+          />
         </div>
 
         <p class="mt-3 mb-0 text-[11.5px] font-medium text-[#6f6d68]">

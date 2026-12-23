@@ -38,6 +38,7 @@ defmodule MishkaCommerce.Buyers do
     * `[:mishka_cms, :commerce_buyers, :claimed]`: an account took a guest's row over, `%{site_id:}`;
     * `[:mishka_cms, :commerce_buyers, :credit]`: a line of store credit, `%{site_id:, kind:}`;
     * `[:mishka_cms, :commerce_buyers, :consent]`: an answer, `%{site_id:, kind:, agreed:}`;
+    * `[:mishka_cms, :commerce_buyers, :respelled]`: emails written as they are kept now (`MishkaCommerce.Buyers.Spellings`);
     * `[:mishka_cms, :commerce_buyers, :merged]`: two became one, `%{site_id:}`. It is counted inside the
       merge, which may still be rolled back.
   """
@@ -188,10 +189,12 @@ defmodule MishkaCommerce.Buyers do
   """
   @spec blocked?(map(), String.t()) :: boolean()
   def blocked?(order, site_id) do
-    by_email(Helpers.email(order[:email]), site_id)
-    |> then(&match?(%{blocked: true}, &1 || moved(Helpers.email(order[:email]), site_id))) or
+    order[:email] |> Helpers.spellings() |> Enum.any?(&blocked_as?(&1, site_id)) or
       blocked_at?(order[:address], site_id)
   end
+
+  defp blocked_as?(email, site_id),
+    do: match?(%{blocked: true}, by_email(email, site_id) || moved(email, site_id))
 
   defp blocked_at?(%{line1: line1, country: country} = address, site_id)
        when is_binary(line1) and is_binary(country) do

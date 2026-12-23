@@ -28,10 +28,22 @@ cart, the account of a buyer). Why it is so is in ADR 0039 to 0045.
 1. Edit `priv/kit_src/commerce-<name>/template.heex` or its `component.json` (what a seller may set, in `attrs`).
 2. `mix mishka_commerce.kit.build --yes` writes `priv/cms_ui_kits/mishka_commerce.json`. Never edit that file.
 3. A new sentence, `t("...")`, goes into `priv/storefront/words.json` in every language there. `kit_test.exs` names what is missing.
+   A new language is a key of every word there; `Kit.ships?/1` says which there are, and the page Languages and currencies tells a
+   seller of any other how many words are missing and leads to where they are written.
 4. A site that is there keeps its own block until its seller takes the new one: the page Storefront offers it, in the CMS's own window
    "check and repair". A block somebody edited is changed only when they tick it.
 
 A block has no comparison of money, no rule and no query. When one needs a new fact, `Item` gets it.
+
+## In which language
+
+- A visitor reads `visitor.reads`, in that order: their language, those it falls back to, the main one, the others. A product is
+  told in the first live words of it, in a list, a search, a set, a feed and on its page, and is never left out for want of a
+  translation. A read loads them with `FirstText.nearest_first/2`, so the first text is the one.
+- Its page in a language with no words of its own answers at the slug of the words it shows. The `canonical` of the head is the address
+  of the language those words are in, and `hreflang` names only languages there are words in (`Editions`).
+- What Commerce ships is looked up with `Kit.nearest/2`, never by cutting a code at its dash: `zh-Hant` is not `zh`.
+- A picture in a block is `Picture.picture/1` with a true `sizes`, or `Components.at/2` where only an address is at hand.
 
 ## What must stay true
 

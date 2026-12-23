@@ -263,8 +263,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
   defp codes_made(%{assigns: %{discount: %{codes_waiting: waiting}}} = socket, count)
        when waiting > 0 do
     words =
-      gettext("{$count} codes are being made. The bell tells you when the file is ready.",
-        count: Localized.number(count)
+      gettext(
+        ".input {$count :number}\n.match $count\none {{{$count} code is being made. The bell tells you when the file is ready.}}\n* {{{$count} codes are being made. The bell tells you when the file is ready.}}",
+        count: count
       )
 
     Toast.push(socket, :info, words)
@@ -320,7 +321,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
       %{
         label: gettext("Used"),
         value: List.used_words(discount.uses_count, discount.limit_total),
-        note: gettext("{$count} in 30 days", count: Localized.number(uses || 0)),
+        note: gettext("{$count} in 30 days", count: uses || 0),
         icon: "receipt",
         tone: :info,
         testid: "commerce-discount-tile-used"
@@ -428,10 +429,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discount.Index do
   defp happened(_update), do: {gettext("Rules changed"), "edit", :mute}
 
   defp more_codes(%{batch_count: count}, shown),
-    do: gettext("and {$count} more", count: Localized.number(count - length(shown)))
+    do: gettext("and {$count} more", count: count - length(shown))
 
   defp still_made(%{codes_waiting: waiting}),
-    do: gettext("{$count} more are being made.", count: Localized.number(waiting))
+    do:
+      gettext(
+        ".input {$count :number}\n.match $count\none {{{$count} more is being made.}}\n* {{{$count} more are being made.}}",
+        count: waiting
+      )
 
   defp copy(text, what) do
     "mishka:copy"

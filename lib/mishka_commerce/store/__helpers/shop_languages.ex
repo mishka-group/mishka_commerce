@@ -16,6 +16,7 @@ defmodule MishkaCommerce.Store.Helpers.ShopLanguages do
   """
 
   alias MishkaCmsCore.Runtime.Languages
+  alias MishkaCmsCore.Runtime.States.TranslationsState
   alias MishkaCommerce.Settings
 
   @hidden "commerce.languages.hidden"
@@ -25,6 +26,30 @@ defmodule MishkaCommerce.Store.Helpers.ShopLanguages do
   def shown(site_id) do
     [main | others] = Languages.site(site_id)
     [main | others -- Settings.get(@hidden, site_id)]
+  end
+
+  @doc """
+  The languages whose texts stand in for each other when a buyer reads in `language`, in order: that one and what it falls back
+  to (`MishkaCmsCore.Runtime.States.TranslationsState.chain/2`), the main one, then the others of the site. One the shop does
+  not show comes last, so its words are read only where there are no others. Whatever a buyer reads takes the first text there
+  is, so nothing is missing from the shop for want of a translation.
+
+      # site.languages ["en", "fr", "fr-CA"]
+      ShopLanguages.to_read(site_id, "fr-CA")
+      #=> ["fr-CA", "fr", "en"]
+  """
+  @spec to_read(String.t(), String.t()) :: [String.t()]
+  def to_read(site_id, language) do
+    hidden = Settings.get(@hidden, site_id)
+
+    {last, first} =
+      site_id
+      |> TranslationsState.chain(language)
+      |> Enum.concat(Languages.site(site_id))
+      |> Enum.uniq()
+      |> Enum.split_with(&(&1 in hidden and &1 != Languages.primary(site_id)))
+
+    first ++ last
   end
 
   @doc "Shows the shop in `language`, or no longer does, as `actor`. The main one stays."

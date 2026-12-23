@@ -11,6 +11,7 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderWords do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Localized
+  alias MishkaCommerce.Buyers.Helpers
   alias MishkaCommerce.{Countries, Money}
   alias MishkaCommerce.Helpers.Shapes
   alias MishkaCommerce.Orders.Flow
@@ -119,7 +120,7 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderWords do
   @doc "Whom it is for: the name, the email, or that nobody said."
   @spec buyer(map()) :: String.t()
   def buyer(%{customer_name: name}) when is_binary(name) and name != "", do: name
-  def buyer(%{email: email}) when email not in [nil, ""], do: to_string(email)
+  def buyer(%{email: email}) when email not in [nil, ""], do: Helpers.readable(email)
   def buyer(_nobody), do: gettext("No name")
 
   @doc "Where it goes in a few words: the city and the country, or the pickup."

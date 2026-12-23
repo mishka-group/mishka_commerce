@@ -48,8 +48,10 @@ A figure in a template or a message is always formatted: `{@count}` and `"#{perc
 sign to a Persian or an Arabic reader.
 
 - Money is an integer in the smallest unit with its currency. The number of decimals is the currency's (0 for JPY, 3 for KWD) and
-  comes from the library, as do the place of the sign and the digits. Pass `currency_digits: :iso` with an amount somebody pays:
-  CLDR's default writes HUF, IDR, IRR and a dozen more with no decimals, and 1,250.50 would read 1,250.
+  comes from the library, as do the place of the sign and the digits. Give an amount somebody pays all of them:
+  CLDR's default writes HUF, IDR, IRR and a dozen more with none, and 1,250.50 would read 1,250. That is
+  `fractional_digits:` with the ISO number of the currency (`MishkaCommerce.Money.format/2` does it). Not `currency_digits: :iso`:
+  in Localize 1.14.4 it rounds to a wrong step, and $19.99 reads $20.00.
 - What a person types is read with `Localize.Number.Parser`, which knows their digits and separators.
 - Sort names a person reads with `Localized.sort_by/3`. A list the database pages is sorted there; name its ICU collation, or say in
   the `@doc` that the order is the database's.
@@ -68,6 +70,7 @@ gettext(".input {$count :number}\n.match $count\none {{{$count} product}}\n* {{{
 - **Every message with a count and a noun is a `.match`, and gets the count as an integer.** Arabic has six forms and Russian
   four: a message that takes `Localized.number(count)`, a text, leaves a translator nothing to match on. The message formats
   the number itself.
+- A count that names nothing (`{$count} on hold`) is handed over as an integer too: English needs no forms there, Arabic does.
 - A sentence is one message. Pieces glued with `<>` or `Enum.join/2`, and a word lowered or capitalised afterwards, keep English
   order in every language.
 - On a page a value comes wrapped in bidi isolates, which keep an Arabic name in an English sentence in place. They are characters, so

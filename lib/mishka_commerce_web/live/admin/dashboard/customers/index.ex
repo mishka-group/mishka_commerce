@@ -93,7 +93,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customers.Index do
       %{
         label: gettext("Customers"),
         value: Localized.number(all),
-        note: gettext("{$count} new in 30 days", count: Localized.number(new)),
+        note: gettext("{$count} new in 30 days", count: new),
         icon: "users",
         tone: :info,
         testid: "commerce-customers-tile-all"

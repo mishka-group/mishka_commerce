@@ -43,6 +43,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentProvider.Index do
   alias MishkaCommerceWeb.{Components, Design, Slots, UIAdapter}
   alias MishkaCommerceWeb.Parts.Pay.{Asked, Can, ConnectWords, ProviderEntry, Words}
   alias MishkaCommerceWeb.Shared.{FormWindow, Paced, Refusal, StoreHost, StoreName, StorePick}
+  alias MishkaGervaz.Messages
   alias MishkaGervaz.Table.Web.Live, as: Table
   alias MishkaGervaz.Toast
   alias MishkaPay.Provider
@@ -206,7 +207,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentProvider.Index do
     new_socket =
       socket
       |> assign(checking?: true, checked: nil)
-      |> start_async(:check, fn -> Setup.check(site_id, connection, address || "") end)
+      |> Messages.start_async(:check, fn -> Setup.check(site_id, connection, address || "") end)
 
     {:noreply, new_socket}
   end

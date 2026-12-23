@@ -59,6 +59,8 @@ defmodule MishkaCommerce.Orders.Order do
     ]
 
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
+  alias MishkaCmsCore.Accounts.Types.Email
+  alias MishkaCommerce.Buyers.Calculations.InOtherLetters
   alias MishkaCommerce.Buyers.{Customer, Helpers}
   alias MishkaCommerce.Carts.Snapshot
   alias MishkaCommerce.Events
@@ -69,6 +71,7 @@ defmodule MishkaCommerce.Orders.Order do
   alias MishkaCommerce.Orders.{Facts, FlowStep, OrderEvent, OrderLine, Signals}
   alias MishkaCommerce.Permissions
   alias MishkaCommerce.Resources.Changes.Tell
+  alias MishkaCommerce.Resources.Types.Language
 
   @names ["admin:dashboard:commerce:order", "admin:api:commerce:order"]
 
@@ -330,6 +333,11 @@ defmodule MishkaCommerce.Orders.Order do
       argument :way, :string
       run MadeByHand
     end
+
+    update :system_respell do
+      description "Writes the email as it is kept now, for an order from before (`MishkaCommerce.Buyers.Spellings`)."
+      accept [:email]
+    end
   end
 
   policies do
@@ -346,7 +354,13 @@ defmodule MishkaCommerce.Orders.Order do
       authorize_if expr(customer.user_id == ^actor(:id))
     end
 
-    policy action([:system_of_customer, :system_overdue, :system_place, :system_count_to_ship]) do
+    policy action([
+             :system_of_customer,
+             :system_overdue,
+             :system_place,
+             :system_count_to_ship,
+             :system_respell
+           ]) do
       forbid_if always()
     end
   end
@@ -393,7 +407,7 @@ defmodule MishkaCommerce.Orders.Order do
       description "Whether the shop knew its customer: the account that was signed in, or the one a person of the store picked. False when somebody only typed the email."
     end
 
-    attribute :email, :ci_string do
+    attribute :email, Email do
       public? true
       sensitive? true
       filterable? false
@@ -415,7 +429,7 @@ defmodule MishkaCommerce.Orders.Order do
       constraints min_length: 3, max_length: 3
     end
 
-    attribute :language, :string, public?: true, constraints: [max_length: 20]
+    attribute :language, Language, public?: true
 
     for {name, about} <- [
           items_minor: "Every line before its discount.",
@@ -615,6 +629,10 @@ defmodule MishkaCommerce.Orders.Order do
   end
 
   calculations do
+    calculate :in_other_letters, :boolean, InOtherLetters do
+      description "Whether its email has letters beside a to z."
+    end
+
     calculate :step_label, :string, StepLabel do
       public? true
 

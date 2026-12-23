@@ -10,7 +10,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionRows do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  alias MishkaCmsCore.Localized
   alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerceWeb.Design
   alias MishkaCommerceWeb.Parts.Catalogue.{CollectionCount, ProductRow}
@@ -54,7 +53,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionRows do
         {:warn,
          gettext("{$left}, {$count} sold out",
            left: ProductRow.to_sell(units),
-           count: Localized.number(out)
+           count: out
          )}
     end
   end

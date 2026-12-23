@@ -48,6 +48,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
   alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, LivePage, RecordPage, Windows}
+  alias MishkaCommerce.Buyers.Helpers
   alias MishkaCommerce.{Events, Failure, Money, Pay}
   alias MishkaCommerce.Helpers.{Bidi, Shapes, TimeZones}
 
@@ -66,6 +67,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
   alias MishkaCommerceWeb.Parts.Orders.{Desk, OrderBanner, OrderMoves, OrderRow, OrderWords}
   alias MishkaCommerceWeb.Parts.Pay.NeedsRow
   alias MishkaCommerceWeb.Shared.{FormWindow, LiveSwitch, Refusal, StoreHost, StoreName}
+  alias MishkaGervaz.Messages
   alias MishkaGervaz.Table.Web.Live
   alias MishkaGervaz.Toast
 
@@ -506,7 +508,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
   defp beside(%{assigns: %{busy: nil}} = socket, what, run) do
     socket
     |> assign(:busy, what)
-    |> start_async(:pressed, MishkaGervaz.Messages.in_caller_locale(run))
+    |> Messages.start_async(:pressed, run)
   end
 
   defp beside(socket, _what, _run),
@@ -726,7 +728,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
   defp each(line, order),
     do:
       gettext("{$count} × {$price}",
-        count: Localized.number(line.quantity),
+        count: line.quantity,
         price: OrderWords.money(order, line.unit_minor)
       )
 

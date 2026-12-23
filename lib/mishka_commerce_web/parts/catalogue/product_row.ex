@@ -102,7 +102,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.ProductRow do
 
   @doc "Units to sell in words."
   @spec to_sell(non_neg_integer()) :: String.t()
-  def to_sell(units), do: gettext("{$count} to sell", count: Localized.number(units))
+  def to_sell(units), do: gettext("{$count} to sell", count: units)
 
   defp note(status, _states) when status != :live, do: {:mute, gettext("not on the site")}
 

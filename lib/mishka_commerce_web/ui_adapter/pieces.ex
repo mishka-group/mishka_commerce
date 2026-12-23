@@ -37,7 +37,6 @@ defmodule MishkaCommerceWeb.UIAdapter.Pieces do
   use Phoenix.Component
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  alias MishkaCmsCore.Localized
   alias MishkaCommerceWeb.UIAdapter.Icons
 
   @tones %{
@@ -81,7 +80,10 @@ defmodule MishkaCommerceWeb.UIAdapter.Pieces do
       class="m-0 text-[11.5px] leading-[1.45] font-semibold text-[#8a5a00]"
       data-role="commerce-field-full"
     >
-      {gettext("That is all it takes: up to {$count} characters.", count: Localized.number(@full))}
+      {gettext(
+        ".input {$count :number}\n.match $count\none {{That is all it takes: up to {$count} character.}}\n* {{That is all it takes: up to {$count} characters.}}",
+        count: @full
+      )}
     </p>
     """
   end

@@ -26,8 +26,7 @@ defmodule MishkaCommerceWeb.Parts.Orders.FlowFields do
         |> Enum.drop(1)
         |> Enum.drop(-1)
         |> Enum.map(fn {step, place} ->
-          {gettext("{$place}. {$step}", place: FlowWords.number(place), step: step.label),
-           step.key}
+          {gettext("{$place}. {$step}", place: place, step: step.label), step.key}
         end)
     end
   end

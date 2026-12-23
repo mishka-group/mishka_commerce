@@ -59,6 +59,7 @@ defmodule MishkaCommerce.Stock do
 
   require Ash.Query
 
+  alias MishkaCmsCore.Localized
   alias MishkaCommerce.Catalogue.OnSale
   alias MishkaCommerce.Events
   alias MishkaCommerce.Helpers.TimeZones
@@ -649,14 +650,14 @@ defmodule MishkaCommerce.Stock do
   defp counted(note, %{id: id}), do: Map.put(counted(note, nil), :location_id, id)
 
   defp count_note(site_id, nil),
-    do: gettext("Shelf count of {$day}", day: Date.to_iso8601(TimeZones.today(site_id)))
+    do: Localized.plain("default", gettext_noop("Shelf count of {$day}"), day: day(site_id))
 
   defp count_note(site_id, %{name: name}) do
-    gettext("Shelf count of {$day}, {$place}",
-      day: Date.to_iso8601(TimeZones.today(site_id)),
-      place: name
-    )
+    message = gettext_noop("Shelf count of {$day}, {$place}")
+    Localized.plain("default", message, day: day(site_id), place: name)
   end
+
+  defp day(site_id), do: site_id |> TimeZones.today() |> Localized.date()
 
   defp count_all(rows, ids, given, opts) do
     shelves = Shelf |> Ash.Query.filter(id in ^ids) |> Ash.read!(opts) |> Map.new(&{&1.id, &1})

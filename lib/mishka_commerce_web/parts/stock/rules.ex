@@ -109,7 +109,10 @@ defmodule MishkaCommerceWeb.Parts.Stock.Rules do
             {gettext("From the checkout until it ships")}
           </:fact>
           <:fact :if={@rules.minutes} label={gettext("A checkout nobody finishes")}>
-            {gettext("Gives them back after {$count} minutes", count: @rules.minutes)}
+            {gettext(
+              ".input {$count :number}\n.match $count\none {{Gives them back after {$count} minute}}\n* {{Gives them back after {$count} minutes}}",
+              count: @rules.minutes
+            )}
           </:fact>
         </Components.facts>
       </div>

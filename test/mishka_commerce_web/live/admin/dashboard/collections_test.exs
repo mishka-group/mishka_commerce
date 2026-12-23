@@ -288,6 +288,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CollectionsTest do
     [_all, path] = Regex.run(~r{href="([^"]*/collections/export/[^"]+)"}, render(view))
     assert keeper |> get(path) |> response(200) =~ named(world, :table)
 
+    world = collection(world, :dear, rules: [{"price", "over", 3000}])
+    file = keeper |> get(path) |> response(200)
+    assert file =~ named(world, :dear)
+    assert Localized.unmark(file) == file
+
     assert_raise NotFoundError, fn -> get(keeper, "#{@path}/export/#{Ash.UUID.generate()}") end
   end
 

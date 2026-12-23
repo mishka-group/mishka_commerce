@@ -24,12 +24,13 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Moves do
 
   import Phoenix.LiveView, only: [push_navigate: 2]
 
+  alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCmsCoreWeb.Live.Admin.Ask
   alias MishkaCommerce.Catalogue
   alias MishkaCommerce.Catalogue.Helpers.Names
   alias MishkaCommerce.Catalogue.Product
-  alias MishkaCommerce.Helpers.Reader
+  alias MishkaCommerce.Helpers.{Bidi, Reader}
   alias MishkaCommerceWeb.Shared.{Pages, Refusal}
   alias MishkaGervaz.Table.Web.{DataLoader, Events}
   alias MishkaGervaz.Toast
@@ -204,7 +205,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Moves do
       socket,
       :warn,
       gettext(
-        "That is more than {$most} products. Pick up to {$most} at once: narrow the list with a filter, or tick them.",
+        ".input {$most :number}\n.match $most\none {{That is more than {$most} product. Pick up to {$most} at once: narrow the list with a filter, or tick them.}}\n* {{That is more than {$most} products. Pick up to {$most} at once: narrow the list with a filter, or tick them.}}",
         most: @most
       )
     )
@@ -270,52 +271,62 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Moves do
   defp said(:restore, name), do: gettext("{$name} is a draft again.", name: name)
 
   defp said_of_many(:publish, count),
-    do: gettext("{$count} products are live now. Buyers can see them.", count: count)
+    do:
+      gettext(
+        ".input {$count :number}\n.match $count\none {{{$count} product is live now. Buyers can see it.}}\n* {{{$count} products are live now. Buyers can see them.}}",
+        count: count
+      )
 
   defp said_of_many(:unpublish, count),
     do:
       gettext(
-        "{$count} products are drafts now. Buyers no longer see them; you go on working on them here.",
+        ".input {$count :number}\n.match $count\none {{{$count} product is a draft now. Buyers no longer see it; you go on working on it here.}}\n* {{{$count} products are drafts now. Buyers no longer see them; you go on working on them here.}}",
         count: count
       )
 
   defp said_of_many(:hide, count),
-    do: gettext("{$count} products are hidden from the site.", count: count)
+    do:
+      gettext(
+        ".input {$count :number}\n.match $count\none {{{$count} product is hidden from the site.}}\n* {{{$count} products are hidden from the site.}}",
+        count: count
+      )
 
   defp said_of_many(:archive, count),
     do:
-      gettext("{$count} products are archived. Off the site and out of the lists.", count: count)
+      gettext(
+        ".input {$count :number}\n.match $count\none {{{$count} product is archived. Off the site and out of the lists.}}\n* {{{$count} products are archived. Off the site and out of the lists.}}",
+        count: count
+      )
 
   defp said_of_many(:restore, count),
-    do: gettext("{$count} products are drafts again.", count: count)
+    do:
+      gettext(
+        ".input {$count :number}\n.match $count\none {{{$count} product is a draft again.}}\n* {{{$count} products are drafts again.}}",
+        count: count
+      )
 
   defp refused(socket, _move, []), do: socket
 
   defp refused(socket, move, refused) do
-    names =
-      refused
-      |> Enum.take(3)
-      |> Enum.map_join(", ", &"#{&1.name || gettext("No name yet")} (#{why(move, &1.error)})")
+    {named, more} = Enum.split(refused, 3)
 
-    Toast.push(socket, :warn, left(move, names, length(refused) - 3), ms: 12_000)
+    names =
+      named
+      |> Enum.map(&"#{&1.name || gettext("No name yet")} (#{why(move, &1.error)})")
+      |> Bidi.named(length(more))
+
+    Toast.push(socket, :warn, left(move, names), ms: 12_000)
   end
 
-  defp left(:publish, names, more) when more > 0,
-    do: gettext("Not live yet: {$names} and {$more} more.", names: names, more: more)
-
-  defp left(:publish, names, _more), do: gettext("Not live yet: {$names}.", names: names)
-
-  defp left(_move, names, more) when more > 0,
-    do: gettext("Left as they were: {$names} and {$more} more.", names: names, more: more)
-
-  defp left(_move, names, _more), do: gettext("Left as it was: {$names}.", names: names)
+  defp left(:publish, names), do: gettext("Not live yet: {$names}.", names: names)
+  defp left(_move, names), do: gettext("Left as it was: {$names}.", names: names)
 
   @doc "Why a product was refused, in a few words: what it lacks to go live, or the sentence of who refused."
   @spec why(move() | nil, term()) :: String.t()
   def why(:publish, %{errors: errors} = error) do
     case errors |> Enum.map(&lacks/1) |> Enum.reject(&is_nil/1) |> Enum.uniq() do
       [] -> Refusal.sentence(error)
-      lacks -> Enum.join(lacks, ", ")
+      lacks -> Localized.list(lacks, list_style: :unit)
     end
   end
 

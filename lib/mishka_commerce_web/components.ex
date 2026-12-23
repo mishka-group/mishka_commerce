@@ -27,6 +27,7 @@ defmodule MishkaCommerceWeb.Components do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Runtime.Authoring.Icons, as: Library
+  alias MishkaCmsCore.Runtime.Media.Derivatives
   alias MishkaCmsCoreWeb.Live.Admin.LivePage
   alias MishkaCommerce.Catalogue.Look
   alias MishkaCommerce.Money
@@ -180,7 +181,8 @@ defmodule MishkaCommerceWeb.Components do
 
   `look` is what a read loaded as `look`, or what an order kept of it, and with none the tile is a quiet one with `icon`.
   `photo` alone draws a picture that is of no product. Below 24 pixels it is a colour or a photo with no icon. It is decoration: the
-  name always stands beside it, since a colour alone tells nothing to who does not see it.
+  name always stands beside it, since a colour alone tells nothing to who does not see it. A photo of the library is loaded in a small
+  square size, never the file that was uploaded.
 
   The CMS turns the whole admin over for the dark theme. A look is turned back, so Moss is the same green in both.
   """
@@ -197,7 +199,7 @@ defmodule MishkaCommerceWeb.Components do
 
     assigns =
       assign(assigns,
-        photo: (look && look.photo) || assigns.photo,
+        photo: at((look && look.photo) || assigns.photo, size || 320),
         icon: (look && look.icon) || assigns.icon,
         own?: look != nil,
         style: styled(size, look),
@@ -217,7 +219,7 @@ defmodule MishkaCommerceWeb.Components do
     >
       <img
         :if={@photo}
-        src={at(@photo)}
+        src={@photo}
         alt=""
         loading="lazy"
         class={[
@@ -260,6 +262,16 @@ defmodule MishkaCommerceWeb.Components do
   def at("/" <> _rest = path), do: path
   def at("http" <> _rest = url), do: url
   def at(path), do: "/" <> path
+
+  @doc """
+  The address of the file of a photo that fits a place `size` pixels wide, never the one that was uploaded: for a picture with no
+  row of the media library at hand. With one, `MishkaCmsCore.Runtime.Media.Picture` offers the browser several.
+  """
+  @spec at(String.t() | nil, pos_integer()) :: String.t() | nil
+  def at(nil, _size), do: nil
+  def at(photo, size) when size <= 48, do: photo |> at() |> Derivatives.url(:tiny)
+  def at(photo, size) when size <= 320, do: photo |> at() |> Derivatives.url(:thumb)
+  def at(photo, _size), do: photo |> at() |> Derivatives.url(:medium)
 
   @doc "A round avatar with the first letters of a name."
   attr(:name, :string, required: true)

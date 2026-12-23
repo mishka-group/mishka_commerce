@@ -17,7 +17,6 @@ defmodule MishkaCommerce.Orders.Bill do
   require Ash.Query
 
   alias Ash.Error.Changes.InvalidChanges
-  alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCommerce.Catalogue.{Kinds, Variant}
   alias MishkaCommerce.{Delivery, Money}
@@ -39,7 +38,7 @@ defmodule MishkaCommerce.Orders.Bill do
     variants =
       Variant
       |> Ash.Query.filter(id in ^ids and active and product.status == :live)
-      |> Ash.Query.load([:product, name_in: %{language: main}])
+      |> Ash.Query.load([:product, :options_label, name_in: %{language: main}])
       |> Ash.read!(tenant: site_id, authorize?: false)
       |> Map.new(&{&1.id, &1})
 
@@ -66,7 +65,7 @@ defmodule MishkaCommerce.Orders.Bill do
       product_id: product.id,
       variant_id: variant.id,
       name: sold.name || variant.sku,
-      variant_name: variant.option_values |> Map.values() |> Enum.join(" / "),
+      variant_name: variant.options_label,
       sku: variant.sku,
       kind: product.kind,
       quantity: quantity,
@@ -110,8 +109,9 @@ defmodule MishkaCommerce.Orders.Bill do
 
       if short?(error) and left < quantity do
         {:refuse,
-         gettext("Only {$left} of {$product} are left.",
-           left: Localized.number(left),
+         gettext(
+           ".input {$left :number}\n.match $left\none {{Only {$left} of {$product} is left.}}\n* {{Only {$left} of {$product} are left.}}",
+           left: left,
            product: name
          )}
       end

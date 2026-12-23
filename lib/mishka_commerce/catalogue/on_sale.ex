@@ -45,7 +45,7 @@ defmodule MishkaCommerce.Catalogue.OnSale do
 
   alias MishkaCommerce.Catalogue.Product
   alias MishkaCommerce.Resources.Helpers.EventLock
-  alias MishkaCommerce.Store.StoreProfile
+  alias MishkaCommerce.Store.Helpers.EveryStore
 
   @at_once 500
   @facts [:sold_out, :price_from, :on_sale_variants, :low_variants, :sold_out_variants]
@@ -197,12 +197,5 @@ defmodule MishkaCommerce.Catalogue.OnSale do
 
   @doc "Runs at the start of a node, so a store from before these facts has them too: `mend/1` for each, one after the other."
   @spec mend_all() :: :ok
-  def mend_all do
-    StoreProfile
-    |> Ash.Query.set_context(%{shared: %{private: %{multitenancy: :bypass_all}}})
-    |> Ash.Query.select([:site_id])
-    |> Ash.Query.sort(:site_id)
-    |> Ash.read!(authorize?: false)
-    |> Enum.each(&mend(&1.site_id))
-  end
+  def mend_all, do: EveryStore.each(&mend/1)
 end

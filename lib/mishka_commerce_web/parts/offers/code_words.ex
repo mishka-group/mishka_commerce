@@ -7,8 +7,6 @@ defmodule MishkaCommerceWeb.Parts.Offers.CodeWords do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  alias MishkaCmsCore.Localized
-
   @doc "Whether these are the first codes of the discount, so the prefix is asked for."
   @spec first?(map()) :: boolean()
   def first?(state), do: not more?(state)
@@ -21,8 +19,9 @@ defmodule MishkaCommerceWeb.Parts.Offers.CodeWords do
   @doc "How many there are already."
   @spec made(map()) :: String.t()
   def made(%{defaults: %{made: made, batch: prefix}}) do
-    gettext("{$count} codes that start with {$prefix}- are made already.",
-      count: Localized.number(made),
+    gettext(
+      ".input {$count :number}\n.match $count\none {{{$count} code that starts with {$prefix}- is made already.}}\n* {{{$count} codes that start with {$prefix}- are made already.}}",
+      count: made,
       prefix: prefix
     )
   end

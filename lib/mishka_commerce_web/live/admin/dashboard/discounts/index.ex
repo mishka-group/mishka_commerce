@@ -269,8 +269,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discounts.Index do
 
   defp waiting(%{off: paused, scheduled: scheduled}) do
     gettext("{$paused} paused, {$scheduled} scheduled",
-      paused: Localized.number(paused),
-      scheduled: Localized.number(scheduled)
+      paused: paused,
+      scheduled: scheduled
     )
   end
 
@@ -300,9 +300,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discounts.Index do
   defp together(%{together: together}) do
     gettext(
       "Used together with: nothing else {$none}, delivery discounts {$delivery}, any other discount {$any}.",
-      none: Localized.number(together.none),
-      delivery: Localized.number(together.delivery),
-      any: Localized.number(together.any)
+      none: together.none,
+      delivery: together.delivery,
+      any: together.any
     )
   end
 

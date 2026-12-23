@@ -97,9 +97,21 @@ defmodule MishkaCommerce.Test.Kinds.Voucher do
     held = kept(line.id)
 
     case {held, usable(held)} do
-      {nil, _none} -> %{state: :waiting, detail: nil}
-      {_held, []} -> %{state: :revoked, detail: nil}
-      {_held, codes} -> %{state: :done, detail: gettext("{$count} codes", count: length(codes))}
+      {nil, _none} ->
+        %{state: :waiting, detail: nil}
+
+      {_held, []} ->
+        %{state: :revoked, detail: nil}
+
+      {_held, codes} ->
+        %{
+          state: :done,
+          detail:
+            gettext(
+              ".input {$count :number}\n.match $count\none {{{$count} code}}\n* {{{$count} codes}}",
+              count: length(codes)
+            )
+        }
     end
   end
 

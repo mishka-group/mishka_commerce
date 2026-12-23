@@ -221,7 +221,7 @@ SPDX-License-Identifier: Apache-2.0
             <div class="truncate text-[12px] font-semibold text-[#6f6d68]">
               <bdi>
                 {(@customer.is_erased && gettext("No name, email or address is kept")) ||
-                  @customer.local_name || @customer.email}
+                  @customer.local_name || Helpers.readable(@customer.email)}
               </bdi>
             </div>
           </div>

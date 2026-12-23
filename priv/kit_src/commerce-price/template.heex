@@ -19,11 +19,11 @@
       <span class="sr-only">{t("Before")}</span> {@price.before}
     </s>
     <span
-      :if={@price.before && @price.percent_off > 0}
+      :if={@price.off}
       data-role="commerce-price-off"
       class="rounded-full bg-warn-wash px-2 py-0.5 text-xs text-warn-ink dark:bg-warn-wash-dark dark:text-warn-ink-dark"
     >
-      <bdi>-{@price.percent_off}%</bdi>
+      <bdi>{@price.off}</bdi>
     </span>
   </p>
   <p :if={@price.tax || (@large && @price.charged)} class="text-xs text-dim dark:text-dim-dark">

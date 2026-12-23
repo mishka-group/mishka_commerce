@@ -107,7 +107,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.VariantCells do
     do: gettext("needs a whole number from 0 to {$most}", most: Localized.number(@most_units))
 
   defp under_held(held),
-    do: gettext("cannot go under {$count}, held for buyers", count: Localized.number(held))
+    do: gettext("cannot go under {$count}, held for buyers", count: held)
 
   ## Saving
 
@@ -182,7 +182,10 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.VariantCells do
           gettext("needs a whole price, because {$currency} has no decimals", currency: currency)
 
         digits ->
-          gettext("has a price with more than {$count} decimals", count: digits)
+          gettext(
+            ".input {$count :number}\n.match $count\none {{has a price with more than {$count} decimal}}\n* {{has a price with more than {$count} decimals}}",
+            count: digits
+          )
       end
 
     {:error, column, words}
