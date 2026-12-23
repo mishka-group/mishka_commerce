@@ -8,7 +8,7 @@ defmodule MishkaCommerce.Delivery.Fragments.BoxList do
   use Spark.Dsl.Fragment, of: Ash.Resource, extensions: [MishkaGervaz.Resource]
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
-  alias MishkaCommerceWeb.FieldTypes.Measure
+  alias MishkaCommerceWeb.FieldTypes.{Color, IconPick, Measure}
   alias MishkaCommerceWeb.FormTemplates.TypedPick
   alias MishkaCommerceWeb.Parts.Delivery.{BoxCard, Fields}
   alias MishkaCommerceWeb.Templates.Actions
@@ -29,7 +29,7 @@ defmodule MishkaCommerce.Delivery.Fragments.BoxList do
         end
 
         preload do
-          always [:weight_unit]
+          always [:look, :weight_unit]
         end
       end
 
@@ -162,6 +162,20 @@ defmodule MishkaCommerce.Delivery.Fragments.BoxList do
 
           ui do
             label fn -> dgettext("mishka_gervaz", "Weight when empty") end
+          end
+        end
+
+        field :color, Color do
+          ui do
+            span 2
+            label fn -> dgettext("mishka_gervaz", "Colour") end
+          end
+        end
+
+        field :icon, IconPick do
+          ui do
+            span 2
+            label fn -> dgettext("mishka_gervaz", "Icon") end
           end
         end
       end

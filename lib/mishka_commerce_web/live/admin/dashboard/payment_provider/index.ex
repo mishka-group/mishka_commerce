@@ -39,6 +39,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentProvider.Index do
   alias MishkaCommerce.{Events, Money, Settings, Topics}
   alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerce.Pay.{Connection, HeardRow, Keys, Report, Setup, Way, WayInfo, WayRow}
+  alias MishkaCommerce.Plugin.PayWay
   alias MishkaCommerceWeb.{Components, Design, Slots, UIAdapter}
   alias MishkaCommerceWeb.Parts.Pay.{Asked, Can, ConnectWords, ProviderEntry, Words}
   alias MishkaCommerceWeb.Shared.{FormWindow, Paced, Refusal, StoreHost, StoreName, StorePick}
@@ -154,12 +155,30 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentProvider.Index do
   end
 
   defp used_by(actor, id) do
-    if AdminSite.master?(actor),
-      do:
-        [query: [filter: [provider: id], limit: @most_stores], actor: %{actor | site_id: nil}]
-        |> MishkaCommerce.pay_connections_of_every_store!()
-        |> Enum.map(&%{id: &1.site_id, name: StoreName.of(&1.site_id), state: Setup.state(&1)})
-        |> Localized.sort_by(& &1.name)
+    if AdminSite.master?(actor) do
+      everywhere = %{actor | site_id: nil}
+
+      connections =
+        MishkaCommerce.pay_connections_of_every_store!(
+          query: [filter: [provider: id], limit: @most_stores],
+          actor: everywhere
+        )
+
+      looks = connections |> Enum.map(& &1.site_id) |> looks(everywhere)
+
+      connections
+      |> Enum.map(fn %{site_id: site_id} = connection ->
+        name = StoreName.of(site_id)
+        %{id: site_id, name: name, look: looks[site_id], state: Setup.state(connection)}
+      end)
+      |> Localized.sort_by(& &1.name)
+    end
+  end
+
+  defp looks(site_ids, actor) do
+    [query: [filter: [site_id: [in: site_ids]]], load: :look, actor: actor]
+    |> MishkaCommerce.store_profiles_of_every_store!()
+    |> Map.new(&{&1.site_id, &1.look})
   end
 
   @impl true
@@ -375,7 +394,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentProvider.Index do
         label: gettext("Of the money of the store"),
         value: ProviderEntry.of_the_money(provider),
         note: gettext("{$amount} in 30 days", amount: Money.format(sums.paid)),
-        icon: ProviderEntry.icon(provider),
+        icon: PayWay.look(provider.id).icon,
         testid: "commerce-provider-stat-share"
       },
       %{

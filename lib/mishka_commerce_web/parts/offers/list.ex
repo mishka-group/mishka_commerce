@@ -268,6 +268,39 @@ defmodule MishkaCommerceWeb.Parts.Offers.List do
 
   def by_kind(query, _any, _state), do: query
 
+  @doc "How many the list holds with the filters as they are, beside the filters."
+  @spec found(non_neg_integer()) :: String.t()
+  def found(count) do
+    gettext(
+      """
+      .input {$count :number}
+      .match $count
+      one {{{$count} discount}}
+      *   {{{$count} discounts}}\
+      """,
+      count: count
+    )
+  end
+
+  @doc "The orders the list can be put in, beside its own: the running first, the drafts last."
+  @spec order_options() :: [{String.t(), String.t()}]
+  def order_options do
+    [
+      {gettext("Newest first"), "newest"},
+      {gettext("Name, A to Z"), "name"},
+      {gettext("Most used first"), "used"}
+    ]
+  end
+
+  @doc "Puts the list in one of `order_options/0`."
+  @spec ordered(Ash.Query.t(), term(), map()) :: Ash.Query.t()
+  def ordered(query, "newest", _state), do: first(query, inserted_at: :desc)
+  def ordered(query, "name", _state), do: first(query, name: :asc)
+  def ordered(query, "used", _state), do: first(query, uses_count: :desc)
+  def ordered(query, _running, _state), do: query
+
+  defp first(query, order), do: Ash.Query.sort(query, order, prepend?: true)
+
   ## Buttons
 
   @doc "Whether all it was for is deleted, so the row has a way to mend it."

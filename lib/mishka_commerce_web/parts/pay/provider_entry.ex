@@ -18,8 +18,6 @@ defmodule MishkaCommerceWeb.Parts.Pay.ProviderEntry do
   def entry(row, _state) do
     %{
       name: row.name,
-      icon: icon(row),
-      tone: if(row.by_hand, do: :ok, else: :info),
       state: row.state,
       sub: ways(row.id, row.site_id),
       facts: facts(row),
@@ -27,12 +25,8 @@ defmodule MishkaCommerceWeb.Parts.Pay.ProviderEntry do
       alert: if(row.unfinished, do: gettext("Not finished: open it to see what is missing.")),
       ready?: row.state in [:connected, :test]
     }
+    |> Map.merge(PayWay.look(row.id))
   end
-
-  @doc "The icon of a provider."
-  @spec icon(map()) :: String.t()
-  def icon(%{by_hand: true}), do: "bank"
-  def icon(_by_a_provider), do: "card"
 
   @doc "The ways to pay a provider brings, in one line."
   @spec ways(String.t(), String.t()) :: String.t()

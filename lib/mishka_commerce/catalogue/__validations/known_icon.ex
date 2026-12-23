@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 defmodule MishkaCommerce.Catalogue.Validations.KnownIcon do
-  @moduledoc "The icon of a product is one that can be drawn (`MishkaCommerce.Catalogue.Looks.icon?/1`)."
+  @moduledoc "The icon of a record is one that can be drawn (`MishkaCommerce.Catalogue.Looks.icon?/1`)."
 
   use Ash.Resource.Validation
   use Gettext, backend: MishkaCmsCore.Gettext
@@ -16,4 +16,7 @@ defmodule MishkaCommerce.Catalogue.Validations.KnownIcon do
       do: :ok,
       else: {:error, field: :icon, message: dgettext_noop("errors", "is not an icon of the list")}
   end
+
+  @impl true
+  def atomic(changeset, opts, context), do: validate(changeset, opts, context)
 end

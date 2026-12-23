@@ -14,6 +14,7 @@ defmodule MishkaCommerceWeb.Parts.Pay.ConnectWords do
 
   alias MishkaCmsCore.Helpers
   alias MishkaCommerce.Pay.{Keys, Tenant}
+  alias MishkaCommerce.Plugin.PayWay
   alias MishkaCommerceWeb.FieldTypes.StructFields
   alias MishkaCommerceWeb.Parts.Pay.ProviderEntry
   alias MishkaCommerceWeb.WebhookController
@@ -24,11 +25,14 @@ defmodule MishkaCommerceWeb.Parts.Pay.ConnectWords do
   @spec providers(map()) :: [map()]
   def providers(%{defaults: %{free: free}, current_user: %{site_id: site_id}}) do
     for id <- free do
+      look = PayWay.look(id)
+
       %{
         value: id,
         label: Provider.label_of(id),
         description: ProviderEntry.ways(id, site_id),
-        icon: ProviderEntry.icon(%{by_hand: Keys.by_hand?(id)})
+        icon: look.icon,
+        image: look.image
       }
     end
   end

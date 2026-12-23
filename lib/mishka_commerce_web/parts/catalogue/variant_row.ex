@@ -12,6 +12,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.VariantRow do
 
   alias MishkaCmsCore.Localized
   alias MishkaCommerce.Catalogue.Fragments.ProductFilters
+  alias MishkaCommerce.Catalogue.Look
   alias MishkaCommerceWeb.Design
   alias MishkaCommerceWeb.Parts.Catalogue.ProductRow
   alias MishkaCommerceWeb.Shared.Money
@@ -56,8 +57,16 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.VariantRow do
   def product(_unnamed), do: gettext("No name yet")
 
   @doc "Its photo, or its tile."
-  @spec look(map()) :: MishkaCommerce.Catalogue.Look.t()
+  @spec look(map()) :: Look.t()
   def look(%{listed: %{look: look}}), do: look
+
+  @doc """
+  What tells it from the others of its product: its own picture or colour. The product's main photo would be the same in
+  every row, and stands beside them.
+  """
+  @spec tile(map()) :: Look.t()
+  def tile(%{listed: %{look: %{from: "photo"} = look}}), do: %{look | photo: nil}
+  def tile(%{listed: %{look: look}}), do: look
 
   @doc "What it is called beside the others of its product."
   @spec label(map()) :: String.t()
@@ -83,8 +92,15 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.VariantRow do
     do: %{title: "∞", states: [], note: gettext("not counted"), tone: :mute}
 
   def stock(%{listed: %{to_sell: units, state: state}}) do
-    %{tone: tone, label: words} = Design.entry(:stock, state)
-    %{title: Localized.number(units || 0), states: [], note: words, tone: tone}
+    entry = Design.entry(:stock, state)
+
+    %{
+      title: Localized.number(units || 0),
+      states: [],
+      pill: entry,
+      note: entry.label,
+      tone: entry.tone
+    }
   end
 
   @doc "The number on the shelf, or why there is none."

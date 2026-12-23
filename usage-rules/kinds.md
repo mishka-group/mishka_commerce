@@ -285,7 +285,8 @@ defmodule MyShop.Wallet do
 end
 ```
 
-- It is words, an icon and a limit. The provider itself is a `MishkaPay.Provider` of mishka_pay, and `provider:` is its id
+- It is words, a look and a limit: `icon:` and `tone:`, or `image:` for a picture of your own. A provider is drawn as its first
+  way is. The provider itself is a `MishkaPay.Provider` of mishka_pay, and `provider:` is its id
   there. The way shows at the checkout once a store connected that provider.
 - `by_hand: true` is for money a person of the store marks as paid. `keys:` is the guarded_struct of the provider's keys when
   it asks for more than `MishkaCommerce.Pay.Keys` has.
@@ -451,7 +452,8 @@ defmodule MyShop.Picked do
     summary: "Adds the step Picked between Paid and Packed.",
     after: "paid",
     who: "warehouse",
-    target_hours: 4
+    target_hours: 4,
+    reached_when: "the goods are off the shelf"
 
   @impl true
   def ready(%{lines: lines}, _site_id) do

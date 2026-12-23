@@ -16,6 +16,7 @@ defmodule MishkaCommerce.Plugin.FlowStep do
           after: "paid",
           who: "warehouse",
           target_hours: 4,
+          reached_when: "the goods are off the shelf",
           buyer_sees: false
 
         @impl true
@@ -68,6 +69,11 @@ defmodule MishkaCommerce.Plugin.FlowStep do
         "Whether the buyer sees it where they follow their order, until the store says otherwise."
 
     field :icon, String.t(), default: "list", doc: "The icon on its card."
+
+    field :reached_when, String.t(),
+      translate: true,
+      doc:
+        "What brings an order to it, to end the sentence \"Reached when: ...\". The page leaves the line out without it."
 
     callback :ready, [order :: Facts.t(), site_id :: String.t()], :ok | {:refuse, String.t()},
       doc: "Whether this order may reach the step now. Always, when not given.",

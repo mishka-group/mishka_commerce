@@ -15,6 +15,7 @@ defmodule MishkaCommerce.Test.Assertions do
   | the rows of every store | `assert_unchanged/2`, `assert_changes/3` |
   | the work queued | `assert_job/3` |
   | the cost | `assert_queries/3` |
+  | the sentences of a resource in "Last changes" | `assert_in_words/1` |
 
   An area's own (a stock count, an order's total, a mail) come as plain functions of the same shape.
   """
@@ -23,6 +24,7 @@ defmodule MishkaCommerce.Test.Assertions do
 
   alias Ash.Resource.Info
   alias MishkaCmsCore.Test.Text
+  alias MishkaCommerce.Store.Helpers.ChangeWords
   alias MishkaCommerce.Test
   alias MishkaCommerce.Test.World
 
@@ -125,6 +127,15 @@ defmodule MishkaCommerce.Test.Assertions do
   @doc "`step`, a function from the world to the world, leaves every row of every store as it was."
   @spec assert_unchanged(World.t(), (World.t() -> World.t())) :: World.t()
   def assert_unchanged(world, step), do: assert_changes(world, %{}, step)
+
+  @doc "Every change `resource` writes in the history has a sentence of its own (`MishkaCommerce.Store.Told`)."
+  @spec assert_in_words(Ash.Resource.t()) :: Ash.Resource.t()
+  def assert_in_words(resource) do
+    assert ChangeWords.missing(resource) == [],
+           "\"Last changes\" has no sentence for these actions of #{inspect(resource)}"
+
+    resource
+  end
 
   @doc """
   `step` changes these rows and no other, in all the stores of the world:

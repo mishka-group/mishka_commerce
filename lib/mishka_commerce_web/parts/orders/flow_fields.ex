@@ -41,13 +41,17 @@ defmodule MishkaCommerceWeb.Parts.Orders.FlowFields do
 
   @doc "Who reads the name, and what an empty one means."
   @spec name_help(map()) :: String.t()
-  def name_help(%{mode: :update, form: %{data: %{first_label: "" <> first}}}) do
-    gettext(
-      "It first was {$name}. Left empty, it has that name again. The team reads it on the order, the buyer where they follow it.",
-      name: first
-    )
+  def name_help(%{mode: :update, form: %{data: %{kind: kind, first_label: "" <> first}}})
+      when kind != :store do
+    gettext("It first was {$name}. Left empty, it has that name again.", name: first) <>
+      " " <> read_by()
   end
 
-  def name_help(_new),
-    do: gettext("The team reads it on the order, the buyer where they follow it.")
+  def name_help(_new_or_its_own), do: read_by()
+
+  defp read_by do
+    gettext(
+      "Up to 24 characters. The team reads it on the order, the buyer where they follow it."
+    )
+  end
 end

@@ -38,6 +38,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
   alias Ash.Error.Query.NotFound
   alias MishkaCmsCore.Accounts.AdminSite
   alias MishkaCmsCore.Localized
+  alias MishkaCmsCore.Runtime.Languages
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, LivePage, RecordPage, Windows}
   alias MishkaCommerce.{Buyers, Events, Failure, Money}
 
@@ -383,7 +384,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
   defp home(%{main_address: %{} = address}), do: Lines.one_line(address)
   defp home(_none), do: nil
 
-  defp language(%{language: nil}), do: gettext("The store's own")
+  defp language(%{language: nil, site_id: site_id}),
+    do: site_id |> Languages.primary() |> Localized.language()
+
   defp language(%{language: language}), do: Localized.language(language)
 
   defp emails(%{agreed: true, at: at}, zone),

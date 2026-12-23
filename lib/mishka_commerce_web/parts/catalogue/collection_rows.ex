@@ -22,36 +22,40 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionRows do
   @doc "A product in the collection."
   @spec entry(map(), map()) :: map()
   def entry(%{listed: listed, status: status} = product, _state) do
+    {tone, stock} = stock(product)
+
     %{
       name: ProductRow.name(product),
       note: Bidi.dotted([ProductRow.variants_words(listed.variants), listed.line]),
       look: listed.look,
       price: ProductRow.price_words(product),
-      stock: stock(product),
+      stock: stock,
+      stock_tone: tone,
       pill: Design.entry(:product, status),
       off?: status != :live,
       icons?: true
     }
   end
 
-  defp stock(%{status: :draft}), do: gettext("not shown, a draft")
-  defp stock(%{status: :archived}), do: gettext("not shown, archived")
-  defp stock(%{status: :hidden}), do: gettext("not shown, hidden")
-  defp stock(%{listed: %{units: nil}}), do: gettext("not counted")
+  defp stock(%{status: :draft}), do: {:mute, gettext("not shown, a draft")}
+  defp stock(%{status: :archived}), do: {:mute, gettext("not shown, archived")}
+  defp stock(%{status: :hidden}), do: {:mute, gettext("not shown, hidden")}
+  defp stock(%{listed: %{units: nil}}), do: {:mute, gettext("not counted")}
 
   defp stock(%{listed: %{units: units, shelves: shelves}}) do
     case Enum.count(shelves, &(&1 == :sold_out)) do
       0 ->
-        ProductRow.to_sell(units)
+        {if(:low in shelves, do: :warn, else: :ok), ProductRow.to_sell(units)}
 
       out when out == length(shelves) ->
-        gettext("sold out")
+        {:bad, gettext("sold out")}
 
       out ->
-        gettext("{$left}, {$count} sold out",
-          left: ProductRow.to_sell(units),
-          count: Localized.number(out)
-        )
+        {:warn,
+         gettext("{$left}, {$count} sold out",
+           left: ProductRow.to_sell(units),
+           count: Localized.number(out)
+         )}
     end
   end
 
@@ -75,7 +79,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionRows do
   @doc "A collection in the menu."
   @spec menu_entry(map(), map()) :: map()
   def menu_entry(%{name: name} = collection, _state),
-    do: %{name: name, note: CollectionCount.of(collection, :shown)}
+    do: %{name: name, count: CollectionCount.of(collection, :shown)}
 
   @spec menu_empty() :: String.t()
   def menu_empty, do: gettext("Turn on \"Show in the menu\" on the page of a collection.")

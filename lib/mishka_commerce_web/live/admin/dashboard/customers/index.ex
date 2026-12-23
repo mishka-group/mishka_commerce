@@ -29,9 +29,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customers.Index do
 
   alias MishkaCmsCore.Accounts.AdminSite
   alias MishkaCmsCore.Localized
-  alias MishkaCmsCoreWeb.Live.Admin.{Ask, Windows}
+  alias MishkaCmsCoreWeb.Live.Admin.{Ask, LivePage, Windows}
   alias MishkaCommerce.{Buyers, Events, Failure}
-  alias MishkaCommerce.Buyers.{Customer, MergeForm, TagForm}
+  alias MishkaCommerce.Buyers.{Customer, MergeForm, Segments, TagForm}
   alias MishkaCommerceWeb.{Components, Slots, UIAdapter}
   alias MishkaCommerceWeb.Parts.Buyers.{List, MergeWindow}
   alias MishkaCommerceWeb.Shared.{FormWindow, LiveSwitch, SavedViews, StoreName}
@@ -79,14 +79,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customers.Index do
           }
         ]
       )
-      |> LiveSwitch.tables("customers", &numbers/1)
+      |> LiveSwitch.tables(["customers", "segments"], &numbers/1)
       |> numbers()
 
     {:ok, new_socket}
   end
 
   defp numbers(%{assigns: %{current_user: user}} = socket),
-    do: assign(socket, :tiles, user |> Buyers.numbers() |> tiles())
+    do: assign(socket, tiles: user |> Buyers.numbers() |> tiles(), segments: Segments.saved(user))
 
   defp tiles(%{all: all, new: new, mail: mail}) do
     [
@@ -115,6 +115,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customers.Index do
   @impl true
   def handle_info({:commerce, "customers", _moment, _about} = message, socket),
     do: {:noreply, LiveSwitch.heard_line(socket, message, @list, &numbers/1)}
+
+  def handle_info({:commerce, "segments", _moment, _about} = message, socket),
+    do: {:noreply, LivePage.heard_row(socket, message, %{}, &numbers/1)}
 
   def handle_info({:buyers_picked, _what, []}, socket),
     do: {:noreply, Toast.push(socket, :info, gettext("They are not on the list any more."))}
@@ -209,5 +212,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customers.Index do
       )
 
     Toast.push(socket, :warn, words)
+  end
+
+  defp segments_words(0), do: gettext("Segments")
+
+  defp segments_words(count) do
+    gettext(
+      ".input {$count :number}\n.match $count\none {{{$count} segment}}\n* {{{$count} segments}}",
+      count: count
+    )
   end
 end

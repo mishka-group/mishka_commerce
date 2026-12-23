@@ -16,6 +16,7 @@ defmodule MishkaCommerceWeb.Parts.Delivery.ZoneEntry do
   def entry(%{rates: rates, countries: countries} = zone, _state) do
     %{
       name: zone.name,
+      look: zone.look,
       places: places(countries),
       count: Words.rates(length(rates)),
       note: gettext("{$count} offered", count: Localized.number(zone.offered_count)),

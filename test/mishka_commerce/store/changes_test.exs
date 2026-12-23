@@ -7,9 +7,12 @@ defmodule MishkaCommerce.Store.ChangesTest do
   use MishkaCommerce.Test.Case, async: false
 
   alias MishkaCmsCore.Accounts.AdminSite
+  alias MishkaCommerce.Orders.FlowStep
+  alias MishkaCommerce.Samples.GiftCard
   alias MishkaCommerce.Settings
-  alias MishkaCommerce.Store.Helpers.{Changes, Team}
+  alias MishkaCommerce.Store.Helpers.{Changes, ChangeWords, Team}
   alias MishkaCommerce.Test
+  alias MishkaCommerce.Test.Assertions
 
   defp last(world, viewer), do: world |> site_id() |> Changes.last(viewer, 6)
 
@@ -75,6 +78,31 @@ defmodule MishkaCommerce.Store.ChangesTest do
     assert unmarked(hidden) =~ "Mug"
     assert unmarked(hidden) =~ "hidden"
     assert unmarked(hold) =~ "30"
+  end
+
+  test "every resource says each of its changes in a sentence" do
+    written =
+      for resource <- Ash.Domain.Info.resources(MishkaCommerce),
+          AshEvents.Events in Spark.extensions(resource),
+          do: Assertions.assert_in_words(resource)
+
+    assert FlowStep in written
+  end
+
+  test "a step, a way to pay and a collection are told by their names" do
+    world = world() |> store(:kiln) |> person(:owner)
+    step = %{name: "Gift wrapping", who: "packing", target_hours: 4, after: "paid"}
+    step = MishkaCommerce.add_flow_step!(step, as(world))
+    MishkaCommerce.update_flow_step!(step, %{name: "Wrapping"}, as(world))
+    assert [%{text: changed, area: "Order flow"} | _older] = last(world, person(world))
+    assert unmarked(changed) == "The step Wrapping of an order was changed"
+  end
+
+  test "a plugin's resource says its own, and one with nothing to say is found" do
+    event = %{resource: GiftCard, action: :create, data: %{"name" => "Ana"}}
+    assert ChangeWords.text(event, nil) == "A gift card for Ana was made"
+    assert ChangeWords.area(event) == "Gift cards"
+    assert ChangeWords.missing(GiftCard) == [:update]
   end
 
   test "a product's change is told, and not each of its parts" do

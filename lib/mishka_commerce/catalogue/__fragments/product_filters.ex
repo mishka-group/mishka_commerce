@@ -64,17 +64,6 @@ defmodule MishkaCommerce.Catalogue.Fragments.ProductFilters do
           end
         end
 
-        filter :type, :select do
-          options fn %{current_user: user} -> Enum.map(Catalogue.types(user), &{&1, &1}) end
-          visible @every
-          apply fn query, value, _state -> ProductList.narrow(query, :type, value) end
-
-          ui do
-            label fn -> dgettext("mishka_gervaz", "Type") end
-            prompt dgettext_noop("mishka_gervaz", "Every type")
-          end
-        end
-
         filter :collection, :select do
           options &Collections.choices/1
           visible @every
@@ -86,6 +75,17 @@ defmodule MishkaCommerce.Catalogue.Fragments.ProductFilters do
           ui do
             label fn -> dgettext("mishka_gervaz", "Collection") end
             prompt dgettext_noop("mishka_gervaz", "Every collection")
+          end
+        end
+
+        filter :type, :select do
+          options fn %{current_user: user} -> Enum.map(Catalogue.types(user), &{&1, &1}) end
+          visible @every
+          apply fn query, value, _state -> ProductList.narrow(query, :type, value) end
+
+          ui do
+            label fn -> dgettext("mishka_gervaz", "Type") end
+            prompt dgettext_noop("mishka_gervaz", "Every type")
           end
         end
 

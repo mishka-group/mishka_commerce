@@ -9,6 +9,8 @@ defmodule MishkaCommerceWeb.Templates.Columns.Stock do
 
       %{title: "128 to sell", states: [:in_stock, :low], note: "1 low", tone: :warn}
 
+  with a `pill:` (`MishkaCommerceWeb.Design.entry/2`) in place of the bars and the words, beside the number,
+
   or nothing for a record whose stock nobody counts.
   """
 
@@ -23,7 +25,13 @@ defmodule MishkaCommerceWeb.Templates.Columns.Stock do
     assigns = %{__changed__: nil, stock: Extra.read(column, :of, record)}
 
     ~H"""
-    <span :if={@stock} class="block min-w-0">
+    <span :if={@stock[:pill]} class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+      <span class={["text-[13px] font-semibold text-[#17161a]", Components.space_font()]}>
+        {@stock.title}
+      </span>
+      <Components.pill entry={@stock.pill} />
+    </span>
+    <span :if={@stock && !@stock[:pill]} class="block min-w-0">
       <span class={["block text-[13px] font-semibold text-[#17161a]", Components.space_font()]}>
         {@stock.title}
       </span>
