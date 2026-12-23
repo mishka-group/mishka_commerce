@@ -8,6 +8,8 @@ defmodule MishkaCommerceWeb.PackingSlipController do
   A slip has the number, the address, how it is sent, and each item with its quantity and its SKU. It has no price, as the parcel may
   be a present.
 
+  Its route answers whatever a browser asks for (`accepts: :any`), so the page names its own format.
+
   It is a page to print, with a button for it that is not on the paper. The orders are read as the person signed in, so an order of
   another store is not there. Nobody's order, or none that may be read, is the 404 of a missing page.
   """
@@ -45,6 +47,7 @@ defmodule MishkaCommerceWeb.PackingSlipController do
       }
 
       conn
+      |> put_format("html")
       |> put_root_layout(false)
       |> put_layout(false)
       |> put_view(html: __MODULE__)
