@@ -102,30 +102,15 @@ defmodule MishkaCommerce.Storefront.KitTest do
     for %{dependencies: needs} <- Kit.blocks(), do: assert(needs -- names == [])
   end
 
-  test "the words have the same places to fill in every language" do
-    for {key, said} <- Kit.words(), {_language, text} <- said do
-      assert places(text) == places(key), text
+  test "the words the blocks ask for are read off the blocks, those said by a rule in them too" do
+    assert Enum.all?(["Nothing was found.", "Up to %{price}"], &(&1 in Kit.keys()))
+    assert Kit.keys() == Enum.uniq(Kit.keys())
+
+    computed = ~r/(?<![\w.@:])t\((?!\\?")[^)]*/
+
+    for file <- Path.wildcard("priv/kit_src/*/*") do
+      assert Regex.scan(computed, File.read!(file)) == [],
+             "Write the word out in #{file}: the CMS sees nobody ask for a computed one and offers to delete it"
     end
-  end
-
-  test "a language Commerce ships has every word, and one it does not ship is told apart" do
-    for language <- ~w(en en-GB es es-MX ar fa ja), do: assert(Kit.ships?(language), language)
-    for language <- ~w(th de zh-Hant), do: refute(Kit.ships?(language), language)
-  end
-
-  test "each page of rules has a text to start from" do
-    for slug <- ~w(refunds privacy terms delivery) do
-      assert [%{title: _title, text: text} | _] =
-               Kit.policy(slug, %{name: "Kiln", language: "xx"})
-
-      refute text =~ "%{"
-    end
-  end
-
-  defp places(text) do
-    ~r/(?:%\{|\$)(\w+)/
-    |> Regex.scan(text, capture: :all_but_first)
-    |> Enum.uniq()
-    |> Enum.sort()
   end
 end

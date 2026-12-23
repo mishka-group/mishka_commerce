@@ -82,7 +82,7 @@ SPDX-License-Identifier: Apache-2.0
       testid="commerce-storefront-gone"
     >
       {gettext(
-        "They are added as Commerce ships them. Nothing you changed on the site is touched."
+        "They are added as they are in a new shop. Nothing you changed on the site is touched."
       )}
       <:action>
         <Components.action_button
@@ -619,10 +619,20 @@ SPDX-License-Identifier: Apache-2.0
       icon="file"
       tone={:info}
     >
+      <p
+        :if={@policy && @policy.english?}
+        class="mt-0 mb-3 rounded-[10px] bg-[#fdf3dc] px-3 py-2.5 text-xs font-semibold text-[#6b4700]"
+        data-testid="commerce-storefront-policy-english"
+      >
+        {gettext(
+          "This text is in English, and the main language of your shop is {$language}. Make it a draft and translate it in the page builder. Whoever runs the site can also translate our text for every new page, in the site's own catalogue with the Gettext task of the CMS.",
+          language: Languages.name(@policy.language)
+        )}
+      </p>
       <article
         :if={@policy}
-        lang={@policy.language}
-        dir={Languages.direction(@policy.language)}
+        lang={spoken(@policy)}
+        dir={Languages.direction(spoken(@policy))}
         data-testid="commerce-storefront-policy-text"
       >
         <Components.drawer_section :for={part <- @policy.parts} title={part.title}>

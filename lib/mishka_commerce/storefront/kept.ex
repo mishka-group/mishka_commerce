@@ -8,7 +8,7 @@ defmodule MishkaCommerce.Storefront.Kept do
   a store's products have. It is dropped on every node when a product or the store changes (`MishkaCommerce.Topics`), and the
   feeds of the store are told then (`MishkaCommerce.Storefront.Tally.changed/1`).
 
-  It hears too when a site takes another language, and the words Commerce ships in it are written then
+  It hears too when a site takes another language, and the words of the shop get their rows in it then
   (`MishkaCommerce.Storefront.Words.follow/1`), unless `speak: false` is in its config.
   """
 
