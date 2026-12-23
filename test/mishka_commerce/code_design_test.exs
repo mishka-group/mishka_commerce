@@ -440,7 +440,7 @@ defmodule MishkaCommerce.CodeDesignTest do
           uniq: true,
           do: key
 
-    length(texts) > 1
+    match?([_, _ | _], texts)
   end
 
   defp worded?(text) when is_binary(text), do: text != ""
@@ -460,9 +460,10 @@ defmodule MishkaCommerce.CodeDesignTest do
       (Path.extname(file) == ".json" and text |> Jason.decode!() |> by_language_inside?())
   end
 
-  defp by_language_inside?(%{} = map),
-    do:
-      map |> Map.to_list() |> by_language?() or Enum.any?(Map.values(map), &by_language_inside?/1)
+  defp by_language_inside?(%{} = map) do
+    map |> Map.to_list() |> by_language?() or
+      Enum.any?(map, fn {_key, value} -> by_language_inside?(value) end)
+  end
 
   defp by_language_inside?(list) when is_list(list), do: Enum.any?(list, &by_language_inside?/1)
   defp by_language_inside?(_text), do: false

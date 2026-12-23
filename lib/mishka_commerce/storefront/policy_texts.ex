@@ -119,6 +119,6 @@ defmodule MishkaCommerce.Storefront.PolicyTexts do
     locale = Gettext.get_locale(Catalogue)
 
     locale != "en" and
-      not match?({:ok, _said}, Catalogue.lgettext(locale, "default", nil, message, bindings))
+      match?({:default, _said}, Catalogue.lgettext(locale, "default", nil, message, bindings))
   end
 end
