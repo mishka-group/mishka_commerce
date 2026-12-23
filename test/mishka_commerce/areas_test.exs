@@ -24,7 +24,7 @@ defmodule MishkaCommerce.AreasTest do
   ]
 
   # Built before the page it belongs under: it stands in that page's place until the page exists.
-  @before_its_parent ["commerce.languages", "commerce.flow"]
+  @before_its_parent ["commerce.flow"]
 
   test "there are the 17 areas of the plan" do
     assert length(Areas.all()) == 17

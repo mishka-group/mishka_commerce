@@ -1,0 +1,257 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StorefrontTest do
+  # Not async: `localhost` is served from the node's site cache (`MishkaCommerce.ConnCase`).
+  use MishkaCommerce.ConnCase, async: false
+
+  alias MishkaCmsCore.Runtime.Page
+  alias MishkaCmsCore.Runtime.States.SettingsState
+  alias MishkaCommerce.{Plugins, Settings, Test}
+  alias MishkaCommerce.Storefront.{Feeds, Pages, Policies}
+  alias MishkaCommerce.Test.World
+
+  @moduletag :store
+  @path "/admin/dashboard/commerce/storefront"
+  @keeper ["admin:dashboard:commerce:storefront"]
+
+  setup %{store: store, site: site} do
+    %{
+      world: %{World.world() | here: :shop, stores: %{shop: store}},
+      keeper: admin_conn(site, @keeper)
+    }
+  end
+
+  defp open(conn) do
+    {:ok, view, _html} = live(conn, @path)
+    at_rest(view)
+    view
+  end
+
+  defp row(view, event, params) do
+    send(view.pid, {:row_action, event, params})
+    at_rest(view)
+  end
+
+  defp press(view, selector) do
+    view |> element(selector) |> render_click()
+    at_rest(view)
+  end
+
+  defp toast(view) do
+    view
+    |> render()
+    |> LazyHTML.from_document()
+    |> LazyHTML.query("[data-role=gervaz-toast]")
+    |> Enum.map_join(" ", &LazyHTML.text/1)
+    |> unmarked()
+  end
+
+  defp undo(view) do
+    [id] =
+      ~r/id="(?<id>gervaz-toasts-\d+)" data-role="gervaz-toast"/
+      |> Regex.scan(render(view), capture: :all_names)
+      |> List.last()
+
+    view |> element("##{id} button", "Undo") |> render_click()
+    at_rest(view)
+  end
+
+  defp shown?(site, record), do: Enum.find(Pages.all(site.id), &(&1.record == record)).page.active
+
+  test "only who keeps the storefront opens it", %{site: site} do
+    assert {:error, {:redirect, _elsewhere}} =
+             live(admin_conn(site, ["admin:dashboard:commerce:order"]), @path)
+  end
+
+  test "it lists the pages with their addresses, and stops and shows one, with an undo", %{
+    keeper: keeper,
+    site: site
+  } do
+    view = open(keeper)
+    assert words(view, "commerce-storefront-scope") =~ "2 pages made by Commerce"
+    assert words(view, "commerce-storefront-pages") =~ "/shop/{product}"
+    assert words(view, "commerce-storefront-pages") =~ "Product list"
+
+    row(view, "page_show", %{"id" => "commerce:shop", "on" => false})
+    refute shown?(site, "commerce:shop")
+    assert toast(view) =~ "is not shown to visitors any more"
+    assert words(view, "commerce-storefront-stat-pages") =~ "1 of 2"
+
+    undo(view)
+    assert shown?(site, "commerce:shop")
+  end
+
+  test "a page of the shop that was deleted is made again", %{keeper: keeper, site: site} do
+    %{page: page} = Enum.find(Pages.all(site.id), &(&1.record == "commerce:shop"))
+
+    Page
+    |> Ash.get!(page.id, action: :master_get, authorize?: false)
+    |> Ash.destroy!(action: :master_destroy, authorize?: false)
+
+    view = open(keeper)
+    assert words(view, "commerce-storefront-pages") =~ "Missing"
+    row(view, "page_again", %{"id" => "commerce:shop"})
+    assert shown?(site, "commerce:shop")
+  end
+
+  test "a page of rules goes from missing to a draft to live, and the checkout says what it lacks",
+       %{
+         keeper: keeper,
+         site: site
+       } do
+    view = open(keeper)
+    assert words(view, "commerce-storefront-not-linked") =~ "Privacy (missing)"
+
+    row(view, "policy_start", %{"id" => "privacy"})
+    assert {:draft, page} = Policies.state(site.id, "privacy")
+    assert page.path =~ "/policies/privacy"
+    assert words(view, "commerce-storefront-not-linked") =~ "Privacy (a draft)"
+
+    row(view, "policy_publish", %{"id" => "privacy"})
+    assert {:draft, _page} = Policies.state(site.id, "privacy")
+    render_click(view, "policy_publish_now", %{"id" => "privacy"})
+    at_rest(view)
+    assert {:live, _page} = Policies.state(site.id, "privacy")
+    refute words(view, "commerce-storefront-not-linked") =~ "Privacy"
+  end
+
+  test "the switches of the checkout and the search engines are kept, with an undo", %{
+    keeper: keeper,
+    site: site
+  } do
+    view = open(keeper)
+
+    for {key, default} <- [
+          {"commerce.checkout.guest", true},
+          {"commerce.checkout.terms", false},
+          {"commerce.storefront.sitemap", true}
+        ] do
+      assert Settings.get(key, site.id) == default
+      render_click(view, "setting", %{"key" => key})
+      at_rest(view)
+      assert Settings.get(key, site.id) == not default
+      undo(view)
+      assert Settings.get(key, site.id) == default
+    end
+  end
+
+  test "the search form refuses a wrong line, saves a right one and takes it back", %{
+    keeper: keeper,
+    site: site
+  } do
+    view = open(keeper)
+    press(view, "[data-testid=commerce-storefront-search-change]")
+    form = element(view, "#commerce-storefront-search form")
+
+    wrong = %{"form" => %{"looks" => ["name"], "filters" => ["price"], "same" => "mug"}}
+    render_submit(form, wrong)
+    assert form |> render() |> unmarked() =~ "Line 1 needs two words"
+    assert Settings.get("commerce.storefront.same_words", site.id) == ""
+
+    none = %{"form" => %{"looks" => [""], "filters" => [""], "same" => ""}}
+    render_submit(form, none)
+    assert form |> render() |> unmarked() =~ "Pick at least one place to look."
+
+    right = %{
+      "form" => %{"looks" => ["name", "sku"], "filters" => ["price"], "same" => "mug = cup"}
+    }
+
+    render_submit(form, right)
+    at_rest(view)
+    assert Settings.get("commerce.storefront.search_in", site.id) == ["name", "sku"]
+    assert words(view, "commerce-storefront-search") =~ "mug = cup"
+    assert toast(view) =~ "looks at 2 places, a list has 1 filter, and 1 group of words"
+
+    undo(view)
+    assert Settings.get("commerce.storefront.same_words", site.id) == ""
+    assert Settings.get("commerce.storefront.search_in", site.id) == ["name", "text", "tags"]
+  end
+
+  test "a feed is switched off and on, and asked for again", %{keeper: keeper, site: site} do
+    view = open(keeper)
+    render_click(view, "feed_switch", %{"key" => "plain"})
+    at_rest(view)
+    refute Feeds.on?(site.id, "plain")
+    assert toast(view) =~ "is off"
+    render_click(view, "feed_build", %{"key" => "plain"})
+    assert toast(view) =~ "Switch it on first"
+
+    render_click(view, "feed_switch", %{"key" => "plain"})
+    render_click(view, "feed_build", %{"key" => "plain"})
+    at_rest(view)
+    assert [{_plugin, %{asked_at: %DateTime{}}}] = Feeds.all(site.id)
+  end
+
+  test "what a plugin brings shows while it is on, and is gone when it is off", %{
+    keeper: keeper,
+    store: store
+  } do
+    plugins = [MyShop.SizeGuide, MyShop.PriceList, MyShop.CookiePolicy, MyShop.Analytics]
+    for plugin <- plugins, do: Test.plug_in(store, plugin)
+    view = open(keeper)
+
+    parts = %{
+      "commerce-storefront-blocks" => "Size guide",
+      "commerce-storefront-feeds" => "Price list",
+      "commerce-storefront-policies" => "Cookies",
+      "commerce-storefront-tags" => "Analytics tag"
+    }
+
+    for {card, name} <- parts, do: assert(words(view, card) =~ name)
+
+    row(view, "block_open", %{"id" => "my-shop-size-guide"})
+    press(view, "[data-testid=commerce-storefront-block-put]")
+    refute words(view, "commerce-storefront-blocks") =~ "Not in the page builder yet"
+
+    for plugin <- plugins, do: Test.switch!(store, Plugins.plugin_key(plugin), false)
+    at_rest(view)
+    for {card, name} <- parts, do: refute(words(view, card) =~ name)
+  end
+
+  test "the look of a card and the shape of a photo are drawn on live products", %{
+    keeper: keeper,
+    world: world,
+    site: site
+  } do
+    MishkaCommerce.Test.Catalogue.live(world, :mug)
+    view = open(keeper)
+    assert has_element?(view, "[data-testid=commerce-look-card]")
+    render_click(view, "card", %{"option" => "framed"})
+    render_click(view, "photo", %{"option" => "wide"})
+    render_click(view, "photo", %{"option" => "round"})
+    assert Settings.get("commerce.storefront.card", site.id) == "framed"
+    assert Settings.get("commerce.storefront.photo", site.id) == "wide"
+  end
+
+  test "each language has its addresses, and the file has a line for each", %{
+    keeper: keeper,
+    site: site
+  } do
+    SettingsState.put(site.id, "site.languages", %{"value" => ["en", "fa"]})
+    on_exit(fn -> SettingsState.delete(site.id, "site.languages") end)
+
+    view = open(keeper)
+    render_click(view, "language", %{"option" => "fa"})
+    at_rest(view)
+    assert words(view, "commerce-storefront-pages") =~ "/fa/shop"
+
+    file =
+      keeper |> get(@path <> "/export?site=#{site.id}&columns=address,state") |> response(200)
+
+    assert file =~ "/fa/shop/{product},Shown"
+    assert length(String.split(file, "\r\n", trim: true)) == 5
+  end
+
+  test "the file is for who keeps the storefront of that store", %{site: site} do
+    for conn <- [admin_conn(site, ["admin:dashboard:commerce:order"])],
+        do: assert_error_sent(404, fn -> get(conn, @path <> "/export?site=#{site.id}") end)
+
+    other = Test.store()
+
+    assert_error_sent(404, fn ->
+      get(admin_conn(site, @keeper), @path <> "/export?site=#{other.site.id}")
+    end)
+  end
+end

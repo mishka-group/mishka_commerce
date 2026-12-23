@@ -1,0 +1,197 @@
+# SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+#
+# SPDX-License-Identifier: Apache-2.0
+
+defmodule MishkaCommerce.Storefront.FreshStoreTest do
+  @moduledoc """
+  A site the installer made a store: its pages, its blocks and its words are there, drawn by the real runtime of the CMS as a
+  visitor gets them. The runtime compiles a block into a module of the whole node, so it is `async: false`.
+  """
+
+  use MishkaCommerce.Test.Case, async: false
+
+  import MishkaCmsCore.Test.Factory
+  import MishkaCommerce.Test.Catalogue
+  import MishkaCommerce.Test.Storefront
+  import Phoenix.LiveViewTest, only: [rendered_to_string: 1]
+
+  require Ash.Query
+
+  alias MishkaCmsCore.Runtime.{Languages, LiveViewHelpers, Page, Translations}
+  alias MishkaCmsCore.Runtime.States.TranslationsState
+  alias MishkaCommerce.Provision
+  alias MishkaCommerce.Storefront.{Kit, Pages, Policies, Words}
+  alias MishkaCommerce.Test
+
+  @moduletag :integration
+
+  defp again(world),
+    do: Provision.ensure!(site_id(world), %{}, actor: Test.actor(store(world), :master))
+
+  # `store/2` sets the store up as the installer does, and gives it its languages after.
+  defp set_up(world) do
+    :ok = Words.follow(site_id(world))
+    _taken_in = :sys.get_state(TranslationsState)
+    shop_pages(world)
+  end
+
+  defp draw(world, block, assigns \\ %{}) do
+    language = assigns[:language] || main(world)
+    :ok = Translations.put_site(site_id(world))
+    Languages.speak(language)
+
+    %{__changed__: nil, component_name: block, site: store(world).site.name, language: language}
+    |> Map.merge(assigns)
+    |> LiveViewHelpers.component()
+    |> rendered_to_string()
+  end
+
+  defp text(html),
+    do: html |> LazyHTML.from_fragment() |> LazyHTML.text() |> String.split() |> Enum.join(" ")
+
+  defp count(html, selector),
+    do: html |> LazyHTML.from_fragment() |> LazyHTML.query(selector) |> Enum.count()
+
+  defp pages(site_id) do
+    Page
+    |> Ash.Query.for_read(:read_any, %{}, authorize?: false)
+    |> Ash.Query.filter(site_id == ^site_id)
+    |> Ash.read!()
+  end
+
+  test "has the pages, the blocks and the words of the shop, and a second run changes nothing" do
+    site = create_site!()
+    master = create_user_with_permissions!(["*"])
+    assert {:ok, report} = Provision.ensure!(site.id, %{}, actor: master)
+
+    assert length(report.pages) == length(Pages.kinds())
+    assert Enum.sort(report.components) == Kit.blocks() |> Enum.map(& &1.name) |> Enum.sort()
+    assert Enum.all?(Pages.all(site.id), & &1.page.active)
+
+    before = Enum.map(pages(site.id), &{&1.id, &1.updated_at})
+    assert {:ok, %{pages: [], components: []}} = Provision.ensure!(site.id, %{}, actor: master)
+    assert Enum.map(pages(site.id), &{&1.id, &1.updated_at}) == before
+  end
+
+  test "a page a seller moved and wrote anew is left as it is, and not written again where it was" do
+    world = store(world(), :kiln)
+    master = Test.actor(store(world), :master)
+    %{page: shop} = Enum.find(Pages.all(site_id(world)), &(&1.record == "commerce:shop"))
+    mine = %{path: "/:lang/things", template: "<p>Mine</p>"}
+
+    Page
+    |> Ash.get!(shop.id, action: :master_get, actor: master)
+    |> Ash.Changeset.for_update(:master_update, mine, actor: master)
+    |> Ash.update!()
+
+    assert {:ok, %{pages: []}} = again(world)
+
+    assert [%{path: "/:lang/things", template: "<p>Mine</p>"}] =
+             for(
+               %{extra: %{"record" => "commerce:shop"}} = page <- pages(site_id(world)),
+               do: page
+             )
+  end
+
+  test "the list draws its products, its order and its way on, with no script" do
+    world = world() |> store(:kiln) |> set_up()
+    world = world |> live(:mug, price: 2800) |> draft(:secret)
+    html = draw(world, "commerce-product-list")
+
+    assert count(html, "[data-role=commerce-card]") == 1
+    assert text(html) =~ "$28.00"
+    assert text(html) =~ "1 product"
+    assert count(html, "a[href^='/shop/']") == 1
+    refute html =~ "phx-click"
+    refute text(html) =~ words(world, :secret).name
+
+    assert text(draw(world, "commerce-product-list", %{params: %{"q" => "teapot"}})) =~
+             "Show every product"
+  end
+
+  test "the page of a product says what it is, what it costs and whether it is there" do
+    world = world() |> store(:kiln) |> set_up()
+
+    world =
+      live(world, :mug,
+        price: 2800,
+        count_stock: false,
+        options: [%{name: "Size", values: ["S", "L"]}]
+      )
+
+    [%{slug: slug}] =
+      Ash.load!(thing(world, :mug), :texts, tenant: site_id(world), authorize?: false).texts
+
+    html = draw(world, "commerce-product", %{params: %{"slug" => slug}})
+
+    assert count(html, "h1") == 1
+    assert count(html, "[data-role=commerce-option]") == 2
+    assert text(html) =~ "$28.00"
+    assert text(html) =~ "In stock"
+    assert draw(world, "commerce-product", %{params: %{"slug" => "nothing"}}) |> text() == ""
+  end
+
+  test "a cart button is put in the place left for it, on the page and on a card" do
+    world = world() |> store(:kiln) |> set_up()
+    world = live(world, :mug, count_stock: false)
+
+    buy = [
+      %{
+        __slot__: :buy,
+        inner_block: fn _changed, item -> "put #{item.buy.variant_id} #{item.buy.way}" end
+      }
+    ]
+
+    wanted = "put #{variant(world, :mug).id} add"
+
+    [%{slug: slug}] =
+      Ash.load!(thing(world, :mug), :texts, tenant: site_id(world), authorize?: false).texts
+
+    assert world |> draw("commerce-product", %{params: %{"slug" => slug}, buy: buy}) |> text() =~
+             wanted
+
+    assert world |> draw("commerce-product-list", %{buy: buy}) |> text() =~ wanted
+    assert world |> draw("commerce-product-grid", %{buy: buy}) |> text() =~ wanted
+  end
+
+  test "speaks the language of the page, right to left too" do
+    world = world() |> store(:tea, languages: ["en", "fa"]) |> set_up()
+
+    texts = [
+      Map.put(words(world, :mug), :state, :live),
+      %{language: "fa", name: unique("ماگ"), state: :live}
+    ]
+
+    world = live(world, :mug, texts: texts, price: 2800)
+    html = draw(world, "commerce-product-list", %{language: "fa"})
+    assert text(html) =~ "ماگ"
+    refute text(html) =~ "product"
+    assert count(html, "a[href^='/fa/shop/']") == 1
+  end
+
+  test "every block draws with nothing handed to it" do
+    world = world() |> store(:kiln) |> set_up()
+    for %{name: name} <- Kit.blocks(), do: assert(is_binary(draw(world, name)), name)
+  end
+
+  test "a page of rules is a draft until a person publishes it" do
+    world = world() |> store(:kiln) |> set_up()
+    master = Test.actor(store(world), :master)
+    site_id = site_id(world)
+
+    assert {:missing, nil} = Policies.state(site_id, "refunds")
+    assert {:ok, page} = Policies.start(master, site_id, "refunds")
+    assert {:draft, %{path: "/:lang/policies/refunds"}} = Policies.state(site_id, "refunds")
+    assert {:error, :there} = Policies.start(master, site_id, "refunds")
+    assert {:error, :unknown} = Policies.start(master, site_id, "nothing")
+
+    assert {:ok, _page} = Policies.publish(master, page)
+    assert {:live, _page} = Policies.state(site_id, "refunds")
+  end
+
+  test "who does not keep the storefront starts no page of rules" do
+    world = world() |> store(:kiln) |> set_up()
+    clerk = Test.actor(store(world), ["admin:dashboard:commerce:order"])
+    assert {:error, %Ash.Error.Forbidden{}} = Policies.start(clerk, site_id(world), "refunds")
+  end
+end

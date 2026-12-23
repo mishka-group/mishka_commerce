@@ -12,9 +12,11 @@ defmodule MishkaCommerce.ProvisionNodeTest do
   import MishkaCommerce.Test.World, except: [store: 2]
 
   alias MishkaCmsCore.Install.{DoctorChecks, Extensions}
+  alias MishkaCmsCore.Runtime.Page
   alias MishkaCmsCore.Runtime.States.SettingsState
   alias MishkaCommerce.{Provision, Test}
   alias MishkaCommerce.Store.StoreProfile
+  alias MishkaCommerce.Storefront.Pages
 
   setup do
     site = create_site!(name: "Kiln and Co.")
@@ -46,10 +48,29 @@ defmodule MishkaCommerce.ProvisionNodeTest do
     site: site,
     master: master
   } do
-    [check, _stock] = checks(site, master)
+    [check, _pages, _stock] = checks(site, master)
 
     assert {:problems, [%{id: "missing"}]} = check.run.(site.id, master)
     assert {:ok, _sentence} = check.repair.run.(site.id, master, nil)
+    assert check.run.(site.id, master) == :ok
+  end
+
+  test "the doctor finds a page of the shop that is gone and makes it again", %{
+    site: site,
+    master: master
+  } do
+    Provision.ensure!(site.id, %{}, actor: master)
+    [_profile, check, _stock] = checks(site, master)
+    assert check.run.(site.id, master) == :ok
+
+    %{page: page} = Enum.find(Pages.all(site.id), &(&1.record == "commerce:shop"))
+
+    Page
+    |> Ash.get!(page.id, action: :master_get, authorize?: false)
+    |> Ash.destroy!(action: :master_destroy, authorize?: false)
+
+    assert {:problems, [%{id: "commerce:shop"} = problem]} = check.run.(site.id, master)
+    assert {:ok, _sentence} = check.repair.run.(site.id, master, problem)
     assert check.run.(site.id, master) == :ok
   end
 
@@ -59,7 +80,7 @@ defmodule MishkaCommerce.ProvisionNodeTest do
          master: master
        } do
     world = world() |> MishkaCommerce.Test.World.store(:tea) |> live(:tea) |> stocked(:tea, 4)
-    [_profile, check] = checks(%{site | id: site_id(world)}, master)
+    [_profile, _pages, check] = checks(%{site | id: site_id(world)}, master)
     assert check.run.(site_id(world), master) == :ok
 
     [level] =
