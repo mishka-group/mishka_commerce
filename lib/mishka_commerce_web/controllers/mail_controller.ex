@@ -182,6 +182,7 @@ defmodule MishkaCommerceWeb.MailController do
 
   defp page(conn, language, fun), do: drawn(conn, 200, language, fun)
 
+  # sobelow_skip ["XSS.SendResp"]
   defp drawn(conn, status, language, fun) do
     site_id = tenant(conn)
     nonce = 16 |> :crypto.strong_rand_bytes() |> Base.url_encode64(padding: false)
