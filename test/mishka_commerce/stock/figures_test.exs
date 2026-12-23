@@ -8,8 +8,10 @@ defmodule MishkaCommerce.Stock.FiguresTest do
   import MishkaCommerce.Test.Catalogue
   import MishkaCommerce.Test.Stock
 
+  alias MishkaCommerce.Helpers.TimeZones
   alias MishkaCommerce.Money
   alias MishkaCommerce.Stock.Figures
+  alias MishkaCommerce.Test.World
 
   @costs [variants: [%{price_minor: 2000, cost_minor: 500}]]
 
@@ -51,7 +53,7 @@ defmodule MishkaCommerce.Stock.FiguresTest do
            } =
              numbers = figures(world)
 
-    assert numbers.next_on == Date.add(Date.utc_today(), 3)
+    assert numbers.next_on == world |> World.site_id() |> TimeZones.today() |> Date.add(3)
   end
 
   test "an empty store has zeros" do
