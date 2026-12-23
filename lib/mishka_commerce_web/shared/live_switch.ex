@@ -6,9 +6,9 @@ defmodule MishkaCommerceWeb.Shared.LiveSwitch do
   @moduledoc """
   How every Commerce page stays live, on top of the core's `MishkaCmsCoreWeb.Live.Admin.LivePage`.
 
-  `switch/1` is the "Live" button `MishkaCommerceWeb.Components.page_head/1` draws when it is given the
-  page's `@live_held`: "Live", "Paused" while the reader holds the page, and "Reconnecting" while its
-  socket is lost.
+  `switch/1` is the button `MishkaCommerceWeb.Components.page_head/1` draws when it is given the page's
+  `@live_held`: the core's own ("Live updates", "Updates paused" while the reader holds the page), and
+  "Reconnecting" while its socket is lost.
 
   `tables/3` is the one line of a page's `mount`: its gervaz tables follow their resources, and stand
   still while the page is held.

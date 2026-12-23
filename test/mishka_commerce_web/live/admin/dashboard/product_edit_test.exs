@@ -105,6 +105,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
     ready(view)
   end
 
+  defp drawn(view) do
+    html = view |> element("#{@form} #commerce-editor-drawn") |> render()
+    [_all, to] = Regex.run(~r/&quot;to&quot;:&quot;([^&]+)&quot;/, html)
+    render_hook(view, "look", %{"to" => to})
+    to
+  end
+
   defp looks_at(view) do
     html =
       view |> element("[id^=commerce-editor-look-]") |> render() |> String.replace("&#39;", "'")
@@ -298,10 +305,23 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
       world = draft(world, :mug)
       path = "#{@products}/#{thing(world, :mug).id}/edit?at=sold_out"
       {:ok, view, _html} = live(admin_conn(site, @keeper), path)
-      assert render(ready(view)) =~ "[id=&#39;commerce-product-editor-form_sold_out_way&#39;]"
+      assert drawn(ready(view)) == "commerce-product-editor-form_sold_out_way"
 
       view |> type(%{"sold_out_way" => "tell_me"}) |> save()
       assert [%{sold_out_way: :tell_me}] = saved(site)
+    end
+
+    test "opens at the weight that is missing", %{site: site, world: world} do
+      world = selling(world, :mug, [])
+      [%{id: id}] = variants(world, :mug)
+      path = "#{@products}/#{thing(world, :mug).id}/edit?at=weight"
+      {:ok, view, _html} = live(admin_conn(site, @keeper), path)
+
+      weight = "commerce-product-editor-form_variants_grid-#{id}-grams"
+      refute has_element?(view, "[id^=commerce-editor-look-]")
+      assert drawn(ready(view)) == weight
+      assert looks_at(view) == weight
+      assert has_element?(view, "input[id='#{looks_at(view)}']")
     end
 
     test "opens on the language it was asked for", %{site: site, world: world} do

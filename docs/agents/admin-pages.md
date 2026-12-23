@@ -112,7 +112,8 @@ taken off; a resource that joins `MishkaCommerce.EventLog` gets its sentences an
 
 A form with a field in `mode :search` names the three handlers of `MishkaCommerceWeb.FormTemplates.TypedPick` in its
 `events`: a text that is exactly one of the choices is taken, and any other is refused on the field, so a save never
-says it kept what it dropped. `typed_pick_test.exs` holds every form to it.
+says it kept what it dropped. A form with a switch between ways names `Chosen.Submit` as its `submit`, which settles the
+pickers too. `typed_pick_test.exs` holds every form to it.
 
 ## The keyboard stays where the person is
 

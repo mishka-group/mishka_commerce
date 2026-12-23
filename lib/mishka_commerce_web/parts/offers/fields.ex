@@ -14,7 +14,8 @@ defmodule MishkaCommerceWeb.Parts.Offers.Fields do
   alias MishkaCommerce.Buyers.Segments
   alias MishkaCommerce.Catalogue.Collections
   alias MishkaCommerce.Helpers.{FormStore, TimeZones}
-  alias MishkaCommerce.Offers.Kinds
+  alias MishkaCommerce.Offers
+  alias MishkaCommerce.Offers.{Discount, Kinds}
   alias MishkaCommerceWeb.FieldTypes.{Money, StructFields}
 
   defdelegate value(state, field), to: FormStore
@@ -141,6 +142,14 @@ defmodule MishkaCommerceWeb.Parts.Offers.Fields do
       else: gettext("A whole number from 1 to 100.")
   end
 
+  @doc "What no tick means: everything, unless what the discount was for is deleted."
+  @spec collections_help(map()) :: String.t()
+  def collections_help(state) do
+    if lost_what?(state),
+      do: gettext("Tick one, pick a product below, or turn on \"For everything you sell\"."),
+      else: gettext("Tick none, and pick no product below, and it is for everything you sell.")
+  end
+
   @doc "The box of the amount, with the most the currency allows."
   @spec amount(map()) :: keyword()
   def amount(state) do
@@ -153,26 +162,72 @@ defmodule MishkaCommerceWeb.Parts.Offers.Fields do
   @spec cart_from(map()) :: keyword()
   def cart_from(state), do: Money.options(state, min: 0, max: 999_999_900)
 
-  @doc "The segments of the store. Their names alone: who is in one is for who may see the buyers."
+  @doc """
+  The segments of the store. Their names alone: who is in one is for who may see the buyers. One that was deleted since
+  stays in the list of its discount, as a collection does.
+  """
   @spec segments(map()) :: [{String.t(), String.t()}]
-  def segments(state), do: state |> FormStore.store() |> Segments.names()
+  def segments(state) do
+    state
+    |> FormStore.store()
+    |> Segments.names()
+    |> with_gone(kept(state, :segment_id), gettext("A deleted segment"))
+  end
 
   @doc """
   The collections of the store. One the discount is for and that was deleted since stays in the list, so a save does not drop
-  it without a word: with nothing left to be for, the discount would be for everything.
+  it without a word.
   """
   @spec collections(map()) :: [{String.t(), String.t()}]
   def collections(state) do
-    known = state |> FormStore.store() |> Collections.names()
-    ids = Enum.map(known, &elem(&1, 1))
-    known ++ for id <- kept(state), id not in ids, do: {gettext("A deleted collection"), id}
+    state
+    |> FormStore.store()
+    |> Collections.names()
+    |> with_gone(kept(state, :collection_ids), gettext("A deleted collection"))
   end
 
-  defp kept(%{form: %{data: %{collection_ids: ids}}}) when is_list(ids), do: ids
-  defp kept(_new), do: []
+  defp with_gone(known, kept, name) do
+    ids = Enum.map(known, &elem(&1, 1))
+    known ++ for id <- kept, id not in ids, do: {name, id}
+  end
 
+  defp kept(%{form: %{data: %Discount{} = discount}}, field),
+    do: discount |> Map.get(field) |> List.wrap()
+
+  defp kept(_new, _field), do: []
+
+  @doc "Whether the collections are asked: the store has some, and the discount is not made one for everything."
   @spec collections?(map()) :: boolean()
-  def collections?(state), do: collections(state) != []
+  def collections?(state), do: picks?(state) and collections(state) != []
+
+  @doc "Whether products and collections are picked, or everything was asked for in their place."
+  @spec picks?(map()) :: boolean()
+  def picks?(state), do: value(state, :for_everything) != true
+
+  @doc "Whether all it was for is deleted, so \"for everything\" is a choice to be made on purpose."
+  @spec lost_what?(map()) :: boolean()
+  def lost_what?(state), do: lost(state).what?
+
+  @doc "Whether its segment is deleted, so \"for every buyer\" is a choice to be made on purpose."
+  @spec lost_who?(map()) :: boolean()
+  def lost_who?(state), do: lost(state).who?
+
+  @doc "Whether the discount, saved as the form is now, is still for what is deleted alone."
+  @spec for_what_is_gone?(map()) :: boolean()
+  def for_what_is_gone?(state) do
+    %{what?: what?, who?: who?} = lost(state)
+
+    (what? and picks?(state) and same?(state, [:product_ids, :collection_ids])) or
+      (who? and value(state, :for_everybody) != true and same?(state, [:segment_id]))
+  end
+
+  defp lost(%{form: %{data: %Discount{id: id} = discount}}) when is_binary(id),
+    do: Offers.lost(discount)
+
+  defp lost(_new), do: %{what?: false, who?: false}
+
+  defp same?(state, fields),
+    do: Enum.all?(fields, &(List.wrap(value(state, &1)) == kept(state, &1)))
 
   @doc "What a discount may count beside."
   @spec together() :: [map()]

@@ -224,7 +224,10 @@ defmodule MishkaCommerceWeb.Templates.StepCards do
         ]}>
           {@step.entry.name}
         </span>
-        <span :if={@step.entry[:note]} class="block truncate text-[11px] font-medium text-[#6f6d68]">
+        <span
+          :if={@step.entry[:note]}
+          class="block truncate text-[11px] font-medium text-[#6f6d68] max-[980px]:whitespace-normal"
+        >
           {@step.entry.note}
         </span>
         <span

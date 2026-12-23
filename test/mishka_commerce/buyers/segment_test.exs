@@ -157,7 +157,7 @@ defmodule MishkaCommerce.Buyers.SegmentTest do
       assert price(world, "STUDIO10", by: :finn).off_minor == 480
 
       Ash.Seed.update!(thing(again(world, :spring), :spring), %{segment_id: Ash.UUID.generate()})
-      assert price(world, "STUDIO10", by: :mara).why_not.reason == :not_yours
+      assert price(world, "STUDIO10", by: :mara).why_not.reason == :idle
     end
   end
 

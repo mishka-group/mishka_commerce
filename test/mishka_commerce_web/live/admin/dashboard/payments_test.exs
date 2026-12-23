@@ -126,6 +126,29 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentsTest do
     end
   end
 
+  test "live keys typed before the test keys were chosen stop no connection, and are not saved",
+       %{
+         site: site,
+         store: store
+       } do
+    view = opened(site)
+    view |> element("[data-testid=commerce-payments-connect-open]") |> render_click()
+    at_rest(view)
+    form = element(view, "#commerce-payments-connect form")
+    keys = made_up("stripe", :test)
+    {seen, sealed} = Map.split(keys, ["publishable_key"])
+    boxes = Map.put(seen, "password_fields", sealed)
+    typed = &%{"form" => Map.merge(%{"provider" => "stripe", "mode" => &1}, &2)}
+    render_change(form, typed.("live", %{}))
+    render_change(form, typed.("live", %{"live_keys" => boxes}))
+    render_change(form, typed.("test", %{}))
+    render_submit(form, typed.("test", %{"test_keys" => boxes}))
+    assert_redirect(view, @path <> "/stripe")
+    connection = MishkaCommerce.pay_connection!("stripe", scope(store))
+    assert %{mode: :test, state: :on} = connection
+    assert connection.live_keys == %{}
+  end
+
   defp rows(table) do
     %{rows: rows} = Repo.query!("SELECT row_to_json(t)::text FROM #{table} t", [])
     Enum.map_join(rows, "\n", &hd/1)

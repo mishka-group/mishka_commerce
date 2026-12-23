@@ -175,6 +175,43 @@ defmodule MishkaCommerce.Offers do
   defp beside(_automatic, mine, %{automatic: others} = offered),
     do: %{offered | automatic: [mine | others]}
 
+  @doc """
+  What of a saved discount is deleted: `what?` when every product and collection it was for is, `who?` when its segment is. It
+  gives nothing then, and is not for everything.
+  """
+  @spec lost(struct()) :: %{what?: boolean(), who?: boolean()}
+  def lost(%Discount{product_ids: [], collection_ids: [], segment_id: nil}),
+    do: %{what?: false, who?: false}
+
+  def lost(%Discount{site_id: site_id} = discount) do
+    lost = [:for_nothing, :for_nobody]
+    now = Ash.load!(discount, lost, tenant: site_id, authorize?: false, reuse_values?: false)
+    %{what?: now.for_nothing, who?: now.for_nobody}
+  end
+
+  @doc "The ids of the store's discounts that are for this product or this collection, for a page that hears it changed."
+  @spec naming(String.t(), String.t()) :: [String.t()]
+  def naming(id, site_id) do
+    Discount
+    |> Ash.Query.for_read(:list, %{}, tenant: site_id, authorize?: false)
+    |> Ash.Query.filter(^id in product_ids or ^id in collection_ids)
+    |> Ash.Query.select([:id])
+    |> Ash.read!()
+    |> Enum.map(& &1.id)
+  end
+
+  @doc """
+  How many discounts of the store would give nothing without this product or this collection: the question before it is
+  deleted says so. One that is over is not counted.
+  """
+  @spec only_for(struct()) :: non_neg_integer()
+  def only_for(%{id: id, site_id: site_id}) do
+    Discount
+    |> Ash.Query.for_read(:list, %{}, tenant: site_id, authorize?: false)
+    |> Ash.Query.filter(only_for(id: ^id) and state not in [:ended, :used_up])
+    |> Ash.count!()
+  end
+
   ## The code
 
   defp typed(nil), do: nil

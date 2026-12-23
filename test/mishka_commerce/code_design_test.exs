@@ -93,6 +93,14 @@ defmodule MishkaCommerce.CodeDesignTest do
              "`authorize?: false`: #{said(lines)}"
   end
 
+  test "each needed field has its own validation", %{code: code} do
+    wrong = found(code, &many_needed/1)
+
+    assert wrong == [],
+           "`present/1` of a list says it of every field in it, the filled ones too. Write " <>
+             "`for field <- fields, do: validate(present(field), message: @needed)`: #{said(wrong)}"
+  end
+
   test "a query taken from Ash names its store", %{code: code} do
     wrong = found(code, &of_every_store/1)
 
@@ -163,6 +171,10 @@ defmodule MishkaCommerce.CodeDesignTest do
     import Ecto.Query
     Ash.read!(Product, authorize?: false)
     @right [:mishka_cms, :commerce_stock, :held]
+    validate present([:name, :slug]), message: "is required"
+    validate present([:line1, :city], at_least: 1)
+    for field <- @needed, do: validate(present(field), message: "is required")
+    validate present(@needed), message: "is required"
     defp sums(site_id), do: Order |> Ash.Query.set_tenant(site_id) |> Ash.Query.data_layer_query()
     defp ours(site_id), do: Order |> Ash.Query.filter(site_id == ^site_id) |> Ash.data_layer_query()
     """
@@ -172,7 +184,8 @@ defmodule MishkaCommerce.CodeDesignTest do
           {&asks/1, [3, 4]},
           {&handmade/1, [5]},
           {&behind/1, [6, 7]},
-          {&of_every_store/1, [9]}
+          {&many_needed/1, [9, 12]},
+          {&of_every_store/1, [13]}
         ],
         do: assert(lines(parsed(code), rule) == lines)
   end
@@ -244,6 +257,10 @@ defmodule MishkaCommerce.CodeDesignTest do
   defp behind({:__aliases__, _, [:Ecto, :Query | _rest]}), do: true
   defp behind({:authorize?, false}), do: true
   defp behind(_other), do: false
+
+  defp many_needed({:present, _, [[_one, _two | _more]]}), do: true
+  defp many_needed({:present, _, [{:@, _, _fields}]}), do: true
+  defp many_needed(_other), do: false
 
   defp of_every_store({kind, _, [_head, body]}) when kind in [:def, :defp],
     do: within?(body, &taken?/1) and not within?(body, &ours?/1)

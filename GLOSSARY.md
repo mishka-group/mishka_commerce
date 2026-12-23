@@ -334,7 +334,8 @@ _Avoid_: ban, disable
 A group of customers saved as conditions, not as names: who fits is in, who stops fitting is out (#50).
 
 **Discount**:
-An offer of a store: a **code** a buyer types, or an **automatic** one every cart that fits gets (#51).
+An offer of a store: a **code** a buyer types, or an **automatic** one every cart that fits gets (#51). When all it was for
+is deleted it **gives nothing**, until somebody picks something or says it is for everything.
 _Avoid_: coupon, voucher, promotion
 
 **Single codes**:

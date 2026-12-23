@@ -55,7 +55,7 @@ defmodule MishkaCommerce.Delivery.Box do
         multitenancy if(master?, do: :allow_global, else: :enforce)
         accept if(master?, do: [:site_id | @fields], else: @fields)
         validate {TenantContext, require_master: master?}
-        validate present([:name, :size, :weight_grams]), message: @needed
+        for field <- @fields, do: validate(present(field), message: @needed)
         change TenantFromSite
         change Sized
         change {TheUsual, way: :first}
@@ -68,7 +68,7 @@ defmodule MishkaCommerce.Delivery.Box do
       require_atomic? false
       accept @fields
       validate {TenantContext, require_master: false}
-      validate present([:name, :size, :weight_grams]), message: @needed
+      for field <- @fields, do: validate(present(field), message: @needed)
       change Sized
     end
 

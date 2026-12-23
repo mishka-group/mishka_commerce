@@ -389,6 +389,24 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
       assert render(view) =~ "works at the checkout now"
     end
 
+    test "a wrong amount left behind stops no discount in percent, and is there again after the switch back",
+         %{seller: seller, store: store} do
+      view = open(seller)
+      press(view, "commerce-discounts-new")
+      new = "commerce-discount-new"
+      fill(view, new, %{"kind" => "amount", "name" => "Spring"}, :change)
+      fill(view, new, %{"kind" => "amount", "amount_minor" => "-5"}, :change)
+      fill(view, new, %{"kind" => "percent"}, :change)
+      fill(view, new, %{"percent" => "20", "name" => ""})
+      assert MishkaCommerce.list_discounts!(by(store)) == []
+      fill(view, new, %{"kind" => "amount"}, :change)
+      assert has_element?(view, "##{new} [name='form[amount_minor]'][value='-5']")
+      fill(view, new, %{"kind" => "percent"}, :change)
+      fill(view, new, %{"percent" => "20", "name" => "Spring"})
+
+      assert [%{percent: 20, amount_minor: nil}] = MishkaCommerce.list_discounts!(by(store))
+    end
+
     test "says who gets it, for everybody and for one segment", %{seller: seller, store: store} do
       condition = %{"field" => "tag", "op" => "has", "value" => "Studio"}
 
@@ -590,7 +608,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
       view = open(seller, "#{@path}/#{spring.id}")
 
       assert queries_of(view, "mishka_commerce_discount_uses", fn -> hears(view, autumn) end) == 0
-      assert queries_of(view, "mishka_commerce_products", fn -> hears(view, spring) end) == 0
+
+      assert queries_of(view, ~s(FROM "mishka_commerce_products" AS m0), fn ->
+               hears(view, spring)
+             end) == 0
+
       assert queries_of(view, "mishka_commerce_discount_uses", fn -> hears(view, spring) end) > 0
     end
 

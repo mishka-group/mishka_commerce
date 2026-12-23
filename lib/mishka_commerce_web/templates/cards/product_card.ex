@@ -45,8 +45,13 @@ defmodule MishkaCommerceWeb.Templates.Cards.ProductCard do
       </span>
     </div>
     <div class="p-3.5">
-      <div class="truncate text-[13px] font-bold text-[#17161a]">{@entry.name}</div>
-      <div :if={@entry[:sub]} class="mt-0.5 truncate text-[11px] font-medium text-[#6f6d68]">
+      <div class="truncate text-[13px] font-bold text-[#17161a] max-[980px]:whitespace-normal">
+        {@entry.name}
+      </div>
+      <div
+        :if={@entry[:sub]}
+        class="mt-0.5 truncate text-[11px] font-medium text-[#6f6d68] max-[980px]:whitespace-normal"
+      >
         <b :if={@entry[:mark]} class="me-1 font-bold text-[#4f4bcc]">{@entry.mark}</b>{@entry.sub}
       </div>
       <Components.store_label :if={@entry[:store]} name={@entry.store} class="mt-1" />

@@ -11,8 +11,11 @@ defmodule MishkaCommerce.Offers.Discount do
 
   The row keeps what a person decided (`status`: draft, on or paused), its days and its uses. `state` is what
   follows from them at this moment, one word, the same for the list, the page, the checkout and the queries:
-  `:draft`, `:ended`, `:used_up`, `:scheduled`, `:off` (paused) or `:on`, the first that holds. So no job has to
+  `:draft`, `:ended`, `:used_up`, `:idle`, `:scheduled`, `:off` (paused) or `:on`, the first that holds. So no job has to
   run on time for a discount to start or to end (ADR 0026).
+
+  `:idle` gives nothing: every product and collection it was for is deleted (`for_nothing`), or its segment is
+  (`for_nobody`). It never widens by itself to everything (`MishkaCommerce.Offers.Validations.NeverWider`).
 
   A day is a day of the store's time zone (`MishkaCommerce.Offers.Days`): it starts as `starts_on` begins and ends as
   `ends_on` is over. The two moments are worked out as the days are saved.
@@ -47,6 +50,7 @@ defmodule MishkaCommerce.Offers.Discount do
   alias MishkaCmsCore.Runtime.Resources.Changes.TenantFromSite
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
   alias MishkaCommerce.Buyers.{Helpers, Segment}
+  alias MishkaCommerce.Catalogue.{Collection, Product}
 
   alias MishkaCommerce.Offers.Calculations.MonthInDollars
 
@@ -57,6 +61,7 @@ defmodule MishkaCommerce.Offers.Discount do
     FirstCode,
     MakeCodes,
     MakeRest,
+    OnPurpose,
     Runs,
     TakenBack,
     WhatChanged
@@ -64,7 +69,7 @@ defmodule MishkaCommerce.Offers.Discount do
 
   alias MishkaCommerce.Offers.{DiscountCode, DiscountUse}
   alias MishkaCommerce.Offers.Kinds
-  alias MishkaCommerce.Offers.Validations.{Gives, OfTheStore}
+  alias MishkaCommerce.Offers.Validations.{Gives, NeverWider, OfTheStore}
   alias MishkaCommerce.Resources.Changes.SealSecrets
 
   @needed dgettext_noop("errors", "is required")
@@ -237,8 +242,12 @@ defmodule MishkaCommerce.Offers.Discount do
       require_atomic? false
       accept @rules ++ [:starts_on]
       argument :new_code, :string, sensitive?: true, constraints: [max_length: 40]
+      argument :for_everything, :boolean, allow_nil?: false, default: false
+      argument :for_everybody, :boolean, allow_nil?: false, default: false
       validate {TenantContext, require_master: false}
       validate present(:name), message: @needed
+      change OnPurpose
+      validate NeverWider
       validate Gives
       validate OfTheStore
       change Runs
@@ -515,13 +524,45 @@ defmodule MishkaCommerce.Offers.Discount do
                   status == :draft -> :draft
                   not is_nil(ends_at) and ends_at <= now() -> :ended
                   not is_nil(limit_total) and uses_count >= limit_total -> :used_up
+                  for_nothing or for_nobody -> :idle
                   not is_nil(starts_at) and starts_at > now() -> :scheduled
                   status == :paused -> :off
                   true -> :on
                 end
               ) do
       public? true
-      constraints one_of: [:draft, :ended, :used_up, :scheduled, :off, :on]
+      constraints one_of: [:draft, :ended, :used_up, :idle, :scheduled, :off, :on]
+    end
+
+    calculate :for_nothing,
+              :boolean,
+              expr(
+                (product_ids != [] or collection_ids != []) and
+                  not exists(Product, id in parent(product_ids)) and
+                  not exists(Collection, id in parent(collection_ids) and is_nil(removed_at))
+              ) do
+      public? true
+
+      description "Whether it was for some products or collections, and every one of them is deleted."
+    end
+
+    calculate :for_nobody, :boolean, expr(not is_nil(segment_id) and not exists(segment, true)) do
+      public? true
+      description "Whether it was for a segment that is deleted."
+    end
+
+    calculate :only_for, :boolean do
+      description "Whether it gives nothing without the product or the collection `id`."
+      argument :id, :uuid, allow_nil?: false
+
+      calculation expr(
+                    (^arg(:id) in product_ids or ^arg(:id) in collection_ids) and
+                      not exists(Product, id in parent(product_ids) and id != ^arg(:id)) and
+                      not exists(
+                        Collection,
+                        id in parent(collection_ids) and id != ^arg(:id) and is_nil(removed_at)
+                      )
+                  )
     end
 
     calculate :found_by, :boolean do
