@@ -11,7 +11,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionPanels do
   use Phoenix.Component
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCmsCore.Runtime.States.SiteState
   alias MishkaCommerce.Catalogue.CollectionFields
@@ -24,9 +23,9 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionPanels do
 
   ## The wide side
 
-  @doc "The rules of one that fills itself, and how many products fit each. `fits` is `Collections.fits/1`."
+  @doc "The rules of one that fills itself, and how many products fit each. `fits` is `Collections.fits/1`, nil until it is counted."
   attr(:collection, :map, required: true)
-  attr(:fits, :map, required: true)
+  attr(:fits, :map, default: nil)
   attr(:window, :string, required: true, doc: "the id of the window that adds a rule")
 
   @spec rules(map()) :: Phoenix.LiveView.Rendered.t()
@@ -72,7 +71,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionPanels do
           <button
             type="button"
             phx-click="drop_rule"
-            phx-value-index={row.index}
+            phx-value-rule={row.rule}
             aria-label={gettext("Remove the rule {$rule}", rule: row.words)}
             title={gettext("Remove the rule {$rule}", rule: row.words)}
             class="mk-b2 inline-flex size-[26px] flex-none cursor-pointer items-center justify-center rounded-lg border border-[#ecebe6] bg-white text-[#5c5a54] max-[640px]:size-11"
@@ -96,15 +95,15 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionPanels do
     """
   end
 
-  defp rule_rows(%{rules: rules, site_id: site_id}, %{each: each}) do
+  defp rule_rows(%{rules: rules, site_id: site_id}, fits) do
     fields = CollectionFields.all(site_id)
 
-    for {{rule, count}, index} <- rules |> Enum.zip(each) |> Enum.with_index() do
+    for {rule, count} <- Enum.zip(rules, each(fits, rules)) do
       plugin = CollectionFields.plugin(rule, site_id)
       {tone, note} = stands(plugin, count)
 
       %{
-        index: index,
+        rule: JSON.encode!(rule),
         words: Conditions.words(rule, fields),
         plugin: plugin,
         tone: tone,
@@ -113,11 +112,17 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionPanels do
     end
   end
 
+  defp each(%{each: each}, rules) when length(each) == length(rules), do: each
+  defp each(_not_counted_yet, rules), do: Enum.map(rules, fn _rule -> nil end)
+
   defp stands({:off, label}, _count), do: {:bad, CollectionCards.off(label)}
-  defp stands(_on, 0), do: {:warn, gettext("none fits")}
+  defp stands(_on, nil), do: {:mute, "…"}
+  defp stands(_on, {:exact, 0}), do: {:warn, gettext("none fits")}
 
   defp stands(_on, count),
-    do: {:mute, gettext("{$count} fit", count: Localized.number(count))}
+    do: {:mute, gettext("{$count} fit", count: CollectionCards.number(count))}
+
+  defp fits_words(nil), do: gettext("Only live products are checked.")
 
   defp fits_words(%{all: all, live: live}) do
     gettext(
@@ -127,7 +132,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionPanels do
       one {{It fits {$all} of the {$live} live product of the store. Only live products are checked.}}
       *   {{It fits {$all} of the {$live} live products of the store. Only live products are checked.}}\
       """,
-      all: Localized.number(all),
+      all: CollectionCards.number(all),
       live: live
     )
   end
@@ -216,13 +221,21 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionPanels do
   def order_words(_sorted),
     do: gettext("Sorted for you. Pick \"By hand\" to order them yourself.")
 
-  @doc "What is in it and what the site shows of it, under the list."
-  @spec foot(map()) :: String.t()
-  def foot(%{listed: %{count: count, shown: shown}} = collection) do
+  @doc "What is in it and what the site shows of it, under the list: `holds` is `%{count:, shown:}`, nil until it is counted."
+  @spec foot(map(), map() | nil) :: String.t()
+  def foot(_collection, nil), do: "…"
+
+  def foot(%{hidden: true}, %{count: count}) do
+    gettext("{$products}. It is hidden, so the site shows none of them.",
+      products: CollectionCards.products(count)
+    )
+  end
+
+  def foot(collection, %{count: count, shown: shown}) do
     words =
       gettext("{$products}, {$shown} shown on the site.",
         products: CollectionCards.products(count),
-        shown: Localized.number(shown)
+        shown: CollectionCards.number(shown)
       )
 
     if collection.kind == :hand and collection.drafts_count > 0,
@@ -278,6 +291,13 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionPanels do
           {gettext("Copy")}
         </Components.action_button>
       </div>
+      <p
+        :if={@collection.hidden}
+        class="mt-2 mb-0 text-[11.5px] font-medium text-[#8a5a00]"
+        data-testid="commerce-collection-address-shut"
+      >
+        {gettext("It is hidden: a visitor does not find this address until you show it.")}
+      </p>
       <Components.toggle_row
         :for={switch <- switches(@collection, @host)}
         first
@@ -286,6 +306,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionPanels do
         help={switch.help}
         phx-click="switch"
         phx-value-switch={switch.key}
+        phx-value-on={to_string(!switch.on)}
         testid={"commerce-collection-#{switch.key}"}
       />
     </Components.card>

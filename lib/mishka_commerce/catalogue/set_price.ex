@@ -62,6 +62,7 @@ defmodule MishkaCommerce.Catalogue.SetPrice do
   defp read(ids, site_id) do
     Product
     |> Ash.Query.filter(id in ^ids)
+    |> Ash.Query.sort(:id)
     |> Ash.Query.load([:variants, parts: [:part_variant]])
     |> Ash.read!(tenant: site_id, authorize?: false)
   end

@@ -4,44 +4,37 @@
 
 defmodule MishkaCommerce.Catalogue.Calculations.CollectionListed do
   @moduledoc """
-  What the card of a collection says, worked out for all the cards of a page at once:
+  What the card of a collection says of itself, worked out for all the cards of a page at once:
 
-      %{count: 18, shown: 16, words: ["Price is under $40"], other: "冬のマグ", unnamed: nil,
-        plugins: [{:on, "Rating"}], tiles: [%Look{}, …]}
+      %{words: ["Price is under $40"], other: "冬のマグ", unnamed: nil, plugins: [{:on, "Rating"}]}
 
-  `count` is what is in it, drafts of one kept by hand too, and `shown` what the site shows of it. `other` is its name in the
-  first other language that has one, and `unnamed` the first language it has none in. `plugins` are those its rules look at, on or
-  off in the store. The queries are the same number for six cards and for a hundred
-  (`MishkaCommerce.Catalogue.Collections`).
+  `other` is its name in the first other language that has one, and `unnamed` the first language it has none in. `plugins` are
+  those its rules look at, on or off in the store. How many products are in it is asked apart, once the card is there
+  (`MishkaCommerce.Catalogue.Collections.count/3`).
   """
 
   use Ash.Resource.Calculation
 
   alias MishkaCmsCore.Runtime.Languages
-  alias MishkaCommerce.Catalogue.{CollectionFields, Collections}
+  alias MishkaCommerce.Catalogue.CollectionFields
   alias MishkaCommerce.Catalogue.Helpers.CollectionWords
   alias MishkaCommerce.Conditions
 
-  @tiles 4
-
   @impl true
   def load(_query, _opts, _context),
-    do: [:site_id, :kind, :match, :rules, :sort, :name, :texts, :inserted_at]
+    do: [:site_id, :rules, :name, :texts]
 
   @impl true
   def calculate(collections, _opts, _context) do
-    standings = Collections.standings(collections)
-    first = Collections.first(collections, @tiles)
     fields = collections |> Enum.map(& &1.site_id) |> Enum.uniq() |> Map.new(&fields/1)
 
-    Enum.map(collections, fn %{id: id, site_id: site_id, rules: rules} = collection ->
-      Map.merge(standings[id], %{
-        tiles: Enum.map(first[id] || [], & &1.listed.look),
+    Enum.map(collections, fn %{site_id: site_id, rules: rules} = collection ->
+      %{
         words: Enum.map(rules, &Conditions.words(&1, fields[site_id])),
         plugins: plugins(rules, site_id),
         other: other(collection),
         unnamed: unnamed(collection)
-      })
+      }
     end)
   end
 

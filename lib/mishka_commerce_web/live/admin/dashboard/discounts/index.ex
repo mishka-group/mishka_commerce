@@ -29,6 +29,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discounts.Index do
   alias MishkaCommerce.Buyers.Segments
   alias MishkaCommerce.{Failure, Offers, Settings}
   alias MishkaCommerce.Money, as: Amount
+  alias MishkaCommerce.Offers.Changes.WhatChanged
   alias MishkaCommerce.Offers.{Discount, Figures, Guesses, Kinds}
   alias MishkaCommerceWeb.{Components, Design, UIAdapter}
   alias MishkaCommerceWeb.Parts.Offers.{Cards, List, Moves}
@@ -38,6 +39,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discounts.Index do
 
   @list "commerce-discounts"
   @new "commerce-discount-new"
+  @edit "commerce-discount-edit"
   @page_id "commerce-discounts-page"
   @moves ["pause", "resume", "start"]
 
@@ -50,6 +52,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discounts.Index do
         store: StoreName.of(user.site_id),
         list: @list,
         new: @new,
+        edit: @edit,
         page_id: @page_id,
         plugin_kinds: if(user.site_id, do: Kinds.infos(user.site_id), else: [])
       )
@@ -79,7 +82,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discounts.Index do
           }
         ]
       )
-      |> LiveSwitch.tables(["discounts", "store"], &numbers/1)
+      |> LiveSwitch.tables(["discounts", "products", "store"], &numbers/1)
       |> numbers()
       |> for_segment(params)
 
@@ -141,6 +144,17 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discounts.Index do
   def handle_info({:commerce, "discounts", _moment, _about} = message, socket),
     do: {:noreply, LiveSwitch.heard_line(socket, message, @list, &numbers/1)}
 
+  def handle_info({:commerce, "products", _moment, %{id: id, site_id: site_id}}, socket) do
+    new_socket =
+      for discount <- Offers.naming(id, site_id), reduce: socket do
+        socket ->
+          news = {:commerce, "discounts", :changed, %{id: discount}}
+          LiveSwitch.heard_line(socket, news, @list, &numbers/1)
+      end
+
+    {:noreply, new_socket}
+  end
+
   def handle_info({:row_action, "copy_code", %{"id" => id}}, socket) do
     case Moves.find(id, socket.assigns.current_user) do
       %{code: code} when is_binary(code) ->
@@ -165,6 +179,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discounts.Index do
     link = [navigate: List.path(id), link_label: gettext("Open it")]
     new_socket = socket |> numbers() |> Toast.push(:ok, words, link)
     {:noreply, new_socket}
+  end
+
+  def handle_info({:form_saved, :update, %Discount{id: id} = saved}, socket) do
+    now = Moves.find(id, socket.assigns.current_user)
+    told(socket, id, :ok, Moves.stands(now), Moves.undo_of(id, WhatChanged.of(saved), :lost))
   end
 
   def handle_info({:toast_undo, {_what, id, _how} = undo}, socket) do

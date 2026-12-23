@@ -6,6 +6,9 @@ defmodule MishkaCommerceWeb.PiecesTest do
   # Not async: `localhost` is served from the node's site cache (`MishkaCommerce.ConnCase`).
   use MishkaCommerce.ConnCase, async: false
 
+  alias MishkaCommerceWeb.Components
+  alias MishkaCommerceWeb.Parts.Stock.Log
+
   alias MishkaCommerceWeb.Templates.{
     EditGrid,
     Gallery,
@@ -17,6 +20,8 @@ defmodule MishkaCommerceWeb.PiecesTest do
     Stream,
     Tracking
   }
+
+  alias MishkaCommerceWeb.UIAdapter.Pieces
 
   @path "/admin/dashboard/commerce-pieces/tables"
 
@@ -33,6 +38,70 @@ defmodule MishkaCommerceWeb.PiecesTest do
     {"pieces-lines", "Packed"},
     {"pieces-parcel", "Out for delivery"}
   ]
+
+  defp classes(view, selector) do
+    view
+    |> render()
+    |> LazyHTML.from_document()
+    |> LazyHTML.query(selector)
+    |> LazyHTML.attribute("class")
+  end
+
+  describe "on a phone" do
+    test "the ways back over a page's title are large enough to touch" do
+      crumbs = [%{label: "Products", navigate: "/products"}, %{label: "Back", press: "back"}]
+      head = render_component(&Components.page_head/1, crumbs: crumbs, title: "Mug")
+
+      targets =
+        head |> LazyHTML.from_fragment() |> LazyHTML.query("nav a, nav button")
+
+      assert Enum.count(targets) == 2
+
+      for class <- LazyHTML.attribute(targets, "class"),
+          do:
+            assert(
+              class =~ "max-[640px]:-my-[15px] max-[640px]:inline-block max-[640px]:py-[15px]"
+            )
+    end
+
+    test "a switch with its words is high enough to touch" do
+      row = render_component(&Pieces.toggle_row/1, label: "Listed", name: "listed")
+
+      [class] =
+        row |> LazyHTML.from_fragment() |> LazyHTML.query("label") |> LazyHTML.attribute("class")
+
+      assert class =~ "max-[640px]:min-h-11"
+    end
+
+    test "the variant and the note of a stock move are read whole" do
+      move = %{
+        kind: :added,
+        note: "Counted again",
+        by: nil,
+        actor_id: nil,
+        shelf: nil
+      }
+
+      cell =
+        render_component(&Log.what(&1.move, &1.state),
+          move: move,
+          state: %{current_user: %{site_id: "a"}}
+        )
+
+      lines = cell |> LazyHTML.from_fragment() |> LazyHTML.query(".truncate")
+      assert Enum.count(lines) == 2
+
+      for class <- LazyHTML.attribute(lines, "class"),
+          do: assert(class =~ "max-[980px]:whitespace-normal")
+    end
+
+    test "the second line of a row is read whole", %{conn: conn} do
+      row = "[data-testid=pieces-products-row] span[class*='truncate'][class*='text-[11px]']"
+      classes = conn |> open() |> classes(row)
+      assert classes != []
+      for class <- classes, do: assert(class =~ "max-[980px]:whitespace-normal")
+    end
+  end
 
   defp open(conn, look \\ nil) do
     {:ok, view, _html} = live(conn, @path <> ((look && "?look=" <> look) || ""))

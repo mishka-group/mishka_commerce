@@ -38,6 +38,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingTest do
     at_rest(view)
   end
 
+  defp change(view, window, values) do
+    at_rest(view)
+    view |> element("##{window} form") |> render_change(%{"form" => values})
+    at_rest(view)
+  end
+
   defp agree(view) do
     view |> element("[data-role=gervaz-question] form") |> render_submit()
     at_rest(view)
@@ -205,6 +211,26 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingTest do
       assert amounts(view, edit) == ["10.00", "4.00", "30.00", "2.00"]
     end
 
+    test "a wrong price for each kg left behind stops no rate by the cart, and is there again after the switch back",
+         context do
+      %{store: store, zone: zone} = context
+      view = open(context.keeper)
+      press(view, "commerce-shipping-rate-new-open")
+      new = "commerce-shipping-rate-new"
+      typed = %{"zone_id" => zone.id, "name" => "Post", "takes" => "3 days", "price_minor" => "9"}
+      change(view, new, Map.put(typed, "kind", "standard"))
+      change(view, new, %{"per_kg_minor" => "-3"})
+      change(view, new, %{"kind" => "by_total"})
+      fill(view, new, %{"name" => ""})
+      assert rates(store, zone) == []
+      change(view, new, %{"kind" => "standard"})
+      assert has_element?(view, "##{new} [name='form[per_kg_minor]'][value='-3']")
+      change(view, new, %{"kind" => "by_total"})
+      step = %{"from_minor" => "50", "price_minor" => "4"}
+      fill(view, new, %{"name" => "Post", "steps" => %{"0" => step}})
+      assert [%{kind: "by_total", price_minor: 900, per_kg_minor: 0}] = rates(store, zone)
+    end
+
     test "Undo of a rate that somebody saved again leaves theirs alone", context do
       %{store: store, zone: zone} = context
       rate = rate!(store, zone, "Post")
@@ -330,6 +356,25 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingTest do
       refute Delivery.on?(:pickup, site.id)
     end
 
+    test "a wrong distance left behind stops no delivery by postcodes, and is there again after the switch back",
+         %{store: store} = context do
+      view = open(context.keeper)
+      press(view, "commerce-shipping-local-open")
+      form = "commerce-shipping-local"
+      change(view, form, %{"by" => "distance"})
+      change(view, form, %{"distance" => "500", "price_minor" => "4"})
+      change(view, form, %{"by" => "postcode"})
+      fill(view, form, %{"postcodes" => "97201", "price_minor" => "-1"})
+      assert MishkaCommerce.local_delivery!(by(store)) == nil
+      change(view, form, %{"by" => "distance"})
+      assert has_element?(view, "##{form} [name='form[distance]'][value='500']")
+      change(view, form, %{"by" => "postcode"})
+      fill(view, form, %{"postcodes" => "97201", "price_minor" => "4"})
+
+      assert %{by: :postcode, postcodes: ["97201"], distance: nil} =
+               MishkaCommerce.local_delivery!(by(store))
+    end
+
     test "local delivery is set up, and taken off and on by its switch",
          %{store: store} = context do
       view = open(context.keeper)
@@ -377,7 +422,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingTest do
   describe "products with no weight" do
     test "are named where a price goes by the weight, and in a cart to try", context do
       %{store: store, zone: zone} = context
-      sells(store, "Moss Mug")
+      world = sells(store, "Moss Mug")
       view = open(context.keeper)
       refute has_element?(view, "[data-testid=commerce-shipping-weightless]")
 
@@ -385,6 +430,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShippingTest do
       at_rest(view)
       assert words(view, "commerce-shipping-weightless") =~ "1 product has no weight"
       assert words(view, "commerce-shipping-weightless") =~ "Moss Mug"
+      edit = "/products/#{World.thing(world, :thing).id}/edit?at=weight"
+      assert has_element?(view, "[data-testid=commerce-shipping-weightless] a[href$='#{edit}']")
       assert words(view, "commerce-shipping-try-weightless") =~ "With no weight: Moss Mug."
 
       assert words(view, "commerce-shipping-try-left-out") =~

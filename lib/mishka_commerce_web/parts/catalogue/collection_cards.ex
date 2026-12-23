@@ -14,8 +14,10 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionCards do
 
   alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.Languages
+  alias MishkaCommerce.Catalogue.Collections
   alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerceWeb.Design
+  alias MishkaCommerceWeb.Parts.Catalogue.CollectionCount
   alias MishkaCommerceWeb.Shared.StoreName
   alias MishkaGervaz.Table.Templates.Shared
 
@@ -39,9 +41,9 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionCards do
       name: collection.name,
       other_name: listed.other,
       pill: kind_pill(collection),
-      count: products(listed.count),
+      count: CollectionCount.of(collection, :products),
       note: line(collection),
-      tiles: listed.tiles,
+      tiles: CollectionCount.of(collection, :tiles),
       chips: chips(collection),
       store: if(Shared.across_tenants?(state), do: StoreName.of(collection.site_id)),
       dim?: collection.hidden
@@ -52,6 +54,23 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionCards do
   @spec kind_pill(map()) :: map()
   def kind_pill(%{kind: :hand}), do: Design.pill(:mute, gettext("Kept by hand"))
   def kind_pill(%{kind: :rule}), do: Design.pill(:blue, gettext("Automatic"))
+
+  @doc "How many of its products the site shows."
+  @spec shown(Collections.count()) :: String.t()
+  def shown({:at_least, _count} = more),
+    do: gettext("{$count} products shown on the site", count: number(more))
+
+  def shown({:exact, count}) do
+    gettext(
+      """
+      .input {$count :number}
+      .match $count
+      one {{{$count} product shown on the site}}
+      *   {{{$count} products shown on the site}}\
+      """,
+      count: count
+    )
+  end
 
   @doc "On the site, or hidden from it."
   @spec site_pill(map()) :: map()
@@ -70,9 +89,16 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionCards do
   def rules(%{listed: %{words: words}}),
     do: words |> Bidi.isolated() |> Enum.join(" #{gettext("and")} ")
 
+  @doc "A count as it is written: 18, or 1,000+ when there are more than were counted."
+  @spec number(Collections.count()) :: String.t()
+  def number({:exact, count}), do: Localized.number(count)
+  def number({:at_least, count}), do: gettext("{$count}+", count: Localized.number(count))
+
   @doc "A number of products in words."
-  @spec products(non_neg_integer()) :: String.t()
-  def products(count) do
+  @spec products(Collections.count()) :: String.t()
+  def products({:at_least, _count} = more), do: gettext("{$count} products", count: number(more))
+
+  def products({:exact, count}) do
     gettext(
       """
       .input {$count :number}

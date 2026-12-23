@@ -20,7 +20,7 @@ defmodule MishkaCommerce.Conditions.ConditionTest do
     for {kind, right, wrong} <- [
           {:text, ["Studio", "' OR 1=1 --"], ["", "  ", nil, 5, String.duplicate("a", 201)]},
           {:money, [0, 4_800], [-1, "4800", nil]},
-          {:number, [7, "7", "2.55"], ["2.555", "seven", "7\n", "", nil]},
+          {:number, [7, "7"], ["2.5", "2.555", "seven", "7\n", "", -1, "-1", nil]},
           {:unheard_of, [], ["anything"]}
         ] do
       asks = %{kind: kind, ops: @ops}
@@ -36,6 +36,21 @@ defmodule MishkaCommerce.Conditions.ConditionTest do
     assert takes?(choice, %{"value" => "no"})
     refute takes?(choice, %{"value" => "maybe"})
     assert takes?(%{kind: :none, ops: @ops}, %{})
+  end
+
+  test "a number is held to its field's least and most, however it is written" do
+    stars = %{kind: :number, ops: @ops, min: 1, max: 5}
+
+    for value <- [9, "9", 0, "0", "4.5"], do: refute(takes?(stars, %{"value" => value}))
+    for value <- [1, "1", 5, "5"], do: assert(takes?(stars, %{"value" => value}))
+
+    halves = Map.put(stars, :decimals, 1)
+    assert takes?(halves, %{"value" => "4.5"})
+    for value <- ["4.55", "5.1", "0.9"], do: refute(takes?(halves, %{"value" => value}))
+
+    assert Condition.number(stars, "4") == 4
+    assert Condition.number(halves, 4) == Decimal.new(4)
+    assert Condition.number(halves, "4.5") == Decimal.new("4.5")
   end
 
   test "compares in a way the field has, and carries no other key" do

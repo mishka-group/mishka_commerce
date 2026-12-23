@@ -59,9 +59,9 @@ defmodule MishkaCommerceWeb.Parts.Stock.List do
     <span class={["flex min-w-0 items-center gap-[11px]", @draft? && "opacity-75"]}>
       <Components.swatch look={@look} size={34} />
       <span class="min-w-0">
-        <span class="block truncate text-[12.5px] font-bold text-[#17161a]"><bdi>{@name}</bdi></span>
+        <span class="block truncate text-[12.5px] font-bold text-[#17161a] max-[980px]:whitespace-normal"><bdi>{@name}</bdi></span>
         <span class="flex flex-wrap gap-x-[7px] text-[11px] font-medium text-[#6f6d68]">
-          <span class="min-w-0 truncate"><bdi>{@options}</bdi></span>
+          <span class="min-w-0 truncate max-[980px]:whitespace-normal"><bdi>{@options}</bdi></span>
           <span class={["flex-none text-[10.5px]", Components.mono_font()]}>{@sku}</span>
           <span
             :for={{words, class, title} <- @tags}

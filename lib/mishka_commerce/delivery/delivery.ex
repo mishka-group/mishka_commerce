@@ -226,8 +226,9 @@ defmodule MishkaCommerce.Delivery do
   @spec free_from(ShippingZone.t() | nil) :: pos_integer() | nil
   def free_from(%{paused: false, rates: rates}) do
     rates
-    |> Enum.filter(&(&1.offered and &1.free_from_minor > 0 and costs?(&1)))
-    |> Enum.map(& &1.free_from_minor)
+    |> Enum.filter(&(&1.offered and costs?(&1)))
+    |> Enum.map(&Kinds.free_from/1)
+    |> Enum.reject(&is_nil/1)
     |> Enum.min(fn -> nil end)
   end
 

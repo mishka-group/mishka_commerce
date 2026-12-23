@@ -185,6 +185,18 @@ SPDX-License-Identifier: Apache-2.0
 
   <.live_component
     module={FormWindow}
+    id={@edit}
+    resource={Discount}
+    current_user={@current_user}
+    title={gettext("Edit a discount")}
+    sub={gettext("Changes count for the next cart. Orders that used it keep their price.")}
+    icon="edit"
+    width={640}
+    save={gettext("Save")}
+  />
+
+  <.live_component
+    module={FormWindow}
     id={@new}
     resource={Discount}
     current_user={@current_user}

@@ -9,6 +9,7 @@
   {"lib/mishka_commerce/offers/guesses.ex", :no_return},
   # Asked of gervaz only where it has it. Goes with gervaz 0.0.17.
   {"lib/mishka_commerce_web/ui_adapter.ex", :call_to_missing},
-  # gervaz's own save, copied into this module, asks whether the form is there. By then it is.
-  {"lib/mishka_commerce_web/parts/catalogue/editor/submit.ex", :guard_fail}
+  # gervaz's own save, copied into these modules, asks whether the form is there. By then it is.
+  {"lib/mishka_commerce_web/parts/catalogue/editor/submit.ex", :guard_fail},
+  {"lib/mishka_commerce_web/form_templates/chosen.ex", :guard_fail}
 ]

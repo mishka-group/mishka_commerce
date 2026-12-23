@@ -45,7 +45,7 @@ defmodule MishkaCommerce.Test.CollectionRuleCase do
 
     collection = collection([Conditions.condition(checked)], site_id)
 
-    assert %{live: 1, all: all, each: [all]} = Collections.fits(collection)
+    assert %{live: 1, all: {:exact, all}, each: [{:exact, all}]} = Collections.fits(collection)
     assert all in 0..1
 
     found = collection |> Collections.query() |> Ash.read!()
@@ -53,7 +53,7 @@ defmodule MishkaCommerce.Test.CollectionRuleCase do
   end
 
   defp no_sql(%{store: %{site: %{id: site_id}}} = checked),
-    do: Conditions.value_only!(checked, &Collections.fits(collection([&1], site_id)).all)
+    do: Conditions.value_only!(checked, &elem(Collections.count(collection([&1], site_id)), 1))
 
   defp collection(rules, site_id),
     do: %Collection{kind: :rule, match: :all, sort: :newest, rules: rules, site_id: site_id}

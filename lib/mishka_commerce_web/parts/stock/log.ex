@@ -56,8 +56,8 @@ defmodule MishkaCommerceWeb.Parts.Stock.Log do
     <span class="flex min-w-0 items-center gap-2.5">
       <Components.swatch look={@look} size={26} class="rounded-[8px]!" />
       <span class="block min-w-0">
-        <span class="block truncate text-[12.5px] font-bold text-[#17161a]"><bdi>{@name}</bdi></span>
-        <span class="block truncate text-[11px] font-medium text-[#6f6d68]"><bdi>{@note}</bdi></span>
+        <span class="block truncate text-[12.5px] font-bold text-[#17161a] max-[980px]:whitespace-normal"><bdi>{@name}</bdi></span>
+        <span class="block truncate text-[11px] font-medium text-[#6f6d68] max-[980px]:whitespace-normal"><bdi>{@note}</bdi></span>
       </span>
     </span>
     """

@@ -3,7 +3,7 @@
 Products with their words, options, variants, photos and sets, and the pages Products, One product, the editor,
 Collections and One collection.
 Code: `lib/mishka_commerce/catalogue/`. Pages: `lib/mishka_commerce_web/live/admin/dashboard/products/`, `product/`, `product_edit/`, `collections/` and `collection/`,
-their parts in `lib/mishka_commerce_web/parts/catalogue/`. Decisions: ADR 0004, 0013, 0019, 0025, 0032. Current.
+their parts in `lib/mishka_commerce_web/parts/catalogue/`. Decisions: ADR 0004, 0013, 0019, 0025, 0032, 0036. Current.
 
 ## Where things are
 
@@ -17,6 +17,8 @@ their parts in `lib/mishka_commerce_web/parts/catalogue/`. Decisions: ADR 0004, 
 | what a line of the list says | `Catalogue.Calculations.Listed`, one batched calculation |
 | what a collection is, its actions | the moduledoc of `Catalogue.Collection`; its rows by hand in `CollectionItem` |
 | what is in one, in which order, how many | `Catalogue.Collections`, the only place that turns a collection into a query |
+| whether a product is sold out, and its least price | `Catalogue.OnSale`, the only writer of `sold_out` and `price_from` |
+| a number that comes after the page | `Shared.Counting` for a page, `Parts.Catalogue.CollectionCount` for a part of it |
 | what a rule can look at | `Catalogue.CollectionFields`; the shape and the checks shared with segments are `conditions/` |
 | the forms and tables of the two pages | the fragments `CollectionList` and `CollectionForm`, and the resources with no table `CollectionRow`, `MenuEntry`, `AddForm`, `RuleForm` |
 | what a button of them does and undoes | `Parts.Catalogue.CollectionMoves` |
@@ -36,13 +38,22 @@ their parts in `lib/mishka_commerce_web/parts/catalogue/`. Decisions: ADR 0004, 
 | `Catalogue.Holds.free/3` | whether variants may go; `Stock.keeps/2` is its one holder, the next holder is a line in `Holds` |
 
 | `public_collections`, `public_menu_collections`, `public_collection(slug)` | what the site may show: no hidden and no deleted one, and without their rules |
-| `Collections.query(collection, :shown)` | the products a buyer sees in it, in its order, as a query to page through |
+| `public_products_in_collection(slug, %{language: language}, page:, tenant:, actor:)` | **the page of a collection on the site**: its products in its order, read as the visitor. None of a hidden, a deleted or another store's collection, no draft, none whose words in that language are a draft, no closed field. `slug` is the collection's |
+| `Collections.count(collection, :shown)` | how many the site shows, `{:exact, 12}` or `{:at_least, 1_000}`; `:every` as the third counts them all |
 | `CollectionWords.in_language/2` | its name and line in a language, or in the main one |
 | `Collections.beside/2` | live products of the same collections, for "Shown with this product" |
 | `Collections.ids_of/2` | the collections of each product of a cart, in a fixed number of queries |
 
+`Collections.query/1` is the admin's: it reads as the system, drafts and closed fields too. Never give it to a visitor.
+
 ## What must stay true
 
+- **Whatever changes the stock or a price ends in `Catalogue.OnSale`**, last and once in the transaction (ADR 0036). The calls of
+  `MishkaCommerce.Stock` do it already. A new action that writes a variant's price, `active` or `count_stock` past a product's save
+  calls `OnSale.of_products/2`. A query filters by `sold_out` and `price_from`; `*_now` are for the check alone.
+- **A page draws its rows first and counts after**, up to 1,000 ("1,000+"), again at most once in a minute when others change
+  something, and at once when the person did (`Counting`).
+- **A count names its store**, with two stores in its test.
 - **Being put in a collection does not change the version of a product.** So the editor sends `collection_ids` only when a tick
   changed, and `Editor.Words.together/3` does those changes to what is true now. The Undo of a save does the same.
 - **What is in a collection by rule is asked, never kept** (ADR 0032). A new screen takes `Collections.holding/1` or `in_one/2` into its

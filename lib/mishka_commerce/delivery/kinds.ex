@@ -127,6 +127,47 @@ defmodule MishkaCommerce.Delivery.Kinds do
   end
 
   @doc """
+  The lowest price of the built-in rates among `rates`, for a light parcel and before free delivery: `minor`, the cart it is
+  for (`from_minor`, 0 for any), and what the smallest cart pays at least (`small_minor`). nil when there is none.
+  """
+  @spec cheapest([ShippingRate.t()]) ::
+          %{
+            minor: non_neg_integer(),
+            from_minor: non_neg_integer(),
+            small_minor: non_neg_integer()
+          }
+          | nil
+  def cheapest(rates) do
+    case Enum.filter(rates, &(&1.kind in @built_in)) do
+      [] ->
+        nil
+
+      rates ->
+        {minor, from} = rates |> Enum.flat_map(&prices/1) |> Enum.min()
+
+        %{
+          minor: minor,
+          from_minor: from,
+          small_minor: rates |> Enum.map(& &1.price_minor) |> Enum.min()
+        }
+    end
+  end
+
+  defp prices(%{kind: "by_total", price_minor: price, steps: steps, free_from_minor: free}) do
+    reached = for {from, step} <- steps(steps), free == 0 or from < free, do: {step, from}
+    [{price, 0} | reached]
+  end
+
+  defp prices(%{price_minor: price}), do: [{price, 0}]
+
+  @doc "From which cart on a rate is free, by its own rule or by a step that costs nothing. nil for never."
+  @spec free_from(ShippingRate.t()) :: pos_integer() | nil
+  def free_from(%{kind: kind, steps: steps, free_from_minor: free}) do
+    by_step = if kind == "by_total", do: for({from, 0} <- steps(steps), do: from), else: []
+    Enum.min(if(free > 0, do: [free | by_step], else: by_step), fn -> nil end)
+  end
+
+  @doc """
   The price of a rate in words, in the reader's language: "$24.00 + $6.00 for each kg after the first, free from
   $80.00". The unit is the store's: a store that weighs in pounds reads the same kilogram as 2.2 lb.
   """

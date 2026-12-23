@@ -10,7 +10,8 @@ defmodule MishkaCommerceWeb.Templates.Cards.CollectionCard do
         note: "Everything tagged winter…", chips: ["In the menu", %{text: "1 draft", tone: :warn}], store: "Kiln & Co.",
         tiles: [%Look{}, …]}
 
-  The first four `tiles` are drawn as a square of small pictures. A chip is a word, or a map with its `text` and a `tone`, or
+  The first four `tiles` are drawn as a square of small pictures (`tiles/1`). They and the `count` may also be what a live
+  component draws once it knows them (`MishkaCommerceWeb.Parts.Catalogue.CollectionCount`). A chip is a word, or a map with its `text` and a `tone`, or
   `plugin: true` for one a plugin brought. `dim?: true` draws a card that is not on the site quieter.
   """
 
@@ -23,16 +24,8 @@ defmodule MishkaCommerceWeb.Templates.Cards.CollectionCard do
   def card(assigns) do
     ~H"""
     <div id={@id} class="grid grid-cols-[104px_minmax(0,1fr)] gap-3.5 p-3.5">
-      <div
-        aria-hidden="true"
-        class={["grid h-fit grid-cols-2 gap-1", @entry[:dim?] && "opacity-50 grayscale"]}
-      >
-        <Components.swatch
-          :for={tile <- tiles(@entry[:tiles])}
-          look={tile}
-          icon="plus"
-          size={50}
-        />
+      <div aria-hidden="true" class={@entry[:dim?] && "opacity-50 grayscale"}>
+        {pictures(@entry[:tiles])}
       </div>
       <div class="flex min-w-0 flex-col">
         <div class={["truncate text-[15px] font-semibold text-[#17161a]", Components.space_font()]}>
@@ -66,6 +59,26 @@ defmodule MishkaCommerceWeb.Templates.Cards.CollectionCard do
     """
   end
 
+  defp pictures(tiles) when is_struct(tiles), do: tiles
+  defp pictures(tiles), do: tiles(%{__changed__: nil, tiles: tiles || []})
+
+  @doc "The square of the first four pictures, a plus for each that is missing."
+  attr(:tiles, :list, required: true)
+
+  @spec tiles(map()) :: Phoenix.LiveView.Rendered.t()
+  def tiles(assigns) do
+    ~H"""
+    <div class="grid h-fit grid-cols-2 gap-1">
+      <Components.swatch
+        :for={tile <- four(@tiles)}
+        look={tile}
+        icon="plus"
+        size={50}
+      />
+    </div>
+    """
+  end
+
   attr(:chip, :any, required: true)
 
   defp chip(%{chip: %{tone: tone, text: text}} = assigns) do
@@ -88,8 +101,8 @@ defmodule MishkaCommerceWeb.Templates.Cards.CollectionCard do
     """
   end
 
-  defp tiles(tiles) do
-    given = Enum.take(tiles || [], 4)
-    given ++ List.duplicate(%{}, 4 - length(given))
+  defp four(tiles) do
+    given = Enum.take(tiles, 4)
+    given ++ List.duplicate(nil, 4 - length(given))
   end
 end

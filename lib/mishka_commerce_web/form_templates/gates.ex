@@ -28,10 +28,14 @@ defmodule MishkaCommerceWeb.FormTemplates.Gates do
   @spec standard(map()) :: Phoenix.LiveView.Rendered.t()
   def standard(assigns), do: assigns |> close() |> Standard.render()
 
-  @doc "The `assigns` of a template, with each field its reader may not see closed (`visible: false`)."
+  @doc """
+  The `assigns` of a template, with each field its reader may not see closed (`visible: false`). A field with
+  `extra %{named: &MyForm.name_label/1}` gets its label from there, given the form's state: gervaz reads a label once, before
+  it knows whose form it is.
+  """
   @spec close(map()) :: map()
   def close(%{static: static, state: state} = assigns) do
-    shut = &if(forbidden?(&1, state), do: Map.put(&1, :visible, false), else: &1)
+    shut = &(&1 |> named(state) |> shut(state))
 
     groups =
       for group <- static.groups do
@@ -41,6 +45,14 @@ defmodule MishkaCommerceWeb.FormTemplates.Gates do
     gated = %{static | groups: groups, fields: Enum.map(static.fields, shut)}
     Map.merge(assigns, %{static: gated, state: %{state | static: gated}})
   end
+
+  defp shut(field, state),
+    do: if(forbidden?(field, state), do: Map.put(field, :visible, false), else: field)
+
+  defp named(%{ui: %{extra: %{named: named}} = ui} = field, state) when is_function(named, 1),
+    do: %{field | ui: %{ui | label: named.(state)}}
+
+  defp named(field, _state), do: field
 
   @doc """
   The groups the reader of a form sees, each with the fields they see in it (`:resolved_fields`), those of

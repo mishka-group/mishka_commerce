@@ -87,6 +87,7 @@ defmodule MishkaCommerce.Catalogue.Variant do
 
     custom_indexes do
       index [:barcode], where: "barcode IS NOT NULL"
+      index [:product_id, :price_minor], where: "active"
     end
   end
 
@@ -133,7 +134,7 @@ defmodule MishkaCommerce.Catalogue.Variant do
       description "Changes the price of one variant, from a list."
       require_atomic? false
       accept [:price_minor, :compare_at_minor]
-      validate present([:price_minor])
+      validate present(:price_minor)
       validate OwnPrice
       validate {TenantContext, require_master: false}
       change Version

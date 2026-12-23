@@ -39,7 +39,10 @@ defmodule MishkaCommerceWeb.Templates.Columns.Lines do
     ]}>
       <bdi>{@value}</bdi>
     </span>
-    <span :if={@sub} class="block truncate text-[11px] font-medium text-[#6f6d68]">{@sub}</span>
+    <span
+      :if={@sub}
+      class="block truncate text-[11px] font-medium text-[#6f6d68] max-[980px]:whitespace-normal"
+    >{@sub}</span>
     """
   end
 end

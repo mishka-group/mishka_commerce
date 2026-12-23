@@ -107,9 +107,11 @@ defmodule MishkaCommerce.Catalogue.ProductText do
   end
 
   validations do
-    validate present([:name, :slug]) do
-      where attribute_equals(:state, :live)
-      message dgettext_noop("errors", "is needed before this language goes live")
+    for field <- [:name, :slug] do
+      validate present(field) do
+        where attribute_equals(:state, :live)
+        message dgettext_noop("errors", "is needed before this language goes live")
+      end
     end
   end
 

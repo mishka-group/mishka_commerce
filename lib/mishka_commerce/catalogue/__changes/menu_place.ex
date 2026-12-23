@@ -16,11 +16,13 @@ defmodule MishkaCommerce.Catalogue.Changes.MenuPlace do
 
   alias Ash.Changeset
   alias MishkaCommerce.Catalogue.Collection
+  alias MishkaCommerce.Resources.Helpers.EventLock
 
   @impl true
   def change(changeset, _opts, _context), do: Changeset.before_action(changeset, &moved/1)
 
   defp moved(%{data: %{id: id, site_id: site_id}} = changeset) do
+    :ok = EventLock.wait(Collection, site_id)
     rows = menu(site_id)
     seen = rows |> Enum.reject(& &1.hidden) |> Enum.map(& &1.id)
 

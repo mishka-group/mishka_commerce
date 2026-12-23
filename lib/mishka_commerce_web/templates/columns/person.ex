@@ -38,7 +38,10 @@ defmodule MishkaCommerceWeb.Templates.Columns.Person do
         <span class="block truncate text-[12.5px] font-bold text-[#17161a]">
           <bdi>{@name}</bdi><span :if={@also} class="ms-1.5 font-medium text-[#6f6d68]"><bdi>{@also}</bdi></span>
         </span>
-        <span :if={@sub} class="block truncate text-[11px] font-medium text-[#6f6d68]">
+        <span
+          :if={@sub}
+          class="block truncate text-[11px] font-medium text-[#6f6d68] max-[980px]:whitespace-normal"
+        >
           <bdi>{@sub}</bdi>
         </span>
       </span>

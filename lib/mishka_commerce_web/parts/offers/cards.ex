@@ -216,7 +216,7 @@ defmodule MishkaCommerceWeb.Parts.Offers.Cards do
   end
 
   defp said(%{why_not: %{reason: reason}}, _counts?, %{automatic: true} = discount)
-       when reason in [:draft, :off, :scheduled, :ended, :used_up],
+       when reason in [:draft, :off, :scheduled, :idle, :ended, :used_up],
        do: {:warn, Moves.stands(discount)}
 
   defp said(%{why_not: %{told_staff: sentence}}, _counts?, _discount), do: {:warn, sentence}

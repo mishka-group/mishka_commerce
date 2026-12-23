@@ -9,7 +9,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.TaxTest do
   import MishkaCommerce.Test.Pay, only: [bank: 1, made_up: 2, tax_tended: 1]
 
   alias MishkaCommerce.{Settings, Test}
-  alias MishkaCommerce.Test.{Hooks, Provider}
+  alias MishkaCommerce.Test.{Catalogue, Hooks, Provider, World}
   alias MishkaCommerce.Topics
 
   @moduletag :store
@@ -79,6 +79,22 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.TaxTest do
     at_rest(view)
     refute words(view, "commerce-tax-places-card") =~ "Germany"
     assert MishkaCommerce.tax_places!(:test, scope(store)) == []
+  end
+
+  test "a state typed before a country without states was picked goes nowhere", %{
+    site: site,
+    store: store
+  } do
+    view = opened(site)
+    view |> element("[data-testid=commerce-tax-collect-open]") |> render_click()
+    at_rest(view)
+    form = element(view, "#commerce-tax-collect form")
+    render_change(form, %{"form" => %{"country" => "US"}})
+    render_change(form, %{"form" => %{"country" => "US", "region" => "C!"}})
+    render_change(form, %{"form" => %{"country" => "DE"}})
+    render_submit(form, %{"form" => %{"country" => "DE"}})
+    at_rest(view)
+    assert [%{country: "DE", region: nil}] = MishkaCommerce.tax_places!(:test, scope(store))
   end
 
   test "a press waits for no provider, and a place it refuses says why with a way on", %{
@@ -162,6 +178,17 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.TaxTest do
     owner = opened(site, ["admin:dashboard:commerce:*"])
     assert words(owner, "commerce-tax-kind-standard") =~ "0 products"
     assert words(owner, "commerce-tax-untaxed") =~ "No buyer"
+  end
+
+  test "an archived product is not counted", %{site: site, store: store} do
+    world = %{World.world() | here: :shop, stores: %{shop: store}}
+    world = world |> Catalogue.live(:mug) |> Catalogue.live(:bowl)
+    owner = opened(site, ["admin:dashboard:commerce:*"])
+    assert words(owner, "commerce-tax-kind-standard") =~ "2 products"
+
+    MishkaCommerce.archive_product!(World.thing(world, :mug), tenant: site.id, authorize?: false)
+    owner = opened(site, ["admin:dashboard:commerce:*"])
+    assert words(owner, "commerce-tax-kind-standard") =~ "1 product"
   end
 
   test "a plugin's part stands with the business buyers", %{site: site, store: store} do

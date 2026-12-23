@@ -90,7 +90,8 @@ defmodule MishkaCommerce.Buyers.Consent do
       upsert? true
       upsert_identity :one_a_kind
       upsert_fields @yes
-      validate present([:source, :text_shown])
+      validate present(:source)
+      validate present(:text_shown)
       change StillHere
       change {Answered, yes: :given}
     end

@@ -141,6 +141,11 @@ One thing a product must be to be in it, such as a price under an amount: a fiel
 a plugin's own). Whether a product has to fit all of them or any is the collection's `match`.
 _Avoid_: condition (that is a segment's), rule alone where the Rules page (#55) could be meant
 
+**Kept fact**:
+What a product would have to work out of its variants and their stock, and keeps instead: whether it is **sold out** and its
+least price (`Catalogue.OnSale`). It is written with the change that moves it.
+_Avoid_: cache (nothing is ever late)
+
 **In no collection**:
 A live product that buyers find by search alone.
 
@@ -329,7 +334,8 @@ _Avoid_: ban, disable
 A group of customers saved as conditions, not as names: who fits is in, who stops fitting is out (#50).
 
 **Discount**:
-An offer of a store: a **code** a buyer types, or an **automatic** one every cart that fits gets (#51).
+An offer of a store: a **code** a buyer types, or an **automatic** one every cart that fits gets (#51). When all it was for
+is deleted it **gives nothing**, until somebody picks something or says it is for everything.
 _Avoid_: coupon, voucher, promotion
 
 **Single codes**:

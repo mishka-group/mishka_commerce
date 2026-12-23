@@ -58,6 +58,12 @@ grep -rn "# TODO" lib
 - With the orders lane: "Units sold, 30 days", the sales in money, "Best selling first" (#29); "Sales" and "Latest orders
   with it" (#30). Until then the list counts the units sent.
 - "Same collection" of the related products (#31): the ways to fill them are hand and best sold.
+- The forms of a discount ("abc" as the amount, then percent) and of local delivery ("abc" as the distance, then postcodes) refuse
+  the save without a word, for a part that is hidden by then. `CollectionForms.Submit` is the way out; with the next gervaz the
+  form at least says it. A shipping rate has the same shape and is not proven.
+- The tabs and tiles of Products (`Catalogue.counts/1`) take 3 to 4 seconds with 100,000 products, most of it "low": count them after
+  the page, as Collections do (`Shared.Counting`).
+- An address of a collection in each language (the storefront), and `opts` for `CollectionRule.holds/3`, before other plugins exist.
 - With the Io lane (8.1): Import, and an export as Excel or JSON that runs in the background.
 - Whether a product may go live with no photo at all, drawn as its tile, is the owner's to say. Now it needs one (`Sellable`), and only one
   whose picture was thrown away stands without.
@@ -147,6 +153,12 @@ grep -rn "# TODO" lib
   it takes two saves.
 - The plan's cap on products is asked for and always answers yes, until the plans lane gives
   `Limits` its numbers. It has no test until then.
+
+## Every action that holds other rows first
+
+- `EventLock.wait/2` comes before the rows an action locks ahead of its own write (`docs/agents/ash.md`). The sets and the
+  collections do it. The usual box (`Delivery.Changes.TheUsual`), the last pick-up point (`NotTheLast`), the places of a zone and the
+  order of the ways to pay (`Pay.Changes.MoveWay`) lock first and wait after, so two people at once can be told of an error there.
 
 ## Stock
 

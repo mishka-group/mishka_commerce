@@ -27,5 +27,8 @@ defmodule MishkaCommerce.Stock.Preparations.OnTheSite do
     do: if(hides?(site_id), do: expr(status == :live and ^left()), else: expr(status == :live))
 
   defp hides?(site_id), do: Settings.get("commerce.stock.hide_sold_out", site_id)
-  defp left, do: expr(sold_out_way == :pre_order or not sold_out)
+
+  @doc "The expression over a product that is true for one a buyer can order: not sold out, or sold ahead."
+  @spec left() :: term()
+  def left, do: expr(sold_out_way == :pre_order or not sold_out)
 end
