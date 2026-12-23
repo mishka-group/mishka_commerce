@@ -63,7 +63,7 @@ defmodule MishkaCommerce.Orders.Samples do
     "partial" => :partly_refunded,
     "refunded" => :refunded
   }
-  @attempts %{"pending" => :waiting, "cod" => :waiting, "failed" => :closed}
+  @attempts %{"pending" => :waiting, "part" => :waiting, "cod" => :waiting, "failed" => :closed}
   @came [:paid, :partly_refunded, :refunded, :part_paid]
   @amounts ~w(items_minor discount_minor delivery_minor tax_minor total_minor refunded_minor)
 

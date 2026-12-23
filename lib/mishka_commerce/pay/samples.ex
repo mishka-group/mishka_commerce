@@ -14,13 +14,20 @@ defmodule MishkaCommerce.Pay.Samples do
   The place tax is collected in was never told to a tax service, so its row is written and not asked for. Kiln adds the
   tax at the checkout, as a shop of the United States does. A fee is near what a card usually costs a seller.
 
+  A payment by hand is in the store's own book too (`MishkaCommerce.Pay.OfflinePayment`), under an id of that book, so a person can say that
+  its money came. A row an older seed wrote without that is mended by the next one.
+
   A payment is not told by a provider here, so its row is written as it would be after that. Its `reference` is the number
   of the order, and `order_id/2` is the id the order's own sample takes.
   """
 
+  require Ash.Query
+
   alias MishkaCommerce.Dev.{Sample, Samples}
   alias MishkaCommerce.{Money, Settings}
-  alias MishkaCommerce.Pay.{Keys, Payment, TaxRegistration, Tenant}
+  alias MishkaCommerce.Pay.{Checkout, Keys, OfflinePayment, Payment, TaxRegistration, Tenant}
+  alias MishkaPay.MoneyReceived
+  alias MishkaPay.Providers.Offline.Ledger
 
   @no_key "a-sample-and-no-key"
   @connected %{
@@ -39,7 +46,7 @@ defmodule MishkaCommerce.Pay.Samples do
   }
   @statuses %{
     "paid" => :paid,
-    "part" => :paid,
+    "part" => :pending,
     "disputed" => :paid,
     "pending" => :pending,
     "cod" => :pending,
@@ -70,7 +77,30 @@ defmodule MishkaCommerce.Pay.Samples do
     collect(@collects[key], sample, scope)
     filled = Samples.fill(sample, "orders", Payment, {"number", :reference}, &pay(&1, sample))
     if filled.made > 0 and key == "kiln", do: wait_for_a_person(sample)
+    mend(sample)
     filled
+  end
+
+  defp mend(%{site_id: site_id} = sample) do
+    rows = Map.new(Samples.rows(sample, "orders"), &{&1["number"], &1})
+
+    unbooked =
+      Payment
+      |> Ash.Query.filter(provider == "offline" and contains(provider_id, "sample-"))
+      |> Ash.read!(tenant: site_id, authorize?: false)
+
+    for %{reference: number} = payment <- unbooked, row = rows[number] do
+      facts = row |> facts(sample, payment.provider_created_at) |> booked(sample)
+      Ash.Seed.update!(payment, facts, tenant: site_id)
+      if facts.status == :pending, do: waited_for(payment.order_id, site_id)
+    end
+  end
+
+  defp waited_for(order_id, site_id) do
+    Checkout
+    |> Ash.Query.filter(order_id == ^order_id and by_hand and state == :settled)
+    |> Ash.read!(tenant: site_id, authorize?: false)
+    |> Enum.each(&Ash.Seed.update!(&1, %{state: :waiting}, tenant: site_id))
   end
 
   defp connect("offline", scope),
@@ -108,19 +138,24 @@ defmodule MishkaCommerce.Pay.Samples do
     end
   end
 
-  defp pay(%{"method" => method, "number" => number} = row, sample) do
+  defp pay(row, sample) do
+    if row["late"], do: came_late(sample, row)
+    at = Samples.ago(sample, row["placed_minutes_ago"], :minute)
+    row |> facts(sample, at) |> booked(sample) |> write(sample)
+  end
+
+  defp facts(%{"method" => method, "number" => number} = row, sample, at) do
     {provider, way} = Map.fetch!(@methods, method)
     status = Map.fetch!(@statuses, row["payment"])
-    at = Samples.ago(sample, row["placed_minutes_ago"], :minute)
+    minor = row["total_minor"]
 
-    if row["late"], do: came_late(sample, row)
-
-    write(sample, row["paid_minor"] || row["total_minor"], %{
+    whole(sample, minor, %{
       provider: provider,
       way: way,
       reference: number,
       key_set: if(row["test"], do: :test, else: :live),
       status: status,
+      came_minor: if(status in @taken, do: minor, else: row["paid_minor"]),
       refunded_minor: row["refunded_minor"],
       failure_code: if(status == :failed, do: "insufficient_funds"),
       disputed: row["payment"] == "disputed",
@@ -132,54 +167,101 @@ defmodule MishkaCommerce.Pay.Samples do
   end
 
   defp wait_for_a_person(sample) do
-    write(sample, 6400, %{
+    sample
+    |> whole(6400, %{
       provider: "stripe",
       way: "card",
       reference: "changed-cart",
       key_set: :live,
       status: :paid,
+      came_minor: 6400,
       refunded_minor: 0,
       needs: :superseded,
       provider_created_at: Samples.ago(sample, 95, :minute)
     })
+    |> write(sample)
   end
 
   defp came_late(sample, %{"number" => number, "total_minor" => minor}) do
-    write(sample, minor, %{
+    sample
+    |> whole(minor, %{
       provider: "stripe",
       way: "card",
       reference: number <> "-late",
       key_set: :live,
       status: :paid,
+      came_minor: minor,
       refunded_minor: 0,
       risk_level: "normal",
       needs: :order_ended,
       late_order_id: order_id(sample.site_id, number),
       provider_created_at: Samples.ago(sample, 200, :minute)
     })
+    |> write(sample)
   end
 
-  defp write(%{site_id: site_id, store: %{currency: currency}}, minor, facts) do
+  defp whole(%{site_id: site_id, store: %{currency: currency}}, minor, facts) do
     {refunded, facts} = Map.pop!(facts, :refunded_minor)
-    taken? = facts.status in @taken
-    amount = decimal(minor, currency)
+    {came, facts} = Map.pop!(facts, :came_minor)
 
-    row =
-      Map.merge(facts, %{
-        site_id: site_id,
-        tenant: Tenant.name(site_id, facts.key_set),
-        provider_id: "sample-" <> facts.reference,
-        amount: amount,
-        amount_refunded: decimal(refunded, currency),
-        amount_captured: if(taken?, do: amount),
-        currency: currency,
-        fee_minor: if(taken? and facts.provider != "offline", do: fee(minor)),
-        synced_at: facts.provider_created_at,
-        needs_since: facts.provider_created_at,
-        drive_at: nil
-      })
+    Map.merge(facts, %{
+      site_id: site_id,
+      tenant: Tenant.name(site_id, facts.key_set),
+      provider_id: "sample-" <> facts.reference,
+      amount: decimal(minor, currency),
+      amount_refunded: decimal(refunded, currency),
+      amount_captured: came && decimal(came, currency),
+      currency: currency,
+      fee_minor: if(facts.status in @taken and facts.provider != "offline", do: fee(minor)),
+      synced_at: facts.provider_created_at,
+      needs_since: facts.provider_created_at,
+      drive_at: nil
+    })
+  end
 
-    Ash.Seed.seed!(Payment, row, tenant: site_id)
+  defp write(row, %{site_id: site_id}), do: Ash.Seed.seed!(Payment, row, tenant: site_id)
+
+  defp booked(%{provider: "offline"} = row, %{actor: %{name: by}}) do
+    new = %Ledger{
+      id: book_id(row),
+      tenant: row.tenant,
+      request_key: book_id(row),
+      reference: row.reference,
+      amount: Elixir.Money.new!(row.currency, row.amount),
+      method: row.way,
+      opened_at: row.provider_created_at,
+      livemode: row.key_set == :live
+    }
+
+    {:ok, kept} = new |> with_money(row, by) |> OfflinePayment.open_payment()
+    %{row | provider_id: kept.id}
+  end
+
+  defp booked(row, _sample), do: row
+
+  defp with_money(new, %{amount_captured: nil}, _by), do: new
+
+  defp with_money(new, %{amount_captured: came} = row, by) do
+    money = %MoneyReceived{
+      provider: "offline",
+      payment_id: new.id,
+      amount: Elixir.Money.new!(row.currency, came),
+      reference: row.reference,
+      by: by,
+      received_at: row.provider_created_at
+    }
+
+    {:ok, taken, _number} = Ledger.received(new, money)
+    taken
+  end
+
+  defp book_id(%{site_id: site_id, reference: number}) do
+    text =
+      :sha256
+      |> :crypto.hash("sample payment " <> site_id <> number)
+      |> Base.encode32(case: :lower)
+
+    "off_" <> binary_part(text, 0, 26)
   end
 
   defp decimal(minor, currency) do
