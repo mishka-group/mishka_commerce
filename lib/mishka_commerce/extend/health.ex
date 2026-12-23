@@ -101,7 +101,7 @@ defmodule MishkaCommerce.Extend.Health do
   defp share(_failed, 0), do: 0.0
   defp share(failed, runs), do: failed / runs * 100
 
-  defp total(rows, field), do: rows |> Enum.map(&Map.fetch!(&1, field)) |> Enum.sum()
+  defp total(rows, field), do: Enum.sum_by(rows, &Map.fetch!(&1, field))
 
   defp days(rows) do
     by_day = Enum.group_by(rows, & &1.day)

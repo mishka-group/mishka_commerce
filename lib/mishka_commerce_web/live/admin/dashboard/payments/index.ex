@@ -266,14 +266,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Payments.Index do
   end
 
   defp refresh(socket) do
-    case read(socket) do
-      %{assigns: %{store?: true}} = new_socket ->
-        for {_name, id} <- @tables, do: send_update(Table, id: id, gervaz_refresh: true)
-        new_socket
-
-      new_socket ->
-        new_socket
-    end
+    new_socket = read(socket)
+    if new_socket.assigns.store?, do: Paced.tables(Map.values(@tables))
+    new_socket
   end
 
   defp free(providers), do: for(%{state: :not_connected, id: id} <- providers, do: id)

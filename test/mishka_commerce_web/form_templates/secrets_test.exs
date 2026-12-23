@@ -194,6 +194,9 @@ defmodule MishkaCommerceWeb.FormTemplates.SecretsTest do
   defp personal(MishkaCommerce.Orders.PlaceForm),
     do: [:email, :name, :line1, :line2, :postcode, :city, :region, :country, :phone]
 
+  # An address may carry a token of the other side, so no log shows it. Who adds it reads it again.
+  defp personal(MishkaCommerce.Extend.Webhook), do: [:url]
+
   defp personal(_resource), do: []
 
   defp seals?(resource, name) do

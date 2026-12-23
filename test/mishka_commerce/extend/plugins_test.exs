@@ -120,7 +120,7 @@ defmodule MishkaCommerce.Extend.PluginsTest do
       summary: "Breaks when it is turned off."
 
     @impl true
-    def ask(_payload, _site_id), do: raise("broken")
+    def ask(payload, _site_id), do: Map.fetch!(payload, :nothing_like_it)
   end
 
   defmodule Ground do

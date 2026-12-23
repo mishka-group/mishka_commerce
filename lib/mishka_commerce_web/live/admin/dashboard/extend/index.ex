@@ -119,7 +119,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Extend.Index do
   defp said(%{site_name: store, plugins: plugins}) do
     gettext("What {$store} adds on top of the core: {$on} of {$plugins} on.",
       store: store,
-      on: Localized.number(on(plugins)),
+      on: on(plugins),
       plugins: PluginWords.plugins(length(plugins))
     )
   end
@@ -156,7 +156,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Extend.Index do
       %{
         label: gettext("Places filled"),
         value: Localized.number(Enum.count(slots, &(&1.by != []))),
-        note: gettext("of {$count} open to plugins", count: Localized.number(length(slots))),
+        note: gettext("of {$count} open to plugins", count: length(slots)),
         icon: "layout",
         tone: :mute,
         testid: "commerce-extend-stat-places"

@@ -121,14 +121,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Developers.Index do
   end
 
   defp refresh(socket) do
-    case read(socket) do
-      %{assigns: %{store?: true}} = new_socket ->
-        for {_name, id} <- @tables, do: send_update(Table, id: id, gervaz_refresh: true)
-        new_socket
-
-      new_socket ->
-        new_socket
-    end
+    new_socket = read(socket)
+    if new_socket.assigns.store?, do: Paced.tables(Map.values(@tables))
+    new_socket
   end
 
   @impl true
@@ -380,7 +375,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Developers.Index do
       %{
         label: gettext("Webhooks on"),
         value: Localized.number(length(listening(hooks))),
-        note: gettext("of {$count}", count: Localized.number(length(hooks))),
+        note: gettext("of {$count}", count: length(hooks)),
         icon: "link",
         tone: :mute,
         testid: "commerce-developers-stat-hooks"
@@ -388,7 +383,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Developers.Index do
       %{
         label: gettext("Calls that arrived, 30 days"),
         value: arrived(sent, lost),
-        note: gettext("{$count} sent", count: Localized.number(sent + lost)),
+        note: gettext("{$count} sent", count: sent + lost),
         icon: "check",
         tone: :ok,
         testid: "commerce-developers-stat-arrived"
@@ -408,7 +403,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Developers.Index do
   defp arrived(0, 0), do: gettext("None yet")
 
   defp arrived(sent, lost),
-    do: gettext("{$part}%", part: Localized.number(round(sent / (sent + lost) * 100)))
+    do: gettext("{$percent}%", percent: Localized.number(round(sent / (sent + lost) * 100)))
 
   defp only_options do
     [%{value: "all", label: gettext("All")}, %{value: "lost", label: gettext("Failed")}]

@@ -115,14 +115,15 @@ defmodule MishkaCommerceWeb.Parts.Extend.PluginWords do
   defp plugin(_no_plugin), do: nil
 
   @doc "The runs of thirty days in words: how many failed of how many."
-  @spec failed_of(Health.t()) :: String.t()
+  @spec failed_of(%{:failed => integer(), :runs => integer(), optional(atom()) => term()}) ::
+          String.t()
   def failed_of(%{runs: 0}), do: gettext("No run yet")
 
   def failed_of(%{failed: failed, runs: runs}),
     do:
       gettext("{$failed} of {$runs}",
-        failed: Localized.number(failed),
-        runs: Localized.number(runs)
+        failed: failed,
+        runs: runs
       )
 
   @doc "How long a run takes on average."
@@ -139,8 +140,8 @@ defmodule MishkaCommerceWeb.Parts.Extend.PluginWords do
   @spec share(float()) :: String.t()
   def share(share),
     do:
-      gettext("{$part}%",
-        part: Localized.number(Float.round(share / 1, if(share < 1, do: 2, else: 1)))
+      gettext("{$percent}%",
+        percent: Localized.number(Float.round(share / 1, if(share < 1, do: 2, else: 1)))
       )
 
   @doc "How many plugins."

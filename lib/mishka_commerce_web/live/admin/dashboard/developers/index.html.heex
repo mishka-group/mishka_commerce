@@ -125,7 +125,7 @@ SPDX-License-Identifier: Apache-2.0
       </Components.block>
       <p class="mt-3 mb-0 text-[11.5px] font-medium text-[#6f6d68]">
         {gettext(
-          "A call that is not answered with a 200 in {$seconds} seconds is tried again, {$tries} times in all within 24 hours, with a longer wait each time. A redirect is not followed. The same call can come twice: its id is in x-mishka-delivery.",
+          "A call that is not answered with a 200 in {$seconds} seconds is tried again within 24 hours, with a longer wait each time, and is lost after try {$tries}. A redirect is not followed. The same call can come twice: its id is in x-mishka-delivery.",
           seconds: Sending.seconds(),
           tries: Send.tries()
         )}

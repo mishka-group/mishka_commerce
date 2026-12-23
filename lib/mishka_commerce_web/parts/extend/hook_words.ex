@@ -58,18 +58,18 @@ defmodule MishkaCommerceWeb.Parts.Extend.HookWords do
   defp arrived(_hook, nil), do: gettext("none sent yet")
 
   defp arrived(%{sent: sent, lost: lost}, rate) do
-    gettext("{$part} of {$count}",
-      part: Localized.number(rate, format: :percent),
-      count: Localized.number(sent + lost)
+    gettext("{$percent} of {$count}",
+      percent: Localized.number(rate, format: :percent),
+      count: sent + lost
     )
   end
 
   @doc "How long something took."
   @spec time(number()) :: String.t()
   def time(ms) when ms >= 1000,
-    do: gettext("{$seconds} s", seconds: Localized.number(Float.round(ms / 1000, 1)))
+    do: gettext("{$seconds} s", seconds: Float.round(ms / 1000, 1))
 
-  def time(ms), do: gettext("{$ms} ms", ms: Localized.number(round(ms)))
+  def time(ms), do: gettext("{$ms} ms", ms: round(ms))
 
   @doc "The switch of a webhook."
   @spec switch(map()) :: map()

@@ -110,8 +110,7 @@ defmodule MishkaCommerceWeb.Parts.Extend.HealthCard do
     ran
     |> Enum.filter(&(&1.health.checkout_all_ms > 0))
     |> Enum.sort_by(& &1.health.checkout_all_ms, :desc)
-    |> Enum.zip(Stream.cycle(@parts))
-    |> Enum.map(fn {plugin, colour} ->
+    |> Enum.zip_with(Stream.cycle(@parts), fn plugin, colour ->
       %{
         share: Float.round(plugin.health.checkout_all_ms / all * 100, 2),
         colour: colour,
