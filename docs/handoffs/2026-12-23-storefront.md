@@ -6,7 +6,7 @@ The shop itself (#7) and the page Storefront (#38).
 
 ## Unfinished
 
-Not seen in a browser: the links to the pages of rules on the shop, the admin page in the dark, "View on the site" of a collection, and
+Not seen in a browser: the links to the pages of rules on the shop, the admin page in the dark, "View on the site" of a product and of a collection (tested), and
 a block and a tag of a plugin. The slot `buy` is empty until the cart fills it.
 
 ## Done
@@ -21,6 +21,8 @@ a block and a tag of a plugin. The slot `buy` is empty until the cart fills it.
 - **Search and filters** by address and without JavaScript, words that mean the same, and a count of what found nothing.
 - **Feeds**, pages of rules, titles, structured data, `hreflang`, the sitemap.
 - **Plugins** add a page of rules, a search, a feed, a tag and a block, each with a contract, a case and an example.
+- **A store of a test** has no pages of the shop until it asks (`Test.Storefront.furnished/1`, `@tag store: :shop`): writing them compiles
+  each page, which made every test slow.
 - **The look** of a product with no photo and the swatches of an option are the shared ones (ADR 0046).
 - **An update** brings its newer blocks and pages to a store from the page Storefront. A block somebody edited is changed only when asked.
 - **The page Storefront**, with its rows as gervaz tables and its form in a window. "View on the site" on One product, "Who sees what" on

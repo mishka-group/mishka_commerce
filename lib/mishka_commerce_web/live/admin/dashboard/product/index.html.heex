@@ -63,6 +63,7 @@ SPDX-License-Identifier: Apache-2.0
       >
         {gettext("Export")}
       </Components.action_button>
+      <Slots.actions name="commerce:product:actions" user={@current_user} record={@product} />
       <Components.action_button
         :if={shown_at = ProductCards.shown_at(@product)}
         icon="ext"
@@ -73,7 +74,6 @@ SPDX-License-Identifier: Apache-2.0
       >
         {gettext("View on the site")}
       </Components.action_button>
-      <Slots.actions name="commerce:product:actions" user={@current_user} record={@product} />
       <Components.action_button
         icon="copy"
         phx-click="product_status"
