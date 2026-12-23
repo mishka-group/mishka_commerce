@@ -167,6 +167,7 @@ defmodule MishkaCommerceWeb.Design do
       on: {:ok, gettext_noop("Active")},
       off: {:warn, gettext_noop("Paused")},
       scheduled: {:info, gettext_noop("Scheduled")},
+      idle: {:bad, gettext_noop("Gives nothing")},
       used_up: {:mute, gettext_noop("Used up")},
       ended: {:mute, gettext_noop("Ended")}
     ],

@@ -50,6 +50,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collection.Index do
   alias MishkaCommerceWeb.{Components, Slots, UIAdapter}
 
   alias MishkaCommerceWeb.Parts.Catalogue.{CollectionCards, CollectionMoves, CollectionPanels}
+  alias MishkaCommerceWeb.Parts.Offers.Words
 
   alias MishkaCommerceWeb.Shared.{FormWindow, LiveSwitch, StoreName}
   alias MishkaGervaz.Table.Web.Live
@@ -141,7 +142,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collection.Index do
   def handle_event("ask_remove", _params, %{assigns: %{collection: %{} = collection}} = socket) do
     confirm = [
       title: gettext("Delete {$name}?", name: collection.name),
-      body: gettext("Its page and its entry in the menu go. The products stay as they are."),
+      body:
+        gettext("Its page and its entry in the menu go. The products stay as they are.") <>
+          Words.only_for(collection),
       tone: :danger,
       confirm_label: gettext("Delete it")
     ]

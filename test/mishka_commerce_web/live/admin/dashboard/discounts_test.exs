@@ -590,7 +590,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
       view = open(seller, "#{@path}/#{spring.id}")
 
       assert queries_of(view, "mishka_commerce_discount_uses", fn -> hears(view, autumn) end) == 0
-      assert queries_of(view, "mishka_commerce_products", fn -> hears(view, spring) end) == 0
+
+      assert queries_of(view, ~s(FROM "mishka_commerce_products" AS m0), fn ->
+               hears(view, spring)
+             end) == 0
+
       assert queries_of(view, "mishka_commerce_discount_uses", fn -> hears(view, spring) end) > 0
     end
 

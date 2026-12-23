@@ -21,6 +21,7 @@ defmodule MishkaCommerceWeb.Parts.Offers.Moves do
 
   alias MishkaCmsCore.Accounts.AdminSite
   alias MishkaCmsCore.Localized
+  alias MishkaCommerce.Offers.Changes.WhatChanged
   alias MishkaCommerceWeb.Parts.Offers.{List, Words}
   alias MishkaCommerceWeb.Shared.Refusal
   alias Phoenix.LiveView.JS
@@ -33,7 +34,9 @@ defmodule MishkaCommerceWeb.Parts.Offers.Moves do
     :month_uses,
     :month_sales,
     :month_given,
-    :segment_name
+    :segment_name,
+    :for_nothing,
+    :for_nobody
   ]
 
   @type done :: {:ok, struct(), String.t(), keyword()} | {:error, String.t()}
@@ -103,6 +106,21 @@ defmodule MishkaCommerceWeb.Parts.Offers.Moves do
   defp undo("start", %{id: id} = before, now) do
     facts = [:status, :starts_on]
     {:put_back, id, %{was: Map.take(before, facts), became: Map.take(now, facts)}}
+  end
+
+  @scope [:product_ids, :collection_ids, :segment_id]
+
+  @doc """
+  The Undo of a save, as the options of its toast. `before` is the discount as it was, or `:lost`. A save that gave one
+  something else to be for has none: what it was for is deleted, so nothing is there to put back.
+  """
+  @spec undo_of(String.t(), WhatChanged.t(), map() | :lost) :: keyword()
+  def undo_of(id, %{was: was} = changed, before) do
+    lost? = before == :lost or is_binary(Words.gone(before))
+
+    if lost? and Enum.any?(@scope, &is_map_key(was, &1)),
+      do: [],
+      else: [undo: {:rules, id, changed}]
   end
 
   @doc """
@@ -177,6 +195,9 @@ defmodule MishkaCommerceWeb.Parts.Offers.Moves do
       day: Localized.date(day)
     )
   end
+
+  def stands(%{state: :idle} = discount),
+    do: gettext("{$code}: {$why}.", code: Words.called(discount), why: Words.gone(discount))
 
   def stands(%{state: :draft} = discount),
     do: gettext("{$code} is saved as a draft.", code: Words.called(discount))

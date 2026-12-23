@@ -65,6 +65,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
   alias MishkaCommerceWeb.{Components, UIAdapter}
   alias MishkaCommerceWeb.Parts.Catalogue.Editor.{Cards, Draft, Held, TakeBack}
   alias MishkaCommerceWeb.Parts.Catalogue.ProductRow
+  alias MishkaCommerceWeb.Parts.Offers.Words
   alias MishkaCommerceWeb.Shared.{LiveSwitch, Refusal, StoreName, StorePick}
   alias MishkaGervaz.Form.Web.Live, as: Form
   alias MishkaGervaz.Toast
@@ -248,7 +249,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
       body:
         gettext(
           "It leaves the site and every list for good. Orders that were placed keep its name and price. To delete it, type its name."
-        ),
+        ) <> Words.only_for(product),
       tone: :danger,
       answer: name,
       answer_label: gettext("Name of the product"),
