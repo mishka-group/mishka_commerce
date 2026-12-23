@@ -10,6 +10,9 @@ defmodule MishkaCommerce.Conditions.Condition do
 
   `asks` is the field as the store has it now (`c:MishkaCommerce.Conditions.all/1`), a plugin's too: it says how one may
   compare and what kind of value it takes. A key that is none of these is refused.
+
+  A number is whole unless its field has `decimals`, and is held to the field's `min` and `max` whether it comes as `4` or as
+  `"4"`. `number/2` is the one reading of it.
   """
 
   use GuardedStruct
@@ -19,8 +22,7 @@ defmodule MishkaCommerce.Conditions.Condition do
 
   @values %{
     text: "sanitize(trim) validate(string, not_empty, max_len=200)",
-    money: "validate(integer, min_len=0)",
-    number: "validate(string, regex=^[0-9]+([.][0-9]{1,2})?\\z)"
+    money: "validate(integer, min_len=0)"
   }
 
   guardedstruct authorized_fields: true, main_validator: {__MODULE__, :answers} do
@@ -46,15 +48,46 @@ defmodule MishkaCommerce.Conditions.Condition do
   defp value?(%{kind: :none}, _value), do: true
   defp value?(_asks, nil), do: false
   defp value?(%{kind: :choice, choices: choices}, value), do: List.keymember?(choices, value, 1)
-  defp value?(%{kind: :number} = asks, value) when is_integer(value), do: within?(asks, value)
 
-  defp value?(%{kind: kind} = asks, value) when is_map_key(@values, kind),
-    do: match?({:ok, _value}, Validate.run(@values[kind], value)) and within?(asks, value)
+  defp value?(%{kind: :number} = asks, value) do
+    case number(asks, value) do
+      nil -> false
+      number -> within?(asks, number)
+    end
+  end
+
+  defp value?(%{kind: kind} = asks, value) when is_map_key(@values, kind) do
+    match?({:ok, _value}, Validate.run(@values[kind], value)) and
+      (is_binary(value) or within?(asks, value))
+  end
 
   defp value?(_unknown_kind, _value), do: false
 
-  defp within?(asks, value) when is_integer(value),
-    do: value >= (asks[:min] || value) and value <= (asks[:max] || value)
+  defp within?(asks, value),
+    do:
+      not Decimal.lt?(value, asks[:min] || value) and not Decimal.gt?(value, asks[:max] || value)
 
-  defp within?(_no_number, _value), do: true
+  @doc """
+  The number a field of the kind `:number` was given, or nil when it is none: an integer, or a `Decimal` for a field with
+  `decimals`, so whoever compares with it gets one type.
+  """
+  @spec number(map(), term()) :: integer() | Decimal.t() | nil
+  def number(asks, value) when is_integer(value) and value >= 0,
+    do: typed(asks[:decimals] || 0, Decimal.new(value))
+
+  def number(asks, value) when is_binary(value) do
+    with true <- value =~ ~r/\A[0-9]{1,15}([.][0-9]{1,2})?\z/,
+         {number, ""} <- Decimal.parse(value) do
+      typed(asks[:decimals] || 0, number)
+    else
+      _no_number -> nil
+    end
+  end
+
+  def number(_asks, _value), do: nil
+
+  defp typed(0, number), do: if(Decimal.integer?(number), do: Decimal.to_integer(number))
+
+  defp typed(decimals, number),
+    do: if(Decimal.equal?(number, Decimal.round(number, decimals)), do: number)
 end

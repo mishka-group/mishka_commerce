@@ -27,6 +27,9 @@ all or nothing, never more than there is, no deadlock, safe to run again. To cal
 
 - **Every change of a shelf goes through `Ledger`**, so a level is the sum of its moves. A test ends with
   `assert_adds_up/1` (`MishkaCommerce.Test.Stock`).
+- **What moved the stock ends in `Signals.look/2`**, with every variant it touched, once and last: it tells what ran low and keeps
+  `sold_out` of the products true (`Catalogue.OnSale`, ADR 0036). It locks the products after the levels, so a caller takes no
+  level after it.
 - **One row ends a hold** (ADR 0024): the sale, the buyer who leaves and the clock update it where it still is `held`.
 - **An atomic update whose filter says "there is enough"** is the check and the write in one. Never read, then write.
 - **A count says what it counted**: with a `location_id` that place alone, and `seen` is of that place too; without one all

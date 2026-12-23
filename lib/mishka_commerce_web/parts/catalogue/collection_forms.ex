@@ -19,7 +19,9 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionForms do
   alias MishkaCommerce.Conditions
   alias MishkaCommerce.Helpers.FormStore
   alias MishkaCommerceWeb.Design
+  alias MishkaCommerceWeb.Parts.Catalogue.{CollectionCards, CollectionCount}
   alias MishkaCommerceWeb.Parts.Offers.Fields
+  alias Phoenix.Component
 
   @doc "The two ways a collection is filled."
   @spec kinds() :: [map()]
@@ -61,6 +63,33 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionForms do
 
   @spec languages?(map()) :: boolean()
   def languages?(state), do: languages(state) != []
+
+  @doc "\"Name\", and whose language it is in a store of more than one."
+  @spec name_label(map()) :: String.t()
+  def name_label(state) do
+    case main_language(state) do
+      nil -> gettext("Name")
+      language -> gettext("Name in {$language}", language: language)
+    end
+  end
+
+  @doc "The line's label, as `name_label/1`."
+  @spec note_label(map()) :: String.t()
+  def note_label(state) do
+    case main_language(state) do
+      nil -> gettext("Line under the name")
+      language -> gettext("Line under the name in {$language}", language: language)
+    end
+  end
+
+  defp main_language(state) do
+    with site_id when is_binary(site_id) <- store(state),
+         [main, _another | _] <- Languages.site(site_id) do
+      Languages.name(main)
+    else
+      _one_or_not_known -> nil
+    end
+  end
 
   defp store(%{form: %{data: %{site_id: site_id}}}) when is_binary(site_id), do: site_id
   defp store(state), do: FormStore.store(state)
@@ -126,19 +155,28 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionForms do
   @spec counted?(map()) :: boolean()
   def counted?(state), do: not is_nil(asked(state))
 
-  @doc "How many live products fit the rules of the form right now."
-  @spec fits(map()) :: String.t()
+  @doc "How many live products fit the rules of the form right now, counted once they are drawn."
+  @spec fits(map()) :: String.t() | Phoenix.LiveView.Rendered.t()
   def fits(state) do
     case asked(state) do
       nil -> ""
-      collection -> collection |> Collections.fits() |> said()
+      collection -> CollectionCount.of(collection, :fits)
     end
   end
 
-  defp said(%{all: 0}),
+  @doc "What `Collections.fits/1` found, in a sentence."
+  @spec said(map()) :: String.t()
+  def said(%{all: {:exact, 0}}),
     do: gettext("No live product fits right now. The collection fills by itself when one does.")
 
-  defp said(%{all: all, live: live}) do
+  def said(%{all: {:at_least, _count} = more, live: live}) do
+    gettext("{$count} of the {$live} live products fit right now.",
+      count: CollectionCards.number(more),
+      live: Localized.number(live)
+    )
+  end
+
+  def said(%{all: {:exact, all}, live: live}) do
     gettext(
       """
       .input {$count :number}
@@ -163,4 +201,56 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionForms do
   end
 
   defp asked(_state), do: nil
+
+  defmodule Submit do
+    @moduledoc """
+    The save of a new collection sends only what its way of being filled asks: one made by hand sends no rules, whatever was
+    typed in them before the switch, and one by a rule is not held up by a half typed name in the picker. After a refused save
+    the hidden part is in the form as it was, for who switches back.
+    """
+
+    alias MishkaCommerceWeb.FormTemplates.TypedPick
+    alias MishkaCommerceWeb.Parts.Catalogue.CollectionForms
+    alias MishkaGervaz.Form.Web.State
+
+    @doc "The form's own save, without the part that is not on the screen."
+    @spec submit(State.t(), map(), Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
+    def submit(%{mode: :create} = state, params, socket) do
+      if CollectionForms.by_hand?(state),
+        do: by_hand(state, params, socket),
+        else: by_rule(state, params, socket)
+    end
+
+    def submit(state, params, socket), do: TypedPick.Submit.submit(state, params, socket)
+
+    defp by_hand(%{form: form} = state, params, socket) do
+      typed = AshPhoenix.Form.params(form.source)["rules"]
+      sent = params |> Map.get("form", params) |> Map.put("rules", [])
+
+      state
+      |> TypedPick.Submit.submit(%{"form" => sent}, socket)
+      |> Component.update(:form_state, &typed_again(&1, typed))
+    end
+
+    defp typed_again(
+           %{form: %{source: %AshPhoenix.Form{} = source} = form} = state,
+           [_ | _] = rows
+         ) do
+      kept = %{source | params: Map.put(source.params, "rules", rows)}
+      State.update(state, form: %{form | source: kept})
+    end
+
+    defp typed_again(state, _nothing_typed), do: state
+
+    defp by_rule(%{relation_options: options} = state, params, socket) do
+      {picker, others} = Map.split(options, [:product_ids])
+
+      state
+      |> State.update(relation_options: others)
+      |> TypedPick.Submit.submit(params, socket)
+      |> Component.update(:form_state, fn state ->
+        State.update(state, relation_options: Map.merge(state.relation_options, picker))
+      end)
+    end
+  end
 end

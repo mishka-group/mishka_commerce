@@ -29,8 +29,9 @@ defmodule MishkaCommerce.Stock do
       returns it.
     * **Never more than there is.** One atomic update per level says there is enough, and the database
       refuses more held than on the shelf (ADR 0006).
-    * **No deadlock.** The hold's row is locked first, then the levels by `variant_id`, then `location_id`. Lock
-      the cart, the order and the customer before you call.
+    * **No deadlock.** The hold's row is locked first, then the levels by `variant_id`, then `location_id`, and last the
+      products (`MishkaCommerce.Catalogue.OnSale`). Lock the cart, the order and the customer before you call, and make one
+      call in a transaction.
     * **Safe to run again.** `hold/3` keeps what the lines say, however often it is asked. `take/3` of an order
       that has its hold, `ship/3` of a parcel that left, `put_back/3` of a return that is in, and `release/2`
       of what is over change nothing and answer `:ok`.
@@ -58,6 +59,7 @@ defmodule MishkaCommerce.Stock do
 
   require Ash.Query
 
+  alias MishkaCommerce.Catalogue.OnSale
   alias MishkaCommerce.Events
   alias MishkaCommerce.Helpers.TimeZones
   alias MishkaCommerce.Resources.Changes.Ask
@@ -103,7 +105,12 @@ defmodule MishkaCommerce.Stock do
 
     in_one(wanted, site_id, fn ->
       hold = open(:system_hold, %{cart_id: cart_id, expires_at: until}, site_id)
-      settled(hold, wanted, site_id)
+      before = Map.keys(Keep.kept(hold, site_id))
+
+      with %Hold{} = hold <- settled(hold, wanted, site_id) do
+        OnSale.of_variants(Enum.uniq(before ++ Map.keys(wanted)), site_id)
+        hold
+      end
     end)
   end
 
@@ -178,8 +185,7 @@ defmodule MishkaCommerce.Stock do
 
   defp gives_back(hold, owner, site_id) do
     ids = Keep.give_all(hold, site_id)
-    if owner == :order, do: Signals.look(ids, site_id)
-    :ok
+    if owner == :order, do: Signals.look(ids, site_id), else: OnSale.of_variants(ids, site_id)
   end
 
   defp ended(:cart, id, site_id),
@@ -666,5 +672,6 @@ defmodule MishkaCommerce.Stock do
         {:error, %{errors: errors}} -> {:halt, {:error, Ash.Error.set_path(errors, [row.id])}}
       end
     end)
+    |> then(&with(:ok <- &1, do: Signals.look(ids, opts[:tenant])))
   end
 end

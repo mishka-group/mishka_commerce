@@ -15,8 +15,6 @@ defmodule MishkaCommerce.VisitorLeaksTest do
 
   # A leak that is none, with why.
   @allowed %{
-    {Product, :price_from} =>
-      "of the variants on sale alone, which a visitor reads with their price",
     {Product, :price_to} =>
       "of the variants on sale alone, which a visitor reads with their price",
     {Product, :is_set} => "whether it has parts, which a visitor reads"

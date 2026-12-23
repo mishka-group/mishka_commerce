@@ -20,7 +20,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collection.Index do
 
   TODO: "View on the site" comes with the storefront, and "Sales in 30 days" with the orders lane.
 
-  Any product may come in or go out of it, so the page reads all again, at most once for a burst.
+  Any product may come in or go out of it, so the page reads its list again, at most once for a burst. A list that leaves the
+  page, as another order or a delete takes it away, is not read again: its read would be stopped half way. What is counted comes
+  after the page is drawn, and again at most once a minute (`MishkaCommerceWeb.Shared.Counting`): the news of a product changes the
+  answers and not the questions, which are put anew only when the collection itself changed.
   """
 
   use MishkaCmsCore.ExtensionLiveView
@@ -51,7 +54,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collection.Index do
 
   alias MishkaCommerceWeb.Parts.Catalogue.{CollectionCards, CollectionMoves, CollectionPanels}
 
-  alias MishkaCommerceWeb.Shared.{FormWindow, LiveSwitch, StoreName}
+  alias MishkaCommerceWeb.Shared.{Counting, FormWindow, LiveSwitch, StoreName}
   alias MishkaGervaz.Table.Web.Live
   alias MishkaGervaz.Toast
 
@@ -61,6 +64,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collection.Index do
   @words "commerce-collection-words"
   @switches %{"in_menu" => :in_menu, "on_home" => :on_home, "hidden" => :hidden}
   @sorts Map.new([:by_hand, :best, :newest, :price_up, :price_down, :name], &{to_string(&1), &1})
+  @asked_of [:id, :match, :rules, :sort, :hidden]
   @matches %{"all" => :all, "any" => :any}
 
   @impl true
@@ -79,7 +83,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collection.Index do
       |> Windows.attach()
       |> FormWindow.attach()
       |> Toast.attach()
-      |> LiveSwitch.tables(["products", "stock", "plugins"], &all_again/1)
+      |> Counting.attach()
+      |> LiveSwitch.tables(["products", "stock", "plugins"], &heard/1)
       |> found()
 
     {:ok, new_socket}
@@ -93,31 +98,60 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collection.Index do
   end
 
   defp about(socket, %{site_id: site_id} = collection, user) do
-    assign(socket,
+    socket
+    |> assign(
       collection: collection,
       page_title: collection.name,
       list: "#{@list}-#{by(collection)}",
       user: AdminSite.acting(user, site_id),
       store: StoreName.of(site_id),
-      made_at: TimeZones.at(collection.inserted_at, site_id),
-      fits: fits(collection),
-      outside: Collections.just_outside(collection)
+      made_at: TimeZones.at(collection.inserted_at, site_id)
     )
+    |> counted(collection)
   end
+
+  defp counted(socket, collection) do
+    asked_of = Map.take(collection, @asked_of)
+    if socket.assigns[:asked_of] == asked_of, do: socket, else: ask(socket, collection, asked_of)
+  end
+
+  defp ask(socket, collection, asked_of) do
+    socket
+    |> assign(:asked_of, asked_of)
+    |> Counting.ask(:holds, fn -> holds(collection) end)
+    |> Counting.ask(:fits, fn -> fits(collection) end)
+    |> Counting.ask(:outside, fn -> Collections.just_outside(collection) end)
+  end
+
+  defp holds(collection),
+    do: %{
+      count: Collections.count(collection),
+      shown: Collections.count(collection, :shown)
+    }
 
   defp fits(%{kind: :rule} = collection), do: Collections.fits(collection)
   defp fits(_by_hand), do: nil
 
-  defp all_again(socket) do
-    if list = socket.assigns[:list], do: send_update(Live, id: list, gervaz_refresh: true)
-    found(socket)
+  defp heard(socket), do: socket |> read_again() |> Counting.again()
+  defp all_again(socket), do: socket |> read_again() |> Counting.now()
+
+  defp read_again(%{assigns: before} = socket) do
+    %{assigns: now} = new_socket = found(socket)
+    if same_list?(before, now), do: send_update(Live, id: now.list, gervaz_refresh: true)
+    new_socket
   end
+
+  defp same_list?(_before, %{collection: nil}), do: false
+  defp same_list?(before, now), do: before[:list] == now.list
 
   ## The buttons
 
   @impl true
-  def handle_event("switch", %{"switch" => switch}, socket) when is_map_key(@switches, switch),
-    do: {:noreply, pressed(socket, &CollectionMoves.turn(&1, @switches[switch], &2))}
+  def handle_event("switch", %{"switch" => switch, "on" => on}, socket)
+      when is_map_key(@switches, switch) and on in ["true", "false"],
+      do:
+        {:noreply,
+         pressed(socket, &CollectionMoves.turn(&1, @switches[switch], on == "true", &2))}
 
   def handle_event("sort", %{"option" => sort}, socket) when is_map_key(@sorts, sort),
     do: {:noreply, pressed(socket, &CollectionMoves.arrange(&1, %{sort: @sorts[sort]}, &2))}
@@ -125,13 +159,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collection.Index do
   def handle_event("match", %{"option" => match}, socket) when is_map_key(@matches, match),
     do: {:noreply, pressed(socket, &CollectionMoves.arrange(&1, %{match: @matches[match]}, &2))}
 
-  def handle_event("drop_rule", %{"index" => index}, socket) do
-    case Integer.parse(index) do
-      {index, ""} when index >= 0 ->
-        {:noreply, pressed(socket, &CollectionMoves.drop_rule(&1, index, &2))}
-
-      _hostile ->
-        {:noreply, socket}
+  def handle_event("drop_rule", %{"rule" => rule}, socket) when is_binary(rule) do
+    case JSON.decode(rule) do
+      {:ok, %{} = rule} -> {:noreply, pressed(socket, &CollectionMoves.drop_rule(&1, rule, &2))}
+      _hostile -> {:noreply, socket}
     end
   end
 
@@ -164,7 +195,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collection.Index do
 
   @impl true
   def handle_info({:commerce, _area, _moment, _about} = message, socket),
-    do: {:noreply, LivePage.heard_row(socket, message, %{}, &all_again/1)}
+    do: {:noreply, LivePage.heard_row(socket, message, %{}, &heard/1)}
 
   def handle_info({:row_action, "move", %{"id" => product, "to" => to}}, socket)
       when is_integer(to),
@@ -178,23 +209,15 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collection.Index do
       do: {:noreply, told(socket, CollectionMoves.added(added))}
 
   def handle_info(
-        {:form_saved, :update, %Collection{id: id, name: name}},
+        {:form_saved, :update, %Collection{id: id} = now},
         %{assigns: %{collection: %{id: id} = before}} = socket
-      ) do
-    undo = {:collection_words, id, Map.take(before, [:name, :note, :texts])}
-    {:noreply, told(socket, {:ok, renamed(before.name, name), undo: undo})}
-  end
+      ),
+      do: {:noreply, told(socket, CollectionMoves.renamed(before, now))}
 
   def handle_info({:toast_undo, undo}, socket),
     do: {:noreply, told(socket, CollectionMoves.take_back(undo, socket.assigns.current_user))}
 
   def handle_info(_message, socket), do: {:noreply, socket}
-
-  defp renamed(same, same), do: gettext("\"{$name}\" is saved.", name: same)
-
-  defp renamed(old, new),
-    do:
-      gettext("{$old} is called \"{$new}\" now. Its address stays the same.", old: old, new: new)
 
   ## The words of the page
 
@@ -204,6 +227,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collection.Index do
 
     [note, from] |> Enum.reject(&(&1 in [nil, ""])) |> Enum.join(" ")
   end
+
+  defp empty?(holds), do: match?(%{count: {:exact, 0}}, holds)
 
   defp by(%{kind: :rule}), do: "rule"
   defp by(%{sort: :by_hand}), do: "hand"

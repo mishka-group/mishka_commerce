@@ -31,14 +31,14 @@ SPDX-License-Identifier: Apache-2.0
     </:sub>
     <:actions>
       <Components.action_button
-        :if={@numbers.loose > 0}
+        :if={loose?(@loose)}
         icon="search"
         navigate={
           path(@socket, "/admin/dashboard/commerce/products?products_filter_collection=none")
         }
         data-testid="commerce-collections-loose"
       >
-        {loose_words(@numbers.loose)}
+        {loose_words(@loose)}
       </Components.action_button>
       <Components.action_button
         icon="tag"
@@ -75,7 +75,7 @@ SPDX-License-Identifier: Apache-2.0
     {gettext("A collection belongs to one store; its name is on each card.")}
   </Components.banner>
 
-  <Components.head_cards cards={tiles(@numbers)} testid="commerce-collections-tiles" />
+  <Components.head_cards cards={tiles(@numbers, @loose)} testid="commerce-collections-tiles" />
 
   <.live_component
     module={Live}

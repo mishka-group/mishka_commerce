@@ -7,6 +7,8 @@ defmodule MishkaCommerce.Catalogue.Changes.InCollections do
   Puts a product in the collections `collection_ids` of its store and takes it out of the others, with the save of the product
   and as the person who saves. Only collections kept by hand are touched: a rule decides for itself. Without the argument
   nothing changes, and a collection the product stays in keeps its place there.
+
+  The collections are taken one after the other by their id, so two products saved at once never wait for each other.
   """
 
   use Ash.Resource.Change
@@ -35,6 +37,7 @@ defmodule MishkaCommerce.Catalogue.Changes.InCollections do
     Collection
     |> Ash.Query.for_read(:list, %{}, opts)
     |> Ash.Query.filter(kind == :hand)
+    |> Ash.Query.sort(:id)
     |> Ash.Query.load(holds: %{product_id: id})
     |> Ash.read!()
     |> Enum.reduce_while({:ok, product}, fn collection, saved ->

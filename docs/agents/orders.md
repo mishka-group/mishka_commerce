@@ -91,6 +91,10 @@ News: `MishkaCommerce.Topics` says `order:<site>` and `area:orders`, with ids al
 - A provider is asked beside the page (`start_async`), never in a press and never in a transaction.
 - `Flow.steps/1` writes the steps of a store that has none yet, so it is no pure read.
 - An order that was read may be old by the time it moves. `__changes/now.ex` reads it again, locked. Use it in every new move.
+- No action of an order writes the log of events, so none waits for its lock. One that begins to calls `EventLock.wait/2` before
+  `Now.locked/1` ([ash.md](ash.md)).
+- A button and a window of One order are of the order the page holds: each press carries its id, and a question the way and the sum it was
+  asked with. The page does nothing when one differs. A new event that acts goes into `@acts`.
 - The counts of the flow page are of the orders that wait, over a partial index. Do not count all orders for a figure: page by key.
 - `Ash.Signals` of a merge moves the orders of a customer. A new table with a `customer_id` needs its own line in `buyers/merge.ex`.
 - `Taking.refusal/1` makes a sentence of what a buyer can act on. Any other error stays an error, and the job tries again.

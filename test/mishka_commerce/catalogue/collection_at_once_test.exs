@@ -102,4 +102,38 @@ defmodule MishkaCommerce.Catalogue.CollectionAtOnceTest do
       assert Enum.map(menu, & &1.menu_position) == [1, 2, 3]
     end)
   end
+
+  test "a collection is moved, filled and shown at once, and nobody waits for the other" do
+    AtOnce.committed(fn ->
+      world =
+        [:mug] |> ready() |> collection(:one, in_menu: true) |> collection(:two, in_menu: true)
+
+      one = thing(world, :one)
+
+      for round <- 1..5 do
+        AtOnce.run(4, fn
+          1 ->
+            MishkaCommerce.move_collection_in_menu!(one, rem(round, 2), as(world))
+
+          2 ->
+            shows(world, one)
+
+          3 ->
+            shows(world, thing(world, :table))
+
+          4 ->
+            MishkaCommerce.add_to_collection!(
+              thing(world, :table),
+              [thing(world, :bowl).id],
+              as(world)
+            )
+        end)
+      end
+
+      assert world |> contents(:table) |> Enum.sort() == [:bowl, :mug]
+    end)
+  end
+
+  defp shows(world, collection),
+    do: Ash.update!(collection, %{on_home: true}, [action: :show] ++ as(world))
 end
