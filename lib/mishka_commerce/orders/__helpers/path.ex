@@ -61,8 +61,14 @@ defmodule MishkaCommerce.Orders.Helpers.Path do
     Enum.filter(steps, &(&1.key == order.step_key or (&1.on? and goes?(&1, order))))
   end
 
-  defp goes?(%{key: "shipped"}, order), do: not pickup?(order)
+  defp goes?(%{key: "packed"}, order), do: not handed?(order)
+  defp goes?(%{key: "shipped"}, order), do: not pickup?(order) and not handed?(order)
   defp goes?(_step, _order), do: true
+
+  @doc "Whether the store made it for a buyer who has it already, so that its money is all it waits for."
+  @spec handed?(order()) :: boolean()
+  def handed?(%{channel: :admin, delivery: nil, ship_to: nil}), do: true
+  def handed?(_another), do: false
 
   @doc "Whether the buyer picks it up."
   @spec pickup?(%{:delivery => map() | nil, optional(atom()) => any()}) :: boolean()

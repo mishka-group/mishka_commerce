@@ -107,15 +107,22 @@ defmodule MishkaCommerce.Orders.Counting do
 
   defp risky(order), do: {:ok, order}
 
-  @doc "Brings an open order whose money lets it go on from Placed to Paid. Any other stays as it is."
+  @doc """
+  Brings an open order whose money lets it go on from Placed to Paid, and to Delivered when its buyer has it already. Any other
+  stays as it is.
+  """
   @spec on_its_way(Order.t()) :: {:ok, Order.t()} | {:error, term()}
   def on_its_way(%{step_key: "placed", state: :open} = order) do
-    if Path.cleared?(order),
-      do: written(order, :system_reach, %{to: "paid"}, Ask.told(Events.order_before_step())),
-      else: {:ok, order}
+    with true <- Path.cleared?(order) || {:ok, order},
+         {:ok, order} <- reached(order, "paid"),
+         true <- Path.handed?(order) || {:ok, order},
+         do: reached(order, "delivered")
   end
 
   def on_its_way(order), do: {:ok, order}
+
+  defp reached(order, key),
+    do: written(order, :system_reach, %{to: key}, Ask.told(Events.order_before_step()))
 
   defp written(order, action, input, context \\ %{}) do
     Ash.update(order, input,

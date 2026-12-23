@@ -87,6 +87,22 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderWords do
   def sent(%{delivery: nil}), do: gettext("Handed over by the store")
   def sent(%{delivery: delivery}), do: Shapes.at(delivery, :name) || gettext("Delivery")
 
+  @doc "What happens to the order once its money is there."
+  @spec once_paid(map()) :: String.t()
+  def once_paid(order) do
+    if Path.handed?(order),
+      do: gettext("Then the order is done: the buyer has it already."),
+      else: gettext("Then the order can be packed.")
+  end
+
+  @doc "Where an order stands whose money was let through just now."
+  @spec let_through(map()) :: String.t()
+  def let_through(order) do
+    if Path.handed?(order),
+      do: gettext("The buyer has it already, so this order is done."),
+      else: gettext("It can be packed now.")
+  end
+
   @doc "Whether somebody should have packed it by now, and how long it waits."
   @spec age(map()) :: {:late | :ok, String.t()}
   def age(%{state: state, stage: stage, paid_at: %DateTime{} = at})

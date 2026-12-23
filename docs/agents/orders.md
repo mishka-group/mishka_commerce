@@ -85,6 +85,7 @@ News: `MishkaCommerce.Topics` says `order:<site>` and `area:orders`, with ids al
 8. Nothing is sent on a part of the money, until a person who works on payments says so (`Path.cleared?/1`).
 9. A figure of orders leaves out `test`, and orders that ended where it counts sales.
 10. A step is taken out, never deleted.
+11. An order its buyer has already (`Path.handed?/1`) goes Placed, Paid, Delivered: `Counting.on_its_way/1` ends it when its money is there.
 
 ## Traps
 

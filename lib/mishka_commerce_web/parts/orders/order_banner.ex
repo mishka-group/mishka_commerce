@@ -176,9 +176,10 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderBanner do
         "clock",
         gettext("Waits for the money: {$way}", way: way),
         joined([
-          gettext("Press the button once {$amount} is there. Then the order can be packed.",
+          gettext("Press the button once {$amount} is there.",
             amount: Money.format(desk.money.missing)
           ),
+          OrderWords.once_paid(order),
           until(order)
         ]),
         [button(true, "ask_came", gettext("The money came"), true), cancel(desk)]
@@ -216,7 +217,7 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderBanner do
     do: gettext("Ask the buyer for the rest, or let the order go on without it.")
 
   defp waits(%{link: true}), do: gettext("Send the buyer a link to pay it.")
-  defp waits(_no_link), do: gettext("It can be packed once its money is there.")
+  defp waits(_no_link), do: gettext("It goes on once its money is there.")
 
   defp until(%{unpaid_until: nil}), do: nil
 

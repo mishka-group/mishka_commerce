@@ -92,6 +92,8 @@ grep -rn "# TODO" lib
 - Tax that was told to a tax service is not told again after an order is changed: `pay/tax_registration.ex` has no call for a
   correction. The numbers lane, before a store collects tax through a service.
 - The search of the orders reads every row (about a second with 100,000 orders). A trigram index needs `pg_trgm`, which a host has to allow.
+- An order the buyer has already is done once it is paid, and its pieces stay "held" like those of every order that was sent: they leave
+  the shelf with fulfilment (6.1).
 - The tax of an order that is handed over is asked with the store's country alone: a store has no address in parts, and a tax service of
   the United States wants a postcode. It is refused with that reason until Settings holds one.
 - New order takes one product; more are added with "Change this order".

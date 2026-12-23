@@ -281,9 +281,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
           missing: Money.format(desk.money.missing)
         ),
       body:
-        gettext(
-          "It can be packed then. Your name and the missing amount are kept in its history."
-        ),
+        OrderWords.once_paid(order) <>
+          " " <> gettext("Your name and the missing amount are kept in its history."),
       tone: :warn,
       confirm_label: gettext("Let it go on"),
       reason: [
@@ -302,7 +301,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
 
     if Map.take(asked, ["how", "money"]) == said_then(:go_on, desk.money.missing) do
       done = MishkaCommerce.let_order_go_on(order, %{why: why}, as(socket))
-      words = gettext("{$number} goes on. It can be packed now.", number: order.number)
+      words = gettext("{$number} goes on.", number: order.number)
+      words = words <> " " <> OrderWords.let_through(order)
       {:noreply, answered(socket, done, words)}
     else
       {:noreply, moved_on(socket)}
@@ -559,8 +559,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
   defp done_words(:cancel, %{number: number}),
     do: gettext("{$number} is canceled. Its items are for sale again.", number: number)
 
-  defp done_words(:came, %{number: number}),
-    do: gettext("{$number} is paid. It can be packed now.", number: number)
+  defp done_words(:came, %{number: number} = order),
+    do: gettext("{$number} is paid.", number: number) <> " " <> OrderWords.let_through(order)
 
   defp done_words(:give_back, _order), do: gettext("The money goes back to the buyer.")
 

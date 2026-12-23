@@ -27,7 +27,7 @@ defmodule MishkaCommerce.Orders.Making do
 
   require Ash.Query
 
-  alias MishkaCommerce.{Buyers, Offers, Orders}
+  alias MishkaCommerce.{Buyers, Offers}
   alias MishkaCommerce.Buyers.Customer
   alias MishkaCommerce.Carts.Snapshot
   alias MishkaCommerce.Offers.Cart
@@ -125,14 +125,6 @@ defmodule MishkaCommerce.Orders.Making do
 
   defp not_marked,
     do: gettext("It could not be marked as paid. Mark it on the page of the order.")
-
-  defp made(%{sent: false}, %{id: id, site_id: site_id} = order, about) do
-    _stays_paid = Orders.reached(id, "delivered", site_id)
-
-    Made.builder(
-      Map.put(about, :order, Ash.get!(Order, order.id, tenant: site_id, authorize?: false))
-    )
-  end
 
   defp made(_wanted, order, about), do: Made.builder(Map.put(about, :order, order))
 

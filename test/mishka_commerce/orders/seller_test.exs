@@ -229,6 +229,16 @@ defmodule MishkaCommerce.Orders.SellerTest do
       assert Ash.count!(Order, tenant: site_id(world), authorize?: false) == 0
     end
 
+    test "that was handed over is done once its money comes, and only then", %{world: world} do
+      world = connected(world, "offline", mode: :live)
+      assert {:ok, %{order: order, trouble: nil}} = made(world, %{pay: "offline:bank_transfer"})
+      assert %{payment_state: :awaiting, state: :open, step_key: "placed"} = order
+      assert Enum.map(MishkaCommerce.Orders.path(order), & &1.key) == ~w(placed paid delivered)
+      assert {:ok, order} = Paying.came(order, as(world))
+      assert %{payment_state: :paid, state: :done, step_key: "delivered"} = order
+      assert_stock(world, :mug, to_sell: 3)
+    end
+
     test "that is paid and handed over is delivered", %{world: world} do
       world = connected(world, "offline", mode: :live)
       facts = %{pay: "offline:bank_transfer", paid: true}
