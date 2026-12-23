@@ -171,7 +171,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SegmentsTest do
     |> render_click("open", %{record_id: studios.id})
 
     at_rest(view)
-    assert view |> element("#commerce-segment-rename") |> render() =~ "Rename Studios"
+
+    assert view |> element("#commerce-segment-rename") |> render() |> unmarked() =~
+             "Rename Studios"
 
     assert unmarked(render_click(view, "ask_remove", %{"id" => studios.id})) =~ "Delete Studios?"
   end

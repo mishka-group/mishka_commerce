@@ -178,7 +178,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.FlowTest do
 
     view |> with_target("#commerce-flow-edit-host") |> render_click("open", %{record_id: paid})
     at_rest(view)
-    window = view |> element("#commerce-flow-edit") |> render()
+    window = view |> element("#commerce-flow-edit") |> render() |> unmarked()
     assert window =~ "Change the step Paid"
     fill(view, "commerce-flow-edit", %{"name" => "Settled"})
     assert "Settled" in labels(store)
