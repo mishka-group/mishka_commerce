@@ -67,6 +67,16 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrdersTest do
     refute list(tests) =~ "Mara Voss"
   end
 
+  test "the sum is of the orders under the tab, not of all", %{site: site, world: world} do
+    world |> sold(:new) |> sold(:waits, paid: false)
+    view = open(site)
+    assert list(view) =~ ~r/2 orders, \$[1-9][\d.]* paid\./
+
+    filter(view, %{"lane" => "awaiting"})
+    assert list(view) =~ "1 order, $0.00 paid."
+    assert list(open(site, @packer, "?orders_filter_lane=awaiting")) =~ "1 order, $0.00 paid."
+  end
+
   test "the picked orders are packed at once, those that cannot be are named, and it is taken back",
        %{site: site, world: world} do
     world = world |> sold(:new) |> sold(:waits, paid: false)

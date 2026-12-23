@@ -21,7 +21,7 @@ SPDX-License-Identifier: Apache-2.0
     counts={assigns[:sidebar_counts]}
   />
   <Components.page_head
-    title={@order.number}
+    title={gettext("Order {$number}", number: @order.number)}
     crumbs={[
       %{label: gettext("Commerce"), navigate: path(@socket, "/admin/dashboard/commerce")},
       %{label: gettext("Orders"), navigate: path(@socket, "/admin/dashboard/commerce/orders")},
@@ -63,6 +63,7 @@ SPDX-License-Identifier: Apache-2.0
       <Components.action_button
         :if={@desk.can.refund}
         icon="back"
+        class="border-[#f3c9d2] text-[#a23a52]"
         phx-click={FormWindow.open(@windows.refund)}
         disabled={@busy != nil}
         aria-haspopup="dialog"
@@ -269,8 +270,8 @@ SPDX-License-Identifier: Apache-2.0
               {gettext("What the buyer pays")}
             </h3>
             <Components.facts lines testid="commerce-order-bill">
-              <:fact :for={{label, minor, _shown} <- bill(@order)} label={label}>
-                {OrderWords.money(@order, minor)}
+              <:fact :for={{label, amount, _shown} <- bill(@order)} label={label}>
+                {amount}
               </:fact>
               <:fact label={gettext("Total")}>
                 <strong>{Money.format(@desk.money.total)}</strong>
@@ -313,15 +314,11 @@ SPDX-License-Identifier: Apache-2.0
             <bdi>{pickup(@order)}</bdi>
           </:fact>
           <:fact :if={@order.delivery} label={gettext("The buyer pays for it")}>
-            {OrderWords.money(@order, @order.delivery_minor)}
+            {delivery_price(@order)}
           </:fact>
         </Components.facts>
         <p class="mt-3 mb-0 text-[11.5px] font-medium text-[#6f6d68]">
-          {(@order.delivery &&
-              gettext(
-                "Print the packing slip, put it in the parcel, and press the button at the top."
-              )) ||
-            gettext("Nothing of it is sent.")}
+          {to_do(@order)}
         </p>
       </Components.card>
 
@@ -428,9 +425,14 @@ SPDX-License-Identifier: Apache-2.0
             </div>
           </div>
         </div>
-        <Components.facts :if={@buyer} lines testid="commerce-order-customer-facts">
-          <:fact label={gettext("Orders here")}>{Localized.number(@buyer.orders)}</:fact>
-          <:fact label={gettext("Spent")}>{Money.format(@buyer.spent)}</:fact>
+        <Components.facts lines testid="commerce-order-customer-facts">
+          <:fact :if={@buyer} label={gettext("Orders here")}>
+            {Localized.number(@buyer.orders)}
+          </:fact>
+          <:fact :if={@buyer} label={gettext("Spent")}>{Money.format(@buyer.spent)}</:fact>
+          <:fact :if={@order.language} label={gettext("Ordered in")}>
+            {Languages.name(@order.language)}
+          </:fact>
         </Components.facts>
         <Components.action_button
           :if={@desk.can.customer}
@@ -461,8 +463,9 @@ SPDX-License-Identifier: Apache-2.0
           </Components.action_button>
         </:tools>
         <address class="text-[12.5px] font-semibold text-[#3a382f] not-italic">
-          <div :for={line <- address(@order)}><bdi>{line}</bdi></div>
-          <div :if={address(@order) == []} class="font-medium text-[#6f6d68]">
+          <div :for={line <- OrderWords.address(@order)}><bdi>{line}</bdi></div>
+          <div :if={phone(@order)}><bdi>{phone(@order)}</bdi></div>
+          <div :if={OrderWords.address(@order) == []} class="font-medium text-[#6f6d68]">
             {gettext("It has no address: nothing is sent.")}
           </div>
         </address>
@@ -475,11 +478,22 @@ SPDX-License-Identifier: Apache-2.0
           <Components.pill entry={OrderWords.payment(@order)} />
         </:tools>
         <Components.facts lines testid="commerce-order-payment-facts">
-          <:fact label={gettext("Paid with")}>{Desk.way(@order)}</:fact>
+          <:fact label={gettext("Paid with")}>{paid_with(@order, attempt(@desk))}</:fact>
           <:fact :if={@order.paid_at} label={gettext("Paid on")}>
             {moment(@order.paid_at, @zone)}
           </:fact>
-          <:fact :if={@desk.money.missing.minor > 0} label={gettext("Still to pay")}>
+          <:fact :if={attempt(@desk)} label={gettext("Through")}>
+            {MishkaPay.Provider.label_of(attempt(@desk).provider)}
+          </:fact>
+          <:fact :if={attempt(@desk) && attempt(@desk).provider_id} label={gettext("Reference")}>
+            <bdi class={["[overflow-wrap:anywhere]", Components.mono_font()]}>
+              {attempt(@desk).provider_id}
+            </bdi>
+          </:fact>
+          <:fact
+            :if={@desk.money.missing.minor > 0 and @order.state != :ended}
+            label={gettext("Still to pay")}
+          >
             {Money.format(@desk.money.missing)}
           </:fact>
         </Components.facts>

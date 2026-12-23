@@ -50,12 +50,18 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderTiles do
         gettext("{$orders}, in no sum.", orders: tests(total))
 
       {false, %{"worth" => worth}} ->
-        gettext("{$orders}, {$paid} paid.", orders: OrderWords.orders(total), paid: said(worth))
+        gettext("{$orders}, {$paid} paid.",
+          orders: OrderWords.orders(total),
+          paid: said(Map.get(worth, tab(state), []))
+        )
 
       {false, _none} ->
         OrderWords.orders(total)
     end
   end
+
+  defp tab(%{filter_values: %{lane: "" <> lane}}) when lane != "", do: lane
+  defp tab(_state), do: "all"
 
   defp tests(count) do
     gettext(

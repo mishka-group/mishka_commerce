@@ -86,19 +86,9 @@ defmodule MishkaCommerceWeb.PackingSlipController do
     }
   end
 
-  defp address(%{ship_to: nil} = order), do: [OrderWords.buyer(order)]
-
   defp address(%{ship_to: place} = order) do
-    [
-      Shapes.at(place, :name) || OrderWords.buyer(order),
-      Shapes.at(place, :company),
-      Shapes.at(place, :line1),
-      Shapes.at(place, :line2),
-      Enum.join(Enum.filter([Shapes.at(place, :postcode), Shapes.at(place, :city)], & &1), " "),
-      Shapes.at(place, :region),
-      OrderWords.country(Shapes.at(place, :country))
-    ]
-    |> Enum.reject(&(&1 in [nil, ""]))
+    lines = OrderWords.address(order)
+    if Shapes.at(place, :name) in [nil, ""], do: [OrderWords.buyer(order) | lines], else: lines
   end
 
   defp sheet(assigns) do

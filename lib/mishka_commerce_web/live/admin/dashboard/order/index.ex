@@ -46,6 +46,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
   alias Ash.Error.Query.NotFound
   alias MishkaCmsCore.Accounts.AdminSite
   alias MishkaCmsCore.Localized
+  alias MishkaCmsCore.Runtime.Languages
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, LivePage, RecordPage, Windows}
   alias MishkaCommerce.{Events, Failure, Money, Pay}
   alias MishkaCommerce.Helpers.{Bidi, Shapes, TimeZones}
@@ -690,13 +691,16 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
 
   defp under(order, zone) do
     Bidi.dotted([
-      gettext("Placed on {$day}", day: moment(order.placed_at, zone)),
-      if(order.channel == :admin, do: gettext("Made by your team")),
+      OrderWords.buyer(order),
+      OrderWords.items(Enum.sum_by(order.lines, & &1.quantity)),
+      OrderWords.money(order, order.total_minor),
+      gettext("placed on {$day}", day: moment(order.placed_at, zone)),
+      if(order.channel == :admin, do: gettext("made by your team")),
       OrderWords.sent(order)
     ])
   end
 
-  defp moment(at, zone), do: at |> DateTime.shift_zone!(zone) |> Localized.datetime()
+  defp moment(at, zone), do: at |> DateTime.shift_zone!(zone) |> Localized.datetime(:yMMMdHm)
 
   defp stops(steps),
     do: for(step <- steps, do: Map.put(step, :note, step.at && Localized.ago(step.at)))
@@ -725,15 +729,20 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
       )
 
   defp bill(order) do
+    money = &OrderWords.money(order, &1)
+
     [
-      {gettext("Items"), order.items_minor, true},
-      {discount(order), -order.discount_minor, order.discount_minor > 0},
-      {gettext("Delivery"), order.delivery_minor, order.delivery != nil},
-      {tax(order), order.tax_minor, order.tax_minor > 0},
-      {gettext("Paid with store credit"), -order.credit_minor, order.credit_minor > 0}
+      {gettext("Items"), money.(order.items_minor), true},
+      {discount(order), money.(-order.discount_minor), order.discount_minor > 0},
+      {gettext("Delivery"), delivery_price(order), order.delivery != nil},
+      {tax(order), money.(order.tax_minor), order.tax_minor > 0},
+      {gettext("Paid with store credit"), money.(-order.credit_minor), order.credit_minor > 0}
     ]
     |> Enum.filter(&elem(&1, 2))
   end
+
+  defp delivery_price(%{delivery_minor: 0}), do: gettext("Free")
+  defp delivery_price(order), do: OrderWords.money(order, order.delivery_minor)
 
   defp discount(%{discount_code: "" <> code}), do: gettext("Discount, {$code}", code: code)
   defp discount(_automatic), do: gettext("Discount")
@@ -741,17 +750,41 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
   defp tax(%{tax_included: true}), do: gettext("Tax, in the prices")
   defp tax(_added), do: gettext("Tax")
 
-  defp address(%{ship_to: nil}), do: []
+  defp phone(order), do: Shapes.at(order.ship_to, :phone)
 
-  defp address(%{ship_to: place}) do
-    town = [Shapes.at(place, :postcode), Shapes.at(place, :city)] |> Enum.filter(& &1)
+  defp to_do(%{state: :ended}), do: gettext("The order is canceled. Do not send it.")
+  defp to_do(%{delivery: nil}), do: gettext("Nothing of it is sent.")
 
-    [:name, :company, :line1, :line2]
-    |> Enum.map(&Shapes.at(place, &1))
-    |> Kernel.++([Enum.join(town, " "), Shapes.at(place, :region)])
-    |> Kernel.++([OrderWords.country(Shapes.at(place, :country)), Shapes.at(place, :phone)])
-    |> Enum.reject(&(&1 in [nil, ""]))
-  end
+  defp to_do(%{state: :on_hold}),
+    do: gettext("It is on hold. Release the hold before you pack it.")
+
+  defp to_do(%{stage: :placed}),
+    do: gettext("Do not pack it yet: it waits for its money.")
+
+  defp to_do(%{stage: :paid, picked_up: true}),
+    do: gettext("Get it ready, and press the button at the top. The buyer comes for it.")
+
+  defp to_do(%{stage: :paid}),
+    do: gettext("Print the packing slip, put it in the parcel, and press the button at the top.")
+
+  defp to_do(%{stage: :packed, picked_up: true}),
+    do: gettext("It is ready. Press the button at the top when the buyer has it.")
+
+  defp to_do(%{stage: :packed}),
+    do: gettext("It is packed. Press the button at the top when the parcel is gone.")
+
+  defp to_do(%{stage: :shipped}),
+    do: gettext("It is on its way. Press the button at the top when it has arrived.")
+
+  defp to_do(_over), do: gettext("The buyer has it. Nothing is left to do.")
+
+  defp attempt(%{payments: []}), do: nil
+  defp attempt(%{payments: payments}), do: Enum.max_by(payments, & &1.inserted_at, DateTime)
+
+  defp paid_with(order, %{card_last4: "" <> last4}) when last4 != "",
+    do: "#{Desk.way(order)} ···· #{last4}"
+
+  defp paid_with(order, _no_card), do: Desk.way(order)
 
   defp pickup(order), do: Shapes.at(Shapes.at(order.delivery, :pickup), :name)
 
@@ -776,7 +809,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
   defp busy_words({:refund, _money}), do: gettext("Giving the money back…")
   defp busy_words(_another), do: gettext("One moment…")
 
-  defp tax_kept(%{tax: nil}), do: gettext("The store adds no tax.")
+  defp tax_kept(%{tax_minor: 0}), do: gettext("This order has no tax.")
   defp tax_kept(%{tax_included: true}), do: gettext("It is inside the prices.")
   defp tax_kept(_added), do: gettext("It was added to the prices.")
 end

@@ -12,7 +12,7 @@ defmodule MishkaCommerce.Orders.Counts do
 
   A person of a store counts their own, and a master on All stores every one. Tests are in no number but `"tests"`.
 
-  `worth/2` is the sum under a list that is narrowed: what was paid of its orders, less what went back, in each currency.
+  `worth/2` is the sum beside the filters: what was paid of the orders under each tab, less what went back, in each currency.
   """
 
   import Ash.Expr
@@ -28,7 +28,7 @@ defmodule MishkaCommerce.Orders.Counts do
     currencies = currencies(user)
     today = OrderList.today(site_id)
     sales = expr(not test and ^today and state != :ended)
-    sums = sums(currencies, sales)
+    sums = sums(currencies, sales, "sales")
 
     counted =
       Order
@@ -39,33 +39,45 @@ defmodule MishkaCommerce.Orders.Counts do
 
     numbers
     |> Map.new(fn {name, number} -> {to_string(name), number} end)
-    |> Map.put("sales", money(currencies, sold))
+    |> Map.put("sales", money(currencies, sold, "sales"))
   end
 
-  @doc "What the orders of `query` were paid and kept, in each currency of the stores `user` reads. Nothing for a currency with none."
-  @spec worth(Ash.Query.t(), map()) :: [Money.t()]
+  @doc """
+  What the orders of `query` were paid and kept, in each currency of the stores `user` reads, for every tab of the list by its name
+  and `"all"`. It is one read. A currency with none is left out.
+  """
+  @spec worth(Ash.Query.t(), map()) :: %{String.t() => [Money.t()]}
   def worth(query, user) do
     currencies = currencies(user)
+    tabs = ["all" | OrderList.lanes()]
 
-    query
-    |> Ash.Query.unset([:sort, :load])
-    |> Ash.aggregate!(sums(currencies, expr(true)), Reader.opts(user))
-    |> then(&money(currencies, &1))
+    sums =
+      query
+      |> Ash.Query.unset([:sort, :load])
+      |> Ash.aggregate!(
+        Enum.flat_map(tabs, &sums(currencies, OrderList.under(&1), &1)),
+        Reader.opts(user)
+      )
+
+    Map.new(tabs, &{&1, money(currencies, sums, &1)})
   end
 
-  @slots Enum.map(0..19, &:"sum_#{&1}")
+  @most 20
+  @slots Map.new(["sales", "all" | OrderList.lanes()], fn name ->
+           {name, Enum.map(1..@most, &:"#{name}_#{&1}")}
+         end)
 
-  defp sums(currencies, which) do
-    for {currency, slot} <- Enum.zip(currencies, @slots) do
+  defp sums(currencies, which, name) do
+    for {currency, slot} <- Enum.zip(currencies, @slots[name]) do
       {slot, :sum,
        field: :kept_minor, query: [filter: expr(currency == ^currency and ^which)], default: 0}
     end
   end
 
-  defp money(currencies, sums) do
+  defp money(currencies, sums, name) do
     only? = match?([_one], currencies)
 
-    for {currency, slot} <- Enum.zip(currencies, @slots),
+    for {currency, slot} <- Enum.zip(currencies, @slots[name]),
         minor = sums[slot] || 0,
         minor > 0 or only? do
       {:ok, money} = Money.new(minor, currency)

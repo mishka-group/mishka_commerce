@@ -125,6 +125,31 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderWords do
   def country(nil), do: nil
   def country(country), do: Countries.name(country)
 
+  @region_first ~w(US CA AU)
+
+  @doc """
+  The lines of the address it goes to, none for an order that has none. The town is written as the country writes it:
+  `Portland, OR 97214` in the United States, Canada and Australia, `97214 Portland` elsewhere.
+  """
+  @spec address(map()) :: [String.t()]
+  def address(%{ship_to: nil}), do: []
+
+  def address(%{ship_to: place}) do
+    at = &Shapes.at(place, &1)
+    street = Enum.map([:name, :company, :line1, :line2], at)
+    town = town(at.(:country), at.(:city), at.(:region), at.(:postcode))
+
+    Enum.reject(street ++ town ++ [country(at.(:country))], &(&1 in [nil, ""]))
+  end
+
+  defp town(country, city, region, postcode) when country in @region_first,
+    do: [together([together([city, region], ", "), postcode], " ")]
+
+  defp town(_elsewhere, city, region, postcode), do: [together([postcode, city], " "), region]
+
+  defp together(parts, between),
+    do: parts |> Enum.reject(&(&1 in [nil, ""])) |> Enum.join(between)
+
   @doc "An amount of the order in words."
   @spec money(map(), integer()) :: String.t()
   def money(%{currency: currency}, minor) do

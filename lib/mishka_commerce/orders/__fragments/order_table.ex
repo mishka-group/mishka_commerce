@@ -369,13 +369,10 @@ defmodule MishkaCommerce.Orders.Fragments.OrderTable do
 
   @doc "The counts of the tabs and the tiles, and what the orders the filters show were paid."
   @spec counted(Ash.Query.t(), map()) :: map()
-  def counted(query, %{current_user: user, filter_values: values} = state) do
-    if every_order?(state) do
-      shown = OrderList.narrow(query, :lane, values[:lane])
-      Map.put(Counts.of(user), "worth", Counts.worth(shown, user))
-    else
-      %{}
-    end
+  def counted(query, %{current_user: user} = state) do
+    if every_order?(state),
+      do: Map.put(Counts.of(user), "worth", Counts.worth(query, user)),
+      else: %{}
   end
 
   @doc "The tiles, on the page of every order alone."

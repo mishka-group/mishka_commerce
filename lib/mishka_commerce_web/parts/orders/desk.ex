@@ -166,7 +166,7 @@ defmodule MishkaCommerceWeb.Parts.Orders.Desk do
 
     %{
       give_back: may.(:refund) and may.(:payment),
-      slip: Enum.any?(order.lines, & &1.delivered),
+      slip: order.state != :ended and Enum.any?(order.lines, & &1.delivered),
       note: true,
       customer: order.customer_id != nil and may.(:customer),
       product: may.(:catalogue)

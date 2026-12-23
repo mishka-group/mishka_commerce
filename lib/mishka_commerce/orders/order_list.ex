@@ -38,6 +38,11 @@ defmodule MishkaCommerce.Orders.OrderList do
   @spec lanes() :: [String.t()]
   def lanes, do: @lanes
 
+  @doc "What the orders under a tab have in common, `all` for every one."
+  @spec under(String.t()) :: Ash.Expr.t()
+  def under("all"), do: expr(true)
+  def under(lane) when lane in @lanes, do: lane(lane)
+
   @doc "The query narrowed by one filter. A value it does not know changes nothing."
   @spec narrow(Query.t() | module(), atom(), term(), String.t() | nil) :: Query.t()
   def narrow(query, filter, value, site_id \\ nil) do

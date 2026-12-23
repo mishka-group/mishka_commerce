@@ -159,7 +159,7 @@ defmodule MishkaCommerce.Orders.Samples do
       hold_reason: row["hold_reason"],
       held_for: held_for(row),
       held_at: if(row["fulfilment"] == "hold", do: at),
-      ended_at: if(row["canceled"], do: at)
+      ended_at: if(row["canceled"], do: DateTime.add(at, 20, :minute))
     }
   end
 

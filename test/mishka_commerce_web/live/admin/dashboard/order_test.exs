@@ -302,6 +302,19 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrderTest do
       yes(view, "Out of clay")
       assert %{state: :ended, end_reason: "Out of clay"} = now(world, :sale)
       assert words(view, "commerce-order-banner-ended") =~ "Out of clay"
+      assert words(view, "commerce-order-delivery") =~ "Do not send it"
+      refute has_element?(view, "[data-testid=commerce-order-slip]")
+      refute words(view, "commerce-order-payment") =~ "Still to pay"
+    end
+
+    test "the page tells to pack only what may be packed", %{site: site, world: world} do
+      waits = sold(world, :sale, paid: false)
+      assert words(open(site, waits), "commerce-order-delivery") =~ "Do not pack it yet"
+
+      paid = open(site, sold(world, :sale))
+      assert words(paid, "commerce-order-delivery") =~ "Print the packing slip"
+      press(paid, "next")
+      assert words(paid, "commerce-order-delivery") =~ "It is packed"
     end
 
     test "a refund asks with its amount first", %{site: site, world: world} do
