@@ -72,6 +72,8 @@ defmodule MishkaCommerce.CodeDesignTest do
     {MishkaCommerce.Storefront.ProductFeed, :left_out} => "its names are the reasons a feed gives"
   }
 
+  @rounds %{"lib/mishka_commerce/amount.ex" => "the one place that says half up"}
+
   # Their maps are declared by AshEvents and by mishka_pay.
   @brought [MishkaCommerce.EventLog, MishkaCommerce.Pay.OfflinePayment]
 
@@ -128,6 +130,23 @@ defmodule MishkaCommerce.CodeDesignTest do
     assert wrong == [],
            "The page can show another record by then. Give the title as a function of the record, " <>
              "`title={&gettext(\"Change {$name}\", name: &1.name)}` (`Shared.FormWindow`): #{said(wrong)}"
+  end
+
+  test "an amount is taken away as `a + -b` in an expression", %{code: code} do
+    amounts = amounts()
+    wrong = found(code, &takes_money_away(&1, amounts))
+
+    assert wrong == [],
+           "`a - b` of two amounts is nothing in memory, with no error (ash_money 0.2.8). Write `a + -b`: #{said(wrong)}"
+  end
+
+  test "an amount is of the type that checks it" do
+    loose = for {resource, %{name: name}} <- fields(AshMoney.Types.Money), do: {resource, name}
+    assert loose == [], "Make its type `MishkaCommerce.Amount`: #{inspect(loose)}"
+  end
+
+  test "an amount is rounded in one place", %{code: code} do
+    agrees(found(code, &rounds/1), @rounds, "use `Amount.round/1`, which rounds half up")
   end
 
   test "a map of a resource has a shape" do
@@ -221,6 +240,22 @@ defmodule MishkaCommerce.CodeDesignTest do
           {&of_every_store/1, [13]}
         ],
         do: assert(lines(parsed(code), rule) == lines)
+
+    money = ~S"""
+    calculate :left, Amount, expr(total - paid)
+    calculate :left, Amount, expr(total + -paid)
+    calculate :late, :integer, expr(days - 1)
+    change atomic_update(:credit, expr(credit - ^arg(:amount)))
+    Ash.Query.filter(query, total + tax - paid > 0)
+    calculate :left, Amount, expr(if(paid > 0, do: total - (paid + tax), else: total))
+    calculate :left, :decimal, expr(total[:amount] - paid[:amount])
+    def rest(total, paid), do: total - paid
+    Money.round(total)
+    """
+
+    names = [:total, :paid, :credit, :amount, :tax]
+    assert lines(parsed(money), &takes_money_away(&1, names)) == [1, 4, 5, 6]
+    assert lines(parsed(money), &rounds/1) == [9]
   end
 
   defp above(code) do
@@ -304,6 +339,49 @@ defmodule MishkaCommerce.CodeDesignTest do
   defp many_needed({:present, _, [[_one, _two | _more]]}), do: true
   defp many_needed({:present, _, [{:@, _, _fields}]}), do: true
   defp many_needed(_other), do: false
+
+  defp amounts, do: for({_resource, %{name: name}} <- fields(MishkaCommerce.Amount), do: name)
+
+  defp fields(type) do
+    for resource <- Domain.resources(MishkaCommerce) -- @brought,
+        field <-
+          Resource.fields(resource) ++ Enum.flat_map(Resource.actions(resource), & &1.arguments),
+        type in [field_type(resource, field), inside(field_type(resource, field))],
+        uniq: true,
+        do: {resource, field}
+  end
+
+  defp field_type(resource, %Ash.Resource.Aggregate{} = aggregate) do
+    {:ok, type} = Resource.aggregate_type(resource, aggregate)
+    type
+  end
+
+  defp field_type(_resource, field), do: Map.get(field, :type)
+
+  defp inside({:array, type}), do: type
+  defp inside(type), do: type
+
+  defp takes_money_away({name, _, [_ | _] = args}, names) when name in [:expr, :filter],
+    do: Enum.any?(args, fn arg -> within?(arg, &less?(&1, names)) end)
+
+  defp takes_money_away({{:., _, [_module, :filter]}, _, [_ | _] = args}, names),
+    do: Enum.any?(args, fn arg -> within?(arg, &less?(&1, names)) end)
+
+  defp takes_money_away(_other, _names), do: false
+
+  defp less?({:-, _, [left, right]}, names), do: money?(left, names) or money?(right, names)
+  defp less?(_other, _names), do: false
+
+  defp money?({:^, _, [{:arg, _, [name]}]}, names), do: name in names
+  defp money?({name, _, context}, names) when is_atom(context), do: name in names
+
+  defp money?({sign, _, [_ | _] = parts}, names) when sign in [:+, :-, :*, :type],
+    do: Enum.any?(parts, &money?(&1, names))
+
+  defp money?(_other, _names), do: false
+
+  defp rounds({{:., _, [{:__aliases__, _, [:Money]}, :round]}, _, _args}), do: true
+  defp rounds(_other), do: false
 
   defp of_every_store({kind, _, [_head, body]}) when kind in [:def, :defp],
     do: within?(body, &taken?/1) and not within?(body, &ours?/1)
