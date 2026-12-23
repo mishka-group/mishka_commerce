@@ -284,6 +284,7 @@ defmodule MishkaCommerce.Orders.Placing do
       |> Map.merge(%{
         number: taken.number,
         customer_id: taken.customer && taken.customer.id,
+        named: taken.named,
         payment_way: given.way,
         custom: data(snapshot.custom) || %{},
         placed_at: now,

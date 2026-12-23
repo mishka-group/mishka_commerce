@@ -17,7 +17,7 @@ defmodule MishkaCommerce.Test.Offers do
       |> cancels(:first)
 
   A discount is a code for 10% off that starts now, unless the facts say another. `buys/4` prices a cart of one line of
-  48.00 with a delivery of 7.00 and takes the uses in a transaction, as an order does.
+  48.00 with a delivery of 7.00 and takes the uses in a transaction, as an order does. The buyer typed their email, unless `named: true`.
   """
 
   import MishkaCommerce.Test.Factory
@@ -116,7 +116,7 @@ defmodule MishkaCommerce.Test.Offers do
       "orders #{name}",
       fn world ->
         facts = Keyword.get(opts, :cart, [])
-        order(price(world, code, opts), thing(world, opts[:by]), cart(world, facts))
+        order(price(world, code, opts), thing(world, opts[:by]), cart(world, facts), opts)
       end,
       keep: name
     )
@@ -126,11 +126,13 @@ defmodule MishkaCommerce.Test.Offers do
   The use of an order of a price, in a transaction as the order's own is. An order is counted by the discounts it used, and one
   that was cancelled is not.
   """
-  @spec order(Offers.Applied.t(), struct(), Cart.t()) :: {:ok, map()} | {:refuse, String.t()}
-  def order(applied, %{site_id: site_id} = customer, cart) do
+  @spec order(Offers.Applied.t(), struct(), Cart.t(), keyword()) ::
+          {:ok, map()} | {:refuse, String.t()}
+  def order(applied, %{site_id: site_id} = customer, cart, opts \\ []) do
     order = %{
       id: Ash.UUIDv7.generate(),
       customer: customer,
+      named: Keyword.get(opts, :named, false),
       cart: cart,
       sales_minor: applied.total_minor,
       orders_before: &orders_of(&1, site_id)

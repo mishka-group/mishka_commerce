@@ -45,7 +45,7 @@ defmodule MishkaCommerce.Orders.OrderLine do
     read :my_lines do
       description "The lines of one order of the signed-in buyer."
       argument :order_id, :uuid, allow_nil?: false
-      filter expr(order_id == ^arg(:order_id))
+      filter expr(order_id == ^arg(:order_id) and order.named)
       prepare build(sort: [position: :asc])
     end
 
@@ -69,6 +69,7 @@ defmodule MishkaCommerce.Orders.OrderLine do
         :variant_data,
         :custom,
         :weight_grams,
+        :delivered,
         :currency,
         :quantity,
         :unit_minor,
@@ -141,6 +142,13 @@ defmodule MishkaCommerce.Orders.OrderLine do
     end
 
     attribute :weight_grams, :integer, public?: true
+
+    attribute :delivered, :boolean do
+      allow_nil? false
+      default true
+      public? true
+      description "Whether it has to be sent or picked up. A file has not."
+    end
 
     attribute :currency, :string do
       allow_nil? false

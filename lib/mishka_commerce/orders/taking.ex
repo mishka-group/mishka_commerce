@@ -40,9 +40,10 @@ defmodule MishkaCommerce.Orders.Taking do
           optional(atom()) => any()
         }
 
-  @typedoc "Whose order it is, its number, and why its discount was written nowhere, when it was not."
+  @typedoc "Whose order it is and whether they were named, its number, and why its discount was written nowhere, when it was not."
   @type taken :: %{
           customer: struct() | nil,
+          named: boolean(),
           number: String.t(),
           no_discount: String.t() | nil
         }
@@ -51,15 +52,27 @@ defmodule MishkaCommerce.Orders.Taking do
   @spec take(given(), Snapshot.t()) :: {:ok, taken()} | {:refuse, String.t()} | {:error, term()}
   def take(given, %Snapshot{} = snapshot) do
     named = named(given, snapshot)
+    profile = Ash.read_one!(StoreProfile, tenant: given.site_id, authorize?: false)
 
-    with {:ok, customer} <- customer(given, snapshot, named),
+    with :ok <- own_currency(snapshot, profile),
+         {:ok, customer} <- customer(given, snapshot, named),
          {:ok, no_discount} <- discounts(given, snapshot, customer, named),
          {:ok, _spent} <- credit(given, snapshot, named),
          :ok <- on_sale(given, snapshot),
          {:ok, _hold} <- stock(given, snapshot),
-         {:ok, number} <- number(given) do
-      {:ok, %{customer: customer, number: number, no_discount: no_discount}}
+         {:ok, number} <- number(given, profile) do
+      {:ok, %{customer: customer, named: named != nil, number: number, no_discount: no_discount}}
     end
+  end
+
+  defp own_currency(%{currency: currency}, %{currency: currency}), do: :ok
+
+  defp own_currency(%{currency: another}, %{currency: currency}) do
+    {:refuse,
+     gettext("This store sells in {$currency}, not in {$another}.",
+       currency: currency,
+       another: another
+     )}
   end
 
   @doc "What an error of the transaction is to a person: that something is sold out is a refusal, the rest is ours to repair."
@@ -121,6 +134,7 @@ defmodule MishkaCommerce.Orders.Taking do
     order = %{
       id: id,
       customer: customer,
+      named: named != nil,
       cart: snapshot.discounts.cart,
       sales_minor: snapshot.total_minor,
       orders_before: &placed_before(&1, id, site_id)
@@ -191,9 +205,7 @@ defmodule MishkaCommerce.Orders.Taking do
     Stock.take(lines, site_id, order: id, cart: cart_id)
   end
 
-  defp number(%{site_id: site_id, test: test?}) do
-    profile = Ash.read_one!(StoreProfile, tenant: site_id, authorize?: false)
-
+  defp number(%{site_id: site_id, test: test?}, profile) do
     with {:ok, %{order_prefix: prefix} = store} <-
            Ash.update(profile, %{test: test?},
              action: :system_next_number,

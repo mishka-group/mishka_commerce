@@ -371,6 +371,28 @@ defmodule MishkaCommerce.Orders.PlacingTest do
     assert actor == person(world).id
   end
 
+  test "an order in another currency than the store's is refused, and writes nothing", %{
+    world: world
+  } do
+    snapshot = bought(2500, "EUR", @buyer)
+
+    assert {:refuse, sentence} =
+             Placing.by_hand(Ash.UUIDv7.generate(), snapshot, tenant: site_id(world))
+
+    assert sentence =~ "USD" and sentence =~ "EUR"
+    assert orders(world) == []
+    assert profile(world).last_order_number == 1000
+  end
+
+  test "a thing that is not sent needs no delivery, and its line says so", %{world: world} do
+    file = %{reference: "one", name: "Glaze book", quantity: 1, delivered: false}
+    line = Map.merge(file, %{unit_minor: 2500, total_minor: 2500})
+    more = Map.merge(@buyer, %{lines: [line], delivery: nil, ship_to: nil})
+    id = Ash.UUIDv7.generate()
+    MishkaCommerce.place_order_by_hand!(id, bought(2500, "USD", more), as(world))
+    assert [%{delivery: nil, lines: [%{delivered: false}]}] = orders(world)
+  end
+
   test "an order is counted once, with no word of the buyer", %{world: world} do
     event = [:mishka_cms, :commerce_orders, :placed]
     :ok = MishkaCommerce.Test.watch_telemetry([event], site_id(world))

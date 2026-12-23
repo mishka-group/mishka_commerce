@@ -166,6 +166,7 @@ defmodule MishkaCommerce.Orders.Samples do
     %{
       test: row["test"],
       customer_id: if(customer && not row["test"], do: customer.id),
+      named: customer != nil and customer.user_id != nil and not row["test"],
       email: row["buyer"],
       customer_name: customer && customer.name,
       currency: store.currency,

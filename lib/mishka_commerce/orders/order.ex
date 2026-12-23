@@ -81,6 +81,7 @@ defmodule MishkaCommerce.Orders.Order do
     :channel,
     :cart_id,
     :customer_id,
+    :named,
     :email,
     :customer_name,
     :currency,
@@ -207,8 +208,8 @@ defmodule MishkaCommerce.Orders.Order do
     end
 
     read :my_orders do
-      description "The orders of the signed-in buyer, the newest first."
-      filter expr(not test)
+      description "The orders of the signed-in buyer, the newest first. One that somebody made with only their email is not theirs to read."
+      filter expr(named and not test)
       prepare build(sort: [placed_at: :desc, id: :desc])
 
       pagination offset?: true,
@@ -222,7 +223,7 @@ defmodule MishkaCommerce.Orders.Order do
       description "One order of the signed-in buyer, by its number."
       get? true
       argument :number, :string, allow_nil?: false
-      filter expr(number == ^arg(:number))
+      filter expr(named and number == ^arg(:number))
     end
 
     read :system_of_customer do
@@ -306,6 +307,14 @@ defmodule MishkaCommerce.Orders.Order do
     end
 
     attribute :cart_id, :uuid, description: "The cart it was. None for an order made by hand."
+
+    attribute :named, :boolean do
+      allow_nil? false
+      default false
+      public? true
+
+      description "Whether the shop knew its customer: the account that was signed in, or the one a person of the store picked. False when somebody only typed the email."
+    end
 
     attribute :email, :ci_string do
       public? true

@@ -148,9 +148,25 @@ defmodule MishkaCommerce.Orders.MovesTest do
   test "a buyer reads their own order without the words of the staff, and nobody else's",
        context do
     world = person(context.world, :owner)
-    held = thing(world, :mug)
-    {:ok, _held} = MishkaCommerce.hold_order(held, "Looks odd", as(world))
     world = world |> account(:mara, email: "mara@example.com") |> signs_in(:mara) |> assert_ok()
+    mara = person(world)
+
+    world =
+      world
+      |> person(:owner)
+      |> sold(:hers, customer_id: thing(world, :mara).id)
+      |> sold(:strangers, ship_to: %{country: "DE", line1: "1 Hidden Lane"})
+
+    held = thing(world, :hers)
+    {:ok, _held} = MishkaCommerce.hold_order(held, "Looks odd", as(world))
+    strangers = now(world, :strangers)
+    assert {strangers.named, held.named} == {false, true}
+    assert strangers.customer_id == held.customer_id
+
+    world = account(world, :mara)
+    assert person(world).id == mara.id
+    assert {:error, _not_hers} = MishkaCommerce.my_order(strangers.number, as(world))
+    assert MishkaCommerce.my_order_lines!(strangers.id, as(world)) == []
 
     assert {:ok, %{hold_reason: hidden}} = MishkaCommerce.my_order(held.number, as(world))
     assert %Ash.ForbiddenField{} = hidden
