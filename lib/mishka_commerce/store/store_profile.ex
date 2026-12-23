@@ -21,8 +21,8 @@ defmodule MishkaCommerce.Store.StoreProfile do
     * `:update`, the details;
     * `:renumber`, the prefix of the next order numbers;
     * `:change_currency`, only while the store holds no amount in the old one
-      (`MishkaCommerce.Store.Validations.NoAmounts`): a price is a number of the currency's smallest unit, so
-      it would mean another amount;
+      (`MishkaCommerce.Store.Validations.NoAmounts`): a store has one currency, and every
+      amount in it has that one beside it;
     * `:pause` and `:open`, whether it sells. The plugins are asked before a pause
       (`commerce:store:before_pause`) and told of both (`commerce:store:paused`, `commerce:store:opened`).
 

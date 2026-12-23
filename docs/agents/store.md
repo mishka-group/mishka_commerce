@@ -28,7 +28,8 @@ and `provision.ex` beside it. Decisions: ADR 0004, 0009, 0010, 0025. Current.
 
 ## What must stay true
 
-- **An amount column is named `<name>_minor`**: that is how the store's currency becomes fixed once an amount exists.
+- **An amount column has the type `MishkaCommerce.Amount`**: that is how the store's currency becomes fixed once an amount
+  exists (`Validations.NoAmounts.columns/0`), and a test holds it against the columns of the database.
 - **A rate** has 8 decimals, is above 0, and one that is over three times off the provider's is refused.
 - **A form two people may have open** has the fragment `EditedByPeople` and `on_error &Meanwhile.on_error/2`.
 - **A secret** is named by its struct (`Helpers.Secret.names/1`), sealed by `Changes.SealSecrets` and never sent back to a
