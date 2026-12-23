@@ -24,6 +24,15 @@ defmodule MishkaCommerce.Carts.Snapshot do
   **One way in.** The cart, a test and a plugin make one only through `builder/1`, and `of/1` reads the stored one back
   through it, so the same rules hold everywhere. `dump/1` is what is stored.
 
+  ## The delivery
+
+  `delivery` is the one choice of the buyer, with all a parcel needs later: its name, the days it takes, the carrier, the zone, and the
+  place it is picked up at with its address and its hours. Rates, zones and places change; this does not. It is one for the
+  order, however many parcels it goes in: a parcel has no price of its own for the buyer, whose price is `delivery_minor`.
+
+  It is settled before the money is asked for. One that is an `estimate`, or still `depends_on` a postcode, builds no snapshot, and
+  neither does a way that is sent with no address to send it to.
+
   **The amounts add up**, or it is not built. All of them are of `currency`, in its smallest unit:
 
     * a line's `total_minor` is `unit_minor` times `quantity`, less its `discount_minor`;
@@ -92,8 +101,47 @@ defmodule MishkaCommerce.Carts.Snapshot do
     sub_field :delivery, struct(), authorized_fields: true do
       field :key, String.t(), enforce: true, derives: "validate(string, not_empty, max_len=130)"
       field :name, String.t(), enforce: true, derives: "validate(string, not_empty)"
+
+      field :kind, String.t(),
+        derives: "validate(optional=[enum=String[rate::carrier::local::pickup]])"
+
+      field :price_minor, integer(),
+        derives: "validate(optional=[integer, min_len=0])",
+        doc: "What the way cost before a discount. What the buyer pays is `delivery_minor` alone."
+
+      field :takes, String.t(),
+        derives: "validate(optional=[string, max_len=80])",
+        doc: "The days it takes, in the words the buyer read."
+
+      field :carrier, String.t(), derives: "validate(optional=[string, max_len=80])"
+      field :zone_id, String.t(), derives: "validate(optional=[uuid])"
+      field :zone_name, String.t(), derives: "validate(optional=[string, max_len=200])"
+
+      field :ref, String.t(),
+        derives: "validate(optional=[string, max_len=200])",
+        doc: "What the courier calls the price it gave."
+
+      field :valid_until, String.t(),
+        derives: "validate(optional=[string, max_len=40])",
+        doc: "Till when the courier holds that price, as ISO 8601."
+
+      field :needs_label, boolean(),
+        default: true,
+        derives: "validate(boolean)",
+        doc:
+          "Whether a courier takes it with a label. Not for pickup, a locker and the store's own van."
+
       field :pickup_point_id, String.t(), derives: "validate(optional=[uuid])"
-      field :custom, map(), default: %{}, derives: "validate(map)"
+
+      sub_field :pickup, struct(), authorized_fields: true do
+        field :name, String.t(), derives: "validate(optional=[string, max_len=200])"
+        field :address, String.t(), derives: "validate(optional=[string, max_len=400])"
+        field :hours, String.t(), derives: "validate(optional=[string, max_len=400])"
+      end
+
+      field :estimate, boolean(), default: false, derives: "validate(boolean)"
+      field :depends_on, String.t(), derives: "validate(optional=[string, max_len=40])"
+      dynamic_field :custom
     end
 
     sub_field :tax, struct(), authorized_fields: true do
@@ -118,10 +166,26 @@ defmodule MishkaCommerce.Carts.Snapshot do
 
   @doc false
   def main_validator(%{lines: [%{} | _more] = lines} = given) do
-    if Enum.all?([given | lines], &whole?/1), do: added_up(given, lines), else: {:ok, given}
+    cond do
+      not sendable?(given[:delivery], given[:ship_to]) ->
+        wrong(:delivery, "it has to be settled for the address it goes to")
+
+      Enum.all?([given | lines], &whole?/1) ->
+        added_up(given, lines)
+
+      true ->
+        {:ok, given}
+    end
   end
 
   def main_validator(_no_line), do: wrong(:lines, "at least one line")
+
+  defp sendable?(%{estimate: true}, _place), do: false
+  defp sendable?(%{depends_on: "" <> _}, _place), do: false
+  defp sendable?(%{key: "local"}, place), do: (place[:postcode] || place[:line1]) != nil
+  defp sendable?(%{key: "rate:" <> _}, place), do: place[:country] != nil
+  defp sendable?(%{key: "carrier:" <> _}, place), do: place[:country] != nil
+  defp sendable?(_none_or_picked_up, _place), do: true
 
   defp whole?(%{} = amounts) do
     Enum.all?(amounts, fn {name, value} -> name not in @amounts or is_integer(value) end)

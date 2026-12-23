@@ -11,13 +11,16 @@ defmodule MishkaCommerce.Delivery.Kinds do
 
   Both can be free from an amount of the cart. A started kilogram counts as a whole one. A plugin's kind is asked by
   `MishkaCommerce.Delivery.Rates` alone.
+
+  A rate that goes by the weight has no price for a cart with a product that has none: `:no_weight`, unless the cart is large
+  enough to go free. One price for every parcel needs no weight.
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerce.Delivery.{Request, ShippingRate}
   alias MishkaCommerce.{Failure, Money, Plugins}
-  alias MishkaCommerce.Helpers.{Secret, Shapes}
+  alias MishkaCommerce.Helpers.{Secret, Shapes, Worth}
   alias MishkaCommerce.Plugin.Rate
 
   @built_in ["standard", "by_total"]
@@ -42,9 +45,14 @@ defmodule MishkaCommerce.Delivery.Kinds do
 
   defp said(words), do: Gettext.gettext(MishkaCmsCore.Gettext, words)
 
-  @doc "The most an amount may be, in the smallest unit: a price, the price of a kilogram or an amount of a cart."
+  @doc """
+  The most an amount may be, in the smallest unit: a `:price`, the price of a kilogram (`:per_kg`) or an amount of a `:cart`. It
+  catches a slip of the hand, so it goes by what the currency is worth (`MishkaCommerce.Helpers.Worth`): $99,999 for a
+  price, and a million times that in rial.
+  """
   @spec most(:price | :per_kg | :cart, String.t()) :: pos_integer()
-  def most(what, currency), do: Map.fetch!(@most, what) * Integer.pow(10, Money.digits(currency))
+  def most(what, currency),
+    do: Map.fetch!(@most, what) * Worth.scale(currency) * Integer.pow(10, Money.digits(currency))
 
   @doc "The struct a plugin's kind keeps its fields in, nil for a built-in one and for one that is off."
   @spec fields(String.t(), String.t()) :: module() | nil
@@ -84,10 +92,13 @@ defmodule MishkaCommerce.Delivery.Kinds do
     end
   end
 
-  @doc "What a built-in rate costs for the cart of the request."
-  @spec price(ShippingRate.t(), Request.t()) :: non_neg_integer()
+  @doc "What a built-in rate costs for the cart of the request, or `:no_weight` when that is not known."
+  @spec price(ShippingRate.t(), Request.t()) :: non_neg_integer() | :no_weight
   def price(%{free_from_minor: free}, %{subtotal_minor: cart}) when free > 0 and cart >= free,
     do: 0
+
+  def price(%{kind: "standard", per_kg_minor: 0, price_minor: price}, _request), do: price
+  def price(%{kind: "standard"}, %{weight_grams: nil}), do: :no_weight
 
   def price(%{kind: "standard"} = rate, %{weight_grams: grams}),
     do: rate.price_minor + rate.per_kg_minor * max(0, ceil(grams / 1000) - 1)
@@ -100,6 +111,11 @@ defmodule MishkaCommerce.Delivery.Kinds do
       _not_reached, below -> below
     end)
   end
+
+  @doc "Whether the price goes by the weight of the parcel, so every product needs one."
+  @spec by_weight?(map()) :: boolean()
+  def by_weight?(%{kind: "standard", per_kg_minor: more}), do: more > 0
+  def by_weight?(_rate), do: false
 
   @doc "The steps of a rate, `{from which cart on, price}`, as they were typed or as they were read back."
   @spec steps([map()]) :: [{term(), term()}]

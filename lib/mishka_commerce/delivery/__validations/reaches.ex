@@ -51,7 +51,7 @@ defmodule MishkaCommerce.Delivery.Validations.Reaches do
   defp amounts(changeset) do
     currency = Changeset.get_attribute(changeset, :currency)
 
-    [price_minor: :per_kg, from_minor: :price]
+    [price_minor: :price, from_minor: :cart]
     |> Enum.find(fn {field, what} ->
       is_binary(currency) and
         Changeset.get_attribute(changeset, field) > Kinds.most(what, currency)

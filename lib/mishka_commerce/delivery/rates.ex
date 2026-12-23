@@ -7,22 +7,27 @@ defmodule MishkaCommerce.Delivery.Rates do
   Works out what a cart may choose (`MishkaCommerce.Delivery.offers/2`, the way in): the rates of the zone, the
   couriers that are asked live, the store's own delivery and its pickup places, in that order.
 
-  The rates Commerce works out itself take no process. A plugin's rate and each courier run in one of their own, all at
-  the same time under one limit. The slow, the broken and the refusing are left out with the reason, and what they
-  answer is checked as any other package's input: a price is a whole number of the store's currency, or there is none.
-  One wrong offer of a courier makes its whole answer wrong, since nobody can say which of the others is right.
+  The rates Commerce works out itself take no process. A plugin's rate, each courier and the plugin that measures a distance run
+  in one of their own, all at the same time under one limit. The slow, the broken and the refusing are left out with the
+  reason, and what they answer is checked as any other package's input: a price is a whole number of the store's currency
+  below what a delivery can cost, or there is none. One wrong offer of a courier makes its whole answer wrong, since nobody can say
+  which of the others is right.
 
-  A buyer who gave a whole address is near the shop or is not. One who gave none yet is offered the store's own delivery
-  with what it depends on.
+  **No plugin is asked inside a transaction**: a slow one would hold the connection and its locks for seconds. It is a mistake in
+  the code, so it raises. An answer with no plugin to ask may be worked out anywhere.
+
+  A courier is asked when it is known where the parcel goes and what it weighs. For an estimate, and for a cart with a product
+  that has no weight, it is left out without a call.
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
+  alias AshPostgres.DataLayer.Info
   alias MishkaCmsCore.Localized
   alias MishkaCommerce.Delivery
-  alias MishkaCommerce.Delivery.{Answer, Facts, Kinds, Request}
+  alias MishkaCommerce.Delivery.{Answer, Facts, Kinds, Near, Request, ShippingZone}
   alias MishkaCommerce.{Failure, PluginRun, Plugins}
-  alias MishkaCommerce.Plugin.{Carrier, Rate}
+  alias MishkaCommerce.Plugin.{Carrier, Distance, Rate}
   alias MishkaGervaz.Messages
 
   @events [:mishka_cms, :commerce_delivery]
@@ -46,16 +51,35 @@ defmodule MishkaCommerce.Delivery.Rates do
 
   defp answer(%{items: 0} = asked, facts, _limit), do: built(asked, facts, :nothing_to_send, [])
 
-  defp answer(asked, %{currency: currency, country: country, box_grams: box} = facts, limit) do
-    grams = asked.weight_grams + box
-    request = %{asked | currency: currency, country: country, weight_grams: grams}
+  defp answer(asked, facts, limit) do
+    request = settled(asked, facts)
+    asks = asks(facts.zone, request)
+    distance = distance(facts, request)
+    answers = together(for({:ask, one} <- asks, do: one) ++ distance, request, limit)
+    near = %{request | distance: request.distance || Enum.find_value(distance, &answers[&1])}
 
     found =
-      zone_offers(facts.zone, request, limit) ++
-        local(facts.local, request) ++ Enum.map(facts.pickup, &{:ok, pickup(&1)})
+      Enum.flat_map(asks, &found(&1, answers, request)) ++
+        local(facts.local, near) ++ Enum.map(facts.pickup, &{:ok, pickup(&1)})
 
-    built(asked, facts, status(found, facts.zone), found)
+    built(asked, facts, status(found, facts.zone), Enum.map(found, &in_zone(&1, facts.zone)))
   end
+
+  defp settled(asked, %{currency: currency, country: country, box: box} = facts) do
+    %{
+      asked
+      | currency: currency,
+        country: country,
+        estimate: is_nil(asked.country),
+        weight_grams:
+          asked.weight_grams && asked.weight_grams + if(box, do: box.weight_grams, else: 0),
+        box: asked.box || box(box),
+        ship_from: asked.ship_from || facts.ship_from
+    }
+  end
+
+  defp box(nil), do: nil
+  defp box(box), do: Map.take(box, [:name, :length_mm, :width_mm, :height_mm, :weight_grams])
 
   defp status(found, zone) do
     cond do
@@ -73,6 +97,8 @@ defmodule MishkaCommerce.Delivery.Rates do
         currency: facts.currency,
         country: facts.country,
         estimate: is_nil(asked.country),
+        unweighed: asked.unweighed,
+        asks_postcode: asks_postcode?(facts, asked),
         status: status,
         zone: facts.zone && Map.take(facts.zone, [:id, :name]),
         offers: for({:ok, offer} <- found, do: offer),
@@ -82,35 +108,53 @@ defmodule MishkaCommerce.Delivery.Rates do
     answer
   end
 
-  defp zone_offers(nil, _request, _limit), do: []
-  defp zone_offers(%{paused: true}, _request, _limit), do: []
+  defp asks_postcode?(%{local: %{by: :postcode}}, _asked), do: true
+  defp asks_postcode?(%{local: %{by: :distance}}, %{site_id: site_id}), do: measures?(site_id)
 
-  defp zone_offers(%{rates: rates}, %{site_id: site_id} = request, limit) do
-    asked = Enum.map(rates, &{:rate, &1}) ++ Enum.map(carriers(site_id), &{:carrier, &1})
+  defp asks_postcode?(%{zone: %{paused: false, rates: rates}}, %{site_id: site_id}),
+    do: carriers(site_id) != [] or not Enum.all?(rates, &(&1.kind in Kinds.built_in()))
 
-    slow = Enum.reject(asked, &built_in?/1)
-    answers = slow |> together(request, limit) |> Map.new()
+  defp asks_postcode?(_facts, _asked), do: false
 
-    Enum.flat_map(asked, fn one ->
-      if built_in?(one), do: [own(one, request)], else: Map.fetch!(answers, one)
-    end)
-  end
+  defp in_zone({:ok, %{kind: kind} = offer}, %{id: id, name: name})
+       when kind in [:rate, :carrier],
+       do: {:ok, Map.merge(offer, %{zone_id: id, zone_name: name})}
 
-  defp built_in?({:rate, %{kind: kind}}), do: kind in Kinds.built_in()
-  defp built_in?(_carrier), do: false
+  defp in_zone(found, _zone), do: found
+
+  @doc "Whether a plugin of the store says how far a buyer is, so its own delivery can go by a distance."
+  @spec measures?(String.t()) :: boolean()
+  def measures?(site_id), do: Plugins.all(Distance, site_id) != []
+
+  ## Who is asked
+
+  defp asks(nil, _request), do: []
+  defp asks(%ShippingZone{paused: true}, _request), do: []
+
+  defp asks(%ShippingZone{rates: rates}, %{site_id: site_id} = request),
+    do: Enum.map(rates, &rate/1) ++ Enum.map(carriers(site_id), &carrier(&1, request))
+
+  defp rate(%{kind: kind} = rate),
+    do: if(kind in Kinds.built_in(), do: {:own, rate}, else: {:ask, {:rate, rate}})
+
+  defp carrier(plugin, %{estimate: true}), do: {:not_asked, {:carrier, plugin}, :needs_address}
+  defp carrier(plugin, %{weight_grams: nil}), do: {:not_asked, {:carrier, plugin}, :no_weight}
+  defp carrier(plugin, _request), do: {:ask, {:carrier, plugin}}
 
   defp carriers(site_id) do
     if Delivery.on?(:live_prices, site_id), do: Plugins.all(Carrier, site_id), else: []
   end
 
-  defp own({:rate, rate}, request), do: {:ok, of_rate(rate, Kinds.price(rate, request))}
+  defp distance(%{local: %{by: :distance}, far: unit}, %{distance: nil, site_id: id} = request),
+    do: if(Near.addressed?(request) and measures?(id), do: [{:distance, unit}], else: [])
 
-  defp of_rate(%{id: id, name: name, takes: takes}, minor),
-    do: %{key: "rate:" <> id, kind: :rate, name: name, takes: takes, price_minor: minor}
+  defp distance(_not_by_distance, _request), do: []
 
-  defp together([], _request, _limit), do: []
+  defp together([], _request, _limit), do: %{}
 
   defp together(asked, request, limit) do
+    outside!()
+
     tasks =
       Enum.map(asked, fn one ->
         ask = Messages.in_caller_locale(fn -> ask(one, request) end)
@@ -119,7 +163,15 @@ defmodule MishkaCommerce.Delivery.Rates do
 
     tasks
     |> Task.yield_many(timeout: limit, on_timeout: :kill_task)
-    |> Enum.zip_with(asked, fn {_task, reply}, one -> {one, heard(one, reply, request)} end)
+    |> Enum.zip_with(asked, fn {_task, reply}, one -> {one, said(one, reply, request)} end)
+    |> Map.new()
+  end
+
+  defp outside! do
+    if Info.repo(ShippingZone, :mutate).in_transaction?() do
+      raise ArgumentError,
+            "MishkaCommerce.Delivery asks a plugin: call it before the transaction opens"
+    end
   end
 
   defp ask({:rate, %{kind: kind, data: data, site_id: site_id}}, request) do
@@ -137,89 +189,142 @@ defmodule MishkaCommerce.Delivery.Rates do
     end
   end
 
-  defp heard(one, reply, %{site_id: site_id} = request) do
-    outcome =
-      case reply do
-        {:ok, answer} -> read(one, answer, request)
-        {:exit, _reason} -> :failed
-        nil -> :slow
-      end
-
-    case outcome do
-      offers when is_list(offers) ->
-        offers
-
-      why ->
-        left_out(one, why, site_id)
-        [{:left_out, %{name: name(one), why: why}}]
-    end
+  defp ask({:distance, unit}, %{site_id: site_id} = request) do
+    [plugin | _others] = Plugins.all(Distance, site_id)
+    Failure.guarded(plugin, :distance, [request, unit])
   end
 
-  defp read({:rate, rate}, {:ok, {:ok, minor}}, _request) when is_integer(minor) and minor >= 0,
-    do: checked([of_rate(rate, minor)])
+  ## What they said
+
+  defp said({:distance, _unit}, {:ok, {:ok, {:ok, far}}}, _request)
+       when is_number(far) and far >= 0,
+       do: far
+
+  defp said({:distance, _unit}, _unknown_or_failed, _request), do: nil
+  defp said(one, {:ok, answer}, request), do: read(one, answer, request)
+  defp said(_one, {:exit, _reason}, _request), do: :failed
+  defp said(_one, nil, _request), do: :slow
+
+  defp read({:rate, rate}, {:ok, {:ok, minor}}, request) when is_integer(minor) and minor >= 0,
+    do: checked([of_rate(rate, minor)], request)
 
   defp read({:rate, _rate}, {:ok, :none}, _request), do: :none
 
-  defp read({:carrier, plugin}, {:ok, {:ok, offers}}, request) when is_list(offers),
-    do: offers |> Enum.map(&of_carrier(&1, plugin, request)) |> checked()
+  defp read({:carrier, plugin}, {:ok, {:ok, offers}}, request) when is_list(offers) do
+    built = Enum.map(offers, &of_carrier(&1, plugin, request))
+
+    case Enum.find(built, &match?({:wrong, _field}, &1)) do
+      nil -> checked(built, request)
+      {:wrong, field} -> {:wrong_answer, field}
+    end
+  end
 
   defp read({:carrier, _plugin}, {:ok, {:error, _sentence}}, _request), do: :refused
+
+  defp read(_one, {:ok, {:needs, what}}, _request) when what in [:postcode, :address],
+    do: :needs_address
+
   defp read(_one, :off, _request), do: :off
   defp read(_one, :error, _request), do: :failed
   defp read(_one, _something_else, _request), do: :wrong_answer
 
-  defp checked(offers) do
-    built = Enum.map(offers, &(&1 && Answer.Offers.builder(&1)))
-    keys = Enum.map(offers, &(&1 && &1.key))
+  defp checked(offers, %{currency: currency}) do
+    keys = Enum.map(offers, & &1.key)
 
-    if Enum.all?(built, &match?({:ok, _offer}, &1)) and Enum.uniq(keys) == keys,
-      do: Enum.map(offers, &{:ok, &1}),
-      else: :wrong_answer
+    cond do
+      Enum.any?(offers, &(&1.price_minor > Kinds.most(:price, currency))) ->
+        {:wrong_answer, "price_minor"}
+
+      Enum.uniq(keys) != keys ->
+        {:wrong_answer, "service"}
+
+      Enum.all?(offers, &match?({:ok, _offer}, Answer.Offers.builder(&1))) ->
+        offers
+
+      true ->
+        :wrong_answer
+    end
   end
 
-  defp of_carrier(
-         %{service: service, name: name, price_minor: minor, currency: currency} = offer,
-         plugin,
-         %{currency: currency}
-       )
-       when is_binary(service) do
+  defp of_carrier(answered, plugin, %{currency: currency}) when is_map(answered) do
     %{key: key, label: label} = plugin.__contract_values__()
 
-    %{
-      key: "carrier:#{key}:#{service}",
-      kind: :carrier,
-      name: name,
-      takes: offer[:takes] || "",
-      carrier: label,
-      price_minor: minor
-    }
+    case Carrier.Offer.builder(answered) do
+      {:ok, %{currency: ^currency, service: service} = offer} ->
+        offer
+        |> Map.take([:name, :takes, :price_minor, :ref, :valid_until, :needs_label, :custom])
+        |> Map.merge(%{
+          key: "carrier:#{key}:#{service}",
+          kind: :carrier,
+          carrier: label,
+          place: offer.place && Map.from_struct(offer.place)
+        })
+
+      {:ok, _another_currency} ->
+        {:wrong, "currency"}
+
+      {:error, errors} ->
+        {:wrong, Carrier.Offer.wrong(errors)}
+    end
   end
 
-  defp of_carrier(_wrong, _plugin, _request), do: nil
+  defp of_carrier(_no_map, _plugin, _request), do: {:wrong, nil}
+
+  defp found({:own, rate}, _answers, request) do
+    case Kinds.price(rate, request) do
+      :no_weight -> [left({:rate, rate}, :no_weight)]
+      minor -> [{:ok, of_rate(rate, minor)}]
+    end
+  end
+
+  defp found({:not_asked, one, why}, _answers, _request), do: [left(one, why)]
+
+  defp found({:ask, one}, answers, %{site_id: site_id}) do
+    case Map.fetch!(answers, one) do
+      offers when is_list(offers) ->
+        Enum.map(offers, &{:ok, &1})
+
+      why ->
+        {why, detail} = if is_tuple(why), do: why, else: {why, nil}
+        left_out(one, why, site_id)
+        [left(one, why, detail)]
+    end
+  end
+
+  defp left(one, why, detail \\ nil),
+    do: {:left_out, %{key: key(one), name: name(one), why: why, detail: detail}}
+
+  defp key({:rate, %{id: id}}), do: "rate:" <> id
+  defp key({:carrier, plugin}), do: "carrier:" <> plugin.__contract_values__().key
 
   defp name({:rate, %{name: name}}), do: name
   defp name({:carrier, plugin}), do: plugin.__contract_values__().label
 
+  defp of_rate(%{id: id, name: name, takes: takes}, minor),
+    do: %{key: "rate:" <> id, kind: :rate, name: name, takes: takes, price_minor: minor}
+
+  ## Near the shop
+
   defp local(nil, _request), do: []
 
-  defp local(%{from_minor: from} = local, %{subtotal_minor: cart} = request) do
-    name = gettext("Local delivery")
+  defp local(%{from_minor: from} = local, %{subtotal_minor: cart, site_id: site_id} = request) do
+    left = %{key: "local", name: gettext("Local delivery")}
 
-    case near(local, request) do
-      :outside ->
-        [{:left_out, %{name: name, why: :outside}}]
+    case Near.said(local, request, measures?(site_id)) do
+      why when why in [:outside, :not_measured] ->
+        [{:left_out, Map.put(left, :why, why)}]
 
       _near when cart < from ->
-        [{:left_out, %{name: name, why: :below_smallest, minor: from}}]
+        [{:left_out, Map.merge(left, %{why: :below_smallest, minor: from})}]
 
       near ->
-        offer = %{
-          key: "local",
-          kind: :local,
-          name: name,
-          takes: arrives(local.arrives),
-          price_minor: local.price_minor
-        }
+        offer =
+          Map.merge(left, %{
+            kind: :local,
+            takes: arrives(local.arrives),
+            price_minor: local.price_minor,
+            needs_label: false
+          })
 
         [{:ok, depends(offer, near)}]
     end
@@ -228,32 +333,16 @@ defmodule MishkaCommerce.Delivery.Rates do
   defp depends(offer, :near), do: offer
   defp depends(offer, unknown), do: Map.put(offer, :depends_on, unknown)
 
-  defp near(%{by: :postcode}, %{postcode: code}) when code in [nil, ""], do: :postcode
-
-  defp near(%{by: :postcode, postcodes: codes}, %{postcode: code}) do
-    typed = plain(code)
-    if Enum.any?(codes, &String.starts_with?(typed, plain(&1))), do: :near, else: :outside
-  end
-
-  defp near(%{by: :distance, distance: most}, %{distance: far})
-       when is_number(far) and far <= most,
-       do: :near
-
-  defp near(%{by: :distance}, %{distance: far}) when is_number(far), do: :outside
-
-  defp near(%{by: :distance}, %{postcode: code}) when code in [nil, ""], do: :distance
-  defp near(%{by: :distance}, _request), do: :outside
-
-  defp plain(code), do: code |> String.upcase() |> String.replace([" ", "-"], "")
-
-  defp pickup(%{id: id, name: name, ready_in: ready}) do
+  defp pickup(%{id: id, name: name, ready_in: ready} = point) do
     %{
       key: "pickup:" <> id,
       kind: :pickup,
       name: Localized.plain("default", gettext_noop("Pick up at {$place}"), place: name),
       takes: ready(ready),
       price_minor: 0,
-      pickup_point_id: id
+      needs_label: false,
+      pickup_point_id: id,
+      place: Map.take(point, [:name, :address, :hours])
     }
   end
 

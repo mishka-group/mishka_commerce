@@ -5,7 +5,7 @@
 defmodule MishkaCommerce.Delivery.CountryRow do
   @moduledoc """
   Every country as the page of one zone shows it: in this zone, in another one, or in none. It has no table: a row is a
-  country of `MishkaCommerceWeb.FieldTypes.Countries` with the zone it is in now (`MishkaCommerce.Delivery.held/1`).
+  country of `MishkaCommerce.Countries` with the zone it is in now (`MishkaCommerce.Delivery.held/1`).
 
   The countries of the zone come first, then by their name in the reader's language.
   """
@@ -19,10 +19,9 @@ defmodule MishkaCommerce.Delivery.CountryRow do
 
   alias Ash.DataLayer.Simple
   alias MishkaCmsCore.Localized
-  alias MishkaCommerce.Delivery
+  alias MishkaCommerce.{Countries, Delivery}
   alias MishkaCommerce.Delivery.Places
   alias MishkaCommerce.Helpers.FormStore
-  alias MishkaCommerceWeb.FieldTypes.Countries
   alias MishkaCommerceWeb.Parts.Delivery.CountryCard
 
   mishka_gervaz do

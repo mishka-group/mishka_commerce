@@ -17,8 +17,8 @@ defmodule MishkaCommerce.Delivery.Places do
   require Ash.Query
 
   alias Ash.Error.Changes.InvalidAttribute
+  alias MishkaCommerce.Countries
   alias MishkaCommerce.Delivery.{ShippingZone, ZoneCountry}
-  alias MishkaCommerceWeb.FieldTypes.Countries
 
   @rest "*"
 

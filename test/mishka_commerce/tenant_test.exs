@@ -98,7 +98,7 @@ defmodule MishkaCommerce.TenantTest do
     do: Factory.create!(store, LocalDelivery, %{postcodes: ["97214"]})
 
   def row(Box, store),
-    do: Factory.create!(store, Box, %{name: "Small", size: "20 cm", weight_grams: 100})
+    do: Factory.create!(store, Box, %{name: "Small", size: "20 × 15 × 10 cm", weight_grams: 100})
 
   def row(Customer, store), do: customer(store)
 

@@ -73,7 +73,7 @@ defmodule MishkaCommerce.Delivery.Fragments.LocalForm do
 
         field :price_minor, Money do
           default 0
-          options &Fields.per_kg/1
+          options &Fields.price/1
 
           ui do
             label fn -> dgettext("mishka_gervaz", "Price") end
@@ -83,7 +83,7 @@ defmodule MishkaCommerce.Delivery.Fragments.LocalForm do
 
         field :from_minor, Money do
           default 0
-          options &Fields.price/1
+          options &Fields.cart/1
 
           ui do
             label fn -> dgettext("mishka_gervaz", "Smallest order") end

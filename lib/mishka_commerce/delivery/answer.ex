@@ -14,19 +14,41 @@ defmodule MishkaCommerce.Delivery.Answer do
     * `:nothing_to_send`: nothing of the cart goes in a parcel, so there is nothing to choose.
 
   `offers` come in the order a buyer sees them, and the first is picked. An offer whose `depends_on` is set was given to a
-  buyer whose postcode or distance is not known yet, and is asked again once it is. `left_out` says what is not
-  offered to this cart, and `why`, for the seller's eyes.
+  buyer whose postcode or distance is not known yet, and is asked again once it is. Neither such an offer nor any of an
+  `estimate` can be chosen (`MishkaCommerce.Delivery.choose/3`).
+
+  `left_out` is what is not offered to this cart, for the seller's eyes, and `why`:
+
+  | | |
+  |---|---|
+  | `:no_weight` | its price goes by the weight, and `unweighed` items of the cart have none |
+  | `:needs_address` | it cannot say a price before it knows where the parcel goes |
+  | `:outside`, `:not_measured` | the address is too far for local delivery, or nothing says how far it is |
+  | `:below_smallest` | the cart is under the `minor` local delivery starts from |
+  | `:off`, `:refused` | its plugin is off or not connected, or it does not take this parcel |
+  | `:slow`, `:failed` | it did not answer in time, or raised. Asking again may help |
+  | `:wrong_answer` | what it said is no price. `detail` names the part that was wrong |
   """
 
   use GuardedStruct
 
-  @whys [:none, :failed, :slow, :wrong_answer, :off, :refused, :below_smallest, :outside]
+  alias MishkaCommerce.Helpers.Shapes
 
   guardedstruct authorized_fields: true do
     field :site_id, String.t(), enforce: true, derives: "validate(string)"
     field :currency, String.t(), enforce: true, derives: "validate(string)"
     field :country, String.t(), derives: "validate(optional=[string])"
     field :estimate, boolean(), default: false, doc: "Whether nobody said where it goes."
+
+    field :unweighed, integer(),
+      default: 0,
+      derives: "validate(integer, min_len=0)",
+      doc: "How many items of the cart have no weight, so no price that goes by it is offered."
+
+    field :asks_postcode, boolean(),
+      default: false,
+      derives: "validate(boolean)",
+      doc: "Whether something here goes by the postcode, so a buyer is asked for it first."
 
     field :status, atom(),
       enforce: true,
@@ -61,27 +83,67 @@ defmodule MishkaCommerce.Delivery.Answer do
 
       field :price_minor, integer(),
         enforce: true,
-        derives: "validate(not_nil_value, integer, min_len=0, max_len=100000000000)"
+        derives: "validate(not_nil_value, integer, min_len=0)"
+
+      field :zone_id, String.t(), derives: "validate(optional=[uuid])"
+      field :zone_name, String.t(), derives: "validate(optional=[string, max_len=200])"
+
+      field :needs_label, boolean(),
+        default: true,
+        derives: "validate(boolean)",
+        doc:
+          "Whether a courier takes a parcel with a label: not for pickup and the store's own van."
 
       field :pickup_point_id, String.t(), derives: "validate(optional=[uuid])"
 
+      sub_field :place, struct(), authorized_fields: true do
+        field :name, String.t(), derives: "validate(optional=[string, max_len=200])"
+        field :address, String.t(), derives: "validate(optional=[string, max_len=400])"
+        field :hours, String.t(), derives: "validate(optional=[string, max_len=400])"
+      end
+
+      field :ref, String.t(),
+        derives: "validate(optional=[string, max_len=200])",
+        doc: "What the courier calls the price it gave."
+
+      field :valid_until, DateTime.t(), doc: "Till when the courier holds the price."
+      dynamic_field :custom
       field :depends_on, atom(), derives: "validate(enum=Atom[postcode::distance])"
     end
 
-    sub_field :left_out, list(struct()), structs: true, default: [] do
-      field :name, String.t(), enforce: true
-      field :why, atom(), enforce: true
+    sub_field :left_out, list(struct()), structs: true, authorized_fields: true, default: [] do
+      field :key, String.t(),
+        derives: "validate(optional=[string])",
+        doc: "What its offers' keys begin with."
+
+      field :name, String.t(), enforce: true, derives: "validate(string)"
+
+      field :why, atom(),
+        enforce: true,
+        derives:
+          "validate(enum=Atom[none::failed::slow::wrong_answer::off::refused::below_smallest::outside::no_weight::needs_address::not_measured])"
+
       field :minor, integer(), doc: "The smallest order, when the cart is below it."
+
+      field :detail, String.t(),
+        derives: "validate(optional=[string, max_len=80])",
+        doc: "Which part of a courier's answer was wrong."
     end
   end
 
-  @typedoc "Why something is not offered to a cart."
+  @typedoc "Why something is not offered to a cart. `:none` is a plugin that has nothing for it, which is not listed."
   @type why ::
-          :none | :failed | :slow | :wrong_answer | :off | :refused | :below_smallest | :outside
-
-  @doc "Every reason something can be left out for."
-  @spec whys() :: [why()]
-  def whys, do: @whys
+          :none
+          | :failed
+          | :slow
+          | :wrong_answer
+          | :off
+          | :refused
+          | :below_smallest
+          | :outside
+          | :no_weight
+          | :needs_address
+          | :not_measured
 
   @doc "The offer `key` of the answer."
   @spec fetch(t(), String.t()) :: {:ok, struct()} | :error
@@ -92,14 +154,46 @@ defmodule MishkaCommerce.Delivery.Answer do
     end
   end
 
-  @doc "A picked offer as a cart's snapshot keeps it (`MishkaCommerce.Carts.Snapshot`)."
-  @spec to_snapshot(struct()) :: %{delivery: map(), delivery_minor: non_neg_integer()}
-  def to_snapshot(%{key: key, name: name, price_minor: minor} = offer) do
-    delivery = %{key: key, name: name, pickup_point_id: offer.pickup_point_id}
+  @doc "Why the offer `key` is not in the answer, or nil when nothing is known of it."
+  @spec missing(t(), String.t()) :: struct() | nil
+  def missing(%__MODULE__{left_out: left_out}, key) do
+    Enum.find(left_out, fn %{key: own} ->
+      is_binary(own) and (key == own or String.starts_with?(key, own <> ":"))
+    end)
+  end
+
+  @doc """
+  A picked offer as a cart's snapshot keeps it (`MishkaCommerce.Carts.Snapshot`), for ever: a rate that is renamed, a
+  zone that is deleted and a place that moves change no order.
+
+  `off_minor:` is what a discount takes off the delivery (`MishkaCommerce.Offers.Applied`, `delivery_off_minor`). The buyer
+  pays `delivery_minor`, and `price_minor` of the delivery stays what the way cost.
+  """
+  @spec to_snapshot(struct(), keyword()) :: %{delivery: map(), delivery_minor: non_neg_integer()}
+  def to_snapshot(%{price_minor: minor, place: place} = offer, opts \\ []) do
+    delivery =
+      offer
+      |> Map.take([
+        :key,
+        :name,
+        :kind,
+        :price_minor,
+        :takes,
+        :carrier,
+        :zone_id,
+        :zone_name,
+        :ref,
+        :valid_until,
+        :needs_label,
+        :pickup_point_id,
+        :custom
+      ])
+      |> Map.merge(%{kind: to_string(offer.kind), pickup: place && Map.from_struct(place)})
+      |> Map.reject(fn {_name, value} -> value in [nil, "", %{}] end)
 
     %{
-      delivery: Map.reject(delivery, fn {_name, value} -> is_nil(value) end),
-      delivery_minor: minor
+      delivery: Map.replace_lazy(delivery, :valid_until, &Shapes.to_data/1),
+      delivery_minor: max(0, minor - Keyword.get(opts, :off_minor, 0))
     }
   end
 end

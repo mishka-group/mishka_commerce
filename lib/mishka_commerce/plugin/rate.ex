@@ -29,8 +29,13 @@ defmodule MishkaCommerce.Plugin.Rate do
   in the plugin's own settings.
 
   `price/2` is asked while a buyer waits, for each cart, in a process of its own with a limit. It answers a whole
-  number of the currency's smallest unit, or `:none` for a cart it does not take. One that raises, is slow or answers
-  anything else is left out for this buyer, the other rates stay, and nobody sees a price it did not say.
+  number of the currency's smallest unit, `:none` for a cart it does not take, or `{:needs, :postcode}` while the buyer has not said enough
+  of the address. One that raises, is slow or answers anything else is left out for this buyer, the other rates stay, and
+  nobody sees a price it did not say.
+
+  It is asked for a buyer with no address too, for the store's own country and with `estimate: true`. The `weight_grams` of the
+  request is nil when a product of the cart has no weight (`unweighed` counts them): answer `:none` when your price needs one. A request may
+  gain fields, so match on those you read.
   """
 
   use GuardedStruct, fragments: [MishkaCommerce.Plugin.Base]
@@ -47,7 +52,7 @@ defmodule MishkaCommerce.Plugin.Rate do
 
     callback :price,
              [data :: map(), request :: Request.t()],
-             {:ok, non_neg_integer()} | :none,
+             {:ok, non_neg_integer()} | :none | {:needs, :postcode | :address},
              doc:
                "What the delivery of this cart costs the buyer, in the currency's smallest unit."
   end
