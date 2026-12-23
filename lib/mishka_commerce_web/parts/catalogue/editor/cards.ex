@@ -69,7 +69,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Cards do
             sub={
               (@many? &&
                  gettext(
-                   "One text for each language of {$store}. Buyers see the one of their language.",
+                   "{$store} has one text for each language. Buyers see the one of their language.",
                    store: @about.store
                  )) || nil
             }

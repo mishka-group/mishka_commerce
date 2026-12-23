@@ -468,8 +468,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEditTest do
       assert has_element?(ready(view), "#{name}[value=Moss]")
 
       view |> element(name) |> render_blur(%{"value" => " Forest / green "})
+      view |> element(name) |> render_keydown(%{"key" => "Enter", "value" => " Forest  green "})
+      refute view |> ready() |> element(name) |> render() =~ "-empty"
       view |> element(name) |> render_blur(%{"value" => " Forest  green "})
-      view |> ready() |> save()
+      save(view)
 
       assert %{values: ["Oat", "Forest green"], looks: looks} = options_of(site)
       assert looks == %{"Forest green" => %{"color" => "#8f9f7c"}}

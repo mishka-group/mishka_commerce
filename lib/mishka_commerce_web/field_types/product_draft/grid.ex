@@ -93,7 +93,9 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
               class="inline-flex h-[34px] items-center gap-1.5 rounded-[9px] border border-[#ecebe6] bg-white ps-2.5 pe-1 text-[12px] font-semibold text-[#3a382f] max-[640px]:h-11"
             >
               <Components.swatch
-                look={Look.of(drop_photos(@facts), nil, %{option["key"] => value})}
+                :for={look <- [Look.of(drop_photos(@facts), nil, %{option["key"] => value})]}
+                :if={look.from in ["option", "swatch"]}
+                look={look}
                 size={18}
                 class="-ms-0.5 rounded-[6px]!"
               />
@@ -474,8 +476,8 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
             maxlength={60}
             disabled={@field.disabled}
             class="w-[130px]! max-[640px]:flex-1"
-            phx-blur={rename(@key, value, @field.myself, @names)}
-            phx-keydown={rename(@key, value, @field.myself, @names)}
+            phx-blur={rename(@key, value, @field.myself)}
+            phx-keydown={rename(@key, value, @field.myself)}
             phx-key="Enter"
           />
           <Color.control
@@ -516,11 +518,8 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
     """
   end
 
-  defp rename(key, value, target, form) do
-    "editor"
-    |> JS.push(target: target, value: %{op: "value_rename", option: key, name: value})
-    |> JS.dispatch("click", to: "##{form}-empty")
-  end
+  defp rename(key, value, target),
+    do: JS.push("editor", target: target, value: %{op: "value_rename", option: key, name: value})
 
   ## The pieces beside the grid
 
