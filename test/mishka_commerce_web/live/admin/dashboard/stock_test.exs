@@ -770,11 +770,25 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
       world: world
     } do
       texts = [%{language: Catalogue.main(world), name: "Bud vase"}]
-      Catalogue.draft(world, :vase, texts: texts)
-      html = site |> admin_conn(@keeper) |> list() |> render()
-      assert html =~ "Bud vase"
+
+      world =
+        sells(world, :mug, "Mug") |> stocked(:mug, 3) |> Catalogue.draft(:vase, texts: texts)
+
+      %{id: variant} = Catalogue.variant(world, :vase)
+
+      MishkaCommerce.expect_batch!(
+        %{name: "Kiln load", arrives_in: 3, lines: [%{variant_id: variant, quantity: 5}]},
+        tenant: site.id,
+        authorize?: false
+      )
+
+      view = list(admin_conn(site, @keeper))
+      html = view |> element("#commerce-stock") |> render()
       assert html =~ "One size"
       assert html =~ "draft"
+      assert [_top, rows] = String.split(html, "Bud vase", parts: 2)
+      assert rows =~ "Mug"
+      assert words(view, "commerce-stock-coming") =~ "Bud vase, One size"
     end
   end
 

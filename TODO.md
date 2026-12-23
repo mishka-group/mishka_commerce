@@ -151,6 +151,7 @@ grep -rn "# TODO" lib
 ## Stock
 
 - The Stock page has no Import and Export, no "Ask Automation" and no order number in its log until those lanes land.
+- The open orders of the samples hold no units and have no sales in the log, so "Held by orders" is 0 and "Lasts about" says "no sales yet" there.
 - The two emails of a back in stock request are notices nobody listens to until lane 5.3, and the pages of their links
   (`/commerce/back-in-stock/confirm/:key`, `/commerce/emails/stop/:key`) come with the block of the shop (lane 4.2).
   Until then an asked address waits for nothing and is deleted after 7 days.

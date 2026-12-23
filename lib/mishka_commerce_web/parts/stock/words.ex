@@ -34,6 +34,11 @@ defmodule MishkaCommerceWeb.Parts.Stock.Words do
   def variant(shelf),
     do: Bidi.listed([product(shelf) | values(shelf)])
 
+  @doc "As `variant/1`, and one with no options says so: \"Seconds box, One size\"."
+  @spec whole(map() | nil) :: String.t()
+  def whole(nil), do: variant(nil)
+  def whole(shelf), do: Bidi.listed([product(shelf), kind_of(shelf)])
+
   @doc "A number of units."
   @spec units(integer()) :: String.t()
   def units(count) do

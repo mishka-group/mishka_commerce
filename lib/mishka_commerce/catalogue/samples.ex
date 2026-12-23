@@ -8,10 +8,10 @@ defmodule MishkaCommerce.Catalogue.Samples do
   catalogue's own actions, as the store's owner.
 
   A product is known again by the SKU of its first variant. Each has the design's icon, and each value of its options the
-  design's colour, or the product itself where it has no option.
+  design's colour. The product has that of its first variant.
 
   The design has no photos, and none goes live without one, so each gets a picture the CMS's own seed put in the site's
-  library, and a site with no picture gets its products as drafts. Once it is live most give it back, as if it was thrown
+  library (no portrait and no logo), and a site with no picture gets its products as drafts. Once it is live most give it back, as if it was thrown
   out of the library: they are drawn as the design has them. Every fifth keeps its photo, and the next has one of a single
   variant, so a person sees all there is.
 
@@ -107,7 +107,7 @@ defmodule MishkaCommerce.Catalogue.Samples do
       %{
         type: row["type"],
         icon: row["icon"],
-        color: if(row["options"] == [], do: hd(row["variants"])["tile"]),
+        color: hd(row["variants"])["tile"],
         customs_code: row["customs_code"],
         content: content
       },
@@ -203,6 +203,7 @@ defmodule MishkaCommerce.Catalogue.Samples do
     |> Ash.Query.select([:id, :name])
     |> Ash.Query.sort(:name)
     |> Ash.read!(page: false)
+    |> Enum.reject(&String.starts_with?(&1.name, ["avatar-", "mishka-logo"]))
     |> Enum.map(& &1.id)
   end
 end

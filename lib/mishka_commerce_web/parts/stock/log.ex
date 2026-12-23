@@ -47,7 +47,7 @@ defmodule MishkaCommerceWeb.Parts.Stock.Log do
 
     assigns = %{
       __changed__: nil,
-      name: Words.variant(move.shelf),
+      name: Words.whole(move.shelf),
       note: note(move, store),
       look: move.shelf && move.shelf.look
     }
