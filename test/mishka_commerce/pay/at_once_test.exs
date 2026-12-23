@@ -6,7 +6,7 @@ defmodule MishkaCommerce.Pay.AtOnceTest do
   # No sandbox: each has a connection of their own, so the locks and the unique indexes really decide.
   use ExUnit.Case, async: false
 
-  import MishkaCommerce.Test.Pay, only: [payments: 1]
+  import MishkaCommerce.Test.Pay, only: [made_up: 2, payments: 1]
   import MishkaCommerce.Test.Shop
   import MishkaCommerce.Test.World
 
@@ -217,6 +217,29 @@ defmodule MishkaCommerce.Pay.AtOnceTest do
       end
 
       assert Enum.map(MishkaCommerce.pay_ways!(as(world)), & &1.position) == [0, 1, 2, 3]
+    end)
+  end
+
+  test "the keys of a provider are saved while another one changes its mode: both are done" do
+    AtOnce.committed(fn ->
+      world = world() |> store(:kiln) |> person(:owner)
+      keys = %{test_keys: made_up("stripe", :test), live_keys: made_up("stripe", :live)}
+      connection = MishkaCommerce.connect_provider!(Map.put(keys, :provider, "stripe"), as(world))
+
+      for round <- 1..36 do
+        answers =
+          AtOnce.run(3, fn
+            1 ->
+              MishkaCommerce.save_provider_keys(connection, keys, as(world))
+
+            n ->
+              Process.sleep(rem(round, 12))
+              mode = Enum.at([:test, :live], n - 2)
+              MishkaCommerce.set_provider_mode(connection, mode, as(world))
+          end)
+
+        assert done(answers) == 3
+      end
     end)
   end
 end
