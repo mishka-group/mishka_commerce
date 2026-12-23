@@ -250,6 +250,7 @@ SPDX-License-Identifier: Apache-2.0
         <Components.action_button
           :if={!@place.place.main}
           phx-click="place_remove"
+          phx-value-id={@place.place.id}
           data-testid="commerce-stock-place-remove"
         >
           {gettext("Remove this place")}
@@ -371,7 +372,8 @@ SPDX-License-Identifier: Apache-2.0
       id={@windows.place}
       resource={Location}
       current_user={@current_user}
-      title={gettext("A place of the store")}
+      title={&gettext("Change {$place}", place: &1.name)}
+      new={gettext("A place of the store")}
       sub={
         gettext(
           "Where the store keeps stock, such as a storeroom or a stall. A new one starts empty: fill it with Move stock."

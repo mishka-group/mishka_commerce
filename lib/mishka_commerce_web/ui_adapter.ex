@@ -333,11 +333,18 @@ defmodule MishkaCommerceWeb.UIAdapter do
     """
   end
 
-  @doc "A text box in the design's field. A search box of a filter bar keeps the stock look."
+  @doc """
+  A text box in the design's field. A box that is full says how much it takes, since the browser drops what is
+  typed after it. A search box of a filter bar keeps the stock look.
+  """
   def text_input(%{search: true} = assigns), do: super(assigns)
 
-  def text_input(assigns),
-    do: assigns |> defaults(class: [field_class(), " h-[42px] px-[13px] font-medium"]) |> super()
+  def text_input(assigns) do
+    assigns
+    |> defaults(class: [field_class(), " h-[42px] px-[13px] font-medium"])
+    |> super()
+    |> Pieces.with_limit(assigns)
+  end
 
   @doc "A number box in the design's field, its digits in the mono type."
   def number_input(%{search: true} = assigns), do: super(assigns)
@@ -395,6 +402,7 @@ defmodule MishkaCommerceWeb.UIAdapter do
     assigns
     |> defaults(class: [field_class(), "block px-[13px] py-[10px] leading-[1.5] font-medium"])
     |> super()
+    |> Pieces.with_limit(assigns)
   end
 
   @doc """

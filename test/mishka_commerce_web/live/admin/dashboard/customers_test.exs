@@ -68,6 +68,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomersTest do
     assert html =~ "Cafe"
     refute html =~ "Someone Else"
     refute has_element?(view, "[data-role=column-title]", "Store")
+    assert words(view, "commerce-customers-segments") == "Segments"
     assert words(view, "commerce-customers-tile-all") =~ "1"
     assert words(view, "commerce-customers-tile-mail") =~ "100%"
   end

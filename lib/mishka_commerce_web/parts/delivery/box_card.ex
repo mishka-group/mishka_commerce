@@ -14,16 +14,23 @@ defmodule MishkaCommerceWeb.Parts.Delivery.BoxCard do
 
   @spec entry(map(), map()) :: map()
   def entry(
-        %{name: name, size: size, weight_grams: grams, usual: usual, weight_unit: unit},
+        %{name: name, size: size, weight_grams: grams, usual: usual, weight_unit: unit} = box,
         _state
-      ),
-      do: %{name: name, size: size, weight: Margin.weight(grams, unit), usual?: usual}
+      ) do
+    %{
+      name: name,
+      look: box.look,
+      size: size,
+      weight: Margin.weight(grams, unit),
+      usual?: usual
+    }
+  end
 
   @spec card(map()) :: Phoenix.LiveView.Rendered.t()
   def card(assigns) do
     ~H"""
     <div id={@id} class="flex items-center gap-[11px] border-b border-[#f0efea] py-2">
-      <Components.tile icon="box" tone={:mute} size={30} />
+      <Components.swatch look={@entry.look} size={30} />
       <div class="min-w-0 flex-1">
         <div class="flex flex-wrap items-center gap-1.5">
           <span class="text-[12.5px] font-bold [overflow-wrap:anywhere] text-[#17161a]"><bdi>{@entry.name}</bdi></span>

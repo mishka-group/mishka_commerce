@@ -45,7 +45,7 @@ defmodule MishkaCommerceWeb.Parts.Delivery.Weightless do
           navigate={
             path(@socket, Pages.path("/commerce/products/:id/edit", id: product.id) <> "?at=weight")
           }
-          class="font-bold text-[#4f4bcc] [overflow-wrap:anywhere] underline"
+          class="inline-flex min-h-6 items-center font-bold max-[640px]:min-h-11 text-[#4f4bcc] [overflow-wrap:anywhere] underline"
         ><bdi>{product.name}</bdi></.link>
         <span :if={@found.count > length(@found.products)}>
           {gettext("and {$count} more", count: @found.count - length(@found.products))}

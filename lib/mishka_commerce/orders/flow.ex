@@ -55,6 +55,14 @@ defmodule MishkaCommerce.Orders.Flow do
   def first_name("shipped"), do: gettext("Shipped")
   def first_name("delivered"), do: gettext("Delivered")
 
+  @doc "What brings an order to a core step, to end the sentence \"Reached when: ...\"."
+  @spec reached_when(String.t()) :: String.t()
+  def reached_when("placed"), do: gettext("the buyer places the order")
+  def reached_when("paid"), do: gettext("the money arrives")
+  def reached_when("packed"), do: gettext("the items are packed")
+  def reached_when("shipped"), do: gettext("the courier has the parcel")
+  def reached_when("delivered"), do: gettext("the parcel is with the buyer")
+
   @doc "The steps orders of the store go through now, first to last."
   @spec steps(String.t()) :: [FlowStep.t()]
   def steps(site_id), do: site_id |> all() |> Enum.filter(& &1.on?)
@@ -102,7 +110,7 @@ defmodule MishkaCommerce.Orders.Flow do
   def read(site_id) do
     FlowStep
     |> Ash.Query.sort(position: :asc, id: :asc)
-    |> Ash.Query.load([:label, :first_label, :on?])
+    |> Ash.Query.load([:label, :first_label, :reached_when, :on?])
     |> Ash.read!(tenant: site_id, authorize?: false)
   end
 

@@ -53,6 +53,8 @@ nearest one there and copy its resource.
   sent and cannot refuse, and it is there again for who switches back.
 - The store of a form comes from `Helpers.StoreField` and `Shared.StorePick`, which offer stores only.
 - `FormWindow.attach/1` in `mount`, `FormWindow.open/1` on the button.
+- A window that names its record takes the title as a function of it, `title={&gettext("Change {$name}", name: &1.name)}`: the
+  page can show another record by the time it opens. Any other press on a record chosen on the page sends its id.
 - A page with a secret form is `use Phoenix.LiveView, log: false`.
 
 - **A whole number a person types** is `MishkaCommerceWeb.FieldTypes.Whole`, not `:number`: it takes "1,250" and Arabic digits,

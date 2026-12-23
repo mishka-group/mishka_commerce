@@ -96,6 +96,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CollectionsTest do
     assert words(view, "commerce-collections-tile-all") =~ "1 hidden from the site"
     assert words(view, "commerce-collections-tile-loose") =~ "1"
     assert words(view, "commerce-collections-loose") =~ "1 product in no collection"
+    assert words(view, "commerce-collections-found") =~ ~r/^\d+ collections$/
+    assert words(view, "commerce-collections-fields") =~ "Under or over an amount"
     assert words(view, "commerce-collections-in-menu") =~ named(world, :table)
     refute words(view, "commerce-collections-in-menu") =~ named(world, :cheap)
   end

@@ -28,11 +28,16 @@ defmodule MishkaCommerceWeb.Templates.Cards.CollectionCard do
         {pictures(@entry[:tiles])}
       </div>
       <div class="flex min-w-0 flex-col">
-        <div class={["truncate text-[15px] font-semibold text-[#17161a]", Components.space_font()]}>
-          <bdi>{@entry.name}</bdi>
-        </div>
-        <div :if={@entry[:other_name]} class="truncate text-[11.5px] font-medium text-[#6f6d68]">
-          <bdi>{@entry.other_name}</bdi>
+        <div class="flex min-w-0 items-baseline gap-2">
+          <bdi class={["truncate text-[15px] font-semibold text-[#17161a]", Components.space_font()]}>
+            {@entry.name}
+          </bdi>
+          <bdi
+            :if={@entry[:other_name]}
+            class="min-w-0 truncate text-[11.5px] font-medium text-[#6f6d68]"
+          >
+            {@entry.other_name}
+          </bdi>
         </div>
         <Components.store_label :if={@entry[:store]} name={@entry.store} class="mt-0.5" />
         <div class="mt-1.5 flex flex-wrap items-center gap-1.5">

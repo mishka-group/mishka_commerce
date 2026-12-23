@@ -64,7 +64,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SegmentsTest do
     assert words(view, "commerce-segments-tile-buyers") =~ "2"
     assert words(view, "commerce-segments-tile-mail") =~ "1"
     assert words(view, "commerce-segments-tile-largest") =~ "Studios"
-    assert has_element?(view, "[data-testid=commerce-segment-none]")
 
     view = open(keeper, "#{@path}?seg=#{id}")
     assert words(view, "commerce-segment-conditions") =~ "Has the tag Studio"
@@ -73,6 +72,16 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SegmentsTest do
     assert members =~ "mara.voss@example.com" and members =~ "finn.oder@example.com"
     refute members =~ "ada.whitfield"
     refute has_element?(view, "[data-testid=commerce-segment-discount]")
+  end
+
+  test "the largest is open until another is pressed", %{keeper: keeper, store: store} do
+    assert has_element?(open(keeper), "[data-testid=commerce-segment-none]")
+    segment(store, "Cafes", "Cafe")
+    segment(store)
+    segment(store, "Hotels", "Hotel")
+    view = open(keeper)
+    refute has_element?(view, "[data-testid=commerce-segment-none]")
+    assert words(view, "commerce-segment-picked") =~ "Studios"
   end
 
   test "with nobody in it says so of the email too", %{keeper: keeper, store: store} do
@@ -116,6 +125,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SegmentsTest do
   } do
     view = open(keeper)
     assert words(view, "commerce-segments-idea-guest") =~ "3"
+    assert words(view, "commerce-segments-idea-no_mail") =~ "Agreed to email is no"
     press(view, "commerce-segments-idea-guest")
     at_rest(view)
     form = element(view, "#commerce-segment-new form")
@@ -159,6 +169,23 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SegmentsTest do
 
     assert {"2 buyers fit" <> _rest, false} = fitting.("Studio")
     assert {"Nobody fits right now." <> _rest, true} = fitting.("Nothing")
+  end
+
+  test "what is pressed is the segment that was drawn, whichever was picked since", context do
+    %{site: site, store: store} = context
+    [studios, makers] = [segment(store), segment(store, "Makers")]
+    view = open(admin_conn(site, @both), "#{@path}?seg=#{makers.id}")
+
+    view
+    |> with_target("#commerce-segment-rename-host")
+    |> render_click("open", %{record_id: studios.id})
+
+    at_rest(view)
+
+    assert view |> element("#commerce-segment-rename") |> render() |> unmarked() =~
+             "Rename Studios"
+
+    assert unmarked(render_click(view, "ask_remove", %{"id" => studios.id})) =~ "Delete Studios?"
   end
 
   test "it is renamed, and deleted when nothing uses it, each with an Undo", %{

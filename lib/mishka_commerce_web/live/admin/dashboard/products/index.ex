@@ -91,8 +91,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Products.Index do
         counted: "low"
       },
       %{
-        name: gettext("Drafts"),
-        note: gettext("Not on the site yet, the newest first."),
+        name: gettext("Drafts, newest first"),
+        note: gettext("Not on the site yet."),
         filters: %{"state" => "draft"},
         counted: "draft"
       },

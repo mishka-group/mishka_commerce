@@ -82,7 +82,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.CollectionCount do
   end
 
   defp said(_part, nil), do: "…"
-  defp said(:products, count), do: CollectionCards.products(count)
-  defp said(:shown, count), do: CollectionCards.shown(count)
   defp said(:fits, fits), do: CollectionForms.said(fits)
+  defp said(_products, count), do: CollectionCards.products(count)
 end

@@ -213,6 +213,15 @@ defmodule MishkaCommerceWeb.Parts.Buyers.List do
   @spec older() :: String.t()
   def older, do: gettext("Show older")
 
+  @doc "The box in place of an empty list of notes, which opens the form of the page."
+  @spec first_note() :: %{text: String.t(), window: String.t()}
+  def first_note do
+    %{
+      text: gettext("Nothing written. Press to add a note."),
+      window: "commerce-customer-note-form"
+    }
+  end
+
   @doc "Whether credit is given or taken away by hand."
   @spec credit_ways() :: [{String.t(), atom()}]
   def credit_ways, do: [{gettext("Add"), :add}, {gettext("Take away"), :take}]

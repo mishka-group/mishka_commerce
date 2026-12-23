@@ -34,6 +34,7 @@ defmodule MishkaCommerce.Pay.Ways.PayPal do
     summary: gettext_noop("The buyer signs in at PayPal and pays there."),
     provider: "paypal",
     icon: "coin",
+    tone: :blue,
     priority: 20
 end
 
@@ -49,6 +50,7 @@ defmodule MishkaCommerce.Pay.Ways.CashOnDelivery do
     provider: "offline",
     method: "cash_on_delivery",
     icon: "truck",
+    tone: :ok,
     by_hand: true,
     buyer_text: gettext_noop("Pay the courier in cash when your parcel arrives."),
     priority: 30
@@ -66,6 +68,7 @@ defmodule MishkaCommerce.Pay.Ways.BankTransfer do
     provider: "offline",
     method: "bank_transfer",
     icon: "bank",
+    tone: :ok,
     by_hand: true,
     buyer_text:
       gettext_noop(
@@ -86,6 +89,7 @@ defmodule MishkaCommerce.Pay.Ways.PayAtPickup do
     provider: "offline",
     method: "pay_at_pickup",
     icon: "store",
+    tone: :ok,
     by_hand: true,
     buyer_text: gettext_noop("Pay at the counter when you pick your order up."),
     priority: 50

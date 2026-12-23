@@ -24,7 +24,7 @@ defmodule MishkaCommerce.Orders.FlowStep do
   ## Names
 
   `label` is what people read: the store's own `name`, else the first name, which a core step and a plugin's have in the
-  reader's language. No two steps that are on have one name, whatever its letters.
+  reader's language. A step of the store's own has only its `name`, and never none. No two steps that are on have one name, whatever its letters.
 
   ## The times
 
@@ -69,6 +69,13 @@ defmodule MishkaCommerce.Orders.FlowStep do
 
     custom_indexes do
       index [:measured_at], all_tenants?: true
+    end
+
+    custom_statements do
+      statement :own_steps_have_their_name do
+        up "UPDATE mishka_commerce_flow_steps SET name = left(first_name, 24) WHERE kind = 'store' AND name IS NULL"
+        down "SELECT 1"
+      end
     end
   end
 
@@ -119,7 +126,7 @@ defmodule MishkaCommerce.Orders.FlowStep do
     read :in_order do
       description "The steps the orders go through now, first to last. A new store has them from the first read."
       filter expr(is_nil(removed_at))
-      prepare build(sort: [position: :asc], load: [:label, :first_label, :on?])
+      prepare build(sort: [position: :asc], load: [:label, :first_label, :reached_when, :on?])
       prepare OnNow
     end
 
@@ -148,7 +155,7 @@ defmodule MishkaCommerce.Orders.FlowStep do
     end
 
     update :update do
-      description "Another name, team or target. Without a name, or with the first one, it has the first."
+      description "Another name, team or target. A core step or a plugin's without a name, or with the first one, has the first."
       primary? true
       require_atomic? false
       accept @fields
@@ -271,7 +278,8 @@ defmodule MishkaCommerce.Orders.FlowStep do
     attribute :name, :string do
       public? true
       constraints max_length: 24
-      description "The store's own name of it. Nothing while it has its first name."
+
+      description "The store's own name of it. Nothing while a core step or a plugin's has its first name."
     end
 
     attribute :first_name, :string do
@@ -325,6 +333,11 @@ defmodule MishkaCommerce.Orders.FlowStep do
     calculate :first_label, :string, {StepWords, say: :first} do
       public? true
       description "The name it came with."
+    end
+
+    calculate :reached_when, :string, {StepWords, say: :reached} do
+      public? true
+      description "What brings an order to it, to end the sentence \"Reached when: ...\"."
     end
 
     calculate :on?, :boolean, {StepWords, say: :on} do

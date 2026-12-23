@@ -179,6 +179,19 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CollectionsElsewhereTest do
       assert held(world, :gifts) == ids(world, [:bowl, :mug])
     end
 
+    test "names every automatic collection with its rule, and whether the product is in it", %{
+      keeper: keeper,
+      world: world
+    } do
+      for {name, said} <- [mug: "It is in", bowl: "Not in it"] do
+        view = open(keeper, @products <> "/#{thing(world, name).id}/edit")
+        said_here = view |> words("commerce-editor-by-rule") |> unmarked()
+        assert said_here =~ named(world, :cheap)
+        assert said_here =~ "Price is under $30"
+        assert said_here =~ said
+      end
+    end
+
     test "leaves them alone when nobody touched them", %{keeper: keeper, world: world} do
       view = open(keeper, @products <> "/#{thing(world, :mug).id}/edit")
       view |> element(@editor) |> render_change(%{"form" => %{"type" => "Drinkware"}})

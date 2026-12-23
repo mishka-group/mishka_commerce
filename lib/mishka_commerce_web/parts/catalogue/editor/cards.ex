@@ -17,8 +17,9 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Cards do
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCommerce.Catalogue.Look
   alias MishkaCommerce.Helpers.Bidi
-  alias MishkaCommerceWeb.{Components, Slots}
+  alias MishkaCommerceWeb.{Components, Design, Slots}
   alias MishkaCommerceWeb.FieldTypes.ProductDraft.{Grid, Words}
+  alias MishkaCommerceWeb.Parts.Catalogue.CollectionCards
   alias MishkaCommerceWeb.Parts.Catalogue.Editor.{Draft, Held, SetWords}
   alias MishkaCommerceWeb.Parts.Catalogue.Editor.Words, as: Say
   alias MishkaCommerceWeb.Shared.Pages
@@ -209,15 +210,30 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Cards do
             open?={!@new?}
           >
             <Live.group form={@form} name={:where} />
-            <div :if={(rules = by_rule(@product)) != []} data-testid="commerce-editor-by-rule">
+            <div :if={@about.automatic != []} data-testid="commerce-editor-by-rule">
               <div class="text-[12px] font-bold text-[#3a382f]">
                 {gettext("Automatic collections, as it is saved now")}
               </div>
-              <div class="mt-1.5 flex flex-wrap gap-1.5">
-                <Components.chip :for={collection <- rules} icon="bolt">
-                  <bdi>{collection.name}</bdi>
-                </Components.chip>
-              </div>
+              <ul class="m-0 mt-1.5 flex list-none flex-col gap-1.5 p-0">
+                <li
+                  :for={{collection, in?} <- @about.automatic}
+                  class="flex items-center gap-2.5 rounded-[10px] bg-[#faf9f6] px-3 py-2"
+                >
+                  <Components.tile icon="bolt" tone={(in? && :info) || :mute} size={26} />
+                  <span class="min-w-0 flex-1">
+                    <.link
+                      navigate={CollectionCards.path(collection)}
+                      class="block truncate text-[12.5px] font-bold text-[#17161a]"
+                    >
+                      <bdi>{collection.name}</bdi>
+                    </.link>
+                    <span class="block text-[11px] font-medium text-[#6f6d68]">
+                      {CollectionCards.rules(collection)}
+                    </span>
+                  </span>
+                  <Components.pill entry={in_it(in?)} class="flex-none" />
+                </li>
+              </ul>
             </div>
           </.fold>
 
@@ -283,10 +299,8 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Cards do
   defp tile(draft, state),
     do: Look.of(%{Draft.facts(draft, Held.chosen(state)) | main: nil})
 
-  defp by_rule(%{collections: collections}) when is_list(collections),
-    do: Enum.filter(collections, &(&1.kind == :rule))
-
-  defp by_rule(_new), do: []
+  defp in_it(true), do: Design.pill(:ok, gettext("It is in"))
+  defp in_it(false), do: Design.pill(:mute, gettext("Not in it"))
 
   defp set_line(%{"parts" => []}) do
     gettext(
