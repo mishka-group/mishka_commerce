@@ -8,7 +8,8 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
 
   A search looks in the words of the language of the page and nowhere else, in the parts the store chose
   (`commerce.storefront.search_in`), each through an index of its own: the words of a product, its SKUs, its tags. The three are
-  put together before the products are read, so a search of a hundred thousand products reads what it found and not all.
+  put together once and before the products are read, so a search of a hundred thousand products reads what it found and not all,
+  in a collection that was filled a moment ago too.
   """
 
   use Ash.Resource.Preparation
@@ -51,7 +52,7 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
       query,
       fragment(
         """
-        ? IN (
+        ? IN (WITH found AS MATERIALIZED (
           SELECT t.product_id FROM mishka_commerce_product_texts t
           WHERE t.site_id = ? AND t.language = ? AND t.state = 'live' AND
             (setweight(to_tsvector('simple', coalesce(t.name, '')), 'A') || setweight(to_tsvector('simple', coalesce(t.tagline, '') || ' ' || coalesce(t.description, '')), 'B'))
@@ -62,7 +63,7 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
           UNION ALL
           SELECT p.id FROM mishka_commerce_products p
           WHERE p.site_id = ? AND p.tags && ?
-        )
+        ) SELECT product_id FROM found)
         """,
         id,
         type(^site_id, :uuid),

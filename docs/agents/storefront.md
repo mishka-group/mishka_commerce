@@ -28,7 +28,8 @@ cart, the account of a buyer). Why it is so is in ADR 0039 to 0045.
 1. Edit `priv/kit_src/commerce-<name>/template.heex` or its `component.json` (what a seller may set, in `attrs`).
 2. `mix mishka_commerce.kit.build --yes` writes `priv/cms_ui_kits/mishka_commerce.json`. Never edit that file.
 3. A new sentence, `t("...")`, goes into `priv/storefront/words.json` in every language there. `kit_test.exs` names what is missing.
-4. A site that is there keeps its own block until its seller takes the new one, on the card of the CMS that offers it.
+4. A site that is there keeps its own block until its seller takes the new one: the page Storefront offers it, in the CMS's own window
+   "check and repair". A block somebody edited is changed only when they tick it.
 
 A block has no comparison of money, no rule and no query. When one needs a new fact, `Item` gets it.
 
@@ -62,7 +63,16 @@ the preparation of `:public_in_collection` (`Catalogue.Preparations.InCollection
 narrows a collection as it does the shop. Its own order is `:featured`. `MishkaCommerce.public_products_in_collection/3` is for who needs the
 products and no filters. The block `commerce-product-list` takes the collection of the page, or the one a seller names.
 
+## The picture of a product and the choice of an option
+
+Both are the shared look of Commerce (ADR 0046) through `Storefront.Look`: a photo first, else the colour and the icon the seller gave. The
+blocks `commerce-picture` and `commerce-product-options` draw them. A photo of one variant is never shown for another.
+
 ## Traps
+
+- An order that adds up something for each product reads a large store row by row. `Product.sold_lately` adds up once for the store.
+- A word of a search that names both the name and the text (`:*AB`) makes PostgreSQL read each found product again: `Terms.query/2`
+  leaves the places out then.
 
 - A page and a component are compiled into modules of the node: a test that draws one is `async: false`.
 - A field with `filterable? false` cannot stand in the `where` of a trigger or in a plugin's filter, not even without a policy: the job then

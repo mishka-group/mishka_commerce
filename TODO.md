@@ -48,8 +48,6 @@ grep -rn "# TODO" lib
 - The links of a back in stock email, and the form that asks for one, come with the cart's blocks: lane 5.1.
 - A collection has one address in all languages (#7), and no photo of its own: it borrows one of its products (`Storefront.Groups`).
 - "Visits and tags" has no way to the report of visits until Reports exists (#38). The country of a visit is not counted (ADR 0042).
-- A product's picture and an option's choice are the photo and the name (`Storefront.Look`, the block `commerce-picture`) until the
-  shared look of products lands.
 
 ## Emails
 
