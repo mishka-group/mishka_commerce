@@ -53,7 +53,7 @@ defmodule MishkaCommerce.Orders.Changes.Cancelled do
 
   defp holds_money?(%{id: id, site_id: site_id} = order) do
     figures = Pay.figures(site_id, id, order.total)
-    back = Money.add!(figures.refunded, figures.going_back)
+    back = figures.refunded |> Money.add!(figures.going_back) |> Money.add!(figures.credited)
     Amount.compare(figures.paid, back) == :gt or Counting.held?(order)
   end
 

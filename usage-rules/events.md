@@ -75,8 +75,8 @@ What an order takes, ships or gives back is not asked here.
 
 | Question | Status | Comes with lane | Will let you change |
 |---|---|---|---|
-| `commerce:refund:before_send` | not yet | 6.2 refunds | nothing |
-| `commerce:return:before_accept` | not yet | 6.2 returns | nothing |
+| `commerce:refund:before_send` | now | `order`; `amount`; `return_id`: the return it is for, or `nil` | nothing | no money goes back and no store credit is given, and the person reads the sentence |
+| `commerce:return:before_accept` | now | `return`: a `MishkaCommerce.Returns.ReturnFacts` | nothing | the return stays as it was asked, and the person reads the sentence on `state` |
 | `commerce:io:before_import` | not yet | 8.1 import and export | `rows` |
 | `commerce:io:before_export` | not yet | 8.1 import and export | `rows` |
 | `commerce:store:before_close` | not yet | 7.4 stores | nothing |
@@ -164,11 +164,11 @@ A `shipment` never has a name, an address or the number to follow it with: such 
 | Notice | Status | Comes with lane |
 |---|---|---|
 | `commerce:cart:left` | not yet | 6.3 abandoned carts |
-| `commerce:refund:sent` | not yet | 6.2 refunds |
+| `commerce:refund:sent` | now | `order`; `amount`; `return_id` when it was for a return | a person gave money or store credit back, once for each time |
 | `commerce:payout:paid` | not yet | 7.1 payouts |
 | `commerce:payout:failed` | not yet | 7.1 payouts |
-| `commerce:return:asked` | not yet | 6.2 returns |
-| `commerce:return:received` | not yet | 6.2 returns |
+| `commerce:return:asked` | now | `return`: a `MishkaCommerce.Returns.ReturnFacts` | a buyer, or a person of the store for them, asked to send something back |
+| `commerce:return:received` | now | `return` | a person said that it came back |
 | `commerce:customer:erased` | not yet | 6.4 privacy |
 | `commerce:store:closed` | not yet | 7.4 stores |
 | `commerce:plan:changed` | not yet | 7.4 plan |

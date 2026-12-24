@@ -35,6 +35,8 @@ turns it on and off on the page Extend, for each store. Commerce is not changed.
 | [product_kind.md](product_kind.md) | A kind of product | `MishkaCommerce.Plugin.ProductKind` |
 | [question.md](question.md) | A question | `MishkaCommerce.Plugin.Question` |
 | [rate.md](rate.md) | A kind of delivery rate | `MishkaCommerce.Plugin.Rate` |
+| [return_reason.md](return_reason.md) | A reason for a return | `MishkaCommerce.Plugin.ReturnReason` |
+| [return_way.md](return_way.md) | A way something comes back | `MishkaCommerce.Plugin.ReturnWay` |
 | [rule_part.md](rule_part.md) | A part of an automatic rule | `MishkaCommerce.Plugin.RulePart` |
 | [search_source.md](search_source.md) | A search for the shop | `MishkaCommerce.Plugin.SearchSource` |
 | [segment_field.md](segment_field.md) | A field for a segment of buyers | `MishkaCommerce.Plugin.SegmentField` |

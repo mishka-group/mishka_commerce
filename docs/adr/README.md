@@ -88,5 +88,7 @@ first ones were written with the plan in `docs/plan/`.
 | [0101](0101-who-packs-reads-the-order-through-a-window-of-its-own.md) | Who packs reads the order through a window of its own | delivery, permissions |
 | [0102](0102-what-a-courier-says-is-written-once.md) | What a courier says is written once, and the furthest wins | delivery, plugins |
 | [0103](0103-sending-it-again-is-an-order-for-nothing.md) | Sending the items again is an order for nothing | delivery, orders |
+| [0120](0120-a-return-is-settled-in-three-presses.md) | A return is settled in three presses | returns |
+| [0121](0121-money-kept-for-store-credit-is-noted-on-its-payment.md) | Money kept for store credit is noted on its payment | returns, pay |
 
 Take the highest number you can see on every open branch and add one.

@@ -60,6 +60,7 @@ defmodule MishkaCommerce.Stock do
   import Ash.Expr, only: [expr: 1]
   require Ash.Query
 
+  alias Ash.Error.Changes.InvalidChanges
   alias MishkaCmsCore.Localized
   alias MishkaCommerce.Catalogue.OnSale
   alias MishkaCommerce.Events
@@ -406,6 +407,23 @@ defmodule MishkaCommerce.Stock do
            {:ok, moves} <- Ledger.write(entries, facts(source, opts), site_id) do
         Signals.look(Map.keys(wanted), site_id)
         moves
+      end
+    end)
+  end
+
+  @doc "Takes what `put_back/3` put on the shelf as the group `group_id` off it again. Refused once it is sold or held."
+  @spec take_back(String.t(), String.t(), keyword()) :: {:ok, [StockMove.t()]} | {:error, term()}
+  def take_back(group_id, site_id, opts) do
+    facts = %{actor_id: opts[:actor_id], note: opts[:note], group_id: Ash.UUIDv7.generate()}
+
+    Ash.transact(@tables, fn ->
+      case Ledger.undo(group_id, facts, site_id) do
+        {:ok, moves} ->
+          moves |> Enum.map(& &1.variant_id) |> Signals.look(site_id)
+          moves
+
+        {:error, _field, sentence} ->
+          {:error, InvalidChanges.exception(fields: [:state], message: sentence)}
       end
     end)
   end

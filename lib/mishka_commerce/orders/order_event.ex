@@ -36,7 +36,16 @@ defmodule MishkaCommerce.Orders.OrderEvent do
   alias MishkaCommerce.Resources.Calculations.DoneBy
 
   @kinds [:placed, :money, :step, :step_back, :hold, :release] ++
-           [:goes_on_unpaid, :cancelled, :note, :changed, :risk_answered, :look_again, :parcel]
+           [
+             :goes_on_unpaid,
+             :cancelled,
+             :note,
+             :changed,
+             :risk_answered,
+             :look_again,
+             :parcel,
+             :return
+           ]
   @doers [:person, :buyer, :money, :system]
   @needed dgettext_noop("errors", "is required")
 

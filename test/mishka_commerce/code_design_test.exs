@@ -22,6 +22,8 @@ defmodule MishkaCommerce.CodeDesignTest do
       "it asks before the lock on the cart, about a sum that is written nowhere yet",
     "lib/mishka_commerce/delivery/__changes/labelled.ex" =>
       "a job that is refused keeps the reason on its parcel, where an error would be tried again",
+    "lib/mishka_commerce/orders/giving_back.ex" =>
+      "the money went outside any action, so what left is told once it was counted",
     "lib/mishka_commerce/mail/sending.ex" =>
       "the plugin may change the words of an email, outside the transaction that hands it over",
     "lib/mishka_commerce/offers/offers.ex" =>
@@ -63,6 +65,7 @@ defmodule MishkaCommerce.CodeDesignTest do
       "a form with no table: `Delivery.Changes.Packed` checks each count",
     {MishkaCommerce.Delivery.PickRow, :look} => "read of an order's line, which keeps it",
     {MishkaCommerce.Delivery.ShipmentLine, :look} => "a copy of the order's line",
+    {MishkaCommerce.Returns.ReturnLine, :look} => "a copy of the order's line",
     {MishkaCommerce.Delivery.ToSend, :delivery} => "read of the order, which keeps its shape",
     {MishkaCommerce.Delivery.ToSend, :ship_to} => "read of the order, which keeps its shape",
     {MishkaCommerce.Extend.Happening, :facts} =>

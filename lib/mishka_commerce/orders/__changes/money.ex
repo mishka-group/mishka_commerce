@@ -16,6 +16,7 @@ defmodule MishkaCommerce.Orders.Changes.Money do
   alias MishkaCommerce.Amount
   alias MishkaCommerce.Orders.Changes.Happened
   alias MishkaCommerce.Orders.Signals
+  alias MishkaCommerce.Returns.Noting
 
   @counted [:payment_state, :paid, :refunded, :disputed]
 
@@ -80,6 +81,7 @@ defmodule MishkaCommerce.Orders.Changes.Money do
     }
 
     with {:ok, _event} <- Happened.write(order, :money, %{by: :money, facts: facts, at: now}),
+         {:ok, _note} <- Noting.write(order, more(order.refunded, before.refunded), :money),
          :ok <- Ash.Signals.emit(changeset, Signals, :order_money, signal, authorize?: false) do
       {:ok, Ash.Resource.put_metadata(order, :money_before, before)}
     end

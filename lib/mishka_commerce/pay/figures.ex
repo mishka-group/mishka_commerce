@@ -23,6 +23,11 @@ defmodule MishkaCommerce.Pay.Figures do
     field :paid, struct(), doc: "Taken, whatever went back since."
     field :refunded, struct(), doc: "Given back, as the provider says."
     field :going_back, struct(), doc: "Asked to be given back, and not in the provider's sum yet."
+
+    field :credited, struct(),
+      doc:
+        "Kept for good, since the buyer got store credit for it (`MishkaCommerce.Returns.Settling`)."
+
     field :coming, struct(), doc: "Held on a card, or waited for by hand."
     field :owed, struct(), doc: "Still to be paid. Never below zero."
     field :to_ask, struct(), doc: "What a new payment may ask for: `owed` less `coming`."
@@ -73,6 +78,7 @@ defmodule MishkaCommerce.Pay.Figures do
         paid: paid,
         refunded: refunded,
         going_back: going_back,
+        credited: together(payments, currency, &credited/1),
         coming: coming,
         owed: owed,
         to_ask: Amount.left(owed, coming),
@@ -112,6 +118,10 @@ defmodule MishkaCommerce.Pay.Figures do
   @spec left(Payment.t()) :: Money.t()
   def left(payment) do
     back = Money.add!(Pay.refunded(payment), GoingBack.asked(payment))
-    payment |> taken() |> Amount.left(back)
+    payment |> taken() |> Amount.left(back) |> Amount.left(credited(payment))
   end
+
+  @doc "What the store keeps of a payment for good, since its buyer got store credit for it."
+  @spec credited(Payment.t()) :: Money.t()
+  def credited(%{credited: credited, currency: currency}), do: Amount.of(currency, credited)
 end

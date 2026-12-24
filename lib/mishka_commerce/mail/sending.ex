@@ -170,17 +170,19 @@ defmodule MishkaCommerce.Mail.Sending do
       days: days(order, site_id),
       test: letter.test,
       stop: stop(kind, letter, to),
-      button: button(kind, order)
+      button: button(kind, letter, order)
     }
 
     with {:ok, link} <- link(kind, letter, order), do: {:ok, Map.put(base, :link, link)}
   end
 
-  defp button(%{key: key}, %{} = order) when key in @to_pay do
+  defp button(%{key: "retok"}, %{link: link}, _order) when link in [nil, ""], do: "See the order"
+
+  defp button(%{key: key}, _letter, %{} = order) when key in @to_pay do
     if BehindLink.ways(order) == [], do: "See the order"
   end
 
-  defp button(_kind, _order), do: nil
+  defp button(_kind, _letter, _order), do: nil
 
   defp days(%{unpaid_until: %DateTime{} = until}, _site_id),
     do: until |> DateTime.diff(DateTime.utc_now(), :hour) |> Kernel./(24) |> ceil() |> max(1)

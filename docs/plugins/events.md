@@ -21,9 +21,9 @@ You answer before it happens. A plugin that fails, or is too slow, refuses. The 
 | `commerce:order:before_step` | now | Before an order reaches a step | nothing |
 | `commerce:order:before_change` | now | Before an order is held, let go or cancelled | nothing |
 | `commerce:order:before_refund` | now | Before money of an order goes back | nothing |
-| `commerce:refund:before_send` | not yet | Before a refund is sent | nothing |
+| `commerce:refund:before_send` | now | Before a refund is sent | nothing |
 | `commerce:tax:before_calculate` | now | Before the tax is worked out | `lines` |
-| `commerce:return:before_accept` | not yet | Before a return is accepted | nothing |
+| `commerce:return:before_accept` | now | Before a return is accepted | nothing |
 | `commerce:shipment:before_label` | now | Before a label is bought | nothing |
 | `commerce:discount:before_apply` | now | Before a discount takes money off | `amount` |
 | `commerce:customer:before_merge` | now | Before two buyers become one | nothing |
@@ -64,11 +64,11 @@ It happened. What you answer is not read. The contract is [notice](notice.md).
 | `commerce:order:changed` | now | An order was held, let go or cancelled | `order.cancelled` |
 | `commerce:order:step_done` | now | An order reached a step | `order.step_changed`, `order.shipped`, `order.delivered` |
 | `commerce:order:refunded` | now | Money of an order went back | `refund.created` |
-| `commerce:refund:sent` | not yet | A refund was sent | - |
+| `commerce:refund:sent` | now | A refund was sent | - |
 | `commerce:payout:paid` | not yet | A payout reached the bank | - |
 | `commerce:payout:failed` | not yet | A payout failed | - |
-| `commerce:return:asked` | not yet | A buyer asked to send something back | - |
-| `commerce:return:received` | not yet | A return arrived | - |
+| `commerce:return:asked` | now | A buyer asked to send something back | `return.opened` |
+| `commerce:return:received` | now | A return arrived | - |
 | `commerce:shipment:moved` | now | A parcel moved | - |
 | `commerce:shipment:changed` | now | A parcel has another courier or number | - |
 | `commerce:shipment:quiet` | now | Nothing was heard of a parcel for too long | `shipment.slow` |
@@ -93,8 +93,8 @@ It happened. What you answer is not read. The contract is [notice](notice.md).
 | `commerce:shipping:rates` | now | A kind of delivery rate | [rate](rate.md) |
 | `commerce:shipping:carriers` | now | A courier | [carrier](carrier.md) |
 | `commerce:shipping:distances` | now | A way to measure a distance | [distance](distance.md) |
-| `commerce:returns:reasons` | not yet | A reason for a return | - |
-| `commerce:returns:ways` | not yet | A way to settle a return | - |
+| `commerce:returns:reasons` | now | A reason for a return | [return_reason](return_reason.md) |
+| `commerce:returns:ways` | now | A way something comes back | [return_way](return_way.md) |
 | `commerce:segments:fields` | now | A field for a segment of buyers | [segment_field](segment_field.md) |
 | `commerce:discount:kinds` | now | A kind of discount | [discount_kind](discount_kind.md) |
 | `commerce:payments:providers` | not yet | A payment provider | - |

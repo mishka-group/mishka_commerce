@@ -62,6 +62,7 @@ defmodule MishkaCommerce.TenantTest do
   alias MishkaCommerce.Offers.{Discount, DiscountCode, DiscountUse}
   alias MishkaCommerce.Orders.{Flow, FlowStep, Order, OrderEvent, OrderLine, Placing}
   alias MishkaCommerce.Pay
+  alias MishkaCommerce.Returns.{CreditNote, ReasonRow, Return, ReturnLine}
   alias MishkaCommerce.Stock
   alias MishkaCommerce.Storefront.{FeedPart, ProductFeed, SearchTerm, VisitDay}
 
@@ -243,6 +244,52 @@ defmodule MishkaCommerce.TenantTest do
       position: 0,
       name: "Mug",
       quantity: 1
+    })
+  end
+
+  def row(Return, store) do
+    nothing = Money.new(:USD, 0)
+
+    parcel_row(Return, store, %{
+      order_id: order(store).id,
+      reason: "mistake",
+      reason_label: "Ordered by mistake",
+      wants: :money,
+      asked_wants: :money,
+      way_back: "label",
+      asked_way: "label",
+      asked_by: :buyer,
+      items: nothing,
+      delivery_back: nothing
+    })
+  end
+
+  def row(ReturnLine, store) do
+    parcel_row(ReturnLine, store, %{
+      return_id: row(Return, store).id,
+      order_line_id: Ash.UUID.generate(),
+      position: 0,
+      name: "Mug",
+      quantity: 1,
+      bought: 1,
+      amount: Money.new(:USD, 0)
+    })
+  end
+
+  def row(CreditNote, store) do
+    parcel_row(CreditNote, store, %{
+      order_id: order(store).id,
+      number: "CN-#{System.unique_integer([:positive])}",
+      amount: Money.new(:USD, 1),
+      kind: :money
+    })
+  end
+
+  def row(ReasonRow, store) do
+    parcel_row(ReasonRow, store, %{
+      key: "own:#{System.unique_integer([:positive])}",
+      label: "It is chipped",
+      own: true
     })
   end
 
