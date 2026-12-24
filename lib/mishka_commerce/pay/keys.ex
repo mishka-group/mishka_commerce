@@ -94,6 +94,11 @@ defmodule MishkaCommerce.Pay.Keys do
   @spec by_hand?(String.t()) :: boolean()
   def by_hand?(provider), do: match?({:ok, _provider}, Provider.capable(provider, :by_hand))
 
+  @doc "The attribute of a connection that holds a set of keys."
+  @spec attribute(:test | :live) :: :test_keys | :live_keys
+  def attribute(:test), do: :test_keys
+  def attribute(:live), do: :live_keys
+
   @doc """
   The set a value of field `name` belongs to by the way it is written, or nil when it does not say
   (`MishkaPay.Credentials.Field.mode_of/2`, which mishka_pay 0.0.4 does not have).

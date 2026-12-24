@@ -62,11 +62,12 @@ defmodule MishkaCommerceWeb.FieldTypes.StructFields do
   @doc "The options of the field `name` of the form in `state`: `opts`, and which secrets are kept already."
   @spec options(map(), atom(), keyword()) :: keyword()
   def options(state, name, opts) do
-    held = state |> record() |> Map.get(name) |> texts()
+    record = record(state)
+    held = record |> Map.get(name) |> texts()
 
     in_record =
       for secret <- opts |> Keyword.fetch!(:struct) |> Secret.names(),
-          kept = Secret.kept(held[secret]),
+          kept = kept(record, name, secret, held[secret]),
           into: %{},
           do: {secret, kept}
 
@@ -78,6 +79,11 @@ defmodule MishkaCommerceWeb.FieldTypes.StructFields do
 
     Keyword.put(opts, :kept, Map.merge(in_record, hinted))
   end
+
+  defp kept(%_resource{} = record, name, secret, sealed),
+    do: Secret.kept(sealed, Secret.place(record, name, secret))
+
+  defp kept(_no_record, _name, _secret, _sealed), do: false
 
   defp record(%{form: %{data: %_resource{} = record}}), do: record
   defp record(_no_record), do: %{}

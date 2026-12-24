@@ -371,11 +371,14 @@ defmodule MishkaCommerceWeb.UIAdapter do
   value. Whether one is kept is read from the form's record, never taken from the caller.
   """
   def password_input(%{state: %{form: %{data: data}} = state, field: %{field: name}} = assigns) do
-    record = if is_struct(data), do: data, else: %{}
+    kept =
+      if is_struct(data),
+        do: data |> Map.get(name) |> Secret.kept(Secret.place(data, name)),
+        else: false
 
     assigns
     |> assign(
-      kept: record |> Map.get(name) |> Secret.kept(),
+      kept: kept,
       round: Pieces.round(state)
     )
     |> Pieces.secret_input()

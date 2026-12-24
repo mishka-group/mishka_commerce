@@ -26,6 +26,8 @@ defmodule MishkaCommerce.Resources.Changes.SealSecrets do
     * **It refuses rather than guesses.** Whatever is still a plain secret after the sealing refuses the save:
       one in a nested map or a list, one under a name the struct does not have, one that is no text. So does
       an upsert action, which cannot know the row it lands on.
+    * **A sealed text is taken for one only when it is the row's own.** Code that writes back what it read changes nothing. Any other
+      text is a new secret, sealed as it was typed, also one that looks sealed: so nobody brings the secret of another row here.
     * **A secret that cannot be read any more stays as it is.** Nothing here opens it, and the form says that
       it must be typed again.
     * **It is never skipped.** It has no atomic form, so an update needs `require_atomic? false`, and an atomic
@@ -100,7 +102,10 @@ defmodule MishkaCommerce.Resources.Changes.SealSecrets do
     end
   end
 
-  defp seal(value, nil, _changeset, _attribute), do: seal(value)
+  defp seal(value, nil, changeset, attribute) do
+    with {:ok, now} <- now(changeset, attribute),
+         do: secret(value, now, place(changeset, attribute))
+  end
 
   defp seal(value, choose, changeset, attribute) when is_function(choose, 1),
     do: seal(value, choose.(changeset) || :none, changeset, attribute)
@@ -116,7 +121,7 @@ defmodule MishkaCommerce.Resources.Changes.SealSecrets do
     with false <- plain?(Map.take(rest, fields), :fields),
          false <- plain?(Map.drop(rest, fields), :unknown),
          {:ok, now} <- now(changeset, attribute),
-         {:ok, secrets} <- secrets(names, typed, texts(now)) do
+         {:ok, secrets} <- secrets(names, typed, texts(now), &place(changeset, attribute, &1)) do
       {:ok, Map.merge(rest, secrets)}
     else
       _refused -> :unsealed
@@ -125,9 +130,14 @@ defmodule MishkaCommerce.Resources.Changes.SealSecrets do
 
   defp seal(_value, _struct, _changeset, _attribute), do: :unsealed
 
-  defp secrets(names, typed, now) do
+  defp place(%{resource: resource} = changeset, attribute, name \\ nil) do
+    site_id = changeset.tenant || Changeset.get_attribute(changeset, :site_id)
+    Secret.place({resource, site_id}, attribute, name)
+  end
+
+  defp secrets(names, typed, now, place) do
     Enum.reduce_while(names, {:ok, %{}}, fn name, {:ok, sealed} ->
-      case secret(Map.get(typed, name, ""), now[name]) do
+      case secret(Map.get(typed, name, ""), now[name], place.(name)) do
         {:ok, nil} -> {:cont, {:ok, sealed}}
         {:ok, secret} -> {:cont, {:ok, Map.put(sealed, name, secret)}}
         :unsealed -> {:halt, :unsealed}
@@ -135,22 +145,15 @@ defmodule MishkaCommerce.Resources.Changes.SealSecrets do
     end)
   end
 
-  defp secret(nil, _now), do: {:ok, nil}
-  defp secret("", now), do: {:ok, now}
-  defp secret(now, now), do: {:ok, now}
-  defp secret(typed, _now), do: seal(typed)
+  defp secret(nil, _now, _place), do: {:ok, nil}
+  defp secret(same, now, _place) when same in ["", now] and now in [nil, ""], do: {:ok, now}
+  defp secret(same, now, place) when same in ["", now], do: {:ok, Secret.renewed(now, place)}
+  defp secret(%Secret{} = typed, _now, place), do: {:ok, Secret.seal(Secret.reveal(typed), place)}
 
-  # Code that writes back what it read hands a sealed text, which is not sealed twice.
-  defp seal(%Secret{} = secret), do: {:ok, Secret.seal(Secret.reveal(secret))}
+  defp secret(typed, _now, place) when is_binary(typed) and typed != "",
+    do: {:ok, Secret.seal(typed, place)}
 
-  defp seal(text) when is_binary(text) and text != "" do
-    case Secret.open(text) do
-      {:ok, _already_sealed} -> {:ok, text}
-      :unreadable -> {:ok, Secret.seal(text)}
-    end
-  end
-
-  defp seal(_no_text), do: :unsealed
+  defp secret(_no_text, _now, _place), do: :unsealed
 
   defp plain?(%Secret{}, _where), do: true
   defp plain?(%_struct{}, _where), do: false
@@ -176,7 +179,7 @@ defmodule MishkaCommerce.Resources.Changes.SealSecrets do
          do: {:ok, Map.get(row, attribute)}
   end
 
-  defp now(_new_row, _attribute), do: {:ok, %{}}
+  defp now(_new_row, _attribute), do: {:ok, nil}
 
   defp events_first(:for_update, resource, "" <> _ = site_id),
     do: EventLock.wait(resource, site_id)

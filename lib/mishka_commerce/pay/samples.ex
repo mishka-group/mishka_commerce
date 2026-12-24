@@ -129,7 +129,7 @@ defmodule MishkaCommerce.Pay.Samples do
   defp keyless(%{site_id: site_id}) do
     for %{test_keys: %{"secret_key" => key}} = connection <-
           Ash.read!(Connection, tenant: site_id, authorize?: false),
-        Secret.open(key) == {:ok, @no_key},
+        Secret.open(key, Secret.place(connection, :test_keys, "secret_key")) == {:ok, @no_key},
         do: Ash.Seed.update!(connection, %{test_keys: %{}}, tenant: site_id)
   end
 
