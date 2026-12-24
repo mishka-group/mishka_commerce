@@ -6,7 +6,7 @@ To work here, start with [the guide of the area](../agents/storefront.md), "What
 
 - `commerce-paused-note` asks the state of the store again, one query a page: it is given no visitor, and a site keeps its own copy of a
   block, so the change belongs to a next version of that block.
-- What a visitor is told of the stock (`Stock.notes/2`) is still the dearest single question, about 150,000 reductions for any number of
+- What a visitor is told of the stock (`Stock.notes/2`) is still the dearest single question, about 160,000 reductions for any number of
   variants. Most of it is the units a set allows, which Ash builds each time.
 - The CMS reads a page twice for a visit, for its HTML and for its socket.
 
@@ -32,11 +32,10 @@ One guest, one page, from its source to its last block, before and after. Reduct
 
 | Page, with 8 products | Reductions before | Reductions after |
 |---|---|---|
-| the shop | 1,077,000 | 844,000 |
-| a product | 1,910,000 | 1,328,000 |
-| a collection | 879,000 | 810,000 |
+| the shop | 1,077,000 | 782,000 |
+| a product | 1,910,000 | 1,226,000 |
+| a collection | 879,000 | 758,000 |
 
-The last cure, one sum for the units, takes about 50,000 more off each question about the stock and is not in the second table.
 The language of a page costs nothing that can be measured.
 
 `test/mishka_commerce/storefront/page_reads_test.exs` holds the number of queries with 1, 8 and 100 products.
