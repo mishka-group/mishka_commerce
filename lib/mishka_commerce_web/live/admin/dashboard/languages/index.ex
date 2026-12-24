@@ -36,7 +36,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Languages.Index do
   alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, Windows}
-  alias MishkaCommerce.{Amount, Money, Permissions, Plugins, Settings, Topics}
+  alias MishkaCommerce.{Amount, Permissions, Plugins, Settings, Topics}
   alias MishkaCommerce.Helpers.Currencies
   alias MishkaCommerce.Plugin.Market
   alias MishkaCommerce.Store.Helpers.{FixedTexts, Rates, RuntimeWords, ShopLanguages, ShopTexts}

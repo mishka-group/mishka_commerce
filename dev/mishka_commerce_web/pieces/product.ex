@@ -259,7 +259,7 @@ defmodule MishkaCommerceWeb.Pieces.Product do
 
   @doc false
   def price_cell(record, _state),
-    do: %{type: :number, min: 0, step: "0.01", value: MishkaCommerce.Money.amount(record.price)}
+    do: %{type: :number, min: 0, step: "0.01", value: record.price.amount}
 
   @doc false
   def shelf_cell(_record, _state), do: %{type: :number, min: 0, step: 1}

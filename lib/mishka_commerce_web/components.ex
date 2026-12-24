@@ -29,8 +29,8 @@ defmodule MishkaCommerceWeb.Components do
   alias MishkaCmsCore.Runtime.Authoring.Icons, as: Library
   alias MishkaCmsCore.Runtime.Media.Derivatives
   alias MishkaCmsCoreWeb.Live.Admin.LivePage
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Catalogue.Look
-  alias MishkaCommerce.Money
   alias MishkaCommerceWeb.{Design, ThumbBar}
   alias MishkaCommerceWeb.UIAdapter.Icons
   alias Phoenix.LiveView.JS
@@ -663,7 +663,7 @@ defmodule MishkaCommerceWeb.Components do
   An amount of money in the reader's way of writing it, kept on one line and never mirrored in a
   right-to-left page. Nothing for `nil`.
   """
-  attr(:money, :any, required: true, doc: "a `MishkaCommerce.Money`, or nil")
+  attr(:money, :any, required: true, doc: "an amount (`MishkaCommerce.Amount`), or nil")
   attr(:strong, :boolean, default: true)
   attr(:class, :any, default: nil)
 
@@ -678,7 +678,7 @@ defmodule MishkaCommerceWeb.Components do
         @strong && [space_font(), "text-[13px] font-semibold tracking-[-0.02em] text-[#17161a]"],
         @class
       ]}
-    >{Money.format(@money)}</bdi>
+    >{Amount.words(@money)}</bdi>
     """
   end
 

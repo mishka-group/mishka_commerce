@@ -20,7 +20,7 @@ defmodule MishkaCommerce.Store.Helpers.ChangeWords do
   alias MishkaCmsCore.Settings
   alias MishkaCommerce.Catalogue.{Collection, Product, Variant}
   alias MishkaCommerce.Delivery.{Box, LocalDelivery, PickupPoint, ShippingRate, ShippingZone}
-  alias MishkaCommerce.Money
+  alias MishkaCommerce.Helpers.Currencies
   alias MishkaCommerce.Offers.Discount
   alias MishkaCommerce.Orders.FlowStep
   alias MishkaCommerce.Pay.{Connection, TaxRegistration, Way}
@@ -196,7 +196,7 @@ defmodule MishkaCommerce.Store.Helpers.ChangeWords do
     do: gettext("Order prefix set to {$prefix}", prefix: prefix)
 
   defp profile(:change_currency, %{"currency" => code}),
-    do: gettext("The store charges in {$currency}", currency: Money.currency_name(code))
+    do: gettext("The store charges in {$currency}", currency: Currencies.name(code))
 
   defp profile(_details, _data), do: gettext("The details of the store were changed")
 

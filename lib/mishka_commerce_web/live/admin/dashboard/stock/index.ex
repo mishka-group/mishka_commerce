@@ -35,7 +35,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
 
   alias MishkaCmsCore.Localized
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, LivePage, Windows}
-  alias MishkaCommerce.{Events, Failure, Money, Stock}
+  alias MishkaCommerce.{Amount, Events, Failure, Stock}
   alias MishkaCommerce.Helpers.{Bidi, Reader}
 
   alias MishkaCommerce.Stock.{
@@ -565,7 +565,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
     [
       %{
         label: gettext("Stock at cost"),
-        value: Money.format(money),
+        value: Amount.words(money),
         note: worth_note(without, all?),
         icon: "coin",
         tone: :mute,

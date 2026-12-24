@@ -20,4 +20,17 @@ defmodule MishkaCommerce.Helpers.CurrenciesTest do
     names = for {name, _code} <- Currencies.options(), do: name
     assert names == Localized.sort(names)
   end
+
+  test "a code is kept in capitals, one out of use too, and what is no currency is refused" do
+    assert Currencies.code(:currency, "usd") == {:ok, :currency, "USD"}
+    assert Currencies.code(:currency, "DEM") == {:ok, :currency, "DEM"}
+
+    for wrong <- ["XYZ1", "", nil, 5],
+        do: assert({:error, :currency, "" <> _} = Currencies.code(:currency, wrong))
+  end
+
+  test "a currency has a name in words, and one nobody knows is its code" do
+    assert Currencies.name("USD") == "US dollar"
+    assert Currencies.name("XYZ1") == "XYZ1"
+  end
 end

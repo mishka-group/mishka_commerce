@@ -20,8 +20,7 @@ defmodule MishkaCommerceWeb.Parts.Store.Details do
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCmsCore.Runtime.States.SiteState
   alias MishkaCmsCore.Settings
-  alias MishkaCommerce.Helpers.{Bidi, TimeZones}
-  alias MishkaCommerce.Money
+  alias MishkaCommerce.Helpers.{Bidi, Currencies, TimeZones}
   alias MishkaCommerce.Store.{CurrencyForm, StoreProfile}
   alias MishkaCommerce.Store.Validations.NoAmounts
   alias MishkaCommerceWeb.Components
@@ -53,7 +52,7 @@ defmodule MishkaCommerceWeb.Parts.Store.Details do
       :ok,
       gettext("{$store} charges in {$currency} now.",
         store: socket.assigns.context.site_name,
-        currency: Money.currency_name(code)
+        currency: Currencies.name(code)
       )
     )
 
@@ -110,7 +109,7 @@ defmodule MishkaCommerceWeb.Parts.Store.Details do
       ],
       [
         {"currency", gettext("Currency"),
-         "#{profile.currency}, #{Money.currency_name(profile.currency)}"},
+         "#{profile.currency}, #{Currencies.name(profile.currency)}"},
         {"language", gettext("Main language"), Languages.name(main)},
         {"time-zone", gettext("Time zone"), TimeZones.name(profile.time_zone)},
         {"weights", gettext("Weights"), weights(profile.weight_unit)}
