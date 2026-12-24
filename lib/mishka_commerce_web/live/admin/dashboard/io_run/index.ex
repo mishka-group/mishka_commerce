@@ -21,6 +21,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.IoRun.Index do
 
   on_mount(MishkaCmsCore.Accounts.AdminSite)
 
+  require Ash.Query
+
   alias MishkaCmsCore.ErrorsExceptions.NotFoundError
   alias MishkaCmsCore.Localized
   alias MishkaCommerce.Helpers.{Reader, TimeZones}
@@ -65,8 +67,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.IoRun.Index do
              %{},
              Reader.opts(user)
            )
+           |> Ash.Query.filter(id == ^id)
            |> Ash.Query.load(:has_file)
-           |> Ash.get(id) do
+           |> Ash.read_one() do
       run
     else
       _none -> nil

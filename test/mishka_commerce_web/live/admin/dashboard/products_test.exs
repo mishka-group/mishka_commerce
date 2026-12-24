@@ -694,6 +694,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
       keeper = Test.actor(store, @keeper)
       asked = %{task: :export, list: "products"}
       run = MishkaCommerce.start_run!(asked, tenant: site.id, actor: keeper)
+      assert :ok = Running.go(run)
+      run = Ash.get!(Run, run.id, tenant: site.id, actor: keeper)
       day = zone |> DateTime.now!() |> DateTime.to_date() |> Date.to_iso8601()
       assert run.file_name == "products-#{day}.csv"
     end

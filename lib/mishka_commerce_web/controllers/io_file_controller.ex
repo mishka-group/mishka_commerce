@@ -15,6 +15,8 @@ defmodule MishkaCommerceWeb.IoFileController do
 
   import Plug.Conn
 
+  require Ash.Query
+
   alias MishkaCmsCore.ErrorsExceptions.NotFoundError
   alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerce.Io.{Files, Formats, Run}
@@ -41,8 +43,9 @@ defmodule MishkaCommerceWeb.IoFileController do
   defp run(id, %{site_id: site_id} = user) do
     Run
     |> Ash.Query.for_read(Reader.action(site_id, :read, :master_read), %{}, Reader.opts(user))
+    |> Ash.Query.filter(id == ^id)
     |> Ash.Query.load(:has_file)
-    |> then(&Ash.get(&1, id))
+    |> Ash.read_one()
   end
 
   defp hand_over(conn, run) do

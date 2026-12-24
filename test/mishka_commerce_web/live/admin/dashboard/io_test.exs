@@ -11,14 +11,17 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.IoTest do
 
   alias MishkaCmsCore.ErrorsExceptions.NotFoundError
   alias MishkaCmsCore.Test.{Admin, Factory}
-  alias MishkaCommerce.Io.{Files, Run, Running}
+  alias MishkaCommerce.Io.{Files, Running}
   alias MishkaCommerce.Test
   alias MishkaCommerce.Test.World
+
+  alias MishkaGervaz.Form.Web.UploadHelpers
 
   @moduletag :store
   @path "/admin/dashboard/commerce/io"
   @keeper ["admin:dashboard:commerce:customer"]
   @form "#commerce-customers-io-form"
+  @upload UploadHelpers.namespaced_upload_name(:files, "commerce-customers-io-form")
 
   setup %{store: store, site: site} do
     world = %{World.world() | here: :shop, stores: %{shop: store}}
@@ -57,7 +60,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.IoTest do
 
   defp upload(view, name, text) do
     view
-    |> file_input("#{@form} form", :files, [%{name: name, content: text, type: "text/csv"}])
+    |> file_input("#{@form} form", @upload, [%{name: name, content: text, type: "text/csv"}])
     |> render_upload(name)
 
     view

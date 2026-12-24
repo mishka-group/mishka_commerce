@@ -100,9 +100,9 @@ defmodule MishkaCommerceWeb.Parts.Io.RunCells do
   def count(%{read: read}), do: Localized.number(read)
 
   @doc "When it was asked for."
-  @spec asked(map()) :: Phoenix.LiveView.Rendered.t()
-  def asked(run) do
-    assigns = %{__changed__: nil, ago: Localized.ago(run.inserted_at)}
+  @spec asked(DateTime.t()) :: Phoenix.LiveView.Rendered.t()
+  def asked(at) do
+    assigns = %{__changed__: nil, ago: Localized.ago(at)}
 
     ~H"""
     <span class="text-[12px] font-medium text-[#6f6d68]">{@ago}</span>
