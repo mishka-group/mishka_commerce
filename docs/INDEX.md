@@ -36,6 +36,7 @@ current. A page that is not reachable from here fails `test/mishka_commerce/agen
 | [agents/money.md](agents/money.md) | every amount: its type, sums, filters, rounding, words, and the traps | current; an area moves to it one at a time |
 | [agents/store.md](agents/store.md) | the store, settings, languages, currencies | current |
 | [agents/storefront.md](agents/storefront.md) | what a visitor sees: blocks, pages, search, feeds, SEO, and what the cart gets | current |
+| [agents/io.md](agents/io.md) | import and export: the runs, the files, a list and its columns, formats and sources | current |
 | [agents/numbers.md](agents/numbers.md) | day totals, every sum of a page, the Overview, the bell, the search at the top | current |
 | [agents/extend.md](agents/extend.md) | the list of plugins, their switch, runs and settings; API keys and webhooks | current |
 | [agents/mail.md](agents/mail.md) | the emails: which there are, how one is sent once, the page Emails | current |
@@ -95,6 +96,7 @@ line here, under its area.
 | numbers | [the totals, the Overview, the bell and the search](handoffs/2026-12-24-numbers.md) |
 | extend | [the three pages and their data](handoffs/2026-12-23-extend.md) |
 | custom fields and rules | [data and pages](handoffs/2026-12-24-custom-fields-and-rules.md) |
+| import and export | [the runs, the lists and their form](handoffs/2026-12-24-import-export.md) |
 | getting paid | [the core](handoffs/2026-12-22-getting-paid.md), [the pages put right](handoffs/2026-12-22-payfix.md) |
 | discounts and segments | [data and pages](handoffs/2026-12-22-discounts-segments.md) |
 | delivery | [data and pages](handoffs/2026-12-22-shipping.md), [parcels, tracking and pickup](handoffs/2026-12-24-parcels.md) |

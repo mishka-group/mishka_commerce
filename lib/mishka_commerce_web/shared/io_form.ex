@@ -28,7 +28,11 @@ defmodule MishkaCommerceWeb.Shared.IoForm do
   alias MishkaCommerceWeb.Shared.FormWindow
 
   @doc "What a button runs to open the form of the list `what`."
-  def open(what), do: FormWindow.open("commerce-#{what}-io-form")
+  def open(what), do: FormWindow.open(id(what))
+
+  @doc "The id of the window of the list `what`."
+  @spec id(String.t()) :: String.t()
+  def id(what), do: "commerce-#{what}-io-form"
 
   attr(:what, :string, required: true, doc: "the list, such as `orders`")
   attr(:title, :string, required: true)
@@ -55,16 +59,19 @@ defmodule MishkaCommerceWeb.Shared.IoForm do
   attr(:find_by, :list, default: [], doc: "`{label, name}` of what tells a row beside its id")
 
   attr(:formats, :list,
-    default: [{"CSV", "csv"}, {"Excel (.xlsx)", "xlsx"}, {"JSON", "json"}],
-    doc: "`{label, key}`, the built-in ones and those of plugins"
+    default: [{"CSV", "csv"}],
+    doc:
+      "`{label, key}`, the built-in ones and those of plugins (`MishkaCommerce.Io.Formats.choices/1`)"
   )
+
+  attr(:sources, :list, default: [], doc: "`{label, key}` of the plugins rows can come from")
 
   @doc "The window with the form."
   def window(assigns) do
     ~H"""
     <.live_component
       module={FormWindow}
-      id={"commerce-#{@what}-io-form"}
+      id={id(@what)}
       resource={IoRequest}
       current_user={@current_user}
       title={@title}
@@ -79,7 +86,11 @@ defmodule MishkaCommerceWeb.Shared.IoForm do
       saving={gettext("Starting…")}
       defaults={
         %{
+          what: @what,
+          site_id: @current_user.site_id,
           only: @only,
+          drafts?: @what == "products",
+          source_choices: sources(@sources),
           rows: @rows,
           row_choices: rows(@counts),
           format_choices: @formats,
@@ -91,6 +102,15 @@ defmodule MishkaCommerceWeb.Shared.IoForm do
     />
     """
   end
+
+  defp sources(plugins) do
+    [{gettext("A file on this device"), "file"}, {gettext("A link to a file"), "link"} | plugins]
+  end
+
+  defp rows(%{all: nil, shown: nil, ticked: nil}), do: [{gettext("Everything"), "all"}]
+
+  defp rows(%{all: nil} = counts),
+    do: [{gettext("Everything"), "all"} | counts |> Map.put(:all, 0) |> rows() |> tl()]
 
   defp rows(counts) do
     for {key, value} <- [all: "all", shown: "shown", ticked: "ticked"],

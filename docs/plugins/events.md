@@ -30,8 +30,8 @@ You answer before it happens. A plugin that fails, or is too slow, refuses. The 
 | `commerce:search:before_query` | now | Before the shop is searched | `query` |
 | `commerce:email:before_send` | now | Before an email leaves | `subject`, `body` |
 | `commerce:fields:before_save` | now | Before custom fields are saved | nothing |
-| `commerce:io:before_import` | not yet | Before a file is imported | `rows` |
-| `commerce:io:before_export` | not yet | Before a file is exported | `rows` |
+| `commerce:io:before_import` | now | Before a file is imported | `rows` |
+| `commerce:io:before_export` | now | Before a file is exported | `rows` |
 | `commerce:extend:before_switch_off` | now | Before a plugin is turned off in a store | nothing |
 | `commerce:store:before_create` | now | Before a site becomes a store | nothing |
 | `commerce:store:before_pause` | now | Before a store stops selling | nothing |
@@ -120,8 +120,8 @@ It happened. What you answer is not read. The contract is [notice](notice.md).
 | `commerce:fields:kinds` | now | A kind of custom field | [field_kind](field_kind.md) |
 | `commerce:fields:records` | not yet | A record with custom fields | - |
 | `commerce:rules:parts` | now | A part of an automatic rule | [rule_part](rule_part.md) |
-| `commerce:io:formats` | not yet | A file format | - |
-| `commerce:io:sources` | not yet | A source to import from | - |
+| `commerce:io:formats` | now | A file format | [io_format](io_format.md) |
+| `commerce:io:sources` | now | A source to import from | [io_source](io_source.md) |
 | `commerce:plan:meters` | not yet | A meter of the plan | - |
 
 ## Places: you draw on a page

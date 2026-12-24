@@ -10,11 +10,10 @@ defmodule MishkaCommerce.Custom.FieldPrivacyTest do
 
   use MishkaCommerce.Test.Case, async: true
 
-  import MishkaCommerce.Test.{Buyers, Catalogue, Custom, Mail, Sales, Storefront}
+  import MishkaCommerce.Test.{Buyers, Catalogue, Custom, Io, Mail, Sales, Storefront}
   alias Ash.Error.Query.NotFound
   alias Ash.Resource.Info
   alias MishkaCommerce.Buyers.Customer
-  alias MishkaCommerce.Catalogue.ProductExport
   alias MishkaCommerce.Custom.{Carriers, Field, FieldValue}
   alias MishkaCommerce.Mail.LinkSource
   alias MishkaCommerce.Orders.Order
@@ -289,8 +288,8 @@ defmodule MishkaCommerce.Custom.FieldPrivacyTest do
 
   test "the file of an export is for who may read the products", %{world: world} do
     clerk = world |> person(:clerk, @extend) |> as()
-    wanted = %{columns: ["name", "custom.shelf"]}
-    refute wanted |> ProductExport.stream(clerk) |> Enum.join() =~ @secret
-    assert wanted |> ProductExport.stream(as(world)) |> Enum.join() =~ @secret
+    wanted = %{task: :export, list: "products", columns: ["name", "custom.shelf"]}
+    assert {:error, _refused} = MishkaCommerce.start_run(wanted, clerk)
+    assert exported(world, "products", columns: wanted.columns) =~ @secret
   end
 end

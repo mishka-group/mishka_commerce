@@ -51,7 +51,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Shipment.Index do
   alias MishkaCommerceWeb.Parts.Catalogue.Margin
   alias MishkaCommerceWeb.Parts.Delivery.{ParcelDesk, ParcelFields, ParcelMoves, ParcelWords}
   alias MishkaCommerceWeb.Parts.Orders.{OrderMoves, OrderWords}
-  alias MishkaCommerceWeb.Shared.{FormWindow, LiveSwitch, StoreName}
+  alias MishkaCommerceWeb.Shared.{FormWindow, IoPage, LiveSwitch, StoreName}
   alias MishkaGervaz.Messages
   alias MishkaGervaz.Table.Web.Live, as: Table
   alias MishkaGervaz.Toast
@@ -207,6 +207,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Shipment.Index do
 
     {:noreply, Ask.ask(socket, confirm, nil, &moved(&1, :open, nil))}
   end
+
+  def handle_event(
+        "export",
+        _params,
+        %{assigns: %{parcel: %{id: id, site_id: site_id}}} = socket
+      ),
+      do: {:noreply, IoPage.export(socket, "parcels", site_id, [id])}
 
   def handle_event("ask_lost", _params, socket) do
     confirm = [

@@ -22,6 +22,10 @@ defmodule MishkaCommerce.CodeDesignTest do
       "it asks before the lock on the cart, about a sum that is written nowhere yet",
     "lib/mishka_commerce/delivery/__changes/labelled.ex" =>
       "a job that is refused keeps the reason on its parcel, where an error would be tried again",
+    "lib/mishka_commerce/io/exporting.ex" =>
+      "the plugin may change the rows of a file, which are written nowhere else",
+    "lib/mishka_commerce/io/importing.ex" =>
+      "the plugin may change the cells of a row, before any action knows what it is",
     "lib/mishka_commerce/mail/sending.ex" =>
       "the plugin may change the words of an email, outside the transaction that hands it over",
     "lib/mishka_commerce/offers/offers.ex" =>
@@ -51,6 +55,8 @@ defmodule MishkaCommerce.CodeDesignTest do
     {MishkaCommerce.Buyers.Customer, :custom} => "the admin's own fields: a schema as data (#56)",
     {MishkaCommerce.Buyers.Segment, :conditions} =>
       "`Condition.builder/1` with the fields of the store",
+    {MishkaCommerce.Io.Run, :filters} =>
+      "the filters of a list as its page sent them, read by the table of the list (`Io.Shown`)",
     {MishkaCommerce.Custom.FieldsForm, :custom} =>
       "a form with no table: `Changes.SaveIntoRecord` gives it to the record, which checks each value",
     {MishkaCommerce.Custom.Rule, :conditions} =>

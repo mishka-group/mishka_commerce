@@ -32,7 +32,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Fields.Index do
   alias MishkaCommerce.Topics
   alias MishkaCommerceWeb.{Components, UIAdapter}
   alias MishkaCommerceWeb.Parts.Custom.{FieldWords, Preview, TypeWords}
-  alias MishkaCommerceWeb.Shared.{FormWindow, Paced, Refusal, StoreName, StorePick}
+  alias MishkaCommerceWeb.Shared.{FormWindow, IoPage, Paced, Refusal, StoreName, StorePick}
   alias MishkaGervaz.Table.Web.Live, as: Table
   alias MishkaGervaz.Toast
 
@@ -67,6 +67,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Fields.Index do
       |> Ask.attach()
       |> Windows.attach()
       |> FormWindow.attach()
+      |> IoPage.attach("fields")
       |> Toast.attach()
       |> Paced.attach(&refresh/1)
 

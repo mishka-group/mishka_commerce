@@ -8,6 +8,9 @@ defmodule MishkaCommerce.Store.IoRequest do
   columns, or where the file is and what to do with rows that exist. It is never saved. The page is sent
   `{:form_saved, :create, %IoRequest{}}` and starts the run from it.
 
+  The file a person brings is copied to a temporary one (`:path`), which is gone with the page. One Commerce cannot read is said in the
+  form, before a run is made.
+
   An import is a try unless the person turns "Try it first" off. The form that asks is
   `MishkaCommerceWeb.Shared.IoForm`.
   """
@@ -15,8 +18,12 @@ defmodule MishkaCommerce.Store.IoRequest do
   use Ash.Resource, domain: MishkaCommerce, extensions: [MishkaGervaz.Resource]
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
-  @export &MishkaCommerce.Store.IoRequest.export?/1
-  @import &MishkaCommerce.Store.IoRequest.import?/1
+  alias MishkaCommerce.Helpers.StoreField
+  alias MishkaCommerce.Store.Changes.KeepUpload
+  alias MishkaCommerceWeb.FormTemplates.TypedPick
+
+  @export &__MODULE__.export?/1
+  @import &__MODULE__.import?/1
 
   mishka_gervaz do
     form do
@@ -34,6 +41,25 @@ defmodule MishkaCommerce.Store.IoRequest do
       end
 
       fields do
+        field :site_id, :relation do
+          resource MishkaCmsCore.Runtime.Site
+          restricted true
+          show_on :create
+          required true
+          display_field :name
+          search_field :name
+          mode :search
+          readonly &StoreField.handed?/1
+          load &StoreField.stores/2
+
+          ui do
+            label &StoreField.label/0
+            span 2
+          end
+        end
+
+        field :what, :hidden
+
         field :task, :choice_cards do
           options [
             [
@@ -105,8 +131,36 @@ defmodule MishkaCommerce.Store.IoRequest do
           end
         end
 
-        field :link, :text do
+        field :source, :select do
+          required true
+          options fn state -> state.defaults[:source_choices] || [] end
           visible @import
+
+          ui do
+            label fn -> dgettext("mishka_gervaz", "From") end
+            span 2
+          end
+        end
+
+        field :files, :upload do
+          visible fn state -> __MODULE__.from?(state, "file") end
+
+          ui do
+            label fn -> dgettext("mishka_gervaz", "The file") end
+
+            description fn ->
+              dgettext(
+                "mishka_gervaz",
+                "Its first row has the names of the columns, as an export writes them. A column you leave out stays as it is."
+              )
+            end
+
+            span 2
+          end
+        end
+
+        field :link, :text do
+          visible fn state -> __MODULE__.from?(state, "link") end
 
           ui do
             label fn -> dgettext("mishka_gervaz", "Link to the file") end
@@ -115,7 +169,7 @@ defmodule MishkaCommerce.Store.IoRequest do
             description fn ->
               dgettext(
                 "mishka_gervaz",
-                "A CSV, Excel or JSON file anyone with the link can open."
+                "A CSV or JSON file anyone with the link can open."
               )
             end
 
@@ -149,6 +203,22 @@ defmodule MishkaCommerce.Store.IoRequest do
           end
         end
 
+        field :as_drafts, :toggle do
+          visible fn state ->
+            state.defaults[:drafts?] == true and __MODULE__.import?(state)
+          end
+
+          ui do
+            label fn -> dgettext("mishka_gervaz", "New products as drafts") end
+
+            description fn ->
+              dgettext("mishka_gervaz", "Nobody sees them until you put them live.")
+            end
+
+            span 2
+          end
+        end
+
         field :try_first, :toggle do
           visible @import
 
@@ -170,20 +240,40 @@ defmodule MishkaCommerce.Store.IoRequest do
       groups do
         group :request do
           fields [
+            :site_id,
+            :what,
             :task,
             :rows,
             :format,
             :columns,
             :keep_ids,
+            :source,
+            :files,
             :link,
             :existing,
             :find_by,
+            :as_drafts,
             :try_first
           ]
 
           ui do
             columns 2
           end
+        end
+      end
+
+      events do
+        relation TypedPick.Relation
+        validation TypedPick.Validation
+        submit TypedPick.Submit
+      end
+
+      uploads do
+        upload :files do
+          max_entries 1
+          max_file_size MishkaCommerce.Io.Files.most_bytes()
+          style :dropzone
+          dropzone_text fn -> dgettext("mishka_gervaz", "Drop the file here, or pick it") end
         end
       end
 
@@ -201,16 +291,22 @@ defmodule MishkaCommerce.Store.IoRequest do
       description "What is asked for. Nothing is saved."
 
       accept [
+        :site_id,
+        :what,
         :task,
         :rows,
         :format,
         :columns,
         :keep_ids,
+        :source,
         :link,
         :existing,
         :find_by,
+        :as_drafts,
         :try_first
       ]
+
+      argument :files, {:array, :map}
 
       validate attribute_does_not_equal(:columns, []) do
         where attribute_equals(:task, :export)
@@ -218,14 +314,21 @@ defmodule MishkaCommerce.Store.IoRequest do
       end
 
       validate present(:link) do
-        where attribute_equals(:task, :import)
+        where [attribute_equals(:task, :import), attribute_equals(:source, "link")]
         message dgettext_noop("errors", "is required")
       end
 
       validate match(:link, ~r"\Ahttps://\S+\z") do
-        where [attribute_equals(:task, :import), present(:link)]
+        where [
+          attribute_equals(:task, :import),
+          attribute_equals(:source, "link"),
+          present(:link)
+        ]
+
         message dgettext_noop("errors", "A web address that starts with https://.")
       end
+
+      change KeepUpload
 
       manual fn changeset, _context -> Ash.Changeset.apply_attributes(changeset) end
     end
@@ -233,6 +336,9 @@ defmodule MishkaCommerce.Store.IoRequest do
 
   attributes do
     uuid_primary_key :id
+
+    attribute :site_id, :uuid, public?: true
+    attribute :what, :string, public?: true
 
     attribute :task, :atom,
       public?: true,
@@ -249,6 +355,9 @@ defmodule MishkaCommerce.Store.IoRequest do
     attribute :format, :string, public?: true, allow_nil?: false, default: "csv"
     attribute :columns, {:array, :string}, public?: true, default: []
     attribute :keep_ids, :boolean, public?: true, allow_nil?: false, default: true
+    attribute :source, :string, public?: true, allow_nil?: false, default: "file"
+    attribute :path, :string, sensitive?: true
+    attribute :file_name, :string, public?: true
     attribute :link, :string, public?: true, constraints: [max_length: 2_000]
 
     attribute :existing, :atom,
@@ -258,6 +367,7 @@ defmodule MishkaCommerce.Store.IoRequest do
       constraints: [one_of: [:both, :add, :update]]
 
     attribute :find_by, :string, public?: true, allow_nil?: false, default: "id"
+    attribute :as_drafts, :boolean, public?: true, allow_nil?: false, default: true
     attribute :try_first, :boolean, public?: true, allow_nil?: false, default: true
   end
 
@@ -271,4 +381,13 @@ defmodule MishkaCommerce.Store.IoRequest do
     do: to_string(Phoenix.HTML.Form.input_value(form, :task)) == "import"
 
   def import?(_not_drawn_yet), do: false
+
+  @doc "Whether the form in `state` brings rows in from `source`."
+  @spec from?(map(), String.t()) :: boolean()
+  def from?(%{form: form} = state, source),
+    do:
+      import?(state) and
+        to_string(Phoenix.HTML.Form.input_value(form, :source) || "file") == source
+
+  def from?(_not_drawn_yet, _source), do: false
 end

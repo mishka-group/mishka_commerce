@@ -12,7 +12,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShipmentTest do
   import MishkaCommerce.Test.World, only: [person: 2]
 
   alias MishkaCommerce.{Amount, Mail}
-  alias MishkaCommerce.Test.{Catalogue, World}
+  alias MishkaCommerce.Io.{Run, Running}
+  alias MishkaCommerce.Test.{Catalogue, Io, World}
   alias MishkaCommerceWeb.ParcelPaperController
 
   @moduletag :store
@@ -242,5 +243,46 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShipmentTest do
     assert paper =~ "mug"
     refute paper =~ "10.00"
     refute paper =~ "mara@example.com"
+  end
+
+  describe "the file" do
+    test "has the parcel with its address and its things, and no postage for who only packs", %{
+      site: site,
+      world: world
+    } do
+      world = world |> courier(offers()) |> packed()
+      view = open(site, world)
+      press(view, "offers")
+      press(view, "offer")
+      yes(view)
+
+      {owners, _view} = exported(site, world, @owner)
+      {packers, view} = exported(site, world, @hands)
+
+      for %{"order" => number, "tracking_number" => tracking, "things" => things} = row <-
+            [owners, packers] do
+        assert number == World.thing(world, :sale).number
+        assert tracking == "FP123"
+        assert things =~ " x 1"
+        assert row["ship_city"] != ""
+      end
+
+      assert {owners["postage"], owners["currency"]} == {"7.10", "USD"}
+      assert {packers["postage"], packers["currency"]} == {"", ""}
+      assert has_element?(view, "[data-testid=commerce-io-download]")
+    end
+
+    defp exported(site, world, names) do
+      conn = admin_conn(site, names)
+      {:ok, view, _html} = live(conn, @path <> World.thing(world, :parcel).id)
+      at_rest(view)
+      view |> element("[data-testid=commerce-parcel-export]") |> render_click()
+      {"/admin/dashboard/commerce/io/" <> id = path, _flash} = assert_redirect(view)
+      run = Ash.get!(Run, id, tenant: site.id, authorize?: false)
+      :ok = Running.go(run)
+      {:ok, page, _html} = live(conn, path)
+      assert [row] = run |> Io.text() |> Io.rows()
+      {row, page}
+    end
   end
 end

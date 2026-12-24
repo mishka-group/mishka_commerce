@@ -281,21 +281,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CollectionsTest do
     assert_raise NotFoundError, fn -> get(keeper, "#{@path}/#{theirs}/products") end
   end
 
-  test "the export has every collection of the store, and only for who asked", %{
-    keeper: keeper,
-    world: world
-  } do
-    world = collection(world, :table)
+  test "the collections go out and come in from their page", %{keeper: keeper} do
     view = open(keeper)
-    [_all, path] = Regex.run(~r{href="([^"]*/collections/export/[^"]+)"}, render(view))
-    assert keeper |> get(path) |> response(200) =~ named(world, :table)
-
-    world = collection(world, :dear, rules: [{"price", "over", 3000}])
-    file = keeper |> get(path) |> response(200)
-    assert file =~ named(world, :dear)
-    assert Localized.unmark(file) == file
-
-    assert_raise NotFoundError, fn -> get(keeper, "#{@path}/export/#{Ash.UUID.generate()}") end
+    view |> element("[data-testid=commerce-collections-io]") |> render_click()
+    at_rest(view)
+    assert has_element?(view, "#commerce-collections-io-form input[value=import]")
   end
 
   describe "one collection" do

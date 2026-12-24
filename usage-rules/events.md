@@ -77,8 +77,8 @@ What an order takes, ships or gives back is not asked here.
 |---|---|---|---|
 | `commerce:refund:before_send` | not yet | 6.2 refunds | nothing |
 | `commerce:return:before_accept` | not yet | 6.2 returns | nothing |
-| `commerce:io:before_import` | not yet | 8.1 import and export | `rows` |
-| `commerce:io:before_export` | not yet | 8.1 import and export | `rows` |
+| `commerce:io:before_import` | now | 8.1 import and export | `rows` |
+| `commerce:io:before_export` | now | 8.1 import and export | `rows` |
 | `commerce:store:before_close` | not yet | 7.4 stores | nothing |
 | `commerce:plan:before_change` | not yet | 7.4 plan | nothing |
 

@@ -35,7 +35,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Rules.Index do
   alias MishkaCommerce.{Settings, Topics}
   alias MishkaCommerceWeb.{Components, Design, UIAdapter}
   alias MishkaCommerceWeb.Parts.Custom.{RuleCard, RuleWords}
-  alias MishkaCommerceWeb.Shared.{FormWindow, Paced, Refusal, StoreName, StorePick}
+  alias MishkaCommerceWeb.Shared.{FormWindow, IoPage, Paced, Refusal, StoreName, StorePick}
   alias MishkaGervaz.Table.Web.Live, as: Table
   alias MishkaGervaz.Toast
 
@@ -66,6 +66,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Rules.Index do
       |> Ask.attach()
       |> Windows.attach()
       |> FormWindow.attach()
+      |> IoPage.attach("rules")
       |> Toast.attach()
       |> Paced.attach(&refresh/1)
 
