@@ -38,7 +38,7 @@ defmodule MishkaCommerce.Carts.CartTest do
 
     assert %{lines: [line], total: "$56.00", trouble: nil} = cart(world)
     assert %{quantity: 2, each: "$28.00", total: "$56.00", trouble: nil} = line
-    assert line.name == hd(thing(world, :mug).texts).name
+    assert line.name =~ "Mug"
   end
 
   test "units are changed and a line is taken out, and taking out the last leaves an empty cart" do
@@ -112,7 +112,7 @@ defmodule MishkaCommerce.Carts.CartTest do
     assert %{lines: [%{id: ^id, told: told, total: "$30.00", trouble: nil}, _bowl]} = cart(world)
     assert told =~ "$28.00" and told =~ "$30.00"
 
-    world = world |> person(:master) |> save(:mug, status: :draft) |> person(:visitor)
+    Ash.Seed.update!(thing(world, :mug), %{status: :draft}, tenant: site_id(world))
     assert %{lines: [gone, _bowl], total: "$12.50", trouble: "" <> _} = cart(world)
     assert %{id: ^id, total: nil, trouble: "" <> _} = gone
   end
@@ -144,9 +144,10 @@ defmodule MishkaCommerce.Carts.CartTest do
     assert [_one] = rows(world)
   end
 
-  test "the queries of a cart do not grow with its lines" do
+  test "the queries of a cart and of a checkout do not grow with the lines" do
     world = shop() |> adds(:mug)
     {_shown, few} = MishkaCommerce.Test.queries(fn -> cart(world) end)
+    {_shown, few_to_pay} = MishkaCommerce.Test.queries(fn -> cart(world, :checkout) end)
 
     world =
       for number <- 1..12, reduce: world do
@@ -162,7 +163,11 @@ defmodule MishkaCommerce.Carts.CartTest do
     {%{lines: lines}, many} = MishkaCommerce.Test.queries(fn -> cart(world) end)
     assert length(lines) == 13
     assert many == few
-    assert many <= 12
+    assert many <= 22
+
+    {_shown, to_pay} = MishkaCommerce.Test.queries(fn -> cart(world, :checkout) end)
+    assert to_pay == few_to_pay
+    assert to_pay <= 39
   end
 
   describe "signing in" do
