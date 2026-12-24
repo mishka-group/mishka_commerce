@@ -18,11 +18,12 @@ defmodule MishkaCommerceWeb.FeedController do
 
   alias MishkaCmsCore.Install.Extensions
   alias MishkaCommerce.Storefront.Feeds
+  alias MishkaCommerceWeb.Shared.StoreHost
 
   @doc "The file, a part at a time."
   @spec show(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def show(conn, %{"format" => key}) do
-    site_id = Ash.PlugHelpers.get_tenant(conn)
+    site_id = StoreHost.asked(conn)
 
     with true <- is_binary(site_id) and Extensions.active?(site_id, :mishka_commerce),
          {:ok, file} <- Feeds.file(site_id, key) do
