@@ -11,8 +11,8 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderBanner do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Localized
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Helpers.TimeZones
-  alias MishkaCommerce.Money
   alias MishkaCommerceWeb.Parts.Orders.{Desk, OrderWords}
 
   @type button :: %{event: String.t(), label: String.t(), primary: boolean()}
@@ -87,10 +87,11 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderBanner do
 
   defp risky(_order, _desk), do: nil
 
-  defp too_much(_order, %{money: %{too_much: %{minor: minor} = money}, can: can})
-       when minor > 0 do
-    amount = Money.format(money)
+  defp too_much(_order, %{money: %{too_much: more}, can: can}) do
+    if Money.positive?(more), do: give_back(Amount.words(more), can)
+  end
 
+  defp give_back(amount, can) do
     banner(
       :too_much,
       :warn,
@@ -100,8 +101,6 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderBanner do
       [button(can.refund, "ask_too_much", gettext("Give {$amount} back", amount: amount), true)]
     )
   end
-
-  defp too_much(_order, _desk), do: nil
 
   defp ended(%{state: :ended, end_reason: reason} = order, %{late: late}) do
     banner(
@@ -127,8 +126,8 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderBanner do
       :warn,
       "coin",
       gettext("{$missing} of {$total} is still to pay",
-        missing: Money.format(money.missing),
-        total: Money.format(money.total)
+        missing: Amount.words(money.missing),
+        total: Amount.words(money.total)
       ),
       rest(order, can),
       [
@@ -145,7 +144,7 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderBanner do
       :goes_on,
       :info,
       "play",
-      gettext("It goes on, though {$missing} is not paid", missing: Money.format(money.missing)),
+      gettext("It goes on, though {$missing} is not paid", missing: Amount.words(money.missing)),
       gettext("Somebody of your team decided so. You can still ask for the rest."),
       [
         button(can.came, "ask_came", gettext("The rest came"), true),
@@ -184,7 +183,7 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderBanner do
         gettext("Waits for the money: {$way}", way: way),
         joined([
           gettext("Press the button once {$amount} is there.",
-            amount: Money.format(desk.money.missing)
+            amount: Amount.words(desk.money.missing)
           ),
           OrderWords.once_paid(order),
           until(order)
@@ -196,7 +195,7 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderBanner do
         :unpaid,
         :warn,
         "clock",
-        gettext("Not paid yet: {$amount}", amount: Money.format(desk.money.missing)),
+        gettext("Not paid yet: {$amount}", amount: Amount.words(desk.money.missing)),
         joined([waits(can), until(order)]),
         [button(can.link, "payment_link", gettext("Make a payment link"), true), cancel(desk)]
       )
@@ -237,7 +236,7 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderBanner do
       :info,
       "coin",
       gettext("The buyer pays {$amount} when they get it",
-        amount: Money.format(desk.money.total)
+        amount: Amount.words(desk.money.total)
       ),
       if(order.state == :done,
         do: gettext("It is there. Press the button once you have the money."),

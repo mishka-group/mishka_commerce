@@ -135,7 +135,7 @@ defmodule MishkaCommerceWeb.FieldTypes.PriceSteps do
   end
 
   defp amount(typed, options, what),
-    do: Money.read(typed, kept: :amount, currency: options[:currency], max: options[what])
+    do: Money.read(typed, currency: options[:currency], max: options[what])
 
   defp kept(nil), do: nil
   defp kept(amount), do: Amount.kept(amount)

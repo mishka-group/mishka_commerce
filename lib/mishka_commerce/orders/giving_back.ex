@@ -20,24 +20,23 @@ defmodule MishkaCommerce.Orders.GivingBack do
   require Ash.Query
 
   alias MishkaCommerce.{Amount, Events, Pay}
-  alias MishkaCommerce.Money, as: Old
-  alias MishkaCommerce.Orders.{Counting, Facts, Order, Paying}
+  alias MishkaCommerce.Orders.{Facts, Order, Paying}
   alias MishkaCommerce.Pay.{Figures, Payment}
   alias MishkaCommerce.Resources.Changes.Ask
 
   @doc "What of the money of `order` can still go back, all its payments together."
-  @spec left(struct()) :: Old.t()
+  @spec left(struct()) :: Money.t()
   def left(order), do: order |> payments() |> Enum.map(&Figures.left/1) |> together(order)
 
   @doc "What of it is only held on a card, and is let go when the order is canceled."
-  @spec held(struct()) :: Old.t()
+  @spec held(struct()) :: Money.t()
   def held(order) do
     held = for %{status: :authorized} = payment <- payments(order), do: Pay.amount(payment)
     together(held, order)
   end
 
-  defp together(amounts, %{currency: currency}),
-    do: amounts |> Amount.total(currency) |> Old.from_pay()
+  defp together(amounts, %{total: %{currency: currency}}),
+    do: Amount.total(amounts, currency)
 
   @doc """
   The money of `order` a person has to look at, the oldest first: what came after it was canceled, and what it had and is
@@ -55,66 +54,74 @@ defmodule MishkaCommerce.Orders.GivingBack do
   end
 
   @doc """
-  Gives `minor` of the order back, or all that is left when it is nil. `press` names the press, `by` who does it, `note` why.
+  Gives `amount` of the order back, or all that is left when it is nil. `press` names the press, `by` who does it, `note` why.
   """
-  @spec give(struct(), pos_integer() | nil, %{
+  @spec give(struct(), Money.t() | nil, %{
           press: String.t(),
           by: String.t() | nil,
           note: String.t() | nil
-        }) :: {:ok, Old.t()} | {:error, String.t() | Exception.t()}
-  def give(order, minor, about) do
+        }) :: {:ok, Money.t()} | {:error, String.t() | Exception.t()}
+  def give(order, amount, about) do
     left = left(order)
-    minor = minor || left.minor
+    amount = amount || left
 
-    with :ok <- fits(minor, left, order),
-         :ok <- may(order, minor) do
-      sent(order, minor, about)
+    with :ok <- fits(amount, left),
+         :ok <- may(order, amount) do
+      sent(order, amount, about)
     end
   end
 
-  defp fits(_minor, %{minor: 0}, _order), do: {:error, gettext("Nothing is left to give back.")}
+  defp fits(amount, left) do
+    cond do
+      Money.zero?(left) ->
+        {:error, gettext("Nothing is left to give back.")}
 
-  defp fits(minor, %{minor: left} = money, _order) when minor > left,
-    do: {:error, gettext("Only {$left} is left to give back.", left: Old.format(money))}
+      not Money.positive?(amount) ->
+        {:error, gettext("Say how much to give back.")}
 
-  defp fits(minor, _left, _order) when minor < 1,
-    do: {:error, gettext("Say how much to give back.")}
+      Amount.compare(amount, left) == :gt ->
+        {:error, gettext("Only {$left} is left to give back.", left: Amount.words(left))}
 
-  defp fits(_minor, _left, _order), do: :ok
+      true ->
+        :ok
+    end
+  end
 
-  defp may(%{site_id: site_id} = order, minor) do
-    asked = %{order: Facts.of(order), amount_minor: minor}
+  defp may(%{site_id: site_id} = order, amount) do
+    asked = %{order: Facts.of(order), amount: amount}
 
-    case Ask.ask(Events.order_before_refund(), asked, site_id, :amount_minor) do
+    case Ask.ask(Events.order_before_refund(), asked, site_id, :amount) do
       {:ok, _context} -> :ok
       {:error, refusal} -> {:error, refusal}
     end
   end
 
-  defp sent(order, minor, about) do
+  defp sent(order, amount, about) do
     order
     |> payments()
     |> Enum.filter(&Money.positive?(Figures.left(&1)))
-    |> Enum.reduce_while({:ok, 0}, fn payment, {:ok, gone} ->
-      part = min(minor - gone, Old.from_pay(Figures.left(payment)).minor)
+    |> Enum.reduce_while({:ok, Money.zero(amount)}, fn payment, {:ok, gone} ->
+      part = Enum.min([Money.sub!(amount, gone), Figures.left(payment)], Amount)
 
-      if part == 0,
+      if Money.zero?(part),
         do: {:halt, {:ok, gone}},
-        else: payment |> refunded(money(part, order), about) |> further(gone + part, gone)
+        else: payment |> refunded(part, about) |> further(Money.add!(gone, part), gone)
     end)
     |> case do
-      {:ok, gone} -> {:ok, money(gone, order)}
-      {:stopped, 0, sentence} -> {:error, sentence}
-      {:stopped, gone, sentence} -> {:error, a_part(money(gone, order), sentence)}
+      {:ok, gone} -> {:ok, gone}
+      {:stopped, gone, sentence} -> {:error, stopped(gone, sentence)}
     end
   end
+
+  defp stopped(gone, sentence),
+    do: if(Money.zero?(gone), do: sentence, else: a_part(gone, sentence))
 
   defp further({:ok, _refund}, gone, _before), do: {:cont, {:ok, gone}}
   defp further({:error, sentence}, _gone, before), do: {:halt, {:stopped, before, sentence}}
 
   defp a_part(gone, sentence) do
     gettext("{$amount} went back. The rest did not: {$why} Press it again to give back the rest.",
-      amount: Old.format(gone),
+      amount: Amount.words(gone),
       why: sentence
     )
   end
@@ -125,7 +132,7 @@ defmodule MishkaCommerce.Orders.GivingBack do
         is_nil(value)
       end)
 
-    Pay.refund(payment, Old.now(money), opts)
+    Pay.refund(payment, money, opts)
   end
 
   @doc "The reference of one part of a press: a UUID, the same for the same press and payment."
@@ -180,15 +187,17 @@ defmodule MishkaCommerce.Orders.GivingBack do
   end
 
   defp all_back(order, about) do
-    case left(order) do
-      %{minor: 0} -> :ok
-      %{minor: minor} -> with {:ok, _gone} <- give(order, minor, about), do: :ok
-    end
+    left = left(order)
+
+    if Money.zero?(left),
+      do: :ok,
+      else: with({:ok, _gone} <- give(order, left, about), do: :ok)
   end
 
   @doc "The payments of an order, the newest first: those of its own kind of money."
   @spec payments(struct()) :: [Payment.t()]
-  def payments(%{id: id, site_id: site_id, test: test?, currency: currency}) do
+  def payments(%{id: id, site_id: site_id, test: test?, total: total}) do
+    currency = to_string(total.currency)
     key_set = if test?, do: :test, else: :live
 
     Payment
@@ -196,8 +205,6 @@ defmodule MishkaCommerce.Orders.GivingBack do
     |> Ash.Query.sort(provider_created_at: :desc, id: :desc)
     |> Ash.read!(tenant: site_id, authorize?: false)
   end
-
-  defp money(minor, order), do: %{Old.from_pay(Counting.total(order)) | minor: minor}
 
   @doc "The order `id` of the store, read as the system once the action has judged who asks."
   @spec order(String.t(), String.t()) :: {:ok, struct()} | {:error, term()}

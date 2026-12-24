@@ -191,6 +191,6 @@ defmodule MishkaCommerce.Orders.ChangeForm do
     end
 
     attribute :asked, :struct, writable?: false
-    attribute :more_minor, :integer, writable?: false
+    attribute :more, MishkaCommerce.Amount, writable?: false
   end
 end

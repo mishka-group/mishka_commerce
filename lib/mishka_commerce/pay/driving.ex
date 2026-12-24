@@ -148,7 +148,7 @@ defmodule MishkaCommerce.Pay.Driving do
 
   def todo(%{order_id: "" <> _} = payment) do
     with %{state: state} = checkout when state in [:waiting, :held, :closed] <- attempt(payment),
-         true <- Figures.taken(payment) > 0 do
+         true <- payment |> Figures.taken() |> Money.positive?() do
       waits_for(checkout, payment)
     else
       _nothing_more -> nil

@@ -358,7 +358,8 @@ defmodule MishkaCommerce.TenantTest do
   end
 
   defp order(%{site: site, profile: profile}) do
-    costs = %{quantity: 1, unit_minor: 100, total_minor: 100}
+    one = Amount.of(profile.currency, 1)
+    costs = %{quantity: 1, unit: one, total: one}
     line = Map.merge(costs, %{reference: "one", name: "Glaze book", delivered: false})
 
     {:ok, snapshot} =
@@ -366,8 +367,8 @@ defmodule MishkaCommerce.TenantTest do
         currency: profile.currency,
         email: "mara@example.com",
         lines: [line],
-        items_minor: 100,
-        total_minor: 100
+        items: one,
+        total: one
       })
 
     {:ok, order} = Placing.by_hand(Ash.UUIDv7.generate(), snapshot, tenant: site.id)

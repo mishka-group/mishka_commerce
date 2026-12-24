@@ -44,7 +44,6 @@ defmodule MishkaCommerce.Delivery.Request do
   alias MishkaCommerce.Amount
   alias MishkaCommerce.Carts.Snapshot
   alias MishkaCommerce.Countries
-  alias MishkaCommerce.Delivery.Helpers.WholeNumbers
 
   guardedstruct authorized_fields: true do
     field :site_id, String.t(), enforce: true, derives: "validate(string, not_empty)"
@@ -192,16 +191,15 @@ defmodule MishkaCommerce.Delivery.Request do
   """
   @spec of_snapshot(Snapshot.t(), String.t(), (struct() -> boolean())) :: map()
   def of_snapshot(
-        %Snapshot{lines: lines, currency: currency} = snapshot,
+        %Snapshot{lines: lines} = snapshot,
         site_id,
         delivered? \\ fn _line -> true end
       ) do
     lines =
       for line <- lines do
         line
-        |> Map.take([:variant_id, :kind, :quantity, :unit_minor, :discount_minor, :weight_grams])
+        |> Map.take([:variant_id, :kind, :quantity, :unit, :discount, :weight_grams])
         |> Map.put(:delivered, delivered?.(line))
-        |> WholeNumbers.line(currency)
       end
 
     (snapshot.ship_to || %{})

@@ -27,7 +27,6 @@ defmodule MishkaCommerce.Pay.Samples do
 
   alias MishkaCommerce.{Amount, Settings}
   alias MishkaCommerce.Dev.{Sample, Samples}
-  alias MishkaCommerce.Money, as: Old
   alias MishkaCommerce.Pay.{Checkout, Keys, Payment, TaxRegistration, Tenant}
 
   @no_key "a-sample-and-no-key"
@@ -148,16 +147,16 @@ defmodule MishkaCommerce.Pay.Samples do
   defp facts(%{"method" => method, "number" => number} = row, sample, at) do
     {provider, way} = Map.fetch!(@methods, method)
     status = Map.fetch!(@statuses, row["payment"])
-    minor = row["total_minor"]
+    total = row["total"]
 
-    whole(sample, minor, %{
+    whole(sample, total, %{
       provider: provider,
       way: way,
       reference: number,
       key_set: if(row["test"], do: :test, else: :live),
       status: status,
-      came_minor: if(status in @taken, do: minor, else: row["paid_minor"]),
-      refunded_minor: row["refunded_minor"],
+      came: if(status in @taken, do: total, else: row["paid"]),
+      refunded: row["refunded"],
       failure_code: if(status == :failed, do: "insufficient_funds"),
       disputed: row["payment"] == "disputed",
       risk_level: if(status in @taken, do: risk(row)),
@@ -169,30 +168,30 @@ defmodule MishkaCommerce.Pay.Samples do
 
   defp wait_for_a_person(sample) do
     sample
-    |> whole(6400, %{
+    |> whole(64, %{
       provider: "stripe",
       way: "card",
       reference: "changed-cart",
       key_set: :live,
       status: :paid,
-      came_minor: 6400,
-      refunded_minor: 0,
+      came: 64,
+      refunded: 0,
       needs: :superseded,
       provider_created_at: Samples.ago(sample, 95, :minute)
     })
     |> write(sample)
   end
 
-  defp came_late(sample, %{"number" => number, "total_minor" => minor}) do
+  defp came_late(sample, %{"number" => number, "total" => total}) do
     sample
-    |> whole(minor, %{
+    |> whole(total, %{
       provider: "stripe",
       way: "card",
       reference: number <> "-late",
       key_set: :live,
       status: :paid,
-      came_minor: minor,
-      refunded_minor: 0,
+      came: total,
+      refunded: 0,
       risk_level: "normal",
       needs: :order_ended,
       late_order_id: order_id(sample.site_id, number),
@@ -201,19 +200,19 @@ defmodule MishkaCommerce.Pay.Samples do
     |> write(sample)
   end
 
-  defp whole(%{site_id: site_id, store: %{currency: currency}}, minor, facts) do
-    {refunded, facts} = Map.pop!(facts, :refunded_minor)
-    {came, facts} = Map.pop!(facts, :came_minor)
+  defp whole(%{site_id: site_id, store: %{currency: currency}}, total, facts) do
+    {refunded, facts} = Map.pop!(facts, :refunded)
+    {came, facts} = Map.pop!(facts, :came)
 
     Map.merge(facts, %{
       site_id: site_id,
       tenant: Tenant.name(site_id, facts.key_set),
       provider_id: "sample-" <> facts.reference,
-      amount: Old.at(minor, currency).amount,
-      amount_refunded: Old.at(refunded, currency).amount,
-      amount_captured: came && Old.at(came, currency).amount,
+      amount: Amount.of(currency, total).amount,
+      amount_refunded: Amount.of(currency, refunded).amount,
+      amount_captured: came && Amount.of(currency, came).amount,
       currency: currency,
-      fee: fee(facts, Old.at(minor, currency)),
+      fee: fee(facts, Amount.of(currency, total)),
       synced_at: facts.provider_created_at,
       needs_since: facts.provider_created_at,
       drive_at: nil

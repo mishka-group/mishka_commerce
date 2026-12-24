@@ -21,6 +21,7 @@ defmodule MishkaCommerce.Orders.Actions.FromForm do
   require Ash.Query
 
   alias Ash.Error.Changes.InvalidAttribute
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Catalogue.Variant
   alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerce.Orders.{Bill, Changing, Making, Order}
@@ -46,7 +47,7 @@ defmodule MishkaCommerce.Orders.Actions.FromForm do
          | site_id: site_id,
            order_id: made.order.id,
            number: made.order.number,
-           wants_link: form.pay == "link" and made.order.total_minor > 0,
+           wants_link: form.pay == "link" and Money.positive?(made.order.total),
            trouble: made.trouble
        }}
     else
@@ -88,7 +89,7 @@ defmodule MishkaCommerce.Orders.Actions.FromForm do
     with {:ok, order} <- order(form.order_id, actor),
          {:ok, asked} <- Changing.builder(asked),
          {:ok, bill} <- Changing.bill(order, asked) do
-      {:ok, %{form | asked: asked, more_minor: bill.more_minor}}
+      {:ok, %{form | asked: asked, more: bill.more}}
     else
       {:refuse, sentence} ->
         {:error, wrong(field, sentence)}
@@ -174,7 +175,7 @@ defmodule MishkaCommerce.Orders.Actions.FromForm do
   defp sent(%{place: place, lines: lines} = wanted, site_id) do
     with {:ok, lines} <- Bill.lines(lines, site_id) do
       offers =
-        lines |> Bill.offers(Map.from_struct(place), site_id) |> Enum.sort_by(& &1.price_minor)
+        lines |> Bill.offers(Map.from_struct(place), site_id) |> Enum.sort_by(& &1.price, Amount)
 
       case {Enum.any?(lines, & &1.delivered), offers} do
         {false, _none} -> {:ok, wanted}

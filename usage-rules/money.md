@@ -3,9 +3,7 @@
 An amount is a `Money` of [ex_money](https://hexdocs.pm/ex_money): a `Decimal` and its currency, never a float.
 `MishkaCommerce.Amount` is the type of an attribute that holds one, and has what a shop adds: rounding, sharing and writing.
 
-**Not every contract hands it yet.** A field named `<name>_minor` is still a whole number of the currency's smallest unit, with
-the currency beside it, and [kinds.md](kinds.md) and [events.md](events.md) say so of each. Those fields change to `Money` one
-area at a time before the first release.
+**Every contract hands it**: an order, a line, a price, a refund and a tax are a `Money`, never a number with a currency beside it.
 
 ## An attribute of yours
 

@@ -10,7 +10,7 @@ defmodule MishkaCommerce.Orders.Changes.Cancelled do
   (`MishkaCommerce.Pay.order_ended/2`), so what a buyer pays a moment later is never the order's.
 
   Store credit in a currency the store no longer has cannot go back by itself. The order ends all the same, and the line of its
-  history says how much a person has to give by hand (`credit_minor`).
+  history says how much a person has to give by hand (`credit`).
   """
 
   use Ash.Resource.Change
@@ -19,7 +19,6 @@ defmodule MishkaCommerce.Orders.Changes.Cancelled do
 
   alias Ash.Changeset
   alias MishkaCommerce.{Amount, Buyers, Offers, Pay, Stock}
-  alias MishkaCommerce.Money, as: Old
   alias MishkaCommerce.Orders.{Counting, Signals}
 
   @impl true
@@ -53,7 +52,7 @@ defmodule MishkaCommerce.Orders.Changes.Cancelled do
   end
 
   defp holds_money?(%{id: id, site_id: site_id} = order) do
-    figures = Pay.figures(site_id, id, Counting.total(order))
+    figures = Pay.figures(site_id, id, order.total)
     back = Money.add!(figures.refunded, figures.going_back)
     Amount.compare(figures.paid, back) == :gt or Counting.held?(order)
   end
@@ -74,9 +73,7 @@ defmodule MishkaCommerce.Orders.Changes.Cancelled do
   defp credit(order, {:ok, _returned}), do: {:ok, order}
 
   defp credit(order, {:by_hand, amount}) do
-    %{minor: minor, currency: currency} = Old.from_pay(amount)
-    facts = %{"credit_minor" => minor, "currency" => currency}
-    {:ok, Ash.Resource.put_metadata(order, :facts, facts)}
+    {:ok, Ash.Resource.put_metadata(order, :facts, %{"credit" => Amount.kept(amount)})}
   end
 
   defp credit(_order, {:error, error}), do: {:error, error}

@@ -29,8 +29,9 @@ defmodule MishkaCommerce.Dev.SampleDataTest do
       assert Enum.all?(orders, &(&1["buyer"] == nil or &1["buyer"] in emails))
       assert Enum.all?(Samples.rows(key, "returns"), &(&1["order"] in numbers))
 
-      for %{"lines" => lines, "items_minor" => items} <- orders do
-        assert Enum.sum_by(lines, & &1["total_minor"]) == items
+      for %{"lines" => lines, "items" => items} <- orders do
+        costs = Enum.map(lines, &Decimal.new(&1["total"]))
+        assert Decimal.eq?(Enum.reduce(costs, &Decimal.add/2), Decimal.new(items))
       end
     end
   end

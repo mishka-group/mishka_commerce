@@ -22,7 +22,7 @@ defmodule MishkaCommerce.Test.Hooks.Asked do
   def ask(%{do: :speak}, _site_id), do: {:refuse, Gettext.get_locale(MishkaCmsCore.Gettext)}
 
   def ask(%{do: :discount} = payload, _site_id),
-    do: {:ok, %{payload | unit_price_minor: payload.unit_price_minor - 100}}
+    do: {:ok, %{payload | unit_price: Money.sub!(payload.unit_price, Money.new(:USD, 1))}}
 
   def ask(%{do: :rewrite} = payload, _site_id),
     do: {:ok, %{payload | cart: nil, quantity: -1, site_id: "another"}}
@@ -56,8 +56,8 @@ defmodule MishkaCommerce.Test.Hooks.AskedNext do
     priority: 20
 
   @impl true
-  def ask(%{unit_price_minor: price} = payload, _site_id),
-    do: {:ok, %{payload | unit_price_minor: price * 2}}
+  def ask(%{unit_price: price} = payload, _site_id),
+    do: {:ok, %{payload | unit_price: Money.mult!(price, 2)}}
 
   def ask(payload, _site_id), do: {:ok, payload}
 end

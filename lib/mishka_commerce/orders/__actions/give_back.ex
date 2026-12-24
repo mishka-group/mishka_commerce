@@ -20,7 +20,7 @@ defmodule MishkaCommerce.Orders.Actions.GiveBack do
       GivingBack.order(order.id, site_id)
     else
       {:error, "" <> sentence} ->
-        {:error, InvalidChanges.exception(fields: [:amount_minor], message: sentence)}
+        {:error, InvalidChanges.exception(fields: [:amount], message: sentence)}
 
       {:error, error} ->
         {:error, error}
@@ -32,6 +32,6 @@ defmodule MishkaCommerce.Orders.Actions.GiveBack do
 
   defp done(_give, order, given, actor) do
     about = %{press: given.press, by: actor && actor.id, note: given[:why]}
-    GivingBack.give(order, given[:amount_minor], about)
+    GivingBack.give(order, given[:amount], about)
   end
 end

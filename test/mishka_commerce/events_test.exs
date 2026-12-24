@@ -52,7 +52,7 @@ defmodule MishkaCommerce.EventsTest do
   end
 
   test "a question says what a plugin may change" do
-    assert Events.changes(Events.cart_before_add()) == [:unit_price_minor]
+    assert Events.changes(Events.cart_before_add()) == [:unit_price]
     assert Events.changes(Events.order_before_place()) == []
   end
 end

@@ -1,7 +1,7 @@
 [
   {
     "buyer": "yui.nakamura@jp.example",
-    "value_minor": 14500,
+    "value": "14500",
     "left_minutes_ago": 120,
     "stage": "payment",
     "reminded": false,
@@ -17,7 +17,7 @@
   },
   {
     "buyer": null,
-    "value_minor": 3200,
+    "value": "3200",
     "left_minutes_ago": 300,
     "stage": "cart",
     "reminded": false,

@@ -29,12 +29,14 @@ defmodule MishkaCommerce.Test.OrderDocumentCase do
   @impl MishkaCommerce.Test.PluginCase
   def checks, do: [{"answers with papers the page can show, for any order", &answers/1}]
 
+  @cost Money.new(:EUR, 20)
+  @nothing Money.new(:EUR, 0)
   @orders [
     %{payment_state: :awaiting, state: :open, step: "placed"},
-    %{payment_state: :paid, state: :open, step: "paid", paid_minor: 2_000},
-    %{payment_state: :paid, state: :done, step: "delivered", paid_minor: 2_000},
+    %{payment_state: :paid, state: :open, step: "paid", paid: @cost},
+    %{payment_state: :paid, state: :done, step: "delivered", paid: @cost},
     %{payment_state: :paid, state: :open, step: "paid", test: true},
-    %{payment_state: :paid, state: :open, step: "paid", total_minor: 0}
+    %{payment_state: :paid, state: :open, step: "paid", total: @nothing}
   ]
 
   defp answers(%{plugin: plugin}) do
@@ -56,10 +58,16 @@ defmodule MishkaCommerce.Test.OrderDocumentCase do
         id: Ecto.UUID.generate(),
         number: "KC-10001",
         currency: "EUR",
-        items_minor: 2_000,
-        total_minor: 2_000,
+        items: @cost,
+        total: @cost,
+        discount: @nothing,
+        delivery_price: @nothing,
+        tax_total: @nothing,
+        credit: @nothing,
+        paid: @nothing,
+        refunded: @nothing,
         placed_at: DateTime.utc_now(),
-        lines: [%{reference: "one", sku: "MUG-1", quantity: 2, total_minor: 2_000}]
+        lines: [%{reference: "one", sku: "MUG-1", quantity: 2, total: @cost}]
       }
       |> Map.merge(order)
       |> Facts.builder()

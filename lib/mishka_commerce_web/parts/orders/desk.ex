@@ -15,8 +15,7 @@ defmodule MishkaCommerceWeb.Parts.Orders.Desk do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerce.{Amount, Orders, Pay}
-  alias MishkaCommerce.Money, as: Old
-  alias MishkaCommerce.Orders.{Changing, Counting, Facts, GivingBack, Paying, Sold}
+  alias MishkaCommerce.Orders.{Changing, Facts, GivingBack, Paying, Sold}
   alias MishkaCommerce.Orders.Helpers.Path
   alias MishkaCommerce.Pay.Keys
   alias MishkaCommerce.Plugin.OrderDocument
@@ -197,7 +196,7 @@ defmodule MishkaCommerceWeb.Parts.Orders.Desk do
 
   defp can_pay(order, may, money, waiting) do
     can = %{
-      refund: may.(:refund) and money.left.minor > 0,
+      refund: may.(:refund) and Money.positive?(money.left),
       came: waiting != nil and may.(:payment)
     }
 
@@ -207,7 +206,7 @@ defmodule MishkaCommerceWeb.Parts.Orders.Desk do
   end
 
   defp can_while_open(order, may, money) do
-    has_money? = money.left.minor > 0 or money.held.minor > 0
+    has_money? = Money.positive?(money.left) or Money.positive?(money.held)
 
     %{
       cancel: if(may.(:order_cancel), do: cancel(has_money?, may.(:refund))),
@@ -218,8 +217,8 @@ defmodule MishkaCommerceWeb.Parts.Orders.Desk do
 
   defp part_paid?(order), do: order.payment_state == :part_paid and order.goes_on_unpaid_at == nil
 
-  defp owes?(%{total_minor: total} = order),
-    do: total > 0 and order.payment_state in [:awaiting, :failed, :part_paid]
+  defp owes?(%{total: total} = order),
+    do: order.payment_state in [:awaiting, :failed, :part_paid] and Money.positive?(total)
 
   defp cancel(false, _may_refund), do: :now
   defp cancel(true, true), do: :refund
@@ -228,18 +227,18 @@ defmodule MishkaCommerceWeb.Parts.Orders.Desk do
   ## The money
 
   defp money(%{id: id, site_id: site_id} = order, payments) do
-    total = Counting.total(order)
+    total = order.total
     figures = Pay.figures(site_id, id, total, if(order.test, do: :test, else: :live))
     fees = for %{fee: %Money{} = fee} <- payments, do: fee
     fee = Amount.total(fees, total.currency)
     gone = figures.refunded |> Money.add!(figures.going_back) |> Money.add!(fee)
 
     %{
-      total: Old.from_pay(total),
-      paid: Old.from_pay(figures.paid),
-      refunded: Old.from_pay(figures.refunded),
-      going_back: Old.from_pay(figures.going_back),
-      missing: %{Old.from_pay(total) | minor: Path.missing(order)},
+      total: total,
+      paid: figures.paid,
+      refunded: figures.refunded,
+      going_back: figures.going_back,
+      missing: Path.missing(order),
       left: GivingBack.left(order),
       held: GivingBack.held(order),
       too_much: Changing.too_much(order),
@@ -260,8 +259,8 @@ defmodule MishkaCommerceWeb.Parts.Orders.Desk do
   @spec buyer(struct()) :: Sold.to_buyer() | nil
   def buyer(%{customer_id: nil}), do: nil
 
-  def buyer(%{customer_id: id, site_id: site_id, currency: currency}) do
-    Sold.to_buyer(id, currency, site_id)
+  def buyer(%{customer_id: id, site_id: site_id, total: total}) do
+    Sold.to_buyer(id, to_string(total.currency), site_id)
   end
 
   @doc "The way the order was paid, in words."

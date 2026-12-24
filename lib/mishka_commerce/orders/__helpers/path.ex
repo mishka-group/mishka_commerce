@@ -13,8 +13,8 @@ defmodule MishkaCommerce.Orders.Helpers.Path do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Helpers.Shapes
-  alias MishkaCommerce.Money
 
   @cleared [:paid, :held, :on_delivery]
 
@@ -28,9 +28,8 @@ defmodule MishkaCommerce.Orders.Helpers.Path do
           :step_key => String.t(),
           :state => atom(),
           :payment_state => atom(),
-          :total_minor => non_neg_integer(),
-          :paid_minor => non_neg_integer(),
-          :currency => String.t(),
+          :total => Money.t(),
+          :paid => Money.t(),
           :goes_on_unpaid_at => DateTime.t() | nil,
           :delivery => map() | nil,
           optional(atom()) => any()
@@ -47,13 +46,13 @@ defmodule MishkaCommerce.Orders.Helpers.Path do
   def cleared?(%{payment_state: state}) when state in @cleared, do: true
 
   def cleared?(%{payment_state: state} = order) when state in [:part_paid, :partly_refunded],
-    do: order.goes_on_unpaid_at != nil or missing(order) == 0
+    do: order.goes_on_unpaid_at != nil or Money.zero?(missing(order))
 
   def cleared?(_nothing_came), do: false
 
-  @doc "What of the total never came, in the smallest unit."
-  @spec missing(order()) :: non_neg_integer()
-  def missing(%{total_minor: total, paid_minor: paid}), do: max(total - paid, 0)
+  @doc "What of the total never came."
+  @spec missing(order()) :: Money.t()
+  def missing(%{total: total, paid: paid}), do: Amount.left(total, paid)
 
   @doc "The steps this order goes through, and the one it stands on even when it is off."
   @spec of([step()], order()) :: [step()]
@@ -136,17 +135,12 @@ defmodule MishkaCommerce.Orders.Helpers.Path do
     steps |> Enum.map(& &1.key) |> Enum.drop_while(&(&1 != "shipped")) |> Enum.member?(at)
   end
 
-  defp short(%{currency: currency, total_minor: total} = order) do
+  defp short(%{total: total} = order) do
     gettext(
       "{$missing} of {$total} is not paid yet. Somebody who works on payments can let it go on.",
-      missing: worded(missing(order), currency),
-      total: worded(total, currency)
+      missing: Amount.words(missing(order)),
+      total: Amount.words(total)
     )
-  end
-
-  defp worded(minor, currency) do
-    {:ok, money} = Money.new(minor, currency)
-    Money.format(money)
   end
 
   defp ahead(:next, [%{key: key} = step | _later], key), do: {:ok, step}

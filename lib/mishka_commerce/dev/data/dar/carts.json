@@ -1,7 +1,7 @@
 [
   {
     "buyer": "noura.saleh@ae.example",
-    "value_minor": 24000,
+    "value": "240.00",
     "left_minutes_ago": 55,
     "stage": "shipping",
     "reminded": false,
@@ -17,7 +17,7 @@
   },
   {
     "buyer": null,
-    "value_minor": 6200,
+    "value": "62.00",
     "left_minutes_ago": 140,
     "stage": "cart",
     "reminded": false,
@@ -33,7 +33,7 @@
   },
   {
     "buyer": "yusuf@darwish.example",
-    "value_minor": 18900,
+    "value": "189.00",
     "left_minutes_ago": 700,
     "stage": "payment",
     "reminded": true,

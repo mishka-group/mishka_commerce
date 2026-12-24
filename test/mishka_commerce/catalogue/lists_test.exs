@@ -78,7 +78,7 @@ defmodule MishkaCommerce.Catalogue.ListsTest do
 
     defp line(world, name) do
       %{id: id, product_id: product} = variant(world, name)
-      costs = %{quantity: 1, unit_minor: 5000, total_minor: 5000}
+      costs = %{quantity: 1, unit: "50.00", total: "50.00"}
       Map.merge(costs, %{reference: "one", name: "A", product_id: product, variant_id: id})
     end
 

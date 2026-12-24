@@ -116,7 +116,7 @@ defmodule MishkaCommerce.Orders.Fragments.OrderTable do
 
         column :total do
           static true
-          requires [:total_minor, :currency, :payment_way, :payment_state, :state, :site_id]
+          requires [:total, :payment_way, :payment_state, :state, :site_id]
           label fn -> dgettext("mishka_gervaz", "Total") end
           render &OrderRow.total/1
 
@@ -127,7 +127,7 @@ defmodule MishkaCommerce.Orders.Fragments.OrderTable do
 
         column :payment do
           static true
-          requires [:payment_state, :paid_minor, :disputed, :state]
+          requires [:payment_state, :paid, :disputed, :state]
           visible fn state -> not is_map_key(state.filter_values, :bought) end
           label fn -> dgettext("mishka_gervaz", "Payment") end
           render &OrderRow.payment/1

@@ -7,7 +7,7 @@ defmodule MishkaCommerce.Orders.RefundForm do
   How much of an order goes back, and why (#27). It only reads what was typed: the page asks once more, since a refund cannot be taken
   back, and then gives it through `MishkaCommerce.give_order_money_back/3`.
 
-  The page hands the order in the form's `defaults`, with its `currency` and what is `left`.
+  The page hands the order in the form's `defaults`, with what is `left`.
   """
 
   use Ash.Resource,
@@ -19,6 +19,7 @@ defmodule MishkaCommerce.Orders.RefundForm do
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Orders.Actions.FromForm
   alias MishkaCommerce.Orders.FormOrder
   alias MishkaCommerce.Permissions
@@ -42,7 +43,7 @@ defmodule MishkaCommerce.Orders.RefundForm do
 
       groups do
         group :back do
-          fields [:amount_minor, :why]
+          fields [:amount, :why]
 
           ui do
             columns 1
@@ -51,7 +52,7 @@ defmodule MishkaCommerce.Orders.RefundForm do
       end
 
       fields do
-        field :amount_minor, Money do
+        field :amount, Money do
           required true
           options &OrderForms.refundable/1
 
@@ -88,7 +89,7 @@ defmodule MishkaCommerce.Orders.RefundForm do
     create :ask do
       description "What the person asks to give back."
       primary? true
-      accept [:order_id, :amount_minor, :why]
+      accept [:order_id, :amount, :why]
       manual {FromForm, does: :refund}
     end
   end
@@ -107,7 +108,7 @@ defmodule MishkaCommerce.Orders.RefundForm do
   attributes do
     uuid_primary_key :id
     attribute :order_id, :uuid, public?: true, allow_nil?: false
-    attribute :amount_minor, :integer, public?: true, allow_nil?: false, constraints: [min: 1]
+    attribute :amount, Amount, public?: true, allow_nil?: false, constraints: [min: "0.0001"]
     attribute :why, :string, public?: true, constraints: [max_length: 200]
   end
 end

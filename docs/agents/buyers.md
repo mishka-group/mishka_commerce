@@ -13,7 +13,7 @@ All in `MishkaCommerce.Buyers`, as the system.
 | `enter/3` | the customer of what a buyer typed, made when there is none |
 | `open_account/2` | the customer of a signed-in person. Only a confirmed email claims one |
 | `blocked?/2` | whether an order may not go on. Ask before the order is placed |
-| `credit/1`, `spend_credit/3`, `refund_as_credit/4` | the balance in minor units, and a line of the ledger. Call the last two in your transaction |
+| `credit/1`, `spend_credit/3`, `refund_as_credit/4` | the balance, and a line of the ledger. Call the last two in your transaction |
 | `agreed?/2`, `agree/4` | consent, with the words that were shown. The only thing a campaign asks of a customer |
 | `ids/1` | a customer and all who were merged into them |
 

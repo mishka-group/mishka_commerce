@@ -73,7 +73,6 @@ defmodule MishkaCommerce.Delivery do
     ZoneCountry
   }
 
-  alias MishkaCommerce.Delivery.Helpers.WholeNumbers
   alias MishkaCommerce.Plugin.Carrier
   alias MishkaCommerce.{Plugins, Settings}
 
@@ -99,7 +98,7 @@ defmodule MishkaCommerce.Delivery do
   @doc "What a cart may choose, and what each costs."
   @spec offers(map(), keyword()) :: {:ok, Answer.t()} | {:error, term()}
   def offers(facts, opts \\ []) do
-    with {:ok, request} <- facts |> WholeNumbers.facts() |> Request.builder(),
+    with {:ok, request} <- Request.builder(facts),
          do: Rates.offers(request, opts)
   end
 
@@ -115,7 +114,7 @@ defmodule MishkaCommerce.Delivery do
           | {:refuse, String.t()}
           | {:error, term()}
   def choose(facts, key, opts) do
-    {seen, opts} = opts |> WholeNumbers.seen() |> Keyword.pop!(:seen)
+    {seen, opts} = Keyword.pop!(opts, :seen)
     with {:ok, answer} <- offers(facts, opts), do: chosen(answer, key, seen)
   end
 

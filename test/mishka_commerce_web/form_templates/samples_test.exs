@@ -33,7 +33,7 @@ defmodule MishkaCommerceWeb.FormTemplates.SamplesTest do
 
     test "money is typed as people write it, and a refused amount stays as typed", %{conn: conn} do
       view = page(conn, show: "rate")
-      typed = &%{"form" => %{"name" => "Express", "price_minor" => &1}}
+      typed = &%{"form" => %{"name" => "Express", "price" => &1}}
 
       refused = view |> form("#sample-rate-form") |> render_submit(typed.("12.345"))
       assert refused =~ "decimals"
@@ -43,7 +43,7 @@ defmodule MishkaCommerceWeb.FormTemplates.SamplesTest do
       assert render(view) =~ "At most"
 
       view |> form("#sample-rate-form") |> render_submit(typed.("$12.50"))
-      assert render(view) =~ "price_minor: 1250"
+      assert render(view) =~ ~s(price: Money.new(:USD, &quot;12.50&quot;)
     end
 
     test "a picked country stays picked while another is searched", %{conn: conn} do
@@ -57,7 +57,7 @@ defmodule MishkaCommerceWeb.FormTemplates.SamplesTest do
       refute has_element?(view, "input[type=checkbox][value=FR]")
       assert has_element?(view, "input[type=hidden][name='form[countries][]'][value=FR]")
 
-      form.(%{"form" => %{"name" => "EU", "price_minor" => "1", "countries" => ["", "FR", "TR"]}})
+      form.(%{"form" => %{"name" => "EU", "price" => "1", "countries" => ["", "FR", "TR"]}})
       |> render_submit()
 
       assert render(view) =~ ~s(countries: [&quot;FR&quot;, &quot;TR&quot;])
@@ -106,7 +106,7 @@ defmodule MishkaCommerceWeb.FormTemplates.SamplesTest do
           number: "1024",
           paid: true,
           state: "sent",
-          total_minor: 123_450,
+          total: Money.new(:USD, "1234.50"),
           token: "hush-hush",
           placed_on: ~D[2026-12-02]
         })

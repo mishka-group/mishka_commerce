@@ -125,7 +125,7 @@ defmodule MishkaCommerce.Catalogue.EditingTest do
     world = draft(shop(), :mug, type: "Cups")
     whole = Product |> Ash.Query.for_read(:whole, %{}, as(world)) |> Ash.read_one!()
     assert [_text] = whole.texts
-    assert [%{price_minor: 2000}] = whole.variants
+    assert [%{price: %Money{}}] = whole.variants
     assert Ash.load!(whole, :known_as, as(world)).known_as =~ "cups"
   end
 end

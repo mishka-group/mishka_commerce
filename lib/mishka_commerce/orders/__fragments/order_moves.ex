@@ -29,6 +29,7 @@ defmodule MishkaCommerce.Orders.Fragments.OrderMoves do
 
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Buyers.Signals, as: Buyers
   alias MishkaCommerce.Events
   alias MishkaCommerce.Orders.Actions.GiveBack
@@ -147,15 +148,15 @@ defmodule MishkaCommerce.Orders.Fragments.OrderMoves do
       require_atomic? false
 
       accept [
-        :items_minor,
-        :discount_minor,
-        :delivery_minor,
+        :items,
+        :discount,
+        :delivery_price,
         :delivery,
-        :tax_minor,
+        :tax_total,
         :tax_included,
         :tax,
         :ship_to,
-        :total_minor
+        :total
       ]
 
       argument :lines, {:array, :map}, allow_nil?: false, constraints: [min_length: 1]
@@ -198,11 +199,11 @@ defmodule MishkaCommerce.Orders.Fragments.OrderMoves do
     end
 
     action :give_back, :struct do
-      description "Gives money of the order back to its buyer, all that is left or `amount_minor`. Final."
+      description "Gives money of the order back to its buyer, all that is left or `amount`. Final."
       constraints instance_of: MishkaCommerce.Orders.Order
       argument :order_id, :uuid, allow_nil?: false
       argument :press, :string, allow_nil?: false, constraints: [max_length: 100]
-      argument :amount_minor, :integer, constraints: [min: 1]
+      argument :amount, Amount, constraints: [min: "0.0001"]
       argument :why, :string, constraints: [max_length: 200]
       run GiveBack
     end
@@ -227,7 +228,7 @@ defmodule MishkaCommerce.Orders.Fragments.OrderMoves do
     update :system_count do
       description "Writes how the order's money stands, counted from its payments."
       require_atomic? false
-      accept [:payment_way, :payment_state, :paid_minor, :refunded_minor, :disputed, :risk]
+      accept [:payment_way, :payment_state, :paid, :refunded, :disputed, :risk]
       change Money
 
       emit Signals, :order_money,

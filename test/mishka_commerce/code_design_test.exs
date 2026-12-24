@@ -79,7 +79,7 @@ defmodule MishkaCommerce.CodeDesignTest do
   @makes %{"lib/mishka_commerce/amount.ex" => "it checks the text first"}
 
   # Names an amount shares with a text, a number or a list elsewhere.
-  @not_names [:amount, :given, :least, :most, :total]
+  @not_names [:amount, :given, :least, :more, :most]
 
   @languages ~w(ar bn cs da de el en es fa fi fr he hi hu id it ja ko nl no pl pt ro ru sv th tr uk ur vi zh)
 
@@ -219,7 +219,8 @@ defmodule MishkaCommerce.CodeDesignTest do
 
   test "two amounts are compared by their worth, never as structs", %{code: code} do
     names = amounts() -- @not_names
-    wrong = found(code, &compares_structs(&1, names)) ++ drawn(names)
+    all = names ++ answers(code)
+    wrong = found(code, &compares_structs(&1, all)) ++ drawn(names)
 
     assert wrong == [],
            "Elixir compares the structs and says nothing: 9.00 is above 10.00 so. Use `Amount.compare/2`, `Amount.same?/2`, " <>
@@ -347,6 +348,8 @@ defmodule MishkaCommerce.CodeDesignTest do
     assert lines(parsed(money), &takes_money_away(&1, names)) == [1, 4, 5, 6]
     assert lines(parsed(money), &rounds/1) == [9]
 
+    said = "defmodule Path do\n  @spec missing(map()) :: Money.t()\nend"
+
     compared = ~S"""
     if variant.price > other.price, do: 1
     price == nil
@@ -361,10 +364,17 @@ defmodule MishkaCommerce.CodeDesignTest do
     Money.compare(one, other)
     Amount.compare(variant.price, other.price) == :gt
     before.cost != now.cost
+    Path.missing(order) > 0
+    0 == Path.missing(order)
+    order.cost != []
+    Path.missing(order, true) > 0
     """
 
-    assert lines(parsed(compared), &compares_structs(&1, [:price, :cost])) ==
-             [1, 3, 4, 5, 7, 8, 9, 11, 13]
+    assert lines(
+             parsed(compared),
+             &compares_structs(&1, [:price, :cost] ++ answers(%{"one" => parsed(said)}))
+           ) ==
+             [1, 3, 4, 5, 7, 8, 9, 11, 13, 14, 15]
 
     made = ~S"""
     Money.new(:USD, 12)
@@ -509,6 +519,28 @@ defmodule MishkaCommerce.CodeDesignTest do
   defp amounts,
     do: for({_resource, %{name: name}} <- fields(MishkaCommerce.Amount), uniq: true, do: name)
 
+  defp answers(code) do
+    for {_file, ast} <- code,
+        {:defmodule, _, [{:__aliases__, _, module} | _body]} <- [first(ast)],
+        {:"::", _, [{name, _, args}, {{:., _, [{:__aliases__, _, [:Money]}, :t]}, _, []}]} <-
+          specs(ast),
+        uniq: true,
+        do: {List.last(module), name, length(args)}
+  end
+
+  defp first({:__block__, _, [first | _more]}), do: first
+  defp first(ast), do: ast
+
+  defp specs(ast) do
+    {_ast, found} =
+      Macro.prewalk(ast, [], fn
+        {:@, _, [{:spec, _, [spec]}]} = node, found -> {node, [spec | found]}
+        node, found -> {node, found}
+      end)
+
+    found
+  end
+
   defp fields(type) do
     for resource <- Domain.resources(MishkaCommerce) -- @brought,
         field <-
@@ -551,7 +583,9 @@ defmodule MishkaCommerce.CodeDesignTest do
   @whole [:min, :max, :min_max, :sort, :sort_by, :min_by, :max_by, :min_max_by]
 
   defp compares_structs({sign, _, [left, right]}, names) when sign in @compares,
-    do: left != nil and right != nil and (amount?(left, names) or amount?(right, names))
+    do:
+      not no_amount?(left) and not no_amount?(right) and
+        (amount?(left, names) or amount?(right, names))
 
   defp compares_structs({pick, _, [left, right]}, names) when pick in [:max, :min],
     do: amount?(left, names) or amount?(right, names)
@@ -568,6 +602,8 @@ defmodule MishkaCommerce.CodeDesignTest do
   defp compares_structs({name, {:^, _, [_seen]}}, names), do: name in names
   defp compares_structs(_other, _names), do: false
 
+  defp no_amount?(literal), do: is_atom(literal) or is_list(literal)
+
   defp of_amount?({:&, _, [body]}, names), do: amount?(body, names)
   defp of_amount?(_other, _names), do: false
 
@@ -579,11 +615,16 @@ defmodule MishkaCommerce.CodeDesignTest do
   defp amount?({:@, _, [inner]}, names), do: amount?(inner, names)
   defp amount?({{:., _, [Access, :get]}, _, [_row, name]}, names), do: name in names
   defp amount?({{:., _, [_row, name]}, _, []}, names), do: name in names
+
+  defp amount?({{:., _, [{:__aliases__, _, module}, name]}, _, args}, names),
+    do: {List.last(module), name, length(args)} in names
+
   defp amount?({name, _, context}, names) when is_atom(context), do: name in names
   defp amount?(_other, _names), do: false
 
   defp drawn(names) do
-    pattern = ~r/[.@](#{Enum.join(names, "|")})\b(?! *(==|!=) *nil) *(<|>|<=|>=|==|!=) /
+    pattern =
+      ~r/[.@](#{Enum.join(names, "|")})\b(?! *(==|!=) *(nil|\[|:[a-z])) *(<|>|<=|>=|==|!=) /
 
     for file <- Path.wildcard("lib/**/*.{ex,heex}") ++ Path.wildcard("priv/kit_src/**/*.heex"),
         {text, line} <- file |> File.read!() |> String.split("\n") |> Enum.with_index(1),

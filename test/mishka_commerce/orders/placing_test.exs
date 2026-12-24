@@ -9,7 +9,7 @@ defmodule MishkaCommerce.Orders.PlacingTest do
   import MishkaCommerce.Test.Catalogue, only: [live: 2, save: 3, variant: 2]
   import MishkaCommerce.Test.Delivery, only: [near: 1, offers: 1, offers: 2]
   import MishkaCommerce.Test.Offers, only: [code: 0, discount: 3]
-  import MishkaCommerce.Test.Pay, only: [bought: 3]
+  import MishkaCommerce.Test.Pay, only: [bought: 3, minor: 1]
   import MishkaCommerce.Test.Sales
   import MishkaCommerce.Test.Shop, except: [orders: 1, paid: 3]
   import MishkaCommerce.Test.Stock, only: [assert_stock: 3, place: 2, stocked: 3, stocked: 4]
@@ -18,7 +18,6 @@ defmodule MishkaCommerce.Orders.PlacingTest do
   alias MishkaCommerce.{Areas, Events, Offers, Pay}
   alias MishkaCommerce.Carts.Snapshot
   alias MishkaCommerce.Delivery.Answer
-  alias MishkaCommerce.Delivery.Helpers.WholeNumbers
   alias MishkaCommerce.Orders.{Order, Placing}
   alias MishkaCommerce.Stock.Levels
   alias MishkaCommerce.Test.{Orders, Provider, Shop}
@@ -44,15 +43,15 @@ defmodule MishkaCommerce.Orders.PlacingTest do
       variant_id: id,
       name: "Mug",
       quantity: quantity,
-      unit_minor: 2500,
-      total_minor: costs
+      unit: "25.00",
+      total: usd(costs)
     }
 
     bought(costs, "USD", Map.merge(@buyer, Map.merge(%{lines: [line]}, more)))
   end
 
   defp buys(world, snapshot),
-    do: opened(world, %{costs: snapshot.total_minor, snapshot: snapshot})
+    do: opened(world, %{costs: minor(snapshot.total), snapshot: snapshot})
 
   defp paid(world, bank, checkout) do
     %{provider_id: id} = Shop.paid(world, bank, checkout)
@@ -86,28 +85,27 @@ defmodule MishkaCommerce.Orders.PlacingTest do
     assert payment.needs == nil
 
     assert %{
-             total_minor: 5000,
-             paid_minor: 5000,
+             total: "50.00",
+             paid: "50.00",
              payment_state: :paid,
              step_key: "paid",
              state: :open,
-             currency: "USD",
              language: "sv",
              channel: :checkout,
              test: false,
              customer_name: "Mara Lind",
              ship_to: %{"line1" => "14 Clay Street"},
              delivery: %{"name" => "By post", "takes" => "3 to 5 days", "zone_name" => "Nordics"}
-           } = order
+           } = plain(order)
 
     assert order.number == profile(world).order_prefix <> "-1001"
-    assert [%{name: "Mug", quantity: 2, unit_minor: 2500, total_minor: 5000}] = order.lines
+    assert [%{name: "Mug", quantity: 2, unit: "25.00", total: "50.00"}] = plain(order.lines)
     assert order.customer_id
     assert_stock(world, :mug, on_shelf: 5, held: 2, to_sell: 3)
 
     world
     |> assert_told(Events.order_placed(), fn %{order: told} ->
-      assert %{payment_state: :paid, paid_minor: 5000, number: number} = told
+      assert %{payment_state: :paid, paid: "50.00", number: number} = plain(told)
       assert {told.id, number} == {order.id, order.number}
     end)
     |> assert_told(Events.order_paid(), &assert(&1.order.number == order.number))
@@ -171,20 +169,21 @@ defmodule MishkaCommerce.Orders.PlacingTest do
     world = world |> live(:mug) |> stocked(:mug, 5)
     paid(world, bank, buys(world, mugs(world, 1)))
     save(world, :mug, %{content: %{name: "Another name"}})
-    assert [%{lines: [%{name: "Mug", unit_minor: 2500}]}] = orders(world)
+    assert [%{lines: [%{name: "Mug", unit: "25.00"}]}] = plain(orders(world))
   end
 
   test "an offer that waits for a postcode is nothing to pay for, once it is known it is", %{
     world: world
   } do
     world = near(world)
-    line = %{reference: "one", name: "Mug", quantity: 1, unit_minor: 4_800, total_minor: 4_800}
+    line = %{reference: "one", name: "Mug", quantity: 1, unit: "48.00", total: "48.00"}
 
     bought = fn offer, place ->
       offer
       |> Answer.to_snapshot()
-      |> Map.merge(%{currency: "USD", lines: [line], items_minor: 4_800, total_minor: 5_300})
+      |> Map.merge(%{currency: "USD", lines: [line], items: "48.00", total: "53.00"})
       |> Map.put(:ship_to, place)
+      |> in_money("USD")
       |> Snapshot.builder()
     end
 
@@ -234,7 +233,7 @@ defmodule MishkaCommerce.Orders.PlacingTest do
 
     test "is one with a thing the store has no more", %{world: world, bank: bank} do
       gone = %{reference: "one", variant_id: Ash.UUID.generate(), name: "Bowl"}
-      line = Map.merge(gone, %{quantity: 1, unit_minor: 2500, total_minor: 2500})
+      line = Map.merge(gone, %{quantity: 1, unit: "25.00", total: "25.00"})
 
       payment =
         paid(world, bank, buys(world, bought(2500, "USD", Map.put(@buyer, :lines, [line]))))
@@ -272,37 +271,35 @@ defmodule MishkaCommerce.Orders.PlacingTest do
           address: nil
         )
 
-      off = WholeNumbers.minor(applied.off)
-
       line = %{
         reference: "one",
         name: "Mug",
         quantity: 1,
-        unit_minor: 5000,
-        discount_minor: off,
-        total_minor: 5000 - off
+        unit: "50.00",
+        discount: applied.off,
+        total: Money.sub!(usd(5000), applied.off)
       }
 
       more = %{
         lines: [line],
-        items_minor: 5000,
-        discount_minor: off,
+        items: "50.00",
+        discount: applied.off,
         email: "#{name}@example.com",
         discount_code: code,
         discounts: applied
       }
 
-      buys(world, bought(line.total_minor, "USD", more))
+      buys(world, bought(minor(line.total), "USD", more))
     end
 
     test "is used once, by the order", %{world: world, bank: bank, code: code} do
       paid(world, bank, with_code(world, code, "mara"))
 
-      assert [%{discount_minor: 500, total_minor: 4500, discount_code: ^code} = order] =
-               orders(world)
+      assert [%{discount: "5.00", total: "45.00", discount_code: ^code, id: id}] =
+               plain(orders(world))
 
       assert {:ok, {:ok, 1}} =
-               Ash.transact(Order, fn -> Offers.give_back(order.id, site_id(world)) end)
+               Ash.transact(Order, fn -> Offers.give_back(id, site_id(world)) end)
     end
 
     test "that is over stops the second order until a person takes its money", context do
@@ -315,7 +312,7 @@ defmodule MishkaCommerce.Orders.PlacingTest do
 
       assert {:ok, %{order_id: id}} = Pay.accept(late, as(world))
       order = Enum.find(orders(world), &(&1.id == id))
-      assert order.total_minor == 4500
+      assert Money.equal?(order.total, usd(4500))
       world = thing(world, :late, order)
 
       assert [%{kind: :placed, facts: %{"no_discount" => "" <> _}} | _more] =
@@ -326,10 +323,10 @@ defmodule MishkaCommerce.Orders.PlacingTest do
   test "store credit pays its part once", %{world: world, bank: bank} do
     world = world |> customer(:mara) |> credit(:mara, 1000)
     %{id: id} = thing(world, :mara)
-    line = %{reference: "one", name: "Mug", quantity: 1, unit_minor: 5000, total_minor: 5000}
-    more = %{lines: [line], items_minor: 5000, credit_minor: 1000, customer_id: id}
+    line = %{reference: "one", name: "Mug", quantity: 1, unit: "50.00", total: "50.00"}
+    more = %{lines: [line], items: "50.00", credit: "10.00", customer_id: id}
     paid(world, bank, buys(world, bought(4000, "USD", more)))
-    assert [%{credit_minor: 1000, total_minor: 4000, customer_id: ^id}] = orders(world)
+    assert [%{credit: "10.00", total: "40.00", customer_id: ^id}] = plain(orders(world))
     assert Money.zero?(MishkaCommerce.Buyers.credit(known(world, :mara)))
   end
 
@@ -346,7 +343,7 @@ defmodule MishkaCommerce.Orders.PlacingTest do
   test "an order that costs nothing is paid as it is placed", %{world: world} do
     checkout = opened(world, %{costs: 0, way: nil})
     assert :done = Pay.place_order(checkout)
-    assert [%{total_minor: 0, payment_state: :paid, step_key: "paid"}] = orders(world)
+    assert [%{total: "0.00", payment_state: :paid, step_key: "paid"}] = plain(orders(world))
     assert :done = Pay.place_order(checkout)
     assert [_one] = orders(world)
   end
@@ -361,10 +358,14 @@ defmodule MishkaCommerce.Orders.PlacingTest do
     Provider.tell(world, bank, payment.provider_id)
     drives(world)
 
-    assert [%{payment_state: :partly_refunded, refunded_minor: 1000, paid_minor: 2500}] =
-             orders(world)
+    assert [%{payment_state: :partly_refunded, refunded: "10.00", paid: "25.00"}] =
+             plain(orders(world))
 
-    assert_told(world, Events.order_refunded(), &assert(&1.order.refunded_minor == 1000))
+    assert_told(
+      world,
+      Events.order_refunded(),
+      &assert(Money.equal?(&1.order.refunded, usd(1000)))
+    )
   end
 
   test "an order made by hand is one, however often it is asked for", %{world: world} do
@@ -393,7 +394,7 @@ defmodule MishkaCommerce.Orders.PlacingTest do
 
   test "a thing that is not sent needs no delivery, and its line says so", %{world: world} do
     file = %{reference: "one", name: "Glaze book", quantity: 1, delivered: false}
-    line = Map.merge(file, %{unit_minor: 2500, total_minor: 2500})
+    line = Map.merge(file, %{unit: "25.00", total: "25.00"})
     more = Map.merge(@buyer, %{lines: [line], delivery: nil, ship_to: nil})
     id = Ash.UUIDv7.generate()
     MishkaCommerce.place_order_by_hand!(id, bought(2500, "USD", more), as(world))
@@ -417,13 +418,13 @@ defmodule MishkaCommerce.Orders.PlacingTest do
       other = shop(world, key)
       Orders.real(other)
       assert store(other).profile.currency == currency
-      snapshot = snapshot(other, minor: 1980, delivery_minor: 500, total_minor: 2480)
+      snapshot = snapshot(other, costs: "20", delivery_price: "5", total: "25")
 
       assert {:ok, order} =
                MishkaCommerce.place_order_by_hand(Ash.UUIDv7.generate(), snapshot, as(other))
 
-      assert order.total_minor == order.items_minor + order.delivery_minor
-      assert order.currency == currency
+      assert Money.equal?(order.total, Money.add!(order.items, order.delivery_price))
+      assert to_string(order.total.currency) == currency
     end
   end
 end

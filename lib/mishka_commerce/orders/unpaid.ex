@@ -30,8 +30,8 @@ defmodule MishkaCommerce.Orders.Unpaid do
   @doc "Till when the store waits for the money of an order placed at `now`, or nil when it waits for ever."
   @spec until(map(), Snapshot.t(), DateTime.t()) :: DateTime.t() | nil
   def until(%{test: true}, _snapshot, _now), do: nil
-  def until(_given, %{total_minor: 0}, _now), do: nil
 
-  def until(%{site_id: site_id}, _snapshot, now),
-    do: if(ends?(site_id), do: DateTime.add(now, days(site_id), :day))
+  def until(%{site_id: site_id}, %{total: total}, now) do
+    if not Money.zero?(total) and ends?(site_id), do: DateTime.add(now, days(site_id), :day)
+  end
 end

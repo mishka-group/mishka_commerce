@@ -145,7 +145,7 @@ defmodule MishkaCommerce.Events do
     {"commerce:product:before_show", []},
     {"commerce:collection:before_delete", []},
     {"commerce:stock:before_move", []},
-    {"commerce:cart:before_add", [:unit_price_minor]},
+    {"commerce:cart:before_add", [:unit_price]},
     {"commerce:checkout:before_start", []},
     {"commerce:order:before_place", []},
     {"commerce:order:before_step", []},
@@ -243,7 +243,7 @@ defmodule MishkaCommerce.Events do
   as the caller gave them.
 
       MishkaCommerce.Events.changes("commerce:cart:before_add")
-      #=> [:unit_price_minor]
+      #=> [:unit_price]
   """
   @spec changes(String.t()) :: [atom()]
   for {name, keys} <- @changes do

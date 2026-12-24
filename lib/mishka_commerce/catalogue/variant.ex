@@ -40,7 +40,6 @@ defmodule MishkaCommerce.Catalogue.Variant do
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
   alias MishkaCommerce.Amount
-  alias MishkaCommerce.Catalogue.Calculations.PriceMinor
   alias MishkaCommerce.Catalogue.Changes.{LowMoved, PriceMoved, Version}
   alias MishkaCommerce.Catalogue.Validations.{CompareAt, OwnPrice}
   alias MishkaCommerce.Store.Validations.OfStore
@@ -216,10 +215,6 @@ defmodule MishkaCommerce.Catalogue.Variant do
     end
   end
 
-  preparations do
-    prepare build(load: [:price_minor]), where: action_is([:read, :public_read, :master_read])
-  end
-
   validations do
     validate CompareAt
     validate {OfStore, fields: [:price, :compare_at, :cost]}
@@ -339,10 +334,6 @@ defmodule MishkaCommerce.Catalogue.Variant do
 
     calculate :price_worth, :decimal, expr(price[:amount]) do
       description "Its price as a number, for a sort: every price of a store is in one currency."
-    end
-
-    calculate :price_minor, :integer, PriceMinor do
-      description "Its price in the smallest unit, for the orders until they keep amounts themselves."
     end
 
     calculate :charged_in, :string, expr(product.charged_in) do

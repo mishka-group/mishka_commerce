@@ -621,9 +621,9 @@ defmodule MishkaCommerceWeb.Templates.Parts do
   defp foot_words(_table, _counts), do: nil
 
   # A read that cannot count says as many as it has read, while more wait.
-  defp shown_words(%{shown: shown, total: total, more?: more?})
-       when is_integer(total) and (total > shown or not more?),
-       do: gettext("{$shown} of {$total} shown", shown: shown, total: total)
+  defp shown_words(%{shown: shown, total: all, more?: more?})
+       when is_integer(all) and (all > shown or not more?),
+       do: gettext("{$shown} of {$total} shown", shown: shown, total: all)
 
   defp shown_words(%{shown: shown}), do: gettext("{$shown} shown", shown: shown)
 

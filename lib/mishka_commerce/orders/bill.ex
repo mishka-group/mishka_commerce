@@ -18,10 +18,10 @@ defmodule MishkaCommerce.Orders.Bill do
 
   alias Ash.Error.Changes.InvalidChanges
   alias MishkaCmsCore.Runtime.Languages
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Catalogue.{Kinds, Variant}
   alias MishkaCommerce.Delivery
   alias MishkaCommerce.Delivery.Answer
-  alias MishkaCommerce.Money, as: Old
   alias MishkaCommerce.Pay.{Tax, TaxAnswer}
   alias MishkaCommerce.Plugin.ProductKind.Sold
   alias MishkaCommerce.Stock
@@ -49,7 +49,7 @@ defmodule MishkaCommerce.Orders.Bill do
 
   defp line(nil, _quantity), do: {:refuse, gettext("That product is not on sale any more.")}
 
-  defp line(%{price_minor: nil, name_in: name}, _quantity),
+  defp line(%{price: nil, name_in: name}, _quantity),
     do: {:refuse, gettext("{$product} has no price yet.", product: name)}
 
   defp line(%{product: product, name_in: name} = variant, quantity) do
@@ -61,7 +61,9 @@ defmodule MishkaCommerce.Orders.Bill do
     end
   end
 
-  defp sold_line(variant, product, sold, quantity) do
+  defp sold_line(%{price: price} = variant, product, sold, quantity) do
+    nothing = Money.zero(price)
+
     %{
       reference: variant.id,
       product_id: product.id,
@@ -71,10 +73,10 @@ defmodule MishkaCommerce.Orders.Bill do
       sku: variant.sku,
       kind: product.kind,
       quantity: quantity,
-      unit_minor: variant.price_minor,
-      discount_minor: 0,
-      tax_minor: 0,
-      total_minor: variant.price_minor * quantity,
+      unit: price,
+      discount: nothing,
+      tax: nothing,
+      total: Money.mult!(price, quantity),
       weight_grams: variant.weight_grams,
       delivered: Kinds.needs_delivery?(sold),
       option_values: variant.option_values,
@@ -127,17 +129,21 @@ defmodule MishkaCommerce.Orders.Bill do
 
   @doc "The delivery `key` for these lines to `place`, at its price of now. `nil` for lines that need none."
   @spec delivery([line()], map(), String.t() | nil, String.t()) ::
-          {:ok, %{delivery: map() | nil, delivery_minor: non_neg_integer()}} | refusal()
+          {:ok, %{delivery: map() | nil, delivery_price: Money.t()}} | refusal()
   def delivery(lines, place, key, site_id) do
     cond do
-      not Enum.any?(lines, & &1.delivered) -> {:ok, %{delivery: nil, delivery_minor: 0}}
+      not Enum.any?(lines, & &1.delivered) -> {:ok, not_sent(lines)}
       key == nil -> {:refuse, gettext("Choose how it is sent.")}
       true -> chosen(lines, place, key, site_id)
     end
   end
 
+  @doc "What stands in place of a delivery for lines that need none."
+  @spec not_sent([line(), ...]) :: %{delivery: nil, delivery_price: Money.t()}
+  def not_sent([%{unit: unit} | _more]), do: %{delivery: nil, delivery_price: Money.zero(unit)}
+
   defp chosen(lines, place, key, site_id) do
-    case Delivery.choose(asked(lines, place, site_id), key, seen_minor: -1) do
+    case Delivery.choose(asked(lines, place, site_id), key, seen: nil) do
       {:ok, offer} -> {:ok, Answer.to_snapshot(offer)}
       {:changed, %{offer: offer}} -> {:ok, Answer.to_snapshot(offer)}
       {:again, sentence} -> {:refuse, sentence}
@@ -156,7 +162,7 @@ defmodule MishkaCommerce.Orders.Bill do
   end
 
   defp asked(lines, place, site_id) do
-    names = [:variant_id, :kind, :quantity, :unit_minor, :discount_minor, :weight_grams]
+    names = [:variant_id, :kind, :quantity, :unit, :discount, :weight_grams]
 
     (place || %{})
     |> Map.take([:country, :region, :city, :line1, :line2, :postcode])
@@ -169,17 +175,17 @@ defmodule MishkaCommerce.Orders.Bill do
 
   @doc """
   The lines with their tax, and the tax of all of it. `about` has the `:site_id`, the `:id` of the order, the `:currency`, the
-  `:place`, `:no_tax`, `:delivery_minor` and `:instead`. A store with no tax service answers `:off`.
+  `:place`, `:no_tax`, `:delivery_price` and `:instead`. A store with no tax service answers `:off`.
 
   A service that does not answer never makes a sale free of tax by itself: it is `:untaxed`, with the sentence that says what the person can choose
   `:instead`. `:left_out` is that they chose to charge none, so no service is asked.
   """
   @spec tax([line()], map()) ::
-          {:ok,
-           %{lines: [line()], tax_minor: non_neg_integer(), tax_included: boolean(), tax: map()}}
+          {:ok, %{lines: [line()], tax_total: Money.t(), tax_included: boolean(), tax: map()}}
           | :off
           | {:untaxed, String.t()}
-  def tax(lines, %{instead: :left_out}), do: {:ok, untaxed(lines)}
+  def tax(lines, %{instead: :left_out, currency: currency}),
+    do: {:ok, untaxed(lines, Amount.of(currency, 0))}
 
   def tax(lines, %{site_id: site_id, currency: currency} = about) do
     asked = %{
@@ -187,12 +193,12 @@ defmodule MishkaCommerce.Orders.Bill do
       currency: currency,
       no_tax: about.no_tax,
       address: address(about.place),
-      delivery: Old.at(about.delivery_minor, currency),
+      delivery: about.delivery_price,
       lines:
         for line <- lines do
           %{
             reference: line.reference,
-            amount: Old.at(line.total_minor, currency),
+            amount: line.total,
             quantity: line.quantity,
             tax_code: nil
           }
@@ -206,10 +212,27 @@ defmodule MishkaCommerce.Orders.Bill do
     end
   end
 
-  defp untaxed(lines) do
+  @doc "What taxed lines and their delivery come to: the `items`, the `discount`, the `delivery_price`, the `tax_total` and the `total`."
+  @spec summed(%{lines: [line(), ...], tax_total: Money.t(), tax_included: boolean()}, map()) ::
+          %{atom() => Money.t()}
+  def summed(%{lines: lines, tax_total: tax, tax_included: inside?}, %{delivery_price: delivery}) do
+    items = lines |> Enum.map(&{&1.unit, &1.quantity}) |> Amount.sum()
+    off = lines |> Enum.map(& &1.discount) |> Money.sum!()
+    before = items |> Money.sub!(off) |> Money.add!(delivery)
+
     %{
-      lines: Enum.map(lines, &%{&1 | tax_minor: 0}),
-      tax_minor: 0,
+      items: items,
+      discount: off,
+      delivery_price: delivery,
+      tax_total: tax,
+      total: if(inside?, do: before, else: Money.add!(before, tax))
+    }
+  end
+
+  defp untaxed(lines, nothing) do
+    %{
+      lines: Enum.map(lines, &%{&1 | tax: nothing}),
+      tax_total: nothing,
       tax_included: false,
       tax: %{service: nil, provider: nil, ref: nil, free: false, left_out: true}
     }
@@ -253,8 +276,8 @@ defmodule MishkaCommerce.Orders.Bill do
 
   defp taxed(lines, %TaxAnswer{} = answer) do
     %{
-      lines: Enum.map(lines, &%{&1 | tax_minor: minor(TaxAnswer.of_line(answer, &1.reference))}),
-      tax_minor: minor(answer.tax),
+      lines: Enum.map(lines, &%{&1 | tax: TaxAnswer.of_line(answer, &1.reference)}),
+      tax_total: answer.tax,
       tax_included: answer.in_prices,
       tax: Map.take(answer, [:service, :provider, :ref, :free])
     }
@@ -270,6 +293,4 @@ defmodule MishkaCommerce.Orders.Bill do
     }
     |> Map.reject(fn {_name, value} -> value in [nil, ""] end)
   end
-
-  defp minor(money), do: Old.from_pay(money).minor
 end
