@@ -139,8 +139,9 @@ defmodule MishkaCommerce.Orders.Facts do
 
   @doc "The news of a move: that the step is done, or that the order changed when it went back. Nothing when it stood there."
   @spec step_news(struct()) :: [{String.t(), map()}]
-  def step_news(%{__metadata__: %{moved: {:step, from}}, step_key: key} = order),
-    do: [{Events.order_step_done(), %{order: of(order), step: key, from: from}}]
+  def step_news(%{__metadata__: %{moved: {:step, from}, reached: reached}, step_key: key} = order) do
+    [{Events.order_step_done(), %{order: of(order), step: key, from: from, reached: reached}}]
+  end
 
   def step_news(%{__metadata__: %{moved: {:step_back, _from}}} = order),
     do: [{Events.order_changed(), payload(order)}]

@@ -4,7 +4,7 @@
 
 defmodule MishkaCommerce.Resources.Changes.Tell do
   @moduledoc """
-  Tells the plugins what an action did (`MishkaCommerce.PluginRun.tell/3`), once it is committed:
+  Tells the plugins what an action did (`MishkaCommerce.PluginRun.tell/4`), once it is committed:
 
       change {Tell, notice: Events.product_created(), payload: :product}
 
@@ -12,13 +12,19 @@ defmodule MishkaCommerce.Resources.Changes.Tell do
     * `payload:` is the name the record has in the payload, or a function of the record that answers the payload.
 
   An action that tells more than one thing, or not every time, gives `news:` instead, a function of the record that
-  answers `[{notice, payload}]`. It runs after the commit, so it reads what is stored:
+  answers `[{notice, payload}]`. It must read only, since it is asked twice: in the transaction and after it:
 
       change {Tell, news: &MishkaCommerce.Catalogue.SetPrice.news/1}
 
   The change hands Ash a notification for this module, which is its notifier too. Ash keeps it until the
   outermost transaction is through, so an action that runs inside another tells nothing when the whole is rolled
   back. Give it last in the action: it takes the record as the changes before it left it.
+
+  ## Who must hear of it for sure
+
+  The plugins are told by a process, which a server that stops takes with it. So what the notice says to the outside is written in the
+  transaction as well (`MishkaCommerce.Extend.Happening`), and a job hands that to the webhooks and to whoever else stands on that
+  door.
   """
 
   use Ash.Resource.Change
@@ -27,6 +33,7 @@ defmodule MishkaCommerce.Resources.Changes.Tell do
   alias Ash.Changeset
   alias Ash.Notifier.Notification
   alias MishkaCommerce.{Events, PluginRun}
+  alias MishkaCommerce.Extend.{Happening, Outward}
 
   @notices Events.notices()
 
@@ -41,6 +48,8 @@ defmodule MishkaCommerce.Resources.Changes.Tell do
   @impl Ash.Resource.Change
   def change(%{resource: resource} = changeset, opts, _context) do
     Changeset.after_action(changeset, fn _changeset, record ->
+      noted(record, opts)
+
       notification =
         Notification.new(resource, data: record, for: __MODULE__, metadata: %{told: opts})
 
@@ -48,16 +57,26 @@ defmodule MishkaCommerce.Resources.Changes.Tell do
     end)
   end
 
+  defp noted(%{site_id: site_id} = record, opts) do
+    if opts[:news] != nil or Outward.heard_as(opts[:notice]) != [] do
+      for {notice, payload} <- told(opts, record), do: Happening.note(notice, payload, site_id)
+    end
+  end
+
   @impl Ash.Notifier
   def notify(%Notification{data: %{site_id: site_id} = record, metadata: %{told: opts}}) do
-    for {notice, payload} <- news(opts[:news], opts, record),
+    for {notice, payload} <- told(opts, record),
         do: PluginRun.tell(notice, payload, site_id)
 
     :ok
   end
 
-  defp news(nil, opts, record), do: [{opts[:notice], payload(opts[:payload], record)}]
-  defp news(news, _opts, record), do: news.(record)
+  defp told(opts, record) do
+    case opts[:news] do
+      nil -> [{opts[:notice], payload(opts[:payload], record)}]
+      news -> news.(record)
+    end
+  end
 
   defp payload(name, record) when is_atom(name), do: %{name => record}
   defp payload(read, record), do: read.(record)

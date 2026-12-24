@@ -40,6 +40,9 @@ defmodule MishkaCommerce.CodeDesignTest do
     {MishkaCommerce.Buyers.Customer, :custom} => "the admin's own fields: a schema as data (#56)",
     {MishkaCommerce.Buyers.Segment, :conditions} =>
       "`Condition.builder/1` with the fields of the store",
+    {MishkaCommerce.Extend.Happening, :facts} =>
+      "what `Outward.of/2` wrote, which differs by event and is only read back",
+    {MishkaCommerce.Extend.WebhookDelivery, :facts} => "a copy of the happening's",
     {MishkaCommerce.Extend.PluginSettings, :values} =>
       "the struct its plugin named, asked by `Validations.FittingSettings`",
     {MishkaCommerce.Mail.Letter, :words} =>

@@ -171,6 +171,18 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Developers.Index do
      )}
   end
 
+  def handle_event("hook_renew_now", %{"id" => id}, socket) do
+    scope = Reader.opts(socket.assigns.current_user)
+
+    with {:ok, hook} <- MishkaCommerce.webhook(id, scope),
+         {:ok, hook} <- MishkaCommerce.renew_webhook_secret(hook, scope) do
+      new_socket = socket |> refresh() |> show_once(secret(hook))
+      {:noreply, new_socket}
+    else
+      {:error, error} -> {:noreply, failed(socket, error)}
+    end
+  end
+
   def handle_event("commerce_part", %{"key" => key} = params, socket),
     do: {:noreply, Slots.handle(Events.developers_tools(), key, socket, params)}
 
@@ -185,13 +197,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Developers.Index do
   end
 
   def handle_info({:form_saved, :create, %Webhook{} = hook}, socket) do
-    once = %{
-      sort: :secret,
-      name: HookWords.host(hook),
-      text: hook.__metadata__[:plaintext_secret]
-    }
-
-    new_socket = socket |> refresh() |> show_once(once)
+    new_socket = socket |> refresh() |> show_once(secret(hook))
     {:noreply, new_socket}
   end
 
@@ -210,6 +216,21 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Developers.Index do
              "What uses it is shut out at once: an app, a till or a script stops working until it has a new key. This cannot be taken back."
            ),
          confirm_label: gettext("Revoke")
+       ]
+     end)}
+  end
+
+  def handle_info({:row_action, "hook_renew", %{"id" => id}}, socket) do
+    {:noreply,
+     asked(socket, &MishkaCommerce.webhook(id, &1), "hook_renew_now", fn hook ->
+       [
+         tone: :warn,
+         title: gettext("Make a new secret for {$host}?", host: HookWords.host(hook)),
+         body:
+           gettext(
+             "The new one is shown once. For a day each call is signed with both, so put it into the other system within that day."
+           ),
+         confirm_label: gettext("Make a new secret")
        ]
      end)}
   end
@@ -280,6 +301,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Developers.Index do
 
   def handle_info(_not_ours, socket), do: {:noreply, socket}
 
+  defp secret(hook) do
+    %{sort: :secret, name: HookWords.host(hook), text: hook.__metadata__[:plaintext_secret]}
+  end
+
   defp show_once(socket, %{text: nil}), do: socket
 
   defp show_once(socket, once),
@@ -306,7 +331,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Developers.Index do
   defp asked(socket, read, run, question) do
     case read.(Reader.opts(socket.assigns.current_user)) do
       {:ok, record} ->
-        Ask.ask(socket, [tone: :danger] ++ question.(record), nil, run, %{"id" => record.id})
+        Ask.ask(socket, Keyword.merge([tone: :danger], question.(record)), nil, run, %{
+          "id" => record.id
+        })
 
       {:error, error} ->
         failed(socket, error)
@@ -417,11 +444,17 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Developers.Index do
       },
       %{
         title: gettext("Sign it with your secret"),
-        text: gettext("HMAC with SHA-256, written in small hex letters after sha256=.")
+        text:
+          gettext(
+            "The number after t= in the header x-mishka-signature, a point and the body, exactly as they came. HMAC with SHA-256 and your secret, in small hex letters."
+          )
       },
       %{
         title: gettext("Compare"),
-        text: gettext("It has to be the same as the header x-mishka-signature.")
+        text:
+          gettext(
+            "It has to be the same as what is after v1=. For a day after a new secret there are two, and one that fits is enough. Refuse a call whose t is older than five minutes."
+          )
       }
     ]
   end

@@ -218,6 +218,29 @@ defmodule MishkaCommerce.PluginRunTest do
       end
     end
 
+    for {how, outcome} <- [hang: :timeout, die: :exited] do
+      test "reaches the next plugin when one does #{how}, and the health of the one says so", %{
+        store: store,
+        site_id: site_id
+      } do
+        Test.plug_in(store, Hooks.HeardBadly)
+        Test.plug_in(store, Hooks.Heard)
+
+        log =
+          capture_log(fn ->
+            payload = %{order: 7, test: self(), fail: unquote(how)}
+            assert :ok = PluginRun.tell(@notice, payload, site_id, limit: 50)
+            assert_receive {:heard, 7, ^site_id}
+            assert_receive {:telemetry, @told, _, %{outcome: :ok}}
+          end)
+
+        assert log =~ "HeardBadly on commerce:order:paid"
+
+        assert_receive {:telemetry, @run_stop, _,
+                        %{plugin: "test.heard_badly", outcome: unquote(outcome), failure: "" <> _}}
+      end
+    end
+
     test "is not heard by a plugin the store switched off", %{store: store, site_id: site_id} do
       Test.plug_in(store, Hooks.Heard)
       Test.switch!(store, "test.heard", false)

@@ -3,7 +3,7 @@
 The contract is `MishkaCommerce.Plugin.Notice`.
 
 A plugin that hears a notice (`MishkaCommerce.Events.notices/0`, told with
-`MishkaCommerce.PluginRun.tell/3`), after it happened and was committed.
+`MishkaCommerce.PluginRun.tell/4`), after it happened and was committed.
 
 ## What you say of it
 

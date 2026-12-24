@@ -88,6 +88,20 @@ defmodule MishkaCommerce.Orders.Helpers.Path do
     reached |> Enum.reverse() |> Enum.find_value(:placed, &@stages[&1.key])
   end
 
+  @order [:placed, :paid, :packed, :shipped, :delivered]
+
+  @doc """
+  The stages the order came past since it stood at `before`, the one it is at included: one a courier brought from Paid to
+  Delivered was shipped too. An order that is picked up never is.
+  """
+  @spec reached(%{stage: atom(), delivery: map() | nil}, atom()) :: [atom()]
+  def reached(%{stage: now} = order, before) do
+    from = Enum.find_index(@order, &(&1 == before)) + 1
+    to = Enum.find_index(@order, &(&1 == now))
+    past = Enum.slice(@order, from..to//1)
+    if pickup?(order), do: past -- [:shipped], else: past
+  end
+
   @doc "The step after the one the order stands on, or nil at the last."
   @spec next([step()], order()) :: step() | nil
   def next(steps, order), do: steps |> of(order) |> later(order) |> List.first()

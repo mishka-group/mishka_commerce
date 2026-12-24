@@ -12,10 +12,32 @@ defmodule MishkaCommerce.Extend.Area do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
+  alias MishkaCommerce.Dev.CareCard
+  alias MishkaCommerce.Settings
   alias MishkaCommerceWeb.Live.Admin.Dashboard.{Developers, Extend, Module}
 
   @impl true
   def listeners, do: [MishkaCommerce.Extend.Telling]
+
+  @impl true
+  def plugins, do: CareCard.modules()
+
+  @impl true
+  def samples, do: [CareCard]
+
+  @impl true
+  def settings do
+    [
+      Settings.define("commerce.extend.webhooks", :integer,
+        default: 10,
+        min: 1,
+        max: 100,
+        group: "extend",
+        label: gettext_noop("Webhooks this store may have"),
+        description: gettext_noop("Each one is called for every event it listens to.")
+      )
+    ]
+  end
 
   @impl true
   def routes(:admin) do

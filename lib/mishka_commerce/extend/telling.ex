@@ -4,23 +4,45 @@
 
 defmodule MishkaCommerce.Extend.Telling do
   @moduledoc """
-  Hears every notice of Commerce and opens a call (`MishkaCommerce.Extend.WebhookDelivery`) for each webhook of the store that
-  listens to what it says to the outside (`MishkaCommerce.Extend.Outward`). The call itself is a job's.
+  Opens a call (`MishkaCommerce.Extend.WebhookDelivery`) for each webhook of the store that listens to what happened. The call itself
+  is a job's. One webhook has one call for one happening, however often that is handed over, and one that cannot be opened keeps no
+  other waiting.
   """
 
-  alias MishkaCommerce.Extend.{Outward, WebhookDelivery}
+  @behaviour MishkaCommerce.Extend.Happening
 
-  @doc "Opens the calls of one notice (`c:MishkaCommerce.Area.listeners/0`)."
-  @spec heard(String.t(), map(), String.t()) :: :ok
-  def heard(notice, payload, site_id) do
-    scope = [tenant: site_id, authorize?: false]
+  alias Ash.Changeset
+  alias MishkaCommerce.Extend.{Happening, WebhookDelivery}
+  alias MishkaCommerce.Failure
 
-    for {event, record_id, called} <- Outward.of(notice, payload),
-        %{id: webhook_id} <- MishkaCommerce.webhooks_listening!(event, scope) do
-      facts = %{webhook_id: webhook_id, event: event, record_id: record_id, called: called}
-      WebhookDelivery |> Ash.Changeset.for_create(:system_open, facts, scope) |> Ash.create!()
-    end
+  @impl true
+  def waits?(event, site_id), do: MishkaCommerce.webhooks_listening!(event, scope(site_id)) != []
 
-    :ok
+  @impl true
+  def happened(%Happening{event: event, site_id: site_id} = happening) do
+    opened =
+      for %{id: webhook_id} <- MishkaCommerce.webhooks_listening!(event, scope(site_id)),
+          do: Failure.guarded(__MODULE__, :open, [webhook_id, happening])
+
+    if Enum.all?(opened, &match?({:ok, _call}, &1)), do: :ok, else: :error
   end
+
+  @doc "Opens the call of `happening` to one webhook."
+  @spec open(String.t(), Happening.t()) :: WebhookDelivery.t()
+  def open(webhook_id, %Happening{site_id: site_id} = happening) do
+    about =
+      happening
+      |> Map.take([:event, :record_id, :called, :facts])
+      |> Map.merge(%{
+        webhook_id: webhook_id,
+        happening_id: happening.id,
+        happened_at: happening.inserted_at
+      })
+
+    WebhookDelivery
+    |> Changeset.for_create(:system_open, about, scope(site_id))
+    |> Ash.create!(return_skipped_upsert?: true)
+  end
+
+  defp scope(site_id), do: [tenant: site_id, authorize?: false]
 end

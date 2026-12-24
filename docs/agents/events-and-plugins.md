@@ -7,7 +7,7 @@ and nowhere else. Decisions: ADR 0001, 0009, 0013, 0016. Current.
 | Module | Its part |
 |---|---|
 | `MishkaCommerce.Events` | every name, once, and which keys of a question a plugin may change |
-| `MishkaCommerce.PluginRun` | `ask/4` and `tell/3`, the only way a `commerce:*` event runs. Its moduledoc is the contract |
+| `MishkaCommerce.PluginRun` | `ask/4` and `tell/4`, the only way a `commerce:*` event runs. Its moduledoc is the contract |
 | `MishkaCommerce.Plugins` | which plugins run, and which a store has on |
 | `MishkaCommerce.Plugin`, `plugin/` | how a kind is built, and the kinds |
 | `MishkaCommerceWeb.Slots` | draws the parts of a place, for who may see them |

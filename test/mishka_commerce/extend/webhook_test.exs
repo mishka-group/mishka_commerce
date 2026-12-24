@@ -7,8 +7,12 @@ defmodule MishkaCommerce.Extend.WebhookTest do
 
   import MishkaCommerce.Test.Catalogue
 
+  require Ash.Query
+
   alias AshOban.Test, as: Jobs
+  alias MishkaCmsCore.Notify.Notification
   alias MishkaCommerce.{Events, PluginRun, TestHosts}
+  alias MishkaCommerce.Extend.Changes.Reckon
   alias MishkaCommerce.Extend.{Outward, Sending, Webhook, WebhookDelivery}
   alias MishkaCommerce.Helpers.Secret
 
@@ -17,7 +21,7 @@ defmodule MishkaCommerce.Extend.WebhookTest do
 
   defp hook(world, facts \\ %{}) do
     host = TestHosts.new()
-    facts = Map.merge(%{url: "https://#{host}/in", events: ["product.created"]}, facts)
+    facts = Map.merge(%{secret_url: "https://#{host}/in", events: ["product.created"]}, facts)
 
     world
     |> thing(:host, host)
@@ -57,6 +61,18 @@ defmodule MishkaCommerce.Extend.WebhookTest do
 
   defp header(conn, name), do: conn |> Plug.Conn.get_req_header(name) |> List.first()
 
+  defp signature(conn) do
+    ["t=" <> at | signed] = conn |> header("x-mishka-signature") |> String.split(",")
+    %{at: String.to_integer(at), signed: for("v1=" <> hex <- signed, do: hex)}
+  end
+
+  defp fits?(%{at: at, signed: signed}, body, secret) do
+    mac = :crypto.mac(:hmac, :sha256, secret, "#{at}.#{body}")
+    Base.encode16(mac, case: :lower) in signed
+  end
+
+  defp plain(webhook), do: webhook.__metadata__.plaintext_secret
+
   test "what happened is sent signed, by a job, and the row says what was answered" do
     world = shop() |> hook() |> made()
     answers(200)
@@ -66,7 +82,10 @@ defmodule MishkaCommerce.Extend.WebhookTest do
 
     assert_received {:called, conn, body}
     secret = thing(world, :hook).__metadata__.plaintext_secret
-    assert header(conn, "x-mishka-signature") == Sending.signature(body, secret)
+    assert %{at: at, signed: [_one]} = signature = signature(conn)
+    assert_in_delta at, DateTime.to_unix(DateTime.utc_now()), 5
+    assert fits?(signature, body, secret)
+    refute fits?(%{signature | at: at + 1}, body, secret)
     assert header(conn, "x-mishka-event") == "product.created"
     assert header(conn, "x-mishka-delivery") == call.id
     assert header(conn, "x-mishka-try") == "1 of 5"
@@ -120,6 +139,117 @@ defmodule MishkaCommerce.Extend.WebhookTest do
     assert [%{state: :sent, tries: 1, failure: nil}] = calls(world)
   end
 
+  test "a new secret is shown once, and for a day a call is signed with the old one too" do
+    world = shop() |> hook() |> made()
+    old = plain(thing(world, :hook))
+    renewed = MishkaCommerce.renew_webhook_secret!(thing(world, :hook), as(world))
+    new = plain(renewed)
+    assert "whsec_" <> _random = new
+    refute new == old
+    answers(200)
+    run()
+    assert_received {:called, conn, body}
+    assert %{signed: [_new, _old]} = both = signature(conn)
+    assert fits?(both, body, new) and fits?(both, body, old)
+
+    [row] = MishkaCommerce.webhooks!(as(world))
+    refute Map.has_key?(row.__metadata__, :plaintext_secret)
+    yesterday = DateTime.add(DateTime.utc_now(), -1, :minute)
+    Ash.Seed.update!(row, %{old_secret_until: yesterday}, tenant: site_id(world))
+    draft(world, :cup)
+    listen(world)
+    run()
+    assert_received {:called, conn, body}
+    assert %{signed: [_new]} = one = signature(conn)
+    assert fits?(one, body, new)
+    refute fits?(one, body, old)
+
+    told = Ash.read!(MishkaCommerce.EventLog, tenant: site_id(world), authorize?: false)
+    text = inspect(told, limit: :infinity, printable_limit: :infinity)
+    refute text =~ new
+    refute text =~ row.secret
+  end
+
+  test "a store has as many as its setting says, and a removed one does not count" do
+    world = hook(shop())
+    MishkaCmsCore.Settings.put("commerce.extend.webhooks", 1, site_id: site_id(world))
+    assert_refused(hook(world), "This store may have 1 webhook.")
+    MishkaCommerce.remove_webhook!(thing(world, :hook), as(world))
+    assert_ok(hook(world))
+  end
+
+  test "a test and one more try have a pace, and what arrived is not sent once more" do
+    world = shop() |> hook() |> made()
+    answers(200)
+    run()
+    [sent] = calls(world)
+    assert {:error, error} = MishkaCommerce.send_webhook_again(sent, as(world))
+    assert Exception.message(error) =~ "It arrived already."
+
+    id = thing(world, :hook).id
+    for _press <- 1..10, do: assert({:ok, _call} = MishkaCommerce.test_webhook(id, as(world)))
+    assert {:error, error} = MishkaCommerce.test_webhook(id, as(world))
+    assert Exception.message(error) =~ "That was a lot at once."
+    other = hook(shop())
+    assert {:ok, _call} = MishkaCommerce.test_webhook(thing(other, :hook).id, as(other))
+  end
+
+  defp lost(world, lost),
+    do:
+      thing(world, :hook, fn world ->
+        Ash.Seed.update!(hook_now(world), %{lost_in_a_row: lost}, tenant: site_id(world))
+      end)
+
+  defp lose(world) do
+    [call | _older] = world |> calls() |> Enum.filter(&(&1.state == :waiting))
+    Ash.Seed.update!(call, %{tries: 4}, tenant: site_id(world))
+    run()
+    world
+  end
+
+  defp hook_now(world), do: world |> as() |> MishkaCommerce.webhooks!() |> hd()
+
+  test "an address that stopped answering turns its webhook off, and the keepers are told once" do
+    world = shop() |> hook() |> lost(Reckon.most() - 1) |> made()
+    site_id = site_id(world)
+    host = thing(world, :host)
+    answers(503)
+    lose(world)
+    assert %{on: false, off_why: :no_answer} = hook_now(world)
+
+    assert [%{body: ^host, severity: :warn} = notice] = notices(world)
+    refute inspect(notice) =~ "#{host}/in"
+
+    world = draft(world, :cup)
+    listen(world)
+    assert [_the_first] = calls(world)
+
+    on = MishkaCommerce.switch_webhook!(hook_now(world), true, as(world))
+    assert %{on: true, off_why: nil, lost_in_a_row: 0, site_id: ^site_id} = on
+  end
+
+  test "one that arrives begins the count again, and a test never counts" do
+    world = shop() |> hook() |> lost(Reckon.most() - 1) |> made()
+    answers(200)
+    run()
+    assert %{on: true, lost_in_a_row: 0} = hook_now(world)
+
+    world = lost(world, Reckon.most() - 1)
+    MishkaCommerce.test_webhook!(thing(world, :hook).id, as(world))
+    answers(503)
+    lose(world)
+    assert Enum.any?(calls(world), &match?(%{test: true, state: :lost}, &1))
+    assert %{on: true, lost_in_a_row: 19} = hook_now(world)
+  end
+
+  defp notices(world) do
+    keeper = person(world)
+
+    Notification
+    |> Ash.Query.filter(user_id == ^keeper.id)
+    |> Ash.read!(authorize?: false, tenant: site_id(world), page: false)
+  end
+
   test "one that is not due is not sent" do
     shop() |> hook() |> made()
     answers(500)
@@ -144,11 +274,11 @@ defmodule MishkaCommerce.Extend.WebhookTest do
           "ftp://hooks.example.com/in",
           "nonsense"
         ],
-        do: assert_refused(hook(world, %{url: url}))
+        do: assert_refused(hook(world, %{secret_url: url}))
 
     host = TestHosts.new()
     TestHosts.leads(host, {192, 168, 1, 10})
-    assert_refused(hook(world, %{url: "https://#{host}/in"}))
+    assert_refused(hook(world, %{secret_url: "https://#{host}/in"}))
     assert MishkaCommerce.webhooks!(as(world)) == []
   end
 
@@ -211,7 +341,7 @@ defmodule MishkaCommerce.Extend.WebhookTest do
       )
 
     assert row.secret == nil
-    assert_ok(hook(world, %{url: thing(world, :hook).url}))
+    assert_ok(hook(world, %{secret_url: thing(world, :hook).secret_url}))
   end
 
   test "its secret is shown once and kept sealed, and no log of the store has it or the address" do
@@ -220,7 +350,7 @@ defmodule MishkaCommerce.Extend.WebhookTest do
     assert "whsec_" <> _random = secret
     [row] = MishkaCommerce.webhooks!(as(world))
     assert row.secret != secret
-    assert Secret.open(row.secret) == {:ok, secret}
+    assert Secret.open(row.secret, Secret.place(row, :secret)) == {:ok, secret}
     refute inspect(row, limit: :infinity) =~ row.secret
 
     told = Ash.read!(MishkaCommerce.EventLog, tenant: site_id(world), authorize?: false)
@@ -232,13 +362,13 @@ defmodule MishkaCommerce.Extend.WebhookTest do
 
   test "an address is there once, with at least one event that is told" do
     world = hook(shop())
-    url = thing(world, :hook).url
-    assert_refused(hook(world, %{url: url}), "This address is on the list already.")
+    url = thing(world, :hook).secret_url
+    assert_refused(hook(world, %{secret_url: url}), "This address is on the list already.")
     assert_refused(hook(world, %{events: []}), "Pick at least one event.")
     assert_refused(hook(world, %{events: ["cart.left"]}))
 
     assert_refused(
-      hook(world, %{url: "https://#{TestHosts.new()}/" <> String.duplicate("a", 200)})
+      hook(world, %{secret_url: "https://#{TestHosts.new()}/" <> String.duplicate("a", 200)})
     )
   end
 
@@ -281,11 +411,17 @@ defmodule MishkaCommerce.Extend.WebhookTest do
   test "each event told outward comes from a notice of Commerce, with the record it is about" do
     for notice <- Outward.notices(), do: assert(notice in Events.notices())
 
-    assert Outward.of(Events.order_step_done(), %{order: %{id: "a", number: "1"}, step: "shipped"}) ==
-             [{"order.step_changed", "a", "1"}, {"order.shipped", "a", "1"}]
+    order = %{id: "a", number: "1", step: "customs", state: :open}
+    moved = %{order: order, step: "customs", from: "paid", reached: [:packed, :shipped]}
 
-    assert Outward.of(Events.stock_moved(), %{move: %{variant_id: "v"}}) == [
-             {"stock.changed", "v", nil}
+    assert [%{event: "order.step_changed"}, %{event: "order.shipped"} = shipped] =
+             Outward.of(Events.order_step_done(), moved)
+
+    assert %{record_id: "a", called: "1"} = shipped
+    assert shipped.facts == %{"step" => "customs", "from" => "paid", "state" => "open"}
+
+    assert Outward.of(Events.stock_moved(), %{move: %{variant_id: "v", quantity: -2}}) == [
+             %{event: "stock.changed", record_id: "v", called: nil, facts: %{"quantity" => -2}}
            ]
 
     assert Outward.heard_as(Events.store_opened()) == []

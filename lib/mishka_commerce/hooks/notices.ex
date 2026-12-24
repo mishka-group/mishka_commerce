@@ -7,7 +7,7 @@ defmodule MishkaCommerce.Hooks.Notices do
   Gives Commerce's notices (`MishkaCommerce.Events.notices/0`) to the installer's list of the events a
   project fires (`MishkaInstaller.Event.Discovery`), which Mishka Automation reads for what a workflow
   can start on. Discovery finds a call of the installer's own hook in compiled code, and
-  `MishkaCommerce.PluginRun.tell/3` walks the plugins itself.
+  `MishkaCommerce.PluginRun.tell/4` walks the plugins itself.
   """
 
   use MishkaInstaller.Event.Hook, event: "mishka_installer:event:discovery"
