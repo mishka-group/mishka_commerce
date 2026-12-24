@@ -15,6 +15,11 @@ defmodule MishkaCommerce.Pay.Ways do
   def picked_up?(%{delivery: %{} = delivery}), do: Shapes.at(delivery, :kind) == "pickup"
 
   def picked_up?(_nothing_is_sent), do: nil
+
+  @doc "Whether a way that needs a pickup, or something brought, goes with the sale. A seller who writes down how the money came knows best."
+  @spec goes_with?(map(), boolean()) :: boolean()
+  def goes_with?(%{by_seller: true}, _pickup?), do: true
+  def goes_with?(sale, pickup?), do: picked_up?(sale) == pickup?
 end
 
 defmodule MishkaCommerce.Pay.Ways.Card do
@@ -65,7 +70,7 @@ defmodule MishkaCommerce.Pay.Ways.CashOnDelivery do
     priority: 30
 
   @impl true
-  def fits?(sale, _site_id), do: MishkaCommerce.Pay.Ways.picked_up?(sale) == false
+  def fits?(sale, _site_id), do: MishkaCommerce.Pay.Ways.goes_with?(sale, false)
 end
 
 defmodule MishkaCommerce.Pay.Ways.BankTransfer do
@@ -107,5 +112,5 @@ defmodule MishkaCommerce.Pay.Ways.PayAtPickup do
     priority: 50
 
   @impl true
-  def fits?(sale, _site_id), do: MishkaCommerce.Pay.Ways.picked_up?(sale) == true
+  def fits?(sale, _site_id), do: MishkaCommerce.Pay.Ways.goes_with?(sale, true)
 end
