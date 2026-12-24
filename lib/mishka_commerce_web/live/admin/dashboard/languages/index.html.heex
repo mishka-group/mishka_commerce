@@ -427,7 +427,7 @@ SPDX-License-Identifier: Apache-2.0
     resource={ShownCurrency}
     current_user={@current_user}
     title={gettext("Set the rate")}
-    sub={@rated && Money.currency_name(@rated.code)}
+    sub={@rated && Currencies.name(@rated.code)}
     icon="coin"
     width={480}
     save={gettext("Save the rate")}

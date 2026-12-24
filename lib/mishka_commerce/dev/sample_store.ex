@@ -30,7 +30,7 @@ defmodule MishkaCommerce.Dev.SampleStore do
     field :site, String.t(), derives: "validate(string, not_empty)"
     field :name, String.t(), derives: "validate(string, not_empty)"
     field :sells, String.t(), derives: "validate(string, not_empty)"
-    field :currency, String.t(), validator: {MishkaCommerce.Money, :currency_field}
+    field :currency, String.t(), validator: {MishkaCommerce.Helpers.Currencies, :code}
 
     field :languages, list(String.t()),
       derives: "validate(list, not_empty)",

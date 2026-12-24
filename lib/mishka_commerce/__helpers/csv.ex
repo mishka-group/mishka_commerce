@@ -7,7 +7,7 @@ defmodule MishkaCommerce.Helpers.Csv do
   Rows as the text of a CSV file (RFC 4180), in UTF-8 with the mark a spreadsheet knows it by. A cell a spreadsheet would run as a
   formula is written with an apostrophe before it, so a name such as `=HYPERLINK(...)` stays a text. The marks that show a word in the
   other direction on a page (`MishkaCmsCore.Localized.unmark/1`) are characters in a file, so they are left out. An amount is given as
-  `MishkaCommerce.Money.plain/1`, with its currency in a column of its own.
+  `MishkaCommerce.Amount.plain/1`, with its currency in a column of its own.
   """
 
   alias MishkaCmsCore.Localized
