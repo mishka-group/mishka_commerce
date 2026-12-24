@@ -37,7 +37,7 @@ defmodule MishkaCommerce.Mail.Writer do
           optional(:words) => %{String.t() => String.t()},
           optional(:days) => pos_integer(),
           optional(:button) => String.t() | nil,
-          optional(:stop) => String.t() | nil,
+          optional(:stop) => %{href: String.t(), at_once: String.t()} | nil,
           optional(:test) => boolean(),
           optional(:sample) => boolean()
         }
@@ -254,16 +254,9 @@ defmodule MishkaCommerce.Mail.Writer do
 
   defp stop(_kind, nil), do: nil
 
-  defp stop(%{advert: true}, href) do
-    %{
-      why: Words.said(:said_yes),
-      label: Words.said(:stop),
-      href: href
-    }
-  end
-
-  defp stop(_asked, href) do
-    %{why: Words.said(:asked_us), label: Words.said(:stop), href: href}
+  defp stop(%{advert: advert?}, links) do
+    why = if advert?, do: :said_yes, else: :asked_us
+    Map.merge(links, %{why: Words.said(why), label: Words.said(:stop)})
   end
 
   defp store(site_id) do

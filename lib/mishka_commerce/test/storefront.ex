@@ -90,16 +90,18 @@ defmodule MishkaCommerce.Test.Storefront do
 
   @doc """
   Puts the pages of the shop where a site's addresses are looked up, as the boot of a host does, with no row and no compiled
-  page: enough for an address, until the test ends. `at:` moves one, `%{"commerce:shop" => "/:lang/things"}`.
+  page: enough for an address, until the test ends. `at:` moves one, `%{"commerce:shop" => "/:lang/things"}`, and `without:` leaves some out.
   """
   @spec shop_pages(World.t(), keyword()) :: World.t()
   def shop_pages(world, opts \\ []) do
     %{site: site} = store(world)
     moved = opts[:at] || %{}
+    WebRunTimeMetaDataState.delete_by_site(site.name)
 
     SiteState.save(Map.take(site, [:id, :name, :host, :priority, :active, :master]))
 
-    for %{extra: %{"record" => record}} = page <- Pages.definitions(site) do
+    for %{extra: %{"record" => record}} = page <- Pages.definitions(site),
+        record not in List.wrap(opts[:without]) do
       id = Ash.UUIDv7.generate()
       ExUnit.Callbacks.on_exit({__MODULE__, id}, fn -> WebRunTimeMetaDataState.delete(id) end)
 

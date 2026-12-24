@@ -49,6 +49,23 @@ SPDX-License-Identifier: Apache-2.0
     </:action>
   </Components.banner>
 
+  <Components.banner
+    :if={@store? && !@stop_page?}
+    tone={:warn}
+    title={
+      gettext(
+        "Emails that are not about an order wait, since the page that stops them is not shown."
+      )
+    }
+    testid="commerce-emails-no-stop-page"
+  >
+    <:action>
+      <Components.action_button navigate={path(@socket, "/admin/dashboard/commerce/storefront")}>
+        {gettext("Open Storefront")}
+      </Components.action_button>
+    </:action>
+  </Components.banner>
+
   <%= if @store? do %>
     <Components.head_cards cards={stats(@numbers)} testid="commerce-emails-stats" />
 

@@ -6,11 +6,12 @@ defmodule MishkaCommerce.Mail.PluginsTest do
   use MishkaCommerce.Test.Case, async: true
 
   import MishkaCommerce.Test.{Buyers, Mail, Sales}
+  import MishkaCommerce.Test.Storefront, only: [shop_pages: 1]
   import Swoosh.TestAssertions
 
   alias MishkaCommerce.Mail
 
-  defp kiln, do: world() |> store(:kiln) |> person(:owner)
+  defp kiln, do: world() |> store(:kiln) |> person(:owner) |> shop_pages()
 
   test "a plugin's email goes once, to who said yes, and stops with one press" do
     world =

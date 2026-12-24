@@ -13,3 +13,5 @@
 - Commerce is in English and brings no other language. The words of the shop are translated on the CMS page Translations, and the rest in
   the site's own catalogue. The pages Languages and Storefront say what is still in English. A word a site has already stays.
 - The page Storefront says which rules of an open shop a buyer cannot read, and publishes our text once it is read.
+- The pages behind the links of an email are pages of the site, with blocks a seller moves in the page builder. Links of emails sent before lead to
+  them. While the page that stops the emails is not shown, no email goes out that a buyer must be able to stop.

@@ -4,32 +4,58 @@
 
 defmodule MishkaCommerce.Mail.Links do
   @moduledoc """
-  The addresses in an email, whole, on the domain of the store. A page of Commerce behind one is opened by a key nobody can guess
-  (`MishkaCommerceWeb.MailController`), and no address says who the buyer is.
+  The addresses in an email, whole, on the domain of the store. What is behind one is a page of the site
+  (`MishkaCommerce.Mail.LinkPages`), wherever a seller moved it, opened by a key nobody can guess, and no address says who the buyer is.
+
+  Where the site does not show that page, the address is the one of `MishkaCommerceWeb.MailController`, which leads to the shop until it is back.
   """
 
   alias MishkaCmsCore.Runtime.Seo
+  alias MishkaCommerce.Mail.LinkPages
   alias MishkaCommerce.Storefront.Address
 
+  @presses %{
+    order: "/commerce/emails/order/",
+    pay: "/commerce/emails/pay/",
+    stop: "/commerce/emails/stop/",
+    confirm: "/commerce/back-in-stock/confirm/"
+  }
+
   @doc "The order as it stands, for who has the email."
-  @spec order(String.t(), String.t()) :: String.t()
-  def order(key, site_id), do: whole("/commerce/emails/order/" <> key, site_id)
+  @spec order(String.t(), String.t(), String.t()) :: String.t()
+  def order(key, language, site_id), do: page(:order, key, language, site_id)
 
   @doc "Where what is owed of the order is paid."
-  @spec pay(String.t(), String.t()) :: String.t()
-  def pay(key, site_id), do: whole("/commerce/emails/pay/" <> key, site_id)
+  @spec pay(String.t(), String.t(), String.t()) :: String.t()
+  def pay(key, language, site_id), do: page(:pay, key, language, site_id)
 
-  @doc "What stops the emails that are not about an order, by the key of the address."
-  @spec stop(String.t(), String.t(), String.t()) :: String.t()
-  def stop(key, language, site_id),
-    do: whole("/commerce/emails/stop/" <> key, site_id) <> in_language(language)
+  @doc """
+  What stops the emails that are not about an order, by the key of the address: `href` is the page that asks, for a person, and `at_once`
+  what a mail program sends its one click to.
+  """
+  @spec stop(String.t(), String.t(), String.t()) :: %{href: String.t(), at_once: String.t()}
+  def stop(key, language, site_id) do
+    %{
+      href: page(:stop, key, language, site_id),
+      at_once: :stop |> press(key, language) |> whole(site_id)
+    }
+  end
 
   @doc "What says yes to being told that a product is back, by the key of the request."
   @spec confirm(String.t(), String.t(), String.t()) :: String.t()
-  def confirm(key, language, site_id),
-    do: whole("/commerce/back-in-stock/confirm/" <> key, site_id) <> in_language(language)
+  def confirm(key, language, site_id), do: page(:confirm, key, language, site_id)
 
-  defp in_language(language), do: "?" <> URI.encode_query(%{"l" => language})
+  @doc "Where a press on the page of `kind` goes, on the site itself."
+  @spec press(LinkPages.kind(), String.t(), String.t()) :: String.t()
+  def press(kind, key, language),
+    do:
+      @presses[kind] <>
+        URI.encode(key, &URI.char_unreserved?/1) <> "?" <> URI.encode_query(%{"l" => language})
+
+  defp page(kind, key, language, site_id) do
+    address = LinkPages.address(kind, key, language, site_id) || press(kind, key, language)
+    whole(address, site_id)
+  end
 
   @doc "The shop in `language`, or the front page of a store that shows no shop."
   @spec shop(String.t(), String.t()) :: String.t()

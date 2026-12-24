@@ -73,5 +73,6 @@ first ones were written with the plan in `docs/plan/`.
 | [0058](0058-an-api-key-is-a-row-of-the-store.md) | An API key is a row of the store with rights of its own, and no user | extend |
 | [0059](0059-a-webhook-says-names-of-its-own.md) | A webhook says names of its own, and reads the record as it leaves | extend |
 | [0060](0060-an-extension-brings-its-words-in-english-alone.md) | An extension brings its words in English alone | storefront, languages |
+| [0066](0066-every-page-a-visitor-sees-is-a-page-of-the-site.md) | Every page a visitor sees is a page of the site | storefront, emails, cart |
 
 Take the highest number you can see on every open branch and add one.

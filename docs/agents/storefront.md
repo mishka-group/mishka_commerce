@@ -1,7 +1,7 @@
 # The storefront: a guide of the area
 
 Read this before you change `lib/mishka_commerce/storefront/`, the blocks in `priv/kit_src/`, the page Storefront, or build on them (the
-cart, the account of a buyer). Why it is so is in ADR 0039 to 0045, 0048 and 0060.
+cart, the account of a buyer). Why it is so is in ADR 0039 to 0045, 0048, 0060 and 0066.
 
 ## Where things are
 
@@ -14,6 +14,7 @@ cart, the account of a buyer). Why it is so is in ADR 0039 to 0045, 0048 and 006
 | a collection as it is shown, the bar's and a block's collections | `storefront/groups.ex` |
 | what an address may ask, and its answer | `storefront/listing.ex`, `filters.ex`, `terms.ex`, `__preparations/asked.ex` |
 | where a page of the shop is | `storefront/address.ex`: by the `record` in the page's `extra` |
+| the pages behind the links of an email | `mail/link_pages.ex`; read the guide of the emails |
 | the pages, the blocks and the words of a fresh store | `storefront/pages.ex`, `kit.ex`, `words.ex`, written by `provision.ex` |
 | the pages of rules | `storefront/policies.ex`, their first texts in `storefront/policy_texts.ex` |
 | head, frame, sitemap, a moved page | `storefront/hooks/`, `rich_data.ex`, `editions.ex` |

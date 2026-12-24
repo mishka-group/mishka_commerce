@@ -48,7 +48,22 @@ defmodule MishkaCommerceWeb.Parts.Storefront.BlockCard do
        "shield", :list},
     "commerce-paused-note" =>
       {gettext_noop("Paused note"), gettext_noop("Says that the shop takes no orders for now"),
-       "pause", :list}
+       "pause", :list},
+    "commerce-order" =>
+      {gettext_noop("Order"), gettext_noop("Where the order behind a link of an email is"),
+       "receipt", :detail},
+    "commerce-order-lines" =>
+      {gettext_noop("What an order holds"), gettext_noop("Its products and what it comes to"),
+       "list", :list},
+    "commerce-order-pay" =>
+      {gettext_noop("Pay an order"), gettext_noop("A button for each way to pay what is owed"),
+       "coin", :detail},
+    "commerce-emails-stop" =>
+      {gettext_noop("Stop the emails"),
+       gettext_noop("Where the link at the foot of an email leads"), "mail", :detail},
+    "commerce-back-in-stock" =>
+      {gettext_noop("Back in stock"), gettext_noop("Asks whether an address wants to be told"),
+       "box", :detail}
   }
 
   @doc "What is said of a block of `MishkaCommerce.Storefront.Blocks`, nil for one that is a part of others."
