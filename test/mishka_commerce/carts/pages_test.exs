@@ -296,7 +296,7 @@ defmodule MishkaCommerce.Carts.PagesTest do
     assert has_element?(view, way.("offline:cash_on_delivery") <> "[checked]")
     refute has_element?(view, "[data-role=commerce-way-changed]")
 
-    picked = Enum.find(cart(world, :checkout).ways, &(&1.name == "The studio"))
+    picked = Enum.find(cart(world, :checkout).ways, &(&1.name == "Pick up at The studio"))
 
     view
     |> element("[data-role=commerce-checkout-delivery] form")

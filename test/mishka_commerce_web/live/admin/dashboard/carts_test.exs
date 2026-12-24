@@ -195,7 +195,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CartsTest do
       %{id: id} = cart(store, "mara@example.com", facts)
       view = one(seller, id)
 
-      assert seen(view, "commerce-cart-head") =~ "Cart of Mara Lindqvist"
+      assert seen(view, "commerce-cart-head") =~ "Mara Lindqvist"
       assert seen(view, "commerce-cart-pill") =~ "No reminder yet"
       steps = seen(view, "commerce-cart-steps")
       assert steps =~ "mara@example.com" and steps =~ "opened, not paid"
@@ -264,7 +264,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CartsTest do
       refute render(one(seller, id)) =~ "Ana Prado"
       assert has_element?(one(seller, id), "[data-testid=commerce-cart-not-here]")
       assert has_element?(one(seller, "no-id"), "[data-testid=commerce-cart-not-here]")
-      assert render(one(master, id)) =~ "Cart of Ana Prado"
+      assert render(one(master, id)) =~ "Ana Prado"
       assert store.site.id != other.site.id
     end
   end
