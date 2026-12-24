@@ -9,6 +9,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CartsTest do
   use MishkaCommerce.ConnCase, async: false
 
   import MishkaCommerce.Test.Carts, only: [pages_of_the_shop: 1]
+  import MishkaCommerce.Test.World, only: [thing: 2]
+  import MishkaCommerce.Test.Offers, only: [discount: 3]
   import MishkaCommerce.Test.Stock, only: [stocked: 3]
 
   alias MishkaCommerce.Amount
@@ -69,6 +71,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CartsTest do
 
   defp open(conn) do
     {:ok, view, _html} = live(conn, @path)
+    at_rest(view)
+    view
+  end
+
+  defp one(conn, id) do
+    {:ok, view, _html} = live(conn, "#{@path}/#{id}")
     at_rest(view)
     view
   end
@@ -178,5 +186,86 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CartsTest do
     assert render(view) =~ "Mara Lindqvist"
     assert has_element?(view, "[data-testid=commerce-carts-reminders-each]")
     refute has_element?(view, "[data-testid=commerce-carts-cart1]")
+  end
+
+  describe "one cart" do
+    test "says how far they came, what is in it and why they may have left", context do
+      %{store: store, seller: seller} = context
+      facts = %{name: "Mara Lindqvist", code: "NOPE", stage: :payment}
+      %{id: id} = cart(store, "mara@example.com", facts)
+      view = one(seller, id)
+
+      assert seen(view, "commerce-cart-head") =~ "Cart of Mara Lindqvist"
+      assert seen(view, "commerce-cart-pill") =~ "No reminder yet"
+      steps = seen(view, "commerce-cart-steps")
+      assert steps =~ "mara@example.com" and steps =~ "opened, not paid"
+      assert seen(view, "commerce-cart-line") =~ "in stock"
+      assert seen(view, "commerce-cart-sums") =~ "$56.00"
+      why = seen(view, "commerce-cart-why")
+      assert why =~ "Typed the code NOPE, and it did not work"
+      assert why =~ "Stopped at the payment"
+      assert has_element?(open(seller), "a[href='#{@path}/#{id}']")
+    end
+
+    test "a reminder is asked for once, and what happened says so", context do
+      %{store: store, seller: seller} = context
+      %{id: id} = cart(store, "mara@example.com", %{name: "Mara Lindqvist"})
+      view = one(seller, id)
+      press(view, "commerce-cart-remind")
+      assert all(CartReminder, store) == []
+
+      agree(view)
+      assert [%{cart_id: ^id, by: :person}] = all(CartReminder, store)
+      assert seen(view, "commerce-cart-happened") =~ "A person of the store sent a reminder"
+      assert seen(view, "commerce-cart-pill") =~ "Reminder sent"
+    end
+
+    test "the reminder goes with a code that works, and with no other", context do
+      %{store: store, seller: seller} = context
+      world = %World{here: :here, stores: %{here: store}} |> discount(:spring, percent: 10)
+      %{code: code} = thing(world, :spring)
+      %{id: id} = cart(store, "mara@example.com", %{name: "Mara Lindqvist"})
+      view = one(seller, id)
+      press(view, "commerce-cart-with-code")
+
+      form = element(view, "#commerce-cart-code form")
+      assert render(form) =~ code
+      render_submit(form, %{"form" => %{"code" => "GONE"}})
+      at_rest(view)
+      assert all(CartReminder, store) == []
+
+      view
+      |> element("#commerce-cart-code form")
+      |> render_submit(%{"form" => %{"code" => code}})
+
+      at_rest(view)
+      assert [%{cart_id: ^id, code: ^code}] = all(CartReminder, store)
+      assert seen(view, "commerce-cart-happened") =~ code
+    end
+
+    test "a visitor with no email is not written to, and their cart can be deleted", context do
+      %{store: store, seller: seller} = context
+      %{id: id} = cart(store, nil, %{stage: :cart})
+      view = one(seller, id)
+      refute has_element?(view, "[data-testid=commerce-cart-remind]")
+      assert seen(view, "commerce-cart-win") =~ "Nothing can be sent."
+      assert seen(view, "commerce-cart-why") =~ "Looked and left"
+
+      press(view, "commerce-cart-delete")
+      view |> element("[data-role=gervaz-question] form") |> render_submit(%{})
+      assert_redirect(view, @path)
+      assert all(Cart, store) == []
+    end
+
+    test "a cart of another store is not here, and a master reads it", context do
+      %{store: store, seller: seller, conn: master} = context
+      other = Map.put(store(), :mug, %{id: Ecto.UUID.generate()})
+      %{id: id} = cart(other, "ana@example.com", %{name: "Ana Prado"})
+      refute render(one(seller, id)) =~ "Ana Prado"
+      assert has_element?(one(seller, id), "[data-testid=commerce-cart-not-here]")
+      assert has_element?(one(seller, "no-id"), "[data-testid=commerce-cart-not-here]")
+      assert render(one(master, id)) =~ "Cart of Ana Prado"
+      assert store.site.id != other.site.id
+    end
   end
 end

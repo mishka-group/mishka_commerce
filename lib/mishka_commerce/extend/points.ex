@@ -162,7 +162,6 @@ defmodule MishkaCommerce.Extend.Points do
 
   @not_yet ~w(
     commerce:returns:filters commerce:return:actions commerce:return:money commerce:return:side
-    commerce:cart:actions commerce:cart:side
     commerce:stores:columns commerce:store:cards commerce:mobile:tabs commerce:mobile:return
     commerce:mobile:cart commerce:mobile:customer commerce:mobile:discount commerce:mobile:couriers
     commerce:mobile:providers commerce:mobile:plugin

@@ -23,12 +23,15 @@ defmodule MishkaCommerceWeb.Parts.Carts.List do
     assigns = %{
       __changed__: nil,
       name: name || email || gettext("A visitor"),
-      under: under(name, email)
+      under: under(name, email),
+      path: "/admin/dashboard/commerce/carts/#{cart.id}"
     }
 
     ~H"""
     <span class="block min-w-0">
-      <span class="block truncate text-[13px] font-bold text-[#17161a]"><bdi>{@name}</bdi></span>
+      <span class="block truncate text-[13px] font-bold text-[#17161a]">
+        <.link navigate={@path} class="text-inherit no-underline hover:underline"><bdi>{@name}</bdi></.link>
+      </span>
       <span :if={@under} class="block truncate text-[11.5px] font-medium text-[#6f6d68]">
         <bdi>{@under}</bdi>
       </span>
@@ -63,7 +66,9 @@ defmodule MishkaCommerceWeb.Parts.Carts.List do
     """
   end
 
-  defp items(count) do
+  @doc "How many things."
+  @spec items(non_neg_integer()) :: String.t()
+  def items(count) do
     gettext(
       """
       .input {$count :number}

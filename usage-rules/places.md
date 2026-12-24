@@ -103,8 +103,8 @@ The page, or the spot on it, is not built. The names are fixed.
 | `commerce:return:money` | not yet |
 | `commerce:return:side` | not yet |
 | `commerce:carts:recovery` | now |
-| `commerce:cart:actions` | not yet |
-| `commerce:cart:side` | not yet |
+| `commerce:cart:actions` | now |
+| `commerce:cart:side` | now |
 | `commerce:emails:campaigns` | now |
 | `commerce:stores:columns` | not yet |
 | `commerce:store:cards` | not yet |

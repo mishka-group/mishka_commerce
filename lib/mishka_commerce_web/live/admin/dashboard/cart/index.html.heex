@@ -1,0 +1,299 @@
+<%!--
+SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+
+SPDX-License-Identifier: Apache-2.0
+--%>
+
+<RecordPage.not_here
+  :if={is_nil(@cart)}
+  title={gettext("This cart is gone")}
+  text={
+    gettext(
+      "It was deleted, its buyer is back in it, or it belongs to a store you are not looking at."
+    )
+  }
+  back={gettext("Abandoned carts")}
+  navigate={path(@socket, @carts)}
+  testid="commerce-cart-not-here"
+/>
+
+<div
+  :if={@cart}
+  id={@page_id}
+  class="mk-page flex flex-col gap-4"
+  data-testid="commerce-cart-page"
+>
+  <Components.design_styles
+    nonce={assigns[:csp_nonce]}
+    page={__MODULE__}
+    user={@current_user}
+    counts={assigns[:sidebar_counts]}
+  />
+  <Components.page_head
+    title={One.title(@cart)}
+    live_held={@live_held}
+    crumbs={[
+      %{label: gettext("Commerce"), navigate: path(@socket, "/admin/dashboard/commerce")},
+      %{label: gettext("Abandoned carts"), navigate: path(@socket, @carts)},
+      %{label: One.called(@cart) || gettext("A visitor")}
+    ]}
+    testid="commerce-cart-head"
+  >
+    <:pill>
+      <Components.state_pill
+        kind={:left_cart}
+        state={@cart.standing}
+        testid="commerce-cart-pill"
+      />
+      <Components.chip>
+        {gettext("Stopped at: {$step}", step: List.stage(@cart))}
+      </Components.chip>
+      <Components.store_label :if={@store} name={@store} />
+    </:pill>
+    <:sub>{about_it(@cart)}</:sub>
+    <:actions>
+      <Slots.actions name={Events.cart_actions()} user={@user} record={@cart} />
+      <Components.action_button
+        :if={@cart.won_at == nil}
+        icon="copy"
+        phx-click="copy_link"
+        data-testid="commerce-cart-copy"
+      >
+        {gettext("Copy the link to this cart")}
+      </Components.action_button>
+      <Components.action_button
+        :if={@sends?}
+        variant={:primary}
+        icon="mail"
+        phx-click="ask_remind"
+        data-testid="commerce-cart-remind"
+      >
+        {again(@cart)}
+      </Components.action_button>
+    </:actions>
+  </Components.page_head>
+
+  <ol
+    class="m-0 grid list-none grid-cols-4 gap-2.5 p-0 max-[760px]:grid-cols-2"
+    aria-label={gettext("How far they came")}
+    data-testid="commerce-cart-steps"
+  >
+    <li
+      :for={step <- One.steps(@cart)}
+      class={["min-w-0 rounded-[14px] border px-4 py-3", step_class(step.state)]}
+      data-state={step.state}
+    >
+      <span class="flex items-center gap-2 text-[13px] font-bold">
+        <Components.glyph :if={step.state == :done} name="check" size={14} />{step.label}
+        <span class="sr-only">{step_said(step.state)}</span>
+      </span>
+      <span class="mt-0.5 block text-[11.5px] font-medium [overflow-wrap:anywhere]">
+        <bdi>{step.note}</bdi>
+      </span>
+    </li>
+  </ol>
+
+  <div class="grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] items-start gap-4 max-[1180px]:grid-cols-1">
+    <div class="flex min-w-0 flex-col gap-4">
+      <Components.card
+        title={gettext("In the cart")}
+        sub={gettext("At the prices of now, with what is on the shelf right now.")}
+        testid="commerce-cart-goods"
+      >
+        <ul class="m-0 flex list-none flex-col p-0">
+          <li
+            :for={line <- @left.lines}
+            class="flex items-center gap-3 border-b border-[#f0efea] py-3 first:pt-0"
+            data-testid="commerce-cart-line"
+          >
+            <Components.swatch look={line.look} size={40} />
+            <div class="min-w-0 flex-1">
+              <.link
+                :if={@can.product and line[:product_id]}
+                navigate={path(@socket, "/admin/dashboard/commerce/products/#{line.product_id}")}
+                class="text-[13px] font-bold [overflow-wrap:anywhere] text-[#17161a] no-underline hover:underline"
+              >
+                <bdi>{line.name}</bdi>
+              </.link>
+              <span
+                :if={!(@can.product and line[:product_id])}
+                class="text-[13px] font-bold [overflow-wrap:anywhere] text-[#17161a]"
+              >
+                <bdi>{line.name}</bdi>
+              </span>
+              <div class="text-[11.5px] font-medium [overflow-wrap:anywhere] text-[#6f6d68]">
+                {Bidi.dotted([line.variant_name, line[:sku]])}
+              </div>
+              <Components.pill entry={shelf_pill(line)} class="mt-1" />
+            </div>
+            <div class="flex-none text-end">
+              <div class={["text-[13px] font-semibold text-[#17161a]", Components.space_font()]}>
+                {(line[:total] && Amount.words(line.total)) || "–"}
+              </div>
+              <div class="text-[11px] font-medium text-[#6f6d68]">
+                {each(line)}
+              </div>
+            </div>
+          </li>
+        </ul>
+        <Components.facts :if={@left.items} lines testid="commerce-cart-sums">
+          <:fact label={gettext("Items")}>{Amount.words(@left.items)}</:fact>
+          <:fact :if={@left.delivery} label={gettext("Delivery at home")}>
+            {delivery(@left.delivery)}
+          </:fact>
+          <:fact label={gettext("Would have paid about")}>{Amount.words(@left.total)}</:fact>
+        </Components.facts>
+      </Components.card>
+
+      <Components.card
+        title={gettext("Why they may have left")}
+        sub={gettext("Read from what happened in the cart. A guess, not a fact.")}
+        testid="commerce-cart-why"
+      >
+        <p :if={@left.why == []} class="m-0 text-[12.5px] font-medium text-[#6f6d68]">
+          {gettext("Nothing stands out. No failed code, no delivery price in the way.")}
+        </p>
+        <ul :if={@left.why != []} class="m-0 flex list-none flex-col gap-3 p-0">
+          <li :for={why <- Enum.map(@left.why, &One.why/1)} class="flex gap-3">
+            <Components.tile icon={why.icon} tone={:warn} size={34} />
+            <div class="min-w-0">
+              <div class="text-[13px] font-bold [overflow-wrap:anywhere] text-[#17161a]">
+                <bdi>{why.title}</bdi>
+              </div>
+              <div class="text-[12px] font-medium text-[#6f6d68]">{why.text}</div>
+            </div>
+          </li>
+        </ul>
+      </Components.card>
+
+      <Components.card title={gettext("What happened")} testid="commerce-cart-happened">
+        <ol class="m-0 flex list-none flex-col gap-3 p-0">
+          <li :for={moment <- One.happened(@cart)} class="flex gap-3">
+            <Components.tile icon={moment.icon} tone={moment.tone} size={30} />
+            <div class="min-w-0">
+              <div class="text-[13px] font-semibold [overflow-wrap:anywhere] text-[#17161a]">
+                {moment.title}
+              </div>
+              <time
+                class="text-[11.5px] font-medium text-[#6f6d68]"
+                datetime={DateTime.to_iso8601(moment.at)}
+              >
+                {Localized.ago(moment.at)}
+              </time>
+            </div>
+          </li>
+        </ol>
+      </Components.card>
+    </div>
+
+    <div class="flex min-w-0 flex-col gap-4">
+      <Components.card title={gettext("The buyer")} testid="commerce-cart-buyer">
+        <Components.facts lines>
+          <:fact label={gettext("Name")}>
+            <.link
+              :if={@customer && @can.customer}
+              navigate={path(@socket, "/admin/dashboard/commerce/customers/#{@customer.id}")}
+            >
+              <bdi>{One.called(@cart) || gettext("A visitor")}</bdi>
+            </.link>
+            <bdi :if={!(@customer && @can.customer)}>
+              {One.called(@cart) || gettext("A visitor")}
+            </bdi>
+          </:fact>
+          <:fact label={gettext("Email")}>
+            <bdi>{@cart.email || gettext("No email")}</bdi>
+          </:fact>
+          <:fact label={gettext("Customer")}>
+            {(@customer && gettext("Yes")) || gettext("Not a customer yet")}
+          </:fact>
+          <:fact label={gettext("Language")}>{language(@cart.language)}</:fact>
+          <:fact label={gettext("Takes emails")}>
+            {(@cart.writes && gettext("Yes, agreed")) || gettext("No")}
+          </:fact>
+        </Components.facts>
+      </Components.card>
+
+      <Components.card
+        title={gettext("Win it back")}
+        sub={One.advice(@cart.standing)}
+        testid="commerce-cart-win"
+      >
+        <div class="flex flex-col gap-2">
+          <Components.action_button
+            :if={@sends? and @codes != []}
+            class="w-full"
+            icon="tag"
+            phx-click={FormWindow.open(@code_form)}
+            data-testid="commerce-cart-with-code"
+          >
+            {gettext("Send it with a code")}
+          </Components.action_button>
+          <p :if={@sends? and @codes == []} class="m-0 text-[12.5px] font-medium text-[#6f6d68]">
+            {gettext("No code works at the checkout right now. Start one in Discounts first.")}
+          </p>
+          <p
+            :if={!@sends? and @cart.standing == :reminded}
+            class="m-0 text-[12.5px] font-medium text-[#6f6d68]"
+          >
+            {gettext("This buyer got two reminders of this cart. That is enough.")}
+          </p>
+          <Components.action_button
+            :if={@cart.won_order_id}
+            class="w-full"
+            icon="receipt"
+            navigate={path(@socket, "/admin/dashboard/commerce/orders/#{@cart.won_order_id}")}
+            data-testid="commerce-cart-order"
+          >
+            {gettext("Open the order")}
+          </Components.action_button>
+        </div>
+      </Components.card>
+
+      <Slots.place name={Events.cart_side()} user={@user} record={@cart} />
+
+      <Components.card
+        :if={@cart.won_at == nil}
+        title={gettext("Remove it")}
+        sub={
+          gettext(
+            "The cart and the email in it are deleted. It is deleted by itself after 30 days."
+          )
+        }
+        testid="commerce-cart-remove"
+      >
+        <Components.action_button
+          variant={:danger}
+          class="w-full"
+          icon="trash"
+          phx-click="ask_remove"
+          data-testid="commerce-cart-delete"
+        >
+          {gettext("Delete this cart")}
+        </Components.action_button>
+      </Components.card>
+    </div>
+  </div>
+
+  <.live_component
+    :if={@sends? and @codes != []}
+    module={FormWindow}
+    id={@code_form}
+    resource={CodeForm}
+    current_user={@user}
+    title={gettext("Send a code with the reminder")}
+    sub={
+      gettext("To {$buyer}, with the link back to the cart. This cannot be taken back.",
+        buyer: called(@cart)
+      )
+    }
+    icon="tag"
+    width={460}
+    room={260}
+    save={gettext("Send")}
+    saving={gettext("Sending…")}
+    defaults={@code}
+  />
+
+  <Ask.window question={@question} />
+  <Toast.toasts toasts={@gervaz_toasts} ui={UIAdapter} />
+</div>

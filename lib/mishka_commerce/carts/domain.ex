@@ -20,5 +20,6 @@ defmodule MishkaCommerce.Carts.Domain do
 
     resource MishkaCommerce.Carts.CartLine
     resource MishkaCommerce.Carts.CartReminder
+    resource MishkaCommerce.Carts.CodeForm
   end
 end

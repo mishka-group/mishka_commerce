@@ -15,6 +15,7 @@ defmodule MishkaCommerce.Carts.Area do
   alias MishkaCommerce.Carts.{Hooks, News, Recovery, WonBack, Words}
   alias MishkaCommerce.Settings
   alias MishkaCommerceWeb.CartController
+  alias MishkaCommerceWeb.Live.Admin.Dashboard.Cart, as: CartPage
   alias MishkaCommerceWeb.Live.Admin.Dashboard.Carts, as: CartsPage
 
   @impl true
@@ -57,7 +58,12 @@ defmodule MishkaCommerce.Carts.Area do
     ]
   end
 
-  def routes(:admin), do: [{:live, "/commerce/carts", CartsPage.Index, :index}]
+  def routes(:admin),
+    do: [
+      {:live, "/commerce/carts", CartsPage.Index, :index},
+      {:live, "/commerce/carts/:id", CartPage.Index, :index}
+    ]
+
   def routes(_type), do: []
 
   @impl true
@@ -70,6 +76,16 @@ defmodule MishkaCommerce.Carts.Area do
         module: CartsPage.Index,
         parent: "commerce.orders",
         order: 24,
+        permissions: ["admin:dashboard:commerce:order"]
+      },
+      %{
+        key: "commerce.cart",
+        label: gettext_noop("One cart"),
+        path: "/admin/dashboard/commerce/carts/:id",
+        module: CartPage.Index,
+        parent: "commerce",
+        nav: false,
+        mark: "commerce.carts",
         permissions: ["admin:dashboard:commerce:order"]
       }
     ]

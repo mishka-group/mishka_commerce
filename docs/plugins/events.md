@@ -163,8 +163,8 @@ The contract is [slot](slot.md).
 | `commerce:return:money` | not yet | A card on One return | [slot](slot.md) |
 | `commerce:return:side` | not yet | A card on One return | [slot](slot.md) |
 | `commerce:carts:recovery` | now | A section of Abandoned carts | [slot](slot.md) |
-| `commerce:cart:actions` | not yet | A button at the top of One cart | [slot](slot.md) |
-| `commerce:cart:side` | not yet | A card on One cart | [slot](slot.md) |
+| `commerce:cart:actions` | now | A button at the top of One cart | [slot](slot.md) |
+| `commerce:cart:side` | now | A card on One cart | [slot](slot.md) |
 | `commerce:customers:tiles` | now | A card on Customers | [slot](slot.md) |
 | `commerce:customers:groups` | now | A tab on Customers | [slot](slot.md) |
 | `commerce:customer:actions` | now | A button at the top of One customer | [slot](slot.md) |
