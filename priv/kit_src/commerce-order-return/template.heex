@@ -11,23 +11,25 @@
     role="status"
     class="rounded-2xl bg-sunk px-5 py-4 text-sm font-semibold dark:bg-sunk-dark"
   >
-    {t("Thank you. The shop knows that you want to send something back.")}
+    <bdi>{t("Thank you. The shop knows that you want to send something back.")}</bdi>
   </p>
   <p
     :if={link.done == :refused}
     role="alert"
     class="rounded-2xl bg-warn-wash px-5 py-4 text-sm text-warn-ink dark:bg-warn-wash-dark dark:text-warn-ink-dark"
   >
-    {t("That did not work. Choose how many you send back and why, and try again.")}
+    <bdi>{t("That did not work. Choose how many you send back and why, and try again.")}</bdi>
   </p>
   <article
     :for={sent <- link.back.past}
     data-role="commerce-sent-back"
     class="flex flex-col gap-2 rounded-2xl border border-edge p-5 sm:p-6 dark:border-edge-dark"
   >
-    <h2 class="text-sm font-semibold text-dim dark:text-dim-dark">{t("You send back")}</h2>
+    <h2 class="text-sm font-semibold text-dim dark:text-dim-dark">
+      <bdi>{t("You send back")}</bdi>
+    </h2>
     <p :for={piece <- sent.pieces} class="font-semibold break-words"><bdi>{piece}</bdi></p>
-    <p class="leading-relaxed">{sent.told}</p>
+    <p class="leading-relaxed"><bdi>{sent.told}</bdi></p>
     <p :if={sent.why} class="leading-relaxed text-dim dark:text-dim-dark">
       <bdi>{sent.why}</bdi>
     </p>
@@ -38,7 +40,7 @@
       rel="noopener noreferrer nofollow"
       class="flex min-h-12 w-full items-center justify-center rounded-xl border border-fg px-6 text-base font-semibold dark:border-fg-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
     >
-      {t("Print the label")}
+      <bdi>{t("Print the label")}</bdi>
     </a>
   </article>
   <details
@@ -47,12 +49,12 @@
     class="rounded-2xl border border-edge p-5 sm:p-6 dark:border-edge-dark"
   >
     <summary class="flex min-h-11 cursor-pointer items-center text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark">
-      {t("Send something back")}
+      <bdi>{t("Send something back")}</bdi>
     </summary>
     <form method="post" action={link.back_action} class="mt-4 flex flex-col gap-5">
       <fieldset class="flex flex-col gap-3">
         <legend class="mb-2 text-sm text-dim dark:text-dim-dark">
-          {t("How many of each do you send back?")}
+          <bdi>{t("How many of each do you send back?")}</bdi>
         </legend>
         <.component
           :for={piece <- link.back.pieces}
@@ -75,7 +77,7 @@
       />
       <fieldset :if={length(link.back.wants) > 1} class="flex flex-col gap-2">
         <legend class="mb-2 text-sm text-dim dark:text-dim-dark">
-          {t("What do you want for it?")}
+          <bdi>{t("What do you want for it?")}</bdi>
         </legend>
         <.component
           :for={{{words, value}, place} <- Enum.with_index(link.back.wants)}
@@ -90,7 +92,7 @@
       </fieldset>
       <fieldset :if={length(link.back.ways) > 1} class="flex flex-col gap-2">
         <legend class="mb-2 text-sm text-dim dark:text-dim-dark">
-          {t("How do you send it back?")}
+          <bdi>{t("How do you send it back?")}</bdi>
         </legend>
         <.component
           :for={{{words, value}, place} <- Enum.with_index(link.back.ways)}
@@ -115,7 +117,7 @@
         type="submit"
         class="flex min-h-12 w-full items-center justify-center rounded-xl bg-fg px-6 text-base font-semibold text-page dark:bg-fg-dark dark:text-page-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
       >
-        {t("Ask to send it back")}
+        <bdi>{t("Ask to send it back")}</bdi>
       </button>
     </form>
   </details>
