@@ -42,7 +42,8 @@ defmodule MishkaCommerce.Mail.Sender do
 
   @doc """
   Whether `actor` may change it for the site. The core's own policy answers: it takes the permission of the setting and, on the master
-  site, whose mailer the masters' sign-in uses too, a master.
+  site, whose mailer the masters' sign-in uses too, a master. It is asked of the write `MishkaCmsCore.Settings.put_as/4` makes: a
+  master's own action, or the one of the site.
   """
   @spec allowed?(map() | nil, String.t()) :: boolean()
   def allowed?(nil, _site_id), do: false
@@ -51,7 +52,6 @@ defmodule MishkaCommerce.Mail.Sender do
     Enum.all?(@keys, fn {_field, key} -> Ash.can?(write(actor, key, site_id), actor) end)
   end
 
-  # The write of `MishkaCmsCore.Settings.put_as/4`: a master's own action, or the one of the site.
   defp write(%{site_id: nil}, key, site_id),
     do:
       Changeset.for_create(Setting, :master_set, %{

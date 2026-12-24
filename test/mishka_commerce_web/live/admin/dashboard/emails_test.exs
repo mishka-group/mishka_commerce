@@ -15,7 +15,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.EmailsTest do
   alias MishkaCmsCore.Test.Admin
   alias MishkaCommerce.Mail.{Domains, Kind, Templates, Words}
   alias MishkaCommerce.Settings
-  alias MishkaCommerce.Test
   alias MishkaCommerce.Test.World
   alias MishkaCommerceWeb.Shared.StoreName
 
@@ -225,8 +224,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.EmailsTest do
 
   test "who may not change the mailer sees who it comes from, and who may changes it", %{
     keeper: keeper,
-    site: site,
-    store: store
+    site: site
   } do
     # The site served here is the masters' own, so its mailer is a master's alone, whatever its admins hold.
     for conn <- [keeper, admin_conn(site, @keeper ++ ["admin:dashboard:setting"])] do
@@ -235,7 +233,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.EmailsTest do
       assert words(view, "commerce-emails-sender-kept") =~ "email settings of the CMS"
     end
 
-    master = Test.actor(store, :master)
+    master = Admin.create_admin("master-#{System.unique_integer([:positive])}@example.com")
     :ok = AdminSite.keep(master, site.id)
     view = open(Admin.log_in(Admin.build_conn_for_host(), master))
     refute has_element?(view, "[data-testid=commerce-emails-sender-kept]")

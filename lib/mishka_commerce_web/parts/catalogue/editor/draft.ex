@@ -300,7 +300,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
   defp custom(%{"custom" => held} = row, %{"custom" => %{} = typed}) do
     answers =
       Map.reject(typed, fn {key, value} ->
-        untouched?(key) or (value == "false" and is_nil(held[key]))
+        live_view_mark?(key) or (value == "false" and is_nil(held[key]))
       end)
 
     %{row | "custom" => Map.merge(held, answers)}
@@ -308,8 +308,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
 
   defp custom(row, _none), do: row
 
-  # LiveView's own mark of a box nobody has been in yet, sent beside the boxes.
-  defp untouched?(key), do: String.starts_with?(key, "_unused_")
+  defp live_view_mark?(key), do: String.starts_with?(key, "_unused_")
 
   @doc "Puts a file of the library in a custom field of a variant, by its address."
   @spec variant_file(t(), String.t(), String.t(), String.t()) :: step()
