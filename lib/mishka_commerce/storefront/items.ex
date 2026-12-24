@@ -21,6 +21,7 @@ defmodule MishkaCommerce.Storefront.Items do
   alias MishkaCommerce.Storefront.{Address, Item, Look, Price, Shown, Visitor, Words}
 
   @text [:id, :site_id, :product_id, :language, :name, :tagline, :slug]
+  @card [:id, :site_id, :tax_kind, :count_stock, :sold_out_way, :kind, :icon, :color]
   @variant [
     :id,
     :site_id,
@@ -35,6 +36,10 @@ defmodule MishkaCommerce.Storefront.Items do
   @photo [:id, :site_id, :product_id, :media_id, :variant_id, :alt, :position]
 
   ## In a list
+
+  @doc "What a read of products selects for `cards/2`, and `loads/1` beside it."
+  @spec selects() :: [atom()]
+  def selects, do: @card
 
   @doc "What a read of products loads for `cards/2`, for this visitor."
   @spec loads(Visitor.t()) :: keyword()
@@ -79,7 +84,7 @@ defmodule MishkaCommerce.Storefront.Items do
 
   defp looks(products, %{site_id: site_id}) do
     Look.of(
-      for(%{id: id, public_photos: photos} <- products, !Look.picture(photos, nil, ""), do: id),
+      Enum.reject(products, &Look.picture(&1.public_photos, nil, "")),
       site_id
     )
   end

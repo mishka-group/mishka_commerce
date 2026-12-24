@@ -17,17 +17,17 @@ defmodule MishkaCommerce.Storefront.Groups do
 
   ## Its picture
 
-  A collection has no photo of its own, so it borrows one of its products: the first by hand, the newest of one a rule fills.
-  The order of such a one may weigh every product of the store, which a picture is not worth.
+  A collection has no photo of its own, so it borrows one of its products (`MishkaCommerce.Catalogue.Collections.faces/3`). The
+  pictures of any number of collections cost the same few queries.
   """
 
   require Ash.Query
 
-  alias MishkaCommerce.Catalogue.{Collection, Product}
+  alias MishkaCommerce.Catalogue.{Collection, Collections, Product}
   alias MishkaCommerce.Catalogue.Helpers.CollectionWords
   alias MishkaCommerce.Storefront.{Address, Items, Look, Shown, Visitor}
 
-  @typedoc "A collection as the shop shows it, with its `photo` from `few/3` alone."
+  @typedoc "A collection as the shop shows it, with its `photo` from `pictured/2` alone."
   @type t :: %{
           required(:id) => String.t(),
           required(:slug) => String.t(),
@@ -50,25 +50,19 @@ defmodule MishkaCommerce.Storefront.Groups do
   def at(_visitor, _slug), do: nil
 
   @doc "The collections of the menu, in their order there."
-  @spec menu(Visitor.t(), pos_integer()) :: [t()]
-  def menu(%Visitor{} = visitor, how_many) do
+  @spec menu(Visitor.t()) :: [t()]
+  def menu(%Visitor{} = visitor) do
     visitor
     |> Visitor.scope()
     |> MishkaCommerce.public_menu_collections!()
-    |> Enum.take(how_many)
     |> Enum.map(&said(&1, visitor))
   end
 
-  @doc "Up to `how_many` collections with a picture each: those of the `:menu`, of the `:home` page, or `:all`."
+  @doc "Up to `how_many` collections: those of the `:menu`, of the `:home` page, or `:all`."
   @spec few(Visitor.t(), :menu | :home | :all, pos_integer()) :: [t()]
+  def few(%Visitor{} = visitor, :menu, how_many), do: visitor |> menu() |> Enum.take(how_many)
+
   def few(%Visitor{} = visitor, which, how_many) do
-    for group <- which(visitor, which, how_many),
-        do: Map.put(group, :photo, photo(group, visitor))
-  end
-
-  defp which(visitor, :menu, how_many), do: menu(visitor, how_many)
-
-  defp which(visitor, which, how_many) do
     Collection
     |> Ash.Query.for_read(:public_read, %{}, Visitor.scope(visitor))
     |> of(which)
@@ -86,28 +80,25 @@ defmodule MishkaCommerce.Storefront.Groups do
     |> Map.merge(%{id: id, slug: slug, href: Address.collection(visitor, slug), row: row})
   end
 
-  @doc "The photo of a product in it, nil when it holds none this visitor may see."
-  @spec photo(t(), Visitor.t()) :: Look.picture() | nil
-  def photo(%{row: %{kind: kind}, slug: slug, name: name}, %{language: language} = visitor) do
-    Product
-    |> Ash.Query.for_read(
-      :public_in_collection,
-      %{slug: slug, language: language},
-      Visitor.scope(visitor)
-    )
-    |> newest(kind)
-    |> Ash.Query.load(Items.first_photo())
-    |> Ash.Query.limit(1)
-    |> Ash.read!()
-    |> Shown.keep(visitor)
-    |> case do
-      [%{public_photos: photos}] -> Look.picture(photos, nil, name)
-      [] -> nil
-    end
+  @doc "The same collections, each with the photo of a product in it, nil when it holds none this visitor may see."
+  @spec pictured([t()], Visitor.t()) :: [t()]
+  def pictured([], _visitor), do: []
+
+  def pictured(groups, %{site_id: site_id, language: language} = visitor) do
+    faces = groups |> Enum.map(& &1.row) |> Collections.faces(site_id, language)
+    photos = photos(Map.values(faces), visitor)
+
+    for %{id: id, name: name} = group <- groups,
+        do: Map.put(group, :photo, Look.picture(photos[faces[id]] || [], nil, name))
   end
 
-  defp newest(query, :hand), do: query
-
-  defp newest(query, :rule),
-    do: query |> Ash.Query.unset(:sort) |> Ash.Query.sort(published_at: :desc_nils_last, id: :asc)
+  defp photos(product_ids, visitor) do
+    Product
+    |> Ash.Query.for_read(:public_read, %{}, Visitor.scope(visitor))
+    |> Ash.Query.filter(id in ^product_ids)
+    |> Ash.Query.load(Items.first_photo())
+    |> Ash.read!()
+    |> Shown.keep(visitor)
+    |> Map.new(&{&1.id, &1.public_photos})
+  end
 end
