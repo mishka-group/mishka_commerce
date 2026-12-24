@@ -7,9 +7,11 @@ defmodule MishkaCommerce.Custom.PlacesTest do
 
   use MishkaCommerce.Test.Case, async: true
 
-  import MishkaCommerce.Test.{Catalogue, Custom, Storefront}
+  import MishkaCommerce.Test.{Catalogue, Custom, Io, Storefront}
 
-  alias MishkaCommerce.Catalogue.{Product, ProductExport, ProductList}
+  alias MishkaCommerce.Catalogue.{Product, ProductList}
+  alias MishkaCommerce.Io.Lists
+  alias MishkaCommerce.Io.Maps.Products
   alias MishkaCommerce.Storefront.{Filters, Kept, Listing}
 
   @shop [:editor, :shop, :filter]
@@ -73,10 +75,9 @@ defmodule MishkaCommerce.Custom.PlacesTest do
   end
 
   test "an export has a column for each field, under its key", %{world: world} do
-    wanted = %{columns: ["name", "custom.glaze", "custom.care"]}
-    csv = wanted |> ProductExport.stream(as(world)) |> Enum.join()
+    csv = exported(world, "products", columns: ["name", "custom.glaze", "custom.care"])
     assert csv =~ ~r/^Mug \d+,Oat,Wash by hand\r$/m
-    assert {"Glaze", "custom.glaze"} in ProductExport.columns(site_id(world))
+    assert {"Glaze", "custom.glaze"} in Lists.columns(Products, site_id(world))
   end
 
   test "each of the filter, the shop and the export forgets a field that is put away", context do
@@ -86,6 +87,6 @@ defmodule MishkaCommerce.Custom.PlacesTest do
     listing = Listing.read(visitor, %{"option" => %{"custom.glaze" => ["Oat"]}})
     assert Filters.of(visitor) == []
     assert listing.count == 2
-    refute {"Glaze", "custom.glaze"} in ProductExport.columns(site_id(world))
+    refute {"Glaze", "custom.glaze"} in Lists.columns(Products, site_id(world))
   end
 end

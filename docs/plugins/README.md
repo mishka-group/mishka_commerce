@@ -25,6 +25,8 @@ turns it on and off on the page Extend, for each store. Commerce is not changed.
 | [feed.md](feed.md) | A product feed | `MishkaCommerce.Plugin.Feed` |
 | [field_kind.md](field_kind.md) | A kind of custom field | `MishkaCommerce.Plugin.FieldKind` |
 | [flow_step.md](flow_step.md) | A step of the order flow | `MishkaCommerce.Plugin.FlowStep` |
+| [io_format.md](io_format.md) | A format of files | `MishkaCommerce.Plugin.IoFormat` |
+| [io_source.md](io_source.md) | A source of rows | `MishkaCommerce.Plugin.IoSource` |
 | [market.md](market.md) | A source of exchange rates | `MishkaCommerce.Plugin.Market` |
 | [notice.md](notice.md) | A notice | `MishkaCommerce.Plugin.Notice` |
 | [order_document.md](order_document.md) | A paper of an order | `MishkaCommerce.Plugin.OrderDocument` |

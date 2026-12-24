@@ -38,8 +38,8 @@ store's switch, the event and the checks come with it.
 | `commerce:fields:kinds` | now | `MishkaCommerce.Plugin.FieldKind` |
 | `commerce:fields:records` | not yet | - |
 | `commerce:rules:parts` | now | `MishkaCommerce.Plugin.RulePart` |
-| `commerce:io:formats` | not yet | - |
-| `commerce:io:sources` | not yet | - |
+| `commerce:io:formats` | now | `MishkaCommerce.Plugin.IoFormat` |
+| `commerce:io:sources` | now | `MishkaCommerce.Plugin.IoSource` |
 | `commerce:plan:meters` | not yet | - |
 
 `commerce:discounts:kinds` and `commerce:fulfilment:carriers` are second names of `commerce:discount:kinds` and
@@ -933,6 +933,88 @@ defmodule MyShop.PriceListTest do
 
     assert %{count: 1, left_out: %{"no_barcode" => 1}} =
              Ash.reload!(feed, tenant: site_id(world), authorize?: false)
+  end
+end
+```
+
+## A format of files
+
+```elixir
+defmodule MyShop.TabFile do
+  @moduledoc "One line a row, a tab between the cells."
+
+  use MishkaCommerce.Plugin.IoFormat,
+    key: "my_shop.tab_file",
+    label: "Text with tabs",
+    summary: "One line a row, a tab between the cells.",
+    extension: "tsv",
+    content_type: "text/tab-separated-values"
+
+  @impl true
+  def open(columns), do: line(columns)
+
+  @impl true
+  def row(_columns, cells, _index), do: line(cells)
+
+  defp line(cells), do: [Enum.map_intersperse(cells, "\t", &cell/1), "\n"]
+
+  defp cell(text), do: text |> to_string() |> String.replace(~r/\s+/u, " ")
+end
+```
+
+It is offered on the form of every list, beside CSV and JSON. The rows come in parts, each in a call that may run on another server, so keep
+nothing between two calls. A cell is a text, a whole number or nil. **Make a text safe in your format**: a spreadsheet runs one that starts with
+`=`. With `read/1` a file can be brought in too: it answers a stream of `{line, %{"price" => "28.00"}}`, and `{line, {:wrong, sentence}}` for a row
+it cannot read.
+
+```elixir
+defmodule MyShop.TabFileTest do
+  use MishkaCommerce.Test.IoFormatCase, plugin: MyShop.TabFile, async: true
+end
+```
+
+## A source of rows
+
+```elixir
+defmodule MyShop.Warehouse do
+  @moduledoc "The stock as another system counted it."
+
+  use MishkaCommerce.Plugin.IoSource,
+    key: "my_shop.warehouse",
+    label: "Our warehouse",
+    summary: "The stock as the warehouse counted it last."
+
+  @impl true
+  def lists, do: ["stock"]
+
+  @impl true
+  def fetch("stock", _site_id), do: {:ok, "csv", ["sku,on_shelf\r\n", "MUG-1,12\r\n"]}
+end
+```
+
+It is a choice of "From" on the form of each list it names. Commerce keeps the file before it reads the first row, so a try and the real run read
+the same. The columns are those an export of the list has. Reach another server only through `MishkaCmsCore.Runtime.SafeFetch`.
+
+```elixir
+defmodule MyShop.WarehouseTest do
+  use MishkaCommerce.Test.IoSourceCase, plugin: MyShop.Warehouse, async: true
+
+  import MishkaCommerce.Test.{Catalogue, Io, Stock, World}
+
+  test "the stock is what the warehouse counted" do
+    world =
+      world()
+      |> store(:kiln)
+      |> plug_in(MyShop.Warehouse)
+      |> person(:owner)
+      |> live(:mug, variants: [%{price: "28.00", sku: "MUG-1"}])
+      |> stocked(:mug, 5)
+
+    asked = %{task: :import, list: "stock", source: "my_shop.warehouse", find_by: "sku"}
+    run = MishkaCommerce.start_run!(asked, as(world)) |> work(world)
+
+    assert %{state: :done, updated: 1, wrong: 0} = run
+    assert %{on_shelf: 12} = shelf(world, :mug)
   end
 end
 ```

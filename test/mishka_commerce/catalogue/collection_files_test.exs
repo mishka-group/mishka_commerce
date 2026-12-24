@@ -7,7 +7,7 @@ defmodule MishkaCommerce.Catalogue.CollectionFilesTest do
   import MishkaCommerce.Test.Catalogue
 
   alias MishkaCmsCore.Localized
-  alias MishkaCommerce.Catalogue.{CollectionFile, CollectionsFile}
+  alias MishkaCommerce.Catalogue.CollectionFile
 
   defp lines(%{body: body}) do
     assert Localized.unmark(body) == body
@@ -30,11 +30,5 @@ defmodule MishkaCommerce.Catalogue.CollectionFilesTest do
     assert [heads, mug] = lines(file)
     assert heads =~ "Price from,Price to,Currency"
     assert mug =~ ",1250.50,1250.50,HUF,"
-  end
-
-  test "the rules are words with no marks of a page", %{world: world} do
-    {:ok, file} = CollectionsFile.file(%{row: person(world)})
-    assert [_heads, all] = lines(file)
-    assert all =~ thing(world, :all).name
   end
 end

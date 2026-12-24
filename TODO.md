@@ -20,7 +20,7 @@ grep -rn "# TODO" lib
 
 - A rule cannot wait for: "an order has a note", "a parcel is slow", since nothing tells them. Hide cash on delivery, a support task, and first in
   the list to pack are no steps, since nothing is behind them. Each is a line in `Moments` or `Steps` when its lane lands (#57).
-- The export of the list of fields and of rules, and the import of records of a type, come with the Io lane (8.1).
+- The records of a record type have no import and export yet (#18). A field of the kind `record` comes with its type, so it is not brought in from the file of fields.
 - `commerce:fields:records`, a plugin that brings a kind of record of its own, is not told yet (#56).
 - A custom field is no filter of the list of orders.
 
@@ -73,8 +73,10 @@ grep -rn "# TODO" lib
 
 ## Import and export
 
-- An import takes a link to a file. Choosing a file on this computer comes with the Io lane, and so does the
-  run itself: the form hands over an `IoRequest` and nothing reads it yet.
+- Returns, Payments, Payouts, Tax, Segments, Shipping and Deliveries have no import and export: each is a map in `io/maps/` (#18).
+- The files of the shop's pages and of the texts of the emails are written at once and as CSV alone, so a format of a plugin is not on
+  those two forms, and their texts are not brought in (#18, #39).
+- Excel is a format of a plugin: it is a zip of XML, and Commerce has no library for it (#18).
 
 ## Products and One product
 
@@ -85,7 +87,6 @@ grep -rn "# TODO" lib
   the save without a word, for a part that is hidden by then. `CollectionForms.Submit` is the way out; with the next gervaz the
   form at least says it. A shipping rate has the same shape and is not proven.
 - `opts` for `CollectionRule.holds/3`, before other plugins exist.
-- With the Io lane (8.1): Import, and an export as Excel or JSON that runs in the background.
 - Whether a product may go live with no photo at all, drawn as its tile, is the owner's to say. Now it needs one (`Sellable`), and only one
   whose picture was thrown away stands without.
 - The editor has no box for a variant's barcode or its low mark (both are kept, and Stock sets the low mark) (#31).
@@ -157,7 +158,6 @@ grep -rn "# TODO" lib
 
 - "Say which currency is charged" is kept, and nothing reads it yet: the cart and the checkout do
   (`commerce.languages.say_charged`, lane 5.1, #39).
-- Import / Export of the texts, for a translator, comes with lane 8.1 (#39).
 - "Shown to": the share of visitors who read each currency is counted now (`Storefront.VisitDay`) and not drawn yet (#39).
 - A language is added, and the main one chosen, in the CMS's own settings: the button leads there (#39).
 - "Addresses keep their script", and Emails under "Also in each language", come with the emails (#39).
@@ -173,7 +173,7 @@ grep -rn "# TODO" lib
 
 ## Stock
 
-- The Stock page has no Import and Export, no "Ask Automation" and no order number in its log until those lanes land.
+- The Stock page has no "Ask Automation" and no order number in its log until those lanes land.
 - The open orders of the samples hold no units and have no sales in the log, so "Held by orders" is 0 and "Lasts about" says "no sales yet" there.
 - The number fields outside Stock (discounts, delivery, a store's settings) are still gervaz's `:number`, which refuses "1,250"
   and Arabic digits: move each to `MishkaCommerceWeb.FieldTypes.Whole` with its own lane.

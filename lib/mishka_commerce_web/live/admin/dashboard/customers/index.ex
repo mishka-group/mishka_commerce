@@ -34,7 +34,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customers.Index do
   alias MishkaCommerce.Buyers.{Customer, MergeForm, Segments, TagForm}
   alias MishkaCommerceWeb.{Components, Slots, UIAdapter}
   alias MishkaCommerceWeb.Parts.Buyers.{List, MergeWindow}
-  alias MishkaCommerceWeb.Shared.{FormWindow, LiveSwitch, SavedViews, StoreName}
+  alias MishkaCommerceWeb.Shared.{FormWindow, IoPage, LiveSwitch, SavedViews, StoreName}
   alias MishkaGervaz.Table.Templates.Shared
   alias MishkaGervaz.Table.Web.Live
   alias MishkaGervaz.Toast
@@ -60,6 +60,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customers.Index do
       |> Ask.attach()
       |> Windows.attach()
       |> FormWindow.attach()
+      |> IoPage.attach("customers")
       |> Toast.attach()
       |> MergeWindow.attach()
       |> SavedViews.attach(

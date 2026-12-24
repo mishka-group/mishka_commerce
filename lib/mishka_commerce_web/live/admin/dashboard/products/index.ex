@@ -12,7 +12,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Products.Index do
       number on the shelf and the status typed over and saved together. Its filters are the list's, by the same names in the
       address.
     * **What a press does to products** is `MishkaCommerceWeb.Parts.Catalogue.Moves`, up to a hundred at once, each with an Undo.
-    * **Export** hands over what the filters show, or the ticked rows, as a file.
+    * **Import / Export** takes out what the filters show, or the ticked rows, and brings a file in (`MishkaCommerceWeb.Shared.IoPage`).
 
   A master on All stores sees the store of each row, and a change is made in the row's own store. Three places take a plugin's
   parts: `commerce:products:filters`, `commerce:products:columns` and `commerce:products:grid_columns`.
@@ -33,9 +33,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Products.Index do
 
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, Windows}
   alias MishkaCommerce.Catalogue
-  alias MishkaCommerce.Catalogue.{AddForm, Collections, Product, ProductExport, Variant}
-  alias MishkaCommerce.Store.IoRequest
-  alias MishkaCommerceWeb.{Components, ProductExportController, UIAdapter}
+  alias MishkaCommerce.Catalogue.{AddForm, Collections, Product, Variant}
+  alias MishkaCommerceWeb.{Components, UIAdapter}
 
   alias MishkaCommerceWeb.Parts.Catalogue.{
     CollectionCards,
@@ -45,7 +44,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Products.Index do
     VariantCells
   }
 
-  alias MishkaCommerceWeb.Shared.{FormWindow, IoForm, LiveSwitch, Pages, SavedViews, StoreName}
+  alias MishkaCommerceWeb.Shared.{FormWindow, IoPage, LiveSwitch, Pages, SavedViews, StoreName}
   alias MishkaCommerceWeb.Templates.EditGrid
   alias MishkaCommerceWeb.Templates.EditGrid.Leaving
   alias MishkaGervaz.Table.Templates.Shared
@@ -66,15 +65,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Products.Index do
         site_name: StoreName.of(user.site_id),
         ids: %{table: @table, grid: @grid, collect: @collect},
         grid?: false,
-        ticked: nil,
-        into: %{},
-        export: %{all: 0, shown: nil, filters: %{}},
-        download: nil
+        into: %{}
       )
       |> Ask.attach()
       |> Leaving.attach()
       |> Windows.attach()
       |> FormWindow.attach()
+      |> IoPage.attach("products")
       |> SavedViews.attach(page: "products", all: gettext("Every product"), ready: ready())
       |> LiveSwitch.tables("products", & &1)
       |> Toast.attach()
@@ -132,10 +129,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Products.Index do
   def handle_event("products_grid", _params, %{assigns: %{grid?: grid?}} = socket),
     do: {:noreply, push_patch(socket, to: turned(socket.assigns.uri, not grid?))}
 
-  def handle_event("products_export", %{"shown" => shown, "filters" => filters}, socket)
-      when is_map(filters),
-      do: {:noreply, export(socket, shown, filters, nil)}
-
   def handle_event(_another, _params, socket), do: {:noreply, socket}
 
   # The same address with the grid on or off: the filters stay, the list's own look and page do not.
@@ -151,16 +144,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Products.Index do
     if query == %{}, do: path, else: path <> "?" <> URI.encode_query(query)
   end
 
-  # The window opens at once, and what it offers is what the list shows at that moment.
-  defp export(socket, shown, filters, ticked) do
-    assign(socket,
-      ticked: ticked,
-      export: %{shown: is_integer(shown) && shown, filters: filters, all: all(socket)}
-    )
-  end
-
-  defp all(%{assigns: %{current_user: user}}), do: Catalogue.count(user)
-
   @impl true
   def handle_info({:row_action, event, %{"id" => id}}, socket) when is_binary(id),
     do: {:noreply, Moves.event(socket, event, id)}
@@ -168,14 +151,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Products.Index do
   def handle_info({:products_picked, :export, :too_many}, socket),
     do: {:noreply, Moves.run(socket, :export, :too_many)}
 
-  def handle_info({:products_picked, :export, ids}, socket) do
-    new_socket =
-      socket
-      |> export(nil, %{}, ids)
-      |> FormWindow.show("commerce-products-io-form")
-
-    {:noreply, new_socket}
-  end
+  def handle_info({:products_picked, :export, ids}, socket),
+    do: {:noreply, IoPage.tick(socket, ids)}
 
   def handle_info({:products_picked, :collection, ids}, socket) when is_list(ids),
     do: {:noreply, into_collection(socket, ids)}
@@ -206,23 +183,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Products.Index do
 
   def handle_info({:commerce_grid, :saved, ids}, socket),
     do: {:noreply, Toast.push(socket, :ok, VariantCells.saved(length(ids)))}
-
-  def handle_info({:form_saved, :create, %IoRequest{} = request}, socket) do
-    %{export: export, ticked: ticked, current_user: user} = socket.assigns
-
-    wanted = %{
-      columns: request.columns,
-      filters: if(request.rows == :shown, do: export.filters, else: %{}),
-      ids: if(request.rows == :ticked, do: ticked)
-    }
-
-    new_socket =
-      socket
-      |> assign(:download, ProductExportController.path(wanted, user.site_id))
-      |> Toast.push(:ok, gettext("The file is on its way to your downloads."))
-
-    {:noreply, new_socket}
-  end
 
   def handle_info(_not_ours, socket), do: {:noreply, socket}
 
@@ -275,9 +235,5 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Products.Index do
     gettext(
       "Only products with a sold out variant that buyers left their email for. Receive a batch on the Stock page and they are told it is back."
     )
-  end
-
-  defp exported(state) do
-    %{shown: Shared.table_counts(state).total, filters: SavedViews.filters(state)}
   end
 end

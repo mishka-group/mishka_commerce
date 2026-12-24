@@ -32,7 +32,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discounts.Index do
   alias MishkaCommerce.Offers.{Discount, Figures, Guesses, Kinds}
   alias MishkaCommerceWeb.{Components, Design, UIAdapter}
   alias MishkaCommerceWeb.Parts.Offers.{Cards, List, Moves}
-  alias MishkaCommerceWeb.Shared.{FormWindow, LiveSwitch, SavedViews, StoreName}
+  alias MishkaCommerceWeb.Shared.{FormWindow, IoPage, LiveSwitch, SavedViews, StoreName}
   alias MishkaGervaz.Table.Web.Live
   alias MishkaGervaz.Toast
 
@@ -58,6 +58,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Discounts.Index do
       |> Ask.attach()
       |> Windows.attach()
       |> FormWindow.attach()
+      |> IoPage.attach("discounts")
       |> Toast.attach()
       |> SavedViews.attach(
         page: "discounts",

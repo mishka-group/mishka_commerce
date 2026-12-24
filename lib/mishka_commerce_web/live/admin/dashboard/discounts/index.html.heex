@@ -96,6 +96,9 @@ SPDX-License-Identifier: Apache-2.0
       <:before_table :let={table}>
         <SavedViews.row views={@saved_views} state={table.state} myself={table.myself} />
       </:before_table>
+      <:filter_actions :let={table}>
+        <IoPage.button list="discounts" state={table.state} />
+      </:filter_actions>
     </.live_component>
     <p class="mt-2.5 mb-0 text-[11.5px] font-medium text-[#6f6d68]">
       {gettext(
@@ -213,5 +216,6 @@ SPDX-License-Identifier: Apache-2.0
 
   <SavedViews.window views={@saved_views} user={@current_user} />
   <Ask.window question={@question} />
+  <IoPage.window io={@io} current_user={@current_user} />
   <Toast.toasts toasts={@gervaz_toasts} ui={UIAdapter} />
 </div>

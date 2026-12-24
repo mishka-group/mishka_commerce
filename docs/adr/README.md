@@ -80,5 +80,8 @@ first ones were written with the plan in `docs/plan/`.
 | [0081](0081-a-key-has-no-more-rights-than-who-made-it.md) | A key has no more rights than the person who made it has now | extend |
 | [0082](0082-a-call-is-signed-with-its-time.md) | A call is signed with its time, and its secret can be renewed | extend |
 | [0083](0083-a-secret-is-sealed-for-its-place.md) | A secret is sealed for its place: the store, the resource and the field | all |
+| [0110](0110-an-import-writes-a-record-and-its-place-together.md) | An import writes a record, its count and its place in the file in one transaction | io |
+| [0111](0111-a-file-is-kept-in-parts-and-opened-by-who-asked.md) | A file of a run is kept in the database in parts, and only who asked for it opens it | io |
+| [0112](0112-a-cell-that-looks-like-a-formula-gets-a-mark-that-comes-off.md) | A cell that looks like a formula gets an apostrophe that comes off again | io |
 
 Take the highest number you can see on every open branch and add one.
