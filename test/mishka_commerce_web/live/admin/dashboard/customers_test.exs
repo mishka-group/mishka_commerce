@@ -177,6 +177,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomersTest do
   end
 
   test "a customer is added by hand with their city, tag and answer", %{site: site, store: store} do
+    Application.put_env(:mishka_commerce, :live_every, :timer.hours(1))
+    on_exit(fn -> Application.put_env(:mishka_commerce, :live_every, 0) end)
     view = list(admin_conn(site, @keeper))
     view |> element("[data-testid=commerce-customers-add]") |> render_click()
 
@@ -195,6 +197,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomersTest do
 
     assert [%{name: "Ada Whitfield", tags: ["Market"], takes_emails: true}] =
              MishkaCommerce.list_customers!([load: [:takes_emails]] ++ by(store))
+
+    assert words(view, "commerce-customers-tile-all") =~ "1"
   end
 
   test "an email the store has already, and one that is none, are refused in words", %{
