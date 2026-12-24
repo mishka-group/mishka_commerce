@@ -83,8 +83,8 @@ defmodule MishkaCommerceWeb.Parts.Returns.ReturnTiles do
               label: ReturnWords.translated(reason.label),
               value: reason.count,
               shown:
-                gettext("{$count}, {$percent}",
-                  count: Localized.number(reason.count),
+                gettext(".input {$count :number}\n{{{$count}, {$percent}}}",
+                  count: reason.count,
                   percent: Words.percent(reason.share)
                 )
             }

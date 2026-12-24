@@ -5,7 +5,7 @@
 defmodule MishkaCommerce.Orders.SamplesTest do
   use MishkaCommerce.Test.Case, async: true
 
-  alias MishkaCommerce.{Buyers, Catalogue, Delivery, Orders, Pay}
+  alias MishkaCommerce.{Buyers, Catalogue, Delivery, Orders, Pay, Returns}
   alias MishkaCommerce.Dev.{Sample, Samples}
   alias MishkaCommerce.Orders.{Counting, Facts}
   alias MishkaCommerce.Orders.Samples, as: OrderSamples
@@ -86,5 +86,26 @@ defmodule MishkaCommerce.Orders.SamplesTest do
     order = MishkaCommerce.get_order_by_number!("KC-10467", as(world))
     assert %{state: :on_hold, hold_reason: "Waits for" <> _} = order
     assert %{key: "packed"} = order |> Orders.path() |> Enum.at(3)
+  end
+
+  for {name, states} <- [
+        kiln: [approved: 1, asked: 1, settled: 2],
+        matcha: [settled: 1],
+        dar: [asked: 1]
+      ] do
+    test "#{name} has the returns of the design, once" do
+      {world, sample, _filled} = filled(unquote(name))
+      rows = length(Samples.rows(sample, "returns"))
+      assert Returns.Samples.run(sample) == %{made: rows, kept: 0}
+      assert Returns.Samples.run(sample) == %{made: 0, kept: rows}
+
+      returns = Ash.read!(Returns.Return, as(world))
+      assert returns |> Enum.frequencies_by(& &1.state) |> Enum.sort() == unquote(states)
+
+      assert Enum.all?(
+               returns,
+               &(DateTime.compare(&1.settled_at || &1.asked_at, sample.now) == :lt)
+             )
+    end
   end
 end

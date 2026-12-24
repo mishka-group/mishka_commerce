@@ -65,6 +65,8 @@ defmodule MishkaCommerce.CodeDesignTest do
       "a form with no table: `Delivery.Changes.Packed` checks each count",
     {MishkaCommerce.Delivery.PickRow, :look} => "read of an order's line, which keeps it",
     {MishkaCommerce.Delivery.ShipmentLine, :look} => "a copy of the order's line",
+    {MishkaCommerce.Returns.AskForm, :units} =>
+      "a form with no table: `Returns.Changes.Asked` checks each count",
     {MishkaCommerce.Returns.ReturnLine, :look} => "a copy of the order's line",
     {MishkaCommerce.Delivery.ToSend, :delivery} => "read of the order, which keeps its shape",
     {MishkaCommerce.Delivery.ToSend, :ship_to} => "read of the order, which keeps its shape",

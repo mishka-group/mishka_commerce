@@ -11,9 +11,8 @@ defmodule MishkaCommerce.Orders.Area do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  alias MishkaCommerce.Orders
+  alias MishkaCommerce.{Orders, Returns, Settings}
   alias MishkaCommerce.Orders.Placing
-  alias MishkaCommerce.Settings
   alias MishkaCommerceWeb.Live.Admin.Dashboard.{Flow, Order}
   alias MishkaCommerceWeb.Live.Admin.Dashboard.Orders, as: OrdersPage
   alias MishkaCommerceWeb.PackingSlipController
@@ -27,7 +26,7 @@ defmodule MishkaCommerce.Orders.Area do
   def placing, do: [Placing]
 
   @impl true
-  def samples, do: [Orders.Samples]
+  def samples, do: [Orders.Samples, Returns.Samples]
 
   @impl true
   def settings do

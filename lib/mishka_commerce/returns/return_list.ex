@@ -14,6 +14,8 @@ defmodule MishkaCommerce.Returns.ReturnList do
   | `came` | back, and the buyer waits for the money or another one |
   | `closed` | settled or declined |
 
+  The share of the orders is told to who only answers returns too: how many orders there are says no more than a number.
+
   A return of a test order is in the lists, under its mark, and in no number of the 30 days.
   """
 
@@ -75,6 +77,16 @@ defmodule MishkaCommerce.Returns.ReturnList do
     Map.new(counted, fn {name, number} -> {to_string(name), number} end)
   end
 
+  @doc "How many real returns wait for an answer, and how many are back and wait for the money or another one."
+  @spec waiting(map()) :: %{asked: non_neg_integer(), came: non_neg_integer()}
+  def waiting(user) do
+    asked =
+      for {name, lane} <- [asked: "asked", came: "came"],
+          do: {name, :count, query: [filter: expr(^under(lane) and not test)]}
+
+    aggregated(Return, user, asked)
+  end
+
   @doc """
   The last 30 days: how many came back and what share of the orders that is, what went back to buyers in each currency, and the reasons,
   the most given first, each with its share.
@@ -124,7 +136,6 @@ defmodule MishkaCommerce.Returns.ReturnList do
     |> Enum.sort_by(&{-&1.count, &1.label})
   end
 
-  # How many orders there are says no more than a number, so who only answers returns has the share too.
   defp orders(%{site_id: site_id} = user) do
     Order
     |> Query.for_read(Reader.action(site_id, :read, :master_read), %{}, Reader.opts(user))

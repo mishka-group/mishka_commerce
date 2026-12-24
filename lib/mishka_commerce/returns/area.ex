@@ -9,7 +9,7 @@ defmodule MishkaCommerce.Returns.Area do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  alias MishkaCommerce.Returns.{Offer, Reasons, Rules, Ways}
+  alias MishkaCommerce.Returns.{Hooks, Offer, Reasons, Rules, Ways}
   alias MishkaCommerceWeb.Live.Admin.Dashboard.Return
   alias MishkaCommerceWeb.Live.Admin.Dashboard.Returns, as: ReturnsPage
 
@@ -26,7 +26,8 @@ defmodule MishkaCommerce.Returns.Area do
       Reasons.TooLate,
       Ways.Label,
       Ways.Shop,
-      Ways.Keep
+      Ways.Keep,
+      Hooks.Needs
     ]
   end
 

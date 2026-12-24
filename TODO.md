@@ -29,13 +29,12 @@ grep -rn "# TODO" lib
 - The pick list is by name: the stock keeps no place on a shelf (#44).
 - No hour of the courier on the page: no setting of a store says when one comes (#44).
 - "Export" of One parcel comes with the Io lane (8.1) (#45).
-- What came back goes on the shelf, or money goes back, with the returns (6.2). Until then a person counts it in on Stock.
 - The core of Commerce ships no real courier, so a store without a plugin types each number (#45).
 
 ## The menu
 
 - Each lane puts its own pages under the parent of #3's table: Live view and Reports under Overview;
-  Returns and Abandoned carts under Orders; Segments under Customers; Tax and Payouts under
+  Abandoned carts under Orders; Segments under Customers; Tax and Payouts under
   Payments; Stores and Plan and
   usage under Settings.
 - Who may open Stock and not Products (the ready set `packer`) has no Stock in the menu with the core of Hex (0.0.10);
@@ -73,7 +72,7 @@ grep -rn "# TODO" lib
 
 ## Emails
 
-- Listed, switched and worded, and sent by nobody until their lane: "Your return is approved" (6.2), the three of a cart (6.3) and "Your data
+- Listed, switched and worded, and sent by nobody until their lane: the three of a cart (6.3) and "Your data
   file" (6.4). Each is one call of `Mail.post/3`, and then `later: true` goes from `Mail.Kind.own/0` (#54).
 - "Notices for your team" has two of the four of the board. A return and a payout tell nothing yet (6.2, 7.1), and a dispute is no event
   a plugin hears (#54).

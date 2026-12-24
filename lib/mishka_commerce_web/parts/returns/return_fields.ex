@@ -43,7 +43,6 @@ defmodule MishkaCommerceWeb.Parts.Returns.ReturnFields do
     end
   end
 
-  # One thing of one line is meant without a word.
   defp units([%{line: %{id: id}, left: 1}]), do: %{id => 1}
   defp units(many), do: Map.new(many, &{&1.line.id, 0})
 

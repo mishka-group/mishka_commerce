@@ -15,6 +15,7 @@ defmodule MishkaCommerce.Returns.ReturnsTest do
 
   alias MishkaCommerce.Delivery.Shipment
   alias MishkaCommerce.Events
+  alias MishkaCommerce.Numbers.Needs
   alias MishkaCommerce.Returns.Reasons
 
   defp kiln do
@@ -35,6 +36,17 @@ defmodule MishkaCommerce.Returns.ReturnsTest do
     at = DateTime.add(DateTime.utc_now(), -days, :day)
     Ash.Seed.update!(struct(Shipment, Map.from_struct(parcel)), %{delivered_at: at})
     world
+  end
+
+  test "what waits for an answer, or for the money, is under Needs you" do
+    needs = fn world -> Map.new(Needs.of(person(world)), &{&1.id, &1.count}) end
+    world = buyer_asks(with_buyer(), :back, :order, mug: 1)
+    assert %{"returns_waiting-returns_asked" => 1} = needs.(world)
+
+    world = world |> does_return(:approve, :back) |> does_return(:receive, :back)
+    waits = needs.(world)
+    assert %{"returns_waiting-returns_came" => 1} = waits
+    refute is_map_key(waits, "returns_waiting-returns_asked")
   end
 
   describe "a buyer" do

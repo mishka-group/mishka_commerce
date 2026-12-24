@@ -170,7 +170,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Return.Index do
     ]
   end
 
-  # What was asked about is what is given: somebody may have changed it while the question was open.
   defp settled(%{assigns: %{busy: false} = assigns} = socket, asked, due) do
     %{return: now, desk: desk, user: user} = assigns
 

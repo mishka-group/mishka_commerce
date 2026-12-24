@@ -79,9 +79,10 @@ defmodule MishkaCommerceWeb.Parts.Returns.ReturnWords do
 
   def called([line | more]),
     do:
-      gettext("{$piece} and {$count} more",
+      gettext(
+        ".input {$count :number}\n.match $count\none {{{$piece} and {$count} more}}\n* {{{$piece} and {$count} more}}",
         piece: line.name,
-        count: Localized.number(length(more))
+        count: length(more)
       )
 
   @doc "The title of the page of a return."
@@ -108,16 +109,18 @@ defmodule MishkaCommerceWeb.Parts.Returns.ReturnWords do
 
   def in_time(%{day: day, days: days}) when day > days,
     do:
-      gettext("No, {$day} days after the delivery. The rules give {$days}",
-        day: Localized.number(day),
-        days: Localized.number(days)
+      gettext(
+        ".input {$day :number}\n.input {$days :number}\n.match $day\none {{No, {$day} day after the delivery. The rules give {$days}}}\n* {{No, {$day} days after the delivery. The rules give {$days}}}",
+        day: day,
+        days: days
       )
 
   def in_time(%{day: day, days: days}),
     do:
-      gettext("Yes, day {$day} of {$days} after the delivery",
-        day: Localized.number(day),
-        days: Localized.number(days)
+      gettext(
+        ".input {$day :number}\n.input {$days :number}\n{{Yes, day {$day} of {$days} after the delivery}}",
+        day: day,
+        days: days
       )
 
   @doc "How far the return is, for `MishkaCommerceWeb.Components.steps_strip/1`."
