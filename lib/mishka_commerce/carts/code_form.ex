@@ -18,6 +18,7 @@ defmodule MishkaCommerce.Carts.CodeForm do
 
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCommerce.Carts.Actions.SendWithCode
+  alias MishkaCommerce.Delivery.Fragments.ParcelForm
   alias MishkaCommerce.Permissions
 
   mishka_gervaz do
@@ -61,7 +62,7 @@ defmodule MishkaCommerce.Carts.CodeForm do
       end
 
       hooks do
-        before_save &__MODULE__.put/2
+        before_save &ParcelForm.put/2
       end
 
       presentation do
@@ -104,11 +105,4 @@ defmodule MishkaCommerce.Carts.CodeForm do
   @spec codes(map()) :: [{String.t(), String.t()}]
   def codes(%{defaults: %{codes: codes}}), do: codes
   def codes(_state), do: []
-
-  @doc "The form's `before_save`: it is about what the page handed it, whatever was sent."
-  @spec put(map(), map()) :: map()
-  def put(%{"form" => values} = params, %{defaults: %{about: about, store: store}}),
-    do: %{params | "form" => Map.merge(values, %{"about" => about, "store" => store})}
-
-  def put(params, _state), do: params
 end

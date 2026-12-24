@@ -114,7 +114,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Carts.Index do
     put(socket, Recovery.keys().first_after, String.to_integer(hours), words)
   end
 
-  def handle_event("segment", %{"segment" => id}, %{assigns: %{segments: segments}} = socket) do
+  def handle_event("segment", %{"option" => id}, %{assigns: %{segments: segments}} = socket) do
     if id == "" or Enum.any?(segments, fn {_name, known} -> known == id end),
       do:
         put(socket, Recovery.keys().last_segment, id, gettext("Who gets the last one is saved.")),
@@ -404,6 +404,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Carts.Index do
       gettext("The reminder after {$time} is off now, in this store.",
         time: hours_words(step.after)
       )
+
+  defp segments(names) do
+    [
+      %{value: "", label: gettext("Nobody yet")}
+      | for({name, id} <- names, do: %{value: id, label: name})
+    ]
+  end
 
   defp stop_line(steps) do
     case Enum.count(steps, & &1.on?) do

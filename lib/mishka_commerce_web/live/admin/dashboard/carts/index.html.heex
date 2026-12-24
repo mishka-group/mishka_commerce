@@ -111,26 +111,16 @@ SPDX-License-Identifier: Apache-2.0
             testid="commerce-carts-first"
           />
         </div>
-        <form
-          :if={step.nth == 3 and step.switched?}
-          id="commerce-carts-segment"
-          phx-change="segment"
-          class="pb-3"
-        >
-          <label class="flex flex-wrap items-center gap-2 text-[12px] font-bold text-[#3a382f]">
-            {gettext("Only for")}
-            <select
-              name="segment"
-              class="h-9 rounded-[10px] border border-[#ecebe6] bg-white px-2 text-[12.5px] font-semibold"
-              data-testid="commerce-carts-segment"
-            >
-              <option value="">{gettext("Nobody yet: pick a segment")}</option>
-              <option :for={{name, id} <- @segments} value={id} selected={id == @segment}>
-                {name}
-              </option>
-            </select>
-          </label>
-        </form>
+        <div :if={step.nth == 3 and step.switched?} class="flex flex-col gap-2 pb-3">
+          <span class="text-[12px] font-bold text-[#3a382f]">{gettext("Only for")}</span>
+          <Components.segmented
+            options={segments(@segments)}
+            value={@segment || ""}
+            event="segment"
+            label={gettext("Who gets the last reminder")}
+            testid="commerce-carts-segment"
+          />
+        </div>
       </div>
       <p
         :if={@steps != []}

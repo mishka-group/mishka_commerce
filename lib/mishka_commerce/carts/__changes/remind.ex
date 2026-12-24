@@ -127,7 +127,7 @@ defmodule MishkaCommerce.Carts.Changes.Remind do
 
     with {:ok, reminder} <- Ash.create(CartReminder, facts, scope),
          {:ok, letter} <- letter(cart, reminder, customer),
-         {:ok, _named} <- Ash.update(reminder, %{letter_id: letter && letter.id}, scope),
+         {:ok, _named} <- Ash.update(reminder, %{letter_id: letter.id}, scope),
          do: :ok
   end
 

@@ -18,11 +18,12 @@ defmodule MishkaCommerce.Carts.Reminding do
   alias MishkaCommerce.Carts.{Cart, Recovery}
   alias MishkaCommerce.Helpers.Shapes
   alias MishkaCommerce.Mail.LinkPages
-  alias MishkaCommerce.Offers.Codes
+  alias MishkaCommerce.Offers.{Codes, Discount, DiscountCode}
   alias MishkaCommerce.Orders.Order
   alias MishkaCommerce.Store.Mailboxes
 
   @by_hand 2
+  @most_codes 50
 
   @type why_not ::
           :not_left
@@ -82,6 +83,22 @@ defmodule MishkaCommerce.Carts.Reminding do
       %{discount: %{state: :on}} -> code
       _gone_or_off -> nil
     end
+  end
+
+  @doc "The newest codes a seller typed that work at the checkout right now, each with its discount, #{@most_codes} at most."
+  @spec codes(String.t()) :: [{String.t(), Discount.t()}]
+  def codes(site_id) do
+    typed = Ash.Query.filter(DiscountCode, is_nil(retired_at) and is_nil(batch))
+
+    discounts =
+      Discount
+      |> Ash.Query.filter(state == :on and has_code)
+      |> Ash.Query.load(codes: typed)
+      |> Ash.Query.sort(inserted_at: :desc)
+      |> Ash.Query.limit(@most_codes)
+      |> Ash.read!(tenant: site_id, authorize?: false)
+
+    for %{codes: codes} = discount <- discounts, %{code: code} <- codes, do: {code, discount}
   end
 
   @doc "Whether the reminder of the cart `id` is still right as it leaves."

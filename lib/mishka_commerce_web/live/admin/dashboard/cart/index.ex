@@ -36,8 +36,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Cart.Index do
   alias MishkaCommerce.Carts.{Cart, CodeForm, LeftOne, Reminding}
   alias MishkaCommerce.Helpers.{Bidi, Reader}
   alias MishkaCommerce.Mail.Links
-  alias MishkaCommerce.Offers.{Discount, DiscountCode, Kinds}
-  alias MishkaCommerceWeb.{Components, Slots, UIAdapter}
+  alias MishkaCommerce.Offers.Kinds
+  alias MishkaCommerceWeb.{Components, Design, Slots, UIAdapter}
   alias MishkaCommerceWeb.Parts.Carts.{List, One}
   alias MishkaCommerceWeb.Parts.Offers.Moves
   alias MishkaCommerceWeb.Parts.Orders.OrderMoves
@@ -48,7 +48,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Cart.Index do
   @page_id "commerce-cart-page"
   @code "commerce-cart-code"
   @carts "/admin/dashboard/commerce/carts"
-  @most_codes 50
 
   @impl true
   def mount(%{"id" => id}, _session, socket) do
@@ -85,13 +84,18 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Cart.Index do
     Cart
     |> Ash.Query.for_read(Reader.action(site_id, :left, :master_left), %{}, Reader.opts(user))
     |> Ash.Query.filter(id == ^id)
-    |> Ash.Query.load(@load)
     |> Ash.read_one!()
+    |> with_goods(user)
   end
+
+  defp with_goods(nil, _user), do: nil
+
+  defp with_goods(%{site_id: site_id} = cart, user),
+    do: Ash.load!(cart, @load, Reader.acting(user, site_id))
 
   defp about(%{assigns: %{current_user: current}} = socket, %{site_id: site_id} = cart) do
     user = if current.site_id, do: current, else: AdminSite.acting(current, site_id)
-    codes = if sends?(cart), do: codes(site_id), else: []
+    codes = if sends?(cart), do: offered(site_id), else: []
 
     assign(socket,
       cart: cart,
@@ -112,21 +116,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Cart.Index do
   defp sends?(%{standing: standing, writes: writes, reminders: reminders}),
     do: standing in [:open, :reminded] and writes and Reminding.by_hand(reminders) != nil
 
-  defp codes(site_id) do
-    typed =
-      DiscountCode
-      |> Ash.Query.filter(is_nil(retired_at) and is_nil(batch))
-      |> Ash.Query.limit(1)
-
-    Discount
-    |> Ash.Query.filter(state == :on and has_code)
-    |> Ash.Query.load(codes: typed)
-    |> Ash.Query.sort(inserted_at: :desc)
-    |> Ash.Query.limit(@most_codes)
-    |> Ash.read!(tenant: site_id, authorize?: false)
-    |> Enum.flat_map(fn discount ->
-      for %{code: code} <- discount.codes, do: {"#{code}, #{Kinds.gives(discount)}", code}
-    end)
+  defp offered(site_id) do
+    for {code, discount} <- Reminding.codes(site_id),
+        do: {"#{code}, #{Kinds.gives(discount)}", code}
   end
 
   ## The buttons
@@ -242,7 +234,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Cart.Index do
 
   defp shelf_pill(line) do
     {tone, words} = One.shelf(line)
-    %{tone: tone, label: words}
+    Design.pill(tone, words)
   end
 
   defp each(%{unit: %{} = unit, quantity: quantity}),

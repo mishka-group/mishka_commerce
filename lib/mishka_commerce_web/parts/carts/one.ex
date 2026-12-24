@@ -69,10 +69,10 @@ defmodule MishkaCommerceWeb.Parts.Carts.One do
   def shelf(%{shelf: {:short, 0}}), do: {:bad, gettext("sold out now")}
 
   def shelf(%{shelf: {:short, left}}),
-    do: {:bad, gettext("only {$count} left", count: Localized.number(left))}
+    do: {:bad, gettext("only {$left} left", left: Localized.number(left))}
 
   def shelf(%{shelf: {:few, left}}),
-    do: {:warn, gettext("{$count} left", count: Localized.number(left))}
+    do: {:warn, gettext("{$left} left", left: Localized.number(left))}
 
   @doc "Why the buyer may have left: an icon, what was seen, and what to make of it."
   @spec why(term()) :: map()

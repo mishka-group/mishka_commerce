@@ -259,7 +259,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CartsTest do
 
     test "a cart of another store is not here, and a master reads it", context do
       %{store: store, seller: seller, conn: master} = context
-      other = Map.put(store(), :mug, %{id: Ecto.UUID.generate()})
+      other = Map.put(MishkaCommerce.Test.store(), :mug, %{id: Ecto.UUID.generate()})
       %{id: id} = cart(other, "ana@example.com", %{name: "Ana Prado"})
       refute render(one(seller, id)) =~ "Ana Prado"
       assert has_element?(one(seller, id), "[data-testid=commerce-cart-not-here]")

@@ -296,7 +296,7 @@ defmodule MishkaCommerce.Carts.PagesTest do
     assert has_element?(view, way.("offline:cash_on_delivery") <> "[checked]")
     refute has_element?(view, "[data-role=commerce-way-changed]")
 
-    picked = Enum.find(cart(world, :checkout).ways, &(&1.kind == :pickup))
+    picked = Enum.find(cart(world, :checkout).ways, &(&1.name == "The studio"))
 
     view
     |> element("[data-role=commerce-checkout-delivery] form")
@@ -315,7 +315,7 @@ defmodule MishkaCommerce.Carts.PagesTest do
   test "a text of ours turns in its own direction, wherever a block writes it" do
     %{"components" => components} = Kit.bundle_path() |> File.read!() |> JSON.decode!()
 
-    for %{"name" => name, "body" => template} <- components do
+    for %{"name" => name, "template" => template} <- components do
       assert Regex.scan(~r/<(?!bdi|option)[^<]*>\s*\{t\([^}]*\}/, template) == [], name
     end
   end

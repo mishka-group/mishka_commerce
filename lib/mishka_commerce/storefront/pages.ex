@@ -501,9 +501,7 @@ defmodule MishkaCommerce.Storefront.Pages do
       |> definitions()
       |> Enum.find(&(&1.extra["record"] == record))
       |> Map.merge(%{path: page.path, section: page.section})
-      |> then(
-        &PageSamples.offer!(site_id, [&1], label: gettext("Page of the shop"), actor: actor)
-      )
+      |> then(&PageSamples.offer!(site_id, [&1], label: gettext("Page of the shop")))
       |> case do
         %{drafted: [_one]} -> {:ok, :drafted}
         %{waiting: [_one]} -> {:ok, :waiting}

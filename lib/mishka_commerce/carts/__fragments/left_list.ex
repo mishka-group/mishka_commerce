@@ -42,7 +42,7 @@ defmodule MishkaCommerce.Carts.Fragments.LeftList do
 
         column :name do
           static true
-          requires [:name, :email, :standing]
+          requires [:id, :name, :email, :standing]
           label fn -> dgettext("mishka_gervaz", "Who") end
           render &List.who/1
 
@@ -72,7 +72,7 @@ defmodule MishkaCommerce.Carts.Fragments.LeftList do
 
           ui do
             type Columns.Store
-            width "94px"
+            width "100px"
             extra %{phone: :line}
           end
         end
