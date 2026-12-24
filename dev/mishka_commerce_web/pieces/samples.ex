@@ -10,7 +10,6 @@ defmodule MishkaCommerceWeb.Pieces.Samples do
   """
 
   alias Ash.DataLayer.Simple
-  alias MishkaCommerce.Money
 
   @stores ["Kiln & Co.", "抹茶堂 Matcha-dō", "دار البن Dar Al-Bunn"]
   @looks ["cup", "bowl", "vase", "plate", "pot", "leaf"]
@@ -236,7 +235,7 @@ defmodule MishkaCommerceWeb.Pieces.Samples do
   @doc "An amount of the sample store, in cents."
   @spec money(integer()) :: Money.t()
   def money(minor) do
-    {:ok, money} = Money.new(minor, "USD")
+    {:ok, money} = MishkaPay.Money.from_minor(minor, "USD")
     money
   end
 
