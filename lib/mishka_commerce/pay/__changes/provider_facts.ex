@@ -16,7 +16,6 @@ defmodule MishkaCommerce.Pay.Changes.ProviderFacts do
   use Ash.Resource.Change
 
   alias Ash.Changeset
-  alias MishkaCommerce.Money
 
   @impl true
   def change(changeset, _opts, _context), do: Changeset.before_action(changeset, &write/1)
@@ -34,7 +33,7 @@ defmodule MishkaCommerce.Pay.Changes.ProviderFacts do
   def facts(payment) do
     %{
       way: way(payment),
-      fee_minor: minor(payment.fee),
+      fee: payment.fee,
       risk_level: payment.risk_level
     }
   end
@@ -42,7 +41,4 @@ defmodule MishkaCommerce.Pay.Changes.ProviderFacts do
   defp way(%{payment_method: way}) when is_binary(way), do: way
   defp way(%{card_brand: brand}) when is_binary(brand), do: "card"
   defp way(_not_said), do: nil
-
-  defp minor(nil), do: nil
-  defp minor(money), do: Money.from_pay(money).minor
 end

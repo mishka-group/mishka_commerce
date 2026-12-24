@@ -19,7 +19,7 @@ defmodule MishkaCommerce.Pay.Payment do
   that goes from test to live, or leaves a provider, still gives money back for what was paid before.
 
   The buyer's email and name and the card are `sensitive?`, and the resource joins no event log (ADR 0012).
-  The amounts are mishka_pay's; `MishkaCommerce.Money.from_pay/1` of `:money` is what an order counts in.
+  The amounts are mishka_pay's; `MishkaCommerce.Pay.amount/1` is what an order counts in.
 
   ## Money with no order
 
@@ -62,6 +62,7 @@ defmodule MishkaCommerce.Pay.Payment do
   import AshOban.Changes.BuiltinChanges, only: [run_oban_trigger: 1]
 
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Pay.Changes.{OwnTenant, ProviderFacts}
   alias MishkaCommerce.Pay.{Report, Tenant, Trouble}
   alias MishkaCommerce.Pay.Validations.ThroughPay
@@ -71,7 +72,7 @@ defmodule MishkaCommerce.Pay.Payment do
 
   @kept [:provider, :provider_id, :tenant]
   @synced for {name, _type, _opts} <- Kinds.attributes(:payment), name not in @kept, do: name
-  @facts [:way, :fee_minor, :risk_level, :drive_at]
+  @facts [:way, :fee, :risk_level, :drive_at]
 
   @acceptable [:no_order, :superseded, :closed]
   @reasons @acceptable ++
@@ -396,9 +397,9 @@ defmodule MishkaCommerce.Pay.Payment do
       description "How it was paid, in the provider's word: `card`, `cash_on_delivery`."
     end
 
-    attribute :fee_minor, :integer do
+    attribute :fee, Amount do
       public? true
-      description "What the provider took for it, in the smallest unit of the payment's currency."
+      description "What the provider took for it."
     end
 
     attribute :risk_level, :string do

@@ -54,6 +54,7 @@ defmodule MishkaCommerce.Stock.BackInStockRequest do
   alias MishkaCommerce.Resources.Changes.{LinkKey, Tell}
   alias MishkaCommerce.Resources.Types.Language
   alias MishkaCommerce.Stock.Actions.BackInStock
+  alias MishkaCommerce.Stock.WaitingSignals
 
   postgres do
     table "mishka_commerce_back_in_stock_requests"
@@ -153,6 +154,7 @@ defmodule MishkaCommerce.Stock.BackInStockRequest do
       upsert_fields [:asked_at]
       change LinkKey
       change set_attribute(:asked_at, &DateTime.utc_now/0)
+      emit WaitingSignals, :buyer_asked, fields: [request_id: :id, at: :asked_at]
       change {Tell, notice: Events.stock_confirm_buyer(), payload: &__MODULE__.to_write/1}
     end
 
@@ -180,6 +182,7 @@ defmodule MishkaCommerce.Stock.BackInStockRequest do
       change filter(expr(state == :waiting and is_nil(mailbox.stopped_at)))
       change set_attribute(:state, :told)
       change set_attribute(:told_at, &DateTime.utc_now/0)
+      emit WaitingSignals, :buyer_waited, fields: [request_id: :id, at: :told_at]
       change {Tell, notice: Events.stock_back_for_buyer(), payload: &__MODULE__.to_write/1}
     end
 

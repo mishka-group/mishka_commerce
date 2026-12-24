@@ -5,8 +5,9 @@
 defmodule MishkaCommerce.Orders.Signals do
   @moduledoc """
   What an order tells the other resources of Commerce, inside the same transaction: the day totals of the numbers, what a
-  product sold. Whoever writes to a buyer or asks another service hears the notices after the commit instead
-  (`commerce:order:placed` and those beside it in `MishkaCommerce.Events`).
+  product sold. Whoever asks another service hears the notices after the commit instead (`commerce:order:placed` and those beside
+  it in `MishkaCommerce.Events`). The emails hear the signals through a job each, written in the same transaction
+  (`MishkaCommerce.Mail.Letter`), so none is lost when a node stops.
 
       signals_in do
         from MishkaCommerce.Orders.Signals do
@@ -47,6 +48,12 @@ defmodule MishkaCommerce.Orders.Signals do
       argument :from, :string, allow_nil?: false
       argument :to, :string, allow_nil?: false
       argument :at, :utc_datetime_usec, allow_nil?: false
+    end
+
+    signal :order_changed do
+      argument :order_id, :uuid, allow_nil?: false
+      argument :test, :boolean, allow_nil?: false
+      argument :version, :integer, allow_nil?: false
     end
 
     signal :order_ended do

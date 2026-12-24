@@ -19,14 +19,11 @@ defmodule MishkaCommerce.Test.Storefront do
   import MishkaCommerce.Test.Catalogue, only: [main: 1]
   import MishkaCommerce.Test.World
 
-  require Ash.Query
-
-  alias MishkaCmsCore.Runtime.States.{SiteState, TranslationsState, WebRunTimeMetaDataState}
-  alias MishkaCmsCore.Runtime.{Translation, Translations}
+  alias MishkaCmsCore.Runtime.States.{SiteState, WebRunTimeMetaDataState}
   alias MishkaCommerce.Catalogue.Product
   alias MishkaCommerce.{Provision, Test}
   alias MishkaCommerce.Storefront.{Listing, Pages, Thing, Visitor}
-  alias MishkaCommerce.Test.World
+  alias MishkaCommerce.Test.{Mail, World}
 
   @bare %{
     id: "0197",
@@ -88,19 +85,8 @@ defmodule MishkaCommerce.Test.Storefront do
 
   @doc "Writes the word `key` of the shop in `language`, as a person does on the CMS page Translations. Commerce brings none but the English."
   @spec translated(World.t(), String.t(), String.t(), String.t()) :: World.t()
-  def translated(world, language, key, value) do
-    :ok = Translations.register(site_id(world), [key])
-
-    Translation
-    |> Ash.Query.for_read(:read_any, %{}, authorize?: false)
-    |> Ash.Query.filter(site_id == ^site_id(world) and key == ^key and language == ^language)
-    |> Ash.read_one!(authorize?: false)
-    |> Ash.Changeset.for_update(:master_update, %{value: value}, authorize?: false)
-    |> Ash.update!(authorize?: false)
-
-    _taken_in = :sys.get_state(TranslationsState)
-    world
-  end
+  def translated(world, language, key, value),
+    do: Mail.translates(world, language, %{key => value})
 
   @doc """
   Puts the pages of the shop where a site's addresses are looked up, as the boot of a host does, with no row and no compiled

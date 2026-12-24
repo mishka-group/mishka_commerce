@@ -40,7 +40,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
   alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, LivePage, RecordPage, Windows}
-  alias MishkaCommerce.{Buyers, Events, Failure, Money}
+  alias MishkaCommerce.{Amount, Buyers, Events, Failure}
 
   alias MishkaCommerce.Buyers.{
     Address,
@@ -56,6 +56,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
   }
 
   alias MishkaCommerce.Custom.FieldsForm
+  alias MishkaCommerce.Money, as: Old
   alias MishkaCommerceWeb.{Components, Design, Slots, UIAdapter}
   alias MishkaCommerceWeb.FieldTypes.Countries
   alias MishkaCommerceWeb.Parts.Buyers.{Lines, List, MergeWindow}
@@ -71,7 +72,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
     :has_account,
     :is_erased,
     :takes_emails,
-    :credit_minor,
     :credit_currency,
     :notes_count,
     :main_address
@@ -322,16 +322,16 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
   defp saved(%TaxForm{}, socket),
     do: ok(socket, gettext("The tax number is saved. It is printed on their next invoices."))
 
-  defp saved(%StoreCredit{amount_minor: minor}, socket) do
+  defp saved(%StoreCredit{amount: amount}, socket) do
     words =
-      if minor > 0 do
+      if Money.positive?(amount) do
         gettext("{$name} has {$balance} of store credit now.",
           name: name(socket),
-          balance: Money.format(socket.assigns.balance)
+          balance: Amount.words(socket.assigns.balance)
         )
       else
         gettext("It is taken away. {$balance} is left.",
-          balance: Money.format(socket.assigns.balance)
+          balance: Amount.words(socket.assigns.balance)
         )
       end
 

@@ -222,7 +222,7 @@ defmodule MishkaCommerce.Buyers.CustomerTest do
             {"gives credit",
              &MishkaCommerce.change_credit_by_hand(
                erased.id,
-               %{amount: 5, reason: "x", source: :gift},
+               %{amount: Money.new(:USD, 5), reason: "x", source: :gift},
                as(&1)
              )}
           ] do
@@ -327,7 +327,7 @@ defmodule MishkaCommerce.Buyers.CustomerTest do
           ],
           do: assert(read == [])
 
-      assert Ash.load!(other, [:notes, :credit_minor, :addresses], as(world)).credit_minor == 0
+      assert Ash.load!(other, [:notes, :credit, :addresses], as(world)).credit == nil
     end
   end
 
@@ -337,7 +337,7 @@ defmodule MishkaCommerce.Buyers.CustomerTest do
         customer(world, :"c#{n}", name: "Buyer #{n}", address: %{city: "Town #{n}"}, credit: n)
       end)
 
-    load = [:city, :country, :credit_minor, :takes_emails, :notes_count, :has_account]
+    load = [:city, :country, :credit, :takes_emails, :notes_count, :has_account]
     query = Customer |> Ash.Query.for_read(:list, %{}, as(world)) |> Ash.Query.load(load)
 
     assert_queries(world, 2, fn world ->

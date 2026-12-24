@@ -142,15 +142,15 @@ SPDX-License-Identifier: Apache-2.0
           <span
             class={[
               "text-[26px] font-semibold",
-              (@balance.minor > 0 && "text-[#17161a]") || "text-[#8a877f]",
+              (Money.positive?(@balance) && "text-[#17161a]") || "text-[#8a877f]",
               Components.space_font()
             ]}
             data-testid="commerce-customer-balance"
           >
-            {Money.format(@balance)}
+            {Amount.words(@balance)}
           </span>
           <span class="text-[12px] font-semibold text-[#6f6d68]">
-            {(@balance.minor > 0 && gettext("comes off their next order")) ||
+            {(Money.positive?(@balance) && gettext("comes off their next order")) ||
               gettext("Nothing to spend. You can give some as a gesture or a gift.")}
           </span>
         </div>
@@ -246,7 +246,7 @@ SPDX-License-Identifier: Apache-2.0
               {Countries.name(@customer.country)}
             </:fact>
             <:fact label={gettext("Written to in")}>{language(@customer)}</:fact>
-            <:fact label={gettext("Pays in")}>{Money.currency_name(@currency)}</:fact>
+            <:fact label={gettext("Pays in")}>{Old.currency_name(@currency)}</:fact>
           </Components.facts>
           <div class="border-t border-[#f0efea] pt-1">
             <Components.toggle_row
@@ -476,13 +476,13 @@ SPDX-License-Identifier: Apache-2.0
     sub={
       gettext(
         "The balance is {$balance} now. They spend it at the checkout before the card. This cannot be taken back.",
-        balance: Money.format(@balance)
+        balance: Amount.words(@balance)
       )
     }
     icon="coin"
     width={560}
     save={gettext("Save")}
-    defaults={%{customer_id: @customer.id, currency: @balance.currency}}
+    defaults={%{customer_id: @customer.id, currency: to_string(@balance.currency)}}
   />
 
   <.live_component

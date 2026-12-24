@@ -163,6 +163,11 @@ defmodule MishkaCommerce.Orders.Fragments.OrderMoves do
       validate {TenantContext, require_master: false}
       change {Ask, question: Events.order_before_change(), payload: &Facts.asked/2, on: :lines}
       change Amended
+
+      emit Signals, :order_changed,
+        fields: [:test, :version, order_id: :id],
+        description: "With its new lines and amounts."
+
       change {Tell, notice: Events.order_changed(), payload: &Facts.payload/1}
     end
 

@@ -16,10 +16,14 @@ defmodule MishkaCommerce.CodeDesignTest do
 
   @asks_itself %{
     "lib/mishka_commerce/buyers/segments.ex" => "a job tells of many customers who moved at once",
+    "lib/mishka_commerce/mail/sending.ex" =>
+      "the plugin may change the words of an email, outside the transaction that hands it over",
     "lib/mishka_commerce/offers/offers.ex" =>
       "the plugin may change the amount, which is read back",
     "lib/mishka_commerce/pay/pay.ex" => "money that is not ours yet has no action to tell it",
     "lib/mishka_commerce/pay/tax.ex" => "the plugin may change the lines, which are read back",
+    "lib/mishka_commerce/plugins.ex" =>
+      "a switch is a setting of the core, which has no action of ours",
     "lib/mishka_commerce/resources/__changes/ask.ex" => "the shared change",
     "lib/mishka_commerce/resources/__changes/tell.ex" => "the shared change",
     "lib/mishka_commerce/storefront/listing.ex" =>
@@ -36,6 +40,10 @@ defmodule MishkaCommerce.CodeDesignTest do
     {MishkaCommerce.Buyers.Customer, :custom} => "the admin's own fields: a schema as data (#56)",
     {MishkaCommerce.Buyers.Segment, :conditions} =>
       "`Condition.builder/1` with the fields of the store",
+    {MishkaCommerce.Extend.PluginSettings, :values} =>
+      "the struct its plugin named, asked by `Validations.FittingSettings`",
+    {MishkaCommerce.Mail.Letter, :words} =>
+      "its names are the words in braces a plugin gives, each a text (`Mail.post/3`)",
     {MishkaCommerce.Orders.ChangeForm, :units} =>
       "a form with no table: `Orders.Changing` checks each count",
     {MishkaCommerce.Orders.Order, :custom} => "the admin's own fields: a schema as data (#56)",
@@ -81,7 +89,7 @@ defmodule MishkaCommerce.CodeDesignTest do
   @makes %{"lib/mishka_commerce/amount.ex" => "it checks the text first"}
 
   # Names an amount shares with a text, a number or a list elsewhere.
-  @not_names [:amount, :given, :least, :most]
+  @not_names [:amount, :given, :least, :most, :total]
 
   @languages ~w(ar bn cs da de el en es fa fi fr he hi hu id it ja ko nl no pl pt ro ru sv th tr uk ur vi zh)
 

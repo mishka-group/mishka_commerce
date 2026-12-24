@@ -22,10 +22,11 @@ defmodule MishkaCommerce.Orders.Taking do
 
   require Ash.Query
 
-  alias MishkaCommerce.{Buyers, Offers, Stock}
+  alias MishkaCommerce.{Amount, Buyers, Offers, Stock}
   alias MishkaCommerce.Buyers.Customer
   alias MishkaCommerce.Carts.Snapshot
   alias MishkaCommerce.Catalogue.Variant
+  alias MishkaCommerce.Money, as: Old
   alias MishkaCommerce.Offers.Discount
   alias MishkaCommerce.Orders.Order
   alias MishkaCommerce.Store.StoreProfile
@@ -168,10 +169,13 @@ defmodule MishkaCommerce.Orders.Taking do
   defp credit(_given, _snapshot, nil),
     do: {:refuse, gettext("Only the customer it belongs to can pay with store credit.")}
 
-  defp credit(%{id: id}, %{credit_minor: minor}, customer) do
-    if Buyers.credit(customer).minor < minor,
-      do: {:refuse, gettext("The buyer has not enough store credit left.")},
-      else: Buyers.spend_credit(customer, minor, id)
+  defp credit(%{id: id}, %{credit_minor: minor, currency: currency}, customer) do
+    amount = Old.at(minor, currency)
+    left = Buyers.credit(customer)
+
+    if to_string(left.currency) == currency and Amount.compare(left, amount) != :lt,
+      do: Buyers.spend_credit(customer, amount, id),
+      else: {:refuse, gettext("The buyer has not enough store credit left.")}
   end
 
   defp needs_email,

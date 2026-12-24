@@ -121,6 +121,8 @@ defmodule MishkaCommerce.Events do
     "commerce:reports:splits",
     "commerce:live:events",
     "commerce:live:boxes",
+    "commerce:emails:kinds",
+    "commerce:emails:words",
     "commerce:emails:channels",
     "commerce:fields:kinds",
     "commerce:fields:records",

@@ -46,6 +46,8 @@ defmodule MishkaCommerce.TenantTest do
   alias MishkaCommerce.Custom.{Field, FieldValue, RecordType, TypeRecord}
   alias MishkaCommerce.Delivery.{Box, LocalDelivery, PickupPoint}
   alias MishkaCommerce.Delivery.{ShippingRate, ShippingZone, ZoneCountry}
+  alias MishkaCommerce.Extend.{ApiKey, PluginDay, PluginSettings, Webhook, WebhookDelivery}
+  alias MishkaCommerce.Mail
   alias MishkaCommerce.Offers.{Discount, DiscountCode, DiscountUse}
   alias MishkaCommerce.Orders.{Flow, FlowStep, Order, OrderEvent, OrderLine, Placing}
   alias MishkaCommerce.Pay
@@ -128,7 +130,7 @@ defmodule MishkaCommerce.TenantTest do
   end
 
   def row(StoreCredit, store) do
-    given = Map.merge(of(store), %{amount: 500, reason: "A gift", source: :gift})
+    given = Map.merge(of(store), %{amount: Amount.of("USD", 5), reason: "A gift", source: :gift})
     Factory.create!(store, StoreCredit, given, actor: Test.actor(store, :owner))
   end
 
@@ -290,6 +292,35 @@ defmodule MishkaCommerce.TenantTest do
     Factory.create!(store, VisitDay, counted, action: :system_count)
   end
 
+  def row(PluginDay, store) do
+    counted = %{plugin: "test_shop.points", event: "commerce:order:paid", count: 1, took_us: 9}
+    more = %{day: Date.utc_today(), last_at: DateTime.utc_now(), failure: ""}
+    Factory.create!(store, PluginDay, Map.merge(counted, more), action: :system_count)
+  end
+
+  def row(PluginSettings, store) do
+    Test.plug_in(store, MyShop.Rewards)
+    Factory.create!(store, PluginSettings, %{plugin: "my_shop.rewards", values: %{"rate" => 9}})
+  end
+
+  def row(ApiKey, store),
+    do: Factory.create!(store, ApiKey, %{name: Factory.unique("Till"), rights: ["orders:read"]})
+
+  def row(Webhook, store) do
+    url = "https://#{MishkaCommerce.TestHosts.new()}/in"
+    Factory.create!(store, Webhook, %{url: url, events: ["order.paid"]})
+  end
+
+  def row(WebhookDelivery, store) do
+    about = %{
+      webhook_id: row(Webhook, store).id,
+      event: "order.paid",
+      record_id: Ash.UUID.generate()
+    }
+
+    Factory.create!(store, WebhookDelivery, about, action: :system_open)
+  end
+
   def row(ProductFeed, store),
     do: Factory.create!(store, ProductFeed, %{key: "plain"}, action: :system_open)
 
@@ -396,6 +427,11 @@ defmodule MishkaCommerce.TenantTest do
   end
 
   # Written only from a provider's word, which `test/mishka_commerce/pay` proves.
+  defp seeded(Mail.EmailTemplate, _now), do: %{email: "confirm", on: true}
+
+  defp seeded(Mail.Letter, _now),
+    do: %{email: "confirm", once: "one", channel: "email", language: "en", key: "k", words: %{}}
+
   defp seeded(Pay.Payment, now) do
     %{
       provider: "stripe",
@@ -416,8 +452,7 @@ defmodule MishkaCommerce.TenantTest do
       way: "stripe:card",
       provider: "stripe",
       key_set: :test,
-      total_minor: 1,
-      currency: "USD"
+      total: Money.new(:USD, 1)
     }
   end
 

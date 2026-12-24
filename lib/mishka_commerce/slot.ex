@@ -20,14 +20,14 @@ defmodule MishkaCommerce.Slot do
 
   It is a part of the core (`MishkaCmsCoreWeb.Live.Admin.PageParts.Part`, whose fields these are) with
   Commerce's switch: a store that turned the plugin off does not see it. A master on All stores sees
-  a part that is on by default. Commerce's own parts are made the same way, and
+  a part that is on by default. One whose `shown?` fails is left out, and its health says so. Commerce's own parts are made the same way, and
   `MishkaCmsCore.Test.PagePartsCase` proves one.
   """
 
   use GuardedStruct, fragments: [MishkaCommerce.Plugin.Base]
 
   alias MishkaCmsCoreWeb.Live.Admin.PageParts
-  alias MishkaCommerce.{Events, Plugin, Plugins}
+  alias MishkaCommerce.{Events, Failure, Plugin, Plugins}
 
   guardedstruct using: {__MODULE__, :joins} do
     field :place, String.t(),
@@ -101,7 +101,9 @@ defmodule MishkaCommerce.Slot do
   def join(_module, data), do: {:reply, data}
 
   defp drawn?(module, context) do
-    if function_exported?(module, :shown?, 1), do: module.shown?(context), else: true
+    if function_exported?(module, :shown?, 1),
+      do: Failure.guarded(module, :shown?, [context]) == {:ok, true},
+      else: true
   end
 
   defp part(slot, area) do

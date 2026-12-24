@@ -20,7 +20,7 @@ grep -rn "# TODO" lib
 
 - Each lane puts its own pages under the parent of #3's table: Live view and Reports under Overview; Fulfilment,
   Returns and Abandoned carts under Orders; Segments under Customers; Tax and Payouts under
-  Payments; Emails under Storefront; Order flow, Rules, Custom fields and Developers under Extend; Stores and Plan and
+  Payments; Order flow, Rules, Custom fields and Developers under Extend; Stores and Plan and
   usage under Settings.
 - Who may open Stock and not Products (the ready set `packer`) has no Stock in the menu with the core of Hex (0.0.10);
   the page opens by its address. The core's next release moves it up (mishka_cms_core #235): then raise the
@@ -45,7 +45,7 @@ grep -rn "# TODO" lib
 
 - No tag of another company loads until the CMS has a cookie notice that asks (`Storefront.Tags.allowed/3` waits for its answer) (#38).
 - The switches of "The checkout" are kept, and nothing obeys them until lane 5.1 (#38). The slot `buy` is empty until then.
-- The links of a back in stock email, and the form that asks for one, come with the cart's blocks: lane 5.1.
+- The form that asks for a back in stock email comes with the cart's blocks: lane 5.1. The emails and their pages are there.
 - A collection has one address in all languages (#7), and no photo of its own: it borrows one of its products (`Storefront.Groups`).
 - The search finds no broken plural of Arabic (فناجين for فنجان) and does not take a typed compound word apart (ADR 0048) (#38).
 - A site that changes its main language keeps the name of an option and its values as they were, until somebody renames them (ADR 0049)
@@ -54,8 +54,14 @@ grep -rn "# TODO" lib
 
 ## Emails
 
-- The row that is open beside the list has no lilac ground: a table template is not told what the page has
-  open (#3).
+- Listed, switched and worded, and sent by nobody until their lane: "Your return is approved" (6.2), the three of a cart (6.3) and "Your data
+  file" (6.4). Each is one call of `Mail.post/3`, and then `later: true` goes from `Mail.Kind.own/0` (#54).
+- "Track the parcel" leads to the order until a parcel has an address to follow it at: lane 6.1 (#54).
+- "Notices for your team" has two of the four of the board. A return and a payout tell nothing yet (6.2, 7.1), and a dispute is no event
+  a plugin hears (#54).
+- What came back and what was opened are known only through a plugin of the provider: the core's mailer has no event for them (ADR 0051).
+- The texts are exported and not brought in: no import runs yet (lane 8.1).
+- Who the emails come from is changed by who may change the core's mailer, since it is one setting of the site for every email (#54).
 
 ## Import and export
 
@@ -84,16 +90,17 @@ grep -rn "# TODO" lib
 ## Order flow
 
 - Drawn when their lane lands, and by nothing until then. Automation (7.x): the tile and the list of workflows that start at a step, and the
-  line that Automation is off. Import / Export (8.1). Extend: "Open the plugin" of a plugin's step (#28).
+  line that Automation is off. Import / Export (8.1). Extend: "Open the plugin" of a plugin's step (#28): its page is
+  `/admin/dashboard/commerce/extend/<key>`.
 - In the place of "Where the steps show" stands "What the buyer follows", until the pages and emails it lists exist (#28).
-- Order flow stands under Commerce until Extend exists: that lane gives it `parent: "commerce.extend"` and takes it out of
-  `@before_its_parent` in `areas_test.exs`.
+- Order flow still stands under Commerce, and Extend is there now: who next opens `orders/area.ex` gives it
+  `parent: "commerce.extend"` and takes it out of `@before_its_parent` in `areas_test.exs`.
 
 ## Orders
 
 - Drawn when their lane lands, and by nothing until then. Fulfilment (6.1): parcels, labels and tracking in the card Delivery, "Ship now" and
   "Buy labels". Returns (6.2): the tile "Returns to answer", the tab's returned orders, "Back in stock" of a refund, store credit instead of
-  money. Emails (5.3): "Send the receipt again", the email of a payment link, "Tell the buyer" of a change. Import / Export (8.1).
+  money. On the page of an order: "Send the receipt again" and "Tell the buyer", which are `send_letter_again/1` and `Mail.post/3` now. Import / Export (8.1).
   Invoices: a plugin adds them to Documents (`Plugin.OrderDocument`).
 - Tax that was told to a tax service is not told again after an order is changed: `pay/tax_registration.ex` has no call for a
   correction. The numbers lane, before a store collects tax through a service.
@@ -162,9 +169,6 @@ grep -rn "# TODO" lib
 
 - The Stock page has no Import and Export, no "Ask Automation" and no order number in its log until those lanes land.
 - The open orders of the samples hold no units and have no sales in the log, so "Held by orders" is 0 and "Lasts about" says "no sales yet" there.
-- The two emails of a back in stock request are notices nobody listens to until lane 5.3, and the pages of their links
-  (`/commerce/back-in-stock/confirm/:key`, `/commerce/emails/stop/:key`) come with the block of the shop (lane 4.2).
-  Until then an asked address waits for nothing and is deleted after 7 days.
 - The number fields outside Stock (discounts, delivery, a store's settings) are still gervaz's `:number`, which refuses "1,250"
   and Arabic digits: move each to `MishkaCommerceWeb.FieldTypes.Whole` with its own lane.
 - With gervaz 0.0.16 of Hex the keyboard falls to the page's start after Escape on a page of several windows, and F8 does not
@@ -183,7 +187,7 @@ grep -rn "# TODO" lib
   customer "What they like". "How a group fills itself" comes with the groups. Import / Export (6.1). Privacy (6.3): "Send them their data" and "Erase this person".
   Email (the mail lane): "Email" and "Email them".
 - Store credit has a column of its own until Spent is there to stand under (#48).
-- The design says a buyer gets an email when their credit changes. None goes yet, and the window does not say it (#49).
+- The design says a buyer gets an email when their credit changes. It goes now, and the window does not say it (#49).
 - "Ask Automation" is not on One customer: the button of lane 2.1 stands on Overview alone (#49).
 - "On this site" shows the account alone. How they sign in, when they last did, their comments and their files
   are the CMS's and other plugins' to tell (#49).
@@ -208,7 +212,7 @@ grep -rn "# TODO" lib
 
 - Drawn when their lane lands, and by nothing until then. Fulfilment (6.1): the parcels of 30 days, what buyers paid beside what
   the postage cost, the days promised and real, "Latest parcels", the card "A parcel to", the cost of a label in "Try a cart", the
-  card about customs, "Buy label" and "Open Fulfilment" of a courier, "Insure parcels". Emails (5.3): the message "Ready for pickup".
+  card about customs, "Buy label" and "Open Fulfilment" of a courier, "Insure parcels".
   Import / Export (8.1). How many visitors come from a country with no zone: the numbers lane.
 - "Picked %" of a rate, the share of buyers who took it, needs orders: lane 5.4 counts `delivery.key` of the snapshots. The line
   "Courier" of the card "This zone" needs a courier of a zone, and a rate has none (ADR 0030): lane 6.1, once a label is bought for it.
@@ -218,3 +222,15 @@ grep -rn "# TODO" lib
 - Nothing calls `MishkaCommerce.Delivery.choose/3` until the checkout (5.1), which hands `seen_minor:` to it, `off_minor:` to
   `Answer.to_snapshot/2` for a free delivery of a discount, and `:delivery` to `Pay.Tax.calculate/3`. `Delivery.promise/1` is for the product page and the cart
   of the shop, and `Delivery.ready/1` for the checks of the Overview.
+
+## Extend, One plugin and Developers
+
+- Drawn when their lane lands, and by nothing until then. The Overview (5.4) and Reports (8.x): a plugin's card and its report, the two
+  parts of "Done when" in #15 that have no page yet. The API (8.4): its address, the base, the limits and "Try it"; a key opens nothing
+  until then. Automation (7.x): its triggers and steps. Import / Export (8.1): the button of Deliveries.
+- The events `order.refunded` and the rest are told as their notices are; one that no code tells yet is listed as "Not yet"
+  (`MishkaCommerce.Extend.Outward`). The lane that tells it gives it its notice there and its body in `Extend.Body`.
+- A plugin is installed, updated and removed in `mix.exs`. The design's library, its one-press install and "Updates waiting" need a
+  registry of packages, which mishka_installer has not.
+- A part of a plugin that raises while it is drawn takes the page with it: a function component runs inside the render of the page,
+  and the core's page parts have no fence around it. Commerce guards what it asks before (`shown?`, the component a list answers).

@@ -83,7 +83,8 @@ defmodule MishkaCommerce.PluginRun do
 
   @doc """
   Asks the plugins of `event` about `payload` for the store `site_id`. `limit:` is how long all of
-  them may take together, in milliseconds.
+  them may take together, in milliseconds. `forgive:` is the key of a plugin that does not refuse by failing, though it still
+  may by a sentence: the one that is being turned off.
 
       with {:ok, %{order: order}} <-
              PluginRun.ask(Events.order_before_place(), %{order: order}, site_id) do
@@ -100,7 +101,8 @@ defmodule MishkaCommerce.PluginRun do
 
       {:ok, plugins} ->
         plugins
-        |> limited(event, asked, Keyword.get(opts, :limit, @limit))
+        |> limited(event, asked, Keyword.put_new(opts, :limit, @limit))
+        |> forgiven(asked, opts[:forgive])
         |> decide(event, site_id)
 
       :cannot_run ->
@@ -136,13 +138,21 @@ defmodule MishkaCommerce.PluginRun do
   # A started plugin is not loaded. Which one is not known, so no switch of the store's is asked.
   defp plugins(_error, _event, _site_id), do: :cannot_run
 
-  defp limited(plugins, event, payload, limit) do
+  defp forgiven({{:ok, _answer}, _at} = answered, _asked, _key), do: answered
+
+  defp forgiven({_died, at} = answer, asked, key),
+    do: if(key != nil and key(at) == key, do: {{:ok, {:ok, asked}}, at}, else: answer)
+
+  defp limited(plugins, event, payload, opts) do
     ref = make_ref()
     asker = {self(), ref}
-    walk = Messages.in_caller_locale(fn -> walk(plugins, event, payload, asker) end)
+
+    walk =
+      Messages.in_caller_locale(fn -> walk(plugins, event, payload, asker, opts[:forgive]) end)
+
     task = Task.Supervisor.async_nolink(@supervisor, walk)
 
-    answer = Task.yield(task, limit) || Task.shutdown(task, :brutal_kill)
+    answer = Task.yield(task, opts[:limit]) || Task.shutdown(task, :brutal_kill)
     {answer, last_at(ref, nil)}
   end
 
@@ -155,17 +165,28 @@ defmodule MishkaCommerce.PluginRun do
     end
   end
 
-  defp walk(plugins, event, payload, {asker, ref}) do
+  defp walk(plugins, event, payload, {asker, ref}, forgive) do
     changes = Events.changes(event)
 
     Enum.reduce_while(plugins, {:ok, payload}, fn plugin, {:ok, given} ->
       send(asker, {ref, :at, plugin})
 
       case run(plugin, event, given, &judge/1) do
-        {:ok, answered} -> {:cont, {:ok, Map.merge(given, Map.take(answered, changes))}}
-        {outcome, sentence} -> {:halt, {outcome, sentence, plugin}}
+        {:ok, answered} ->
+          {:cont, {:ok, Map.merge(given, Map.take(answered, changes))}}
+
+        {outcome, sentence} ->
+          ended({outcome, sentence, plugin}, given, forgive)
       end
     end)
+  end
+
+  defp ended({:refused, _sentence, _plugin} = refused, _given, _forgive), do: {:halt, refused}
+
+  defp ended({_outcome, _sentence, plugin} = failed, given, forgive) do
+    if forgive != nil and key(plugin) == forgive,
+      do: {:cont, {:ok, given}},
+      else: {:halt, failed}
   end
 
   # What a plugin of a question answered, as the installer's hooks answer.

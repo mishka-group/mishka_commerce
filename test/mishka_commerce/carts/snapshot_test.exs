@@ -76,7 +76,7 @@ defmodule MishkaCommerce.Carts.SnapshotTest do
     assert %{email: "ada@shop.test", ship_to: %{country: "DE"}} = snapshot
     stored = snapshot |> Snapshot.dump() |> JSON.encode!() |> JSON.decode!()
     assert Snapshot.of(%{snapshot: stored}) == snapshot
-    assert %{minor: 5500, currency: "USD"} = Snapshot.total(snapshot)
+    assert Money.equal?(Snapshot.total(snapshot), Money.new(:USD, 55))
     assert Snapshot.of(%{snapshot: %{}}) == nil
   end
 

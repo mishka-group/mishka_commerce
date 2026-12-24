@@ -36,7 +36,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentProvider.Index do
   alias MishkaCmsCore.Accounts.AdminSite
   alias MishkaCmsCore.Localized
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, RecordPage, Windows}
-  alias MishkaCommerce.{Events, Money, Settings, Topics}
+  alias MishkaCommerce.{Amount, Events, Settings, Topics}
   alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerce.Pay.{Connection, HeardRow, Keys, Report, Setup, Way, WayInfo, WayRow}
   alias MishkaCommerce.Plugin.PayWay
@@ -394,7 +394,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentProvider.Index do
       %{
         label: gettext("Of the money of the store"),
         value: ProviderEntry.of_the_money(provider),
-        note: gettext("{$amount} in 30 days", amount: Money.format(sums.paid)),
+        note: gettext("{$amount} in 30 days", amount: Amount.words(sums.paid)),
         icon: PayWay.look(provider.id).icon,
         testid: "commerce-provider-stat-share"
       },
@@ -408,7 +408,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentProvider.Index do
       },
       %{
         label: gettext("Fees, 30 days"),
-        value: Money.format(sums.fees),
+        value: Amount.words(sums.fees),
         note: fees_note(provider, sums, all),
         icon: "percent",
         tone: :mute,
@@ -416,7 +416,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentProvider.Index do
       },
       %{
         label: gettext("Given back, 30 days"),
-        value: Money.format(sums.back),
+        value: Amount.words(sums.back),
         note: sums.back |> Report.share(sums.paid) |> back_note(),
         icon: "undo",
         tone: :warn,

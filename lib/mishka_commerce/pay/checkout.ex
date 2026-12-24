@@ -41,8 +41,10 @@ defmodule MishkaCommerce.Pay.Checkout do
     extensions: [AshOban],
     fragments: [MishkaCommerce.Resources.Fragments.PaymentPolicies]
 
-  @terms [:cart_id, :cart_version, :attempt, :way, :provider, :key_set, :total_minor] ++
-           [:currency, :by_hand, :hold, :snapshot, :for_order_id]
+  alias MishkaCommerce.Amount
+
+  @terms [:cart_id, :cart_version, :attempt, :way, :provider, :key_set, :total] ++
+           [:by_hand, :hold, :snapshot, :for_order_id]
 
   postgres do
     table "mishka_commerce_pay_checkouts"
@@ -61,8 +63,8 @@ defmodule MishkaCommerce.Pay.Checkout do
     end
 
     check_constraints do
-      check_constraint :total_minor, "pay_checkout_total",
-        check: "total_minor >= 0",
+      check_constraint :total, "pay_checkout_total",
+        check: "(total).amount >= 0",
         message: "is less than nothing"
 
       check_constraint :order_id, "pay_checkout_has_its_order",
@@ -228,8 +230,13 @@ defmodule MishkaCommerce.Pay.Checkout do
       description "The set of keys it was opened with. An order of a `:test` one is no sale."
     end
 
-    attribute :total_minor, :integer, allow_nil?: false, public?: true, constraints: [min: 0]
-    attribute :currency, :string, allow_nil?: false, public?: true, constraints: [max_length: 3]
+    attribute :total, Amount do
+      allow_nil? false
+      public? true
+      constraints min: 0
+      description "What the buyer was asked for."
+    end
+
     attribute :by_hand, :boolean, allow_nil?: false, public?: true, default: false
 
     attribute :hold, :boolean do
@@ -290,12 +297,5 @@ defmodule MishkaCommerce.Pay.Checkout do
 
     identity :one_order_per_cart, [:site_id, :cart_id],
       where: expr(not is_nil(order_id) and is_nil(for_order_id))
-  end
-
-  @doc "What the buyer was asked for."
-  @spec total(struct()) :: MishkaCommerce.Money.t()
-  def total(%__MODULE__{total_minor: minor, currency: currency}) do
-    {:ok, money} = MishkaCommerce.Money.new(minor, currency)
-    money
   end
 end

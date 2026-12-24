@@ -34,8 +34,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Payments.Index do
   alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, Windows}
+  alias MishkaCommerce.{Amount, Pay, Settings, Topics}
   alias MishkaCommerce.Helpers.Reader
-  alias MishkaCommerce.{Money, Pay, Settings, Topics}
   alias MishkaCommerce.Pay.{Connection, Payment, ProviderRow, Report, Tax, WayRow}
   alias MishkaCommerceWeb.{Components, Design, UIAdapter}
   alias MishkaCommerceWeb.Parts.Pay.{Asked, NeedsRow, Words}
@@ -266,14 +266,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Payments.Index do
   end
 
   defp refresh(socket) do
-    case read(socket) do
-      %{assigns: %{store?: true}} = new_socket ->
-        for {_name, id} <- @tables, do: send_update(Table, id: id, gervaz_refresh: true)
-        new_socket
-
-      new_socket ->
-        new_socket
-    end
+    new_socket = read(socket)
+    if new_socket.assigns.store?, do: Paced.tables(Map.values(@tables))
+    new_socket
   end
 
   defp free(providers), do: for(%{state: :not_connected, id: id} <- providers, do: id)
@@ -289,7 +284,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Payments.Index do
     [
       %{
         label: gettext("Paid through providers"),
-        value: Money.format(paid.paid),
+        value: Amount.words(paid.paid),
         note: gone(assigns.providers) || gettext("the last 30 days"),
         icon: "card",
         testid: "commerce-payments-stat-paid"
@@ -304,7 +299,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Payments.Index do
       },
       %{
         label: gettext("Provider fees"),
-        value: Money.format(paid.fees),
+        value: Amount.words(paid.fees),
         note: paid.fees |> Report.share(all.paid) |> of_sales(),
         icon: "percent",
         tone: :mute,
@@ -413,8 +408,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Payments.Index do
 
   defp usual_cart(%{through: 0}), do: nil
 
-  defp usual_cart(%{paid: %Money{minor: minor} = paid, through: count}),
-    do: Money.format(%{paid | minor: div(minor, count)})
+  defp usual_cart(%{paid: paid, through: count}),
+    do: paid |> Money.div!(count) |> Amount.round() |> Amount.words()
 
   defp in_shop(language, fun), do: Gettext.with_locale(MishkaCmsCore.Gettext, language, fun)
 

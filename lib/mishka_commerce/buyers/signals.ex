@@ -25,6 +25,9 @@ defmodule MishkaCommerce.Buyers.Signals do
   The listeners run as the system: a person who may merge customers need not hold the permission of the
   orders that move. The action is named `system_`, so nobody else runs it. What a merge says it moves is
   `MishkaCommerce.Buyers.Merge.moves/2`, which gets one line beside each new listener.
+
+  `credit_posted` says that a person of the store or a refund changed the store credit of a buyer: not that two customers became
+  one, nor that an order spent it or gave it back.
   """
 
   use Ash.Signals
@@ -33,6 +36,11 @@ defmodule MishkaCommerce.Buyers.Signals do
     signal :customer_merged do
       argument :from_id, :uuid, allow_nil?: false
       argument :to_id, :uuid, allow_nil?: false
+    end
+
+    signal :credit_posted do
+      argument :credit_id, :uuid, allow_nil?: false
+      argument :customer_id, :uuid, allow_nil?: false
     end
   end
 end

@@ -210,15 +210,20 @@ defmodule MishkaCommerce.Test.Provider do
     do: held(provider, id, "succeeded")
 
   defp reply("POST", ["v1", "refunds"], %{"payment_intent" => id} = params, provider) do
-    minor = String.to_integer(params["amount"])
-    payment = now(provider).payments[id]
-    had = payment[:refunded] || 0
+    refund = %{
+      "object" => "refund",
+      "id" => new_id("re"),
+      "status" => "succeeded",
+      "payment_intent" => id,
+      "amount" => String.to_integer(params["amount"]),
+      "currency" => "usd",
+      "metadata" => %{"mishka_pay_reference" => params["metadata[mishka_pay_reference]"]},
+      "created" => System.system_time(:second)
+    }
 
-    if had + minor > taken(payment) do
-      Agent.update(provider, &%{&1 | over: &1.over + 1})
-      {400, %{"error" => %{"type" => "invalid_request_error", "message" => "too much"}}}
-    else
-      given_back(provider, id, had, params)
+    case Agent.get_and_update(provider, &given_back(&1, refund)) do
+      :ok -> {200, refund}
+      :over -> {400, %{"error" => %{"type" => "invalid_request_error", "message" => "too much"}}}
     end
   end
 
@@ -290,30 +295,23 @@ defmodule MishkaCommerce.Test.Provider do
 
   def taken(_not_taken), do: 0
 
-  defp given_back(provider, id, had, %{"amount" => amount} = params) do
-    minor = String.to_integer(amount)
+  defp given_back(now, %{"payment_intent" => id, "amount" => minor} = refund) do
+    payment = now.payments[id]
+    refunded = (payment[:refunded] || 0) + minor
 
-    charge =
-      Map.merge(now(provider).payments[id]["latest_charge"] || %{}, %{
-        "object" => "charge",
-        "id" => "ch_" <> id,
-        "amount_refunded" => had + minor
-      })
+    if refunded > taken(payment) do
+      {:over, %{now | over: now.over + 1}}
+    else
+      charge =
+        Map.merge(payment["latest_charge"] || %{}, %{
+          "object" => "charge",
+          "id" => "ch_" <> id,
+          "amount_refunded" => refunded
+        })
 
-    refund = %{
-      "object" => "refund",
-      "id" => new_id("re"),
-      "status" => "succeeded",
-      "payment_intent" => id,
-      "amount" => minor,
-      "currency" => "usd",
-      "metadata" => %{"mishka_pay_reference" => params["metadata[mishka_pay_reference]"]},
-      "created" => System.system_time(:second)
-    }
-
-    put(provider, :payments, id, %{:refunded => had + minor, "latest_charge" => charge})
-    Agent.update(provider, &%{&1 | refunds: [refund | &1.refunds]})
-    {200, refund}
+      payment = Map.merge(payment, %{:refunded => refunded, "latest_charge" => charge})
+      {:ok, %{put_in(now, [:payments, id], payment) | refunds: [refund | now.refunds]}}
+    end
   end
 
   defp payment(id, %{payments: payments}),

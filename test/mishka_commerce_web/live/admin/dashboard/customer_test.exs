@@ -9,7 +9,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomerTest do
   import Ecto.Query, only: [from: 2]
 
   alias MishkaCmsCore.Localized
-  alias MishkaCommerce.{Events, Repo, Test}
+  alias MishkaCommerce.{Amount, Events, Repo, Test}
   alias MishkaCommerce.Test.Hooks.Buyers, as: Parts
   alias MishkaCommerce.Test.World
 
@@ -97,7 +97,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomerTest do
   test "every day and time is the store's own", %{conn: conn} do
     tokyo = World.world() |> World.store(:tea, time_zone: "Asia/Tokyo") |> World.store()
     mara = customer(tokyo, "Mara Voss", %{agreed: true})
-    credit = %{amount: 500, source: :gift, reason: "A thank you"}
+    credit = %{amount: Amount.of("USD", 5), source: :gift, reason: "A thank you"}
     MishkaCommerce.change_credit_by_hand!(mara.id, credit, by(tokyo))
     evening = ~U[2026-03-10 20:00:00.000000Z]
 
@@ -464,7 +464,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomerTest do
 
     MishkaCommerce.change_credit_by_hand!(
       mara.id,
-      %{amount: 500, source: :gift, reason: "Thanks"},
+      %{amount: Amount.of("USD", 5), source: :gift, reason: "Thanks"},
       as
     )
 

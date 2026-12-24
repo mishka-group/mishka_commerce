@@ -19,8 +19,9 @@ defmodule MishkaCommerce.Orders.Bill do
   alias Ash.Error.Changes.InvalidChanges
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCommerce.Catalogue.{Kinds, Variant}
-  alias MishkaCommerce.{Delivery, Money}
+  alias MishkaCommerce.Delivery
   alias MishkaCommerce.Delivery.Answer
+  alias MishkaCommerce.Money, as: Old
   alias MishkaCommerce.Pay.{Tax, TaxAnswer}
   alias MishkaCommerce.Plugin.ProductKind.Sold
   alias MishkaCommerce.Stock
@@ -186,12 +187,12 @@ defmodule MishkaCommerce.Orders.Bill do
       currency: currency,
       no_tax: about.no_tax,
       address: address(about.place),
-      delivery: money(about.delivery_minor, currency),
+      delivery: Old.at(about.delivery_minor, currency),
       lines:
         for line <- lines do
           %{
             reference: line.reference,
-            amount: money(line.total_minor, currency),
+            amount: Old.at(line.total_minor, currency),
             quantity: line.quantity,
             tax_code: nil
           }
@@ -252,8 +253,8 @@ defmodule MishkaCommerce.Orders.Bill do
 
   defp taxed(lines, %TaxAnswer{} = answer) do
     %{
-      lines: Enum.map(lines, &%{&1 | tax_minor: TaxAnswer.of_line(answer, &1.reference)}),
-      tax_minor: answer.tax_minor,
+      lines: Enum.map(lines, &%{&1 | tax_minor: minor(TaxAnswer.of_line(answer, &1.reference))}),
+      tax_minor: minor(answer.tax),
       tax_included: answer.in_prices,
       tax: Map.take(answer, [:service, :provider, :ref, :free])
     }
@@ -270,8 +271,5 @@ defmodule MishkaCommerce.Orders.Bill do
     |> Map.reject(fn {_name, value} -> value in [nil, ""] end)
   end
 
-  defp money(minor, currency) do
-    {:ok, money} = Money.new(minor, currency)
-    money
-  end
+  defp minor(money), do: Old.from_pay(money).minor
 end
