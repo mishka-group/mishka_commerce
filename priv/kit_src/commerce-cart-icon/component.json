@@ -1,0 +1,40 @@
+{
+  "name": "commerce-cart-icon",
+  "description": "The bag of the visitor with how many things are in it, a link to their cart. The pages of the shop have one. To have it on every page, put it in the layout with the id commerce-cart-icon-layout.",
+  "type": "navigations",
+  "icon": "bag",
+  "visitor": true,
+  "stateful": true,
+  "buyer": true,
+  "attrs": [
+    {
+      "name": "units",
+      "type": "any",
+      "default": null,
+      "doc": "How many things are in it. The shop says so itself."
+    }
+  ],
+  "slots": [],
+  "helpers": [
+    {
+      "name": "mount",
+      "args": "socket",
+      "code": "MishkaCommerce.Carts.Blocks.mount(socket)"
+    },
+    {
+      "name": "update",
+      "args": "_assigns, socket",
+      "code": "MishkaCommerce.Carts.Blocks.counted(socket, site_id())"
+    },
+    {
+      "name": "cart",
+      "args": "assigns",
+      "code": "List.wrap(MishkaCommerce.Storefront.address(site_id(), assigns, \"commerce:cart\"))"
+    },
+    {
+      "name": "counted",
+      "args": "units",
+      "code": "MishkaCommerce.Carts.Words.counted(units || 0)"
+    }
+  ]
+}

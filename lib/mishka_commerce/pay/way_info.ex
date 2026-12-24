@@ -19,6 +19,11 @@ defmodule MishkaCommerce.Pay.WayInfo do
     field :provider, String.t(), enforce: true
     field :method, String.t()
     field :label, String.t(), enforce: true
+
+    field :held_label, String.t(),
+      enforce: true,
+      doc: "The label for a seller who holds the money already."
+
     field :summary, String.t()
     field :icon, String.t(), default: "card"
     field :by_hand, boolean(), default: false, doc: "Whether a person of the store marks it paid."
@@ -47,6 +52,7 @@ defmodule MishkaCommerce.Pay.WayInfo do
   defp own_page(provider) do
     %{
       label: Provider.label_of(provider),
+      held_label: nil,
       summary: nil,
       icon: "card",
       by_hand: Keys.by_hand?(provider),
@@ -61,6 +67,7 @@ defmodule MishkaCommerce.Pay.WayInfo do
       said
       |> Map.merge(%{
         key: key(row),
+        held_label: way.held_label || way.label,
         provider: row.provider,
         method: row.method,
         key_set: connection && connection.mode,

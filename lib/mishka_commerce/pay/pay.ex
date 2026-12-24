@@ -129,6 +129,7 @@ defmodule MishkaCommerce.Pay do
     * `:lines` - `%{name:, quantity:, unit: Money}` each, shown on the provider's page (optional)
     * `:success_url`, `:cancel_url` - where the buyer comes back
     * `:delivery` - what the buyer chose, for a way that asks (`c:MishkaCommerce.Plugin.PayWay.fits?/2`)
+    * `:by_seller` - true when a person of the store says how the money came, so no delivery rules a way out
     * `:email`, `:language`, `:expires_at`, `:customer_name` - when they are known
 
   It answers the `:url` to send the buyer to and the stored `:checkout`, which `settle/3` takes. Call it outside
@@ -275,7 +276,9 @@ defmodule MishkaCommerce.Pay do
 
   defp gone, do: {:error, gettext("This way to pay is not offered now. Pick another one.")}
 
-  defp sale(asked), do: %{total: asked.total, delivery: asked[:delivery]}
+  defp sale(asked) do
+    %{total: asked.total, delivery: asked[:delivery], by_seller: asked[:by_seller] == true}
+  end
 
   defp taxed(nil, site_id, _asked, _key_set) do
     case Tax.service(site_id) do
@@ -351,12 +354,15 @@ defmodule MishkaCommerce.Pay do
       success_url: asked.success_url,
       cancel_url: asked[:cancel_url],
       customer: customer(asked),
-      locale: asked[:language],
-      expires_at: asked[:expires_at],
+      locale: page_of(way, asked[:language]),
+      expires_at: page_of(way, asked[:expires_at]),
       payment_methods: way.method && [way.method],
       capture: if(checkout.hold, do: :manual)
     }
   end
+
+  defp page_of(%{by_hand: true}, _asked), do: nil
+  defp page_of(_way, asked), do: asked
 
   defp hold?(way, site_id) do
     Settings.get("commerce.pay.capture_when_sent", site_id) == true and

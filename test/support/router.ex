@@ -45,6 +45,12 @@ defmodule MishkaCommerce.TestRouter do
     end
   end
 
+  scope "/" do
+    pipe_through [:browser]
+
+    extension_routes(:public)
+  end
+
   pipeline :extension_api do
     plug(:route_accepts, ["json"])
     plug(:fetch_session)

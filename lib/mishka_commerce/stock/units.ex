@@ -32,23 +32,35 @@ defmodule MishkaCommerce.Stock.Units do
   @spec of([line()], String.t()) :: %{String.t() => wanted()}
   def of([], _site_id), do: %{}
 
-  def of(lines, site_id) do
+  def of(lines, site_id), do: lines |> by_line(site_id) |> together()
+
+  @doc "What `by_line/2` answers, each variant once for all lines."
+  @spec together([[{String.t(), wanted()}]]) :: %{String.t() => wanted()}
+  def together(each) do
+    for one <- each, {id, wanted} <- one, reduce: %{} do
+      all ->
+        Map.update(all, id, wanted, fn seen ->
+          %{
+            units: seen.units + wanted.units,
+            ahead: stricter(seen.ahead, wanted.ahead)
+          }
+        end)
+    end
+  end
+
+  @doc "The same for each line alone, `[{variant_id, wanted}]` in the order of the lines."
+  @spec by_line([line()], String.t()) :: [[{String.t(), wanted()}]]
+  def by_line([], _site_id), do: []
+
+  def by_line(lines, site_id) do
     ids = lines |> Enum.map(& &1.variant_id) |> Enum.uniq()
     variants = read!(ids, site_id)
 
-    for line <- lines,
-        {variant, each} <- leaves(variants[line.variant_id]),
-        counted?(variant),
-        reduce: %{} do
-      wanted ->
-        one = %{
-          units: each * positive!(line.quantity),
-          ahead: ahead(variants[line.variant_id].product, each)
-        }
-
-        Map.update(wanted, variant.id, one, fn seen ->
-          %{units: seen.units + one.units, ahead: stricter(seen.ahead, one.ahead)}
-        end)
+    for line <- lines do
+      for {variant, each} <- leaves(variants[line.variant_id]), counted?(variant) do
+        units = each * positive!(line.quantity)
+        {variant.id, %{units: units, ahead: ahead(variants[line.variant_id].product, each)}}
+      end
     end
   end
 

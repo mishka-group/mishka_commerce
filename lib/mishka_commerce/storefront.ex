@@ -310,12 +310,13 @@ defmodule MishkaCommerce.Storefront do
 
   @doc """
   What is behind the link of an email the page was opened by, for the blocks of one of `kinds`: in a list of one, or in an empty one on
-  any other page. In the preview of such a page, in `state`, it is an example (`MishkaCommerce.Mail.LinkSource.sample/3`).
+  any other page. The page after an order has that order. In the preview of such a page, in `state`, it is an example (`MishkaCommerce.Mail.LinkSource.sample/3`).
   """
   @spec behind_link(String.t(), map(), String.t() | nil, [atom()]) :: [LinkSource.t()]
   def behind_link(site_id, assigns, state, kinds) do
     case assigns[:page_source] || example(site_id, assigns, state) do
       %LinkSource{kind: kind} = source -> if kind in kinds, do: [source], else: []
+      %Source{thanks: %{order: %LinkSource{} = order}} -> [order]
       _another_page -> []
     end
   end

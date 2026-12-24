@@ -70,22 +70,17 @@ A page is read twice for each visit, for its HTML and for its socket, so a query
 - `test/mishka_commerce/storefront/page_reads_test.exs` holds the number of queries of each page with 1, 8 and 100 products. When a new
   block has to read, raise its bound on purpose.
 
-## What the cart gets (lane 5.1)
+## What the cart takes
 
-- The slot `buy` of `commerce-product` and of `commerce-product-card` is given the `Item`. `item.buy.variant_id` is the variant it would put
-  in, nil while the visitor must choose on the product's page. `item.buy.way` is `:add`, `:pre_order`, `:tell_me` or `:none`.
-  It holds no price and no units: the cart asks both again.
+[carts.md](carts.md) is the guide of the cart. What it takes from here:
+
+- `item.buy.variant_id` is the variant a button puts in, nil while the visitor must choose on the product's page. `item.buy.way` is `:add`,
+  `:pre_order`, `:tell_me` or `:none`. It holds no price and no units: the cart asks both again.
 - `Storefront.open?/1` is false for a store that is paused or closed: then `way` is `:none` everywhere.
 - Input of a visitor is drawn by `commerce-field`, the one block with an `<input>` (ADR 0018).
 - `Policies.links(visitor, "checkout")` answers the live pages of rules a checkout must link. `Policies.still_needed/1` says which an open
   shop has not published.
-- The legal name, the address and the phone are hidden fields of `StoreProfile`: read them as the actor who asks, never as the system,
-  for anything a person reads or publishes (`Policies.text/4`).
-- A line of an order takes the words of its options with `options_label(language: …)`, in the language its name is taken in (ADR 0049).
-- `MishkaCommerce.Settings.get/2` of `commerce.checkout.guest`, `.phone`, `.note`, `.terms` and `.newsletter`: the seller sets them on the page
-  Storefront, and nothing obeys them until the checkout does.
-- The pages `commerce:cart` and `commerce:checkout` go into `Pages.kinds/0`. The admin page already asks before it stops one of them.
-- `Address.page(visitor, "commerce:cart")` is the address of each, wherever the seller moved it.
+- `Address.page(visitor, "commerce:cart")` is the address of the page, wherever the seller moved it.
 
 ## The products of a collection
 
@@ -101,6 +96,8 @@ blocks `commerce-picture` and `commerce-product-options` draw them. A photo of o
 
 ## Traps
 
+- A block that keeps state draws one plain HTML tag at its root: put what has an `:if` inside a `<div class="contents">`. A form with
+  `phx-change` has an id, or what was typed is lost with the connection.
 - An order that adds up something for each product reads a large store row by row. `Product.sold_lately` adds up once for the store.
 - The words of a search are written and asked by `SearchFunctions` (ADR 0048). Ask `mishka_commerce_words(language, name, tagline,
   description)` letter for letter as the index has it, else every product is read. A changed function is a new version of the

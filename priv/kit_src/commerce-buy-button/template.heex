@@ -1,0 +1,84 @@
+<div class="contents">
+  <div
+    :if={@item}
+    {@rest}
+    data-role="commerce-buy"
+    class="flex flex-col gap-3 text-fg dark:text-fg-dark"
+  >
+    <.form
+      :if={is_nil(@paused) and @item.buy.way in [:add, :pre_order] and @item.buy.variant_id}
+      for={%{}}
+      action="/commerce/cart/add"
+      method="post"
+      phx-submit="add"
+      phx-target={@myself}
+      class="flex items-end gap-3"
+    >
+      <.component
+        component_name="commerce-field"
+        site={site_name()}
+        kind="hidden"
+        name="variant_id"
+        value={@item.buy.variant_id}
+      />
+      <.component
+        component_name="commerce-field"
+        site={site_name()}
+        kind="hidden"
+        name="language"
+        value={@language}
+      />
+      <div :if={@several} class="w-20 flex-none">
+        <.component
+          component_name="commerce-field"
+          site={site_name()}
+          kind="units"
+          name="quantity"
+          value="1"
+          label={t("How many")}
+          longest={3}
+        />
+      </div>
+      <button
+        type="submit"
+        phx-disable-with={t("One moment…")}
+        class={
+          (@several &&
+             "flex min-h-12 w-full items-center justify-center rounded-xl bg-fg px-6 text-base font-semibold text-page dark:bg-fg-dark dark:text-page-dark disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark") ||
+            "inline-flex min-h-11 items-center justify-center rounded-xl border border-edge px-4 text-sm font-medium text-fg dark:border-edge-dark dark:text-fg-dark disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark w-full"
+        }
+      >
+        {(@item.buy.way == :pre_order && t("Pre-order")) || t("Add to cart")}
+        <span :if={not @several} class="sr-only"><bdi>{@item.name}</bdi></span>
+      </button>
+    </.form>
+
+    <.link
+      :if={
+        is_nil(@paused) and @item.buy.way in [:add, :pre_order] and is_nil(@item.buy.variant_id) and
+          @item.href
+      }
+      navigate={@item.href}
+      class="inline-flex min-h-11 items-center justify-center rounded-xl border border-edge px-4 text-sm font-medium text-fg dark:border-edge-dark dark:text-fg-dark disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
+    >
+      {t("Choose")}<span class="sr-only"><bdi>{@item.name}</bdi></span>
+    </.link>
+
+    <div :if={@shown && @shown.said} class="flex flex-wrap items-center justify-between gap-x-4">
+      <p
+        role={(@shown.tone == :bad && "alert") || "status"}
+        data-role="commerce-told"
+        class={["text-sm", (@shown.tone == :bad && "text-warn-ink dark:text-warn-ink-dark") || ""]}
+      >
+        {@shown.said}
+      </p>
+      <.link
+        :if={@shown.tone == :good and @shown.cart_href}
+        navigate={@shown.cart_href}
+        class="inline-flex min-h-11 items-center text-sm text-brand underline underline-offset-4 dark:text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
+      >
+        {t("See your cart")}
+      </.link>
+    </div>
+  </div>
+</div>

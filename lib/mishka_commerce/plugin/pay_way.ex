@@ -62,6 +62,12 @@ defmodule MishkaCommerce.Plugin.PayWay do
       derives: "validate(string, max_len=400)",
       doc: "What the buyer is told, until the store writes its own."
 
+    field :held_label, String.t(),
+      translate: true,
+      derives: "validate(string, max_len=80)",
+      doc:
+        "What the seller reads when they hold the money of an order they make. The label, when not given."
+
     field :keys, module(),
       doc:
         "The guarded_struct of the provider's keys, when it asks for more than `MishkaCommerce.Pay.Keys` has."

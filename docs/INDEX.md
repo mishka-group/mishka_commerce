@@ -27,7 +27,7 @@ current. A page that is not reachable from here fails `test/mishka_commerce/agen
 | [agents/catalogue.md](agents/catalogue.md) | products, variants, sets, collections, and their pages | current |
 | [agents/buyers.md](agents/buyers.md) | customers, consent, credit, merge | current |
 | [agents/stock.md](agents/stock.md) | what is held and on the shelf, and what carts and orders call | current |
-| [agents/carts.md](agents/carts.md) | the snapshot: what is being bought, frozen for each attempt to pay | current; the cart comes with lane 5.1 |
+| [agents/carts.md](agents/carts.md) | the cart, the checkout, the press to pay, the thanks, and the snapshot of each attempt | current |
 | [agents/pay.md](agents/pay.md) | getting paid: the calls the other lanes use, what must stay true, the traps | current |
 | [agents/offers.md](agents/offers.md) | discounts and segments, and what carts and orders call | current |
 | [agents/orders.md](agents/orders.md) | orders, how one is placed, the steps they go through, and what the later lanes call | current |
@@ -98,6 +98,7 @@ line here, under its area.
 | getting paid | [the core](handoffs/2026-12-22-getting-paid.md), [the pages put right](handoffs/2026-12-22-payfix.md) |
 | discounts and segments | [data and pages](handoffs/2026-12-22-discounts-segments.md) |
 | delivery | [data and pages](handoffs/2026-12-22-shipping.md) |
+| cart | [the cart, the checkout, paying and the thanks](handoffs/2026-12-24-cart-and-checkout.md) |
 | orders | [data, placing and the flow](handoffs/2026-12-23-orders.md), [the pages](handoffs/2026-12-23-order-pages.md) |
 | emails | [the emails and their page](handoffs/2026-12-23-emails.md) |
 | storefront | [what a visitor sees, and its admin page](handoffs/2026-12-23-storefront.md), [its pages read less](handoffs/2026-12-24-storefront-speed.md) |

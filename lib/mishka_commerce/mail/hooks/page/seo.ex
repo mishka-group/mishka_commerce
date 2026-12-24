@@ -23,7 +23,9 @@ defmodule MishkaCommerce.Mail.Hooks.Page.Seo do
 
   def call(seo), do: {:reply, seo}
 
-  defp private(%{title: title} = seo) do
+  @doc "`seo` for a page that is one person's alone: its title in the language of the page, and in no search engine."
+  @spec private(map()) :: map()
+  def private(%{title: title} = seo) do
     title = if title in Pages.first_words(), do: Words.said(title), else: title
     robots = Seo.stored_tag("meta", %{"name" => "robots"}, "noindex, nofollow")
     %{seo | title: title, tags: [robots], card: false}

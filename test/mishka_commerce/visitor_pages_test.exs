@@ -18,6 +18,7 @@ defmodule MishkaCommerce.VisitorPagesTest do
 
   @draw "draw it with blocks on a page of the site (MishkaCommerce.Storefront.Pages)"
   @private ~w(commerce:order_link commerce:pay_link commerce:stop_link commerce:back_in_stock_link)
+  @own ~w(commerce:cart commerce:checkout commerce:thanks)
   @endpoints %{
     {:get, "/commerce/feed/:format"} => "a file a search engine reads",
     {:post, "/webhooks/commerce/:provider/:tenant"} => "a provider tells of a payment",
@@ -26,6 +27,10 @@ defmodule MishkaCommerce.VisitorPagesTest do
     {:post, "/commerce/emails/pay/:token"} => "the hop to the page of a provider",
     {:get, "/commerce/emails/stop/:token"} => "a link of an email sent before",
     {:post, "/commerce/emails/stop/:token"} => "a press, and the one click of a mail program",
+    {:post, "/commerce/cart/add"} => "the press of a browser with no script",
+    {:post, "/commerce/checkout/pay"} => "the hop to the page of a provider",
+    {:get, "/commerce/checkout/return"} => "the hop back from it",
+    {:get, "/commerce/checkout/cancel"} => "the hop back from it, unpaid",
     {:get, "/commerce/back-in-stock/confirm/:token"} => "a link of an email sent before",
     {:post, "/commerce/back-in-stock/confirm/:token"} => "a press"
   }
@@ -79,7 +84,8 @@ defmodule MishkaCommerce.VisitorPagesTest do
       assert {:reply, ^asked} = Hooks.PageSource.call(asked)
     end
 
-    data = %{site: site, pages: Enum.map(@private, &pages[&1]), urls: []}
+    for record <- @own, do: assert(PageEditions.robots(pages[record].seo_tags) == :noindex)
+    data = %{site: site, pages: Enum.map(@own ++ @private, &pages[&1]), urls: []}
     assert {:reply, %{urls: []}} = Hooks.SitemapUrls.call(data)
 
     assert :ok = Tally.flush(site.id)

@@ -1,0 +1,28 @@
+{
+  "name": "commerce-checkout-address",
+  "description": "Where the order goes, with the fields of the country and in its order. It is not drawn for what is picked up or never sent.",
+  "type": "forms",
+  "icon": "home",
+  "visitor": true,
+  "stateful": true,
+  "buyer": true,
+  "attrs": [],
+  "slots": [],
+  "helpers": [
+    {
+      "name": "mount",
+      "args": "socket",
+      "code": "MishkaCommerce.Carts.Blocks.mount(socket)"
+    },
+    {
+      "name": "update",
+      "args": "_assigns, socket",
+      "code": "MishkaCommerce.Carts.Blocks.update(socket, site_id())"
+    },
+    {
+      "name": "handle_event",
+      "args": "press, typed, socket",
+      "code": "MishkaCommerce.Carts.Blocks.pressed(\"commerce-checkout-address\", press, typed, socket, site_id())"
+    }
+  ]
+}
