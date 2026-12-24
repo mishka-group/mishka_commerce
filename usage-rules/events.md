@@ -138,7 +138,7 @@ notice by changing the same record, leave those alone, or you and the rule call 
 | `commerce:order:placed` | now | `order`: the facts of the order | an order was made, paid or not. Once, however often the payment is told |
 | `commerce:order:paid` | now | `order` | its money is all there |
 | `commerce:checkout:paid` | now | `order` | the money of an order that came from a cart is all there, right after `commerce:order:paid`. Not told of an order a person of the store made |
-| `commerce:order:step_done` | now | `order`; `step`: the one it reached; `from`: the one before | it moved on |
+| `commerce:order:step_done` | now | `order`; `step`: the one it reached; `from`: the one before; `reached`: which of `:paid`, `:packed`, `:shipped` and `:delivered` it came past, whatever the store put between them | it moved on |
 | `commerce:order:changed` | now | `order` | it was held, let go, cancelled, or went a step back |
 | `commerce:order:refunded` | now | `order` | more of its money went back, `refunded` in all |
 | `commerce:store:created` | now | `store` | a site was made a store |

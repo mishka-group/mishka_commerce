@@ -187,6 +187,10 @@ defmodule MishkaCommerce.Orders.NewForm do
 
           ui do
             label fn -> dgettext("mishka_gervaz", "Postcode") end
+
+            description fn ->
+              dgettext("mishka_gervaz", "Many tax services need it, also for what you hand over.")
+            end
           end
         end
 
@@ -232,6 +236,7 @@ defmodule MishkaCommerce.Orders.NewForm do
 
           ui do
             label fn -> dgettext("mishka_gervaz", "Tax") end
+            description &OrderForms.tax_help/1
           end
         end
 

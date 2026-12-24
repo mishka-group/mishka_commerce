@@ -209,6 +209,22 @@ defmodule MishkaCommerceWeb.MailControllerTest do
     assert Mailboxes.quiet?("mara@example.com", site.id)
   end
 
+  test "a master who is signed in is a reader of the shop like any other", context do
+    %{conn: master, site: site, world: world} = context
+    path = "/commerce/emails/stop/" <> stop_key(site)
+
+    master |> get(path) |> led(302)
+    master |> post(path, %{}) |> led(303)
+    assert Mailboxes.quiet?("mara@example.com", site.id)
+    master |> post(path, %{"again" => "yes"}) |> led(303)
+    refute Mailboxes.quiet?("mara@example.com", site.id)
+
+    pay = "/commerce/emails/pay/" <> key(site, placed(world))
+    assert master |> get(pay) |> led(302) =~ "/pay/"
+    assert master |> post(pay, %{}) |> led(303)
+    assert master |> post("/commerce/back-in-stock/confirm/nobody", %{}) |> led(303)
+  end
+
   test "a key nobody has reads as one that worked", %{guest: guest} = context do
     html = guest |> post("/commerce/emails/stop/nobody", %{}) |> led(303) |> drawn(context)
     assert html =~ "no more emails like this"

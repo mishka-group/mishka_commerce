@@ -20,7 +20,7 @@ defmodule MishkaCommerce.Orders.GivingBack do
   require Ash.Query
 
   alias MishkaCommerce.{Amount, Events, Pay}
-  alias MishkaCommerce.Orders.{Facts, Order, Paying}
+  alias MishkaCommerce.Orders.{Counting, Facts, Order, Paying}
   alias MishkaCommerce.Pay.{Figures, Payment}
   alias MishkaCommerce.Resources.Changes.Ask
 
@@ -54,7 +54,7 @@ defmodule MishkaCommerce.Orders.GivingBack do
   end
 
   @doc """
-  Gives `amount` of the order back, or all that is left when it is nil. `press` names the press, `by` who does it, `note` why.
+  Gives `amount` of the order back, or all that is left when it is nil, and counts the money of the order again before it answers. `press` names the press, `by` who does it, `note` why.
   """
   @spec give(struct(), Money.t() | nil, %{
           press: String.t(),
@@ -67,7 +67,9 @@ defmodule MishkaCommerce.Orders.GivingBack do
 
     with :ok <- fits(amount, left),
          :ok <- may(order, amount) do
-      sent(order, amount, about)
+      answer = sent(order, amount, about)
+      _or_by_the_job = Counting.count(order.id, order.site_id)
+      answer
     end
   end
 
@@ -159,7 +161,8 @@ defmodule MishkaCommerce.Orders.GivingBack do
 
     with {:ok, told} <- Ask.ask(Events.order_before_change(), asked, site_id, :state),
          :ok <- let_go(order),
-         :ok <- all_back(order, about) do
+         :ok <- all_back(order, about),
+         {:ok, order} <- order(id, site_id) do
       order
       |> Ash.update(%{end_reason: why}, opts ++ [action: :cancel, context: told])
     end

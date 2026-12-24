@@ -55,7 +55,7 @@ SPDX-License-Identifier: Apache-2.0
         {if @editor,
           do:
             gettext(
-              "A product of {$store}. Start with a name and a price; it stays a draft until you set it live.",
+              "{$store} sells it. Start with a name and a price; it stays a draft until you set it live.",
               store: @about.store
             ),
           else: gettext("A product belongs to one store. Pick it once; it cannot move later.")}

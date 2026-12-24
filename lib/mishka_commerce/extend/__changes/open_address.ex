@@ -17,8 +17,9 @@ defmodule MishkaCommerce.Extend.Changes.OpenAddress do
   def change(changeset, _opts, _context) do
     Changeset.before_transaction(changeset, fn changeset ->
       with true <- changeset.valid?,
-           {:error, sentence} <- changeset |> Changeset.get_attribute(:url) |> Sending.address() do
-        Changeset.add_error(changeset, field: :url, message: sentence)
+           {:error, sentence} <-
+             changeset |> Changeset.get_attribute(:secret_url) |> Sending.address() do
+        Changeset.add_error(changeset, field: :secret_url, message: sentence)
       else
         _fine_or_refused_already -> changeset
       end

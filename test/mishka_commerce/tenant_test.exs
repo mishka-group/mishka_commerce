@@ -47,7 +47,16 @@ defmodule MishkaCommerce.TenantTest do
   alias MishkaCommerce.Custom.{Field, RecordType, Rule, RuleRun, TypeRecord}
   alias MishkaCommerce.Delivery.{Box, LocalDelivery, PickupPoint}
   alias MishkaCommerce.Delivery.{ShippingRate, ShippingZone, ZoneCountry}
-  alias MishkaCommerce.Extend.{ApiKey, PluginDay, PluginSettings, Webhook, WebhookDelivery}
+
+  alias MishkaCommerce.Extend.{
+    ApiKey,
+    Happening,
+    PluginDay,
+    PluginSettings,
+    Webhook,
+    WebhookDelivery
+  }
+
   alias MishkaCommerce.Mail
   alias MishkaCommerce.Offers.{Discount, DiscountCode, DiscountUse}
   alias MishkaCommerce.Orders.{Flow, FlowStep, Order, OrderEvent, OrderLine, Placing}
@@ -317,12 +326,19 @@ defmodule MishkaCommerce.TenantTest do
     Factory.create!(store, PluginSettings, %{plugin: "my_shop.rewards", values: %{"rate" => 9}})
   end
 
-  def row(ApiKey, store),
-    do: Factory.create!(store, ApiKey, %{name: Factory.unique("Till"), rights: ["orders:read"]})
+  def row(ApiKey, store) do
+    key = %{name: Factory.unique("Till"), rights: ["orders:read"]}
+    Factory.create!(store, ApiKey, key, actor: Test.actor(store, :owner))
+  end
+
+  def row(Happening, store) do
+    about = %{event: "order.paid", record_id: Ash.UUID.generate()}
+    Factory.create!(store, Happening, about, action: :system_note)
+  end
 
   def row(Webhook, store) do
     url = "https://#{MishkaCommerce.TestHosts.new()}/in"
-    Factory.create!(store, Webhook, %{url: url, events: ["order.paid"]})
+    Factory.create!(store, Webhook, %{secret_url: url, events: ["order.paid"]})
   end
 
   def row(WebhookDelivery, store) do

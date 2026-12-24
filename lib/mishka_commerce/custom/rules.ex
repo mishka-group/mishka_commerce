@@ -4,15 +4,18 @@
 
 defmodule MishkaCommerce.Custom.Rules do
   @moduledoc """
-  The rules of a store at work (`MishkaCommerce.Custom.Rule`): hears every notice of Commerce after its transaction and opens a run
-  (`MishkaCommerce.Custom.RuleRun`) for each rule that waits for it, and tries a rule out without doing anything.
+  The rules of a store at work (`MishkaCommerce.Custom.Rule`): hears what happened by the door of whoever must hear it for sure
+  (`MishkaCommerce.Extend.Happening`), opens a run (`MishkaCommerce.Custom.RuleRun`) for each rule that waits for it, and tries a rule out
+  without doing anything.
 
       Rules.try_out(%{event: "order.paid", conditions: [...]}, site_id)
       #=> %{looked: 200, fits: 12, some: [%Order{}, ...], half: 31, double: 3}
 
-  A notice that comes of what a rule did has `by_rule`, and no rule hears it: a rule can never call itself, straight or around
+  What a rule did has `by_rule`, and no rule hears it: a rule can never call itself, straight or around
   another.
   """
+
+  @behaviour MishkaCommerce.Extend.Happening
 
   require Ash.Query
 
@@ -21,6 +24,7 @@ defmodule MishkaCommerce.Custom.Rules do
   alias Ash.Changeset
   alias MishkaCommerce.Amount
   alias MishkaCommerce.Custom.{Moments, Rule, RuleParts, RuleRun, Steps}
+  alias MishkaCommerce.Extend.Happening
 
   @looked 200
   @shown 6
@@ -37,32 +41,31 @@ defmodule MishkaCommerce.Custom.Rules do
           double: non_neg_integer() | nil
         }
 
-  @doc "Opens the runs of one notice (`c:MishkaCommerce.Area.listeners/0`)."
-  @spec heard(String.t(), map(), String.t()) :: :ok
-  def heard(_notice, %{by_rule: _run_id}, _site_id), do: :ok
+  @impl true
+  def waits?(event, site_id),
+    do: event in Moments.all() and MishkaCommerce.rules_listening!(event, scope(site_id)) != []
 
-  def heard(notice, payload, site_id) do
-    scope = [tenant: site_id, authorize?: false]
+  @impl true
+  def happened(%Happening{by_rule: "" <> _run_id}), do: :ok
 
-    for %{event: event} = heard <- Moments.of(notice, payload),
-        rule <- MishkaCommerce.rules_listening!(event, scope) do
-      about =
-        heard
-        |> Map.take([:event, :subject, :record_id, :variant_id, :called])
-        |> Map.merge(%{
-          heard: event <> ":" <> heard.key,
-          rule_id: rule.id,
-          conditions: rule.conditions,
-          steps: rule.steps
-        })
-
-      RuleRun
-      |> Changeset.for_create(:system_open, about, scope)
-      |> Ash.create!(return_skipped_upsert?: true)
+  def happened(%Happening{event: event, site_id: site_id} = happening) do
+    if event in Moments.all() do
+      for rule <- MishkaCommerce.rules_listening!(event, scope(site_id)),
+          do: open(rule, Moments.of(happening), site_id)
     end
 
     :ok
   end
+
+  defp open(%{id: rule_id, conditions: conditions, steps: steps}, heard, site_id) do
+    about = Map.merge(heard, %{rule_id: rule_id, conditions: conditions, steps: steps})
+
+    RuleRun
+    |> Changeset.for_create(:system_open, about, scope(site_id))
+    |> Ash.create!(return_skipped_upsert?: true)
+  end
+
+  defp scope(site_id), do: [tenant: site_id, authorize?: false]
 
   @doc """
   What a rule with these parts would have run for, of the last records its event happened to. It does nothing. The `actor` of

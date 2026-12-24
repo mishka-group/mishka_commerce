@@ -4,29 +4,43 @@
 
 defmodule MishkaCommerce.Carts.News do
   @moduledoc """
-  Writes down the yes to news a buyer gave at the checkout, once their order is there and they are a customer
-  (`c:MishkaCommerce.Area.listeners/0`), with the very words that stood beside the box. A cart nobody finished gives no yes.
+  Writes down the yes to news a buyer gave at the checkout, once their order is there and they are a customer, with the very words that
+  stood beside the box. A cart nobody finished gives no yes, and a server that stops in between loses none
+  (`MishkaCommerce.Extend.Happening`).
   """
+
+  @behaviour MishkaCommerce.Extend.Happening
 
   require Ash.Query
 
-  alias MishkaCommerce.{Buyers, Events}
-  alias MishkaCommerce.Carts.Cart
+  alias MishkaCommerce.Buyers
+  alias MishkaCommerce.Carts.{Cart, Form}
+  alias MishkaCommerce.Extend.Happening
 
-  @doc "Hears of an order that was placed."
-  @spec heard(String.t(), map(), String.t()) :: :ok
-  def heard(notice, %{order: %{id: id, customer_id: "" <> customer_id}}, site_id) do
-    if notice == Events.order_placed() do
-      scope = [tenant: site_id, authorize?: false]
+  @placed "order.placed"
 
-      with %{agreed_to: "" <> words} <-
-             Cart |> Ash.Query.filter(order.id == ^id) |> Ash.read_one!(scope),
-           {:ok, customer} <- MishkaCommerce.get_customer(customer_id, scope),
-           do: {:ok, _yes} = Buyers.agree(customer, :email, :checkout, words)
-    end
+  @impl true
+  def waits?(event, site_id), do: event == @placed and Form.rules(site_id).newsletter
+
+  @impl true
+  def happened(%Happening{event: @placed, record_id: order_id, site_id: site_id}) do
+    scope = [tenant: site_id, authorize?: false]
+
+    with %{agreed_to: "" <> words, order: %{customer_id: "" <> customer_id}} <-
+           cart(order_id, scope),
+         {:ok, customer} <- MishkaCommerce.get_customer(customer_id, scope),
+         false <- Buyers.agreed?(customer, :email),
+         do: {:ok, _yes} = Buyers.agree(customer, :email, :checkout, words)
 
     :ok
   end
 
-  def heard(_another_notice, _payload, _site_id), do: :ok
+  def happened(%Happening{}), do: :ok
+
+  defp cart(order_id, scope) do
+    Cart
+    |> Ash.Query.filter(order.id == ^order_id)
+    |> Ash.Query.load(:order)
+    |> Ash.read_one!(scope)
+  end
 end

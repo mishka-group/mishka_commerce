@@ -36,10 +36,10 @@ defmodule MishkaCommerceWeb.Parts.Extend.KeyCells do
     if key.live and not stale?(key), do: :info, else: :warn
   end
 
-  @doc "What it may do, the rights that change something in another colour."
+  @doc "What it may do, the rights that change something in another colour, and those its maker lost struck through with a word why."
   @spec rights(map()) :: Phoenix.LiveView.Rendered.t()
-  def rights(%{rights: rights}) do
-    assigns = %{__changed__: nil, rights: rights}
+  def rights(%{rights: rights, lost: lost}) do
+    assigns = %{__changed__: nil, rights: rights, lost: lost}
 
     ~H"""
     <span class="flex min-w-0 flex-wrap gap-[5px]">
@@ -51,14 +51,24 @@ defmodule MishkaCommerceWeb.Parts.Extend.KeyCells do
           if(Rights.changes?(right),
             do: "border-[#f3e3b8] bg-[#fdf8ea] text-[#6b4a00]",
             else: "border-[#ecebe6] bg-[#faf9f6] text-[#3a382f]"
-          )
+          ),
+          right in @lost && "line-through opacity-60"
         ]}
       >
         {Rights.label(right)}
       </span>
+      <span :if={@lost != []} class="block w-full text-[11px] font-semibold text-[#a23a52]">
+        {why(@rights -- @lost)}
+      </span>
     </span>
     """
   end
+
+  defp why([]),
+    do: gettext("It opens nothing: who made it is gone, or may not do this any more.")
+
+  defp why(_some_left),
+    do: gettext("Who made it may not do what is struck out, so the key may not either.")
 
   @doc "Who made it and when."
   @spec made(map()) :: Phoenix.LiveView.Rendered.t()
@@ -92,9 +102,10 @@ defmodule MishkaCommerceWeb.Parts.Extend.KeyCells do
   def stale?(%{last_used_at: used, inserted_at: made}),
     do: DateTime.diff(DateTime.utc_now(), used || made) > @month * @day
 
-  @doc "The rights as the choices of the form."
+  @doc "The rights as the choices of the form: those the person who makes the key holds themselves."
   @spec choices(map()) :: [{String.t(), String.t()}]
-  def choices(_state), do: Enum.map(Rights.all(), &{Rights.label(&1), &1})
+  def choices(%{current_user: maker}),
+    do: maker |> Rights.held(maker.site_id) |> Enum.map(&{Rights.label(&1), &1})
 
   @doc "When a key may end."
   @spec ends(map()) :: [{String.t(), String.t()}]

@@ -90,6 +90,7 @@ defmodule MishkaCommerceWeb.Parts.Store.Rules do
   defp name("orders"), do: gettext("Orders")
   defp name("stock"), do: gettext("Stock")
   defp name("buyers"), do: gettext("Buyers")
+  defp name("extend"), do: gettext("Webhooks")
 
   @impl true
   def render(assigns) do

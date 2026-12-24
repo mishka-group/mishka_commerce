@@ -323,6 +323,7 @@ defmodule MishkaCommerce.Carts.CheckoutTest do
 
     assert [%{customer_id: "" <> id}] = all(world, Order)
     assert %{id: ^id} = Carts.Who.known(who(world)).customer
+    world = listen(world)
     assert_told(world, "commerce:checkout:paid", &(&1.order.customer_id == id))
     customer = MishkaCommerce.get_customer!(id, tenant: site_id(world), authorize?: false)
     assert MishkaCommerce.Buyers.agreed?(customer, :email)

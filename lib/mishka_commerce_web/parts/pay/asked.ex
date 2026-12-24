@@ -159,7 +159,7 @@ defmodule MishkaCommerceWeb.Parts.Pay.Asked do
 
   def connected(%{provider: provider}, store),
     do:
-      gettext("{$provider} is connected for {$store}.",
+      gettext("In {$store}, {$provider} is connected now.",
         provider: Provider.label_of(provider),
         store: store
       )

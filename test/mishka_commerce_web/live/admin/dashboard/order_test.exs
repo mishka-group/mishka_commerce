@@ -412,6 +412,27 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrderTest do
   end
 
   if Test.Pay.by_hand?() do
+    test "money that went back is told by the page at once, before any job ran", context do
+      %{site: site, world: world} = context
+
+      world =
+        world
+        |> Test.Pay.connected("offline", mode: :live)
+        |> Test.Orders.real()
+        |> person(:owner)
+        |> sold(:sale, costs: "28.00", paid: false)
+
+      {:ok, order} = Paying.by_hand(now(world, :sale), "offline:bank_transfer")
+      {:ok, _paid} = Paying.came(order, World.as(world))
+      view = open(site, world)
+      press(view, "refund")
+      fill(view, "refund", %{"amount" => "28.00", "why" => "A chip"})
+      yes(view)
+
+      assert %{payment_state: :refunded} = now(world, :sale)
+      assert words(view, "commerce-order-banner-refunded") =~ "All its money went back"
+    end
+
     test "money taken by hand goes back in two parts, each said as what it was", context do
       %{site: site, world: world} = context
 

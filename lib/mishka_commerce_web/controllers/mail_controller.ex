@@ -28,6 +28,7 @@ defmodule MishkaCommerceWeb.MailController do
   alias MishkaCommerce.Mail.{BehindLink, LinkPages}
   alias MishkaCommerce.Mail.Hooks.Page.Headers
   alias MishkaCommerce.Storefront.Address
+  alias MishkaCommerceWeb.Shared.StoreHost
 
   @doc "Leads to the page of `conn.private.commerce_link`, in the language of the email."
   @spec open(Plug.Conn.t(), map()) :: Plug.Conn.t()
@@ -69,7 +70,7 @@ defmodule MishkaCommerceWeb.MailController do
     to_page(conn, 303, :confirm, key, params["l"], "yes")
   end
 
-  defp tenant(conn), do: Ash.PlugHelpers.get_tenant(conn)
+  defp tenant(conn), do: StoreHost.asked(conn)
 
   defp written_in(kind, key, site_id) when kind in [:order, :pay] do
     case BehindLink.order(key, site_id) do

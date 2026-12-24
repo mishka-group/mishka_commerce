@@ -106,6 +106,8 @@ defmodule MishkaCommerce.Test.Hooks.HeardBadly do
   def heard(%{fail: :exit} = payload, _site_id),
     do: exit({:noproc, {GenServer, :call, [payload]}})
 
+  def heard(%{fail: :hang}, _site_id), do: receive(do: (:never -> :ok))
+  def heard(%{fail: :die}, _site_id), do: Process.exit(self(), :kill)
   def heard(_payload, _site_id), do: :ok
 end
 

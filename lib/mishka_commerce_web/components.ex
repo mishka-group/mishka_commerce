@@ -1117,8 +1117,8 @@ defmodule MishkaCommerceWeb.Components do
 
   @doc """
   The steps a record goes through, in one line: what is done, where it stands, what is left. Each of
-  `steps` is `%{label: _, state: :done | :now | :next}` with an optional `:note`. On a phone the line
-  scrolls sideways.
+  `steps` is `%{label: _, state: :done | :now | :next}` with an optional `:note`. On a phone all of
+  them fit in the line, and only the one it stands at has its name.
   """
   attr(:steps, :list, required: true)
   attr(:label, :string, default: nil, doc: "what the steps are of, for a screen reader")
@@ -1128,14 +1128,17 @@ defmodule MishkaCommerceWeb.Components do
   def steps_strip(assigns) do
     ~H"""
     <ol
-      class="m-0 flex list-none gap-0 overflow-x-auto p-0 [scrollbar-width:none]"
+      class="m-0 flex list-none gap-0 p-0 sm:overflow-x-auto sm:[scrollbar-width:none]"
       aria-label={@label || gettext("Steps")}
       data-testid={@testid}
     >
       <li
         :for={{step, index} <- Enum.with_index(@steps)}
         aria-current={step.state == :now && "step"}
-        class="relative flex min-w-[104px] flex-1 flex-col items-center gap-1.5 px-1 text-center"
+        class={[
+          "relative flex flex-1 flex-col items-center gap-1.5 text-center sm:min-w-[104px] sm:px-1",
+          (step.state == :now && "min-w-[84px] px-1") || "min-w-0"
+        ]}
       >
         <span
           :if={index > 0}
@@ -1154,12 +1157,19 @@ defmodule MishkaCommerceWeb.Components do
         </span>
         <span class={[
           "text-[11.5px] font-bold",
+          step.state != :now && "max-sm:sr-only",
           (step.state == :next && "text-[#6f6d68]") || "text-[#17161a]"
         ]}>
           {step.label}
           <span :if={step.state == :done} class="sr-only">{gettext("done")}</span>
         </span>
-        <span :if={step[:note]} class="text-[10.5px] font-medium text-[#6f6d68]">{step.note}</span>
+        <span
+          :if={step[:note]}
+          class={[
+            "text-[10.5px] font-medium text-[#6f6d68]",
+            step.state != :now && "max-sm:sr-only"
+          ]}
+        >{step.note}</span>
       </li>
     </ol>
     """

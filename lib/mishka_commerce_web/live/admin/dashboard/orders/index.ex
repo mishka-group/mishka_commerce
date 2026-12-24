@@ -175,13 +175,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Orders.Index do
 
   defp made_words(%{email: email, number: number, site_id: site_id}) when email in [nil, ""],
     do:
-      gettext("The order {$number} is created in {$store}.",
+      gettext("In {$store}, the order {$number} is created.",
         number: number,
         store: StoreName.of(site_id)
       )
 
   defp made_words(%{email: email, number: number, site_id: site_id}) do
-    gettext("The order {$number} for {$email} is created in {$store}.",
+    gettext("In {$store}, the order {$number} for {$email} is created.",
       number: number,
       email: Helpers.readable(email),
       store: StoreName.of(site_id)

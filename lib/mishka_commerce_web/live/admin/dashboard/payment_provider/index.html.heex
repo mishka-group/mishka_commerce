@@ -291,7 +291,7 @@ SPDX-License-Identifier: Apache-2.0
     ]}>
       <Components.card
         title={gettext("What it costs")}
-        sub={gettext("The last 30 days, in {$store}.", store: @site_name)}
+        sub={gettext("In {$store}, over the last 30 days.", store: @site_name)}
         body_class="px-5 pt-2 pb-4"
         testid="commerce-provider-costs"
       >
@@ -345,7 +345,11 @@ SPDX-License-Identifier: Apache-2.0
     resource={Connection}
     current_user={@current_user}
     title={gettext("Connect {$provider}", names(assigns))}
-    sub={gettext("For {$store}. Other stores keep their own accounts.", store: @site_name)}
+    sub={
+      gettext("{$store} has these to itself. Other stores keep their own accounts.",
+        store: @site_name
+      )
+    }
     icon="plug"
     save={gettext("Connect")}
     defaults={%{free: [@id], picked: @id, host: @host}}
@@ -369,7 +373,7 @@ SPDX-License-Identifier: Apache-2.0
     resource={Way}
     current_user={@current_user}
     title={gettext("What the buyer is told")}
-    sub={gettext("{$provider} in {$store}.", names(assigns))}
+    sub={gettext("In {$store}, for {$provider} alone.", names(assigns))}
     icon="edit"
     save={gettext("Save the text")}
   />
