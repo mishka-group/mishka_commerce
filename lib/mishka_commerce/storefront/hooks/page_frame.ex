@@ -13,7 +13,7 @@ defmodule MishkaCommerce.Storefront.Hooks.PageFrame do
 
   alias MishkaCommerce.Storefront.{Address, Source, Words}
 
-  @kinds ["commerce:shop", "commerce:product", "commerce:collection"]
+  @kinds ["commerce:shop", "commerce:product", "commerce:collection", "commerce:cart"]
   @most_collections 8
 
   @impl true

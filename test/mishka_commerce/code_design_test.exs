@@ -16,6 +16,10 @@ defmodule MishkaCommerce.CodeDesignTest do
 
   @asks_itself %{
     "lib/mishka_commerce/buyers/segments.ex" => "a job tells of many customers who moved at once",
+    "lib/mishka_commerce/carts/goods.ex" =>
+      "the plugin may change the price of a line, which is read back each time a cart is priced",
+    "lib/mishka_commerce/carts/paying.ex" =>
+      "it asks before the lock on the cart, about a sum that is written nowhere yet",
     "lib/mishka_commerce/delivery/__changes/labelled.ex" =>
       "a job that is refused keeps the reason on its parcel, where an error would be tried again",
     "lib/mishka_commerce/mail/sending.ex" =>
@@ -39,6 +43,11 @@ defmodule MishkaCommerce.CodeDesignTest do
   }
 
   @maps %{
+    {MishkaCommerce.Carts.Cart, :custom} => "a plugin's own, as in the snapshot it goes into",
+    {MishkaCommerce.Carts.Cart, :ship_to} =>
+      "a `Carts.Snapshot.Place` as far as it is written, by `Carts.Form`, which checks each field",
+    {MishkaCommerce.Carts.Cart, :tax} => "`Pay.TaxAnswer`, dumped and read back by its own shape",
+    {MishkaCommerce.Carts.CartLine, :custom} => "a plugin's own, as in the snapshot it goes into",
     {MishkaCommerce.Buyers.Customer, :custom} => "the admin's own fields: a schema as data (#56)",
     {MishkaCommerce.Buyers.Segment, :conditions} =>
       "`Condition.builder/1` with the fields of the store",

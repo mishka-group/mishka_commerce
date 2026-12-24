@@ -30,9 +30,12 @@ defmodule MishkaCommerce.Mail.Hooks.Page.Headers do
       nil ->
         {:reply, conn}
 
-      {kind, _key} ->
-        conn = conn |> private() |> leading_out(kind)
+      {:pay, _key} ->
+        conn = conn |> private() |> leading_out()
         {:reply, conn}
+
+      {_kind, _key} ->
+        {:reply, private(conn)}
     end
   end
 
@@ -47,12 +50,12 @@ defmodule MishkaCommerce.Mail.Hooks.Page.Headers do
     |> put_resp_header("x-robots-tag", "noindex, nofollow")
   end
 
-  defp leading_out(conn, :pay) do
+  @doc "`conn` whose forms may lead to any `https:` address, where the page of a provider is."
+  @spec leading_out(Plug.Conn.t()) :: Plug.Conn.t()
+  def leading_out(conn) do
     for name <- @policies, policy <- get_resp_header(conn, name), reduce: conn do
       conn ->
         put_resp_header(conn, name, String.replace(policy, ~r/form-action [^;]*/, "\\0 https:"))
     end
   end
-
-  defp leading_out(conn, _kind), do: conn
 end

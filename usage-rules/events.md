@@ -36,6 +36,8 @@ A module that is a plain mishka_installer hook on the event runs too, for every 
 | `commerce:customer:before_merge` | now | `customer`: who stays; `other`: who is merged into them | nothing | refused on `id`; both stay |
 | `commerce:discount:before_apply` | now | `discount`: its `id`, `name` and `kind`; `cart`; `amount`: what it takes off, as `Money` | `amount` | this discount takes nothing off, and the buyer reads the sentence |
 | `commerce:tax:before_calculate` | now | `lines`: each with `reference`, `amount` and `quantity`; `address`; `currency` | `lines` | the tax is not worked out, so the checkout stops with the sentence |
+| `commerce:cart:before_add` | now | `product_id`, `variant_id`, `quantity`; `unit_price`: the price of one, as `Money`; `user_id`: who is signed in, or nil | `unit_price` | the line cannot be bought, and the buyer reads the sentence at it. Asked as it goes in and each time the cart is priced, so answer the same each time, and quickly |
+| `commerce:checkout:before_start` | now | `lines`: each with `product_id`, `variant_id`, `quantity` and `unit`; `total`; `currency`; `way` and `delivery`: their keys, or nil; `country`; `user_id` | nothing | nothing is held and nothing is paid. The buyer reads the sentence above the button |
 | `commerce:order:before_place` | now | `order`: the facts of the order, with no number yet | nothing | no order is made. A payment that is there waits for a person of the store, who reads the sentence |
 | `commerce:order:before_step` | now | `order`; `step`: the key of the step it is about to reach | nothing | refused on `step_key`; the order stays where it is. Not asked when the money brings it to Paid |
 | `commerce:order:before_change` | now | `order`; `change`: `:hold`, `:release`, `:go_on_unpaid` or `:cancel` | nothing | refused on `state`; the order stays as it is |
@@ -73,8 +75,6 @@ What an order takes, ships or gives back is not asked here.
 
 | Question | Status | Comes with lane | Will let you change |
 |---|---|---|---|
-| `commerce:cart:before_add` | not yet | 5.1 cart and checkout | `unit_price` |
-| `commerce:checkout:before_start` | not yet | 5.1 cart and checkout | nothing |
 | `commerce:refund:before_send` | not yet | 6.2 refunds | nothing |
 | `commerce:return:before_accept` | not yet | 6.2 returns | nothing |
 | `commerce:io:before_import` | not yet | 8.1 import and export | `rows` |
@@ -137,6 +137,7 @@ notice by changing the same record, leave those alone, or you and the rule call 
 | `commerce:stock:confirm_buyer` | now | `request_id`, `variant_id` | an address that was typed is to be asked if it is its owner's wish |
 | `commerce:order:placed` | now | `order`: the facts of the order | an order was made, paid or not. Once, however often the payment is told |
 | `commerce:order:paid` | now | `order` | its money is all there |
+| `commerce:checkout:paid` | now | `order` | the money of an order that came from a cart is all there, right after `commerce:order:paid`. Not told of an order a person of the store made |
 | `commerce:order:step_done` | now | `order`; `step`: the one it reached; `from`: the one before; `reached`: which of `:paid`, `:packed`, `:shipped` and `:delivered` it came past, whatever the store put between them | it moved on |
 | `commerce:order:changed` | now | `order` | it was held, let go, cancelled, or went a step back |
 | `commerce:order:refunded` | now | `order` | more of its money went back, `refunded` in all |
@@ -163,7 +164,6 @@ A `shipment` never has a name, an address or the number to follow it with: such 
 | Notice | Status | Comes with lane |
 |---|---|---|
 | `commerce:cart:left` | not yet | 6.3 abandoned carts |
-| `commerce:checkout:paid` | not yet | 5.1 cart and checkout |
 | `commerce:refund:sent` | not yet | 6.2 refunds |
 | `commerce:payout:paid` | not yet | 7.1 payouts |
 | `commerce:payout:failed` | not yet | 7.1 payouts |

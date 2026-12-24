@@ -90,6 +90,13 @@ defmodule MishkaCommerce.Mail.LinkSource do
     struct!(__MODULE__, Map.merge(shown, BehindLink.told(order, language)))
   end
 
+  @doc "What the page after an order shows of it: the same, with no key and nothing to press."
+  @spec bought(struct(), String.t()) :: t()
+  def bought(%{} = order, language) do
+    shown = %{kind: :order, owed?: BehindLink.owed?(order)}
+    struct!(__MODULE__, Map.merge(shown, BehindLink.told(order, language)))
+  end
+
   @doc "What the preview of a page shows in one of its states, made of a product of the shop and of no order."
   @spec sample(String.t(), String.t(), String.t()) :: t() | nil
   def sample("order", language, site_id), do: sampled(:order, language, site_id)

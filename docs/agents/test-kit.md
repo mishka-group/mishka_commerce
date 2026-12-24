@@ -118,6 +118,12 @@ answers, `message/4` and `worked/1` for what it sends, `assert_paid/3`. Nothing 
 `offers/3` with `prices/1` for what a cart may choose. A plugin's price is proved with `MishkaCommerce.Test.RateCase`, a courier with
 `MishkaCommerce.Test.CarrierCase`.
 
+## A buyer in a test
+
+`import MishkaCommerce.Test.Carts`: `pages_of_the_shop/1`, `browser/2` for a browser with a session of its own, `signs_in_here/2`, and the presses
+`adds/4`, `sets/4`, `codes/2`, `writes/2`, `takes/2` and `pays/3`. What the last one answered is `world.last`, and `cart/3` is the cart as a page shows it.
+`MishkaCommerce.Test.Provider` stands for a provider that has a page: `start/0`, `pay/2`, `tell/3`.
+
 ## Orders in a test
 
 `import MishkaCommerce.Test.Sales`: `sold/3` places a paid order through the real way, `snapshot/2` is what a cart bought, `pay/3` its

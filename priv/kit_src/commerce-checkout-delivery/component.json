@@ -1,0 +1,33 @@
+{
+  "name": "commerce-checkout-delivery",
+  "description": "The ways the order can come, each with its days and its price, picking it up at the shop too.",
+  "type": "forms",
+  "icon": "truck",
+  "visitor": true,
+  "stateful": true,
+  "buyer": true,
+  "attrs": [],
+  "slots": [],
+  "helpers": [
+    {
+      "name": "mount",
+      "args": "socket",
+      "code": "MishkaCommerce.Carts.Blocks.mount(socket)"
+    },
+    {
+      "name": "update",
+      "args": "_assigns, socket",
+      "code": "MishkaCommerce.Carts.Blocks.update(socket, site_id())"
+    },
+    {
+      "name": "handle_event",
+      "args": "press, typed, socket",
+      "code": "MishkaCommerce.Carts.Blocks.pressed(\"commerce-checkout-delivery\", press, typed, socket, site_id())"
+    },
+    {
+      "name": "more",
+      "args": "way",
+      "code": "[way.takes, way.where, way.hours]\n|> Enum.reject(&(&1 in [nil, \"\"]))\n|> Enum.join(\" · \")"
+    }
+  ]
+}

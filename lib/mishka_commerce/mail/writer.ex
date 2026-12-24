@@ -256,17 +256,23 @@ defmodule MishkaCommerce.Mail.Writer do
   defp more(%{key: key}, %{order: %{} = order}) when key in ["wait", "payfail", "paylink"],
     do: [row(:still_to_pay, Amounts.owed(order), true), how_to_pay(order)]
 
-  defp more(%{key: "pickready"}, %{order: %{delivery: delivery}}) do
+  defp more(%{key: "confirm"}, %{order: %{} = order}), do: [pay_there(order)]
+
+  defp more(%{key: "pickready"}, %{order: %{delivery: delivery} = order}) do
     pickup = Shapes.at(delivery, :pickup)
     place = [Shapes.at(pickup, :name), Shapes.at(pickup, :address)]
 
     [
       row(:pickup_place, place |> Enum.reject(&(&1 in [nil, ""])) |> Enum.join("\n")),
-      row(:hours, Shapes.at(pickup, :hours))
+      row(:hours, Shapes.at(pickup, :hours)),
+      pay_there(order)
     ]
   end
 
   defp more(_kind, _about), do: []
+
+  defp pay_there(%{payment_state: :on_delivery} = order), do: how_to_pay(order)
+  defp pay_there(_paid), do: nil
 
   defp how_to_pay(%{payment_way: nil}), do: nil
 

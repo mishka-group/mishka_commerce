@@ -129,6 +129,26 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrdersTest do
       end
     end
 
+    if by_hand?() do
+      test "names cash as cash for the seller who holds it, and as cash on delivery for the buyer",
+           context do
+        words =
+          Map.new(
+            OrderForms.pays(%{defaults: %{site_id: context.site.id}}),
+            &{elem(&1, 1), unmarked(elem(&1, 0))}
+          )
+
+        assert words["paid:offline:cash_on_delivery"] == "Cash: you have the money already"
+        assert words["paid:offline:bank_transfer"] =~ "Bank transfer: "
+        assert words["offline:cash_on_delivery"] =~ "Cash on delivery: "
+
+        assert "Cash on delivery" in Enum.map(
+                 MishkaCommerce.Pay.ways(context.site.id),
+                 & &1.label
+               )
+      end
+    end
+
     test "offers what is on sale to somebody who has no right to the catalogue", context do
       %{world: world, site: site} = context
       world = World.person(world, :support)
