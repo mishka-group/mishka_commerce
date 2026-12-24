@@ -12,6 +12,9 @@ defmodule MishkaCommerce.Extend.ApiKey do
 
   A key stops working the moment it is revoked or its day comes (`live`). The row stays, so the history of the store still
   says whose it was. `MishkaCommerce.Extend.Keys` answers which key a caller holds and what it may do.
+
+  It may never do more than the person who made it (`MishkaCommerce.Extend.Rights`), then and later: `rights` is what it was given, and
+  `lost` what of that opens nothing now.
   """
 
   use Ash.Resource,
@@ -31,8 +34,10 @@ defmodule MishkaCommerce.Extend.ApiKey do
   @behaviour MishkaCommerce.Store.Told
 
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
+  alias MishkaCommerce.Extend.Calculations.LostRights
   alias MishkaCommerce.Extend.Changes.MakeKey
   alias MishkaCommerce.Extend.Rights
+  alias MishkaCommerce.Extend.Validations.OwnRights
   alias MishkaCommerce.Resources.Calculations.DoneBy
 
   @needed dgettext_noop("errors", "is required")
@@ -92,6 +97,7 @@ defmodule MishkaCommerce.Extend.ApiKey do
         message dgettext_noop("errors", "Pick at least one thing it may do.")
       end
 
+      validate OwnRights
       change MakeKey
     end
 
@@ -164,6 +170,10 @@ defmodule MishkaCommerce.Extend.ApiKey do
     end
 
     calculate :made_by, :term, {DoneBy, of: :made_by_id}
+
+    calculate :lost, {:array, :string}, LostRights do
+      description "The rights it was given that its maker does not hold any more, so it does not either."
+    end
   end
 
   identities do

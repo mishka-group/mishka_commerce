@@ -5,7 +5,11 @@
 defmodule MishkaCommerce.Extend.ApiKeyTest do
   use MishkaCommerce.Test.Case, async: true
 
+  require Ash.Query
+
+  alias MishkaCmsCore.Accounts.UserPermission
   alias MishkaCommerce.Extend.{ApiKey, Keys, Rights}
+  alias MishkaCommerce.Permissions
 
   defp made(world, facts \\ %{}) do
     facts = Map.merge(%{name: "Stock sync", rights: ["orders:read"], days: 90}, facts)
@@ -14,8 +18,9 @@ defmodule MishkaCommerce.Extend.ApiKeyTest do
 
   defp token(world), do: thing(world, :key).__metadata__.plaintext_api_key
 
-  defp shop,
-    do: world() |> store(:plain) |> person(:keeper, ["admin:dashboard:commerce:developer"])
+  @keeper Permissions.names(:developer) ++ Permissions.names(:order)
+
+  defp shop(names \\ @keeper), do: world() |> store(:plain) |> person(:keeper, names)
 
   test "a key is shown once: the row has only its fingerprint and its last four letters" do
     world = made(shop())
@@ -104,6 +109,59 @@ defmodule MishkaCommerce.Extend.ApiKeyTest do
     assert MishkaCommerce.api_keys!(as(other)) == []
     assert {:error, _gone} = MishkaCommerce.api_key(thing(world, :key).id, as(other))
     assert {:error, _no} = MishkaCommerce.revoke_api_key(thing(world, :key), actor: person(other))
+  end
+
+  test "nobody gives a key more than they hold, and it is said which right is too much" do
+    world = shop()
+    refused = made(world, %{rights: ["orders:read", "orders:write", "payouts:read"]})
+
+    assert_refused(
+      refused,
+      "You cannot give what you do not hold yourself: Change orders, Read payouts."
+    )
+
+    assert MishkaCommerce.api_keys!(as(world)) == []
+
+    assert_ok(made(shop(["admin:dashboard:commerce:*"]), %{rights: Rights.all()}))
+    names = Permissions.names(:developer) ++ ["admin:dashboard:commerce:order_move"]
+    assert_refused(made(shop(names), %{rights: ["orders:write"]}))
+  end
+
+  test "a master makes a key for any store, and an account of another store has nothing to give" do
+    world = shop()
+    site_id = site_id(world)
+    master = person(person(world, :master))
+    assert Rights.held(master, site_id) == Rights.all()
+    other = person(shop(["admin:dashboard:commerce:*"]))
+    assert Rights.held(other, site_id) == []
+    assert Rights.held(nil, site_id) == []
+  end
+
+  test "a right that is taken from who made it is gone from the key that moment, and it says so" do
+    world = made(shop(), %{rights: ["orders:read", "webhooks:write"]})
+    maker = person(world)
+    assert {:ok, %{rights: ["orders:read", "webhooks:write"]}} = Keys.open(token(world))
+
+    take(maker, :order)
+    assert {:ok, %{rights: ["webhooks:write"]} = key} = Keys.open(token(world))
+    refute Keys.may?(key, "orders:read")
+    row = MishkaCommerce.api_key!(key.id, [load: [:lost]] ++ as(world))
+    assert %{rights: ["orders:read", "webhooks:write"], lost: ["orders:read"]} = row
+
+    Ash.Seed.update!(thing(world, :key), %{made_by_id: Ash.UUID.generate()},
+      tenant: site_id(world)
+    )
+
+    assert {:ok, %{rights: []}} = Keys.open(token(world))
+  end
+
+  defp take(person, area) do
+    names = Permissions.names(area)
+    ids = for %{name: name, id: id} <- person.permissions, name in names, do: id
+
+    UserPermission
+    |> Ash.Query.filter(user_id == ^person.id and permission_id in ^ids)
+    |> Ash.bulk_destroy!(:destroy, %{}, authorize?: false, strategy: [:atomic, :stream])
   end
 
   test "every right has words" do

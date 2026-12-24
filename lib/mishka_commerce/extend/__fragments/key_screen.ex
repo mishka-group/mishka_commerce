@@ -30,7 +30,7 @@ defmodule MishkaCommerce.Extend.Fragments.KeyScreen do
         end
 
         preload do
-          always [:live, :made_by]
+          always [:live, :made_by, :lost]
         end
       end
 
@@ -51,7 +51,7 @@ defmodule MishkaCommerce.Extend.Fragments.KeyScreen do
 
         column :rights do
           static true
-          requires [:rights]
+          requires [:rights, :lost]
           label fn -> dgettext("mishka_gervaz", "What it may do") end
           render &KeyCells.rights/1
 
@@ -169,7 +169,6 @@ defmodule MishkaCommerce.Extend.Fragments.KeyScreen do
 
         field :rights, :multi_select do
           required true
-          default ["orders:read"]
           options &KeyCells.choices/1
 
           ui do
