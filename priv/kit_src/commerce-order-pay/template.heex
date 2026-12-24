@@ -1,0 +1,32 @@
+<section
+  :for={link <- behind(assigns)}
+  {@rest}
+  data-role="commerce-order-pay"
+  class="flex flex-col gap-3 text-fg dark:text-fg-dark"
+>
+  <h1 class="text-3xl leading-tight font-bold break-words">
+    {if link.owed?, do: t("Pay now"), else: t("Your order")}
+  </h1>
+  <p
+    :if={link.done == :failed and link.ways != []}
+    role="alert"
+    class="rounded-2xl bg-warn-wash px-5 py-4 text-sm text-warn-ink dark:bg-warn-wash-dark dark:text-warn-ink-dark"
+  >
+    {t("The payment page did not open. Try again in a moment.")}
+  </p>
+  <p :if={not link.owed?} class="leading-relaxed text-dim dark:text-dim-dark">
+    {t("Nothing is left to pay.")}
+  </p>
+  <form :if={link.ways != []} method="post" action={link.action} class="flex flex-col gap-3">
+    <p class="leading-relaxed text-dim dark:text-dim-dark">{t("Choose how to pay.")}</p>
+    <button
+      :for={way <- link.ways}
+      type="submit"
+      name="way"
+      value={way.key}
+      class="flex min-h-12 w-full items-center justify-center rounded-xl bg-fg px-6 text-base font-semibold text-page dark:bg-fg-dark dark:text-page-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
+    >
+      <bdi>{way.label}</bdi>
+    </button>
+  </form>
+</section>

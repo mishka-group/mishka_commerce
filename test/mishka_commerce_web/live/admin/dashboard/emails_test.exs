@@ -124,6 +124,26 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.EmailsTest do
     assert subject(view) =~ "Thanks"
   end
 
+  test "a word in braces no email knows is told at its field while somebody types", %{
+    keeper: keeper
+  } do
+    view = open(keeper)
+    press(view, "commerce-emails-change")
+
+    typed = fn text ->
+      view
+      |> element("#commerce-emails-text form")
+      |> render_change(%{"form" => %{"heading" => "Thanks", "text" => text}})
+      |> unmarked()
+    end
+
+    wrong = typed.("Hi {nombree}, we pack it.")
+    assert wrong =~ "{nombree} is not a word this email knows"
+    assert wrong =~ "or no braces: {name}"
+    refute typed.("Hi {name}, we pack it.") =~ "is not a word this email knows"
+    refute typed.("Hi {na") =~ "is not a word this email knows"
+  end
+
   defp written(site) do
     {:ok, kind} = Kind.fetch("confirm", site.id)
     Templates.written(kind, Templates.of("confirm", site.id), "en", site.id)

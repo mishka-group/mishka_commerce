@@ -4,7 +4,8 @@
 
 defmodule MishkaCommerce.Mail.Area do
   @moduledoc """
-  The mail area: the emails a store sends (`MishkaCommerce.Mail`), the admin page Emails, and the pages their links open.
+  The mail area: the emails a store sends (`MishkaCommerce.Mail`), the admin page Emails, and what is behind their links
+  (`MishkaCommerce.Mail.LinkPages`).
   """
 
   @behaviour MishkaCommerce.Area
@@ -25,6 +26,12 @@ defmodule MishkaCommerce.Mail.Area do
       Hooks.Failed,
       Hooks.NotConfigured,
       Hooks.Words,
+      Hooks.Page.Source,
+      Hooks.Page.Records,
+      Hooks.Page.Seo,
+      Hooks.Page.Head,
+      Hooks.Page.Headers,
+      Hooks.Page.Preview,
       Hooks.Team.Placed,
       Hooks.Team.Low
     ]
@@ -39,16 +46,24 @@ defmodule MishkaCommerce.Mail.Area do
   end
 
   def routes(:api) do
-    for {verb, path, action} <- [
-          {:get, "/commerce/emails/order/:key", :order},
-          {:get, "/commerce/emails/pay/:key", :pay},
-          {:post, "/commerce/emails/pay/:key", :go_to_pay},
-          {:get, "/commerce/emails/stop/:key", :stop},
-          {:post, "/commerce/emails/stop/:key", :stopped},
-          {:get, "/commerce/back-in-stock/confirm/:key", :confirm},
-          {:post, "/commerce/back-in-stock/confirm/:key", :confirmed}
-        ],
-        do: {verb, path, MailController, action, private: %{accepts: :any}}
+    opened =
+      for {path, kind} <- [
+            {"/commerce/emails/order/:token", :order},
+            {"/commerce/emails/pay/:token", :pay},
+            {"/commerce/emails/stop/:token", :stop},
+            {"/commerce/back-in-stock/confirm/:token", :confirm}
+          ],
+          do: {:get, path, MailController, :open, private: %{accepts: :any, commerce_link: kind}}
+
+    pressed =
+      for {path, action} <- [
+            {"/commerce/emails/pay/:token", :go_to_pay},
+            {"/commerce/emails/stop/:token", :stopped},
+            {"/commerce/back-in-stock/confirm/:token", :confirmed}
+          ],
+          do: {:post, path, MailController, action, private: %{accepts: :any}}
+
+    opened ++ pressed
   end
 
   def routes(_type), do: []

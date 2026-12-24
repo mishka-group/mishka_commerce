@@ -22,6 +22,7 @@ defmodule MishkaCommerce.Mail.Sending do
     Goods,
     Html,
     Kind,
+    LinkPages,
     Links,
     Moments,
     Plain,
@@ -120,9 +121,12 @@ defmodule MishkaCommerce.Mail.Sending do
   defp agreed(kind, %{site_id: site_id}, to), do: quiet(kind, to, site_id)
 
   defp quiet(kind, to, site_id) do
-    if to && Kind.stoppable?(kind) && Mailboxes.quiet?(to, site_id),
-      do: {:skip, :stopped},
-      else: :ok
+    cond do
+      is_nil(to) or not Kind.stoppable?(kind) -> :ok
+      Mailboxes.quiet?(to, site_id) -> {:skip, :stopped}
+      LinkPages.stoppable?(site_id) -> :ok
+      true -> {:skip, :no_stop_page}
+    end
   end
 
   defp customer(%{customer_id: nil}), do: nil
@@ -195,12 +199,12 @@ defmodule MishkaCommerce.Mail.Sending do
     end
   end
 
-  defp link(%{key: kind}, %{key: key, site_id: site_id}, %{})
+  defp link(%{key: kind}, %{key: key, language: language, site_id: site_id}, %{})
        when kind in @to_pay,
-       do: {:ok, Links.pay(key, site_id)}
+       do: {:ok, Links.pay(key, language, site_id)}
 
-  defp link(%{advert: false}, %{key: key, site_id: site_id}, %{}),
-    do: {:ok, Links.order(key, site_id)}
+  defp link(%{advert: false}, %{key: key, language: language, site_id: site_id}, %{}),
+    do: {:ok, Links.order(key, language, site_id)}
 
   defp link(_kind, %{language: language, site_id: site_id}, _order),
     do: {:ok, Links.shop(language, site_id)}
@@ -276,7 +280,7 @@ defmodule MishkaCommerce.Mail.Sending do
 
   defp stop_button(email, nil), do: email
 
-  defp stop_button(email, %{href: href}) do
+  defp stop_button(email, %{at_once: href}) do
     email
     |> Swoosh.Email.header("List-Unsubscribe", "<#{href}>")
     |> Swoosh.Email.header("List-Unsubscribe-Post", "List-Unsubscribe=One-Click")

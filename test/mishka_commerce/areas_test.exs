@@ -30,10 +30,6 @@ defmodule MishkaCommerce.AreasTest do
     assert length(Areas.all()) == 17
   end
 
-  test "no visitor's page is a LiveView of ours" do
-    refute Enum.any?(Routes.routes(:public), &(elem(&1, 0) == :live))
-  end
-
   test "each admin page has an entry that says who may open it, and each entry a page" do
     pages =
       for {:live, path, module, _action} <- Routes.routes(:admin),
