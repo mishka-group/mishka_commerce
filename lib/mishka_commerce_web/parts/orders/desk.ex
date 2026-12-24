@@ -63,7 +63,9 @@ defmodule MishkaCommerceWeb.Parts.Orders.Desk do
       field :held, struct(), enforce: true, doc: "Only held on a card."
       field :too_much, struct(), enforce: true
       field :fees, struct(), enforce: false, doc: "What the providers took, when they say it."
+      field :tax, struct(), enforce: false, doc: "What of the money the store hands on as tax."
       field :kept, struct(), enforce: true
+      field :so_far, boolean(), default: false, doc: "Whether more of its money is still to come."
       field :by_hand, boolean(), default: false, doc: "Whether a person hands the money back."
     end
 
@@ -231,19 +233,23 @@ defmodule MishkaCommerceWeb.Parts.Orders.Desk do
     figures = Pay.figures(site_id, id, total, if(order.test, do: :test, else: :live))
     fees = for %{fee: %Money{} = fee} <- payments, do: fee
     fee = Amount.total(fees, total.currency)
-    gone = figures.refunded |> Money.add!(figures.going_back) |> Money.add!(fee)
+    stays = Amount.left(figures.paid, Money.add!(figures.refunded, figures.going_back))
+    tax = tax_of(order, stays)
+    missing = Path.missing(order)
 
     %{
       total: total,
       paid: figures.paid,
       refunded: figures.refunded,
       going_back: figures.going_back,
-      missing: Path.missing(order),
+      missing: missing,
+      so_far: Money.positive?(missing) and order.state != :ended,
       left: GivingBack.left(order),
       held: GivingBack.held(order),
       too_much: Changing.too_much(order),
       fees: fees != [] && fee,
-      kept: Amount.left(figures.paid, gone),
+      tax: Money.positive?(tax) && tax,
+      kept: Amount.left(stays, Money.add!(fee, tax)),
       by_hand:
         Enum.any?(
           payments,
@@ -251,6 +257,16 @@ defmodule MishkaCommerceWeb.Parts.Orders.Desk do
         )
     }
     |> Map.reject(fn {_name, value} -> value == false end)
+  end
+
+  defp tax_of(%{total: total, tax_total: tax}, stays) do
+    if Money.zero?(total) or Money.zero?(tax),
+      do: Money.zero(total),
+      else:
+        tax
+        |> Money.mult!(Money.min!(stays, total).amount)
+        |> Money.div!(total.amount)
+        |> Amount.round()
   end
 
   ## The buyer

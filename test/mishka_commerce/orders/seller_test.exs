@@ -9,6 +9,7 @@ defmodule MishkaCommerce.Orders.SellerTest do
 
   import MishkaCommerce.Test.Buyers, only: [customer: 3]
   import MishkaCommerce.Test.Catalogue, only: [live: 2, variant: 2]
+  import MishkaCommerce.Test.Delivery, only: [pickup: 2, rate: 3, zone: 3]
   import MishkaCommerce.Test.Pay, only: [by_hand?: 0, connected: 3]
   import MishkaCommerce.Test.Sales
   import MishkaCommerce.Test.Shop, except: [orders: 1, paid: 3]
@@ -18,7 +19,7 @@ defmodule MishkaCommerce.Orders.SellerTest do
   alias MishkaCmsCore.Test.Text
   alias MishkaCommerce.{Events, Test}
   alias MishkaCommerce.Helpers.Shapes
-  alias MishkaCommerce.Orders.{Changing, Counting, Making, Order, Paying}
+  alias MishkaCommerce.Orders.{Changing, Counting, Making, NewForm, Order, Paying}
   alias MishkaCommerce.Test.{Orders, Provider, Shop}
 
   setup do
@@ -321,15 +322,52 @@ defmodule MishkaCommerce.Orders.SellerTest do
       world = customer(world, :mara, email: "mara@example.com")
       buyer = Test.Buyers.known(world, :mara)
       {:ok, _blocked} = MishkaCommerce.block_customer(buyer, "Never pays", as(world))
-      assert {:refuse, sentence} = made(world, %{})
+      assert {:refuse, :buyer, sentence} = made(world, %{})
       assert sentence =~ "blocked"
       assert MishkaCommerce.list_orders!(as(world)) == []
     end
 
     test "of more than there is says how many there are", %{world: world} do
       facts = %{lines: [%{variant_id: variant(world, :mug).id, quantity: 9}]}
-      assert {:refuse, sentence} = made(world, facts)
+      assert {:refuse, :stock, sentence} = made(world, facts)
       assert Text.unmarked(sentence) =~ "Only 5 of"
+    end
+  end
+
+  describe "the form of a new order" do
+    @here %{send: :sent, name: "Mara", line1: "1 Main", city: "Portland", country: "US"}
+
+    defp form(world, values) do
+      known = %{variant_id: variant(world, :mug).id, quantity: 1, pay: "later"}
+      Ash.create(NewForm, Map.merge(known, values), as(world))
+    end
+
+    defp fields({:error, %{errors: errors}}), do: Enum.map(errors, & &1.field)
+
+    test "says a refusal at the field it is about", %{world: world} do
+      world = world |> zone(:home, ["US"]) |> rate(:post, :home)
+      assert fields(form(world, %{@here | country: "AQ"})) == [:country]
+      assert fields(form(world, Map.take(@here, [:send]))) == [:country]
+      assert fields(form(world, %{quantity: 9})) == [:quantity]
+      assert fields(form(world, %{variant_id: Ash.UUID.generate()})) == [:variant_id]
+
+      customer = customer(world, :mara, email: "mara@example.com")
+      buyer = Test.Buyers.known(customer, :mara)
+      {:ok, _blocked} = MishkaCommerce.block_customer(buyer, "Never pays", as(world))
+      assert fields(form(world, %{email: "mara@example.com"})) == [:email]
+      assert fields(form(untaxable(world), %{})) == [:tax]
+      assert MishkaCommerce.list_orders!(as(world)) == []
+    end
+
+    test "sends what is to be sent, though a pickup costs nothing", %{world: world} do
+      world = pickup(world, :studio)
+      assert fields(form(world, @here)) == [:country]
+
+      world = world |> zone(:home, ["US"]) |> rate(:post, :home)
+      assert {:ok, %{order_id: id}} = form(world, @here)
+      order = MishkaCommerce.get_order!(id, as(world))
+      assert Shapes.at(order.delivery, :kind) == "rate"
+      assert plain(order).delivery_price == "6.00"
     end
   end
 

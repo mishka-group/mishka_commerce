@@ -99,21 +99,36 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderHistory do
   defp event(:look_again, _event),
     do: {gettext("The risk is to be looked at again"), "shield", :warn}
 
-  defp money("paid", facts),
-    do: {gettext("{$paid} came in", paid: said(facts, "paid")), "coin", :ok}
-
-  defp money("part_paid", facts),
-    do:
-      {gettext("{$paid} came in. It is not all of it", paid: said(facts, "paid")), "coin", :warn}
-
   defp money("held", _facts), do: {gettext("The money is held on the card"), "card", :info}
-
-  defp money(state, facts) when state in ["partly_refunded", "refunded"],
-    do: {gettext("{$back} went back to the buyer", back: said(facts, "refunded")), "back", :info}
 
   defp money("failed", _facts), do: {gettext("The payment failed"), "warn", :bad}
   defp money("on_delivery", _facts), do: {gettext("It is paid at the door"), "truck", :info}
-  defp money(_waits, _facts), do: {gettext("Waits for its money"), "clock", :mute}
+  defp money("awaiting", _facts), do: {gettext("Waits for its money"), "clock", :mute}
+
+  defp money(state, facts) do
+    cond do
+      any?(facts, "more_refunded") ->
+        {gettext("{$back} went back to the buyer", back: said(facts, "more_refunded")), "back",
+         :info}
+
+      not any?(facts, "more_paid") ->
+        {gettext("Its money was counted again"), "coin", :info}
+
+      state == "part_paid" ->
+        {gettext("{$paid} came in. It is not all of it", paid: said(facts, "more_paid")), "coin",
+         :warn}
+
+      true ->
+        {gettext("{$paid} came in", paid: said(facts, "more_paid")), "coin", :ok}
+    end
+  end
+
+  defp any?(facts, name) do
+    case Amount.held(facts[name]) do
+      nil -> false
+      amount -> Money.positive?(amount)
+    end
+  end
 
   defp said(facts, name) do
     case Amount.held(facts[name]) do

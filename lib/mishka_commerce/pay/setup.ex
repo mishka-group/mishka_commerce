@@ -65,6 +65,9 @@ defmodule MishkaCommerce.Pay.Setup do
 
   def missing(_not_on), do: []
 
+  defp unreadable(%{secret_key: false}),
+    do: [gettext("No keys are saved, so nobody can pay. Paste the keys of your provider.")]
+
   defp unreadable(kept) do
     if Enum.any?(kept, &match?({_name, :unreadable}, &1)),
       do: [
@@ -72,6 +75,8 @@ defmodule MishkaCommerce.Pay.Setup do
       ],
       else: []
   end
+
+  defp no_secret(%{secret_key: false}, _provider), do: []
 
   defp no_secret(%{webhook_secret: false}, provider) do
     case Provider.capable(provider, :webhook) do
