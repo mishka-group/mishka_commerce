@@ -37,9 +37,12 @@ grep -rn "# TODO" lib
 - "Check and repair" opens the core's modal, which draws with a kit's modal: the button comes with the
   shop's kit (lane 4.3, #7). Until then the same checks are in the CMS's own "check and repair" window.
 
-- Against the design, for lane 5.4: the subtitle "All of {store} on one page..."; the header's "Store details"
-  button; the "Needs you" line and its "all clear" pill; the empty state in the middle with its 36 px tick; the
-  "Settings" button is 32 px high on a phone and should be 44.
+- No card shows what no row holds yet, and none is drawn empty. Each comes with its lane: the funnel from visit to order and carts
+  left (5.1, 6.3), returns (6.2), parcels, labels and the days from paid to sent (6.1), fees, the cost of goods and "what the store
+  keeps" (7.1, ADR 0090), the channels of an order, the slowest sellers, marks of what happened on the chart (#23).
+- Not on the page: "Import / Export" (8.1), "Ask Automation" (2.1), and a goal for All stores (the goals are in several currencies).
+- "Pages seen" and the words buyers search for are of days in UTC, everything else is of the store's own day.
+- An export of the numbers and a link that opens the chart as a table come with Reports (7.x, #25).
 
 ## Storefront and the shop
 
@@ -103,14 +106,14 @@ grep -rn "# TODO" lib
   money. On the page of an order: "Send the receipt again" and "Tell the buyer", which are `send_letter_again/1` and `Mail.post/3` now. Import / Export (8.1).
   Invoices: a plugin adds them to Documents (`Plugin.OrderDocument`).
 - Tax that was told to a tax service is not told again after an order is changed: `pay/tax_registration.ex` has no call for a
-  correction. The numbers lane, before a store collects tax through a service.
+  correction. Lane 7.1, before a store collects tax through a service.
 - The search of the orders reads every row (about a second with 100,000 orders). A trigram index needs `pg_trgm`, which a host has to allow.
 - An order the buyer has already is done once it is paid, and its pieces stay "held" like those of every order that was sent: they leave
   the shelf with fulfilment (6.1).
 - The tax of an order that is handed over is asked with the store's country alone: a store has no address in parts, and a tax service of
   the United States wants a postcode. It is refused with that reason until Settings holds one.
 - New order takes one product; more are added with "Change this order".
-- What a payment's order is, and the tax collected, on the pages of money: the numbers lane.
+- What a payment's order is, and the tax collected (`DayTotal.tax_total` holds it), on the pages of money: lane 7.1.
 - What a courier says passes the steps between, a plugin's own too: its `ready/2` is not asked, and no history line and no
   `step_done` tells of a step that was passed. Lane 6.1.
 - An order with nothing to send goes Packed and Shipped all the same. Its lines say `delivered: false`, and `Path.goes?/2` is the one place to
@@ -182,7 +185,7 @@ grep -rn "# TODO" lib
 
 ## Customers and One customer
 
-- Drawn when their lane lands, and by nothing until then. The numbers lane: the tiles "Come back", "Worth over time"
+- Drawn when their lane lands, and by nothing until then. Over `Numbers.buyers/3` and the orders (7.1): the tiles "Come back", "Worth over time"
   and "Average order", the columns Orders, Spent and Last order, "Spent most first", the groups, and on One
   customer "What they like". "How a group fills itself" comes with the groups. Import / Export (6.1). Privacy (6.3): "Send them their data" and "Erase this person".
   Email (the mail lane): "Email" and "Email them".
@@ -213,8 +216,8 @@ grep -rn "# TODO" lib
 - Drawn when their lane lands, and by nothing until then. Fulfilment (6.1): the parcels of 30 days, what buyers paid beside what
   the postage cost, the days promised and real, "Latest parcels", the card "A parcel to", the cost of a label in "Try a cart", the
   card about customs, "Buy label" and "Open Fulfilment" of a courier, "Insure parcels".
-  Import / Export (8.1). How many visitors come from a country with no zone: the numbers lane.
-- "Picked %" of a rate, the share of buyers who took it, needs orders: lane 5.4 counts `delivery.key` of the snapshots. The line
+  Import / Export (8.1). How many visitors come from a country with no zone: Reports (7.x).
+- "Picked %" of a rate, the share of buyers who took it, needs orders: Reports (7.x) counts `delivery.key` of the snapshots. The line
   "Courier" of the card "This zone" needs a courier of a zone, and a rate has none (ADR 0030): lane 6.1, once a label is bought for it.
 - No plugin that measures a distance ships with Commerce, so local delivery by a distance waits for one
   (`MishkaCommerce.Plugin.Distance`).
@@ -225,8 +228,8 @@ grep -rn "# TODO" lib
 
 ## Extend, One plugin and Developers
 
-- Drawn when their lane lands, and by nothing until then. The Overview (5.4) and Reports (8.x): a plugin's card and its report, the two
-  parts of "Done when" in #15 that have no page yet. The API (8.4): its address, the base, the limits and "Try it"; a key opens nothing
+- Drawn when their lane lands, and by nothing until then. Reports (7.x): a plugin's report, the
+  part of "Done when" in #15 that has no page yet. The API (8.4): its address, the base, the limits and "Try it"; a key opens nothing
   until then. Automation (7.x): its triggers and steps. Import / Export (8.1): the button of Deliveries.
 - The events `order.refunded` and the rest are told as their notices are; one that no code tells yet is listed as "Not yet"
   (`MishkaCommerce.Extend.Outward`). The lane that tells it gives it its notice there and its body in `Extend.Body`.
