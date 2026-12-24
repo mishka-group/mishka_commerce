@@ -17,8 +17,8 @@ defmodule MishkaCommerce.Orders.Counts do
 
   import Ash.Expr
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Helpers.Reader
-  alias MishkaCommerce.Money
   alias MishkaCommerce.Orders.{Order, OrderList}
   alias MishkaCommerce.Store.StoreProfile
 
@@ -69,8 +69,7 @@ defmodule MishkaCommerce.Orders.Counts do
 
   defp sums(currencies, which, name) do
     for {currency, slot} <- Enum.zip(currencies, @slots[name]) do
-      {slot, :sum,
-       field: :kept_minor, query: [filter: expr(currency == ^currency and ^which)], default: 0}
+      {slot, :sum, field: :worth, query: [filter: expr(total[:currency] == ^currency and ^which)]}
     end
   end
 
@@ -78,10 +77,9 @@ defmodule MishkaCommerce.Orders.Counts do
     only? = match?([_one], currencies)
 
     for {currency, slot} <- Enum.zip(currencies, @slots[name]),
-        minor = sums[slot] || 0,
-        minor > 0 or only? do
-      {:ok, money} = Money.new(minor, currency)
-      money
+        amount = Amount.of(currency, sums[slot] || 0),
+        Money.positive?(amount) or only? do
+      amount
     end
   end
 

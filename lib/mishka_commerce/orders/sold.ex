@@ -8,9 +8,11 @@ defmodule MishkaCommerce.Orders.Sold do
   what went back to a buyer is not spent. An amount is of the orders in the currency asked for.
   """
 
+  import Ash.Expr
+
   require Ash.Query
 
-  alias MishkaCommerce.Money
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Orders.{Order, OrderLine}
 
   @type to_buyer :: %{
@@ -24,7 +26,7 @@ defmodule MishkaCommerce.Orders.Sold do
   @doc "How often a customer of the store ordered, what they spent, what an order of theirs costs usually, and when the last was."
   @spec to_buyer(String.t(), String.t(), String.t()) :: to_buyer()
   def to_buyer(customer_id, currency, site_id) do
-    here = [filter: [currency: currency]]
+    here = [filter: expr(total[:currency] == ^currency)]
 
     counted =
       Order
@@ -33,7 +35,7 @@ defmodule MishkaCommerce.Orders.Sold do
         [
           {:orders, :count},
           {:here, :count, query: here},
-          {:spent, :sum, field: :kept_minor, query: here},
+          {:spent, :sum, field: :worth, query: here},
           {:last_at, :max, field: :placed_at}
         ],
         tenant: site_id,
@@ -45,7 +47,7 @@ defmodule MishkaCommerce.Orders.Sold do
     %{
       orders: counted.orders,
       spent: spent,
-      average: if(counted.here > 0, do: %{spent | minor: div(spent.minor, counted.here)}),
+      average: if(counted.here > 0, do: spent |> Money.div!(counted.here) |> Amount.round()),
       last_at: counted.last_at
     }
   end
@@ -61,7 +63,7 @@ defmodule MishkaCommerce.Orders.Sold do
         [
           {:orders, :count, field: :order_id, uniq?: true},
           {:units, :sum, field: :quantity},
-          {:sales, :sum, field: :total_minor, query: [filter: [currency: currency]]}
+          {:sales, :sum, field: :worth, query: [filter: expr(total[:currency] == ^currency)]}
         ],
         tenant: site_id,
         authorize?: false
@@ -74,8 +76,5 @@ defmodule MishkaCommerce.Orders.Sold do
     }
   end
 
-  defp money(minor, currency) do
-    {:ok, money} = Money.new(minor || 0, currency)
-    money
-  end
+  defp money(sum, currency), do: Amount.of(currency, sum || 0)
 end

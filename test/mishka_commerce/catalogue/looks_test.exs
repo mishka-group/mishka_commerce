@@ -216,8 +216,8 @@ defmodule MishkaCommerce.Catalogue.LooksTest do
       reference: "one",
       name: "Mug",
       quantity: 1,
-      unit_minor: 5000,
-      total_minor: 5000,
+      unit: Money.new(:USD, 50),
+      total: Money.new(:USD, 50),
       product_id: product_id,
       variant_id: id,
       option_values: %{"Glaze" => "Moss"}

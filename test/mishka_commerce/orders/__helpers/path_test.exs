@@ -5,6 +5,7 @@
 defmodule MishkaCommerce.Orders.Helpers.PathTest do
   use ExUnit.Case, async: true
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Orders.Helpers.Path
 
   @steps for {key, on?} <- [
@@ -17,9 +18,11 @@ defmodule MishkaCommerce.Orders.Helpers.PathTest do
              ],
              do: %{key: key, label: String.capitalize(key), on?: on?}
 
+  defp usd(amount), do: Amount.of("USD", amount)
+
   defp order(at, more \\ %{}) do
     %{step_key: at, state: :open, payment_state: :paid, delivery: nil}
-    |> Map.merge(%{total_minor: 5000, paid_minor: 5000, currency: "USD", goes_on_unpaid_at: nil})
+    |> Map.merge(%{total: usd(50), paid: usd(50), goes_on_unpaid_at: nil})
     |> Map.merge(more)
   end
 
@@ -68,7 +71,7 @@ defmodule MishkaCommerce.Orders.Helpers.PathTest do
   end
 
   test "a part of the money moves nothing, until a person says so" do
-    part = %{payment_state: :part_paid, paid_minor: 1}
+    part = %{payment_state: :part_paid, paid: usd("0.01")}
     assert {:refuse, sentence} = goes(:next, order("paid", part), "packed")
     assert sentence =~ "49.99" and sentence =~ "50.00"
     assert {:refuse, _short} = goes(:any, order("placed", part), "shipped")
@@ -86,7 +89,11 @@ defmodule MishkaCommerce.Orders.Helpers.PathTest do
         do:
           assert(
             {:ok, _step} =
-              goes(:any, order("shipped", %{payment_state: state, paid_minor: 1}), "delivered")
+              goes(
+                :any,
+                order("shipped", %{payment_state: state, paid: usd("0.01")}),
+                "delivered"
+              )
           )
   end
 

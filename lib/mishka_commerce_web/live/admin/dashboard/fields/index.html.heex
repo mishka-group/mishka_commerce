@@ -186,9 +186,7 @@ SPDX-License-Identifier: Apache-2.0
     resource={Field}
     current_user={@current_user}
     title={gettext("Add a field")}
-    sub={
-      gettext("For the records of {$store}. Another store has its own fields.", store: @site_name)
-    }
+    sub={gettext("Only {$store} has it. Another store has its own fields.", store: @site_name)}
     icon="plus"
     width={640}
     save={gettext("Add the field")}

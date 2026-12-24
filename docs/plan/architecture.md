@@ -177,8 +177,8 @@ a page issue wins); `CollectionItem`, `BatchLine`, `Hold`, `Refund`, `SegmentMem
 
 ## 4. Resources
 
-Every row has `id`, `site_id`, `inserted_at`, `updated_at` unless said. Money is a pair
-`<name>_minor :integer` and one `currency :string` per row (section 5). "SM" marks an
+Every row has `id`, `site_id`, `inserted_at`, `updated_at` unless said. Money is
+`<name>` of the type `MishkaCommerce.Amount` (ADR 0050). "SM" marks an
 AshStateMachine. "Log" marks a resource in the AshEvents log. Indexes are named for the read that
 needs them; add one only with that read.
 
@@ -186,7 +186,7 @@ needs them; add one only with that read.
 
 | Resource | Attributes | Identities and indexes | Notes |
 |---|---|---|---|
-| `StoreProfile` | `currency`, `time_zone`, `legal_name`, `address` (plain text of at most 200, as #55 draws it), `phone`, `order_prefix`, `last_order_number`, `last_invoice_number`, `last_credit_note_number`, `state` (`setting_up`, `open`, `paused`, `closed`), `paused_reason`, `goal_minor`, `plan`, `coming_plan`, `home_country`, `weight_unit` | unique `[:site_id]` | Log. One row a store, made by `:install` alone, so it has no create form. `legal_name` and `address` are empty until its keeper fills them, which its form then asks for. Counters move only by atomic update inside the action that uses the number. Every plain switch is a core setting, not a column (ADR 0010) |
+| `StoreProfile` | `currency`, `time_zone`, `legal_name`, `address` (plain text of at most 200, as #55 draws it), `phone`, `order_prefix`, `last_order_number`, `last_invoice_number`, `last_credit_note_number`, `state` (`setting_up`, `open`, `paused`, `closed`), `paused_reason`, `goal`, `plan`, `coming_plan`, `home_country`, `weight_unit` | unique `[:site_id]` | Log. One row a store, made by `:install` alone, so it has no create form. `legal_name` and `address` are empty until its keeper fills them, which its form then asks for. Counters move only by atomic update inside the action that uses the number. Every plain switch is a core setting, not a column (ADR 0010) |
 | `ShownCurrency` | `code`, `rate` (one unit of the store's currency in it, 8 decimals), `rate_from` (the currency it was typed for), `rate_at`, `on` | unique `[:site_id, :code]` | Log. A currency a visitor reads prices in; never used for a charge |
 | `SavedView` | `page` (the list key), `name`, `filters` (dynamic_field), `columns`, `sort`, `scope` (`mine`, `store`), `user_id`, `position` | unique `[:site_id, :page, :user_id, :name]` | used by every list and by Reports |
 
@@ -197,7 +197,7 @@ needs them; add one only with that read.
 | `Product` | `kind` (text, a product kind key: `physical` by default), `status` (`draft`, `live`, `hidden`, `archived`), `type`, `customs_code`, `tax_kind`, `count_stock`, `sold_out_way` (`stop`, `pre_order`, `tell_me`), `pre_order_ship_by`, `pre_order_cap`, `set_price_way`, `set_percent_off`, `related_way`, `tags`, `custom` (dynamic_field), `kind_data` (dynamic_field, owned by the kind's plugin), `published_at`, `draft_step`, `version` | has_many variants, texts, photos, option types, parts, related; many_to_many collections through `CollectionItem` | index `[:site_id, :status, :inserted_at]`, `[:site_id, :type]`, GIN on `tags` | Log. Its parts are written only by its own save (ADR 0019). `:publish` asks `commerce:product:before_publish`. A wizard draft is `status: :draft` with `draft_step` |
 | `ProductText` | `language`, `name`, `tagline`, `description`, `slug`, `former_slugs`, `seo_title`, `seo_description`, `state` (`live`, `draft`) | belongs_to product | unique `[:product_id, :language]`; unique `[:site_id, :language, :slug]` | one row a language; no row is "not translated". The address is one a language (ADR 0019) |
 | `OptionType` | `name`, `values` (list), `position` | belongs_to product | unique `[:product_id, :name]` | at most 3 a product |
-| `Variant` | `sku`, `option_values` (map), `price_minor`, `compare_at_minor`, `cost_minor`, `barcode`, `weight_grams`, `low_from`, `position`, `active`, `kind_data`, `version` | belongs_to product; has_many stock levels | unique `[:site_id, lower(sku)]`; unique `[:product_id, :option_values]`; index `[:site_id, :barcode]` | Log. A product always has at least one, and 24 at most |
+| `Variant` | `sku`, `option_values` (map), `price`, `compare_at`, `cost`, `barcode`, `weight_grams`, `low_from`, `position`, `active`, `kind_data`, `version` | belongs_to product; has_many stock levels | unique `[:site_id, lower(sku)]`; unique `[:product_id, :option_values]`; index `[:site_id, :barcode]` | Log. A product always has at least one, and 24 at most |
 | `Photo` | `media_id` (the core's media row), `alt`, `position`, `variant_id` | belongs_to product | index `[:product_id, :position]` | no file of our own |
 | `Bundle` | `quantity` | belongs_to `product` (the set), belongs_to `part_variant` | unique `[:product_id, :part_variant_id]` | a set has no stock level; "to sell" is the smallest of `part to sell / quantity` |
 | `RelatedProduct` | `position`, `source` (`hand`, `bought_together`) | product, related product | unique pair | |
@@ -227,29 +227,29 @@ store may write to an address (ADR 0025). Every email that is not about an order
 |---|---|---|
 | `InboxEvent` | as `MishkaPay.Ash.Resource` `kind :inbox` gives | global. Identity `[:provider, :event_id]` today; the pay lane adds the tenant (build order) |
 | `WebhookRejection` | `kind :webhook_rejection` | global; listed on One provider (#36) |
-| `Payment` | `kind :payment` plus `order_id`, `cart_id`, `key_set` (`test`, `live`), `way` (the provider method), `fee_minor`, `risk_level` | tenant by `site_id`; unique `[:provider, :provider_id]`. Written only by its sync actions |
-| `Checkout` | one attempt to pay: `cart_id`, `cart_version`, `attempt`, `snapshot` (frozen, sensitive), `total_minor`, `currency`, `provider`, `method`, `key_set`, `state` (ADR 0020), `payment_id`, `order_id`, `for_order_id` (it pays an order that is there) | unique: one payable attempt of a cart, one order of a cart, one cart of an order | written before the provider is asked; its id is the `reference` |
+| `Payment` | `kind :payment` plus `order_id`, `cart_id`, `key_set` (`test`, `live`), `way` (the provider method), `fee`, `risk_level` | tenant by `site_id`; unique `[:provider, :provider_id]`. Written only by its sync actions |
+| `Checkout` | one attempt to pay: `cart_id`, `cart_version`, `attempt`, `snapshot` (frozen, sensitive), `total`, `currency`, `provider`, `method`, `key_set`, `state` (ADR 0020), `payment_id`, `order_id`, `for_order_id` (it pays an order that is there) | unique: one payable attempt of a cart, one order of a cart, one cart of an order | written before the provider is asked; its id is the `reference` |
 | `Dispute` | `kind :dispute` plus `order_id` | Stripe only today |
-| `Refund` | `amount_minor`, `currency`, `reason`, `way` (`provider`, `by_hand`, `store_credit`), `state` SM (`pending`, `sent`, `failed`), `provider_ref`, `restock`, `email_buyer`, `actor_id`, `failure` | belongs_to order, payment, return (optional). The row is made first, and its id is the `reference` of `MishkaPay.refund/1` (section 6) |
+| `Refund` | `amount`, `currency`, `reason`, `way` (`provider`, `by_hand`, `store_credit`), `state` SM (`pending`, `sent`, `failed`), `provider_ref`, `restock`, `email_buyer`, `actor_id`, `failure` | belongs_to order, payment, return (optional). The row is made first, and its id is the `reference` of `MishkaPay.refund/1` (section 6) |
 | `TaxRegistration` | `country`, `region`, `tax_number`, `state`, `provider_ref` | mirrors the provider's registration |
 
 ### carts
 
 | Resource | Attributes | Identities and indexes | Notes |
 |---|---|---|---|
-| `Cart` | `state` SM (`open`, `checking_out`, `ordered`, `left`, `won_back`, `deleted`), `stage` (`cart`, `address`, `delivery`, `payment`), `visitor_key_hash`, `customer_id`, `email` (sensitive), `language`, `currency`, `device`, `came_from`, `ship_to` (guarded sub_field), `delivery_choice` (guarded), `discount_code`, `credit_minor`, `snapshot` (guarded, section 5; the working one: each `Pay.Checkout` keeps its own frozen copy, and the order is written from that), `checkout_ref`, `checkout_attempt`, `left_at`, `reminded_count`, `offer_code`, `key_set` | partial unique `[:site_id, :visitor_key_hash] where state in [:open, :checking_out]`; same for `customer_id`; index `[:site_id, :state, :updated_at]` | not in the log (personal data, short life) |
-| `CartLine` | `quantity`, `unit_price_minor`, `price_source` (`catalogue` or the plugin key that changed it), `custom` | unique `[:cart_id, :variant_id]` | `commerce:cart:before_add` may change the price or refuse |
+| `Cart` | `state` SM (`open`, `checking_out`, `ordered`, `left`, `won_back`, `deleted`), `stage` (`cart`, `address`, `delivery`, `payment`), `visitor_key_hash`, `customer_id`, `email` (sensitive), `language`, `currency`, `device`, `came_from`, `ship_to` (guarded sub_field), `delivery_choice` (guarded), `discount_code`, `credit`, `snapshot` (guarded, section 5; the working one: each `Pay.Checkout` keeps its own frozen copy, and the order is written from that), `checkout_ref`, `checkout_attempt`, `left_at`, `reminded_count`, `offer_code`, `key_set` | partial unique `[:site_id, :visitor_key_hash] where state in [:open, :checking_out]`; same for `customer_id`; index `[:site_id, :state, :updated_at]` | not in the log (personal data, short life) |
+| `CartLine` | `quantity`, `unit_price`, `price_source` (`catalogue` or the plugin key that changed it), `custom` | unique `[:cart_id, :variant_id]` | `commerce:cart:before_add` may change the price or refuse |
 | `CartReminder` | `step` (1, 2), `sent_at`, `by` (`rule`, user id), `opened_at`, `code`, `mail_delivery_id` | unique `[:cart_id, :step]` | the identity is why a reminder is sent once |
 
 ### orders
 
 | Resource | Attributes | Identities and indexes | Notes |
 |---|---|---|---|
-| `Order` | `number`, `cart_id`, `customer_id`, `email`, `language`, `currency`, `payment_state` (`awaiting`, `paid`, `partly_refunded`, `refunded`, `failed`, `cancelled`), `step_key`, `step_since`, `hold_reason` (`risk`, `amount_mismatch`, `plugin`, `by_hand`, nil), `test`, `pickup_point_id`, `delivery_way`, `ship_to` and `bill_to` (guarded), `items_minor`, `discount_minor`, `delivery_minor`, `tax_minor`, `total_minor`, `refunded_minor`, `due_minor`, `tax_included`, `discount_code`, `way_to_pay`, `provider`, `channel` (`shop`, `admin`, `import`, `api`), `placed_at`, `custom` | unique `[:site_id, :number]`; unique `[:site_id, :cart_id]` (nil allowed many); index `[:site_id, :payment_state, :placed_at]`, `[:site_id, :step_key]`, `[:customer_id, :placed_at]` | Log. Totals are frozen at place; only `:change`, `:refund` and payment sync touch them |
-| `OrderLine` | `variant_id`, `product_id`, `name`, `variant_name`, `sku`, `kind`, `quantity`, `unit_price_minor`, `discount_minor`, `tax_minor`, `total_minor`, `weight_grams`, `state` (`to_pack`, `packed`, `sent`, `handed_over`, `given_back`, `sold_out`, `not_shipped`), `shipped_quantity`, `returned_quantity`, `fulfilment_ref`, `fulfilment_state`, `custom` | index `[:order_id]`, `[:site_id, :product_id, :inserted_at]` | names and prices are copies: a later product change never rewrites an order |
+| `Order` | `number`, `cart_id`, `customer_id`, `email`, `language`, `currency`, `payment_state` (`awaiting`, `paid`, `partly_refunded`, `refunded`, `failed`, `cancelled`), `step_key`, `step_since`, `hold_reason` (`risk`, `amount_mismatch`, `plugin`, `by_hand`, nil), `test`, `pickup_point_id`, `delivery_way`, `ship_to` and `bill_to` (guarded), `items`, `discount`, `delivery_price`, `tax_total`, `total`, `refunded`, `due`, `tax_included`, `discount_code`, `way_to_pay`, `provider`, `channel` (`shop`, `admin`, `import`, `api`), `placed_at`, `custom` | unique `[:site_id, :number]`; unique `[:site_id, :cart_id]` (nil allowed many); index `[:site_id, :payment_state, :placed_at]`, `[:site_id, :step_key]`, `[:customer_id, :placed_at]` | Log. Totals are frozen at place; only `:change`, `:refund` and payment sync touch them |
+| `OrderLine` | `variant_id`, `product_id`, `name`, `variant_name`, `sku`, `kind`, `quantity`, `unit_price`, `discount`, `tax`, `total`, `weight_grams`, `state` (`to_pack`, `packed`, `sent`, `handed_over`, `given_back`, `sold_out`, `not_shipped`), `shipped_quantity`, `returned_quantity`, `fulfilment_ref`, `fulfilment_state`, `custom` | index `[:order_id]`, `[:site_id, :product_id, :inserted_at]` | names and prices are copies: a later product change never rewrites an order |
 | `OrderEvent` | `kind` (`placed`, `paid`, `step`, `note`, `changed`, `refund`, `email`, `risk`, `hold`, `released`, `shipment`, `return`, `document`, `plugin`), `step_key`, `words` (a `gettext_noop` id and its values), `detail`, `actor_id`, `plugin_key`, `told_user_ids` | index `[:order_id, :inserted_at]`, `[:site_id, :inserted_at]` | insert only. It is the timeline, the Live view stream and the source of step times |
 | `FlowStep` | `key`, `name`, `first_name` (the built-in name), `kind` (`core`, `plugin`, `store`), `plugin_key`, `position`, `who` (a role key), `target_hours`, `buyer_sees`, `lane` (`pick`, `pack`, `packed`, `way`, nil), `active` | unique `[:site_id, :key]`; index `[:site_id, :position]` | install seeds the core steps `placed`, `paid`, `packed`, `shipped`, `delivered` (ADR 0008) |
-| `Document` | `kind` (`invoice`, `credit_note`), `number`, `order_id`, `refund_id`, `snapshot` (guarded: seller, buyer, lines, tax, totals, language), `total_minor`, `issued_at` | unique `[:site_id, :kind, :number]`; unique `[:refund_id]` | insert only. A test order gets none. The file is drawn from the snapshot on demand (ADR 0015) |
+| `Document` | `kind` (`invoice`, `credit_note`), `number`, `order_id`, `refund_id`, `snapshot` (guarded: seller, buyer, lines, tax, totals, language), `total`, `issued_at` | unique `[:site_id, :kind, :number]`; unique `[:refund_id]` | insert only. A test order gets none. The file is drawn from the snapshot on demand (ADR 0015) |
 
 ### delivery
 
@@ -259,7 +259,7 @@ store may write to an address (ADR 0025). Every email that is not about an order
 | `ShippingRate` | `name`, `kind` (text: `flat`, `by_weight`, `free_from`, or a plugin's), `settings` (guarded `conditional_field` by kind), `days_from`, `days_to`, `offered`, `position`, `carrier_id` | index `[:zone_id, :position]` | the example in `docs/agents/guarded-struct.md` is this shape |
 | `Carrier` | `key` (`own` or a plugin's), `name`, `tracking_url`, `active` | unique `[:site_id, :key]` | a carrier with live rates or labels is a plugin |
 | `PickupPoint` | `name`, `address`, `hours`, `ready_in_hours`, `active` | unique `[:site_id, :name]` | |
-| `Shipment` | `state` SM (`packed`, `ready_for_pickup`, `handed_over`, `on_its_way`, `delivered`, `problem`, `sent_back`, `cancelled`), `carrier_id`, `service`, `tracking_number`, `weight_grams`, `postage_minor`, `box`, `label_ref`, `label_bought_at`, `problem`, `trace_asked_at`, `delivered_at`, `email_tracking` | index `[:order_id]`, `[:site_id, :state]`, `[:site_id, :tracking_number]` | Log. `:buy_label` asks `commerce:shipment:before_label` and is final. A pickup shipment has no label action at all |
+| `Shipment` | `state` SM (`packed`, `ready_for_pickup`, `handed_over`, `on_its_way`, `delivered`, `problem`, `sent_back`, `cancelled`), `carrier_id`, `service`, `tracking_number`, `weight_grams`, `postage`, `box`, `label_ref`, `label_bought_at`, `problem`, `trace_asked_at`, `delivered_at`, `email_tracking` | index `[:order_id]`, `[:site_id, :state]`, `[:site_id, :tracking_number]` | Log. `:buy_label` asks `commerce:shipment:before_label` and is final. A pickup shipment has no label action at all |
 | `ShipmentLine` | `order_line_id`, `quantity` | unique `[:shipment_id, :order_line_id]` | the sum over an order line's shipments can never pass its quantity (atomic validation) |
 | `TrackingEvent` | `state`, `place`, `happened_at`, `source` (`carrier`, `by_hand`) | unique `[:shipment_id, :state, :happened_at]` | the identity makes a carrier's repeat harmless |
 
@@ -274,25 +274,25 @@ store may write to an address (ADR 0025). Every email that is not about an order
 
 | Resource | Attributes | Identities and indexes | Notes |
 |---|---|---|---|
-| `Customer` | `user_id` (the CMS user, optional for a guest), `email`, `name`, `local_name`, `phone`, `tags`, `blocked`, `block_reason`, `no_tax`, `tax_number`, `language`, `erased_at`, `merged_into_id`, `custom`; aggregates `orders_count`, `spent_minor`, `last_order_at` | unique `[:site_id, :email] where is_nil(erased_at)`; unique `[:site_id, :user_id]` | not in the AshEvents log; its story is `CustomerEvent` (ADR 0012). An account claims a guest's row by a proven email only (ADR 0021); a merge moves everything (ADR 0022). The aggregates over orders come with lane 4.1 |
+| `Customer` | `user_id` (the CMS user, optional for a guest), `email`, `name`, `local_name`, `phone`, `tags`, `blocked`, `block_reason`, `no_tax`, `tax_number`, `language`, `erased_at`, `merged_into_id`, `custom`; aggregates `orders_count`, `spent`, `last_order_at` | unique `[:site_id, :email] where is_nil(erased_at)`; unique `[:site_id, :user_id]` | not in the AshEvents log; its story is `CustomerEvent` (ADR 0012). An account claims a guest's row by a proven email only (ADR 0021); a merge moves everything (ADR 0022). The aggregates over orders come with lane 4.1 |
 | `Address` | guarded: `name`, `line1`, `line2`, `city`, `region`, `postcode`, `country`, `phone`; `default_ship`, `default_bill` | index `[:customer_id]` | removed on erase |
 | `CustomerNote` | `text`, `author_id` | | staff only |
 | `CustomerEvent` | `kind`, `facts` (ids, counts and amounts, never a word of the buyer), `actor_id` | index `[:customer_id, :inserted_at]` | insert only; never holds a value of the buyer |
 | `Consent` | `kind` (`email`, `sms`), `agreed`, `source`, `at`, `text_shown`, `withdrawn_at`, `withdrawn_source` | unique `[:customer_id, :kind]` | the only thing a reminder or a campaign asks |
 | `Segment` | `name`, `note`, `conditions` (guarded list of at most three: `field`, `op`, `value`; all of them hold) | unique `[:site_id, :name]` | Log. Conditions compile to an Ash filter over `Customer` and its aggregates; fields of a plugin join on `commerce:segments:fields` |
 | `SegmentMember` | `segment_id`, `customer_id`, `since` | unique pair | kept by a job so `commerce:segment:joined` and `left` can fire; the live count on the page is the filter itself |
-| `StoreCredit` | `amount_minor` (signed), `currency`, `kind` (`refund`, `by_hand`, `spent`, `expired`, `moved`), `source`, `reason`, `order_id`, `refund_id`, `actor_id`, `balance_after_minor` | index `[:customer_id, :inserted_at]`; unique `[:order_id] where kind == :spent`; unique `[:refund_id]` | a ledger: insert only. The balance is the sum, and a spend checks it under a row lock on the customer (ADR 0023) |
+| `StoreCredit` | `amount` (signed), `currency`, `kind` (`refund`, `by_hand`, `spent`, `expired`, `moved`), `source`, `reason`, `order_id`, `refund_id`, `actor_id`, `balance_after` | index `[:customer_id, :inserted_at]`; unique `[:order_id] where kind == :spent`; unique `[:refund_id]` | a ledger: insert only. The balance is the sum, and a spend checks it under a row lock on the customer (ADR 0023) |
 | `PrivacyRequest` | `kind` (`send_data`, `erase`), `state` SM (`asked`, `running`, `done`, `failed`), `asked_by`, `done_at`, `file_key` | index `[:site_id, :inserted_at]` | section 16 |
-| `Discount` | `name`, `kind` (text: `percent`, `amount`, `free_delivery`, `buy_x_get_y`, or a plugin's), `percent`, `amount_minor`, `buy_count`, `get_count`, `data` (a plugin's own settings), `currency`, `automatic`, `cart_from_minor`, `limit_total`, `once_per_customer`, `first_order_only`, `together` (`none`, `delivery`, `any`), `segment_id`, `product_ids`, `collection_ids`, `starts_on`, `ends_on`, `starts_at`, `ends_at`, `status` (`draft`, `on`, `paused`), `uses_count`, `removed_at` | | Log. `state` is worked out (ADR 0028) |
+| `Discount` | `name`, `kind` (text: `percent`, `amount`, `free_delivery`, `buy_x_get_y`, or a plugin's), `percent`, `amount`, `buy_count`, `get_count`, `data` (a plugin's own settings), `automatic`, `cart_from`, `limit_total`, `once_per_customer`, `first_order_only`, `together` (`none`, `delivery`, `any`), `segment_id`, `product_ids`, `collection_ids`, `starts_on`, `ends_on`, `starts_at`, `ends_at`, `status` (`draft`, `on`, `paused`), `uses_count`, `removed_at` | | Log. `state` is worked out (ADR 0028) |
 | `DiscountCode` | `code` (stored upper case), `batch`, `uses_count`, `limit`, `retired_at` | unique `[:site_id, :code]` where not retired | 500 codes are one bulk create |
-| `DiscountUse` | `order_id`, `discount_id`, `code_id`, `customer_id`, `amount_minor`, `day` | unique `[:order_id, :discount_id]`; unique `[:code_id, :order_id]` | written in the place transaction; a single-use code is taken by an atomic update of `uses_count` with `uses_count < limit` in the filter |
+| `DiscountUse` | `order_id`, `discount_id`, `code_id`, `customer_id`, `amount`, `day` | unique `[:order_id, :discount_id]`; unique `[:code_id, :order_id]` | written in the place transaction; a single-use code is taken by an atomic update of `uses_count` with `uses_count < limit` in the filter |
 
 ### numbers, mail, custom, extend, io
 
 | Resource | Attributes | Notes |
 |---|---|---|
-| `Numbers.DayTotal` | `day` (in the store's time zone), `currency`, `orders`, `sales_minor`, `items_minor`, `discount_minor`, `delivery_minor`, `tax_minor`, `refunds_minor`, `units`, `new_customers`, `carts_started`, `carts_left`, `carts_won`, `returns_asked`, `visits`, `product_views` | unique `[:site_id, :day, :currency]`. Moved by atomic increments (section 9) |
-| `Numbers.HourTotal` | `hour`, `orders`, `sales_minor` | unique `[:site_id, :hour]`; kept 14 days |
+| `Numbers.DayTotal` | `day` (in the store's time zone), `currency`, `orders`, `sales`, `items`, `discount`, `delivery_price`, `tax_total`, `refunds`, `units`, `new_customers`, `carts_started`, `carts_left`, `carts_won`, `returns_asked`, `visits`, `product_views` | unique `[:site_id, :day, :currency]`. Moved by atomic increments (section 9) |
+| `Numbers.HourTotal` | `hour`, `orders`, `sales` | unique `[:site_id, :hour]`; kept 14 days |
 | `Numbers.ReportSchedule` | `saved_view_id`, `every` (`day`, `week`, `month`), `at_hour`, `to` (user ids and emails), `format`, `last_sent_at`, `on` | an AshOban trigger sends it |
 | `Storefront.SearchTerm` | `term`, `day`, `count`, `found` | unique `[:site_id, :term, :day]`; "words that found nothing" |
 | `Storefront.VisitDay` | `day`, `country`, `currency`, `count` | unique tuple; no visitor is stored |
@@ -317,15 +317,12 @@ points at a `FlowStep` row, and `:move_step` checks the move against the store's
 
 ## 5. Money and rounding
 
-- Stored as integer minor units with the currency beside it (`price_minor`, `currency`). Never a
-  float, never a Decimal column (ADR 0004).
-- `MishkaCommerce.Money` is the only place that knows digits per currency (from ex_money's currency
-  data, which mishka_pay already brings): `new/2`, `add/2`, `times/2`, `percent/2`, `allocate/2`,
-  `to_pay/1` (to `%Money{}` through `MishkaPay.Money.from_minor/2`), `from_pay/1`
-  (`MishkaPay.Money.to_minor/1`), `format/2` (through `MishkaCmsCore.Localized.number/2` with
-  `currency:`), `convert/3`.
-- Rounding is half up, once, at the end of a line. A discount or a delivery price spread over lines
-  uses `allocate/2` (largest remainder), so the parts always add up to the whole.
+- Every amount is ex_money's `Money` of the type `MishkaCommerce.Amount`, stored by ash_money as `money_with_currency` (ADR 0050,
+  which takes the place of ADR 0004). Never a float, never a number with a currency beside it.
+- `MishkaCommerce.Amount` has what a shop adds: `of/2`, `percent/2`, `share/2`, `round/1`, `words/2`, `read/3`. Adding and taking away
+  are `Money`'s own.
+- Rounding is half up, once, at the end of a line. A discount or a delivery price spread over lines uses `share/2` (largest
+  remainder), so the parts always add up to the whole.
 - A cart and an order are one currency: the store's. A shown currency (#39) is display only:
   `convert/3` with the store's typed rate, and the page says so. In All stores a master sees sums in
   the first store's currency "at today's rate", from the same typed rates.
@@ -389,7 +386,7 @@ points at a `FlowStep` row, and `:move_step` checks the move against the store's
    on the order (`Pay.refund/3` counts again under the payment's lock and refuses more than is left), and asks `commerce:refund:before_send`.
 2. An AshOban trigger calls `MishkaPay.refund/1` with `reference: refund.id` (the keys answer
    `refunds: :many`). The same job retried sends the same reference, so the provider refunds once.
-3. On the answer the refund becomes `sent`, the order's `refunded_minor` and `payment_state` move,
+3. On the answer the refund becomes `sent`, the order's `refunded` and `payment_state` move,
    the credit note is written, stock comes back when asked, and `commerce:refund:sent` is told.
    A refund by hand or as store credit skips step 2. A refund has no Undo.
 
@@ -751,7 +748,7 @@ used as `field :x, Module`. Each draws its inputs through adapter pieces.
 
 | Field type | For | Closest example |
 |---|---|---|
-| `FieldTypes.Money` | an amount in the store's currency, parsed to minor units, with the currency's digits | `gervaz:lib/mishka_gervaz/form/types/field/` number types |
+| `FieldTypes.Money` | an amount in the store's currency, with the currency's digits (`Amount.read/3`) | `gervaz:lib/mishka_gervaz/form/types/field/` number types |
 | `FieldTypes.VariantMatrix` | options and their values to the grid of variants with SKU, price, stock (#31) | `automation:lib/mishka_automation_web/field_types/limit_rows.ex:21` |
 | `FieldTypes.RuleRows` | a key list of field, op, value: collection rules, segment conditions, a rule's "if" and "then", a discount's limits | gervaz `:key_list` (`gervaz:lib/mishka_gervaz/form/types/field/key_list.ex`), `limit_rows.ex:21` |
 | `FieldTypes.RateSettings`, `FieldTypes.KindFields` | the fields of a `conditional_field` that follow a kind (a rate's kind, a discount's kind, a product kind's section, a custom field's kind) | `automation:lib/mishka_automation_web/field_types/setting_fields.ex:24` |
@@ -940,8 +937,8 @@ Commerce writes no provider code. Everything goes through `MishkaPay` functions 
   else. A setting nothing reads is not defined.
 - Every change of a setting is a row of the store's history (`Store.SettingChange`).
 - The store's currency changes only while the store holds no amount: no row of any resource of Commerce with a
-  value in an attribute named `<name>_minor` (`Store.Validations.NoAmounts`). A resource that keeps an amount by
-  that name is counted by itself.
+  value in an attribute of the type `MishkaCommerce.Amount` (`Store.Validations.NoAmounts`), so a new resource is counted by
+  itself.
 - A plugin's settings (#59) are a guarded_struct of the plugin; the form is made from it, and the
   values are settings `commerce.plugin.<key>.<name>`.
 - A test that saves a setting clears it in `on_exit` (`FRICTION.md`).

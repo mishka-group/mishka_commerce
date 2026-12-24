@@ -29,7 +29,7 @@ defmodule MishkaCommerce.Test.Pay do
 
   alias MishkaCommerce.Carts.Snapshot
   alias MishkaCommerce.Pay.{InboxEvent, Keys, Payment, TaxRegistration, Tenant}
-  alias MishkaCommerce.Test.World
+  alias MishkaCommerce.Test.{Sales, World}
   alias MishkaPay.Money, as: PayMoney
   alias MishkaPay.Test, as: PayTest
 
@@ -107,15 +107,17 @@ defmodule MishkaCommerce.Test.Pay do
   @spec bought(non_neg_integer(), String.t(), map()) :: Snapshot.t()
   def bought(minor, currency \\ "USD", more \\ %{}) do
     {tax, more} = Map.pop(more, :tax)
-    {counted, included} = if tax, do: {minor(tax.tax), tax.in_prices}, else: {0, false}
-    costs = if included, do: minor, else: minor - counted
-    line = %{reference: "one", name: "Mug", quantity: 1, unit_minor: costs, total_minor: costs}
+    total = money(minor, currency)
+    {counted, included} = if tax, do: {tax.tax, tax.in_prices}, else: {money(0, currency), false}
+    costs = if included, do: total, else: Money.sub!(total, counted)
+    line = %{reference: "one", name: "Mug", quantity: 1, unit: costs, total: costs}
 
     {:ok, snapshot} =
-      %{currency: currency, items_minor: costs, total_minor: minor}
-      |> Map.merge(%{lines: [line], tax_minor: counted, tax_included: included})
+      %{currency: currency, items: costs, total: total}
+      |> Map.merge(%{lines: [line], tax_total: counted, tax_included: included})
       |> Map.merge(%{ship_to: %{country: "US"}, delivery: %{key: "rate:post", name: "By post"}})
       |> Map.merge(more)
+      |> Sales.in_money(currency)
       |> Snapshot.builder()
 
     snapshot

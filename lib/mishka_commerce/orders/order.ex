@@ -9,7 +9,7 @@ defmodule MishkaCommerce.Orders.Order do
 
   ## What was true stays
 
-  Names, prices, tax, the delivery that was picked, the currency and the language are written once, from the snapshot of the
+  Names, prices, tax, the delivery that was picked and the language are written once, from the snapshot of the
   attempt that was paid (`MishkaCommerce.Carts.Snapshot`), and its lines beside it (`MishkaCommerce.Orders.OrderLine`). No
   action changes them, and the database holds that the amounts add up.
 
@@ -24,7 +24,7 @@ defmodule MishkaCommerce.Orders.Order do
   | Field | Says | Moved by |
   |---|---|---|
   | `step_key` | the last step of the flow the order reached | `MishkaCommerce.Orders.move/3` |
-  | `payment_state`, `paid_minor`, `refunded_minor` | how its money stands | counted again from its payments (`MishkaCommerce.Orders.Counting`) |
+  | `payment_state`, `paid`, `refunded` | how its money stands | counted again from its payments (`MishkaCommerce.Orders.Counting`) |
   | `state` | `:open`, `:on_hold`, `:done` once the last step is reached, `:ended` when it is cancelled | the state machine |
 
   `stage` is the last of the five steps every store has that the order reached, whatever steps of its own the store put between
@@ -61,6 +61,7 @@ defmodule MishkaCommerce.Orders.Order do
 
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.Accounts.Types.Email
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Buyers.Calculations.InOtherLetters
   alias MishkaCommerce.Buyers.{Customer, Helpers}
   alias MishkaCommerce.Carts.Snapshot
@@ -101,14 +102,15 @@ defmodule MishkaCommerce.Orders.Order do
     :named,
     :email,
     :customer_name,
-    :currency,
     :language,
-    :items_minor,
-    :discount_minor,
-    :delivery_minor,
-    :tax_minor,
-    :credit_minor,
-    :total_minor,
+    :items,
+    :discount,
+    :delivery_price,
+    :tax_total,
+    :credit,
+    :total,
+    :paid,
+    :refunded,
     :tax_included,
     :ship_to,
     :bill_to,
@@ -123,6 +125,17 @@ defmodule MishkaCommerce.Orders.Order do
     :step_key,
     :step_since,
     :unpaid_until
+  ]
+
+  @amounts [
+    :items,
+    :discount,
+    :delivery_price,
+    :tax_total,
+    :credit,
+    :total,
+    :paid,
+    :refunded
   ]
 
   @staff_only [
@@ -170,7 +183,7 @@ defmodule MishkaCommerce.Orders.Order do
 
       index [:unpaid_until],
         name: "mishka_commerce_orders_overdue_index",
-        where: "unpaid_until IS NOT NULL AND state = 'open' AND paid_minor = 0",
+        where: "unpaid_until IS NOT NULL AND state = 'open' AND (paid).amount = 0",
         all_tenants?: true
 
       index [:site_id, :payment_state, :placed_at]
@@ -185,15 +198,23 @@ defmodule MishkaCommerce.Orders.Order do
     end
 
     check_constraints do
-      check_constraint :total_minor, "order_amounts_add_up",
+      check_constraint :total, "order_amounts_add_up",
         check:
-          "total_minor = items_minor - discount_minor + delivery_minor - credit_minor + (CASE WHEN tax_included THEN 0 ELSE tax_minor END)",
+          "(total).amount = (items).amount - (discount).amount + (delivery_price).amount - (credit).amount + (CASE WHEN tax_included THEN 0 ELSE (tax_total).amount END)",
         message: "the amounts have to add up to it"
 
-      check_constraint :total_minor, "order_amounts_not_below_zero",
-        check:
-          "LEAST(items_minor, discount_minor, delivery_minor, tax_minor, credit_minor, total_minor, paid_minor, refunded_minor) >= 0",
+      check_constraint :total, "order_amounts_not_below_zero",
+        check: "LEAST(#{Enum.map_join(@amounts, ", ", &"(#{&1}).amount")}) >= 0",
         message: "is never below zero"
+
+      check_constraint :total, "order_amounts_one_currency",
+        check:
+          Enum.map_join(
+            @amounts -- [:total],
+            " AND ",
+            &"(#{&1}).currency_code = (total).currency_code"
+          ),
+        message: "every amount of an order is of one currency"
     end
   end
 
@@ -315,8 +336,7 @@ defmodule MishkaCommerce.Orders.Order do
         fields: [
           :customer_id,
           :test,
-          :currency,
-          :total_minor,
+          :total,
           order_id: :id,
           at: :placed_at
         ],
@@ -432,23 +452,17 @@ defmodule MishkaCommerce.Orders.Order do
       constraints max_length: 200
     end
 
-    attribute :currency, :string do
-      allow_nil? false
-      public? true
-      constraints min_length: 3, max_length: 3
-    end
-
     attribute :language, Language, public?: true
 
     for {name, about} <- [
-          items_minor: "Every line before its discount.",
-          discount_minor: "What came off the lines.",
-          delivery_minor: "What the delivery costs the buyer.",
-          tax_minor: "The tax, inside the prices when `tax_included`.",
-          credit_minor: "What store credit paid.",
-          total_minor: "What the buyer pays in money."
+          items: "Every line before its discount.",
+          discount: "What came off the lines.",
+          delivery_price: "What the delivery costs the buyer.",
+          tax_total: "The tax, inside the prices when `tax_included`.",
+          credit: "What store credit paid.",
+          total: "What the buyer pays in money."
         ] do
-      attribute name, :integer, allow_nil?: false, public?: true, description: about
+      attribute name, Amount, allow_nil?: false, public?: true, description: about
     end
 
     attribute :tax_included, :boolean, allow_nil?: false, default: false, public?: true
@@ -517,8 +531,8 @@ defmodule MishkaCommerce.Orders.Order do
       description "`:on_delivery` is paid at the door or at the pickup, `:held` is on the card and not taken yet."
     end
 
-    attribute :paid_minor, :integer, allow_nil?: false, default: 0, public?: true
-    attribute :refunded_minor, :integer, allow_nil?: false, default: 0, public?: true
+    attribute :paid, Amount, allow_nil?: false, public?: true
+    attribute :refunded, Amount, allow_nil?: false, public?: true
     attribute :paid_at, :utc_datetime_usec, public?: true
 
     attribute :goes_on_unpaid_at, :utc_datetime_usec do
@@ -650,9 +664,14 @@ defmodule MishkaCommerce.Orders.Order do
       description "What the store calls the step it stands on, for everybody who may read the order."
     end
 
-    calculate :missing_minor,
-              :integer,
-              expr(fragment("GREATEST(?, 0)", total_minor - paid_minor)) do
+    calculate :currency, :string, expr(total[:currency]) do
+      public? true
+      description "The currency of every amount it has."
+    end
+
+    calculate :missing,
+              Amount,
+              expr(if paid[:amount] >= total[:amount], do: total + -total, else: total + -paid) do
       public? true
       description "What of its total never came."
     end
@@ -662,13 +681,13 @@ defmodule MishkaCommerce.Orders.Order do
               expr(
                 payment_state in [:paid, :held, :on_delivery] or
                   (payment_state in [:part_paid, :partly_refunded] and
-                     (not is_nil(goes_on_unpaid_at) or paid_minor >= total_minor))
+                     (not is_nil(goes_on_unpaid_at) or paid[:amount] >= total[:amount]))
               ) do
       description "Whether its money lets it go on, as `MishkaCommerce.Orders.Helpers.Path.cleared?/1` says of one order."
     end
 
-    calculate :kept_minor, :integer, expr(paid_minor - refunded_minor) do
-      description "What the store has of its money."
+    calculate :worth, :decimal, expr(paid[:amount] - refunded[:amount]) do
+      description "What the store has of its money, as a number a sum is made of. Its `currency` says of what."
     end
 
     calculate :picked_up,
@@ -713,7 +732,7 @@ defmodule MishkaCommerce.Orders.Order do
               :boolean,
               expr(
                 not is_nil(unpaid_until) and unpaid_until <= now() and state == :open and
-                  paid_minor == 0 and
+                  paid[:amount] == 0 and
                   (payment_state in [:awaiting, :failed] or
                      (payment_state == :on_delivery and payment_way == "offline:pay_at_pickup" and
                         stage in [:placed, :paid]))

@@ -10,45 +10,44 @@ defmodule MishkaCommerce.Mail.Amounts do
   """
 
   alias MishkaCommerce.{Amount, Buyers}
-  alias MishkaCommerce.Money, as: Old
   alias MishkaCommerce.Orders.Helpers.Path
 
   @type of :: :items | :discount | :delivery | :tax | :credit | :total | :paid | :given_back
 
   @fields %{
-    items: :items_minor,
-    discount: :discount_minor,
-    delivery: :delivery_minor,
-    tax: :tax_minor,
-    credit: :credit_minor,
-    total: :total_minor,
-    paid: :paid_minor,
-    given_back: :refunded_minor
+    items: :items,
+    discount: :discount,
+    delivery: :delivery_price,
+    tax: :tax_total,
+    credit: :credit,
+    total: :total,
+    paid: :paid,
+    given_back: :refunded
   }
 
   @doc "One amount of an order as its buyer writes it, nil when it is nothing."
   @spec said(struct(), of()) :: String.t() | nil
-  def said(order, of), do: order |> Map.fetch!(@fields[of]) |> worded(order)
+  def said(order, of), do: order |> Map.fetch!(@fields[of]) |> worded()
 
   @doc "What of the order is still to pay, nil when nothing is."
   @spec owed(struct()) :: String.t() | nil
-  def owed(order), do: order |> Path.missing() |> worded(order)
+  def owed(order), do: order |> Path.missing() |> worded()
 
   @doc "What a line costs."
-  @spec line(struct(), struct()) :: String.t()
-  def line(%{total_minor: minor}, order), do: worded(minor, order) || format(0, order)
+  @spec line(struct()) :: String.t()
+  def line(%{total: total}), do: Amount.words(total)
 
   @doc "The total, also when it is nothing."
   @spec total(struct()) :: String.t()
-  def total(%{total_minor: minor} = order), do: format(minor, order)
+  def total(%{total: total}), do: Amount.words(total)
 
   @doc "Whether money of the order went back."
   @spec given_back?(struct()) :: boolean()
-  def given_back?(%{refunded_minor: minor}), do: minor > 0
+  def given_back?(%{refunded: refunded}), do: Money.positive?(refunded)
 
   @doc "What tells one refund of an order from the next: how much went back in all."
   @spec refund_mark(struct()) :: String.t()
-  def refund_mark(%{refunded_minor: minor}), do: to_string(minor)
+  def refund_mark(%{refunded: refunded}), do: Amount.plain(refunded)
 
   @doc "Whether a line of store credit gave some."
   @spec added?(struct()) :: boolean()
@@ -58,8 +57,5 @@ defmodule MishkaCommerce.Mail.Amounts do
   @spec credit(struct()) :: String.t()
   def credit(customer), do: customer |> Buyers.credit() |> Amount.words()
 
-  defp worded(0, _order), do: nil
-  defp worded(minor, order), do: format(minor, order)
-
-  defp format(minor, %{currency: currency}), do: minor |> Old.at(currency) |> Amount.words()
+  defp worded(amount), do: if(Money.zero?(amount), do: nil, else: Amount.words(amount))
 end

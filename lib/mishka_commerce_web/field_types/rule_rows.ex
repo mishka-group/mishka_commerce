@@ -176,16 +176,18 @@ defmodule MishkaCommerceWeb.FieldTypes.RuleRows do
   defp answer(assigns) do
     ~H"""
     <span class="flex items-center gap-2">
-      <UIAdapter.text_input
-        id={@row.id <> "-value"}
-        name={@row.input <> "[value]"}
-        value={typed(@row.value)}
-        inputmode={if @row.what.kind == :number, do: "decimal"}
-        maxlength={200}
-        disabled={@disabled}
-        aria-label={said(@says, @row)}
-        phx_debounce={300}
-      />
+      <span class="min-w-0 flex-1">
+        <UIAdapter.text_input
+          id={@row.id <> "-value"}
+          name={@row.input <> "[value]"}
+          value={typed(@row.value)}
+          inputmode={if @row.what.kind == :number, do: "decimal"}
+          maxlength={200}
+          disabled={@disabled}
+          aria-label={said(@says, @row)}
+          phx_debounce={300}
+        />
+      </span>
       <span :if={@row.what[:unit]} class="flex-none text-xs font-semibold text-[#6f6d68]">
         {@row.what.unit}
       </span>
@@ -267,7 +269,7 @@ defmodule MishkaCommerceWeb.FieldTypes.RuleRows do
   end
 
   defp answered(%{kind: :money} = what, value),
-    do: value |> Money.read([kept: :amount] ++ bounds(what)) |> kept()
+    do: value |> Money.read(bounds(what)) |> kept()
 
   defp answered(%{kind: :choice, choices: choices}, value) do
     values = Enum.map(choices, fn {_label, choice} -> choice end)

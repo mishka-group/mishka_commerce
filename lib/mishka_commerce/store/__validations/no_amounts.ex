@@ -72,10 +72,6 @@ defmodule MishkaCommerce.Store.Validations.NoAmounts do
 
   defp amount?(%{type: Amount}), do: true
   defp amount?(%{type: {:array, Amount}}), do: true
-
-  defp amount?(%{type: Ash.Type.Integer, name: name}),
-    do: name |> to_string() |> String.ends_with?("_minor")
-
   defp amount?(_other), do: false
 
   defp holds?(resource, names, site_id) do

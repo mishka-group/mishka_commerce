@@ -38,8 +38,10 @@ defmodule MishkaCommerce.PluginRunTest do
       Test.plug_in(store, Hooks.AskedNext)
       Test.plug_in(store, Hooks.Asked)
 
-      assert {:ok, %{unit_price_minor: 1_800, site_id: ^site_id}} =
-               ask(%{unit_price_minor: 1_000, do: :discount}, site_id)
+      assert {:ok, %{unit_price: price, site_id: ^site_id}} =
+               ask(%{unit_price: Money.new(:USD, 10), do: :discount}, site_id)
+
+      assert Money.equal?(price, Money.new(:USD, 18))
 
       assert_receive {:telemetry, [_, _, :run, :stop], %{duration: _},
                       %{plugin: "test.asked", outcome: :ok, failure: nil}}
@@ -50,7 +52,7 @@ defmodule MishkaCommerce.PluginRunTest do
       site_id: site_id
     } do
       Test.plug_in(store, Hooks.Asked)
-      given = %{unit_price_minor: 1_000, cart: %{id: "c1"}, quantity: 2}
+      given = %{unit_price: Money.new(:USD, 10), cart: %{id: "c1"}, quantity: 2}
       kept = Map.put(given, :site_id, site_id)
 
       for how <- [:rewrite, :drop] do
@@ -153,15 +155,17 @@ defmodule MishkaCommerce.PluginRunTest do
       Test.plug_in(store, Hooks.Asked)
       Test.plug_in(store, Hooks.AskedNext)
       off = fn -> Test.switch!(store, "test.asked_next", false) end
-      asked = %{unit_price_minor: 1_000, do: {:meet, self()}}
+      asked = %{unit_price: Money.new(:USD, 10), do: {:meet, self()}}
 
       asking = Task.async(fn -> ask(asked, site_id) end)
       assert_receive {:met, plugin}
       off.()
       send(plugin, :go_on)
 
-      assert {:ok, %{unit_price_minor: 2_000}} = Task.await(asking)
-      assert {:ok, %{unit_price_minor: 1_000}} = ask(%{asked | do: nil}, site_id)
+      assert {:ok, %{unit_price: price}} = Task.await(asking)
+      assert Money.equal?(price, Money.new(:USD, 20))
+      assert {:ok, %{unit_price: price}} = ask(%{asked | do: nil}, site_id)
+      assert Money.equal?(price, Money.new(:USD, 10))
     end
 
     test "must be one of ours", %{site_id: site_id} do

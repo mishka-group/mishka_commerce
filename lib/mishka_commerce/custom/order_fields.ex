@@ -36,7 +36,6 @@ defmodule MishkaCommerce.Custom.OrderFields do
   alias MishkaCommerce.Pay.WayInfo
   alias MishkaCommerce.Plugin.{PayWay, RulePart}
   alias MishkaCommerceWeb.FieldTypes.Countries
-  alias MishkaPay.Money, as: PayMoney
 
   @built_in ~w(total way tagged collection first_order buyer_tag buyer_orders on_the_road country)
   @most 999
@@ -142,7 +141,7 @@ defmodule MishkaCommerce.Custom.OrderFields do
       when op in ["under", "over"] do
     case Amount.held(value) do
       nil -> expr(false)
-      %Money{currency: currency} = amount -> total(op, PayMoney.to_minor(amount), "#{currency}")
+      %Money{currency: currency, amount: amount} -> total(op, amount, "#{currency}")
     end
   end
 
@@ -216,8 +215,11 @@ defmodule MishkaCommerce.Custom.OrderFields do
 
   def holds(_unknown, _site_id), do: expr(false)
 
-  defp total("over", minor, code), do: expr(currency == ^code and total_minor > ^minor)
-  defp total("under", minor, code), do: expr(currency == ^code and total_minor < ^minor)
+  defp total("over", amount, code),
+    do: expr(total[:currency] == ^code and total[:amount] > ^amount)
+
+  defp total("under", amount, code),
+    do: expr(total[:currency] == ^code and total[:amount] < ^amount)
 
   defp turned("not", holds), do: expr(not (^holds))
   defp turned(_is, holds), do: holds

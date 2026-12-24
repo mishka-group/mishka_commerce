@@ -12,7 +12,7 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderTiles do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Localized
-  alias MishkaCommerce.Money
+  alias MishkaCommerce.Amount
   alias MishkaCommerceWeb.Components
   alias MishkaCommerceWeb.Parts.Orders.OrderWords
 
@@ -145,5 +145,5 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderTiles do
   @doc "Sums of money in words, one for each currency."
   @spec said([Money.t()]) :: String.t()
   def said([]), do: gettext("nothing")
-  def said(sums), do: sums |> Enum.map(&Money.format/1) |> Localized.list()
+  def said(sums), do: sums |> Enum.map(&Amount.words/1) |> Localized.list()
 end

@@ -23,7 +23,7 @@ defmodule MishkaCommerce.Samples.Order do
           options [{"On its way", "sent"}]
         end
 
-        field :total_minor, MishkaCommerceWeb.FieldTypes.Money do
+        field :total, MishkaCommerceWeb.FieldTypes.Money do
           options currency: "USD"
 
           ui do
@@ -38,7 +38,7 @@ defmodule MishkaCommerce.Samples.Order do
 
       groups do
         group :order do
-          fields [:number, :paid, :state, :total_minor]
+          fields [:number, :paid, :state, :total]
 
           ui do
             label "Order"
@@ -65,8 +65,8 @@ defmodule MishkaCommerce.Samples.Order do
     defaults [
       :read,
       :destroy,
-      create: [:number, :paid, :state, :total_minor, :note, :token, :placed_on],
-      update: [:number, :paid, :state, :total_minor, :note, :token, :placed_on]
+      create: [:number, :paid, :state, :total, :note, :token, :placed_on],
+      update: [:number, :paid, :state, :total, :note, :token, :placed_on]
     ]
   end
 
@@ -75,7 +75,7 @@ defmodule MishkaCommerce.Samples.Order do
     attribute :number, :string, public?: true
     attribute :paid, :boolean, public?: true
     attribute :state, :string, public?: true
-    attribute :total_minor, :integer, public?: true
+    attribute :total, MishkaCommerce.Amount, public?: true
     attribute :note, :string, public?: true
     attribute :token, :string, public?: true, sensitive?: true
     attribute :placed_on, :date, public?: true

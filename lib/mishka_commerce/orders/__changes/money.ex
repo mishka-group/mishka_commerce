@@ -12,10 +12,11 @@ defmodule MishkaCommerce.Orders.Changes.Money do
   use Ash.Resource.Change
 
   alias Ash.Changeset
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Orders.Changes.Happened
   alias MishkaCommerce.Orders.Signals
 
-  @counted [:payment_state, :paid_minor, :refunded_minor, :disputed]
+  @counted [:payment_state, :paid, :refunded, :disputed]
 
   @impl true
   def change(changeset, _opts, _context) do
@@ -45,19 +46,17 @@ defmodule MishkaCommerce.Orders.Changes.Money do
 
     facts = %{
       "payment_state" => to_string(order.payment_state),
-      "paid_minor" => order.paid_minor,
-      "refunded_minor" => order.refunded_minor,
-      "currency" => order.currency
+      "paid" => Amount.kept(order.paid),
+      "refunded" => Amount.kept(order.refunded)
     }
 
     signal = %{
       order_id: order.id,
       test: order.test,
-      currency: order.currency,
-      paid_minor: order.paid_minor,
-      refunded_minor: order.refunded_minor,
-      more_paid_minor: order.paid_minor - before.paid_minor,
-      more_refunded_minor: order.refunded_minor - before.refunded_minor,
+      paid: order.paid,
+      refunded: order.refunded,
+      more_paid: Money.sub!(order.paid, before.paid),
+      more_refunded: Money.sub!(order.refunded, before.refunded),
       at: now
     }
 

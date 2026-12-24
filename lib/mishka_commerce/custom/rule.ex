@@ -47,7 +47,7 @@ defmodule MishkaCommerce.Custom.Rule do
 
   alias MishkaCmsCore.Runtime.Resources.Changes.TenantFromSite
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
-  alias MishkaCommerce.Custom.{Moments, RuleRun}
+  alias MishkaCommerce.Custom.RuleRun
   alias MishkaCommerce.Custom.Validations.Parts
 
   @given [:name, :event, :conditions, :steps]

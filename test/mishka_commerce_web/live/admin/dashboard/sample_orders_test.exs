@@ -242,8 +242,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SampleOrdersTest do
     all = Variant |> Ash.Query.load(:product) |> Ash.read!(tenant: site_id, authorize?: false)
 
     sold =
-      for %{active: true, price_minor: minor, product: %{status: :live}} = variant
-          when is_integer(minor) <- all,
+      for %{active: true, price: %Money{}, product: %{status: :live}} = variant <- all,
           do: variant
 
     free = Stock.free(Enum.map(sold, & &1.id), site_id)

@@ -163,7 +163,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.RulesTest do
   end
 
   test "a template opens the form filled in, and says what it would have done", context do
-    context.store |> selling() |> sold(:one, minor: 20_000) |> paid(:one)
+    context.store |> selling() |> sold(:one, costs: "200.00") |> paid(:one)
     view = open(context.keeper)
     press(view, "commerce-rules-template-check")
     form = view |> element("#commerce-rules-new") |> render() |> unmarked()
@@ -225,7 +225,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.RulesTest do
 
   test "it is tried on the real orders, and does nothing to them", %{store: store} = context do
     rule!(store, %{conditions: [@over_100]})
-    world = selling(store) |> sold(:big, minor: 20_000) |> sold(:small, minor: 900)
+    world = selling(store) |> sold(:big, costs: "200.00") |> sold(:small, costs: "9.00")
     paid(world, :big)
     paid(world, :small)
     view = open(context.keeper)

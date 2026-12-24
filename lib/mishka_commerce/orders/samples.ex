@@ -19,12 +19,12 @@ defmodule MishkaCommerce.Orders.Samples do
 
   require Ash.Query
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Buyers.Customer
   alias MishkaCommerce.Catalogue.{Look, Variant}
   alias MishkaCommerce.Delivery.{PickupPoint, ShippingZone}
   alias MishkaCommerce.Dev.{Sample, Samples}
   alias MishkaCommerce.Helpers.Shapes
-  alias MishkaCommerce.Money
   alias MishkaCommerce.Orders.{Flow, FlowStep, Order, OrderEvent, OrderLine}
   alias MishkaCommerce.Orders.Helpers.Path
   alias MishkaCommerce.Pay
@@ -65,7 +65,7 @@ defmodule MishkaCommerce.Orders.Samples do
   }
   @attempts %{"pending" => :waiting, "part" => :waiting, "cod" => :waiting, "failed" => :closed}
   @came [:paid, :partly_refunded, :refunded, :part_paid]
-  @amounts ~w(items_minor discount_minor delivery_minor tax_minor total_minor refunded_minor)
+  @amounts ~w(items discount delivery_price tax_total total refunded)
 
   @doc "Writes the orders the store has not yet, and the times its steps take."
   @spec run(Sample.t()) :: Samples.filled()
@@ -117,7 +117,7 @@ defmodule MishkaCommerce.Orders.Samples do
     order =
       world
       |> bought(row, placed)
-      |> Map.merge(stands(row, last, at, way))
+      |> Map.merge(stands(row, last, at, way, sample.store.currency))
       |> Map.merge(%{
         id: Pay.Samples.order_id(sample.site_id, number),
         site_id: sample.site_id,
@@ -144,7 +144,7 @@ defmodule MishkaCommerce.Orders.Samples do
     Enum.zip_with(reached, spent, &{&1, DateTime.add(placed, round(&2 * pace))})
   end
 
-  defp stands(%{"payment" => payment} = row, last, at, way) do
+  defp stands(%{"payment" => payment} = row, last, at, way, currency) do
     money = Map.fetch!(@money, payment)
     came? = money in @came
     done? = last.key == "delivered"
@@ -157,7 +157,7 @@ defmodule MishkaCommerce.Orders.Samples do
       done_at: if(done?, do: at),
       payment_state: money,
       stage: last.stage,
-      paid_minor: if(came?, do: row["paid_minor"] || row["total_minor"], else: 0),
+      paid: Amount.of(currency, if(came?, do: row["paid"] || row["total"], else: 0)),
       paid_at: if(came? and money != :part_paid, do: when_paid(way)),
       risk: if(came?, do: risk(row)),
       disputed: payment == "disputed",
@@ -190,17 +190,18 @@ defmodule MishkaCommerce.Orders.Samples do
       named: customer != nil and customer.user_id != nil and not row["test"],
       email: row["buyer"],
       customer_name: customer && customer.name,
-      currency: store.currency,
       language: hd(store.languages),
       tax_included: taxed_inside?(store),
-      credit_minor: 0,
+      credit: Amount.of(store.currency, 0),
       ship_to: goes_to(customer, profile),
       delivery: delivery(row, world),
       discount_code: row["coupon"],
       payment_way: way_to_pay(row["method"]),
       placed_at: placed
     }
-    |> Map.merge(Map.new(@amounts, &{String.to_existing_atom(&1), row[&1]}))
+    |> Map.merge(
+      Map.new(@amounts, &{String.to_existing_atom(&1), Amount.of(store.currency, row[&1])})
+    )
   end
 
   defp taxed_inside?(%{key: key}),
@@ -215,20 +216,20 @@ defmodule MishkaCommerce.Orders.Samples do
 
   defp goes_to(_no_address, %{home_country: country}), do: %{"country" => country}
 
-  defp delivery(%{"pickup" => name, "delivery_minor" => minor}, %{points: points}) do
+  defp delivery(%{"pickup" => name, "delivery_price" => price}, %{points: points} = world) do
     %{id: id, address: address, hours: hours} = Map.fetch!(points, name)
 
     %{
       "key" => "pickup:" <> id,
       "kind" => "pickup",
       "name" => name,
-      "price_minor" => minor,
+      "price" => kept(price, world),
       "pickup_point_id" => id,
       "pickup" => %{"name" => name, "address" => address, "hours" => hours}
     }
   end
 
-  defp delivery(%{"rate" => key}, %{sample: sample, zones: zones}) do
+  defp delivery(%{"rate" => key}, %{sample: sample, zones: zones} = world) do
     {zone, rate} =
       for(
         zone <- Samples.rows(sample, "delivery.zones"),
@@ -244,12 +245,15 @@ defmodule MishkaCommerce.Orders.Samples do
       "key" => "rate:" <> key,
       "kind" => "rate",
       "name" => rate["name"],
-      "price_minor" => rate["price_minor"],
+      "price" => kept(rate["price"], world),
       "takes" => rate["takes"],
       "zone_id" => held && held.id,
       "zone_name" => zone["name"]
     }
   end
+
+  defp kept(price, %{sample: %{store: %{currency: currency}}}),
+    do: currency |> Amount.of(price) |> Amount.kept()
 
   defp way_to_pay("bank"), do: "offline:bank_transfer"
   defp way_to_pay("cod"), do: "offline:cash_on_delivery"
@@ -257,27 +261,27 @@ defmodule MishkaCommerce.Orders.Samples do
   defp way_to_pay("konbini"), do: "stripe:konbini"
   defp way_to_pay(_card), do: "stripe:card"
 
-  defp lines(%{"lines" => lines} = row, order, world) do
-    weights = Enum.map(lines, & &1["total_minor"])
-    off = shared(row["discount_minor"], weights, order)
-    tax = shared(row["tax_minor"], weights, order)
+  defp lines(%{"lines" => lines}, order, world) do
+    currency = order.total.currency
+    costs = Enum.map(lines, &Amount.of(currency, &1["total"]))
+    off = Amount.share(order.discount, costs)
+    tax = Amount.share(order.tax_total, costs)
 
-    [lines, off, tax]
+    [lines, costs, off, tax]
     |> Enum.zip()
     |> Enum.with_index()
-    |> Enum.each(fn {{line, off, tax}, place} ->
+    |> Enum.each(fn {{line, cost, off, tax}, place} ->
       line
-      |> sold(world.variants[line["sku"]])
+      |> sold(world.variants[line["sku"]], currency)
       |> Map.merge(%{
         order_id: order.id,
         site_id: order.site_id,
         position: place,
         placed_at: order.placed_at,
         reference: to_string(place + 1),
-        currency: order.currency,
-        discount_minor: off,
-        tax_minor: tax,
-        total_minor: line["total_minor"] - off
+        discount: off,
+        tax: tax,
+        total: Money.sub!(cost, off)
       })
       |> seeded(OrderLine)
     end)
@@ -298,7 +302,7 @@ defmodule MishkaCommerce.Orders.Samples do
         way: order.payment_way,
         provider: order.payment_way |> String.split(":") |> hd(),
         key_set: if(order.test, do: :test, else: :live),
-        total: Money.at(order.total_minor, order.currency),
+        total: order.total,
         by_hand: String.starts_with?(order.payment_way, "offline:"),
         state: Map.get(@attempts, payment, :settled),
         for_order_id: id,
@@ -309,16 +313,11 @@ defmodule MishkaCommerce.Orders.Samples do
     )
   end
 
-  defp shared(minor, weights, %{currency: currency}) do
-    {:ok, money} = Money.new(minor, currency)
-    money |> Money.allocate(weights) |> Enum.map(& &1.minor)
-  end
-
-  defp sold(line, variant) do
+  defp sold(line, variant, currency) do
     %{
       sku: line["sku"],
       quantity: line["quantity"],
-      unit_minor: line["unit_price_minor"],
+      unit: Amount.of(currency, line["unit_price"]),
       name: line["sku"]
     }
     |> Map.merge(of_variant(variant))
@@ -367,14 +366,13 @@ defmodule MishkaCommerce.Orders.Samples do
       })
     end
 
-    if order.refunded_minor > 0 do
+    if Money.positive?(order.refunded) do
       told(order, :money, :money, order.step_since, %{
         step_key: order.step_key,
         facts: %{
           "payment_state" => to_string(order.payment_state),
-          "paid_minor" => order.paid_minor,
-          "refunded_minor" => order.refunded_minor,
-          "currency" => order.currency
+          "paid" => Amount.kept(order.paid),
+          "refunded" => Amount.kept(order.refunded)
         }
       })
     end

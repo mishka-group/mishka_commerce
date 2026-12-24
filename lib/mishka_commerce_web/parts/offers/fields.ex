@@ -155,13 +155,13 @@ defmodule MishkaCommerceWeb.Parts.Offers.Fields do
   @spec amount(map()) :: keyword()
   def amount(state) do
     case FormStore.currency(state) do
-      nil -> Money.options(state, kept: :amount)
-      currency -> Money.options(state, kept: :amount, min: :above_zero, max: Kinds.most(currency))
+      nil -> Money.options(state)
+      currency -> Money.options(state, min: :above_zero, max: Kinds.most(currency))
     end
   end
 
   @spec cart_from(map()) :: keyword()
-  def cart_from(state), do: Money.options(state, kept: :amount, max: Amount.most())
+  def cart_from(state), do: Money.options(state, max: Amount.most())
 
   @doc """
   The segments of the store. Their names alone: who is in one is for who may see the buyers. One that was deleted since

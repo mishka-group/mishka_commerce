@@ -15,7 +15,6 @@ defmodule MishkaCommerce.Custom.RuleTemplates do
   alias MishkaCommerce.{Amount, Conditions}
   alias MishkaCommerce.Custom.Moments
   alias MishkaCommerce.Orders.Order
-  alias MishkaPay.Money, as: PayMoney
 
   @asked 200
 
@@ -142,26 +141,27 @@ defmodule MishkaCommerce.Custom.RuleTemplates do
     |> Ash.Query.filter(currency == ^currency and not test)
     |> Ash.Query.sort(placed_at: :desc)
     |> Ash.Query.limit(@asked)
-    |> Ash.Query.select([:total_minor])
+    |> Ash.Query.select([:total])
     |> Ash.read!(tenant: site_id, authorize?: false)
-    |> Enum.map(& &1.total_minor)
-    |> Enum.sort()
+    |> Enum.map(& &1.total.amount)
+    |> Enum.sort(Decimal)
     |> middle()
     |> doubled(currency)
     |> Amount.kept()
   end
 
-  defp middle([]), do: nil
-  defp middle(totals), do: Enum.at(totals, div(length(totals), 2))
+  defp middle(totals) do
+    middle = Enum.at(totals, div(length(totals), 2))
+    if middle && Decimal.positive?(middle), do: middle
+  end
 
-  defp doubled(minor, currency) when minor in [nil, 0],
+  defp doubled(nil, currency),
     do: Amount.of(currency, Integer.pow(10, 4 - Amount.places(currency)))
 
-  defp doubled(minor, currency) do
-    twice = minor * 2
-    tens = Integer.pow(10, max(length(Integer.digits(twice)) - 2, 0))
-    {:ok, large} = PayMoney.from_minor(div(twice + div(tens, 2), tens) * tens, currency)
-    large
+  defp doubled(amount, currency) do
+    twice = Decimal.mult(amount, 2)
+    digits = twice |> Decimal.round() |> Decimal.to_integer() |> Integer.digits() |> length()
+    Amount.of(currency, Decimal.round(twice, min(2 - digits, Amount.places(currency))))
   end
 
   defp small(large) do

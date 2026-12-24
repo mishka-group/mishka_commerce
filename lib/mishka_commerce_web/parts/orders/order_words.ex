@@ -12,7 +12,7 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderWords do
 
   alias MishkaCmsCore.Localized
   alias MishkaCommerce.Buyers.Helpers
-  alias MishkaCommerce.{Countries, Money}
+  alias MishkaCommerce.Countries
   alias MishkaCommerce.Helpers.Shapes
   alias MishkaCommerce.Orders.Flow
   alias MishkaCommerce.Orders.Helpers.Path
@@ -36,8 +36,11 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderWords do
   @spec payment(map()) :: Design.entry()
   def payment(%{disputed: true}), do: Design.entry(:payment, :disputed)
 
-  def payment(%{state: :ended, paid_minor: 0}), do: Design.entry(:payment, :cancelled)
-  def payment(%{payment_state: state}), do: Design.entry(:payment, state)
+  def payment(%{state: state, paid: paid, payment_state: money}) do
+    if state == :ended and Money.zero?(paid),
+      do: Design.entry(:payment, :cancelled),
+      else: Design.entry(:payment, money)
+  end
 
   @doc "The pill of its parcel."
   @spec delivery(map()) :: Design.entry()
@@ -173,13 +176,6 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderWords do
 
   defp together(parts, between),
     do: parts |> Enum.reject(&(&1 in [nil, ""])) |> Enum.join(between)
-
-  @doc "An amount of the order in words."
-  @spec money(map(), integer()) :: String.t()
-  def money(%{currency: currency}, minor) do
-    {:ok, money} = Money.new(minor, currency)
-    Money.format(money)
-  end
 
   @doc "How many orders."
   @spec orders(non_neg_integer()) :: String.t()

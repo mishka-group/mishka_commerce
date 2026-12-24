@@ -243,7 +243,7 @@ defmodule MishkaCommerceWeb.Parts.Buyers.List do
   @doc "The `options` of the credit form's amount."
   @spec credit_bounds(map()) :: keyword()
   def credit_bounds(state),
-    do: MoneyField.options(state, kept: :amount, min: :above_zero, max: Amount.most())
+    do: MoneyField.options(state, min: :above_zero, max: Amount.most())
 
   @doc "Where credit given by hand comes from."
   @spec credit_sources() :: [{String.t(), atom()}]

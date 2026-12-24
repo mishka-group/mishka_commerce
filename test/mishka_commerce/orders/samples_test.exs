@@ -39,10 +39,9 @@ defmodule MishkaCommerce.Orders.SamplesTest do
       assert length(orders) == length(rows)
 
       for order <- orders do
-        assert Enum.sum_by(order.lines, & &1.total_minor) ==
-                 order.items_minor - order.discount_minor
-
-        assert Enum.sum_by(order.lines, & &1.tax_minor) == order.tax_minor
+        lines = Money.sum!(Enum.map(order.lines, & &1.total))
+        assert Money.equal?(lines, Money.sub!(order.items, order.discount))
+        assert Money.equal?(Money.sum!(Enum.map(order.lines, & &1.tax)), order.tax_total)
         assert Enum.all?(order.lines, &(&1.name != &1.sku and &1.product_id))
         assert List.last(order.events).kind == :placed
         assert Enum.all?(order.events, &(DateTime.compare(&1.at, sample.now) == :lt))
@@ -50,8 +49,10 @@ defmodule MishkaCommerce.Orders.SamplesTest do
 
         assert {:ok, counted} = Counting.count(order.id, order.site_id)
 
-        assert {counted.payment_state, counted.paid_minor, counted.step_key, counted.disputed} ==
-                 {order.payment_state, order.paid_minor, order.step_key, order.disputed}
+        assert {counted.payment_state, counted.step_key, counted.disputed} ==
+                 {order.payment_state, order.step_key, order.disputed}
+
+        assert Money.equal?(counted.paid, order.paid)
       end
 
       assert %{number: unquote(last)} =

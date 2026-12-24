@@ -65,7 +65,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.SetWords do
   defp said(nil, currency), do: currency |> Money.zero() |> Amount.words()
 
   defp own_price(typed, currency) do
-    case Typed.read(typed, kept: :amount, currency: currency) do
+    case Typed.read(typed, currency: currency) do
       {:ok, price} -> price
       {:error, _unreadable} -> nil
     end

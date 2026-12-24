@@ -4,12 +4,12 @@
 
 defmodule MishkaCommerceWeb.FieldTypes.Money do
   @moduledoc """
-  An amount of money in a gervaz form: typed as people write it ("1,234.50", "1234,5", "$20"), kept as a whole
-  number of the currency's smallest unit (`price_minor`).
+  An amount of money in a gervaz form: typed as people write it ("1,234.50", "1234,5", "$20"), kept as a
+  `Money` (`MishkaCommerce.Amount`).
 
-      field :price_minor, MishkaCommerceWeb.FieldTypes.Money do
+      field :price, MishkaCommerceWeb.FieldTypes.Money do
         required true
-        options fn state -> MishkaCommerceWeb.FieldTypes.Money.options(state, min: 100) end
+        options fn state -> MishkaCommerceWeb.FieldTypes.Money.options(state, min: 1) end
 
         ui do
           label fn -> dgettext("mishka_gervaz", "Price") end
@@ -20,8 +20,8 @@ defmodule MishkaCommerceWeb.FieldTypes.Money do
 
     * `:currency` - the ISO 4217 code, needed. `options/2` finds the form's own
       (`MishkaCommerce.Helpers.FormStore.currency/1`): what the page handed, the record's, or its store's
-    * `:min` and `:max` - the least and the most. Nothing is below zero
-    * `:kept` - `:amount` for a field that keeps a `Money` (`MishkaCommerce.Amount`)
+    * `:min` and `:max` - the least and the most: a `Money`, or a number of the currency's whole units. `min: :above_zero`
+      refuses nothing too. Nothing is below zero
 
   A text that is no amount stays in the box as it was typed, with a sentence under it that says what to type
   instead. An empty box is no amount (`nil`).
@@ -34,7 +34,6 @@ defmodule MishkaCommerceWeb.FieldTypes.Money do
 
   alias MishkaCommerce.Amount
   alias MishkaCommerce.Helpers.{FormStore, TypedNumber}
-  alias MishkaCommerce.Money, as: Old
   alias MishkaCommerceWeb.FieldTypes.Options
 
   @doc "The `options` of a money field of the form in `state`: its currency, and the bounds in `opts`."
@@ -71,7 +70,7 @@ defmodule MishkaCommerceWeb.FieldTypes.Money do
   @impl true
   def parse_params(value, %{options: options}) do
     case read(value, options) do
-      {:ok, minor} -> minor
+      {:ok, amount} -> amount
       {:error, sentence} -> %{"typed" => TypedNumber.typed(value), "problem" => sentence}
     end
   end
@@ -86,43 +85,27 @@ defmodule MishkaCommerceWeb.FieldTypes.Money do
   @doc "The amount in words, as the reader writes it: `$1,234.50`."
   @spec shown(term(), map(), map()) :: String.t() | nil
   def shown(%Money{} = amount, _field, _state), do: Amount.words(amount)
-
-  def shown(minor, field, state) when is_integer(minor) do
-    with currency when is_binary(currency) <- Options.read(field, state)[:currency],
-         do: minor |> old(currency: currency) |> Amount.words()
-  end
-
   def shown(_not_an_amount, _field, _state), do: nil
 
   @doc """
   The amount of `value`, typed or already read, held to the `:min` and `:max` of `options`, or the sentence that says what is
-  wrong. `{:ok, nil}` for an empty one.
-
-  A bound is a `Money`, or a number of the currency's whole units; `min: :above_zero` refuses nothing too. While areas still
-  keep whole numbers of the smallest unit, that is what is read and answered without `kept: :amount`.
+  wrong. `{:ok, nil}` for an empty one. A number is whole units of the currency, as the `default 0` of a field is.
   """
-  @spec read(term(), keyword()) :: {:ok, Money.t() | integer() | nil} | {:error, String.t()}
-  def read(value, options) do
-    case {amount(value, options), options[:kept]} do
-      {{:ok, %Money{} = amount}, :amount} -> {:ok, amount}
-      {{:ok, %Money{} = amount}, _minor} -> {:ok, Old.from_pay(amount).minor}
-      {nothing_or_wrong, _kept} -> nothing_or_wrong
-    end
-  end
+  @spec read(term(), keyword()) :: {:ok, Money.t() | nil} | {:error, String.t()}
+  def read(nil, _options), do: {:ok, nil}
+  def read(%{"typed" => typed}, options) when is_binary(typed), do: read(typed, options)
+  def read(%Money{} = amount, options), do: within(amount, options)
 
-  defp amount(nil, _options), do: {:ok, nil}
-  defp amount(%{"typed" => typed}, options) when is_binary(typed), do: amount(typed, options)
-  defp amount(%Money{} = amount, options), do: within(amount, options)
-  defp amount(minor, options) when is_integer(minor), do: minor |> old(options) |> within(options)
+  def read(units, options) when is_integer(units), do: units |> bound(options) |> within(options)
 
-  defp amount(%{"amount" => _amount} = kept, options) do
+  def read(%{"amount" => _amount} = kept, options) do
     case Amount.held(kept) do
       nil -> {:error, sentence(:not_a_number, options[:currency] || "USD")}
       amount -> within(amount, options)
     end
   end
 
-  defp amount(text, options) when is_binary(text) do
+  def read(text, options) when is_binary(text) do
     case {String.trim(text), options[:currency]} do
       {"", _currency} ->
         {:ok, nil}
@@ -138,7 +121,7 @@ defmodule MishkaCommerceWeb.FieldTypes.Money do
     end
   end
 
-  defp amount(_hostile, options),
+  def read(_hostile, options),
     do: {:error, sentence(:not_a_number, options[:currency] || "USD")}
 
   defp within(amount, options) do
@@ -167,16 +150,7 @@ defmodule MishkaCommerceWeb.FieldTypes.Money do
   defp bound(nil, _options), do: nil
   defp bound(%Money{} = bound, _options), do: bound
 
-  defp bound(bound, options) do
-    if options[:kept] == :amount,
-      do: Amount.of(options[:currency], bound),
-      else: old(bound, options)
-  end
-
-  defp old(minor, options) do
-    {:ok, old} = Old.new(minor, options[:currency])
-    Old.now(old)
-  end
+  defp bound(bound, options), do: Amount.of(options[:currency], bound)
 
   defp sentence(:not_a_number, currency),
     do: gettext("Type an amount in digits, such as {$amount}.", amount: example(currency))
@@ -207,8 +181,8 @@ defmodule MishkaCommerceWeb.FieldTypes.Money do
   def text(%{"amount" => _amount} = kept, _currency),
     do: with(%Money{} = amount <- Amount.held(kept), do: Amount.typed(amount))
 
-  def text(minor, currency) when is_integer(minor) and is_binary(currency),
-    do: minor |> old(currency: currency) |> Amount.typed()
+  def text(units, currency) when is_integer(units) and is_binary(currency),
+    do: currency |> Amount.of(units) |> Amount.typed()
 
   def text(value, _currency) when is_binary(value), do: value
   def text(_none, _currency), do: nil

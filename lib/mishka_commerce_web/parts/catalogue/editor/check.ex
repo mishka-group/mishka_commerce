@@ -198,7 +198,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
   end
 
   defp amount(typed, %{currency: currency}, least),
-    do: Money.read(typed, kept: :amount, currency: currency, min: least, max: Amount.most())
+    do: Money.read(typed, currency: currency, min: least, max: Amount.most())
 
   defp whole(typed, most) do
     with false <- Draft.blank?(typed),
@@ -353,7 +353,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
   defp given(_new, facts), do: facts
 
   defp money(typed, %{currency: currency}) do
-    {:ok, money} = Money.read(typed, kept: :amount, currency: currency)
+    {:ok, money} = Money.read(typed, currency: currency)
     money
   end
 

@@ -10,7 +10,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrderTest do
   import MishkaCommerce.Test.World, only: [person: 2]
 
   alias MishkaCommerce.Catalogue.Look
-  alias MishkaCommerce.Orders.Counting
   alias MishkaCommerce.Test
   alias MishkaCommerce.Test.Hooks.Orders, as: Parts
   alias MishkaCommerce.Test.{Provider, World}
@@ -63,7 +62,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrderTest do
 
   test "a line is drawn with the look it was sold with, and a photo of its own wins", context do
     %{site: site, world: world} = context
-    line = %{quantity: 1, unit_minor: 5000, total_minor: 5000}
+    line = %{quantity: 1, unit: "50.00", total: "50.00"}
     tile = %{from: "palette", color: "#123456", ink: "#ffffff", icon: "cup"}
     looks = [tile, %{tile | from: "photo"} |> Map.put(:photo, "/files/own.jpg")]
 
@@ -73,7 +72,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrderTest do
         Map.merge(line, %{reference: "#{place}", name: "Mug #{place}", look: look})
       end
 
-    world = sold(world, :sale, lines: lines, items_minor: 10_000, total_minor: 10_000)
+    world = sold(world, :sale, lines: lines, items: "100.00", total: "100.00")
     view = open(site, world)
     assert has_element?(view, "[data-testid=commerce-order-items] [style*='#123456']")
     assert has_element?(view, "[data-testid=commerce-order-items] img[src$='own.jpg']")
@@ -217,7 +216,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrderTest do
       end
 
       for name <- [:older, :sale],
-          do: assert(%{state: :open, stage: :paid, refunded_minor: 0} = now(world, name))
+          do: assert(%{state: :open, stage: :paid, refunded: "0.00"} = plain(now(world, name)))
     end
 
     test "a note is written on the order of the page, whatever was sent", context do
@@ -239,7 +238,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrderTest do
       world = sold(world, :sale, paid: false)
       view = open(site, world)
       press(view, "cancel")
-      pay(world, World.thing(world, :sale), 5000)
+      pay(world, World.thing(world, :sale), "50.00")
       at_rest(view)
       yes(view, "Out of clay")
       assert render(view) =~ "changed meanwhile"
@@ -312,7 +311,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrderTest do
       order = now(world, :sale)
 
       {:ok, %{checkout: checkout}} =
-        Test.Shop.rest(world, %{id: order.id, total: Counting.total(order)})
+        Test.Shop.rest(world, %{id: order.id, total: order.total})
 
       Test.Shop.paid(world, bank, checkout)
       Test.Shop.drives(world)
@@ -323,7 +322,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrderTest do
       assert render(view) =~ "$50.00"
       yes(view, "Out of clay")
       Test.Shop.drives(world)
-      assert %{state: :ended, refunded_minor: 5000} = now(world, :sale)
+      assert %{state: :ended, refunded: "50.00"} = plain(now(world, :sale))
     end
 
     test "a change says what it costs before it is made", %{site: site, world: world} do
@@ -345,8 +344,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrderTest do
 
     test "what is missing of a part payment is said, and a person lets it go on", context do
       %{site: site, world: world} = context
-      world = sold(world, :sale, paid: false, minor: 5000)
-      pay(world, World.thing(world, :sale), 2000)
+      world = sold(world, :sale, paid: false, costs: "50.00")
+      pay(world, World.thing(world, :sale), "20.00")
       view = open(site, world)
       banner = words(view, "commerce-order-banner-part_paid")
       assert banner =~ "$30.00 of $50.00 is still to pay"
@@ -387,9 +386,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrderTest do
       world = sold(world, :sale)
       view = open(site, world)
       press(view, "refund")
-      fill(view, "refund", %{"amount_minor" => "10.00", "why" => "A chip"})
+      fill(view, "refund", %{"amount" => "10.00", "why" => "A chip"})
       assert view |> element("[data-role=gervaz-question]") |> render() =~ "$10.00"
-      assert now(world, :sale).refunded_minor == 0
+      assert Money.zero?(now(world, :sale).refunded)
     end
   end
 

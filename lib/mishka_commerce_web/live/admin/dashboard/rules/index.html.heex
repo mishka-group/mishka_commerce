@@ -176,8 +176,7 @@ SPDX-License-Identifier: Apache-2.0
     title={gettext("Start from a template")}
     sub={
       gettext(
-        "Each one opens the form filled in, with amounts that fit {$store}. Change what you like, then save.",
-        store: @site_name
+        "Each one opens the form filled in, with amounts that fit your store. Change what you like, then save."
       )
     }
     testid="commerce-rules-templates"
@@ -240,7 +239,7 @@ SPDX-License-Identifier: Apache-2.0
     resource={Rule}
     current_user={@current_user}
     title={gettext("New rule")}
-    sub={gettext("For {$store}. It works as soon as it is saved.", store: @site_name)}
+    sub={gettext("A rule of {$store} works as soon as it is saved.", store: @site_name)}
     icon="branch"
     width={620}
     save={gettext("Save the rule")}

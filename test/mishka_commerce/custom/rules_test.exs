@@ -56,8 +56,8 @@ defmodule MishkaCommerce.Custom.RulesTest do
     world =
       shop()
       |> rule(:large, conditions: [@over_100], steps: [@hold, @tell])
-      |> sold(:big, minor: 20_000)
-      |> sold(:small, minor: 900)
+      |> sold(:big, costs: "200.00")
+      |> sold(:small, costs: "9.00")
       |> paid(:big)
       |> paid(:small)
 
@@ -205,8 +205,8 @@ defmodule MishkaCommerce.Custom.RulesTest do
       name: "Mug",
       product_id: mug.id,
       quantity: 1,
-      unit_minor: 5000,
-      total_minor: 5000
+      unit: "50.00",
+      total: "50.00"
     }
 
     world =
@@ -247,10 +247,10 @@ defmodule MishkaCommerce.Custom.RulesTest do
   test "trying a rule counts, says what another amount would do, and changes nothing" do
     world =
       shop()
-      |> sold(:a, minor: 6_000)
-      |> sold(:b, minor: 12_000)
-      |> sold(:c, minor: 25_000)
-      |> sold(:unpaid, minor: 90_000, paid: false)
+      |> sold(:a, costs: "60.00")
+      |> sold(:b, costs: "120.00")
+      |> sold(:c, costs: "250.00")
+      |> sold(:unpaid, costs: "900.00", paid: false)
 
     asked = %{event: "order.paid", conditions: [@over_100]}
 

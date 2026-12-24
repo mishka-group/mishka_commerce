@@ -27,7 +27,7 @@ moduledoc of `MishkaCommerce.Delivery`; why it is so is in [ADR 0030](../adr/003
 |---|---|
 | `offers(facts, opts)` | what the cart may choose and what each costs, for a buyer with or without an address. Writes nothing. It asks plugins: no transaction may be open |
 | `choose(facts, key, seen: price)` | the picked offer, worked out again, `seen: nil` for who saw no price. Only `{:ok, offer}` is agreed: freeze that. `:changed` shows both prices and asks, `:again` lets the buyer press again, `:refuse` goes back to the delivery step. Call it before the order's transaction |
-| `Answer.to_snapshot(offer, off_minor: n)`, `Request.of_snapshot/3` | the way to and from `MishkaCommerce.Carts.Snapshot`. `off_minor` is what a discount takes off the delivery (`Offers.Applied`, `delivery_off_minor`) |
+| `Answer.to_snapshot(offer, off: amount)`, `Request.of_snapshot/3` | the way to and from `MishkaCommerce.Carts.Snapshot`. `off` is what a discount takes off the delivery (`Offers.Applied`, `delivery_off`) |
 | `why_none(answer)` | what a buyer reads when nothing is offered |
 | `promise(%{site_id:, subtotal:})` | what the product page and the cart may say, by the three switches |
 | `ready(site_id)` | `:ok`, `{:missing, why}` for what keeps a buyer at home from the checkout, or `{:unweighed, products}` where a price goes by weight and products have none, for the Overview |
@@ -44,8 +44,7 @@ decides whether it is taxed. The delivery says no more about tax than its price.
 
 1. "Try a cart" and the checkout ask the same call. Nothing else works a price out.
 2. An amount is in the currency of the store ([money.md](money.md)): another one is refused by the action and the table, a
-   courier's makes its answer wrong, and a cart's is `{:error, :another_currency}`. The snapshot of a cart and the orders still have
-   whole numbers: `Delivery.Helpers.WholeNumbers` stands between, and goes with them.
+   courier's makes its answer wrong, and a cart's is `{:error, :another_currency}`.
 3. A country is in one live zone of a store. The database says so (`at_once_test.exs` runs the race on real connections).
 4. A plugin that is slow, raises or lies is left out with its reason. The others stay. No price is invented.
 5. A zone that delivers has a country in it, so the last one cannot be let out. Pause the zone or delete it.

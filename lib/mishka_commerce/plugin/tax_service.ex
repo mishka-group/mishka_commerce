@@ -49,7 +49,8 @@ defmodule MishkaCommerce.Plugin.TaxService do
     callback :record,
              [answer :: TaxAnswer.t(), reference :: String.t()],
              :ok | {:error, String.t()},
-             doc: "Writes a paid sale in the service's own reports."
+             doc:
+               "Writes a paid sale in the service's own reports. The answer has no `ref` when a person changed the order and kept its rate: the service never counted that tax."
   end
 
   @doc "The event the plugins of this kind join."

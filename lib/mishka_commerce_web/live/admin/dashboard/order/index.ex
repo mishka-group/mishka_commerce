@@ -48,9 +48,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
   alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, LivePage, RecordPage, Windows}
+  alias MishkaCommerce.{Amount, Events, Failure, Pay}
   alias MishkaCommerce.Buyers.Helpers
   alias MishkaCommerce.Custom.FieldsForm
-  alias MishkaCommerce.{Events, Failure, Money, Pay}
   alias MishkaCommerce.Helpers.{Bidi, Shapes, TimeZones}
 
   alias MishkaCommerce.Orders.{
@@ -172,9 +172,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
       note: %{order_id: order.id},
       refund:
         Map.merge(about, %{
-          currency: order.currency,
+          currency: to_string(order.total.currency),
           left: desk.money.left,
-          amount_minor: desk.money.left.minor
+          amount: desk.money.left
         }),
       change:
         Map.merge(about, %{
@@ -199,7 +199,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
   defp deliveries(order) do
     order.lines
     |> Bill.offers(Shapes.to_atoms(order.ship_to), order.site_id)
-    |> Enum.map(&{Bidi.dotted([&1.name, OrderWords.money(order, &1.price_minor)]), &1.key})
+    |> Enum.map(&{Bidi.dotted([&1.name, Amount.words(&1.price)]), &1.key})
   end
 
   defp heard(%{assigns: %{order: nil}} = socket), do: socket
@@ -292,7 +292,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
       title:
         gettext("Let {$number} go on without {$missing}?",
           number: order.number,
-          missing: Money.format(desk.money.missing)
+          missing: Amount.words(desk.money.missing)
         ),
       body:
         OrderWords.once_paid(order) <>
@@ -329,7 +329,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
 
   def handle_event("ask_came", _params, %{assigns: %{order: order, desk: desk}} = socket) do
     confirm = [
-      title: gettext("Is {$amount} there?", amount: Money.format(desk.money.missing)),
+      title: gettext("Is {$amount} there?", amount: Amount.words(desk.money.missing)),
       body:
         gettext(
           "Look at your bank account or your till first. {$number} counts as paid then. This cannot be taken back.",
@@ -361,7 +361,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
         amount = Pay.amount(payment)
 
         confirm = [
-          title: gettext("Give {$amount} back?", amount: Money.format(amount)),
+          title: gettext("Give {$amount} back?", amount: Amount.words(amount)),
           body:
             gettext(
               "It goes back the way the buyer paid it, all of it. This cannot be taken back."
@@ -384,9 +384,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
   defp held_by(socket, how, money),
     do: socket |> held_by() |> Map.merge(said_then(how, money))
 
-  defp said_then(how, money), do: %{"how" => to_string(how), "money" => Money.format(money)}
+  defp said_then(how, money), do: %{"how" => to_string(how), "money" => Amount.words(money)}
 
-  defp all_money(%{left: left, held: held}), do: %{left | minor: left.minor + held.minor}
+  defp all_money(%{left: left, held: held}), do: Money.add!(left, held)
 
   defp stale(socket) do
     words = gettext("Nothing was done: that button was of another order. Look, and press again.")
@@ -406,7 +406,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
     do: said(socket, OrderMoves.step(order, to, user))
 
   defp cancel_question(%{order: order, desk: %{can: %{cancel: how}, money: money}}) do
-    amount = money |> all_money() |> Money.format()
+    amount = money |> all_money() |> Amount.words()
 
     [
       title:
@@ -434,7 +434,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
     [
       how == :refund && money.by_hand &&
         gettext("A part was paid by hand: hand that back to the buyer yourself."),
-      order.credit_minor > 0 && gettext("The store credit they used is theirs again."),
+      Money.positive?(order.credit) && gettext("The store credit they used is theirs again."),
       gettext("Its items are for sale again."),
       gettext("This cannot be taken back.")
     ]
@@ -463,12 +463,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
     confirm = [
       title:
         gettext("Give {$amount} of {$number} back?",
-          amount: Money.format(money),
+          amount: Amount.words(money),
           number: order.number
         ),
       body: by_hand <> gettext("A refund cannot be taken back. A new charge is a new order."),
       tone: :warn,
-      confirm_label: gettext("Give {$amount} back", amount: Money.format(money))
+      confirm_label: gettext("Give {$amount} back", amount: Amount.words(money))
     ]
 
     Ask.ask(socket, confirm, nil, &refunded(&1, money, why))
@@ -479,7 +479,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
       MishkaCommerce.give_order_money_back(
         order.id,
         press,
-        %{amount_minor: money.minor, why: why},
+        %{amount: money, why: why},
         tenant: order.site_id,
         actor: user
       )
@@ -487,7 +487,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
   end
 
   defp came(%{assigns: %{order: order, user: user, desk: desk}} = socket, asked) do
-    if desk.money.missing == asked,
+    if Amount.same?(desk.money.missing, asked),
       do: beside(socket, :came, fn -> Paying.came(order, tenant: order.site_id, actor: user) end),
       else: moved_on(socket)
   end
@@ -571,7 +571,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
   defp done_words({:refund, money}, _order),
     do:
       gettext("{$amount} goes back to the buyer. A card shows it in a few days.",
-        amount: Money.format(money)
+        amount: Amount.words(money)
       )
 
   defp done_words(:cancel, %{number: number}),
@@ -592,7 +592,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
       {:ok,
        gettext("{$number} is changed. {$amount} goes back to the buyer.",
          number: order.number,
-         amount: Money.format(money)
+         amount: Amount.words(money)
        )}
 
   defp change_words(%{payment_state: :part_paid} = order, _changed),
@@ -633,12 +633,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
   def handle_info({:form_saved, _mode, %OrderEvent{}}, socket),
     do: {:noreply, tells(socket, :ok, gettext("The note is saved."))}
 
-  def handle_info({:form_saved, _mode, %RefundForm{amount_minor: minor, why: why}}, socket) do
-    money = %{socket.assigns.desk.money.left | minor: minor}
-    {:noreply, ask_refund(socket, money, why)}
-  end
+  def handle_info({:form_saved, _mode, %RefundForm{amount: money, why: why}}, socket),
+    do: {:noreply, ask_refund(socket, money, why)}
 
-  def handle_info({:form_saved, _mode, %form{asked: asked, more_minor: more}}, socket)
+  def handle_info({:form_saved, _mode, %form{asked: asked, more: more}}, socket)
       when form in [ChangeForm, PlaceForm],
       do: {:noreply, ask_change(socket, form, asked, more)}
 
@@ -662,37 +660,41 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
           else: gettext("Change {$number} like this?", number: order.number)
         ),
       body: cost_words(order, more),
-      tone: if(more == 0, do: :info, else: :warn),
+      tone: if(Money.zero?(more), do: :info, else: :warn),
       confirm_label: gettext("Change it")
     ]
 
     Ask.ask(socket, confirm, nil, &changed(&1, asked))
   end
 
-  defp cost_words(_order, 0), do: gettext("It costs the same.")
+  defp cost_words(%{total: total, paid: paid}, more) do
+    now = Amount.words(Money.add!(total, more))
 
-  defp cost_words(%{paid_minor: 0} = order, more),
-    do:
-      gettext("It costs {$total} then, in place of {$before}. Nothing is paid yet.",
-        total: OrderWords.money(order, order.total_minor + more),
-        before: OrderWords.money(order, order.total_minor)
-      )
+    cond do
+      Money.zero?(more) ->
+        gettext("It costs the same.")
 
-  defp cost_words(order, more) when more > 0,
-    do:
-      gettext(
-        "It costs {$total} then, {$more} more. The order waits until the buyer paid that: you get a link to send them.",
-        total: OrderWords.money(order, order.total_minor + more),
-        more: OrderWords.money(order, more)
-      )
+      Money.zero?(paid) ->
+        gettext("It costs {$total} then, in place of {$before}. Nothing is paid yet.",
+          total: now,
+          before: Amount.words(total)
+        )
 
-  defp cost_words(order, more),
-    do:
-      gettext(
-        "It costs {$total} then, {$less} less. That goes back to the buyer at once. A refund cannot be taken back.",
-        total: OrderWords.money(order, order.total_minor + more),
-        less: OrderWords.money(order, -more)
-      )
+      Money.positive?(more) ->
+        gettext(
+          "It costs {$total} then, {$more} more. The order waits until the buyer paid that: you get a link to send them.",
+          total: now,
+          more: Amount.words(more)
+        )
+
+      true ->
+        gettext(
+          "It costs {$total} then, {$less} less. That goes back to the buyer at once. A refund cannot be taken back.",
+          total: now,
+          less: Amount.words(Money.abs(more))
+        )
+    end
+  end
 
   defp tells(socket, tone, words, opts \\ []),
     do: socket |> again() |> Toast.push(tone, words, opts)
@@ -716,7 +718,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
     Bidi.dotted([
       OrderWords.buyer(order),
       OrderWords.items(Enum.sum_by(order.lines, & &1.quantity)),
-      OrderWords.money(order, order.total_minor),
+      Amount.words(order.total),
       gettext("placed on {$day}", day: moment(order.placed_at, zone)),
       if(order.channel == :admin, do: gettext("made by your team")),
       OrderWords.sent(order)
@@ -739,36 +741,32 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
     )
   end
 
-  defp off(%{discount_minor: 0}, _order), do: nil
+  defp off(%{discount: discount}) do
+    if Money.positive?(discount), do: gettext("{$amount} off", amount: Amount.words(discount))
+  end
 
-  defp off(line, order),
-    do: gettext("{$amount} off", amount: OrderWords.money(order, line.discount_minor))
-
-  defp each(line, order),
-    do:
-      gettext("{$count} × {$price}",
-        count: line.quantity,
-        price: OrderWords.money(order, line.unit_minor)
-      )
+  defp each(line),
+    do: gettext("{$count} × {$price}", count: line.quantity, price: Amount.words(line.unit))
 
   defp bill(order) do
-    money = &OrderWords.money(order, &1)
-
     [
-      {gettext("Items"), money.(order.items_minor), true},
-      {discount(order), money.(-order.discount_minor), order.discount_minor > 0},
+      {gettext("Items"), Amount.words(order.items), true},
+      {discount(order), taken(order.discount), Money.positive?(order.discount)},
       {gettext("Delivery"), delivery_price(order), order.delivery != nil},
-      {tax(order), money.(order.tax_minor), order.tax_minor > 0},
-      {gettext("Paid with store credit"), money.(-order.credit_minor), order.credit_minor > 0}
+      {tax(order), Amount.words(order.tax_total), Money.positive?(order.tax_total)},
+      {gettext("Paid with store credit"), taken(order.credit), Money.positive?(order.credit)}
     ]
     |> Enum.filter(&elem(&1, 2))
   end
 
-  defp nothing_came?(money),
-    do: money.paid.minor == 0 and money.held.minor == 0 and money.refunded.minor == 0
+  defp taken(amount), do: amount |> Money.negate!() |> Amount.words()
 
-  defp delivery_price(%{delivery_minor: 0}), do: gettext("Nothing, it is free")
-  defp delivery_price(order), do: OrderWords.money(order, order.delivery_minor)
+  defp nothing_came?(money),
+    do: Enum.all?([money.paid, money.held, money.refunded], &Money.zero?/1)
+
+  defp delivery_price(%{delivery_price: price}) do
+    if Money.zero?(price), do: gettext("Nothing, it is free"), else: Amount.words(price)
+  end
 
   defp discount(%{discount_code: "" <> code}), do: gettext("Discount, {$code}", code: code)
   defp discount(_automatic), do: gettext("Discount")
@@ -835,12 +833,19 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
   defp busy_words({:refund, _money}), do: gettext("Giving the money back…")
   defp busy_words(_another), do: gettext("One moment…")
 
-  defp tax_kept(%{tax_minor: 0} = order) do
-    if Shapes.at(order.tax, :left_out) == true,
-      do: gettext("Your team made this order without tax."),
-      else: gettext("This order has no tax.")
-  end
+  defp tax_kept(order) do
+    cond do
+      Money.zero?(order.tax_total) and Shapes.at(order.tax, :left_out) == true ->
+        gettext("Your team made this order without tax.")
 
-  defp tax_kept(%{tax_included: true}), do: gettext("It is inside the prices.")
-  defp tax_kept(_added), do: gettext("It was added to the prices.")
+      Money.zero?(order.tax_total) ->
+        gettext("This order has no tax.")
+
+      order.tax_included ->
+        gettext("It is inside the prices.")
+
+      true ->
+        gettext("It was added to the prices.")
+    end
+  end
 end

@@ -23,8 +23,8 @@ defmodule MishkaCommerce.Test.Sales do
   import ExUnit.Assertions
   import MishkaCommerce.Test.World
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Carts.Snapshot
-  alias MishkaCommerce.Money, as: Old
   alias MishkaCommerce.Orders.{Counting, Flow, Placing}
   alias MishkaCommerce.Pay.{Payment, Tenant}
   alias MishkaCommerce.Test.World
@@ -42,33 +42,75 @@ defmodule MishkaCommerce.Test.Sales do
   end
 
   @doc """
-  What a buyer buys: one mug for `minor:` (5000), or the `lines:`, sent by post. Whatever else a snapshot has is taken as it is.
+  What a buyer buys: one mug that `costs:` 50.00, or the `lines:`, sent by post. Whatever else a snapshot has is taken as it is,
+  an amount as text with a point in the money of the store: `credit: "10.00"`.
   """
   @spec snapshot(World.t(), keyword()) :: Snapshot.t()
   def snapshot(world, facts \\ []) do
-    {minor, facts} = Keyword.pop(facts, :minor, 5000)
-    line = %{reference: "one", name: "Mug", quantity: 1, unit_minor: minor, total_minor: minor}
+    {costs, facts} = Keyword.pop(facts, :costs, "50.00")
+    currency = store(world).profile.currency
+    line = %{reference: "one", name: "Mug", quantity: 1, unit: costs, total: costs}
 
     {:ok, snapshot} =
       %{
-        currency: store(world).profile.currency,
+        currency: currency,
         email: "mara@example.com",
         lines: [line],
         ship_to: %{country: "US"},
         delivery: %{key: "rate:post", name: "By post"},
-        items_minor: minor,
-        total_minor: minor
+        items: costs,
+        total: costs
       }
       |> Map.merge(Map.new(facts))
+      |> in_money(currency)
       |> Snapshot.builder()
 
     snapshot
   end
 
-  @doc "The money of an order, all that is owed or `minor`, as a provider told of it."
-  @spec pay(World.t(), struct(), non_neg_integer() | nil) :: struct()
-  def pay(world, %{id: id, currency: currency} = order, minor \\ nil) do
-    amount = Old.at(minor || order.total_minor, currency).amount
+  @amounts [:items, :discount, :delivery_price, :tax_total, :credit, :total, :paid, :refunded]
+  @of_a_line [:unit, :discount, :tax, :total]
+
+  @doc "The facts of a snapshot or an order whose amounts are text, with amounts of `currency`."
+  @spec in_money(map(), String.t()) :: map()
+  def in_money(facts, currency) do
+    facts
+    |> amounts(@amounts, currency)
+    |> within(:lines, fn lines -> Enum.map(lines, &amounts(&1, @of_a_line, currency)) end)
+    |> within(:delivery, &amounts(&1, [:price], currency))
+  end
+
+  defp within(facts, name, fun),
+    do: if(facts[name], do: Map.update!(facts, name, fun), else: facts)
+
+  defp amounts(facts, names, currency) do
+    Map.new(facts, fn {name, value} ->
+      {name, if(name in names and is_binary(value), do: Amount.of(currency, value), else: value)}
+    end)
+  end
+
+  @doc """
+  An order or a line with its amounts as text, for a test that reads them: `assert %{paid: "0.00"} = plain(order)`. A list of them and
+  the answer `{:ok, order}` are taken too.
+  """
+  @spec plain(term()) :: term()
+  def plain(rows) when is_list(rows), do: Enum.map(rows, &plain/1)
+  def plain({:ok, row}), do: {:ok, plain(row)}
+  def plain({how, reason}), do: {how, reason}
+  def plain(%_struct{} = order), do: order |> Map.from_struct() |> plain()
+
+  def plain(%{} = order) do
+    Map.new(order, fn
+      {name, %Money{} = amount} -> {name, Amount.plain(amount)}
+      {:lines, lines} when is_list(lines) -> {:lines, plain(lines)}
+      other -> other
+    end)
+  end
+
+  @doc "The money of an order, all that is owed or `amount`, a text with a point, as a provider told of it."
+  @spec pay(World.t(), struct(), String.t() | nil) :: struct()
+  def pay(world, %{id: id, total: %{currency: currency} = total}, amount \\ nil) do
+    amount = if amount, do: Amount.of(currency, amount).amount, else: total.amount
     now = DateTime.utc_now()
 
     payment =
@@ -87,7 +129,7 @@ defmodule MishkaCommerce.Test.Sales do
           amount: amount,
           amount_captured: amount,
           amount_refunded: Decimal.new(0),
-          currency: currency,
+          currency: to_string(currency),
           provider_created_at: now,
           synced_at: now,
           drive_at: nil

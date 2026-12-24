@@ -24,8 +24,8 @@ defmodule MishkaCommerceWeb.PackingSlipControllerTest do
         reference: "1",
         name: "Mug & <b>cup</b>",
         quantity: 2,
-        unit_minor: 2500,
-        total_minor: 5000
+        unit: "25.00",
+        total: "50.00"
       }
     ]
 

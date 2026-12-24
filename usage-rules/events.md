@@ -40,7 +40,7 @@ A module that is a plain mishka_installer hook on the event runs too, for every 
 | `commerce:order:before_step` | now | `order`; `step`: the key of the step it is about to reach | nothing | refused on `step_key`; the order stays where it is. Not asked when the money brings it to Paid |
 | `commerce:order:before_change` | now | `order`; `change`: `:hold`, `:release`, `:go_on_unpaid` or `:cancel` | nothing | refused on `state`; the order stays as it is |
 | `commerce:email:before_send` | now | `email`: its key; `language`; `order`, or nil; `subject`; `body`: the text without the greeting and the items | `subject`, `body` | the email is not sent, and the seller reads the sentence in "What was sent". Asked in the job of the email, again at each try |
-| `commerce:order:before_refund` | now | `order`; `amount_minor`: how much is about to go back | nothing | no money goes back, and the person reads the sentence |
+| `commerce:order:before_refund` | now | `order`; `amount`: how much is about to go back | nothing | no money goes back, and the person reads the sentence |
 | `commerce:extend:before_switch_off` | now | `plugin`: the key of the plugin a person is about to turn off in this store | nothing | it stays on, and the person reads the sentence. When the plugin itself fails here, it is turned off all the same |
 
 `order` is a `MishkaCommerce.Orders.Facts`: its ids, amounts, states and lines, the country it goes to and the key of the way it is sent. It
@@ -72,7 +72,7 @@ What an order takes, ships or gives back is not asked here.
 
 | Question | Status | Comes with lane | Will let you change |
 |---|---|---|---|
-| `commerce:cart:before_add` | not yet | 5.1 cart and checkout | `unit_price_minor` |
+| `commerce:cart:before_add` | not yet | 5.1 cart and checkout | `unit_price` |
 | `commerce:checkout:before_start` | not yet | 5.1 cart and checkout | nothing |
 | `commerce:refund:before_send` | not yet | 6.2 refunds | nothing |
 | `commerce:return:before_accept` | not yet | 6.2 returns | nothing |
@@ -139,7 +139,7 @@ notice by changing the same record, leave those alone, or you and the rule call 
 | `commerce:order:paid` | now | `order` | its money is all there |
 | `commerce:order:step_done` | now | `order`; `step`: the one it reached; `from`: the one before | it moved on |
 | `commerce:order:changed` | now | `order` | it was held, let go, cancelled, or went a step back |
-| `commerce:order:refunded` | now | `order` | more of its money went back, `refunded_minor` in all |
+| `commerce:order:refunded` | now | `order` | more of its money went back, `refunded` in all |
 | `commerce:store:created` | now | `store` | a site was made a store |
 | `commerce:store:paused` | now | `store` | the store stopped selling |
 | `commerce:store:opened` | now | `store` | it sells |

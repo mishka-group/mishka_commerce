@@ -20,9 +20,9 @@ defmodule MishkaCommerce.Samples.Rate do
           required true
         end
 
-        field :price_minor, MishkaCommerceWeb.FieldTypes.Money do
+        field :price, MishkaCommerceWeb.FieldTypes.Money do
           required true
-          options fn state -> MishkaCommerceWeb.FieldTypes.Money.options(state, max: 100_000) end
+          options fn state -> MishkaCommerceWeb.FieldTypes.Money.options(state, max: 1_000) end
 
           ui do
             label "Price"
@@ -40,7 +40,7 @@ defmodule MishkaCommerce.Samples.Rate do
 
       groups do
         group :rate do
-          fields [:name, :price_minor, :countries]
+          fields [:name, :price, :countries]
 
           ui do
             label "Rate"
@@ -60,15 +60,15 @@ defmodule MishkaCommerce.Samples.Rate do
     defaults [
       :read,
       :destroy,
-      create: [:name, :price_minor, :countries],
-      update: [:name, :price_minor, :countries]
+      create: [:name, :price, :countries],
+      update: [:name, :price, :countries]
     ]
   end
 
   attributes do
     uuid_primary_key :id, writable?: true
     attribute :name, :string, public?: true, allow_nil?: false
-    attribute :price_minor, :integer, public?: true, allow_nil?: false
+    attribute :price, MishkaCommerce.Amount, public?: true, allow_nil?: false
     attribute :countries, {:array, :string}, public?: true, default: []
   end
 end
