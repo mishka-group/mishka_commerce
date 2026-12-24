@@ -1,0 +1,31 @@
+<%!--
+SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+
+SPDX-License-Identifier: Apache-2.0
+--%>
+
+<div class="mk-page flex flex-col gap-4" data-testid="commerce-io-page">
+  <Components.design_styles
+    nonce={assigns[:csp_nonce]}
+    page={__MODULE__}
+    user={@current_user}
+    counts={assigns[:sidebar_counts]}
+  />
+  <Components.page_head
+    title={gettext("Imports and exports")}
+    crumbs={[
+      %{label: gettext("Commerce"), navigate: path(@socket, "/admin/dashboard/commerce")},
+      %{label: gettext("Imports and exports")}
+    ]}
+    live_held={@live_held}
+    testid="commerce-io-head"
+  >
+    <:sub>
+      {gettext(
+        "The files you took out of your lists and those you brought in. Only you see them."
+      )}
+    </:sub>
+  </Components.page_head>
+
+  <.live_component module={Live} id={@list} resource={@resource} current_user={@current_user} />
+</div>

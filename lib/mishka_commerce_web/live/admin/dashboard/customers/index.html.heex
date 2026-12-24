@@ -79,6 +79,9 @@ SPDX-License-Identifier: Apache-2.0
         data-testid="commerce-customers-pick-none"
       ></span>
     </:before_table>
+    <:filter_actions :let={table}>
+      <IoPage.button list="customers" state={table.state} />
+    </:filter_actions>
   </.live_component>
 
   <Components.card
@@ -144,5 +147,6 @@ SPDX-License-Identifier: Apache-2.0
   <MergeWindow.window merge={@buyers_merge} />
   <SavedViews.window views={@saved_views} user={@current_user} />
   <Ask.window question={@question} />
+  <IoPage.window io={@io} current_user={@current_user} />
   <Toast.toasts toasts={@gervaz_toasts} ui={UIAdapter} />
 </div>

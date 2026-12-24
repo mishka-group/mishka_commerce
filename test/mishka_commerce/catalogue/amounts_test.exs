@@ -6,6 +6,7 @@ defmodule MishkaCommerce.Catalogue.AmountsTest do
   use MishkaCommerce.Test.Case, async: true
 
   import MishkaCommerce.Test.Catalogue
+  import MishkaCommerce.Test.Io, only: [exported: 3]
 
   require Ash.Query
 
@@ -16,7 +17,6 @@ defmodule MishkaCommerce.Catalogue.AmountsTest do
     CollectionRow,
     Collections,
     Product,
-    ProductExport,
     SetPrice,
     Variant
   }
@@ -232,11 +232,7 @@ defmodule MishkaCommerce.Catalogue.AmountsTest do
   test "the file of the products writes an amount as a program reads it" do
     world = live(shop(), :mug, variants: [%{price: "1250.50", compare_at: "2000", cost: "9.00"}])
 
-    file =
-      %{columns: ["price", "price_before", "cost"]}
-      |> ProductExport.stream(as(world))
-      |> Enum.to_list()
-      |> IO.iodata_to_binary()
+    file = exported(world, "products", columns: ["price", "price_before", "cost"])
 
     assert file =~ "1250.50,2000.00,9.00"
   end

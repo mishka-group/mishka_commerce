@@ -36,7 +36,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Orders.Index do
   alias MishkaCommerce.Pay.Keys
   alias MishkaCommerceWeb.{Components, PackingSlipController, Slots, UIAdapter}
   alias MishkaCommerceWeb.Parts.Orders.{OrderMoves, OrderTiles, OrderWords}
-  alias MishkaCommerceWeb.Shared.{FormWindow, LiveSwitch, SavedViews, StoreName}
+  alias MishkaCommerceWeb.Shared.{FormWindow, IoPage, LiveSwitch, SavedViews, StoreName}
   alias MishkaGervaz.Table.Templates.Shared
   alias MishkaGervaz.Table.Web.Live, as: Table
   alias MishkaGervaz.Table.Web.UrlSync
@@ -59,6 +59,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Orders.Index do
       |> Ask.attach()
       |> Windows.attach()
       |> FormWindow.attach()
+      |> IoPage.attach("orders")
       |> SavedViews.attach(page: "orders", all: gettext("Every order"), ready: ready())
       |> LiveSwitch.tables("orders", & &1)
       |> Toast.attach()

@@ -13,7 +13,7 @@ defmodule MishkaCommerce.Catalogue.Area do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCoreWeb.DownloadController
-  alias MishkaCommerce.Catalogue.{CollectionFile, CollectionsFile}
+  alias MishkaCommerce.Catalogue.CollectionFile
   alias MishkaCommerce.Catalogue.Hooks.{CollectionTexts, ProductTexts}
 
   @catalogue ["admin:dashboard:commerce:catalogue"]
@@ -29,8 +29,6 @@ defmodule MishkaCommerce.Catalogue.Area do
     [
       {:live, "/commerce/products", MishkaCommerceWeb.Live.Admin.Dashboard.Products.Index,
        :index},
-      {:get, "/commerce/products/export", MishkaCommerceWeb.ProductExportController, :show,
-       private: %{accepts: :any}},
       {:live, "/commerce/products/new", MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index,
        :new},
       {:live, "/commerce/products/:id/edit",
@@ -39,11 +37,6 @@ defmodule MishkaCommerce.Catalogue.Area do
        :show},
       {:live, "/commerce/collections", MishkaCommerceWeb.Live.Admin.Dashboard.Collections.Index,
        :index},
-      DownloadController.route(
-        "/commerce/collections/export/:id",
-        CollectionsFile,
-        {CollectionsFile, :file}
-      ),
       DownloadController.route(
         "/commerce/collections/:id/products",
         CollectionFile,

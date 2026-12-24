@@ -14,6 +14,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
   alias MishkaCommerce.Amount
   alias MishkaCommerce.Catalogue.Notifiers.CountProducts
   alias MishkaCommerce.Catalogue.Product
+  alias MishkaCommerce.Io.{Files, Run, Running}
   alias MishkaCommerce.Test
   alias MishkaCommerce.Test.{Hooks, World}
   alias MishkaCommerceWeb.Design
@@ -660,63 +661,43 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
   end
 
   describe "the file" do
-    test "has the variants of the shown products, for who may read them", %{
-      site: site,
-      world: world
-    } do
-      world = world |> selling(:mug, price: 2800) |> draft(:vase)
-      sku = variant(world, :mug).sku
+    test "has the variants of the shown products, and is asked for in a window that knows how many",
+         %{
+           site: site,
+           world: world
+         } do
+      world = world |> selling(:mug, price: 2800) |> selling(:bowl) |> draft(:vase)
+      view = opened(site, @path <> "?products_filter_state=draft")
+      view |> element("[data-testid=commerce-products-io]") |> render_click()
+      at_rest(view)
+      assert has_element?(view, "#commerce-products-io-form option[value=shown]")
 
-      file =
-        site
-        |> admin_conn(@keeper)
-        |> get(@path <> "/export?state=live&columns=product,sku,price")
-        |> response(200)
+      view
+      |> element("#commerce-products-io-form form")
+      |> render_submit(%{"form" => %{"task" => "export", "rows" => "shown"}})
 
-      assert file =~ sku
-      assert file =~ "28.00"
-      refute file =~ variant(world, :vase).sku
+      assert {"/admin/dashboard/commerce/io/" <> id, _flash} = assert_redirect(view)
+      run = Ash.get!(Run, id, tenant: site.id, authorize?: false)
+      assert :ok = Running.go(run)
 
-      file = fn asked ->
-        site |> admin_conn(@keeper) |> get(@path <> "/export" <> asked) |> response(200)
-      end
-
-      assert file.("") =~ ~r/id,name,status.*#{sku}/s
-      only = file.("?ids=" <> thing(world, :vase).id)
-      assert only =~ variant(world, :vase).sku
-      refute only =~ sku
-      refute file.("?ids=nothing") =~ sku
-
-      assert_error_sent(404, fn ->
-        get(admin_conn(site, ["admin:dashboard:commerce:order"]), @path <> "/export")
-      end)
+      file = run |> Files.stream(:out) |> Enum.join()
+      assert file =~ variant(world, :vase).sku
+      refute file =~ variant(world, :mug).sku
     end
 
-    test "has the day of its store in its name", %{site: site, world: world} do
+    test "has the day of its store in its name", %{site: site, store: store, world: world} do
       zone = World.another_day()
       profile = World.profile(world)
       facts = %{legal_name: "Tea", address: "1 Quay", time_zone: zone}
       MishkaCommerce.set_up_store!(profile, facts, authorize?: false)
 
-      [name] =
-        site
-        |> admin_conn(@keeper)
-        |> get(@path <> "/export")
-        |> Plug.Conn.get_resp_header("content-disposition")
-
+      keeper = Test.actor(store, @keeper)
+      asked = %{task: :export, list: "products"}
+      run = MishkaCommerce.start_run!(asked, tenant: site.id, actor: keeper)
+      assert :ok = Running.go(run)
+      run = Ash.get!(Run, run.id, tenant: site.id, actor: keeper)
       day = zone |> DateTime.now!() |> DateTime.to_date() |> Date.to_iso8601()
-      assert name =~ "products-#{day}.csv"
-    end
-
-    test "is asked for in a window that knows how many it has", %{site: site, world: world} do
-      selling(world, :mug)
-      view = opened(site)
-      view |> element("[data-testid=commerce-products-export]") |> render_click()
-      at_rest(view)
-
-      view |> element("#commerce-products-io-form form") |> render_submit(%{})
-      at_rest(view)
-      assert has_element?(view, "[data-testid=commerce-products-download]")
+      assert run.file_name == "products-#{day}.csv"
     end
   end
 

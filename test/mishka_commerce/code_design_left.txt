@@ -33,7 +33,7 @@
 1 lib/mishka_commerce_web/live/admin/dashboard/customers/index.ex
 4 lib/mishka_commerce_web/live/admin/dashboard/languages/index.ex
 2 lib/mishka_commerce_web/live/admin/dashboard/overview/index.ex
-2 lib/mishka_commerce_web/live/admin/dashboard/products/index.ex
+1 lib/mishka_commerce_web/live/admin/dashboard/products/index.ex
 1 lib/mishka_commerce_web/parts/catalogue/moves.ex
 1 lib/mishka_commerce_web/parts/catalogue/product_words.ex
 2 lib/mishka_commerce_web/parts/catalogue/variant_cells.ex
