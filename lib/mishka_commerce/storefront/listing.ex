@@ -214,24 +214,36 @@ defmodule MishkaCommerce.Storefront.Listing do
   defp listed(visitor, asked, search, page, opts) do
     per_page = opts[:per_page] || @per_page
     query = query(visitor, asked, search, opts)
-    count = if opts[:count] == false, do: nil, else: count(query)
-    pages = pages(count, per_page)
-    page = min(page, pages)
-
-    found =
-      query
-      |> Ash.Query.load(Items.loads(visitor))
-      |> Ash.read!(page: [limit: per_page, offset: (page - 1) * per_page])
+    shelf = Ash.Query.load(query, Items.loads(visitor))
+    counted? = opts[:count] != false
+    page = if counted?, do: page, else: 1
+    {found, count, page} = found(shelf, query, page, per_page, counted?)
 
     answer(%{
       asked: asked,
-      items: Items.cards(found.results, visitor),
-      count: min(count || length(found.results), @most),
-      at_least?: is_integer(count) and count > @most,
+      items: Items.cards(found, visitor),
+      count: min(count, @most),
+      at_least?: count > @most,
       page: page,
-      pages: pages
+      pages: pages(count, per_page)
     })
   end
+
+  defp found(shelf, query, 1, per_page, counted?) do
+    found = on_page(shelf, 1, per_page)
+    there = length(found)
+    count = if counted? and there == per_page, do: count(query), else: there
+    {found, count, 1}
+  end
+
+  defp found(shelf, query, page, per_page, _counted?) do
+    count = count(query)
+    page = min(page, pages(count, per_page))
+    {on_page(shelf, page, per_page), count, page}
+  end
+
+  defp on_page(shelf, page, per_page),
+    do: Ash.read!(shelf, page: [limit: per_page, offset: (page - 1) * per_page]).results
 
   defp query(visitor, asked, search, opts) do
     arguments =
@@ -249,13 +261,12 @@ defmodule MishkaCommerce.Storefront.Listing do
 
     Product
     |> Ash.Query.for_read(:public_shelf, arguments, Visitor.scope(visitor))
-    |> Ash.Query.select([:id, :site_id, :tax_kind, :count_stock, :sold_out_way])
+    |> Ash.Query.select(Items.selects())
   end
 
   defp count(query),
     do: query |> Ash.Query.unset(:sort) |> Ash.Query.limit(@most + 1) |> Ash.count!()
 
-  defp pages(nil, _per_page), do: 1
   defp pages(count, per_page) when count > @most, do: max(@deepest, div(@most, per_page))
   defp pages(count, per_page), do: max(div(count + per_page - 1, per_page), 1)
 

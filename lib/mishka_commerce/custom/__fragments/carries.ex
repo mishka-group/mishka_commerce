@@ -22,6 +22,7 @@ for {fragment, record} <- [
       * `:save_fields`, which writes `custom` alone, each value checked (`MishkaCommerce.Custom.Changes.KeepFields`);
       * `field_values`, the copy a filter and a sort ask (`MishkaCommerce.Custom.FieldValue`), which the
         database keeps whoever writes `custom`;
+      * `on_shop`, the part of `custom` a visitor may read, for a page that loads it with the record;
       * `shop_fields`, what a visitor reads of them: the fields the store put on the shop and nothing else.
     """
 
@@ -64,6 +65,27 @@ for {fragment, record} <- [
     end
 
     calculations do
+      calculate :on_shop,
+                :map,
+                expr(
+                  fragment(
+                    """
+                    (SELECT coalesce(jsonb_object_agg(held.key, held.value), '{}'::jsonb)
+                       FROM jsonb_each(?) held
+                       JOIN mishka_commerce_fields field
+                         ON field.key = held.key AND field.site_id = ? AND field.record = ?
+                      WHERE field.archived_at IS NULL AND 'shop' = ANY(field.places))
+                    """,
+                    custom,
+                    site_id,
+                    ^to_string(record)
+                  )
+                ) do
+        public? false
+
+        description "The part of `custom` whose fields the store put on the shop. The database leaves the rest out, so a row that a visitor's page holds never has it."
+      end
+
       calculate :shop_fields, {:array, :map}, {ShopFields, record: record} do
         public? true
         filterable? false

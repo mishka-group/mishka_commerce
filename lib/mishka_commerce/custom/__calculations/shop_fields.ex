@@ -5,8 +5,7 @@
 defmodule MishkaCommerce.Custom.Calculations.ShopFields do
   @moduledoc """
   What a visitor reads of the custom fields of a record: those the store put on the shop, in the language asked for
-  (`MishkaCommerce.Custom.Fields.shown/5`). The record's whole `custom` stays with the store's own people, so it is read here
-  as the system.
+  (`MishkaCommerce.Custom.Fields.on_shop/5`). The record's whole `custom` stays with the store's own people.
   """
 
   use Ash.Resource.Calculation
@@ -14,7 +13,7 @@ defmodule MishkaCommerce.Custom.Calculations.ShopFields do
   alias MishkaCommerce.Custom.Fields
 
   @impl true
-  def load(_query, _opts, _context), do: [:site_id]
+  def load(_query, _opts, _context), do: [:site_id, :on_shop]
 
   @impl true
   def calculate(records, opts, %{arguments: arguments}) do
@@ -28,5 +27,5 @@ defmodule MishkaCommerce.Custom.Calculations.ShopFields do
   end
 
   defp of_store({site_id, records}, record, language),
-    do: Fields.on_shop(record, Enum.map(records, & &1.id), site_id, language)
+    do: Fields.on_shop(records, record, Fields.all(site_id), site_id, language)
 end

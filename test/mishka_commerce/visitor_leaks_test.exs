@@ -6,7 +6,6 @@ defmodule MishkaCommerce.VisitorLeaksTest do
   use MishkaCommerce.Test.Case, async: true
 
   import MishkaCommerce.Test.Catalogue
-  import Plug.Test, only: [conn: 2]
 
   alias Ash.Resource.Info
   alias MishkaCommerce.Catalogue.{Product, Variant}
@@ -143,13 +142,7 @@ defmodule MishkaCommerce.VisitorLeaksTest do
   defp refused?(query), do: match?({:error, %Ash.Error.Invalid{}}, Ash.read(query))
 
   defp get(world, path) do
-    conn =
-      :get
-      |> conn(URI.encode(path))
-      |> Plug.Conn.put_req_header("accept", "application/vnd.api+json")
-      |> Ash.PlugHelpers.set_tenant(site_id(world))
-      |> VisitorApi.Router.call(VisitorApi.Router.init([]))
-
-    {conn.status, Jason.decode!(conn.resp_body)}
+    {status, body} = VisitorApi.answer(site_id(world), path)
+    {status, Jason.decode!(body)}
   end
 end

@@ -9,6 +9,7 @@ cart, the account of a buyer). Why it is so is in ADR 0039 to 0045, 0048 and 006
 |---|---|
 | what a block asks | `storefront.ex`: `listing/3`, `few/4`, `product/3`, `related/4`, `collection/3`, `collections/4`, `filters/2`, `currencies/2`, `policies/3`, `open?/1` |
 | who looks: language, currency, person | `storefront/visitor.ex` |
+| what a page read once, for its head, frame and blocks | `storefront/source.ex` |
 | a product as it is shown, everything said | `storefront/item.ex`, made by `items.ex` |
 | the price, its tax words, the sale, "from" | `storefront/price.ex` and `words.ex`: the one place |
 | a collection as it is shown, the bar's and a block's collections | `storefront/groups.ex` |
@@ -54,6 +55,19 @@ A block has no comparison of money, no rule and no query. When one needs a new f
 3. An address never fails and never tells: an unknown parameter is not read.
 4. What `commerce:product:before_show` refuses is nowhere: page, list, search, feed, sitemap, rich data. `Shown` is asked by all.
 5. A page of the shop works with no JavaScript as far as looking goes, right to left, dark, at 360 px, and by the keyboard.
+
+## What a page reads
+
+A page is read twice for each visit, for its HTML and for its socket, so a query here counts double.
+
+- **What two of them need is in `Source`, read once**: the visitor (with `open?`, whether the store sells), the menu, the product or the
+  collection, and the languages it is in. The frame, the head and the blocks take it from there. It lives as long as the page is looked at
+  and no longer, so no price and no stock is ever older than the page.
+- **A list costs the same for one product and for a hundred.** A new fact of a card is loaded for all of them in `Items.loads/1`, a new
+  column in `Items.selects/0`. A list counts what there is only when its first page is full.
+- **The pictures of collections** come together, for any number of them (`Groups.pictured/2`).
+- `test/mishka_commerce/storefront/page_reads_test.exs` holds the number of queries of each page with 1, 8 and 100 products. When a new
+  block has to read, raise its bound on purpose.
 
 ## What the cart gets (lane 5.1)
 

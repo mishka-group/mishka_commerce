@@ -24,7 +24,7 @@ defmodule MishkaCommerce.Custom.Fields do
 
   alias AshPostgres.DataLayer.Info
   alias MishkaCmsCore.Runtime.{Languages, Media}
-  alias MishkaCommerce.Custom.{Carriers, Field, FieldValue, Kinds, TypeRecord}
+  alias MishkaCommerce.Custom.{Field, FieldValue, Kinds, TypeRecord}
 
   @typedoc "What a record has in one field, as a page or the API shows it."
   @type shown :: %{
@@ -122,34 +122,31 @@ defmodule MishkaCommerce.Custom.Fields do
   one that was never read. As many queries for one record as for a hundred.
   """
   @spec shown([map()], atom(), atom() | nil, String.t(), String.t()) :: %{String.t() => [shown()]}
-  def shown(records, record, place, site_id, language) do
-    fields = of(record, site_id, place)
+  def shown(records, record, place, site_id, language),
+    do: told(records, of(record, site_id, place), site_id, language)
+
+  @doc """
+  What a visitor reads of `records`, each with its `on_shop` loaded: those of the store's `fields` that it put on the shop, in
+  `language`, or in the main one of the site.
+  """
+  @spec on_shop([map()], atom(), [Field.t()], String.t(), String.t() | nil) :: %{
+          String.t() => [shown()]
+        }
+  def on_shop(records, record, fields, site_id, language) do
+    fields = Enum.filter(fields, &(&1.record == record and :shop in &1.places))
+
+    records
+    |> Enum.map(&%{id: &1.id, custom: &1.on_shop})
+    |> told(fields, site_id, language || Languages.primary(site_id))
+  end
+
+  defp told(records, fields, site_id, language) do
     names = names(records, fields, site_id)
     reader = %{language: language, site_id: site_id, names: names}
 
     Map.new(records, fn %{id: id, custom: held} ->
       {id, Enum.flat_map(fields, &one_shown(&1, held, reader))}
     end)
-  end
-
-  @doc """
-  What a visitor reads of the records `ids`: the fields the store put on the shop, in `language`, or in the main one of the site.
-  The whole `custom` of a record is read as the system and stays here.
-  """
-  @spec on_shop(atom(), [String.t()], String.t(), String.t() | nil) :: %{
-          String.t() => [shown()]
-        }
-  def on_shop(record, ids, site_id, language) do
-    if ids == [] or of(record, site_id, :shop) == [] do
-      %{}
-    else
-      record
-      |> Carriers.resource()
-      |> Ash.Query.filter(id in ^ids)
-      |> Ash.Query.select([:id, :custom])
-      |> Ash.read!(tenant: site_id, authorize?: false)
-      |> shown(record, :shop, site_id, language || Languages.primary(site_id))
-    end
   end
 
   defp one_shown(%{key: key, kind: kind} = field, %{} = held, reader) do

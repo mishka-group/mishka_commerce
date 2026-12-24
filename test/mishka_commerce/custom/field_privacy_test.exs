@@ -13,10 +13,12 @@ defmodule MishkaCommerce.Custom.FieldPrivacyTest do
   import MishkaCommerce.Test.{Buyers, Catalogue, Custom, Sales, Storefront}
   alias Ash.Error.Query.NotFound
   alias Ash.Resource.Info
+  alias MishkaCommerce.Buyers.Customer
   alias MishkaCommerce.Catalogue.ProductExport
   alias MishkaCommerce.Custom.{Carriers, Field, FieldValue}
   alias MishkaCommerce.Orders.Order
-  alias MishkaCommerce.Storefront.Listing
+  alias MishkaCommerce.Storefront.{Feeds, Listing, Source}
+  alias MishkaCommerce.Test.VisitorApi
 
   @extend ["admin:dashboard:commerce:extend"]
   @orders ["admin:dashboard:commerce:order"]
@@ -46,6 +48,9 @@ defmodule MishkaCommerce.Custom.FieldPrivacyTest do
 
     %{world: world}
   end
+
+  # Everything the term holds, also what `inspect` leaves out: a block may read it.
+  defp holds_secret?(term), do: term |> :erlang.term_to_binary() |> String.contains?(@secret)
 
   defp nothing?({:ok, []}), do: true
   defp nothing?({:error, %Ash.Error.Forbidden{}}), do: true
@@ -123,6 +128,116 @@ defmodule MishkaCommerce.Custom.FieldPrivacyTest do
 
     :sys.get_state(MishkaCommerce.Storefront.Kept)
     assert found.(world) == {true, 0}
+  end
+
+  describe "a visitor of a product that is on sale" do
+    setup %{world: world} do
+      world =
+        world
+        |> field(:lot, record: :variant, places: [:editor, :filter])
+        |> field(:aisle, record: :collection, places: [:editor])
+        |> field(:care, places: [:editor, :shop])
+        |> field(:batch, record: :variant, places: [:editor, :shop])
+        |> field(:season, record: :collection, places: [:editor, :shop])
+        |> furnished()
+        |> shop_pages()
+        |> collection(:gifts, in_menu: true, products: [:mug])
+        |> thing(:cup, fn world -> hd(read(world, :mug, :variants)) end)
+        |> fills(:mug, %{"custom.shelf" => @secret, "custom.care" => "By hand"})
+        |> assert_ok()
+        |> fills(:cup, %{"custom.lot" => @secret, "custom.batch" => "K-121"})
+        |> assert_ok()
+        |> fills(:gifts, %{"custom.aisle" => @secret, "custom.season" => "Winter"})
+        |> assert_ok()
+
+      %{world: person(world, :visitor)}
+    end
+
+    test "never reads the whole of its fields, only those the store put on the shop", %{
+      world: world
+    } do
+      for {name, told} <- [mug: "By hand", cup: "K-121", gifts: "Winter"] do
+        resource = thing(world, name).__struct__
+
+        [row] =
+          resource
+          |> Ash.Query.for_read(:public_read, %{}, as(world))
+          |> Ash.Query.ensure_selected([:custom])
+          |> Ash.Query.load(:shop_fields)
+          |> Ash.read!()
+
+        assert %Ash.ForbiddenField{} = row.custom
+        assert [%{said: ^told}] = row.shop_fields
+      end
+    end
+
+    test "reads no more of them through the API", %{world: world} do
+      for {path, type, told} <- [
+            {"/products", "commerce_product", "By hand"},
+            {"/variants", "commerce_variant", "K-121"}
+          ] do
+        asked = "#{path}?fields[#{type}]=custom,shop_fields"
+        assert {200, answer} = VisitorApi.answer(site_id(world), asked)
+        assert answer =~ told
+        refute answer =~ @secret
+      end
+    end
+
+    test "nor in what a page hands its blocks, nor in a feed", %{world: world} do
+      slug = hd(read(world, :mug, :texts)).slug
+
+      for {record, slug} <- [
+            {"commerce:shop", nil},
+            {"commerce:product", slug},
+            {"commerce:collection", thing(world, :gifts).slug}
+          ] do
+        source =
+          Source.read(%{
+            record: record,
+            site_id: site_id(world),
+            language: main(world),
+            params: %{"slug" => slug},
+            current_user: nil,
+            held: nil
+          })
+
+        assert %Source{} = source
+        refute holds_secret?(source), "the source of #{record} holds a field the store keeps"
+        if record == "commerce:product", do: assert(inspect(source.item.page.facts) =~ "By hand")
+      end
+
+      for {_plugin, feed} <- Feeds.all(site_id(world)) do
+        feed
+        |> Ash.Changeset.for_update(:system_build, %{}, tenant: site_id(world), authorize?: false)
+        |> Ash.update!()
+
+        with {:ok, %{body: body}} <- Feeds.file(site_id(world), feed.key),
+             do: refute(Enum.join(body) =~ @secret)
+      end
+    end
+  end
+
+  test "a buyer reads their own order and profile without what the store keeps with them", %{
+    world: world
+  } do
+    world = person(world, :buyer, [])
+    buyer = person(world)
+    own = [tenant: site_id(world), authorize?: false]
+
+    thing(world, :mara)
+    |> Ash.Changeset.for_update(:system_claim, %{user_id: buyer.id}, own)
+    |> Ash.update!()
+
+    for {resource, action} <- [{Order, :my_orders}, {Customer, :my_profile}] do
+      [row] =
+        resource
+        |> Ash.Query.for_read(action, %{}, as(world))
+        |> Ash.Query.ensure_selected([:custom])
+        |> Ash.read!()
+
+      assert %Ash.ForbiddenField{} = row.custom
+      assert Ash.reload!(row, own).custom != %{}
+    end
   end
 
   test "who may not see customers learns nothing of theirs", %{world: world} do

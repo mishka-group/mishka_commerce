@@ -47,12 +47,15 @@ defmodule MishkaCommerce.Storefront.Look do
   defp said(alt, name) when alt in [nil, ""], do: name
   defp said(alt, _name), do: alt
 
-  @doc "The looks of the products `ids`, by their id, for those with no photo. It reads as the system: who may see them was asked before."
-  @spec of([String.t()], String.t()) :: %{String.t() => Look.t()}
+  @doc "The looks of these products, by their id, for those with no photo. It reads as the system: who may see them was asked before."
+  @spec of([struct()], String.t()) :: %{String.t() => Look.t()}
   def of([], _site_id), do: %{}
 
-  def of(ids, site_id),
-    do: ids |> Looks.facts(site_id) |> Map.new(fn {id, facts} -> {id, Look.of(facts)} end)
+  def of(products, site_id),
+    do:
+      products
+      |> Looks.of_products(site_id)
+      |> Map.new(fn {id, facts} -> {id, Look.of(facts)} end)
 
   @doc "The look of the variant `variant` of the product `id`, the product's own with none."
   @spec of_variant(String.t(), struct() | nil, String.t()) :: Look.t()

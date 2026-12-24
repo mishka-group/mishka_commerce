@@ -43,14 +43,16 @@ defmodule MishkaCommerce.Storefront.Filters do
 
   @doc "The custom fields a visitor may filter by."
   @spec fields(String.t()) :: [Field.t()]
-  def fields(site_id), do: Kept.of(site_id, :fields, fn -> filtered(site_id) end)
-
-  defp filtered(site_id) do
-    for field <- Fields.all(site_id),
+  def fields(site_id) do
+    for field <- known(site_id),
         field.record in [:product, :variant] and field.kind in ["choice", "yes_no"],
         :shop in field.places and :filter in field.places,
         do: field
   end
+
+  @doc "The custom fields of the store as a page of the shop knows them (`MishkaCommerce.Storefront.Kept`)."
+  @spec known(String.t()) :: [Field.t()]
+  def known(site_id), do: Kept.of(site_id, :fields, fn -> Fields.all(site_id) end)
 
   @doc "The words the page of the storefront has for each filter of an option, `{label, filter}`."
   @spec choices(String.t()) :: [{String.t(), String.t()}]

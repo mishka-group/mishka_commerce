@@ -19,9 +19,10 @@ defmodule MishkaCommerce.Storefront.Items do
   alias MishkaCommerce.Custom.Fields
   alias MishkaCommerce.Stock
   alias MishkaCommerce.Store.Helpers.ShopLanguages
-  alias MishkaCommerce.Storefront.{Address, Item, Look, Price, Shown, Visitor, Words}
+  alias MishkaCommerce.Storefront.{Address, Filters, Item, Look, Price, Shown, Visitor, Words}
 
   @text [:id, :site_id, :product_id, :language, :name, :tagline, :slug]
+  @card [:id, :site_id, :tax_kind, :count_stock, :sold_out_way, :kind, :icon, :color]
   @variant [
     :id,
     :site_id,
@@ -36,6 +37,10 @@ defmodule MishkaCommerce.Storefront.Items do
   @photo [:id, :site_id, :product_id, :media_id, :variant_id, :alt, :position]
 
   ## In a list
+
+  @doc "What a read of products selects for `cards/2`, and `loads/1` beside it."
+  @spec selects() :: [atom()]
+  def selects, do: @card
 
   @doc "What a read of products loads for `cards/2`, for this visitor."
   @spec loads(Visitor.t()) :: keyword()
@@ -80,7 +85,7 @@ defmodule MishkaCommerce.Storefront.Items do
 
   defp looks(products, %{site_id: site_id}) do
     Look.of(
-      for(%{id: id, public_photos: photos} <- products, !Look.picture(photos, nil, ""), do: id),
+      Enum.reject(products, &Look.picture(&1.public_photos, nil, "")),
       site_id
     )
   end
@@ -144,9 +149,11 @@ defmodule MishkaCommerce.Storefront.Items do
     texts = texts(visitor)
 
     [
+      on_shop: %{},
       public_options: [:swatches],
       public_texts: Ash.Query.select(texts, [:description | @text]),
-      public_variants: Ash.Query.select(Variant, [:barcode | @variant]),
+      public_variants:
+        Variant |> Ash.Query.select([:barcode | @variant]) |> Ash.Query.load(:on_shop),
       public_photos: photos(),
       public_parts: [public_part_variant: [public_product: [public_texts: texts]]]
     ]
@@ -202,9 +209,10 @@ defmodule MishkaCommerce.Storefront.Items do
     }
   end
 
-  defp facts(%{id: id}, chosen, %{site_id: site_id, language: language}) do
-    of_product = Fields.on_shop(:product, [id], site_id, language)
-    of_variant = Fields.on_shop(:variant, Enum.map(List.wrap(chosen), & &1.id), site_id, language)
+  defp facts(product, chosen, %{site_id: site_id, language: language}) do
+    fields = Filters.known(site_id)
+    of_product = Fields.on_shop([product], :product, fields, site_id, language)
+    of_variant = Fields.on_shop(List.wrap(chosen), :variant, fields, site_id, language)
 
     for {_id, facts} <- Enum.concat(of_product, of_variant),
         fact <- facts,

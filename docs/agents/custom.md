@@ -53,3 +53,10 @@ Read this before you change `lib/mishka_commerce/custom/`. Why it is so: ADR
 - A step is asked twice when a server stops in the middle of it. Do it so that twice is once.
 - An attribute with `filterable? false` is refused in an expression of ours as well: give it a calculation, as `is_tagged`.
 - A new write of `custom` past Ash needs nothing: the trigger follows it.
+
+## What a visitor reads
+
+`custom` is behind a field policy on each of the five resources: a visitor, and a buyer on their own order and profile, gets an
+`Ash.ForbiddenField`. A page loads `on_shop` with the record: the database keeps only the values whose field has the place
+`shop`, so the row that a block holds never has the rest. The API gives `shop_fields`. A new door for visitors gets its line in
+`test/mishka_commerce/custom/field_privacy_test.exs`.
