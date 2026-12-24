@@ -21,3 +21,8 @@ To work here, start with [the guide of the area](../agents/io.md).
 - The stock of a product is read-only in the file of products. The file of stock changes it.
 - A product that is not in a cell of a collection stays in it. The products of the cell come first, in its order.
 - Bringing the same address of a picture in again in a later run fetches it again.
+
+## Open
+
+An import of 100,000 rows was not run to its end, and an import is slow: see "Measured" in [the guide](../agents/io.md). The export of 100,000 customers took
+31 seconds.
