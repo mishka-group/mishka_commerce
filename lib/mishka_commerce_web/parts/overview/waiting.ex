@@ -82,7 +82,7 @@ defmodule MishkaCommerceWeb.Parts.Overview.Waiting do
 
   defp line(assigns) do
     ~H"""
-    <li>
+    <li class="@container">
       <.link
         navigate={@need.link}
         class={[
@@ -91,7 +91,9 @@ defmodule MishkaCommerceWeb.Parts.Overview.Waiting do
         ]}
         data-testid={"commerce-overview-needs-#{@need.id}"}
       >
-        <Components.tile icon={@need.icon} tone={@need.tone} size={32} />
+        <span class="hidden flex-none @[240px]:block">
+          <Components.tile icon={@need.icon} tone={@need.tone} size={32} />
+        </span>
         <span class="min-w-0 flex-1">
           <span class="block text-[12.5px] font-bold text-[#17161a]">{@need.title}</span>
           <span

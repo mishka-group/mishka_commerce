@@ -850,6 +850,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
   defp to_do(%{stage: :shipped}),
     do: gettext("It is on its way. Press the button at the top when it has arrived.")
 
+  defp to_do(%{payment_state: state}) when state in [:on_delivery, :part_paid],
+    do: gettext("The buyer has it. Its money is still to come.")
+
   defp to_do(_over), do: gettext("The buyer has it. Nothing is left to do.")
 
   defp attempt(%{payments: []}), do: nil

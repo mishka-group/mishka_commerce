@@ -6,13 +6,17 @@ defmodule MishkaCommerce.Delivery.Actions.FromParcelForm do
   @moduledoc """
   What the forms of parcels do, as the person who sent them, in the store of the order: `:pack` (`MishkaCommerce.Delivery.PackForm`), `:track`
   (`MishkaCommerce.Delivery.NumberForm`) and `:give` (`MishkaCommerce.Delivery.FetchForm`). A refusal of the parcel is said on the field it is about.
+
+  A parcel is handed over first and its money is written down after it, so a wrong code takes no money. What stands in the way of the money is
+  in `said` of the form.
   """
 
   use Ash.Resource.ManualCreate
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  alias MishkaCommerce.Delivery.Shipment
+  alias MishkaCommerce.Delivery.{Follow, Shipment}
   alias MishkaCommerce.Helpers.{FormRefusal, Reader}
+  alias MishkaCommerce.Orders.Paying
 
   @fields %{
     pack: %{pieces: :units, box_id: :box, weight_grams: :weight_grams, field: :units},
@@ -31,8 +35,10 @@ defmodule MishkaCommerce.Delivery.Actions.FromParcelForm do
     form = struct(changeset.resource, Map.put(changeset.attributes, :id, Ash.UUID.generate()))
     does = opts[:does]
 
-    case does |> asked(form, Reader.acting(actor, form.store)) |> done() do
-      {:ok, parcel} -> {:ok, %{form | parcel_id: parcel.id}}
+    scope = Reader.acting(actor, form.store)
+
+    case does |> asked(form, scope) |> done() do
+      {:ok, parcel} -> {:ok, %{form | parcel_id: parcel.id, said: taken(form, parcel, scope)}}
       {:error, error} -> {:error, wrong(error, @fields[does])}
     end
   end
@@ -60,8 +66,26 @@ defmodule MishkaCommerce.Delivery.Actions.FromParcelForm do
     change(form, :track, Map.new(facts, fn {name, value} -> {name, blank(value)} end), scope)
   end
 
-  defp asked(:give, form, scope),
-    do: change(form, :give, %{code: form.code, without_code: form.known == true}, scope)
+  defp asked(:give, %{about: id} = form, scope) do
+    with {:ok, parcel} <- MishkaCommerce.get_parcel(id, [load: [:order_money]] ++ scope) do
+      if parcel.order_money == :on_delivery and form.money == nil do
+        {:error, {:refuse, :money, gettext("Say whether you have the money.")}}
+      else
+        facts = %{code: form.code, without_code: form.known == true}
+        Ash.Changeset.for_update(parcel, :give, facts, scope)
+      end
+    end
+  end
+
+  defp taken(%{money: :have}, %{order_id: order_id, site_id: site_id}, scope) do
+    case order_id |> Follow.order(site_id) |> Paying.came(scope) do
+      {:ok, _order} -> nil
+      {:error, "" <> sentence} -> sentence
+      {:error, error} -> Refusal.sentence(error)
+    end
+  end
+
+  defp taken(_not_there, _parcel, _scope), do: nil
 
   defp change(%{about: id}, action, facts, scope) do
     with {:ok, parcel} <- MishkaCommerce.get_parcel(id, scope),
@@ -75,6 +99,7 @@ defmodule MishkaCommerce.Delivery.Actions.FromParcelForm do
   defp blank(""), do: nil
   defp blank(value), do: value
 
+  defp wrong({:refuse, field, sentence}, _fields), do: FormRefusal.of(sentence, %{}, field)
   defp wrong({:refuse, sentence}, %{field: field}), do: FormRefusal.of(sentence, %{}, field)
   defp wrong(error, fields), do: FormRefusal.of(error, fields, fields.field)
 end
