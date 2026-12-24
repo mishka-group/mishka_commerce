@@ -30,7 +30,7 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
   alias MishkaCommerce.Catalogue.{Content, Look, Looks}
   alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerceWeb.Components
-  alias MishkaCommerceWeb.FieldTypes.{Color, StructFields}
+  alias MishkaCommerceWeb.FieldTypes.{Color, CustomFields, StructFields}
   alias MishkaCommerceWeb.Parts.Catalogue.Editor.PhotoPicker
   alias MishkaCommerceWeb.UIAdapter.Pieces
   alias Phoenix.LiveView.JS
@@ -263,7 +263,8 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
   defp line(assigns) do
     assigns =
       assign(assigns,
-        errors: row_errors(assigns.field, assigns.key, ["kind" | cells(true, true, cells())])
+        errors:
+          row_errors(assigns.field, assigns.key, ["kind", "custom" | cells(true, true, cells())])
       )
 
     ~H"""
@@ -306,6 +307,7 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
         class="pt-1.5"
       />
       <.kind_settings row={assigns} />
+      <.custom_fields row={assigns} />
     </div>
     """
   end
@@ -718,6 +720,42 @@ defmodule MishkaCommerceWeb.FieldTypes.ProductDraft.Grid do
     </div>
     """
   end
+
+  attr(:row, :map, required: true)
+
+  defp custom_fields(%{row: %{about: %{custom: %{variant: [_one | _more] = asked}}}} = assigns) do
+    %{row: %{field: field, key: key}} = assigns
+
+    assigns =
+      assign(assigns,
+        asked: asked,
+        name: input(field.state, ["variants", key, "custom"]),
+        pick: fn of ->
+          &JS.push("editor",
+            value: %{op: "variant_file", key: key, field: of, url: &1},
+            target: field.myself
+          )
+        end
+      )
+
+    ~H"""
+    <div class="col-span-full mt-2 rounded-[12px] border border-[#ecebe6] bg-[#faf9f6] p-3">
+      <CustomFields.boxes
+        id={cell_id(@row.field.id, "#{@row.key}.custom")}
+        name={@name}
+        entries={@asked}
+        held={@row.variant["custom"]}
+        site_id={@row.about.site_id}
+        user={@row.field.state.current_user}
+        opened={@row.field.state.opened}
+        pick={@pick}
+        disabled={@row.field.disabled}
+      />
+    </div>
+    """
+  end
+
+  defp custom_fields(assigns), do: ~H""
 
   @doc "Whether another option can be added."
   @spec room?(map()) :: boolean()

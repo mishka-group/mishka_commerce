@@ -57,6 +57,7 @@ defmodule MishkaCommerce.Stock do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
+  import Ash.Expr, only: [expr: 1]
   require Ash.Query
 
   alias MishkaCmsCore.Localized
@@ -542,16 +543,16 @@ defmodule MishkaCommerce.Stock do
 
     Shelf
     |> Ash.Query.filter(id in ^variant_ids)
-    |> Ash.Query.load([:state, :product])
+    |> Ash.Query.select([:id])
+    |> Ash.Query.load([:state, :sold_out_way])
+    |> Ash.Query.calculate(:counted, :boolean, expr(product.count_stock))
     |> Ash.read!(tenant: site_id, authorize?: false)
     |> Map.new(&{&1.id, note(&1, few?)})
   end
 
-  defp note(%{product: %{count_stock: false}}, _few?), do: :in_stock
+  defp note(%{calculations: %{counted: false}}, _few?), do: :in_stock
   defp note(%{state: :low}, true), do: :few_left
-
-  defp note(%{state: :sold_out, product: %{sold_out_way: way}}, _few?) when way != :stop,
-    do: way
+  defp note(%{state: :sold_out, sold_out_way: way}, _few?) when way != :stop, do: way
 
   defp note(%{state: :sold_out}, _few?), do: :sold_out
   defp note(_shelf, _few?), do: :in_stock

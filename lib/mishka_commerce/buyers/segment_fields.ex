@@ -21,6 +21,7 @@ defmodule MishkaCommerce.Buyers.SegmentFields do
 
   alias MishkaCommerce.Buyers.Customer
   alias MishkaCommerce.Conditions
+  alias MishkaCommerce.Custom.FieldConditions
   alias MishkaCommerce.Plugin.SegmentField
 
   @built_in ["tag", "mail", "guest"]
@@ -52,7 +53,7 @@ defmodule MishkaCommerce.Buyers.SegmentFields do
         choices: yes_or_no(),
         icon: "user"
       }
-      | Conditions.plugins(SegmentField, site_id)
+      | FieldConditions.all([:customer], site_id) ++ Conditions.plugins(SegmentField, site_id)
     ]
   end
 
@@ -71,6 +72,9 @@ defmodule MishkaCommerce.Buyers.SegmentFields do
   def holds(%{"field" => "mail", "value" => "no"}, _site_id), do: expr(not takes_emails)
   def holds(%{"field" => "guest", "value" => "yes"}, _site_id), do: expr(not has_account)
   def holds(%{"field" => "guest", "value" => "no"}, _site_id), do: expr(has_account)
+
+  def holds(%{"field" => "custom." <> _name} = condition, site_id),
+    do: FieldConditions.holds(condition, [:customer], site_id)
 
   def holds(%{"field" => key} = condition, site_id) when key not in @built_in,
     do: Conditions.of_plugin(SegmentField, Customer, condition, site_id)

@@ -43,7 +43,8 @@ defmodule MishkaCommerce.Catalogue.Collection do
       MishkaCommerce.Resources.Fragments.CataloguePolicies,
       MishkaCommerce.Resources.Fragments.EditedByPeople,
       MishkaCommerce.Catalogue.Fragments.CollectionList,
-      MishkaCommerce.Catalogue.Fragments.CollectionForm
+      MishkaCommerce.Catalogue.Fragments.CollectionForm,
+      MishkaCommerce.Custom.Fragments.OnCollections
     ]
 
   use Gettext, backend: MishkaCmsCore.Gettext
@@ -64,13 +65,27 @@ defmodule MishkaCommerce.Catalogue.Collection do
 
   alias MishkaCommerce.Catalogue.{CollectionFields, CollectionItem}
   alias MishkaCommerce.Catalogue.Validations.OtherTexts
+  alias MishkaCommerce.Custom.Changes.KeepFields
+  alias MishkaCommerce.Custom.Helpers.Follow
   alias MishkaCommerce.Events
   alias MishkaCommerce.Resources.Changes.{Ask, Tell}
   alias MishkaCommerce.Resources.Validations.Conditions
 
   @names ["admin:dashboard:commerce:catalogue", "admin:api:commerce:catalogue"]
-  @hidden [:rules, :match]
-  @given [:name, :note, :texts, :kind, :match, :rules, :sort, :in_menu, :on_home, :hidden]
+  @hidden [:rules, :match, :custom]
+  @given [
+    :custom,
+    :name,
+    :note,
+    :texts,
+    :kind,
+    :match,
+    :rules,
+    :sort,
+    :in_menu,
+    :on_home,
+    :hidden
+  ]
   @public [
     :id,
     :site_id,
@@ -101,6 +116,14 @@ defmodule MishkaCommerce.Catalogue.Collection do
   postgres do
     table "mishka_commerce_collections"
     repo Application.compile_env!(:mishka_cms_core, :repo)
+
+    custom_statements do
+      statement :custom_fields do
+        up Follow.up("mishka_commerce_collections", :collection)
+        down Follow.down("mishka_commerce_collections")
+      end
+    end
+
     calculations_to_sql name_key: "lower(name)"
     identity_wheres_to_sql one_of_a_name: "removed_at IS NULL", one_address: "removed_at IS NULL"
 
@@ -125,7 +148,8 @@ defmodule MishkaCommerce.Catalogue.Collection do
       :drop_rule,
       :move_in_menu,
       :remove,
-      :restore
+      :restore,
+      :save_fields
     ]
   end
 
@@ -229,7 +253,7 @@ defmodule MishkaCommerce.Catalogue.Collection do
       description "Changes its names and the line under them. Its address stays."
       primary? true
       require_atomic? false
-      accept [:name, :note, :texts]
+      accept [:name, :note, :texts, :custom]
       validate {TenantContext, require_master: false}
       validate present(:name), message: @needed
       change TextLanguages
@@ -385,6 +409,12 @@ defmodule MishkaCommerce.Catalogue.Collection do
     publish_all :update, ["area", "products", "changed"]
   end
 
+  changes do
+    change {KeepFields, record: :collection},
+      on: [:create, :update],
+      where: negate(action_is(:save_fields))
+  end
+
   validations do
     validate OtherTexts, on: [:create, :update], where: [changing(:texts)]
   end
@@ -448,6 +478,16 @@ defmodule MishkaCommerce.Catalogue.Collection do
       sortable? false
 
       description "`field`, `op` and `value` of each (`MishkaCommerce.Catalogue.CollectionFields`)."
+    end
+
+    attribute :custom, :map do
+      allow_nil? false
+      default %{}
+      public? true
+      filterable? false
+      sortable? false
+
+      description "What it has in the custom fields of the store, by the field's key (`MishkaCommerce.Custom.Field`)."
     end
 
     attribute :sort, :atom do

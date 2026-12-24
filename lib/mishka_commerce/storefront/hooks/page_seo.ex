@@ -84,11 +84,8 @@ defmodule MishkaCommerce.Storefront.Hooks.PageSeo do
 
   defp product(seo) do
     case source(seo) do
-      %Source{item: item, product: product, visitor: visitor} ->
-        told(seo, item, product, visitor)
-
-      _not_there ->
-        seo
+      %Source{item: %{}} = source -> told(seo, source)
+      _not_there -> seo
     end
   end
 
@@ -107,7 +104,7 @@ defmodule MishkaCommerce.Storefront.Hooks.PageSeo do
 
   defp source(_nothing_named), do: nil
 
-  defp told(seo, item, product, visitor) do
+  defp told(seo, %{item: item, product: product, editions: editions, visitor: visitor}) do
     [text] = product.public_texts
 
     url =
@@ -126,7 +123,7 @@ defmodule MishkaCommerce.Storefront.Hooks.PageSeo do
         image: List.first(images),
         type: "product",
         url: url,
-        tags: product.id |> Editions.of(visitor) |> Editions.tags(visitor, base),
+        tags: Editions.tags(editions, visitor, base),
         vars: vars(item, url),
         schema:
           rich(seo, [
@@ -138,17 +135,16 @@ defmodule MishkaCommerce.Storefront.Hooks.PageSeo do
 
   defp collection(seo) do
     case source(seo) do
-      %Source{collection: %{} = group, visitor: visitor} -> grouped(seo, group, visitor)
+      %Source{collection: %{} = group} = source -> grouped(seo, group, source)
       _not_there -> seo
     end
   end
 
-  defp grouped(seo, group, visitor) do
-    editions = Editions.of(group.row, visitor)
+  defp grouped(seo, group, %{editions: editions, visitor: visitor}) do
     own = %{seo | language: Editions.nearest(editions, visitor)}
     url = plain(own, "commerce:collection", %{"slug" => group.slug}) || seo.url
     base = Address.base(seo.site_id)
-    photo = Groups.photo(group, visitor)
+    [%{photo: photo}] = Groups.pictured([group], visitor)
     shop = {Words.said("Shop"), plain(seo, "commerce:shop", %{})}
 
     %{

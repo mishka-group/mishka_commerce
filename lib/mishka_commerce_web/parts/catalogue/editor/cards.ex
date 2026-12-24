@@ -18,6 +18,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Cards do
   alias MishkaCommerce.Catalogue.Look
   alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerceWeb.{Components, Design, Slots}
+  alias MishkaCommerceWeb.FieldTypes.CustomFields
   alias MishkaCommerceWeb.FieldTypes.ProductDraft.{Grid, Words}
   alias MishkaCommerceWeb.Parts.Catalogue.CollectionCards
   alias MishkaCommerceWeb.Parts.Catalogue.Editor.{Draft, Held, SetWords}
@@ -145,6 +146,15 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Cards do
             <UIAdapter.info :if={@draft["parts"] != []} content={SetWords.stock(@state)} />
             <Slots.place name="commerce:product_edit:set" user={@user} record={@product} />
           </.fold>
+
+          <Components.card
+            :if={CustomFields.of_product?(@state)}
+            title={gettext("Custom fields")}
+            sub={gettext("What your store asks of a product beside the usual.")}
+            testid="commerce-editor-card-custom"
+          >
+            <Live.group form={@form} name={:custom} />
+          </Components.card>
 
           <Slots.place name="commerce:product_edit:sections" user={@user} record={@product} />
 

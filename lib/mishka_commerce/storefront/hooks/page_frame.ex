@@ -11,7 +11,7 @@ defmodule MishkaCommerce.Storefront.Hooks.PageFrame do
 
   use MishkaInstaller.Event.Hook, event: "runtime:page:frame", initial: %{priority: 60}
 
-  alias MishkaCommerce.Storefront.{Address, Editions, Groups, Source, Words}
+  alias MishkaCommerce.Storefront.{Address, Source, Words}
 
   @kinds ["commerce:shop", "commerce:product", "commerce:collection", "commerce:cart"]
   @most_collections 8
@@ -29,7 +29,7 @@ defmodule MishkaCommerce.Storefront.Hooks.PageFrame do
     whole = {Words.said("All products"), shop, record == "commerce:shop"}
 
     groups =
-      for %{id: id, name: name, href: href} <- Groups.menu(visitor, @most_collections),
+      for %{id: id, name: name, href: href} <- Enum.take(source.menu, @most_collections),
           do: {name, href, match?(%{id: ^id}, source.collection)}
 
     %{title: Words.said("Shop"), title_path: shop, links: links([whole | groups])}
@@ -41,10 +41,6 @@ defmodule MishkaCommerce.Storefront.Hooks.PageFrame do
         do: %{label: label, path: path, current: current}
   end
 
-  defp languages(_frame, %{product: %{id: id}, visitor: visitor}), do: Editions.of(id, visitor)
-
-  defp languages(_frame, %{collection: %{row: row}, visitor: visitor}),
-    do: Editions.of(row, visitor)
-
-  defp languages(frame, _a_list), do: frame.translations
+  defp languages(frame, %{product: nil, collection: nil}), do: frame.translations
+  defp languages(_frame, %{editions: editions}), do: editions
 end

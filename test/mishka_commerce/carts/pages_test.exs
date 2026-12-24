@@ -177,6 +177,18 @@ defmodule MishkaCommerce.Carts.PagesTest do
     refute has_element?(view, "form")
   end
 
+  test "the check of the site names a block of buying that a seller took off" do
+    site_id = site_id(shop())
+    assert Pages.incomplete(site_id) == []
+
+    %{page: page} = site_id |> Pages.all() |> Enum.find(&(&1.record == "commerce:checkout"))
+    bare = String.replace(page.template, "commerce-checkout-delivery", "commerce-search-box")
+    Ash.Seed.update!(page, %{template: bare})
+
+    assert [%{title: "Checkout", blocks: ["commerce-checkout-delivery"]}] =
+             Pages.incomplete(site_id)
+  end
+
   test "a press to pay with something missing says it at the button, and the fields are marked" do
     world = shop() |> adds(:mug)
     view = opens(world, "commerce:checkout")

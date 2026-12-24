@@ -73,7 +73,9 @@ first ones were written with the plan in `docs/plan/`.
 | [0058](0058-an-api-key-is-a-row-of-the-store.md) | An API key is a row of the store with rights of its own, and no user | extend |
 | [0059](0059-a-webhook-says-names-of-its-own.md) | A webhook says names of its own, and reads the record as it leaves | extend |
 | [0060](0060-an-extension-brings-its-words-in-english-alone.md) | An extension brings its words in English alone | storefront, languages |
+| [0065](0065-a-field-is-kept-in-its-record-and-copied-for-the-filters.md) | A custom field's value is kept in its record, and the database copies it for the filters | custom fields |
 | [0066](0066-every-page-a-visitor-sees-is-a-page-of-the-site.md) | Every page a visitor sees is a page of the site | storefront, emails, cart |
+| [0067](0067-a-rule-is-parts-by-name-and-a-run-is-a-row.md) | A rule is parts by name, and a run of it is a row | rules |
 | [0070](0070-a-press-answers-the-whole-cart.md) | A press answers the whole cart, and the blocks of a page are handed that one answer | cart |
 | [0071](0071-a-try-to-pay-is-named-by-what-is-asked.md) | A try to pay is named by the cart, the way and the sum that was seen | cart, pay, stock |
 | [0072](0072-who-comes-back-from-paying-is-known-by-their-session.md) | Who comes back from paying is known by their session, not by the address | cart, pay |

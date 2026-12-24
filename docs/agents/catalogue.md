@@ -41,7 +41,8 @@ their parts in `lib/mishka_commerce_web/parts/catalogue/`. Decisions: ADR 0004, 
 | `public_products_in_collection(slug, %{language: language}, page:, tenant:, actor:)` | **the page of a collection on the site**: its products in its order, read as the visitor. None of a hidden, a deleted or another store's collection, no draft, no closed field. One without words in `language` is there in the first language it has (`ShopLanguages.to_read/2`). `slug` is the collection's |
 | `Collections.count(collection, :shown)` | how many the site shows, `{:exact, 12}` or `{:at_least, 1_000}`; `:every` as the third counts them all |
 | `CollectionWords.in_language/2` | its name and line in the first language of `ShopLanguages.to_read/2` that has them |
-| `Collections.beside/2` | live products of the same collections, for "Shown with this product" |
+| `Collections.beside/2` | live products of the same collections, for "Shown with this product"; `beside_ids/2` for their ids alone |
+| `Collections.faces/3` | the product that lends its photo to each of several collections |
 | `Collections.ids_of/2` | the collections of each product of a cart, in a fixed number of queries |
 
 `Collections.query/1` is the admin's: it reads as the system, drafts and closed fields too. Never give it to a visitor.

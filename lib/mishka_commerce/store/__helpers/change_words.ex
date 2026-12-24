@@ -7,8 +7,8 @@ defmodule MishkaCommerce.Store.Helpers.ChangeWords do
   A row of the store's history (`MishkaCommerce.EventLog`) in words, for `MishkaCommerce.Store.Helpers.Changes`: one
   sentence that says what happened (`text/2`), and the area of the shop it was in (`area/1`).
 
-  A resource of Commerce that joins the history gets its clauses here or in `MishkaCommerce.Store.Helpers.SalesWords`; a
-  plugin's says its own (`MishkaCommerce.Store.Told`). A test asks `missing/1` of each.
+  A resource of Commerce that joins the history gets its clauses here, in `MishkaCommerce.Store.Helpers.SalesWords` or in
+  `MishkaCommerce.Store.Helpers.CustomWords`; a plugin's says its own (`MishkaCommerce.Store.Told`). A test asks `missing/1` of each.
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
@@ -26,10 +26,11 @@ defmodule MishkaCommerce.Store.Helpers.ChangeWords do
   alias MishkaCommerce.Pay.{Connection, TaxRegistration, Way}
   alias MishkaCommerce.Settings, as: StoreSettings
   alias MishkaCommerce.Stock.Location
-  alias MishkaCommerce.Store.Helpers.SalesWords
+  alias MishkaCommerce.Store.Helpers.{CustomWords, SalesWords}
   alias MishkaCommerce.Store.{SettingChange, ShownCurrency, StoreProfile}
 
   @hidden "commerce.languages.hidden"
+  @custom CustomWords.resources()
   @delivery [Box, LocalDelivery, PickupPoint, ShippingRate, ShippingZone]
 
   @doc "The area of the shop the row is about."
@@ -44,6 +45,7 @@ defmodule MishkaCommerce.Store.Helpers.ChangeWords do
   def area(%{resource: FlowStep}), do: gettext("Order flow")
   def area(%{resource: Location}), do: gettext("Stock")
   def area(%{resource: resource}) when resource in @delivery, do: gettext("Shipping")
+  def area(%{resource: resource}) when resource in @custom, do: CustomWords.area(resource)
 
   def area(%{resource: SettingChange, data: %{"key" => key}}) do
     case String.split(key, ".") do
@@ -116,6 +118,9 @@ defmodule MishkaCommerce.Store.Helpers.ChangeWords do
   defp said(%{resource: resource, action: action, data: data}, name) when resource in @delivery,
     do: delivery(action, name || data["name"] || gettext("A rate"))
 
+  defp said(%{resource: resource, action: action, data: data}, name) when resource in @custom,
+    do: CustomWords.text(resource, action, data, name || data["name"])
+
   defp said(%{resource: resource, action: action, data: data}, name) do
     if told?(resource),
       do: resource.told(action, data, name || data["name"]),
@@ -148,6 +153,9 @@ defmodule MishkaCommerce.Store.Helpers.ChangeWords do
 
   defp collection(:restore, name),
     do: gettext("The collection {$name} was brought back", name: name)
+
+  defp collection(:save_fields, name),
+    do: gettext("The custom fields of the collection {$name} were filled in", name: name)
 
   defp collection(_other, _name), do: nil
 
@@ -281,6 +289,9 @@ defmodule MishkaCommerce.Store.Helpers.ChangeWords do
 
   defp product(action, name) when action in [:update, :master_update],
     do: gettext("{$product} was changed", product: name)
+
+  defp product(:save_fields, name),
+    do: gettext("The custom fields of {$product} were filled in", product: name)
 
   defp product(:set_language, name),
     do: gettext("{$product} was shown or hidden in one of its languages", product: name)

@@ -2,66 +2,69 @@
   {
     "key": "big",
     "name": "Check a large order by hand",
-    "when": "order.paid",
+    "event": "order.paid",
     "conditions": [
       {
-        "field": "Order total",
-        "op": "is over",
-        "value": 15000
+        "field": "total",
+        "op": "over",
+        "value": "150"
       }
     ],
-    "actions": [
-      "Hold the order",
-      "Tell the team in the notification centre"
+    "steps": [
+      {
+        "field": "hold"
+      },
+      {
+        "field": "tell"
+      }
     ],
     "on": true
   },
   {
-    "key": "wholesale",
-    "name": "No cash on delivery for a first order",
-    "when": "order.placed",
+    "key": "first",
+    "name": "Mark a first order",
+    "event": "order.placed",
     "conditions": [
       {
-        "field": "Buyer",
-        "op": "has no order yet",
-        "value": null
+        "field": "first_order"
       }
     ],
-    "actions": [
-      "Hide the way to pay Cash on delivery"
+    "steps": [
+      {
+        "field": "tag_buyer",
+        "value": "First order"
+      }
     ],
     "on": true
   },
   {
     "key": "fragile",
     "name": "Double box for anything fragile",
-    "when": "order.paid",
+    "event": "order.paid",
     "conditions": [
       {
-        "field": "A product",
-        "op": "is tagged",
+        "field": "tagged",
+        "op": "has",
         "value": "fragile"
       }
     ],
-    "actions": [
-      "Add the note \"double box\" to the packing slip"
+    "steps": [
+      {
+        "field": "note",
+        "value": "Pack it in a double box"
+      }
     ],
     "on": true
   },
   {
-    "key": "late",
-    "name": "Say sorry for a late parcel",
-    "when": "order.shipped",
-    "conditions": [
+    "key": "low",
+    "name": "Tell the team when stock runs low",
+    "event": "stock.low",
+    "conditions": [],
+    "steps": [
       {
-        "field": "Days on the road",
-        "op": "is over",
-        "value": 6
+        "field": "tell"
       }
-    ],
-    "actions": [
-      "Email the buyer",
-      "Add the code SORRY10 to the email"
     ],
     "on": false
   }

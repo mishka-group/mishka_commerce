@@ -40,7 +40,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
   `commerce:product_edit:related` and `commerce:product_edit:sold_out`. The kinds of a product come from
   `MishkaCommerce.Plugin.ProductKind`.
 
-  TODO: the custom fields come with their lane, and "Ask Automation" with the job that writes a product's words.
+  TODO: "Ask Automation" comes with the job that writes a product's words.
 
   The first units of a variant are counted here by who may count them, in a store that keeps them in one place.
   """
@@ -64,7 +64,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
   alias MishkaCommerce.{Failure, Limits}
   alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerceWeb.{Components, UIAdapter}
-  alias MishkaCommerceWeb.FieldTypes.ProductDraft
+  alias MishkaCommerceWeb.FieldTypes.{CustomFields, ProductDraft}
   alias MishkaCommerceWeb.Parts.Catalogue.Editor.{Cards, Draft, Held, TakeBack}
   alias MishkaCommerceWeb.Parts.Catalogue.ProductRow
   alias MishkaCommerceWeb.Parts.Offers.Words
@@ -165,7 +165,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
       first_stock?: first_stock?(site_id, editor),
       kept: nil,
       kept_version: nil,
-      retype?: false
+      retype?: false,
+      custom: Map.new([:product, :variant], &{&1, CustomFields.asked(&1, site_id)})
     }
 
     assign(socket, editor: editor, about: about, room?: Limits.allowed?(site_id, :product))

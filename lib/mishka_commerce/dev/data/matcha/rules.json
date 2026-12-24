@@ -2,32 +2,41 @@
   {
     "key": "fresh",
     "name": "Ship tea the same day",
-    "when": "order.paid",
+    "event": "order.paid",
     "conditions": [
       {
-        "field": "A product",
-        "op": "is in the collection",
-        "value": "Fresh matcha"
+        "field": "total",
+        "op": "over",
+        "value": "5000"
       }
     ],
-    "actions": [
-      "Put the order first in the list to pack"
+    "steps": [
+      {
+        "field": "note",
+        "value": "Pack this one today"
+      },
+      {
+        "field": "tell"
+      }
     ],
     "on": true
   },
   {
     "key": "gift",
     "name": "Wrap a gift",
-    "when": "order.paid",
+    "event": "order.paid",
     "conditions": [
       {
-        "field": "Order",
-        "op": "has a note",
-        "value": null
+        "field": "custom.noshi",
+        "op": "is",
+        "value": "yes"
       }
     ],
-    "actions": [
-      "Add the note \"wrap as a gift\" to the packing slip"
+    "steps": [
+      {
+        "field": "note",
+        "value": "Wrap it as a gift, with noshi"
+      }
     ],
     "on": true
   }

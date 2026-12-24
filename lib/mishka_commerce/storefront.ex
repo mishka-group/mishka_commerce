@@ -142,8 +142,20 @@ defmodule MishkaCommerce.Storefront do
   @spec collections(String.t(), map(), :menu | :home | :all, pos_integer()) :: [Groups.t()]
   def collections(site_id, assigns, which, how_many) do
     case visitor(site_id, assigns) do
-      nil -> []
-      visitor -> Groups.few(visitor, which, how_many |> max(1) |> min(24))
+      nil ->
+        []
+
+      visitor ->
+        visitor
+        |> groups(assigns, which, how_many |> max(1) |> min(24))
+        |> Groups.pictured(visitor)
+    end
+  end
+
+  defp groups(visitor, assigns, which, how_many) do
+    case which == :menu && Source.menu(assigns[:page_source], visitor) do
+      menu when is_list(menu) -> Enum.take(menu, how_many)
+      _not_read -> Groups.few(visitor, which, how_many)
     end
   end
 
@@ -154,13 +166,14 @@ defmodule MishkaCommerce.Storefront do
   @spec related(String.t(), map(), Item.t(), pos_integer()) :: [Item.t()]
   def related(site_id, assigns, %{id: id}, how_many) do
     with %Visitor{} = visitor <- visitor(site_id, assigns),
-         [_ | _] = ids <- related_ids(id, visitor, how_many) do
+         [_ | _] = ids <- related_ids(id, assigns[:page_source], visitor, how_many) do
       Product
       |> Ash.Query.for_read(
         :public_shelf,
         %{language: visitor.language, among: ids, order: :best_match},
         Visitor.scope(visitor)
       )
+      |> Ash.Query.select(Items.selects())
       |> Ash.Query.load(Items.loads(visitor))
       |> Ash.read!()
       |> Items.cards(visitor)
@@ -170,10 +183,8 @@ defmodule MishkaCommerce.Storefront do
     end
   end
 
-  defp related_ids(id, visitor, how_many) do
-    load = [:related_way, :public_related]
-
-    case MishkaCommerce.public_product(id, [load: load] ++ Visitor.scope(visitor)) do
+  defp related_ids(id, source, visitor, how_many) do
+    case with_related(Source.product(source, visitor, id) || id, Visitor.scope(visitor)) do
       {:ok, %{public_related: rows, related_way: way} = product} ->
         chosen = for %{source: ^way, related_product_id: id} <- rows, do: id
         chosen |> Enum.take(how_many) |> then(&filled(&1, way, product, how_many))
@@ -183,10 +194,14 @@ defmodule MishkaCommerce.Storefront do
     end
   end
 
+  defp with_related(%Product{} = product, scope), do: Ash.load(product, :public_related, scope)
+
+  defp with_related(id, scope),
+    do: MishkaCommerce.public_product(id, [load: [:public_related]] ++ scope)
+
   defp filled(chosen, way, product, how_many)
        when way != :hand and length(chosen) < how_many do
-    same = product |> Collections.beside(how_many) |> Enum.map(& &1.id)
-    (chosen ++ same) |> Enum.uniq() |> Enum.take(how_many)
+    (chosen ++ Collections.beside_ids(product, how_many)) |> Enum.uniq() |> Enum.take(how_many)
   end
 
   defp filled(chosen, _way, _product, _how_many), do: chosen
@@ -316,10 +331,10 @@ defmodule MishkaCommerce.Storefront do
   @doc "Whether the store sells now. A paused one shows its products and sells none."
   @spec open?(String.t()) :: boolean()
   def open?(site_id) do
-    match?(
-      {:ok, %{state: state}} when state in [:open, :setting_up],
-      MishkaCommerce.public_store_profile(tenant: site_id)
-    )
+    case MishkaCommerce.public_store_profile(tenant: site_id) do
+      {:ok, profile} -> Visitor.open?(profile)
+      _no_store -> false
+    end
   end
 
   @doc "Why nothing can be bought now, in the words of the shop, or nil."
@@ -334,7 +349,8 @@ defmodule MishkaCommerce.Storefront do
   defp only_shown(%Listing{items: items} = listing, visitor),
     do: %{listing | items: only_shown(items, visitor)}
 
-  defp only_shown(items, %{site_id: site_id}) do
-    if open?(site_id), do: items, else: Enum.map(items, &%{&1 | buy: %{&1.buy | way: :none}})
-  end
+  defp only_shown(items, %{open?: true}), do: items
+
+  defp only_shown(items, _paused),
+    do: Enum.map(items, &%{&1 | buy: %{&1.buy | way: :none}})
 end

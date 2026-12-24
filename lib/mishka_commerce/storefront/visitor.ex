@@ -14,7 +14,7 @@ defmodule MishkaCommerce.Storefront.Visitor do
   `reads` are the languages whose words stand in for each other for them, in order
   (`MishkaCommerce.Store.Helpers.ShopLanguages.to_read/2`): what has no words in theirs is shown in the first it has.
 
-  It costs two queries, for any number of prices after it.
+  It costs two queries, for any number of prices after it, and says whether the store sells (`open?`).
   """
 
   use GuardedStruct
@@ -31,6 +31,7 @@ defmodule MishkaCommerce.Storefront.Visitor do
     field :currency, String.t(), enforce: true
     field :charged, String.t(), enforce: true
     field :rates, struct(), enforce: true
+    field :open?, boolean(), default: true, doc: "Whether the store sells now."
     field :tax_in?, boolean(), default: true, doc: "Whether a price holds the tax already."
     field :actor, struct(), doc: "The person who is signed in, nil for a guest."
   end
@@ -38,13 +39,14 @@ defmodule MishkaCommerce.Storefront.Visitor do
   @doc "The visitor of a page, or nil for a site that is no store."
   @spec of(String.t(), String.t() | nil, keyword()) :: t() | nil
   def of(site_id, language, opts \\ []) do
-    case Rates.of(site_id) do
+    case MishkaCommerce.public_store_profile!(tenant: site_id, not_found_error?: false) do
       nil -> nil
-      rates -> of(site_id, language, rates, opts)
+      profile -> of(site_id, language, profile, opts)
     end
   end
 
-  defp of(site_id, language, rates, opts) do
+  defp of(site_id, language, profile, opts) do
+    rates = Rates.of(profile)
     [main | _others] = shown = ShopLanguages.shown(site_id)
     language = nearest(site_id, language, shown)
 
@@ -56,6 +58,7 @@ defmodule MishkaCommerce.Storefront.Visitor do
       currency: read_in(rates, opts[:currency]),
       charged: rates.base,
       rates: rates,
+      open?: open?(profile),
       tax_in?: Settings.get("commerce.tax.in_prices", site_id),
       actor: opts[:actor]
     )
@@ -70,6 +73,10 @@ defmodule MishkaCommerce.Storefront.Visitor do
   defp read_in(rates, asked) do
     if asked in Rates.codes(rates), do: asked, else: rates.base
   end
+
+  @doc "Whether the store of this profile sells now."
+  @spec open?(map()) :: boolean()
+  def open?(%{state: state}), do: state in [:open, :setting_up]
 
   @doc "The currencies the visitor may read prices in, the store's own first."
   @spec currencies(t()) :: [String.t()]
