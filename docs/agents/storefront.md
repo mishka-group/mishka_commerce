@@ -96,6 +96,8 @@ blocks `commerce-picture` and `commerce-product-options` draw them. A photo of o
 
 ## Traps
 
+- A block that keeps state draws one plain HTML tag at its root: put what has an `:if` inside a `<div class="contents">`. A form with
+  `phx-change` has an id, or what was typed is lost with the connection.
 - An order that adds up something for each product reads a large store row by row. `Product.sold_lately` adds up once for the store.
 - The words of a search are written and asked by `SearchFunctions` (ADR 0048). Ask `mishka_commerce_words(language, name, tagline,
   description)` letter for letter as the index has it, else every product is read. A changed function is a new version of the

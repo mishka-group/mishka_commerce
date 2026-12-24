@@ -38,8 +38,16 @@ A press with no socket yet, or from a page the CMS keeps for every visitor, is a
 3. No name, email or address is in an address of the site, a log, a notice, a question or telemetry. `checkout_test.exs` looks.
 4. A provider is asked outside of every transaction, and only through `MishkaCommerce.Pay`.
 5. Units are held by the press to pay and by nothing before it. Whatever changes the cart gives them back.
-6. `Carts.sells?/1` is false while the page of the cart, the checkout or the thanks is not shown.
-7. The pages of the cart, the checkout and the thanks are kept nowhere, are in no index and take no script of the site.
+6. A page that is there is its seller's and is never written again. A shop made before the cart has no buy button on its pages until its
+   seller puts one in, or deletes the page and presses "Make it again". The check of the site says so.
+7. `Carts.sells?/1` is false while the page of the cart, the checkout or the thanks is not shown.
+8. The pages of the cart, the checkout and the thanks are kept nowhere, are in no index and take no script of the site.
+9. The tax of a pickup is counted at the place it is picked up: the country of the store and the postcode in the address of the place. A
+   place that names none asks the buyer for the postcode where they live (`Pricing.counter_known?/1`).
+10. A way to pay by hand says itself which delivery it goes with (`Pay.Ways.picked_up?/1`): the courier's cash with a parcel, the counter
+    with a pickup.
+11. In a lab, turn off the plugin `provider_tax` and the providers of the store first: a whole address at the checkout asks the provider for
+    its tax, also with made up keys.
 
 ## Left for the lanes after it
 
