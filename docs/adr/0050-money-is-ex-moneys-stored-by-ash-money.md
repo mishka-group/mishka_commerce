@@ -19,13 +19,14 @@ All of it is `MishkaCommerce.Amount`, so `Money` is always ex_money's.
   comes before the library's own cast, which reads text as the reader's language does: `"1.250"` dinars
   in a German page would be 1,250.
 - **Rounding is said once.** The library rounds half even by default. We round half up, once per line, as before:
-  `Amount.round/1`, used by percent and by a converted price.
+  `Amount.round/1`, used by percent and by a converted price. It names the ISO places, and so does the spread: ex_money 6.6
+  rounds to CLDR's by default, which has none for HUF, IDR and COP.
 - **A spread amount** is `Money.spread/2`. Its parts add up to the whole, as ours did, but the odd cent can go to another
   line than before (the owner, 2026-12-23). Weights that are all zero are an error there; we split evenly. It is spread with the
-  library's own rounding: with half up, a line of no weight could get a cent below zero.
+  library's own rounding, half even; the parts add up to the whole with either.
 - **Words for a person** go through one function, `Amount.words/2`: the core's `Localized.number/2`, as every number does,
-  with `fractional_digits:` of the ISO places. Without it CLDR writes HUF, IRR and others with no decimals, and `currency_digits: :iso` rounds wrongly in Localize 1.14.4
-  (elixir-localize/localize#74). A `%Money{}` is never put into a template bare.
+  with `fractional_digits:` of the ISO places. Without it CLDR writes HUF, IRR and others with no decimals, and `currency_digits: :iso`
+  gives way to a caller that asks for fewer. A `%Money{}` is never put into a template bare.
 - **Reading what a person typed** stays ours (`TypedNumber`). `Money.parse/2` refuses `1234,5` and `1.234,56` for an
   English reader and cannot say "too many decimals".
 - **A filter, a sort key or a sum over many rows uses the amount inside**: `price[:amount] < 30`, with an index on

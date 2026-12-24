@@ -298,11 +298,17 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
   defp kind(row, _no_kind), do: row
 
   defp custom(%{"custom" => held} = row, %{"custom" => %{} = typed}) do
-    answers = Map.reject(typed, fn {key, value} -> value == "false" and is_nil(held[key]) end)
+    answers =
+      Map.reject(typed, fn {key, value} ->
+        live_view_mark?(key) or (value == "false" and is_nil(held[key]))
+      end)
+
     %{row | "custom" => Map.merge(held, answers)}
   end
 
   defp custom(row, _none), do: row
+
+  defp live_view_mark?(key), do: String.starts_with?(key, "_unused_")
 
   @doc "Puts a file of the library in a custom field of a variant, by its address."
   @spec variant_file(t(), String.t(), String.t(), String.t()) :: step()

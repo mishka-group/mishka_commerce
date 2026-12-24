@@ -191,6 +191,7 @@ defmodule MishkaCommerceWeb.FormTemplates.SecretsTest do
   defp personal(MishkaCommerce.Buyers.Customer),
     do: [:name, :local_name, :email, :phone, :tax_number]
 
+  # Four digits a buyer says at the counter: they open one parcel, not the store, and who types them has to see them.
   defp personal(MishkaCommerce.Delivery.FetchForm), do: [:code]
 
   defp personal(MishkaCommerce.Buyers.Address),

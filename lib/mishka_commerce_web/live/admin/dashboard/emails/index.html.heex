@@ -287,6 +287,13 @@ SPDX-License-Identifier: Apache-2.0
             </:fact>
             <:fact label={gettext("Sent by")}>{gettext("The mailer of the CMS")}</:fact>
           </Components.facts>
+          <p
+            :if={not @sender?}
+            class="mt-2 text-[12.5px] text-[#6b6a63]"
+            data-testid="commerce-emails-sender-kept"
+          >
+            {gettext("Whoever looks after the email settings of the CMS changes this.")}
+          </p>
           <div class="mt-3 flex flex-col gap-1.5" aria-busy={is_nil(@records) && "true"}>
             <div :if={is_nil(@records)} class="mk-skel h-28 w-full rounded-xl"></div>
             <button

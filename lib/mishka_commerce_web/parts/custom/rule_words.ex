@@ -41,6 +41,9 @@ defmodule MishkaCommerceWeb.Parts.Custom.RuleWords do
 
   @doc "How it ran, in one line."
   @spec ran(map()) :: String.t()
+  def ran(%{ran: 0, last_ran_at: nil, failed: failed}) when failed > 0,
+    do: gettext("It has not worked yet.")
+
   def ran(%{ran: 0, last_ran_at: nil}), do: gettext("It has not run yet.")
   def ran(%{ran: 0}), do: gettext("It did not run in the last 30 days.")
 
