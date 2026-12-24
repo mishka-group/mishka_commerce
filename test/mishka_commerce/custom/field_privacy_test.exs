@@ -11,8 +11,6 @@ defmodule MishkaCommerce.Custom.FieldPrivacyTest do
   use MishkaCommerce.Test.Case, async: true
 
   import MishkaCommerce.Test.{Buyers, Catalogue, Custom, Sales, Storefront}
-  require Ash.Query
-
   alias Ash.Error.Query.NotFound
   alias Ash.Resource.Info
   alias MishkaCommerce.Catalogue.ProductExport

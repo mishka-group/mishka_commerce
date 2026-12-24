@@ -206,7 +206,7 @@ defmodule MishkaCommerce.Custom.Steps do
   end
 
   @doc "Where the record of a run opens."
-  @spec link(struct()) :: String.t()
+  @spec link(map()) :: String.t()
   def link(%{subject: :order, record_id: id}), do: @orders <> id
   def link(%{record_id: id}), do: @products <> id
 

@@ -111,7 +111,7 @@ defmodule MishkaCommerce.Custom.Fragments.RunScreen do
       presentation do
         ui_adapter MishkaCommerceWeb.UIAdapter
         template MiniRows
-        template_options testid: "commerce-rules-runs", min_width: 420, row_label: :event
+        template_options testid: "commerce-rules-runs", min_width: 340, row_label: :event
       end
     end
   end
