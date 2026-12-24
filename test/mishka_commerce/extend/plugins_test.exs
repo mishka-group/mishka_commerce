@@ -97,6 +97,23 @@ defmodule MishkaCommerce.Extend.PluginsTest do
     assert {:error, _no} = Plugins.switch(person(world), @key, false, site_id(other))
   end
 
+  test "without a store nothing is turned, so no press turns it off everywhere" do
+    world = shop()
+    master = person(person(world, :master))
+
+    for nowhere <- [nil, ""],
+        do: assert({:error, "Pick a store first."} = Plugins.switch(master, @key, false, nowhere))
+
+    assert Plugins.on?(TestLoyalty.Step, site_id(world))
+  end
+
+  test "asked by its key, a plugin answers as its modules do" do
+    world = shop()
+    assert Plugins.on?(@key, site_id(world)) == Plugins.on?(TestLoyalty.Step, site_id(world))
+    Plugins.switch(person(world), @key, false, site_id(world))
+    refute Plugins.on?(@key, site_id(world))
+  end
+
   test "another plugin may hold it on, with a reason" do
     world = shop()
     no = "Ten orders wait for their points."
