@@ -32,6 +32,8 @@ config :mishka_commerce,
 
 config :mishka_commerce, MishkaCommerce.TestEndpoint,
   http: [ip: {127, 0, 0, 1}, port: 4114],
+  # A shop is on https, and a provider sends a buyer back to nothing else.
+  url: [scheme: "https", host: "localhost", port: 443],
   secret_key_base: String.duplicate("mishka-commerce-standalone-test-secret", 2),
   pubsub_server: MishkaCmsCore.PubSub,
   server: false,

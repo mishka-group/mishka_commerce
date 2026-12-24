@@ -1,0 +1,28 @@
+{
+  "name": "commerce-cart-summary",
+  "description": "What the cart comes to: the products, what is off, the delivery, the tax and the total. In the cart it has the button to the checkout.",
+  "type": "media",
+  "icon": "list",
+  "visitor": true,
+  "stateful": true,
+  "buyer": true,
+  "attrs": [],
+  "slots": [],
+  "helpers": [
+    {
+      "name": "mount",
+      "args": "socket",
+      "code": "MishkaCommerce.Carts.Blocks.mount(socket)"
+    },
+    {
+      "name": "update",
+      "args": "_assigns, socket",
+      "code": "MishkaCommerce.Carts.Blocks.update(socket, site_id())"
+    },
+    {
+      "name": "handle_event",
+      "args": "press, typed, socket",
+      "code": "MishkaCommerce.Carts.Blocks.pressed(\"commerce-cart-summary\", press, typed, socket, site_id())"
+    }
+  ]
+}

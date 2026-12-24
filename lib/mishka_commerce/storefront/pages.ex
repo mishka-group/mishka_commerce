@@ -11,8 +11,9 @@ defmodule MishkaCommerce.Storefront.Pages do
   `definitions/1` is what `MishkaCommerce.Provision` writes for a site that lacks them, and what the CMS compares a site's own with
   when it offers a newer one. A page somebody has is never written over.
 
-  Four of them open by the key in their address, from a link in an email (`MishkaCommerce.Mail.LinkPages`), and are kept out of every
-  search engine. Their key is captured as `:token`, the name by which the CMS knows that an address is a secret.
+  The cart, the checkout and the thanks show what is the visitor's own (`MishkaCommerce.Carts`), and four open by the key in their address,
+  from a link in an email (`MishkaCommerce.Mail.LinkPages`). All of these are kept out of every search engine. A key is captured as `:token`,
+  the name by which the CMS knows that an address is a secret.
 
   Who keeps the storefront may have no right to the CMS's own pages, and still sees here which of the shop's are there.
   """
@@ -58,6 +59,37 @@ defmodule MishkaCommerce.Storefront.Pages do
       blocks: ["commerce-collection", "commerce-filters", "commerce-product-list"]
     },
     %{
+      record: "commerce:cart",
+      name: "Shop cart",
+      title: "Your cart",
+      path: "#{@shop}/cart",
+      description: nil,
+      blocks: ["commerce-cart", "commerce-cart-summary", "commerce-cart-code"]
+    },
+    %{
+      record: "commerce:checkout",
+      name: "Shop checkout",
+      title: "Checkout",
+      path: "#{@shop}/checkout",
+      description: nil,
+      blocks: [
+        "commerce-checkout-contact",
+        "commerce-checkout-address",
+        "commerce-checkout-delivery",
+        "commerce-cart-summary",
+        "commerce-cart-code",
+        "commerce-checkout-pay"
+      ]
+    },
+    %{
+      record: "commerce:thanks",
+      name: "Shop thanks",
+      title: "Thank you",
+      path: "#{@shop}/checkout/thanks",
+      description: nil,
+      blocks: ["commerce-thanks-note", "commerce-order-lines"]
+    },
+    %{
       record: "commerce:order_link",
       name: "Shop order",
       title: "Your order",
@@ -96,11 +128,26 @@ defmodule MishkaCommerce.Storefront.Pages do
     "commerce:stop_link",
     "commerce:back_in_stock_link"
   ]
+  @own ["commerce:cart", "commerce:checkout", "commerce:thanks"]
+  @needs %{
+    "commerce:product" => ["commerce-buy-button"],
+    "commerce:cart" => ["commerce-cart", "commerce-cart-summary"],
+    "commerce:checkout" => [
+      "commerce-checkout-contact",
+      "commerce-checkout-address",
+      "commerce-checkout-delivery",
+      "commerce-checkout-pay"
+    ]
+  }
   @unindexed [%{tag: "meta", attrs: %{"name" => "robots"}, content: "noindex, nofollow"}]
 
   @doc "The kinds of page the shop has, in their order, with the blocks each starts with."
   @spec kinds() :: [%{record: String.t(), title: String.t(), blocks: [String.t()]}]
   def kinds, do: Enum.map(@pages, &Map.take(&1, [:record, :title, :blocks]))
+
+  @doc "The records of the pages that show what is the visitor's own: their cart, their checkout and their thanks."
+  @spec own() :: [String.t()]
+  def own, do: @own
 
   @doc "The titles and descriptions the pages are made with, which are keys of the shop's words."
   @spec first_words() :: [String.t()]
@@ -137,7 +184,7 @@ defmodule MishkaCommerce.Storefront.Pages do
     end
   end
 
-  defp unlisted(page, record) when record in @behind_links,
+  defp unlisted(page, record) when record in @behind_links or record in @own,
     do: Map.put(page, :seo_tags, @unindexed)
 
   defp unlisted(page, _record), do: page
@@ -154,13 +201,16 @@ defmodule MishkaCommerce.Storefront.Pages do
     <div class="flex w-full flex-col gap-8 py-12">
     #{block("commerce-paused-note", site)}
       <header class="flex flex-col gap-5">
-        <h1 class="text-4xl leading-tight font-bold text-fg dark:text-fg-dark">{t("Shop")}</h1>
+        <div class="flex items-center justify-between gap-4">
+          <h1 class="text-4xl leading-tight font-bold text-fg dark:text-fg-dark">{t("Shop")}</h1>
+    #{buyer("commerce-cart-icon", site)}
+        </div>
         <div class="max-w-xl">
     #{block("commerce-search-box", site, :visitor)}
         </div>
       </header>
     #{block("commerce-filters", site, :visitor)}
-    #{block("commerce-product-list", site, :visitor)}
+    #{selling("commerce-product-list", site)}
     #{block("commerce-collection-list", site, :visitor, ~s| which="menu" heading={t("Collections")}|)}
     #{foot(site)}
     </div>
@@ -170,9 +220,12 @@ defmodule MishkaCommerce.Storefront.Pages do
   defp template("commerce:product", site) do
     """
     <div class="flex w-full flex-col gap-16 py-10">
+      <div class="flex flex-col gap-4">
+    #{buyer("commerce-cart-icon", site)}
     #{block("commerce-paused-note", site)}
-    #{block("commerce-product", site, :visitor)}
-    #{block("commerce-related-products", site, :visitor)}
+    #{selling("commerce-product", site, " several={true}")}
+      </div>
+    #{selling("commerce-related-products", site)}
     #{foot(site)}
     </div>
     """
@@ -181,11 +234,57 @@ defmodule MishkaCommerce.Storefront.Pages do
   defp template("commerce:collection", site) do
     """
     <div class="flex w-full flex-col gap-8 py-12">
+    #{buyer("commerce-cart-icon", site)}
     #{block("commerce-paused-note", site)}
     #{block("commerce-collection", site, :visitor)}
     #{block("commerce-filters", site, :visitor)}
-    #{block("commerce-product-list", site, :visitor)}
+    #{selling("commerce-product-list", site)}
     #{foot(site)}
+    </div>
+    """
+  end
+
+  defp template("commerce:cart", site) do
+    """
+    <div class="mx-auto grid w-full max-w-5xl items-start gap-8 py-12 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div class="min-w-0">
+    #{buyer("commerce-cart", site)}
+      </div>
+      <div class="flex min-w-0 flex-col gap-6">
+    #{buyer("commerce-cart-summary", site)}
+    #{buyer("commerce-cart-code", site)}
+    #{block("commerce-policy-links", site, :visitor)}
+      </div>
+    </div>
+    """
+  end
+
+  defp template("commerce:checkout", site) do
+    """
+    <div class="mx-auto grid w-full max-w-5xl items-start gap-6 py-12 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <h1 class="text-4xl leading-tight font-bold text-fg lg:col-span-2 dark:text-fg-dark">{t("Checkout")}</h1>
+      <div class="flex min-w-0 flex-col gap-6">
+    #{buyer("commerce-checkout-contact", site)}
+    #{buyer("commerce-checkout-address", site)}
+    #{buyer("commerce-checkout-delivery", site)}
+      </div>
+      <div class="flex min-w-0 flex-col gap-6 lg:row-span-2">
+    #{buyer("commerce-cart-summary", site)}
+    #{buyer("commerce-cart-code", site)}
+      </div>
+      <div class="flex min-w-0 flex-col gap-6">
+    #{buyer("commerce-checkout-pay", site)}
+    #{block("commerce-policy-links", site, :visitor)}
+      </div>
+    </div>
+    """
+  end
+
+  defp template("commerce:thanks", site) do
+    """
+    <div class="mx-auto flex w-full max-w-xl flex-col gap-8 py-12">
+    #{buyer("commerce-thanks-note", site)}
+    #{behind_link("commerce-order-lines", site)}
     </div>
     """
   end
@@ -221,6 +320,41 @@ defmodule MishkaCommerce.Storefront.Pages do
         current_user={assigns[:current_user]}
         page_source={assigns[:page_source]}
       />\
+    """
+  end
+
+  defp buyer(name, site), do: drawn_for(name, site, ~s|"#{name}"|, "")
+
+  defp drawn_for(name, site, id, more) do
+    """
+      <.component
+        component_name="#{name}"
+        site="#{site}"
+        id={#{id}}#{more}
+        language={@page.language}
+        params={@query_params}
+        current_user={assigns[:current_user]}
+        page_source={assigns[:page_source]}
+        visitor_key={assigns[:visitor_key]}
+        client_request={assigns[:client_request]}
+      />\
+    """
+  end
+
+  defp selling(name, site, more \\ "") do
+    """
+      <.component
+        component_name="#{name}"
+        site="#{site}"
+        language={@page.language}
+        params={@query_params}
+        current_user={assigns[:current_user]}
+        page_source={assigns[:page_source]}
+      >
+        <:buy :let={item}>
+    #{drawn_for("commerce-buy-button", site, ~s|"#{name}-buy-" <> item.id|, " item={item}" <> more)}
+        </:buy>
+      </.component>\
     """
   end
 
@@ -281,6 +415,17 @@ defmodule MishkaCommerce.Storefront.Pages do
 
     for kind <- kinds(),
         do: Map.put(kind, :page, Enum.find(rows, &(&1.extra["record"] == kind.record)))
+  end
+
+  @doc "The pages of buying that are shown without a block a buyer needs there, each with those it lacks."
+  @spec incomplete(String.t()) :: [
+          %{record: String.t(), title: String.t(), blocks: [String.t()]}
+        ]
+  def incomplete(site_id) do
+    for %{record: record, page: %{active: true} = page} <- all(site_id),
+        blocks = Map.get(@needs, record, []) -- BlockSource.dependencies(page.template),
+        blocks != [],
+        do: %{record: record, title: page.title, blocks: blocks}
   end
 
   defp kept(site_id) do

@@ -1,0 +1,35 @@
+{
+  "name": "commerce-cart-code",
+  "description": "Takes a discount code and says whether it counts, and why it does not.",
+  "type": "forms",
+  "icon": "tag",
+  "visitor": true,
+  "stateful": true,
+  "buyer": true,
+  "attrs": [
+    {
+      "name": "tried",
+      "type": "string",
+      "default": "",
+      "doc": "The code the buyer wrote last, so they can see how they wrote it. The block keeps it itself."
+    }
+  ],
+  "slots": [],
+  "helpers": [
+    {
+      "name": "mount",
+      "args": "socket",
+      "code": "MishkaCommerce.Carts.Blocks.mount(socket)"
+    },
+    {
+      "name": "update",
+      "args": "_assigns, socket",
+      "code": "MishkaCommerce.Carts.Blocks.update(socket, site_id())"
+    },
+    {
+      "name": "handle_event",
+      "args": "press, typed, socket",
+      "code": "MishkaCommerce.Carts.Blocks.pressed(\"commerce-cart-code\", press, typed, socket, site_id())"
+    }
+  ]
+}

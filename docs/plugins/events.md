@@ -15,8 +15,8 @@ You answer before it happens. A plugin that fails, or is too slow, refuses. The 
 | `commerce:product:before_show` | now | Before a visitor sees a product | nothing |
 | `commerce:collection:before_delete` | now | Before a collection is deleted | nothing |
 | `commerce:stock:before_move` | now | Before a person changes the stock | nothing |
-| `commerce:cart:before_add` | not yet | Before something goes into a cart | `unit_price` |
-| `commerce:checkout:before_start` | not yet | Before a checkout begins | nothing |
+| `commerce:cart:before_add` | now | Before something goes into a cart | `unit_price` |
+| `commerce:checkout:before_start` | now | Before a checkout begins | nothing |
 | `commerce:order:before_place` | now | Before an order is placed | nothing |
 | `commerce:order:before_step` | now | Before an order reaches a step | nothing |
 | `commerce:order:before_change` | now | Before an order is held, let go or cancelled | nothing |
@@ -57,7 +57,7 @@ It happened. What you answer is not read. The contract is [notice](notice.md).
 | `commerce:stock:back_for_buyer` | now | A buyer waits to hear that it is back | - |
 | `commerce:stock:confirm_buyer` | now | A buyer asked to be told when it is back | - |
 | `commerce:cart:left` | not yet | A cart was left | - |
-| `commerce:checkout:paid` | not yet | A checkout was paid | - |
+| `commerce:checkout:paid` | now | A checkout was paid | - |
 | `commerce:payment:accepted` | now | A person accepted a late payment | - |
 | `commerce:order:placed` | now | An order was placed | `order.placed` |
 | `commerce:order:paid` | now | An order was paid | `order.paid` |

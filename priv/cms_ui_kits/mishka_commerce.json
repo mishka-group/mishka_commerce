@@ -86,6 +86,1105 @@
       "active": true,
       "attrs": [
         {
+          "name": "item",
+          "opts": {
+            "default": null,
+            "doc": "The product, as MishkaCommerce.Storefront.Item has it: what the slot buy of a list or of a product gives."
+          },
+          "type": "any"
+        },
+        {
+          "name": "several",
+          "opts": {
+            "default": false,
+            "doc": "Whether the buyer may say how many, as on the page of a product."
+          },
+          "type": "boolean"
+        },
+        {
+          "name": "paused",
+          "opts": {
+            "default": null,
+            "doc": "Why nothing is sold now. The shop says so itself."
+          },
+          "type": "any"
+        },
+        {
+          "name": "language",
+          "opts": {
+            "default": "",
+            "doc": "The language to speak. A page hands over its own; left empty, the main one of the shop."
+          },
+          "type": "string"
+        },
+        {
+          "name": "params",
+          "opts": {
+            "default": {},
+            "doc": "What the address asks, as the page has it in @query_params."
+          },
+          "type": "any"
+        },
+        {
+          "name": "current_user",
+          "opts": {
+            "default": null,
+            "doc": "Who is signed in. Everything is read as them, and as a guest without one."
+          },
+          "type": "any"
+        },
+        {
+          "name": "page_source",
+          "opts": {
+            "default": null,
+            "doc": "What the page read already, so the block does not read it again."
+          },
+          "type": "any"
+        },
+        {
+          "name": "visitor_key",
+          "opts": {
+            "default": null,
+            "doc": "What tells this visitor from another, as the page has it in @visitor_key."
+          },
+          "type": "any"
+        },
+        {
+          "name": "client_request",
+          "opts": {
+            "default": null,
+            "doc": "Where the visitor connects from, as the page has it in @client_request."
+          },
+          "type": "any"
+        },
+        {
+          "name": "shown",
+          "opts": {
+            "default": null,
+            "doc": "The cart as it is, MishkaCommerce.Carts.Shown. The blocks of the cart hand it to each other."
+          },
+          "type": "any"
+        },
+        {
+          "name": "rest",
+          "opts": {},
+          "type": "global"
+        }
+      ],
+      "body": null,
+      "dependencies": [
+        "commerce-field"
+      ],
+      "description": "Puts a product in the cart. On a card it is one press; on the page of a product the buyer says how many. For a product with choices a card leads to its page. It works without JavaScript too.",
+      "examples": [],
+      "extra": {
+        "icon": "bag",
+        "ui_kit": "mishka_commerce"
+      },
+      "format": "heex",
+      "helpers": [
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site_id])",
+          "name": "site_id"
+        },
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site])",
+          "name": "site_name"
+        },
+        {
+          "args": "socket",
+          "code": "MishkaCommerce.Carts.Blocks.mount(socket)",
+          "name": "mount"
+        },
+        {
+          "args": "_assigns, socket",
+          "code": "MishkaCommerce.Carts.Blocks.offered(socket, site_id())",
+          "name": "update"
+        },
+        {
+          "args": "press, typed, socket",
+          "code": "MishkaCommerce.Carts.Blocks.pressed(\"commerce-buy-button\", press, typed, socket, site_id())",
+          "name": "handle_event"
+        }
+      ],
+      "name": "commerce-buy-button",
+      "permissions": [],
+      "precompile": false,
+      "priority": 0,
+      "required": false,
+      "site_id": null,
+      "slots": [],
+      "stateful": true,
+      "type": "forms",
+      "template": "<div class=\"contents\">\n  <div\n    :if={@item}\n    {@rest}\n    data-role=\"commerce-buy\"\n    class=\"flex flex-col gap-3 text-fg dark:text-fg-dark\"\n  >\n    <.form\n      :if={is_nil(@paused) and @item.buy.way in [:add, :pre_order] and @item.buy.variant_id}\n      for={%{}}\n      action=\"/commerce/cart/add\"\n      method=\"post\"\n      phx-submit=\"add\"\n      phx-target={@myself}\n      class=\"flex items-end gap-3\"\n    >\n      <.component\n        component_name=\"commerce-field\"\n        site={site_name()}\n        kind=\"hidden\"\n        name=\"variant_id\"\n        value={@item.buy.variant_id}\n      />\n      <.component\n        component_name=\"commerce-field\"\n        site={site_name()}\n        kind=\"hidden\"\n        name=\"language\"\n        value={@language}\n      />\n      <div :if={@several} class=\"w-20 flex-none\">\n        <.component\n          component_name=\"commerce-field\"\n          site={site_name()}\n          kind=\"units\"\n          name=\"quantity\"\n          value=\"1\"\n          label={t(\"How many\")}\n          longest={3}\n        />\n      </div>\n      <button\n        type=\"submit\"\n        phx-disable-with={t(\"One moment…\")}\n        class={\n          (@several &&\n             \"flex min-h-12 w-full items-center justify-center rounded-xl bg-fg px-6 text-base font-semibold text-page dark:bg-fg-dark dark:text-page-dark disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\") ||\n            \"inline-flex min-h-11 items-center justify-center rounded-xl border border-edge px-4 text-sm font-medium text-fg dark:border-edge-dark dark:text-fg-dark disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark w-full\"\n        }\n      >\n        {(@item.buy.way == :pre_order && t(\"Pre-order\")) || t(\"Add to cart\")}\n        <span :if={not @several} class=\"sr-only\"><bdi>{@item.name}</bdi></span>\n      </button>\n    </.form>\n\n    <.link\n      :if={\n        is_nil(@paused) and @item.buy.way in [:add, :pre_order] and is_nil(@item.buy.variant_id) and\n          @item.href\n      }\n      navigate={@item.href}\n      class=\"inline-flex min-h-11 items-center justify-center rounded-xl border border-edge px-4 text-sm font-medium text-fg dark:border-edge-dark dark:text-fg-dark disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\"\n    >\n      {t(\"Choose\")}<span class=\"sr-only\"><bdi>{@item.name}</bdi></span>\n    </.link>\n\n    <div :if={@shown && @shown.said} class=\"flex flex-wrap items-center justify-between gap-x-4\">\n      <p\n        role={(@shown.tone == :bad && \"alert\") || \"status\"}\n        data-role=\"commerce-told\"\n        class={[\"text-sm\", (@shown.tone == :bad && \"text-warn-ink dark:text-warn-ink-dark\") || \"\"]}\n      >\n        {@shown.said}\n      </p>\n      <.link\n        :if={@shown.tone == :good and @shown.cart_href}\n        navigate={@shown.cart_href}\n        class=\"inline-flex min-h-11 items-center text-sm text-brand underline underline-offset-4 dark:text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\"\n      >\n        {t(\"See your cart\")}\n      </.link>\n    </div>\n  </div>\n</div>"
+    },
+    {
+      "active": true,
+      "attrs": [
+        {
+          "name": "tried",
+          "opts": {
+            "default": "",
+            "doc": "The code the buyer wrote last, so they can see how they wrote it. The block keeps it itself."
+          },
+          "type": "string"
+        },
+        {
+          "name": "language",
+          "opts": {
+            "default": "",
+            "doc": "The language to speak. A page hands over its own; left empty, the main one of the shop."
+          },
+          "type": "string"
+        },
+        {
+          "name": "params",
+          "opts": {
+            "default": {},
+            "doc": "What the address asks, as the page has it in @query_params."
+          },
+          "type": "any"
+        },
+        {
+          "name": "current_user",
+          "opts": {
+            "default": null,
+            "doc": "Who is signed in. Everything is read as them, and as a guest without one."
+          },
+          "type": "any"
+        },
+        {
+          "name": "page_source",
+          "opts": {
+            "default": null,
+            "doc": "What the page read already, so the block does not read it again."
+          },
+          "type": "any"
+        },
+        {
+          "name": "visitor_key",
+          "opts": {
+            "default": null,
+            "doc": "What tells this visitor from another, as the page has it in @visitor_key."
+          },
+          "type": "any"
+        },
+        {
+          "name": "client_request",
+          "opts": {
+            "default": null,
+            "doc": "Where the visitor connects from, as the page has it in @client_request."
+          },
+          "type": "any"
+        },
+        {
+          "name": "shown",
+          "opts": {
+            "default": null,
+            "doc": "The cart as it is, MishkaCommerce.Carts.Shown. The blocks of the cart hand it to each other."
+          },
+          "type": "any"
+        },
+        {
+          "name": "rest",
+          "opts": {},
+          "type": "global"
+        }
+      ],
+      "body": null,
+      "dependencies": [
+        "commerce-field"
+      ],
+      "description": "Takes a discount code and says whether it counts, and why it does not.",
+      "examples": [],
+      "extra": {
+        "icon": "tag",
+        "ui_kit": "mishka_commerce"
+      },
+      "format": "heex",
+      "helpers": [
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site_id])",
+          "name": "site_id"
+        },
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site])",
+          "name": "site_name"
+        },
+        {
+          "args": "socket",
+          "code": "MishkaCommerce.Carts.Blocks.mount(socket)",
+          "name": "mount"
+        },
+        {
+          "args": "_assigns, socket",
+          "code": "MishkaCommerce.Carts.Blocks.update(socket, site_id())",
+          "name": "update"
+        },
+        {
+          "args": "press, typed, socket",
+          "code": "MishkaCommerce.Carts.Blocks.pressed(\"commerce-cart-code\", press, typed, socket, site_id())",
+          "name": "handle_event"
+        }
+      ],
+      "name": "commerce-cart-code",
+      "permissions": [],
+      "precompile": false,
+      "priority": 0,
+      "required": false,
+      "site_id": null,
+      "slots": [],
+      "stateful": true,
+      "type": "forms",
+      "template": "<div class=\"contents\">\n  <section\n    :if={@shown && not @shown.empty}\n    {@rest}\n    data-role=\"commerce-cart-code\"\n    class=\"flex flex-col gap-3 text-fg dark:text-fg-dark\"\n  >\n    <.form\n      :if={is_nil(@shown.code)}\n      for={%{}}\n      id=\"commerce-code-form\"\n      phx-submit=\"code\"\n      phx-target={@myself}\n      class=\"flex items-end gap-3\"\n    >\n      <.component\n        component_name=\"commerce-field\"\n        site={site_name()}\n        name=\"code\"\n        value={@tried}\n        label={t(\"Discount code\")}\n        longest={100}\n      />\n      <button\n        type=\"submit\"\n        phx-disable-with={t(\"One moment…\")}\n        class=\"inline-flex min-h-11 items-center justify-center rounded-xl border border-edge px-4 text-sm font-medium text-fg dark:border-edge-dark dark:text-fg-dark disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\"\n      >{t(\"Use it\")}</button>\n    </.form>\n    <div\n      :if={@shown.code}\n      class=\"flex items-center justify-between gap-4 rounded-xl border border-edge px-4 dark:border-edge-dark\"\n    >\n      <p class=\"min-w-0 py-2 text-sm\">\n        {t(\"Code\")} <bdi class=\"font-semibold break-all\">{@shown.code}</bdi>\n        <span :if={@shown.code_why} class=\"block text-warn-ink dark:text-warn-ink-dark\">{@shown.code_why}</span>\n      </p>\n      <button\n        type=\"button\"\n        phx-click=\"code\"\n        phx-value-code=\"\"\n        phx-target={@myself}\n        class=\"inline-flex min-h-11 items-center text-sm text-brand underline underline-offset-4 dark:text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\"\n      >{t(\"Take out\")}</button>\n    </div>\n    <p\n      :if={@shown.by == \"commerce-cart-code\" and @shown.said}\n      role={(@shown.tone == :bad && \"alert\") || \"status\"}\n      data-role=\"commerce-told\"\n      class={[\n        \"rounded-xl px-4 py-3 text-sm\",\n        (@shown.tone == :bad &&\n           \"bg-warn-wash text-warn-ink dark:bg-warn-wash-dark dark:text-warn-ink-dark\") ||\n          \"bg-sunk text-fg dark:bg-sunk-dark dark:text-fg-dark\"\n      ]}\n    >\n      {@shown.said}\n    </p>\n  </section>\n</div>"
+    },
+    {
+      "active": true,
+      "attrs": [
+        {
+          "name": "units",
+          "opts": {
+            "default": null,
+            "doc": "How many things are in it. The shop says so itself."
+          },
+          "type": "any"
+        },
+        {
+          "name": "language",
+          "opts": {
+            "default": "",
+            "doc": "The language to speak. A page hands over its own; left empty, the main one of the shop."
+          },
+          "type": "string"
+        },
+        {
+          "name": "params",
+          "opts": {
+            "default": {},
+            "doc": "What the address asks, as the page has it in @query_params."
+          },
+          "type": "any"
+        },
+        {
+          "name": "current_user",
+          "opts": {
+            "default": null,
+            "doc": "Who is signed in. Everything is read as them, and as a guest without one."
+          },
+          "type": "any"
+        },
+        {
+          "name": "page_source",
+          "opts": {
+            "default": null,
+            "doc": "What the page read already, so the block does not read it again."
+          },
+          "type": "any"
+        },
+        {
+          "name": "visitor_key",
+          "opts": {
+            "default": null,
+            "doc": "What tells this visitor from another, as the page has it in @visitor_key."
+          },
+          "type": "any"
+        },
+        {
+          "name": "client_request",
+          "opts": {
+            "default": null,
+            "doc": "Where the visitor connects from, as the page has it in @client_request."
+          },
+          "type": "any"
+        },
+        {
+          "name": "shown",
+          "opts": {
+            "default": null,
+            "doc": "The cart as it is, MishkaCommerce.Carts.Shown. The blocks of the cart hand it to each other."
+          },
+          "type": "any"
+        },
+        {
+          "name": "rest",
+          "opts": {},
+          "type": "global"
+        }
+      ],
+      "body": null,
+      "dependencies": [],
+      "description": "The bag of the visitor with how many things are in it, a link to their cart. The pages of the shop have one. To have it on every page, put it in the layout with the id commerce-cart-icon-layout.",
+      "examples": [],
+      "extra": {
+        "icon": "bag",
+        "ui_kit": "mishka_commerce"
+      },
+      "format": "heex",
+      "helpers": [
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site_id])",
+          "name": "site_id"
+        },
+        {
+          "args": "socket",
+          "code": "MishkaCommerce.Carts.Blocks.mount(socket)",
+          "name": "mount"
+        },
+        {
+          "args": "_assigns, socket",
+          "code": "MishkaCommerce.Carts.Blocks.counted(socket, site_id())",
+          "name": "update"
+        },
+        {
+          "args": "assigns",
+          "code": "List.wrap(MishkaCommerce.Storefront.address(site_id(), assigns, \"commerce:cart\"))",
+          "name": "cart"
+        },
+        {
+          "args": "units",
+          "code": "MishkaCommerce.Carts.Words.counted(units || 0)",
+          "name": "counted"
+        }
+      ],
+      "name": "commerce-cart-icon",
+      "permissions": [],
+      "precompile": false,
+      "priority": 0,
+      "required": false,
+      "site_id": null,
+      "slots": [],
+      "stateful": true,
+      "type": "navigations",
+      "template": "<div {@rest} data-role=\"commerce-cart-icon\" class=\"flex justify-end text-fg dark:text-fg-dark\">\n  <.link\n    :for={href <- cart(assigns)}\n    navigate={href}\n    class=\"relative inline-flex size-11 items-center justify-center rounded-full border border-edge dark:border-edge-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\"\n  >\n    <svg\n      width=\"20\"\n      height=\"20\"\n      viewBox=\"0 0 24 24\"\n      fill=\"none\"\n      stroke=\"currentColor\"\n      stroke-width=\"1.8\"\n      aria-hidden=\"true\"\n    >\n      <path d=\"M6 8h12l1 12H5L6 8z\" stroke-linejoin=\"round\"></path>\n      <path d=\"M9 8V6.5a3 3 0 0 1 6 0V8\" stroke-linecap=\"round\"></path>\n    </svg>\n    <span class=\"sr-only\">{t(\"Your cart\")}, {counted(@units)}</span>\n    <span\n      :if={@units not in [nil, 0]}\n      aria-hidden=\"true\"\n      data-role=\"commerce-cart-units\"\n      class=\"absolute -end-1 -top-1 min-w-5 rounded-full bg-fg px-1.5 text-center text-xs leading-5 font-semibold text-page dark:bg-fg-dark dark:text-page-dark\"\n    >{MishkaCmsCore.Localized.number(@units)}</span>\n  </.link>\n</div>"
+    },
+    {
+      "active": true,
+      "attrs": [
+        {
+          "name": "language",
+          "opts": {
+            "default": "",
+            "doc": "The language to speak. A page hands over its own; left empty, the main one of the shop."
+          },
+          "type": "string"
+        },
+        {
+          "name": "params",
+          "opts": {
+            "default": {},
+            "doc": "What the address asks, as the page has it in @query_params."
+          },
+          "type": "any"
+        },
+        {
+          "name": "current_user",
+          "opts": {
+            "default": null,
+            "doc": "Who is signed in. Everything is read as them, and as a guest without one."
+          },
+          "type": "any"
+        },
+        {
+          "name": "page_source",
+          "opts": {
+            "default": null,
+            "doc": "What the page read already, so the block does not read it again."
+          },
+          "type": "any"
+        },
+        {
+          "name": "visitor_key",
+          "opts": {
+            "default": null,
+            "doc": "What tells this visitor from another, as the page has it in @visitor_key."
+          },
+          "type": "any"
+        },
+        {
+          "name": "client_request",
+          "opts": {
+            "default": null,
+            "doc": "Where the visitor connects from, as the page has it in @client_request."
+          },
+          "type": "any"
+        },
+        {
+          "name": "shown",
+          "opts": {
+            "default": null,
+            "doc": "The cart as it is, MishkaCommerce.Carts.Shown. The blocks of the cart hand it to each other."
+          },
+          "type": "any"
+        },
+        {
+          "name": "rest",
+          "opts": {},
+          "type": "global"
+        }
+      ],
+      "body": null,
+      "dependencies": [],
+      "description": "What the cart comes to: the products, what is off, the delivery, the tax and the total. In the cart it has the button to the checkout.",
+      "examples": [],
+      "extra": {
+        "icon": "list",
+        "ui_kit": "mishka_commerce"
+      },
+      "format": "heex",
+      "helpers": [
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site_id])",
+          "name": "site_id"
+        },
+        {
+          "args": "socket",
+          "code": "MishkaCommerce.Carts.Blocks.mount(socket)",
+          "name": "mount"
+        },
+        {
+          "args": "_assigns, socket",
+          "code": "MishkaCommerce.Carts.Blocks.update(socket, site_id())",
+          "name": "update"
+        },
+        {
+          "args": "press, typed, socket",
+          "code": "MishkaCommerce.Carts.Blocks.pressed(\"commerce-cart-summary\", press, typed, socket, site_id())",
+          "name": "handle_event"
+        }
+      ],
+      "name": "commerce-cart-summary",
+      "permissions": [],
+      "precompile": false,
+      "priority": 0,
+      "required": false,
+      "site_id": null,
+      "slots": [],
+      "stateful": true,
+      "type": "media",
+      "template": "<div class=\"contents\">\n  <section\n    :if={@shown && not @shown.empty}\n    {@rest}\n    data-role=\"commerce-cart-summary\"\n    aria-label={t(\"The total\")}\n    class=\"flex flex-col gap-4 rounded-2xl border border-edge bg-surface p-4 text-fg sm:p-6 dark:border-edge-dark dark:bg-surface-dark dark:text-fg-dark\"\n  >\n    <ul\n      :if={@shown.depth == :checkout}\n      role=\"list\"\n      class=\"flex flex-col gap-2 border-b border-edge pb-4 text-sm dark:border-edge-dark\"\n    >\n      <li :for={line <- @shown.lines} class=\"flex justify-between gap-4\">\n        <span class=\"min-w-0 break-words\">\n          <bdi>{line.name}</bdi>\n          <bdi :if={line.options} class=\"text-dim dark:text-dim-dark\">{line.options}</bdi>\n          <span class=\"text-dim dark:text-dim-dark\">× {MishkaCmsCore.Localized.number(\n            line.quantity\n          )}</span>\n          <span :if={line.trouble} class=\"block text-warn-ink dark:text-warn-ink-dark\">{line.trouble}</span>\n        </span>\n        <bdi :if={line.total} class=\"flex-none\">{line.total}</bdi>\n      </li>\n      <li :if={@shown.cart_href}>\n        <.link\n          navigate={@shown.cart_href}\n          class=\"inline-flex min-h-11 items-center text-sm text-brand underline underline-offset-4 dark:text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\"\n        >{t(\"Change your cart\")}</.link>\n      </li>\n    </ul>\n    <dl class=\"flex flex-col gap-2 text-sm\">\n      <div\n        :for={row <- @shown.sums}\n        data-role={\"commerce-sum-\" <> row.key}\n        class=\"flex justify-between gap-4\"\n      >\n        <dt class=\"text-dim dark:text-dim-dark\"><bdi>{row.label}</bdi></dt>\n        <dd><bdi>{row.text}</bdi></dd>\n      </div>\n      <div class=\"flex items-baseline justify-between gap-4 border-t border-edge pt-3 text-base font-semibold dark:border-edge-dark\">\n        <dt>{(@shown.total_later && t(\"Total so far\")) || t(\"Total\")}</dt>\n        <dd data-role=\"commerce-total\" class=\"text-xl\"><bdi>{@shown.total}</bdi></dd>\n      </div>\n    </dl>\n    <p\n      :if={@shown.charged}\n      data-role=\"commerce-charged\"\n      class=\"text-sm text-dim dark:text-dim-dark\"\n    >\n      {@shown.charged}\n    </p>\n    <p :if={@shown.delivery_free_from} class=\"text-sm text-dim dark:text-dim-dark\">\n      {t(\"%{amount} more and the delivery is free.\", amount: @shown.delivery_free_from)}\n    </p>\n    <.link\n      :if={@shown.depth == :cart and is_nil(@shown.trouble) and @shown.checkout_href}\n      navigate={@shown.checkout_href}\n      data-role=\"commerce-to-checkout\"\n      class=\"flex min-h-12 w-full items-center justify-center rounded-xl bg-fg px-6 text-base font-semibold text-page dark:bg-fg-dark dark:text-page-dark disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\"\n    >{t(\"Go to the checkout\")}</.link>\n    <p\n      :if={@shown.depth == :cart and @shown.trouble}\n      role=\"status\"\n      class=\"text-sm text-warn-ink dark:text-warn-ink-dark\"\n    >\n      {@shown.trouble}\n    </p>\n  </section>\n</div>"
+    },
+    {
+      "active": true,
+      "attrs": [
+        {
+          "name": "language",
+          "opts": {
+            "default": "",
+            "doc": "The language to speak. A page hands over its own; left empty, the main one of the shop."
+          },
+          "type": "string"
+        },
+        {
+          "name": "params",
+          "opts": {
+            "default": {},
+            "doc": "What the address asks, as the page has it in @query_params."
+          },
+          "type": "any"
+        },
+        {
+          "name": "current_user",
+          "opts": {
+            "default": null,
+            "doc": "Who is signed in. Everything is read as them, and as a guest without one."
+          },
+          "type": "any"
+        },
+        {
+          "name": "page_source",
+          "opts": {
+            "default": null,
+            "doc": "What the page read already, so the block does not read it again."
+          },
+          "type": "any"
+        },
+        {
+          "name": "visitor_key",
+          "opts": {
+            "default": null,
+            "doc": "What tells this visitor from another, as the page has it in @visitor_key."
+          },
+          "type": "any"
+        },
+        {
+          "name": "client_request",
+          "opts": {
+            "default": null,
+            "doc": "Where the visitor connects from, as the page has it in @client_request."
+          },
+          "type": "any"
+        },
+        {
+          "name": "shown",
+          "opts": {
+            "default": null,
+            "doc": "The cart as it is, MishkaCommerce.Carts.Shown. The blocks of the cart hand it to each other."
+          },
+          "type": "any"
+        },
+        {
+          "name": "rest",
+          "opts": {},
+          "type": "global"
+        }
+      ],
+      "body": null,
+      "dependencies": [
+        "commerce-field",
+        "commerce-picture"
+      ],
+      "description": "The things in the cart: how many of each, what they cost, and a sentence beside one whose price changed or that cannot be bought any more.",
+      "examples": [],
+      "extra": {
+        "icon": "bag",
+        "ui_kit": "mishka_commerce"
+      },
+      "format": "heex",
+      "helpers": [
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site_id])",
+          "name": "site_id"
+        },
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site])",
+          "name": "site_name"
+        },
+        {
+          "args": "socket",
+          "code": "MishkaCommerce.Carts.Blocks.mount(socket)",
+          "name": "mount"
+        },
+        {
+          "args": "_assigns, socket",
+          "code": "MishkaCommerce.Carts.Blocks.update(socket, site_id())",
+          "name": "update"
+        },
+        {
+          "args": "press, typed, socket",
+          "code": "MishkaCommerce.Carts.Blocks.pressed(\"commerce-cart\", press, typed, socket, site_id())",
+          "name": "handle_event"
+        },
+        {
+          "args": "id, target",
+          "code": "Phoenix.LiveView.JS.push(\"set\", value: %{\"variant_id\" => id, \"quantity\" => 0}, target: target)\n|> Phoenix.LiveView.JS.focus(to: \"#commerce-cart-title\")",
+          "name": "take_out"
+        }
+      ],
+      "name": "commerce-cart",
+      "permissions": [],
+      "precompile": false,
+      "priority": 0,
+      "required": false,
+      "site_id": null,
+      "slots": [],
+      "stateful": true,
+      "type": "media",
+      "template": "<div class=\"contents\">\n  <section\n    :if={@shown}\n    {@rest}\n    data-role=\"commerce-cart\"\n    aria-labelledby=\"commerce-cart-title\"\n    class=\"flex flex-col gap-5 text-fg dark:text-fg-dark\"\n  >\n    <h1\n      id=\"commerce-cart-title\"\n      tabindex=\"-1\"\n      class=\"text-4xl leading-tight font-bold outline-none\"\n    >\n      {t(\"Your cart\")}\n    </h1>\n    <p\n      :if={@shown.by == \"commerce-cart\" and @shown.said}\n      role={(@shown.tone == :bad && \"alert\") || \"status\"}\n      data-role=\"commerce-told\"\n      class={[\n        \"rounded-xl px-4 py-3 text-sm\",\n        (@shown.tone == :bad &&\n           \"bg-warn-wash text-warn-ink dark:bg-warn-wash-dark dark:text-warn-ink-dark\") ||\n          \"bg-sunk text-fg dark:bg-sunk-dark dark:text-fg-dark\"\n      ]}\n    >\n      {@shown.said}\n    </p>\n    <p\n      :if={@shown.paused}\n      role=\"status\"\n      class=\"rounded-xl bg-sunk px-4 py-3 text-sm dark:bg-sunk-dark\"\n    >\n      {@shown.paused}\n    </p>\n    <noscript>\n      <p class=\"rounded-xl bg-sunk px-4 py-3 text-sm dark:bg-sunk-dark\">\n        {t(\"Turn on JavaScript to change your cart and to pay.\")}\n      </p>\n    </noscript>\n\n    <div\n      :if={@shown.empty}\n      data-role=\"commerce-cart-empty\"\n      class=\"flex flex-col items-center gap-3 rounded-2xl border border-dashed border-edge px-6 py-16 text-center dark:border-edge-dark\"\n    >\n      <p class=\"text-lg font-semibold\">{t(\"Your cart is empty.\")}</p>\n      <.link\n        :if={@shown.shop_href}\n        navigate={@shown.shop_href}\n        class=\"inline-flex min-h-11 items-center text-sm text-brand underline underline-offset-4 dark:text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\"\n      >{t(\"Look around the shop\")}</.link>\n    </div>\n\n    <ul\n      :if={not @shown.empty}\n      role=\"list\"\n      class=\"flex flex-col divide-y divide-edge border-y border-edge dark:divide-edge-dark dark:border-edge-dark\"\n    >\n      <li\n        :for={line <- @shown.lines}\n        id={\"commerce-line-\" <> line.id}\n        data-role=\"commerce-cart-line\"\n        class=\"flex gap-4 py-5\"\n      >\n        <div class=\"relative size-20 flex-none self-start overflow-hidden rounded-xl bg-sunk sm:size-24 dark:bg-sunk-dark\">\n          <.component\n            component_name=\"commerce-picture\"\n            site={site_name()}\n            look={line.look}\n            name={line.name}\n            quiet={true}\n          />\n        </div>\n        <div class=\"flex min-w-0 flex-1 flex-col gap-2\">\n          <div class=\"flex items-start justify-between gap-4\">\n            <div class=\"min-w-0\">\n              <.link\n                :if={line.href}\n                navigate={line.href}\n                class=\"font-medium break-words underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\"\n              ><bdi>{line.name}</bdi></.link>\n              <span :if={is_nil(line.href)} class=\"font-medium break-words\"><bdi>{line.name}</bdi></span>\n              <p :if={line.options} class=\"text-sm text-dim dark:text-dim-dark\">\n                <bdi>{line.options}</bdi>\n              </p>\n            </div>\n            <p :if={line.total} class=\"flex flex-none flex-col items-end font-medium\">\n              <span :if={line.before} class=\"text-sm text-dim line-through dark:text-dim-dark\">\n                <span class=\"sr-only\">{t(\"Before the discount\")}</span><bdi>{line.before}</bdi>\n              </span>\n              <bdi>{line.total}</bdi>\n              <span :if={line.each} class=\"text-sm font-normal text-dim dark:text-dim-dark\">\n                {t(\"%{price} each\", price: line.each)}\n              </span>\n            </p>\n          </div>\n          <p :if={line.told} class=\"text-sm text-dim dark:text-dim-dark\">{line.told}</p>\n          <p\n            :if={line.trouble}\n            data-role=\"commerce-line-trouble\"\n            class=\"rounded-lg bg-warn-wash px-3 py-2 text-sm text-warn-ink dark:bg-warn-wash-dark dark:text-warn-ink-dark\"\n          >\n            {line.trouble}\n          </p>\n          <div class=\"flex flex-wrap items-center gap-x-4 gap-y-1\">\n            <.form\n              :if={line.total}\n              for={%{}}\n              id={\"commerce-units-\" <> line.id}\n              phx-change=\"set\"\n              phx-submit=\"set\"\n              phx-target={@myself}\n              class=\"flex items-center gap-1\"\n            >\n              <button\n                type=\"button\"\n                phx-click=\"set\"\n                phx-target={@myself}\n                phx-value-variant_id={line.id}\n                phx-value-quantity={line.fewer}\n                disabled={line.fewer == 0}\n                aria-label={t(\"One less\")}\n                class=\"inline-flex min-h-11 items-center justify-center rounded-xl border border-edge px-4 text-sm font-medium text-fg dark:border-edge-dark dark:text-fg-dark disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark w-11 px-0\"\n              >−</button>\n              <.component\n                component_name=\"commerce-field\"\n                site={site_name()}\n                kind=\"hidden\"\n                name=\"variant_id\"\n                value={line.id}\n              />\n              <div class=\"w-16\">\n                <.component\n                  component_name=\"commerce-field\"\n                  site={site_name()}\n                  kind=\"units\"\n                  name=\"quantity\"\n                  value={line.quantity}\n                  label={t(\"How many\")}\n                  quiet={true}\n                  wait=\"blur\"\n                  longest={3}\n                />\n              </div>\n              <button\n                type=\"button\"\n                phx-click=\"set\"\n                phx-target={@myself}\n                phx-value-variant_id={line.id}\n                phx-value-quantity={line.more}\n                aria-label={t(\"One more\")}\n                class=\"inline-flex min-h-11 items-center justify-center rounded-xl border border-edge px-4 text-sm font-medium text-fg dark:border-edge-dark dark:text-fg-dark disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark w-11 px-0\"\n              >+</button>\n            </.form>\n            <button\n              type=\"button\"\n              phx-click={take_out(line.id, @myself)}\n              class=\"inline-flex min-h-11 items-center text-sm text-dim underline underline-offset-4 hover:text-fg dark:text-dim-dark dark:hover:text-fg-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\"\n            >{t(\"Take out\")}<span class=\"sr-only\"><bdi>{line.name}</bdi></span></button>\n          </div>\n        </div>\n      </li>\n    </ul>\n  </section>\n</div>"
+    },
+    {
+      "active": true,
+      "attrs": [
+        {
+          "name": "language",
+          "opts": {
+            "default": "",
+            "doc": "The language to speak. A page hands over its own; left empty, the main one of the shop."
+          },
+          "type": "string"
+        },
+        {
+          "name": "params",
+          "opts": {
+            "default": {},
+            "doc": "What the address asks, as the page has it in @query_params."
+          },
+          "type": "any"
+        },
+        {
+          "name": "current_user",
+          "opts": {
+            "default": null,
+            "doc": "Who is signed in. Everything is read as them, and as a guest without one."
+          },
+          "type": "any"
+        },
+        {
+          "name": "page_source",
+          "opts": {
+            "default": null,
+            "doc": "What the page read already, so the block does not read it again."
+          },
+          "type": "any"
+        },
+        {
+          "name": "visitor_key",
+          "opts": {
+            "default": null,
+            "doc": "What tells this visitor from another, as the page has it in @visitor_key."
+          },
+          "type": "any"
+        },
+        {
+          "name": "client_request",
+          "opts": {
+            "default": null,
+            "doc": "Where the visitor connects from, as the page has it in @client_request."
+          },
+          "type": "any"
+        },
+        {
+          "name": "shown",
+          "opts": {
+            "default": null,
+            "doc": "The cart as it is, MishkaCommerce.Carts.Shown. The blocks of the cart hand it to each other."
+          },
+          "type": "any"
+        },
+        {
+          "name": "rest",
+          "opts": {},
+          "type": "global"
+        }
+      ],
+      "body": null,
+      "dependencies": [
+        "commerce-field"
+      ],
+      "description": "Where the order goes, with the fields of the country and in its order. It is not drawn for what is picked up or never sent.",
+      "examples": [],
+      "extra": {
+        "icon": "home",
+        "ui_kit": "mishka_commerce"
+      },
+      "format": "heex",
+      "helpers": [
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site_id])",
+          "name": "site_id"
+        },
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site])",
+          "name": "site_name"
+        },
+        {
+          "args": "socket",
+          "code": "MishkaCommerce.Carts.Blocks.mount(socket)",
+          "name": "mount"
+        },
+        {
+          "args": "_assigns, socket",
+          "code": "MishkaCommerce.Carts.Blocks.update(socket, site_id())",
+          "name": "update"
+        },
+        {
+          "args": "press, typed, socket",
+          "code": "MishkaCommerce.Carts.Blocks.pressed(\"commerce-checkout-address\", press, typed, socket, site_id())",
+          "name": "handle_event"
+        }
+      ],
+      "name": "commerce-checkout-address",
+      "permissions": [],
+      "precompile": false,
+      "priority": 0,
+      "required": false,
+      "site_id": null,
+      "slots": [],
+      "stateful": true,
+      "type": "forms",
+      "template": "<div class=\"contents\">\n  <section\n    :if={@shown && not @shown.empty && @shown.form && @shown.form.kind != :none}\n    {@rest}\n    id=\"commerce-address\"\n    data-role=\"commerce-checkout-address\"\n    aria-labelledby=\"commerce-address-title\"\n    class=\"rounded-2xl border border-edge bg-surface p-4 text-fg sm:p-6 dark:border-edge-dark dark:bg-surface-dark dark:text-fg-dark\"\n  >\n    <h2 id=\"commerce-address-title\" class=\"text-lg font-semibold\">\n      {(@shown.form.kind == :tax && t(\"Where do you live?\")) || t(\"Where does it go?\")}\n    </h2>\n    <p :if={@shown.form.kind == :tax} class=\"mt-1 text-sm text-dim dark:text-dim-dark\">\n      {t(\"The tax goes by it. Nothing is sent by post.\")}\n    </p>\n    <.form\n      for={%{}}\n      id=\"commerce-address-form\"\n      phx-change=\"write\"\n      phx-submit=\"write\"\n      phx-target={@myself}\n      class=\"mt-4 flex flex-col gap-4\"\n    >\n      <.component\n        component_name=\"commerce-field\"\n        site={site_name()}\n        kind=\"pick\"\n        name=\"place[country]\"\n        label={t(\"Country\")}\n        value={@shown.form.place[:country]}\n        choices={@shown.form.countries}\n        needed={true}\n        wrong={@shown.wrong[:country] || \"\"}\n        autocomplete=\"shipping country\"\n      />\n      <.component\n        :for={field <- @shown.form.fields}\n        component_name=\"commerce-field\"\n        site={site_name()}\n        kind={(field.choices != [] && \"pick\") || \"text\"}\n        name={\"place[\" <> to_string(field.name) <> \"]\"}\n        label={field.label}\n        value={@shown.form.place[field.name]}\n        choices={field.choices}\n        needed={field.needed}\n        wrong={@shown.wrong[field.name] || \"\"}\n        autocomplete={field.autocomplete}\n        wait=\"blur\"\n        longest={field.longest}\n      />\n    </.form>\n  </section>\n</div>"
+    },
+    {
+      "active": true,
+      "attrs": [
+        {
+          "name": "language",
+          "opts": {
+            "default": "",
+            "doc": "The language to speak. A page hands over its own; left empty, the main one of the shop."
+          },
+          "type": "string"
+        },
+        {
+          "name": "params",
+          "opts": {
+            "default": {},
+            "doc": "What the address asks, as the page has it in @query_params."
+          },
+          "type": "any"
+        },
+        {
+          "name": "current_user",
+          "opts": {
+            "default": null,
+            "doc": "Who is signed in. Everything is read as them, and as a guest without one."
+          },
+          "type": "any"
+        },
+        {
+          "name": "page_source",
+          "opts": {
+            "default": null,
+            "doc": "What the page read already, so the block does not read it again."
+          },
+          "type": "any"
+        },
+        {
+          "name": "visitor_key",
+          "opts": {
+            "default": null,
+            "doc": "What tells this visitor from another, as the page has it in @visitor_key."
+          },
+          "type": "any"
+        },
+        {
+          "name": "client_request",
+          "opts": {
+            "default": null,
+            "doc": "Where the visitor connects from, as the page has it in @client_request."
+          },
+          "type": "any"
+        },
+        {
+          "name": "shown",
+          "opts": {
+            "default": null,
+            "doc": "The cart as it is, MishkaCommerce.Carts.Shown. The blocks of the cart hand it to each other."
+          },
+          "type": "any"
+        },
+        {
+          "name": "rest",
+          "opts": {},
+          "type": "global"
+        }
+      ],
+      "body": null,
+      "dependencies": [
+        "commerce-field"
+      ],
+      "description": "The first part of the checkout: the email the order is told to, and what else the store asks for, a phone number, a note, the news.",
+      "examples": [],
+      "extra": {
+        "icon": "mail",
+        "ui_kit": "mishka_commerce"
+      },
+      "format": "heex",
+      "helpers": [
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site_id])",
+          "name": "site_id"
+        },
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site])",
+          "name": "site_name"
+        },
+        {
+          "args": "socket",
+          "code": "MishkaCommerce.Carts.Blocks.mount(socket)",
+          "name": "mount"
+        },
+        {
+          "args": "_assigns, socket",
+          "code": "MishkaCommerce.Carts.Blocks.update(socket, site_id())",
+          "name": "update"
+        },
+        {
+          "args": "press, typed, socket",
+          "code": "MishkaCommerce.Carts.Blocks.pressed(\"commerce-checkout-contact\", press, typed, socket, site_id())",
+          "name": "handle_event"
+        }
+      ],
+      "name": "commerce-checkout-contact",
+      "permissions": [],
+      "precompile": false,
+      "priority": 0,
+      "required": false,
+      "site_id": null,
+      "slots": [],
+      "stateful": true,
+      "type": "forms",
+      "template": "<div class=\"contents\">\n  <div\n    :if={@shown && @shown.empty}\n    data-role=\"commerce-checkout-empty\"\n    class=\"flex flex-col items-center gap-3 rounded-2xl border border-dashed border-edge px-6 py-16 text-center dark:border-edge-dark\"\n  >\n    <p class=\"text-lg font-semibold\">{t(\"Your cart is empty.\")}</p>\n    <.link\n      :if={@shown.shop_href}\n      navigate={@shown.shop_href}\n      class=\"inline-flex min-h-11 items-center text-sm text-brand underline underline-offset-4 dark:text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\"\n    >{t(\"Look around the shop\")}</.link>\n  </div>\n  <section\n    :if={@shown && not @shown.empty && @shown.form}\n    {@rest}\n    id=\"commerce-contact\"\n    data-role=\"commerce-checkout-contact\"\n    aria-labelledby=\"commerce-contact-title\"\n    class=\"rounded-2xl border border-edge bg-surface p-4 text-fg sm:p-6 dark:border-edge-dark dark:bg-surface-dark dark:text-fg-dark\"\n  >\n    <h2 id=\"commerce-contact-title\" class=\"text-lg font-semibold\">{t(\"Who is it for?\")}</h2>\n    <.form\n      for={%{}}\n      id=\"commerce-contact-form\"\n      phx-change=\"write\"\n      phx-submit=\"write\"\n      phx-target={@myself}\n      class=\"mt-4 flex flex-col gap-4\"\n    >\n      <.component\n        component_name=\"commerce-field\"\n        site={site_name()}\n        kind=\"email\"\n        name=\"email\"\n        label={t(\"Email\")}\n        value={@shown.form.email}\n        needed={true}\n        wrong={@shown.wrong[:email] || \"\"}\n        autocomplete=\"email\"\n        wait=\"blur\"\n        longest={320}\n      />\n      <.component\n        :if={@shown.form.asks.phone}\n        component_name=\"commerce-field\"\n        site={site_name()}\n        kind=\"phone\"\n        name=\"phone\"\n        label={t(\"Phone number, for the delivery\")}\n        value={@shown.form.phone}\n        needed={true}\n        wrong={@shown.wrong[:phone] || \"\"}\n        autocomplete=\"tel\"\n        wait=\"blur\"\n        longest={40}\n      />\n      <div :if={@shown.form.asks.newsletter}>\n        <.component\n          component_name=\"commerce-field\"\n          site={site_name()}\n          kind=\"hidden\"\n          name=\"newsletter\"\n          value=\"false\"\n        />\n        <.component\n          component_name=\"commerce-field\"\n          site={site_name()}\n          kind=\"tick\"\n          name=\"newsletter\"\n          label={t(\"Send me news and offers by email\")}\n          value=\"true\"\n          checked={@shown.form.news}\n        />\n      </div>\n      <.component\n        :if={@shown.form.asks.note}\n        component_name=\"commerce-field\"\n        site={site_name()}\n        kind=\"area\"\n        name=\"note\"\n        label={t(\"A note to the shop (optional)\")}\n        value={@shown.form.note}\n        wait=\"blur\"\n        longest={1000}\n      />\n    </.form>\n    <p :if={not @shown.form.signed_in} class=\"mt-3 text-sm text-dim dark:text-dim-dark\">\n      {(@shown.form.asks.guest && t(\"Do you have an account?\")) ||\n        t(\"This shop sells to accounts only.\")}\n      <a\n        href=\"/auth\"\n        class=\"inline-flex min-h-11 items-center text-sm text-brand underline underline-offset-4 dark:text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\"\n      >{t(\"Sign in\")}</a>\n    </p>\n    <p\n      :if={@shown.by == \"commerce-checkout-contact\" and @shown.said}\n      role={(@shown.tone == :bad && \"alert\") || \"status\"}\n      data-role=\"commerce-told\"\n      class={[\n        \"mt-3 rounded-xl px-4 py-3 text-sm\",\n        (@shown.tone == :bad &&\n           \"bg-warn-wash text-warn-ink dark:bg-warn-wash-dark dark:text-warn-ink-dark\") ||\n          \"bg-sunk text-fg dark:bg-sunk-dark dark:text-fg-dark\"\n      ]}\n    >\n      {@shown.said}\n    </p>\n  </section>\n</div>"
+    },
+    {
+      "active": true,
+      "attrs": [
+        {
+          "name": "language",
+          "opts": {
+            "default": "",
+            "doc": "The language to speak. A page hands over its own; left empty, the main one of the shop."
+          },
+          "type": "string"
+        },
+        {
+          "name": "params",
+          "opts": {
+            "default": {},
+            "doc": "What the address asks, as the page has it in @query_params."
+          },
+          "type": "any"
+        },
+        {
+          "name": "current_user",
+          "opts": {
+            "default": null,
+            "doc": "Who is signed in. Everything is read as them, and as a guest without one."
+          },
+          "type": "any"
+        },
+        {
+          "name": "page_source",
+          "opts": {
+            "default": null,
+            "doc": "What the page read already, so the block does not read it again."
+          },
+          "type": "any"
+        },
+        {
+          "name": "visitor_key",
+          "opts": {
+            "default": null,
+            "doc": "What tells this visitor from another, as the page has it in @visitor_key."
+          },
+          "type": "any"
+        },
+        {
+          "name": "client_request",
+          "opts": {
+            "default": null,
+            "doc": "Where the visitor connects from, as the page has it in @client_request."
+          },
+          "type": "any"
+        },
+        {
+          "name": "shown",
+          "opts": {
+            "default": null,
+            "doc": "The cart as it is, MishkaCommerce.Carts.Shown. The blocks of the cart hand it to each other."
+          },
+          "type": "any"
+        },
+        {
+          "name": "rest",
+          "opts": {},
+          "type": "global"
+        }
+      ],
+      "body": null,
+      "dependencies": [
+        "commerce-field"
+      ],
+      "description": "The ways the order can come, each with its days and its price, picking it up at the shop too.",
+      "examples": [],
+      "extra": {
+        "icon": "truck",
+        "ui_kit": "mishka_commerce"
+      },
+      "format": "heex",
+      "helpers": [
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site_id])",
+          "name": "site_id"
+        },
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site])",
+          "name": "site_name"
+        },
+        {
+          "args": "socket",
+          "code": "MishkaCommerce.Carts.Blocks.mount(socket)",
+          "name": "mount"
+        },
+        {
+          "args": "_assigns, socket",
+          "code": "MishkaCommerce.Carts.Blocks.update(socket, site_id())",
+          "name": "update"
+        },
+        {
+          "args": "press, typed, socket",
+          "code": "MishkaCommerce.Carts.Blocks.pressed(\"commerce-checkout-delivery\", press, typed, socket, site_id())",
+          "name": "handle_event"
+        },
+        {
+          "args": "way",
+          "code": "[way.takes, way.where, way.hours]\n|> Enum.reject(&(&1 in [nil, \"\"]))\n|> Enum.join(\" · \")",
+          "name": "more"
+        }
+      ],
+      "name": "commerce-checkout-delivery",
+      "permissions": [],
+      "precompile": false,
+      "priority": 0,
+      "required": false,
+      "site_id": null,
+      "slots": [],
+      "stateful": true,
+      "type": "forms",
+      "template": "<div class=\"contents\">\n  <section\n    :if={@shown && not @shown.empty && @shown.form && (@shown.ways != [] or @shown.no_way != nil)}\n    {@rest}\n    id=\"commerce-delivery\"\n    data-role=\"commerce-checkout-delivery\"\n    aria-labelledby=\"commerce-delivery-title\"\n    class=\"rounded-2xl border border-edge bg-surface p-4 text-fg sm:p-6 dark:border-edge-dark dark:bg-surface-dark dark:text-fg-dark\"\n  >\n    <h2 id=\"commerce-delivery-title\" class=\"text-lg font-semibold\">{t(\"How do you get it?\")}</h2>\n    <.form\n      for={%{}}\n      id=\"commerce-delivery-form\"\n      phx-change=\"deliver\"\n      phx-submit=\"deliver\"\n      phx-target={@myself}\n      class=\"mt-4\"\n    >\n      <fieldset class=\"flex flex-col gap-3\">\n        <legend class=\"sr-only\">{t(\"How do you get it?\")}</legend>\n        <.component\n          :for={way <- @shown.ways}\n          component_name=\"commerce-field\"\n          site={site_name()}\n          kind=\"choice\"\n          name=\"delivery\"\n          value={way.key}\n          label={way.name}\n          note={more(way)}\n          aside={way.price}\n          checked={way.picked}\n        />\n      </fieldset>\n    </.form>\n    <p\n      :if={@shown.no_way}\n      role=\"status\"\n      class=\"mt-3 rounded-xl bg-warn-wash px-4 py-3 text-sm text-warn-ink dark:bg-warn-wash-dark dark:text-warn-ink-dark\"\n    >\n      {@shown.no_way}\n    </p>\n  </section>\n</div>"
+    },
+    {
+      "active": true,
+      "attrs": [
+        {
+          "name": "way",
+          "opts": {
+            "default": null,
+            "doc": "The way to pay the buyer pressed last. The block keeps it itself."
+          },
+          "type": "any"
+        },
+        {
+          "name": "busy",
+          "opts": {
+            "default": false,
+            "doc": "Whether a press is on its way. The block keeps it itself."
+          },
+          "type": "boolean"
+        },
+        {
+          "name": "language",
+          "opts": {
+            "default": "",
+            "doc": "The language to speak. A page hands over its own; left empty, the main one of the shop."
+          },
+          "type": "string"
+        },
+        {
+          "name": "params",
+          "opts": {
+            "default": {},
+            "doc": "What the address asks, as the page has it in @query_params."
+          },
+          "type": "any"
+        },
+        {
+          "name": "current_user",
+          "opts": {
+            "default": null,
+            "doc": "Who is signed in. Everything is read as them, and as a guest without one."
+          },
+          "type": "any"
+        },
+        {
+          "name": "page_source",
+          "opts": {
+            "default": null,
+            "doc": "What the page read already, so the block does not read it again."
+          },
+          "type": "any"
+        },
+        {
+          "name": "visitor_key",
+          "opts": {
+            "default": null,
+            "doc": "What tells this visitor from another, as the page has it in @visitor_key."
+          },
+          "type": "any"
+        },
+        {
+          "name": "client_request",
+          "opts": {
+            "default": null,
+            "doc": "Where the visitor connects from, as the page has it in @client_request."
+          },
+          "type": "any"
+        },
+        {
+          "name": "shown",
+          "opts": {
+            "default": null,
+            "doc": "The cart as it is, MishkaCommerce.Carts.Shown. The blocks of the cart hand it to each other."
+          },
+          "type": "any"
+        },
+        {
+          "name": "rest",
+          "opts": {},
+          "type": "global"
+        }
+      ],
+      "body": null,
+      "dependencies": [
+        "commerce-field"
+      ],
+      "description": "The end of the checkout: the ways to pay, the terms, and the one button that makes the order. It says what is still missing.",
+      "examples": [],
+      "extra": {
+        "icon": "card",
+        "ui_kit": "mishka_commerce"
+      },
+      "format": "heex",
+      "helpers": [
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site_id])",
+          "name": "site_id"
+        },
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site])",
+          "name": "site_name"
+        },
+        {
+          "args": "socket",
+          "code": "MishkaCommerce.Carts.Blocks.mount(socket)",
+          "name": "mount"
+        },
+        {
+          "args": "_assigns, socket",
+          "code": "MishkaCommerce.Carts.Blocks.update(socket, site_id())",
+          "name": "update"
+        },
+        {
+          "args": "press, typed, socket",
+          "code": "MishkaCommerce.Carts.Blocks.pressed(\"commerce-checkout-pay\", press, typed, socket, site_id())",
+          "name": "handle_event"
+        },
+        {
+          "args": "name, result, socket",
+          "code": "MishkaCommerce.Carts.Blocks.finished(name, result, socket, site_id())",
+          "name": "handle_async"
+        },
+        {
+          "args": "way, ways",
+          "code": "if Enum.any?(ways, &(&1.key == way)), do: way, else: List.first(ways).key",
+          "name": "chosen"
+        },
+        {
+          "args": "shown",
+          "code": "for {part, names, words} <- [\n      {\"contact\", [:email, :phone], t(\"Who it is for\")},\n      {\"address\", [:country, :name, :line1, :city, :region, :postcode], t(\"The address\")},\n      {\"pay\", [:terms], t(\"The terms\")}\n    ],\n    Enum.any?(names, &is_map_key(shown.wrong, &1)),\n    do: {part, words}",
+          "name": "parts"
+        }
+      ],
+      "name": "commerce-checkout-pay",
+      "permissions": [],
+      "precompile": false,
+      "priority": 0,
+      "required": false,
+      "site_id": null,
+      "slots": [],
+      "stateful": true,
+      "type": "forms",
+      "template": "<div class=\"contents\">\n  <section\n    :if={@shown && not @shown.empty && @shown.form}\n    {@rest}\n    id=\"commerce-pay\"\n    data-role=\"commerce-checkout-pay\"\n    aria-labelledby=\"commerce-pay-title\"\n    class=\"flex flex-col gap-4 rounded-2xl border border-edge bg-surface p-4 text-fg sm:p-6 dark:border-edge-dark dark:bg-surface-dark dark:text-fg-dark\"\n  >\n    <h2 id=\"commerce-pay-title\" class=\"text-lg font-semibold\">{t(\"How do you pay?\")}</h2>\n    <.form\n      for={%{}}\n      id=\"commerce-pay-form\"\n      action=\"/commerce/checkout/pay\"\n      method=\"post\"\n      phx-change=\"write\"\n      phx-submit=\"pay\"\n      phx-target={@myself}\n      class=\"flex flex-col gap-4\"\n    >\n      <.component\n        component_name=\"commerce-field\"\n        site={site_name()}\n        kind=\"hidden\"\n        name=\"seen\"\n        value={@shown.seen}\n      />\n      <.component\n        component_name=\"commerce-field\"\n        site={site_name()}\n        kind=\"hidden\"\n        name=\"language\"\n        value={@language}\n      />\n      <fieldset :if={@shown.pay_ways != []} class=\"flex flex-col gap-3\">\n        <legend class=\"sr-only\">{t(\"How do you pay?\")}</legend>\n        <.component\n          :for={way <- @shown.pay_ways}\n          component_name=\"commerce-field\"\n          site={site_name()}\n          kind=\"choice\"\n          name=\"way\"\n          value={way.key}\n          label={way.label}\n          note={way.told || \"\"}\n          checked={way.key == chosen(@way, @shown.pay_ways)}\n        />\n      </fieldset>\n      <p :if={@shown.pay_ways == [] and @shown.free} class=\"text-sm text-dim dark:text-dim-dark\">\n        {t(\"There is nothing to pay.\")}\n      </p>\n      <p\n        :if={@shown.pay_ways == [] and not @shown.free}\n        role=\"status\"\n        class=\"rounded-xl bg-warn-wash px-4 py-3 text-sm text-warn-ink dark:bg-warn-wash-dark dark:text-warn-ink-dark\"\n      >\n        {t(\"The shop has no way to pay at this moment. Your cart is kept.\")}\n      </p>\n      <div :if={@shown.form.asks.terms}>\n        <.component\n          component_name=\"commerce-field\"\n          site={site_name()}\n          kind=\"hidden\"\n          name=\"terms\"\n          value=\"false\"\n        />\n        <.component\n          component_name=\"commerce-field\"\n          site={site_name()}\n          kind=\"tick\"\n          name=\"terms\"\n          label={t(\"I accept the terms of sale\")}\n          value=\"true\"\n          checked={@shown.form.terms}\n          wrong={@shown.wrong[:terms] || \"\"}\n        />\n      </div>\n      <div\n        :if={@shown.by == \"commerce-checkout-pay\" and @shown.said}\n        id={\"commerce-stopped-\" <> @shown.nth}\n        role=\"alert\"\n        tabindex=\"-1\"\n        phx-mounted={Phoenix.LiveView.JS.focus()}\n        data-role=\"commerce-told\"\n        class=\"rounded-xl bg-warn-wash px-4 py-3 text-sm text-warn-ink outline-none dark:bg-warn-wash-dark dark:text-warn-ink-dark\"\n      >\n        <p>{@shown.said}</p>\n        <ul :if={@shown.wrong != %{}} role=\"list\" class=\"mt-1 flex flex-wrap gap-x-4\">\n          <li :for={{part, words} <- parts(@shown)}>\n            <a\n              href={\"#commerce-\" <> part}\n              class=\"inline-flex min-h-11 items-center underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\"\n            >{words}</a>\n          </li>\n        </ul>\n      </div>\n      <p\n        :if={@shown.trouble && is_nil(@shown.said)}\n        role=\"status\"\n        class=\"text-sm text-warn-ink dark:text-warn-ink-dark\"\n      >\n        {@shown.trouble}\n      </p>\n      <button\n        type=\"submit\"\n        disabled={\n          @busy or not is_nil(@shown.paused) or (@shown.pay_ways == [] and not @shown.free)\n        }\n        class=\"flex min-h-12 w-full items-center justify-center rounded-xl bg-fg px-6 text-base font-semibold text-page dark:bg-fg-dark dark:text-page-dark disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\"\n      >\n        <span :if={not @busy}><bdi>{@shown.pay_label || t(\"Pay\")}</bdi></span>\n        <span :if={@busy} role=\"status\">{t(\"One moment…\")}</span>\n      </button>\n    </.form>\n    <noscript>\n      <p class=\"text-sm\">{t(\"Turn on JavaScript to change your cart and to pay.\")}</p>\n    </noscript>\n  </section>\n</div>"
+    },
+    {
+      "active": true,
+      "attrs": [
+        {
           "name": "heading",
           "opts": {
             "default": "",
@@ -457,11 +1556,17 @@
           "name": "kind",
           "opts": {
             "default": "text",
-            "doc": "text is a line, search a search box, amount a price, tick a box to tick, hidden a value nobody sees.",
+            "doc": "text is a line, search a search box, amount a price, units a number of things, email and phone what they say, area several lines, pick a list to pick from, choice one of a few to press, tick a box to tick, hidden a value nobody sees.",
             "values": [
               "text",
               "search",
               "amount",
+              "units",
+              "email",
+              "phone",
+              "area",
+              "pick",
+              "choice",
               "tick",
               "hidden"
             ]
@@ -480,7 +1585,7 @@
           "name": "value",
           "opts": {
             "default": null,
-            "doc": "What it holds."
+            "doc": "What it holds. Of a choice, the value it stands for."
           },
           "type": "any"
         },
@@ -509,12 +1614,68 @@
           "type": "string"
         },
         {
+          "name": "note",
+          "opts": {
+            "default": "",
+            "doc": "More about it, under a tick or a choice."
+          },
+          "type": "string"
+        },
+        {
+          "name": "aside",
+          "opts": {
+            "default": "",
+            "doc": "What stands at the end of a choice: its price."
+          },
+          "type": "string"
+        },
+        {
           "name": "checked",
           "opts": {
             "default": false,
-            "doc": "Whether a tick is on."
+            "doc": "Whether a tick or a choice is on."
           },
           "type": "boolean"
+        },
+        {
+          "name": "choices",
+          "opts": {
+            "default": [],
+            "doc": "What there is to pick from: pairs of the words and the value."
+          },
+          "type": "any"
+        },
+        {
+          "name": "needed",
+          "opts": {
+            "default": false,
+            "doc": "Whether it has to be filled in."
+          },
+          "type": "boolean"
+        },
+        {
+          "name": "wrong",
+          "opts": {
+            "default": "",
+            "doc": "What is wrong with it, said under it."
+          },
+          "type": "string"
+        },
+        {
+          "name": "autocomplete",
+          "opts": {
+            "default": "off",
+            "doc": "What a browser knows to fill in, as HTML names it."
+          },
+          "type": "string"
+        },
+        {
+          "name": "wait",
+          "opts": {
+            "default": "",
+            "doc": "When a page that listens is told of what is typed: blur, once they leave the field, or a number of milliseconds."
+          },
+          "type": "string"
         },
         {
           "name": "longest",
@@ -532,14 +1693,35 @@
       ],
       "body": null,
       "dependencies": [],
-      "description": "One input of a form of the shop, with its label: a line of text, a search, an amount, a tick or a hidden value. Every form of the shop draws its inputs with it, so changing it here changes them all.",
+      "description": "One input of a form of the shop, with its label: a line of text, an email, a list to pick from, a few to choose between, a tick or a hidden value. It says under itself what is wrong with it. Every form of the shop draws its inputs with it, so changing it here changes them all.",
       "examples": [],
       "extra": {
         "icon": "edit",
         "ui_kit": "mishka_commerce"
       },
       "format": "heex",
-      "helpers": [],
+      "helpers": [
+        {
+          "args": "name",
+          "code": "\"commerce-wrong-\" <> String.replace(name, ~r/[^a-z0-9]+/, \"-\")",
+          "name": "wrong_id"
+        },
+        {
+          "args": "kind",
+          "code": "case kind do\n  \"search\" -> \"search\"\n  \"email\" -> \"email\"\n  \"phone\" -> \"tel\"\n  _line -> \"text\"\nend",
+          "name": "type"
+        },
+        {
+          "args": "kind",
+          "code": "case kind do\n  \"amount\" -> \"decimal\"\n  \"units\" -> \"numeric\"\n  \"email\" -> \"email\"\n  \"phone\" -> \"tel\"\n  _any -> nil\nend",
+          "name": "keys"
+        },
+        {
+          "args": "kind",
+          "code": "if kind in [\"email\", \"phone\", \"units\"], do: \"ltr\", else: \"auto\"",
+          "name": "direction"
+        }
+      ],
       "name": "commerce-field",
       "permissions": [],
       "precompile": false,
@@ -549,7 +1731,7 @@
       "slots": [],
       "stateful": false,
       "type": "forms",
-      "template": "<input :if={@kind == \"hidden\"} type=\"hidden\" name={@name} value={@value} />\n\n<label\n  :if={@kind == \"tick\"}\n  {@rest}\n  data-role=\"commerce-field\"\n  class=\"flex min-h-11 cursor-pointer items-center gap-3 text-sm text-fg dark:text-fg-dark\"\n>\n  <input\n    type=\"checkbox\"\n    name={@name}\n    value={@value}\n    checked={@checked}\n    class=\"size-5 flex-none accent-brand dark:accent-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\"\n  />\n  <span><bdi>{@label}</bdi></span>\n</label>\n\n<label\n  :if={@kind in [\"text\", \"search\", \"amount\"]}\n  {@rest}\n  data-role=\"commerce-field\"\n  class=\"flex min-w-0 flex-1 flex-col gap-1.5 text-sm text-dim dark:text-dim-dark\"\n>\n  <span class={@quiet && \"sr-only\"}><bdi>{@label}</bdi></span>\n  <input\n    type={(@kind == \"search\" && \"search\") || \"text\"}\n    inputmode={(@kind == \"amount\" && \"decimal\") || nil}\n    enterkeyhint={(@kind == \"search\" && \"search\") || nil}\n    name={@name}\n    value={@value}\n    placeholder={@placeholder}\n    maxlength={@longest}\n    autocomplete=\"off\"\n    class=\"w-full min-w-0 min-h-11 rounded-xl border border-edge bg-surface px-4 text-base text-fg dark:border-edge-dark dark:bg-surface-dark dark:text-fg-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\"\n  />\n</label>"
+      "template": "<input :if={@kind == \"hidden\"} type=\"hidden\" name={@name} value={@value} />\n\n<div\n  :if={@kind in [\"tick\", \"choice\"]}\n  {@rest}\n  data-role=\"commerce-field\"\n  class=\"flex flex-col gap-1\"\n>\n  <label class={[\n    \"flex min-h-11 cursor-pointer items-center gap-3 text-sm text-fg dark:text-fg-dark\",\n    (@kind == \"choice\" &&\n       \"rounded-xl border border-edge px-4 py-3 has-checked:border-fg has-checked:bg-sunk dark:border-edge-dark dark:has-checked:border-fg-dark dark:has-checked:bg-sunk-dark\") ||\n      \"\"\n  ]}>\n    <input\n      type={(@kind == \"choice\" && \"radio\") || \"checkbox\"}\n      name={@name}\n      value={@value}\n      checked={@checked}\n      aria-invalid={(@wrong != \"\" && \"true\") || nil}\n      aria-describedby={(@wrong != \"\" && wrong_id(@name)) || nil}\n      class=\"size-5 flex-none accent-brand dark:accent-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\"\n    />\n    <span class=\"flex min-w-0 flex-1 flex-col\">\n      <bdi>{@label}</bdi>\n      <span :if={@note != \"\"} class=\"text-dim dark:text-dim-dark\"><bdi>{@note}</bdi></span>\n    </span>\n    <span :if={@aside != \"\"} class=\"flex-none font-medium\"><bdi>{@aside}</bdi></span>\n  </label>\n  <p :if={@wrong != \"\"} id={wrong_id(@name)} class=\"text-sm text-warn-ink dark:text-warn-ink-dark\">\n    {@wrong}\n  </p>\n</div>\n\n<label\n  :if={@kind not in [\"tick\", \"choice\", \"hidden\"]}\n  {@rest}\n  data-role=\"commerce-field\"\n  class=\"flex min-w-0 flex-1 flex-col gap-1.5 text-sm text-dim dark:text-dim-dark\"\n>\n  <span class={@quiet && \"sr-only\"}><bdi>{@label}</bdi></span>\n  <select\n    :if={@kind == \"pick\"}\n    name={@name}\n    autocomplete={@autocomplete}\n    aria-required={(@needed && \"true\") || nil}\n    aria-invalid={(@wrong != \"\" && \"true\") || nil}\n    aria-describedby={(@wrong != \"\" && wrong_id(@name)) || nil}\n    class={[\n      \"min-h-11 w-full min-w-0 rounded-xl border bg-surface px-4 text-base text-fg dark:bg-surface-dark dark:text-fg-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\",\n      (@wrong != \"\" && \"border-warn-ink dark:border-warn-ink-dark\") ||\n        \"border-edge dark:border-edge-dark\"\n    ]}\n  >\n    <option value=\"\">{t(\"Choose\")}</option>\n    <option :for={{words, value} <- @choices} value={value} selected={value == @value}>\n      {words}\n    </option>\n  </select>\n  <textarea\n    :if={@kind == \"area\"}\n    name={@name}\n    rows=\"3\"\n    dir=\"auto\"\n    maxlength={@longest}\n    placeholder={@placeholder}\n    phx-debounce={(@wait != \"\" && @wait) || nil}\n    aria-invalid={(@wrong != \"\" && \"true\") || nil}\n    aria-describedby={(@wrong != \"\" && wrong_id(@name)) || nil}\n    class={[\n      \"w-full min-w-0 py-2.5 rounded-xl border bg-surface px-4 text-base text-fg dark:bg-surface-dark dark:text-fg-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\",\n      (@wrong != \"\" && \"border-warn-ink dark:border-warn-ink-dark\") ||\n        \"border-edge dark:border-edge-dark\"\n    ]}\n  >{Phoenix.HTML.Form.normalize_value(\"textarea\", @value)}</textarea>\n  <input\n    :if={@kind not in [\"pick\", \"area\"]}\n    type={type(@kind)}\n    dir={direction(@kind)}\n    inputmode={keys(@kind)}\n    enterkeyhint={(@kind == \"search\" && \"search\") || nil}\n    name={@name}\n    value={@value}\n    placeholder={@placeholder}\n    maxlength={@longest}\n    autocomplete={@autocomplete}\n    phx-debounce={(@wait != \"\" && @wait) || nil}\n    aria-required={(@needed && \"true\") || nil}\n    aria-invalid={(@wrong != \"\" && \"true\") || nil}\n    aria-describedby={(@wrong != \"\" && wrong_id(@name)) || nil}\n    class={[\n      \"min-h-11 w-full min-w-0 rounded-xl border bg-surface px-4 text-base text-fg dark:bg-surface-dark dark:text-fg-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\",\n      (@kind == \"units\" && \"text-center\") || \"\",\n      (@wrong != \"\" && \"border-warn-ink dark:border-warn-ink-dark\") ||\n        \"border-edge dark:border-edge-dark\"\n    ]}\n  />\n  <span\n    :if={@wrong != \"\"}\n    id={wrong_id(@name)}\n    class=\"text-sm text-warn-ink dark:text-warn-ink-dark\"\n  >\n    {@wrong}\n  </span>\n</label>"
     },
     {
       "active": true,
@@ -1974,6 +3156,126 @@
       "stateful": false,
       "type": "forms",
       "template": "<form\n  :for={action <- [shop(assigns)]}\n  :if={action}\n  {@rest}\n  method=\"get\"\n  action={action}\n  role=\"search\"\n  data-role=\"commerce-search\"\n  class=\"flex w-full items-end gap-2\"\n>\n  <.component\n    :if={@params[\"currency\"]}\n    component_name=\"commerce-field\"\n    site={site_name()}\n    kind=\"hidden\"\n    name=\"currency\"\n    value={@params[\"currency\"]}\n  />\n  <.component\n    component_name=\"commerce-field\"\n    site={site_name()}\n    kind=\"search\"\n    name=\"q\"\n    value={asked(@params)}\n    label={t(\"Search the shop\")}\n    placeholder={t(\"Search the shop\")}\n    quiet={true}\n  />\n  <button\n    type=\"submit\"\n    class=\"min-h-11 flex-none rounded-xl bg-fg px-5 text-sm font-semibold text-page dark:bg-fg-dark dark:text-page-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\"\n  >\n    {t(\"Search\")}\n  </button>\n</form>"
+    },
+    {
+      "active": true,
+      "attrs": [
+        {
+          "name": "look",
+          "opts": {
+            "default": 0,
+            "doc": "How often it asked for the payment. The block counts itself."
+          },
+          "type": "integer"
+        },
+        {
+          "name": "language",
+          "opts": {
+            "default": "",
+            "doc": "The language to speak. A page hands over its own; left empty, the main one of the shop."
+          },
+          "type": "string"
+        },
+        {
+          "name": "params",
+          "opts": {
+            "default": {},
+            "doc": "What the address asks, as the page has it in @query_params."
+          },
+          "type": "any"
+        },
+        {
+          "name": "current_user",
+          "opts": {
+            "default": null,
+            "doc": "Who is signed in. Everything is read as them, and as a guest without one."
+          },
+          "type": "any"
+        },
+        {
+          "name": "page_source",
+          "opts": {
+            "default": null,
+            "doc": "What the page read already, so the block does not read it again."
+          },
+          "type": "any"
+        },
+        {
+          "name": "visitor_key",
+          "opts": {
+            "default": null,
+            "doc": "What tells this visitor from another, as the page has it in @visitor_key."
+          },
+          "type": "any"
+        },
+        {
+          "name": "client_request",
+          "opts": {
+            "default": null,
+            "doc": "Where the visitor connects from, as the page has it in @client_request."
+          },
+          "type": "any"
+        },
+        {
+          "name": "shown",
+          "opts": {
+            "default": null,
+            "doc": "The cart as it is, MishkaCommerce.Carts.Shown. The blocks of the cart hand it to each other."
+          },
+          "type": "any"
+        },
+        {
+          "name": "rest",
+          "opts": {},
+          "type": "global"
+        }
+      ],
+      "body": null,
+      "dependencies": [],
+      "description": "What a buyer reads after the order: that it is in, what it is called and what comes next. While the word of a payment is on its way it says so and goes on by itself.",
+      "examples": [],
+      "extra": {
+        "icon": "check",
+        "ui_kit": "mishka_commerce"
+      },
+      "format": "heex",
+      "helpers": [
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site_id])",
+          "name": "site_id"
+        },
+        {
+          "args": "socket",
+          "code": "MishkaCommerce.Carts.Blocks.mount(socket)",
+          "name": "mount"
+        },
+        {
+          "args": "_assigns, socket",
+          "code": "MishkaCommerce.Carts.Blocks.thanked(socket, site_id())",
+          "name": "update"
+        },
+        {
+          "args": "name, result, socket",
+          "code": "MishkaCommerce.Carts.Blocks.finished(name, result, socket, site_id())",
+          "name": "handle_async"
+        },
+        {
+          "args": "look",
+          "code": "look < MishkaCommerce.Carts.Blocks.looks()",
+          "name": "patient"
+        }
+      ],
+      "name": "commerce-thanks-note",
+      "permissions": [],
+      "precompile": false,
+      "priority": 0,
+      "required": false,
+      "site_id": null,
+      "slots": [],
+      "stateful": true,
+      "type": "feedback",
+      "template": "<div class=\"contents\">\n  <section\n    :if={@shown}\n    {@rest}\n    data-role=\"commerce-thanks\"\n    class=\"flex flex-col gap-3 text-fg dark:text-fg-dark\"\n  >\n    <h1 class=\"text-4xl leading-tight font-bold\">\n      {(@shown.state == :waiting && t(\"One moment\")) || t(\"Thank you\")}\n    </h1>\n    <div role=\"status\" class=\"flex flex-col gap-1 leading-relaxed\">\n      <p :if={@shown.state in [:placed, :owed]}>{t(\"Your order is in.\")}</p>\n      <p :if={@shown.state == :placed}>{t(\"We write to you by email when it moves on.\")}</p>\n      <p :if={@shown.state == :owed}>\n        {t(\"It goes on once your payment is here. How to pay is written below.\")}\n      </p>\n      <p :if={@shown.state == :waiting and patient(@look)}>\n        {t(\"We are waiting for word of your payment. This page goes on by itself.\")}\n      </p>\n      <p :if={@shown.state == :waiting and not patient(@look)}>\n        {t(\"It takes longer than usual.\")}\n        {t(\"You need not pay again: we write to you when it is there.\")}\n      </p>\n      <p :if={@shown.state == :elsewhere}>\n        {t(\"If you ordered here, all about it is in your email.\")}\n      </p>\n    </div>\n    <p :if={@shown.number} class=\"text-sm text-dim dark:text-dim-dark\">\n      {t(\"Order number\")}\n      <bdi data-role=\"commerce-order-number\" class=\"font-semibold text-fg dark:text-fg-dark\">{@shown.number}</bdi>\n    </p>\n    <.link\n      :if={@shown.shop_href}\n      navigate={@shown.shop_href}\n      class=\"inline-flex min-h-11 items-center self-start text-sm text-brand underline underline-offset-4 dark:text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\"\n    >{t(\"Look around the shop\")}</.link>\n  </section>\n</div>"
     }
   ],
   "icons": [],

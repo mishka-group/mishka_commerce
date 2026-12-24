@@ -1,0 +1,40 @@
+{
+  "name": "commerce-thanks-note",
+  "description": "What a buyer reads after the order: that it is in, what it is called and what comes next. While the word of a payment is on its way it says so and goes on by itself.",
+  "type": "feedback",
+  "icon": "check",
+  "visitor": true,
+  "stateful": true,
+  "buyer": true,
+  "attrs": [
+    {
+      "name": "look",
+      "type": "integer",
+      "default": 0,
+      "doc": "How often it asked for the payment. The block counts itself."
+    }
+  ],
+  "slots": [],
+  "helpers": [
+    {
+      "name": "mount",
+      "args": "socket",
+      "code": "MishkaCommerce.Carts.Blocks.mount(socket)"
+    },
+    {
+      "name": "update",
+      "args": "_assigns, socket",
+      "code": "MishkaCommerce.Carts.Blocks.thanked(socket, site_id())"
+    },
+    {
+      "name": "handle_async",
+      "args": "name, result, socket",
+      "code": "MishkaCommerce.Carts.Blocks.finished(name, result, socket, site_id())"
+    },
+    {
+      "name": "patient",
+      "args": "look",
+      "code": "look < MishkaCommerce.Carts.Blocks.looks()"
+    }
+  ]
+}

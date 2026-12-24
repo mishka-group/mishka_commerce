@@ -1,0 +1,56 @@
+{
+  "name": "commerce-checkout-pay",
+  "description": "The end of the checkout: the ways to pay, the terms, and the one button that makes the order. It says what is still missing.",
+  "type": "forms",
+  "icon": "card",
+  "visitor": true,
+  "stateful": true,
+  "buyer": true,
+  "attrs": [
+    {
+      "name": "way",
+      "type": "any",
+      "default": null,
+      "doc": "The way to pay the buyer pressed last. The block keeps it itself."
+    },
+    {
+      "name": "busy",
+      "type": "boolean",
+      "default": false,
+      "doc": "Whether a press is on its way. The block keeps it itself."
+    }
+  ],
+  "slots": [],
+  "helpers": [
+    {
+      "name": "mount",
+      "args": "socket",
+      "code": "MishkaCommerce.Carts.Blocks.mount(socket)"
+    },
+    {
+      "name": "update",
+      "args": "_assigns, socket",
+      "code": "MishkaCommerce.Carts.Blocks.update(socket, site_id())"
+    },
+    {
+      "name": "handle_event",
+      "args": "press, typed, socket",
+      "code": "MishkaCommerce.Carts.Blocks.pressed(\"commerce-checkout-pay\", press, typed, socket, site_id())"
+    },
+    {
+      "name": "handle_async",
+      "args": "name, result, socket",
+      "code": "MishkaCommerce.Carts.Blocks.finished(name, result, socket, site_id())"
+    },
+    {
+      "name": "chosen",
+      "args": "way, ways",
+      "code": "if Enum.any?(ways, &(&1.key == way)), do: way, else: List.first(ways).key"
+    },
+    {
+      "name": "parts",
+      "args": "shown",
+      "code": "for {part, names, words} <- [\n      {\"contact\", [:email, :phone], t(\"Who it is for\")},\n      {\"address\", [:country, :name, :line1, :city, :region, :postcode], t(\"The address\")},\n      {\"pay\", [:terms], t(\"The terms\")}\n    ],\n    Enum.any?(names, &is_map_key(shown.wrong, &1)),\n    do: {part, words}"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 {
   "name": "commerce-field",
-  "description": "One input of a form of the shop, with its label: a line of text, a search, an amount, a tick or a hidden value. Every form of the shop draws its inputs with it, so changing it here changes them all.",
+  "description": "One input of a form of the shop, with its label: a line of text, an email, a list to pick from, a few to choose between, a tick or a hidden value. It says under itself what is wrong with it. Every form of the shop draws its inputs with it, so changing it here changes them all.",
   "type": "forms",
   "icon": "edit",
   "visitor": false,
@@ -9,11 +9,17 @@
       "name": "kind",
       "type": "string",
       "default": "text",
-      "doc": "text is a line, search a search box, amount a price, tick a box to tick, hidden a value nobody sees.",
+      "doc": "text is a line, search a search box, amount a price, units a number of things, email and phone what they say, area several lines, pick a list to pick from, choice one of a few to press, tick a box to tick, hidden a value nobody sees.",
       "values": [
         "text",
         "search",
         "amount",
+        "units",
+        "email",
+        "phone",
+        "area",
+        "pick",
+        "choice",
         "tick",
         "hidden"
       ]
@@ -28,7 +34,7 @@
       "name": "value",
       "type": "any",
       "default": null,
-      "doc": "What it holds."
+      "doc": "What it holds. Of a choice, the value it stands for."
     },
     {
       "name": "label",
@@ -49,10 +55,52 @@
       "doc": "An example inside the empty field."
     },
     {
+      "name": "note",
+      "type": "string",
+      "default": "",
+      "doc": "More about it, under a tick or a choice."
+    },
+    {
+      "name": "aside",
+      "type": "string",
+      "default": "",
+      "doc": "What stands at the end of a choice: its price."
+    },
+    {
       "name": "checked",
       "type": "boolean",
       "default": false,
-      "doc": "Whether a tick is on."
+      "doc": "Whether a tick or a choice is on."
+    },
+    {
+      "name": "choices",
+      "type": "any",
+      "default": [],
+      "doc": "What there is to pick from: pairs of the words and the value."
+    },
+    {
+      "name": "needed",
+      "type": "boolean",
+      "default": false,
+      "doc": "Whether it has to be filled in."
+    },
+    {
+      "name": "wrong",
+      "type": "string",
+      "default": "",
+      "doc": "What is wrong with it, said under it."
+    },
+    {
+      "name": "autocomplete",
+      "type": "string",
+      "default": "off",
+      "doc": "What a browser knows to fill in, as HTML names it."
+    },
+    {
+      "name": "wait",
+      "type": "string",
+      "default": "",
+      "doc": "When a page that listens is told of what is typed: blur, once they leave the field, or a number of milliseconds."
     },
     {
       "name": "longest",
@@ -62,5 +110,26 @@
     }
   ],
   "slots": [],
-  "helpers": []
+  "helpers": [
+    {
+      "name": "wrong_id",
+      "args": "name",
+      "code": "\"commerce-wrong-\" <> String.replace(name, ~r/[^a-z0-9]+/, \"-\")"
+    },
+    {
+      "name": "type",
+      "args": "kind",
+      "code": "case kind do\n  \"search\" -> \"search\"\n  \"email\" -> \"email\"\n  \"phone\" -> \"tel\"\n  _line -> \"text\"\nend"
+    },
+    {
+      "name": "keys",
+      "args": "kind",
+      "code": "case kind do\n  \"amount\" -> \"decimal\"\n  \"units\" -> \"numeric\"\n  \"email\" -> \"email\"\n  \"phone\" -> \"tel\"\n  _any -> nil\nend"
+    },
+    {
+      "name": "direction",
+      "args": "kind",
+      "code": "if kind in [\"email\", \"phone\", \"units\"], do: \"ltr\", else: \"auto\""
+    }
+  ]
 }

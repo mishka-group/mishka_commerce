@@ -29,7 +29,10 @@ defmodule MishkaCommerce.Storefront.Hooks.PageRecords do
       "commerce:product"
       |> kind(gettext("Product"), ["slug"], products(site_id))
       |> Map.put(:moves, true),
-      kind("commerce:collection", gettext("Collection"), ["slug"], collections(site_id))
+      kind("commerce:collection", gettext("Collection"), ["slug"], collections(site_id)),
+      kind("commerce:cart", gettext("The cart of the visitor"), [], []),
+      kind("commerce:checkout", gettext("The checkout"), [], []),
+      kind("commerce:thanks", gettext("The thanks for an order"), [], [])
     ]
   end
 
