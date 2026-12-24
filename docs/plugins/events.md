@@ -99,6 +99,7 @@ It happened. What you answer is not read. The contract is [notice](notice.md).
 | `commerce:provider:methods` | now | A way to pay | [pay_way](pay_way.md) |
 | `commerce:tax:services` | now | A tax service | [tax_service](tax_service.md) |
 | `commerce:payouts:exports` | not yet | A file of the payouts | - |
+| `commerce:overview:needs` | now | A line of Needs you | [need](need.md) |
 | `commerce:storefront:policies` | now | A policy page of the shop | [policy_page](policy_page.md) |
 | `commerce:storefront:search` | now | A search for the shop | [search_source](search_source.md) |
 | `commerce:storefront:blocks` | now | A block for the pages of the shop | [block](block.md) |
@@ -126,8 +127,7 @@ The contract is [slot](slot.md).
 
 | Name | Status | What it is | Contract |
 |---|---|---|---|
-| `commerce:overview:cards` | not yet | A card on Overview | [slot](slot.md) |
-| `commerce:overview:needs` | not yet | A line on Overview | [slot](slot.md) |
+| `commerce:overview:cards` | now | A card on Overview | [slot](slot.md) |
 | `commerce:orders:filters` | now | A filter on Orders | [slot](slot.md) |
 | `commerce:orders:bulk_actions` | now | An action for the picked rows of Orders | [slot](slot.md) |
 | `commerce:orders:columns` | now | A column on Orders | [slot](slot.md) |

@@ -129,6 +129,26 @@ defmodule MishkaCommerce.Test.Hooks.SideCard do
   def card(assigns), do: assigns
 end
 
+defmodule MishkaCommerce.Test.Hooks.CoffeeCard do
+  @moduledoc "A card a plugin puts on the Overview."
+
+  use Phoenix.Component
+
+  use MishkaCommerce.Slot,
+    place: MishkaCommerce.Events.overview_cards(),
+    key: "test_coffee",
+    label: "Coffee",
+    summary: "How much coffee is left.",
+    render: {__MODULE__, :card},
+    permissions: ["admin:dashboard:commerce:order"]
+
+  @doc false
+  def card(assigns), do: ~H"<p>Two bags are left.</p>"
+
+  @doc "Its key."
+  def key, do: "test_coffee"
+end
+
 defmodule MishkaCommerce.Test.Hooks.QuietCard do
   @moduledoc "A card a store has to switch on."
 
@@ -675,4 +695,44 @@ defmodule MishkaCommerce.Test.Kinds.License do
   defdelegate export(buyer, site_id), to: Voucher
   @impl true
   defdelegate numbers(site_id, days), to: Voucher
+end
+
+defmodule MishkaCommerce.Test.Hooks.LateCourier do
+  @moduledoc "A line of \"Needs you\" of another extension, with one that opens another site and one of which there is none."
+
+  use MishkaCommerce.Plugin.Need,
+    key: "my_shop.late_courier",
+    label: "Late couriers",
+    summary: "Says when a courier did not come."
+
+  @impl true
+  def lines(_user) do
+    late = %{
+      id: "late",
+      title: "A courier did not come",
+      count: 3,
+      icon: "truck",
+      tone: :bad,
+      priority: 5,
+      link: "/admin/dashboard/my_shop/couriers"
+    }
+
+    [
+      late,
+      %{late | id: "nowhere", link: "https://example.com"},
+      %{late | id: "none", count: 0}
+    ]
+  end
+end
+
+defmodule MishkaCommerce.Test.Hooks.BrokenNeed do
+  @moduledoc "A line that cannot be read."
+
+  use MishkaCommerce.Plugin.Need,
+    key: "my_shop.broken_need",
+    label: "Broken",
+    summary: "Fails."
+
+  @impl true
+  def lines(%{site_id: _any}), do: raise("no answer")
 end

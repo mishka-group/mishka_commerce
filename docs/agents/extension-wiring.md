@@ -202,7 +202,7 @@ end
 | Event | For |
 |---|---|
 | `settings:register` | the Commerce settings |
-| `dashboard:widgets` | the Overview cards, which are widgets of the CMS dashboard |
+| `dashboard:widgets` | nothing of ours. The cards of the Overview are widgets of a board of its own, on `commerce:overview:cards` ([numbers.md](numbers.md)) |
 | `topbar:needs` / `topbar:search` | what needs a person in the bell; orders, products and customers in the search |
 | `sidebar:status` | what is wrong (a failed payout, a plugin that fails) |
 | `doctor:checks` | the "check and repair" window |

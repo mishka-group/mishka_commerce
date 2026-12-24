@@ -43,6 +43,7 @@ plugin is for.
 | a source of rates | `MishkaCommerce.Test.MarketCase` |
 | the colours of the tiles | `MishkaCommerce.Test.PaletteCase` |
 | texts to translate | `MishkaCommerce.Test.TextsCase` |
+| something that waits for a person | `MishkaCommerce.Test.NeedCase` |
 | a kind of discount | `MishkaCommerce.Test.DiscountKindCase` |
 | a field of a segment | `MishkaCommerce.Test.SegmentFieldCase` |
 | a rule of a collection | `MishkaCommerce.Test.CollectionRuleCase` |

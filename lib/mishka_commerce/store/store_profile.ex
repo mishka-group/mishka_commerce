@@ -20,6 +20,7 @@ defmodule MishkaCommerce.Store.StoreProfile do
 
     * `:update`, the details;
     * `:renumber`, the prefix of the next order numbers;
+    * `:set_goal`, what the store wants to sell in a month;
     * `:change_currency`, only while the store holds no amount in the old one
       (`MishkaCommerce.Store.Validations.NoAmounts`): a store has one currency, and every
       amount in it has that one beside it;
@@ -125,6 +126,7 @@ defmodule MishkaCommerce.Store.StoreProfile do
       :master_update,
       :system_set_up,
       :renumber,
+      :set_goal,
       :change_currency,
       :pause,
       :open
@@ -367,6 +369,15 @@ defmodule MishkaCommerce.Store.StoreProfile do
       require_atomic? false
       accept [:order_prefix]
       validate present(:order_prefix), message: @needed
+      validate {TenantContext, require_master: false}
+      change optimistic_lock(:version)
+    end
+
+    update :set_goal do
+      description "Says what the store wants to sell in a month."
+      require_atomic? false
+      accept [:goal]
+      validate {OfStore, fields: [:goal]}
       validate {TenantContext, require_master: false}
       change optimistic_lock(:version)
     end

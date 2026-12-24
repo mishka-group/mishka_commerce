@@ -37,6 +37,7 @@ current. A page that is not reachable from here fails `test/mishka_commerce/agen
 | [agents/store.md](agents/store.md) | the store, settings, languages, currencies | current |
 | [agents/storefront.md](agents/storefront.md) | what a visitor sees: blocks, pages, search, feeds, SEO, and what the cart gets | current |
 | [agents/io.md](agents/io.md) | import and export: the runs, the files, a list and its columns, formats and sources | current |
+| [agents/numbers.md](agents/numbers.md) | day totals, every sum of a page, the Overview, the bell, the search at the top | current |
 | [agents/extend.md](agents/extend.md) | the list of plugins, their switch, runs and settings; API keys and webhooks | current |
 | [agents/mail.md](agents/mail.md) | the emails: which there are, how one is sent once, the page Emails | current |
 | [agents/tables-and-forms.md](agents/tables-and-forms.md) | our gervaz adapter, templates, field types, windows | current |
@@ -92,6 +93,7 @@ line here, under its area.
 | the project and its skeleton | [project setup](handoffs/2026-12-21-project-setup.md), [skeleton](handoffs/2026-12-21-skeleton.md) |
 | catalogue | [data](handoffs/2026-12-22-catalogue-data.md), [pages](handoffs/2026-12-22-products.md), [the edit grid put right](handoffs/2026-12-22-gridfix.md), [the product editor](handoffs/2026-12-22-product-editor.md), [collections](handoffs/2026-12-22-collections.md), [collections made fast and tight](handoffs/2026-12-23-collections-fast.md), [the counts of Products made fast](handoffs/2026-12-23-products-fast.md), [what each looks like](handoffs/2026-12-23-looks.md) |
 | buyers | [data and pages](handoffs/2026-12-22-buyers.md) |
+| numbers | [the totals, the Overview, the bell and the search](handoffs/2026-12-24-numbers.md) |
 | extend | [the three pages and their data](handoffs/2026-12-23-extend.md) |
 | custom fields and rules | [data and pages](handoffs/2026-12-24-custom-fields-and-rules.md) |
 | import and export | [the runs, eight lists and their form](handoffs/2026-12-24-import-export.md) |
