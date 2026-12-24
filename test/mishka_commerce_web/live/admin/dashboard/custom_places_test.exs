@@ -51,7 +51,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CustomPlacesTest do
 
     form = %{
       "custom" => %{"custom.shelf" => "B4"},
-      "draft" => %{"variants" => %{variant => %{"custom" => %{"custom.batch" => "118"}}}}
+      "draft" => %{
+        "variants" => %{
+          variant => %{"custom" => %{"custom.batch" => "118", "_unused_custom.batch" => ""}}
+        }
+      }
     }
 
     view |> element(@editor) |> render_change(%{"form" => form})

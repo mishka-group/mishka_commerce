@@ -177,6 +177,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.FieldsTest do
     agree(view)
     assert names(store) == []
     assert words(view, "commerce-fields-away-card") =~ "Glaze"
+    refute words(view, "commerce-fields-card") =~ "Glaze"
+    refute words(open(context.keeper), "commerce-fields-card") =~ "Glaze"
     row(view, "commerce-fields-away", "Bring back")
     assert names(store) == [{0, "Glaze"}]
     assert MishkaCommerce.Test.Custom.custom(world, :mug) == %{"custom.glaze" => "Moss"}

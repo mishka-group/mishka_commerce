@@ -253,6 +253,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.RulesTest do
     works()
     view = open(context.keeper)
     assert words(view, "commerce-rules-card") =~ "1 run failed"
+    assert words(view, "commerce-rules-card") =~ "It has not worked yet."
+    refute words(view, "commerce-rules-card") =~ "It has not run yet."
     assert words(view, "commerce-rules-chosen") =~ "Not today."
     Test.answer(store, Events.order_before_change(), fn payload -> {:ok, payload} end)
     view |> element("[data-testid=commerce-rules-chosen] button", "Try again") |> render_click()
