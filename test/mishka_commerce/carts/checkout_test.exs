@@ -213,7 +213,11 @@ defmodule MishkaCommerce.Carts.CheckoutTest do
 
       assert [{:leave, page}] = pages |> Enum.filter(&match?({:leave, _}, &1)) |> Enum.uniq()
       assert {:leave, ^page} = pays(world, @card, seen: seen).last
-      assert map_size(Provider.now(provider).pages) == 1
+
+      assert [{kept, _open}] =
+               Enum.reject(Provider.now(provider).pages, &match?({_, %{status: "expired"}}, &1))
+
+      assert page =~ kept
       assert [%{state: :open}] = all(world, Checkout)
       assert_stock(world, :mug, held: 2)
     end
