@@ -19,6 +19,7 @@ Beside `key`, `label`, `summary` and [what every plugin may say](README.md#what-
 | `image:` | if you like | The address of a picture, such as the provider's mark. It is drawn instead of the icon. |
 | `by_hand:` | if you like | Whether a person of the store marks it paid: the order waits for the money. |
 | `buyer_text:` | if you like | What the buyer is told, until the store writes its own. |
+| `held_label:` | if you like | What the seller reads when they hold the money of an order they make. The label, when not given. |
 | `keys:` | if you like | The guarded_struct of the provider's keys, when it asks for more than `MishkaCommerce.Pay.Keys` has. |
 
 ## What you write

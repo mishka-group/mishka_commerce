@@ -54,6 +54,7 @@ defmodule MishkaCommerce.Pay.Ways.CashOnDelivery do
   use MishkaCommerce.Plugin.PayWay,
     key: "cash_on_delivery",
     label: gettext_noop("Cash on delivery"),
+    held_label: gettext_noop("Cash"),
     summary: gettext_noop("The courier takes the money at the door."),
     provider: "offline",
     method: "cash_on_delivery",
