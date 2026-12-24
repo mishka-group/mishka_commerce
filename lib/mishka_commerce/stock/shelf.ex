@@ -208,8 +208,6 @@ defmodule MishkaCommerce.Stock.Shelf do
       description "The look of the variant it is the shelf of."
     end
 
-    calculate :units, :integer, expr(on_shelf - held - pre_ordered)
-
     calculate :to_sell,
               :integer,
               expr(if(is_set, do: set_units, else: fragment("GREATEST(?, 0)", units)))
@@ -317,6 +315,7 @@ defmodule MishkaCommerce.Stock.Shelf do
     sum :on_shelf, :levels, :on_shelf, default: 0, authorize?: false, multitenancy: :bypass
     sum :held, :levels, :held, default: 0, authorize?: false, multitenancy: :bypass
     sum :pre_ordered, :levels, :pre_ordered, default: 0, authorize?: false, multitenancy: :bypass
+    sum :units, :levels, :left, default: 0, authorize?: false, multitenancy: :bypass
     exists :is_set, :parts, authorize?: false, multitenancy: :bypass
     min :set_units, :parts, :makes, authorize?: false, multitenancy: :bypass
     sum :coming, :coming_lines, :quantity, default: 0, authorize?: false, multitenancy: :bypass
