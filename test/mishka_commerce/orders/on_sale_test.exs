@@ -28,7 +28,7 @@ defmodule MishkaCommerce.Orders.OnSaleTest do
 
   defp line(world, name) do
     %{id: id, product_id: product} = variant(world, name)
-    costs = %{quantity: 1, unit_minor: 5000, total_minor: 5000}
+    costs = %{quantity: 1, unit: "50.00", total: "50.00"}
     Map.merge(costs, %{reference: "#{name}", name: "A", product_id: product, variant_id: id})
   end
 
@@ -119,7 +119,7 @@ defmodule MishkaCommerce.Orders.OnSaleTest do
 
   test "an order that is refused at another line leaves the first on sale", %{world: world} do
     lines = [line(world, :mug), line(world, :bowl)]
-    snapshot = snapshot(world, lines: lines, items_minor: 10_000, total_minor: 10_000)
+    snapshot = snapshot(world, lines: lines, items: "100.00", total: "100.00")
     opts = [tenant: site_id(world)]
     assert {:refuse, sentence} = Placing.by_hand(Ash.UUIDv7.generate(), snapshot, opts)
     assert sentence =~ "not enough"

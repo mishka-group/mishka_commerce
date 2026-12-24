@@ -7,6 +7,7 @@ defmodule MishkaCommerce.Orders.FlowTest do
 
   import MishkaCommerce.Test.Sales
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Orders.{Flow, FlowReport}
 
   defmodule Picked do
@@ -21,9 +22,13 @@ defmodule MishkaCommerce.Orders.FlowTest do
       reached_when: "the goods are off the shelf"
 
     @impl true
-    def ready(%{total_minor: 100}, _site_id), do: {:refuse, "The list is open."}
-    def ready(%{total_minor: 200}, _site_id), do: raise("broken")
-    def ready(_order, _site_id), do: :ok
+    def ready(%{total: total}, _site_id) do
+      case Amount.plain(total) do
+        "1.00" -> {:refuse, "The list is open."}
+        "2.00" -> raise "broken"
+        _more -> :ok
+      end
+    end
   end
 
   @wrapping %{name: "Gift wrapping", who: "packing", target_hours: 12, after: "paid"}
@@ -211,10 +216,10 @@ defmodule MishkaCommerce.Orders.FlowTest do
 
     test "is asked: a refusal keeps the order, and so does a failure", %{world: world} do
       world
-      |> sold(:open, minor: 100)
+      |> sold(:open, costs: "1.00")
       |> moves(:open, "flow_test.picked")
       |> assert_refused("The list is open.")
-      |> sold(:broken, minor: 200)
+      |> sold(:broken, costs: "2.00")
       |> moves(:broken, "flow_test.picked")
       |> assert_refused(~r/did not say/)
       |> assert_at(:broken, "paid")

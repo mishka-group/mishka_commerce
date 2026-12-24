@@ -14,7 +14,6 @@ defmodule MishkaCommerce.Orders.WhoseMoneyTest do
 
   alias MishkaCommerce.Amount
   alias MishkaCommerce.{Buyers, Pay}
-  alias MishkaCommerce.Money, as: Old
   alias MishkaCommerce.Orders.{Counting, Placing}
   alias MishkaCommerce.Test.{Orders, Provider, Shop}
 
@@ -39,9 +38,9 @@ defmodule MishkaCommerce.Orders.WhoseMoneyTest do
     world
   end
 
-  defp owes(order, test?), do: %{id: order.id, total: Counting.total(order), test: test?}
+  defp owes(order, test?), do: %{id: order.id, total: order.total, test: test?}
 
-  defp left(world), do: Old.from_pay(Buyers.credit(known(world, :mara))).minor
+  defp left(world), do: Amount.plain(Buyers.credit(known(world, :mara)))
 
   defp cancels(world, order),
     do: MishkaCommerce.cancel_order(order, %{end_reason: "Changed mind"}, as(world))
@@ -69,11 +68,13 @@ defmodule MishkaCommerce.Orders.WhoseMoneyTest do
       %{provider_id: id} = Shop.paid(world, bank, checkout)
       drives(world)
 
-      assert %{payment_state: :awaiting, paid_minor: 0, step_key: "placed"} = now(world, :mug)
+      assert %{payment_state: :awaiting, paid: "0.00", step_key: "placed"} =
+               plain(now(world, :mug))
+
       assert %{order_id: nil} = payment = row(world, id)
       assert {:error, sentence} = Pay.accept(payment, as(world))
       assert sentence =~ "test"
-      assert %{payment_state: :awaiting, paid_minor: 0} = now(world, :mug)
+      assert %{payment_state: :awaiting, paid: "0.00"} = plain(now(world, :mug))
     end
 
     test "is not counted for a live order it is linked to" do
@@ -83,8 +84,8 @@ defmodule MishkaCommerce.Orders.WhoseMoneyTest do
       assert %{payment_state: :paid} = now(world, :mug)
       Ash.Seed.update!(payment, %{key_set: :test}, tenant: site_id(world))
 
-      assert {:ok, %{payment_state: :awaiting, paid_minor: 0}} =
-               Counting.count(order.id, site_id(world))
+      assert {:ok, %{payment_state: :awaiting, paid: "0.00"}} =
+               plain(Counting.count(order.id, site_id(world)))
     end
 
     test "is one thing, and real money for a test order waits for a person", %{bank: bank} do
@@ -112,13 +113,13 @@ defmodule MishkaCommerce.Orders.WhoseMoneyTest do
       %{world: world, id: thing(world, :mara).id}
     end
 
-    @with_credit [email: @mara, credit_minor: 1000, total_minor: 4000]
+    @with_credit [email: @mara, credit: "10.00", total: "40.00"]
 
     test "is not spent by who only typed the email of its owner", %{world: world} do
       nobody = [customer_id: Ash.UUID.generate()] ++ @with_credit
       assert {:refuse, sentence} = by_hand(world, nobody)
       assert sentence =~ "store credit"
-      assert left(world) == 1000
+      assert left(world) == "10.00"
       assert MishkaCommerce.list_orders!(as(world)) == []
     end
 
@@ -129,31 +130,31 @@ defmodule MishkaCommerce.Orders.WhoseMoneyTest do
       mara = known(world, :mara)
       assert {:ok, _kept} = MishkaCommerce.merge_customer(mara, old, %{}, as(world))
       assert {:ok, %{customer_id: ^id}} = by_hand(world, [customer_id: old] ++ @with_credit)
-      assert left(world) == 0
+      assert left(world) == "0.00"
     end
 
     test "comes back when an order it paid alone is cancelled", %{world: world, id: id} do
-      facts = [customer_id: id, minor: 1000, credit_minor: 1000, total_minor: 0]
+      facts = [customer_id: id, costs: "10.00", credit: "10.00", total: "0.00"]
       assert {:ok, %{payment_state: :paid} = order} = by_hand(world, facts)
-      assert left(world) == 0
+      assert left(world) == "0.00"
       assert {:ok, %{state: :ended}} = cancels(world, order)
-      assert left(world) == 1000
+      assert left(world) == "10.00"
       assert {:error, _ended} = cancels(world, order)
-      assert left(world) == 1000
+      assert left(world) == "10.00"
     end
 
     test "comes back when it paid a part, once the money is back too", %{world: world, id: id} do
       assert {:ok, order} = by_hand(world, [customer_id: id] ++ @with_credit)
       payment = pay(world, order)
       assert {:error, _holds_money} = cancels(world, order)
-      assert left(world) == 0
+      assert left(world) == "0.00"
 
       Ash.Seed.update!(payment, %{status: :refunded, amount_refunded: payment.amount},
         tenant: site_id(world)
       )
 
       assert {:ok, _ended} = cancels(world, order)
-      assert left(world) == 1000
+      assert left(world) == "10.00"
     end
 
     test "in a currency the store no longer has keeps no order, and the history says what to give",
@@ -161,12 +162,13 @@ defmodule MishkaCommerce.Orders.WhoseMoneyTest do
            world: world,
            id: id
          } do
-      facts = [customer_id: id, minor: 1000, credit_minor: 1000, total_minor: 0]
+      facts = [customer_id: id, costs: "10.00", credit: "10.00", total: "0.00"]
       assert {:ok, order} = by_hand(world, facts)
       Ash.Seed.update!(profile(world), %{currency: "EUR", goal: nil}, tenant: site_id(world))
       assert {:ok, %{state: :ended}} = cancels(world, order)
       line = world |> thing(:sale, order) |> history(:sale) |> List.last()
-      assert %{kind: :cancelled, facts: %{"credit_minor" => 1000, "currency" => "USD"}} = line
+      assert %{kind: :cancelled, facts: %{"credit" => credit}} = line
+      assert %{"amount" => "10.00", "currency" => "USD"} = credit
     end
 
     test "comes back less what a refund returned as credit", %{world: world, id: id} do
@@ -181,7 +183,7 @@ defmodule MishkaCommerce.Orders.WhoseMoneyTest do
         )
 
       assert {:ok, _ended} = cancels(world, order)
-      assert left(world) == 1000
+      assert left(world) == "10.00"
     end
   end
 
@@ -201,16 +203,16 @@ defmodule MishkaCommerce.Orders.WhoseMoneyTest do
         reference: "line",
         name: "Mug",
         quantity: 1,
-        unit_minor: 5000,
-        discount_minor: 500,
-        total_minor: 4500
+        unit: "50.00",
+        discount: "5.00",
+        total: "45.00"
       }
 
       facts = [
         email: @mara,
         lines: [line],
-        discount_minor: 500,
-        total_minor: 4500,
+        discount: "5.00",
+        total: "45.00",
         discounts: applied
       ]
 
@@ -224,8 +226,8 @@ defmodule MishkaCommerce.Orders.WhoseMoneyTest do
     end
 
     test "is for the customer the order names", %{world: world, facts: facts, id: id} do
-      assert {:ok, %{discount_minor: 500, customer_id: ^id}} =
-               by_hand(world, [customer_id: id] ++ facts)
+      assert {:ok, %{discount: "5.00", customer_id: ^id}} =
+               plain(by_hand(world, [customer_id: id] ++ facts))
     end
   end
 end

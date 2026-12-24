@@ -7,7 +7,7 @@ defmodule MishkaCommerce.Test.Orders do
   Whoever writes orders, for the tests about money: an order is an id and what it costs, kept by an agent once its
   transaction is over, as the lane of the orders keeps a row.
 
-      orders = Orders.open(world, &Snapshot.total/1)
+      orders = Orders.open(world, & &1.total)
 
   The price is worked out from what the buyer had in the cart, never from the attempt that is settled.
   `next/2` says how the next order goes: `:crash` (after the settling, before the commit), `:another` (it forgets the

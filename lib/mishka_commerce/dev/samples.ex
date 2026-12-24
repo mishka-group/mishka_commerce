@@ -109,8 +109,8 @@ defmodule MishkaCommerce.Dev.Samples do
       else: rows
   end
 
-  defp by_card(%{"payment" => "cod", "total_minor" => whole} = row),
-    do: %{row | "method" => "card", "payment" => "paid", "paid_minor" => whole}
+  defp by_card(%{"payment" => "cod", "total" => whole} = row),
+    do: %{row | "method" => "card", "payment" => "paid", "paid" => whole}
 
   defp by_card(%{"method" => method} = row) when method in ["bank", "cod"],
     do: %{row | "method" => "card"}

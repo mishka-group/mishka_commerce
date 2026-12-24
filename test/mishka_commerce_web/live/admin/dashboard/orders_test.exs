@@ -248,14 +248,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrdersTest do
        %{conn: conn, world: world} do
     world = Test.Catalogue.live(world, :mug)
     %{id: id} = World.thing(world, :mug)
-    line = %{quantity: 2, unit_minor: 2500, total_minor: 5000}
+    line = %{quantity: 2, unit: "25.00", total: "50.00"}
 
     lines = [
       Map.merge(line, %{reference: "one", name: "Teapot"}),
       Map.merge(line, %{reference: "two", name: "Mug", variant_name: "Moss", product_id: id})
     ]
 
-    sold(world, :sale, lines: lines, items_minor: 10_000, total_minor: 10_000)
+    sold(world, :sale, lines: lines, items: "100.00", total: "100.00")
     {:ok, view, _html} = live(conn, "/admin/dashboard/commerce/products/#{id}")
     at_rest(view)
     table = view |> element("#commerce-product-orders") |> render() |> unmarked()

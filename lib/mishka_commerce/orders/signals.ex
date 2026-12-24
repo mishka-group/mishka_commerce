@@ -21,24 +21,24 @@ defmodule MishkaCommerce.Orders.Signals do
 
   use Ash.Signals
 
+  alias MishkaCommerce.Amount
+
   signals do
     signal :order_placed do
       argument :order_id, :uuid, allow_nil?: false
       argument :customer_id, :uuid
       argument :test, :boolean, allow_nil?: false
-      argument :currency, :string, allow_nil?: false
-      argument :total_minor, :integer, allow_nil?: false
+      argument :total, Amount, allow_nil?: false
       argument :at, :utc_datetime_usec, allow_nil?: false
     end
 
     signal :order_money do
       argument :order_id, :uuid, allow_nil?: false
       argument :test, :boolean, allow_nil?: false
-      argument :currency, :string, allow_nil?: false
-      argument :paid_minor, :integer, allow_nil?: false
-      argument :refunded_minor, :integer, allow_nil?: false
-      argument :more_paid_minor, :integer, allow_nil?: false
-      argument :more_refunded_minor, :integer, allow_nil?: false
+      argument :paid, Amount, allow_nil?: false
+      argument :refunded, Amount, allow_nil?: false
+      argument :more_paid, Amount, allow_nil?: false
+      argument :more_refunded, Amount, allow_nil?: false
       argument :at, :utc_datetime_usec, allow_nil?: false
     end
 

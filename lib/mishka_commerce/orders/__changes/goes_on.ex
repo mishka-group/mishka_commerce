@@ -14,6 +14,7 @@ defmodule MishkaCommerce.Orders.Changes.GoesOn do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias Ash.Changeset
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Orders.Changes.Happened
   alias MishkaCommerce.Orders.Helpers.Path
 
@@ -26,8 +27,8 @@ defmodule MishkaCommerce.Orders.Changes.GoesOn do
 
   defp decided(%{valid?: false} = changeset), do: changeset
 
-  defp decided(%{data: %{paid_minor: paid} = order} = changeset) do
-    if paid > 0 and not Path.cleared?(order),
+  defp decided(%{data: %{paid: paid} = order} = changeset) do
+    if Money.positive?(paid) and not Path.cleared?(order),
       do: Changeset.force_change_attribute(changeset, :goes_on_unpaid_at, DateTime.utc_now()),
       else:
         Changeset.add_error(changeset,
@@ -39,9 +40,8 @@ defmodule MishkaCommerce.Orders.Changes.GoesOn do
   defp written(changeset, order, actor) do
     facts = %{
       "payment_state" => to_string(order.payment_state),
-      "paid_minor" => order.paid_minor,
-      "missing_minor" => Path.missing(order),
-      "currency" => order.currency
+      "paid" => Amount.kept(order.paid),
+      "missing" => order |> Path.missing() |> Amount.kept()
     }
 
     about = %{words: Changeset.get_argument(changeset, :why), facts: facts}

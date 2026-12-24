@@ -297,19 +297,19 @@ defmodule MishkaCommerce.Test.Provider do
 
   defp given_back(now, %{"payment_intent" => id, "amount" => minor} = refund) do
     payment = now.payments[id]
-    refunded = (payment[:refunded] || 0) + minor
+    back = (payment[:refunded] || 0) + minor
 
-    if refunded > taken(payment) do
+    if back > taken(payment) do
       {:over, %{now | over: now.over + 1}}
     else
       charge =
         Map.merge(payment["latest_charge"] || %{}, %{
           "object" => "charge",
           "id" => "ch_" <> id,
-          "amount_refunded" => refunded
+          "amount_refunded" => back
         })
 
-      payment = Map.merge(payment, %{:refunded => refunded, "latest_charge" => charge})
+      payment = Map.merge(payment, %{:refunded => back, "latest_charge" => charge})
       {:ok, %{put_in(now, [:payments, id], payment) | refunds: [refund | now.refunds]}}
     end
   end

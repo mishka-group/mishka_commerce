@@ -10,7 +10,6 @@ defmodule MishkaCommerce.Orders.MovesTest do
 
   alias MishkaCommerce.Buyers.{Customer, Merge}
   alias MishkaCommerce.{Events, Orders}
-  alias MishkaCommerce.Orders.Order
 
   setup do
     %{world: world() |> store(:kiln) |> person(:packer) |> sold(:mug)}
@@ -143,9 +142,9 @@ defmodule MishkaCommerce.Orders.MovesTest do
     end
 
     world = sold(world, :cup, paid: false)
-    pay(world, thing(world, :cup), 1)
-    order = Ash.load!(now(world, :cup), :missing_minor, authorize?: false)
-    assert %{payment_state: :part_paid, step_key: "placed", missing_minor: 4999} = order
+    pay(world, thing(world, :cup), "0.01")
+    order = Ash.load!(now(world, :cup), :missing, authorize?: false)
+    assert %{payment_state: :part_paid, step_key: "placed", missing: "49.99"} = plain(order)
 
     world =
       world
@@ -163,7 +162,7 @@ defmodule MishkaCommerce.Orders.MovesTest do
     assert [%{by: :person, actor_id: ^me, words: "She pays" <> _, facts: facts}] =
              Enum.filter(history(world, :cup), &(&1.kind == :goes_on_unpaid))
 
-    assert %{"missing_minor" => 4999, "paid_minor" => 1} = facts
+    assert %{"missing" => %{"amount" => "49.99"}, "paid" => %{"amount" => "0.01"}} = facts
     world |> person(:packer) |> moves(:cup, "packed") |> assert_ok()
   end
 
@@ -309,9 +308,23 @@ defmodule MishkaCommerce.Orders.MovesTest do
 
   test "the amounts of an order add up in the table too", %{world: world} do
     assert_raise Ash.Error.Invalid, fn ->
-      Ash.Seed.update!(thing(world, :mug), %{total_minor: 1})
+      Ash.Seed.update!(thing(world, :mug), %{total: Money.new(:USD, "0.01")})
     end
 
-    assert %Order{total_minor: 5000} = now(world, :mug)
+    assert %{total: "50.00"} = plain(now(world, :mug))
+  end
+
+  test "every amount of an order is in one currency", %{world: world} do
+    for {name, amount} <- [credit: 0, paid: 50, refunded: 0] do
+      assert_raise Ash.Error.Invalid, ~r/one currency/, fn ->
+        Ash.Seed.update!(thing(world, :mug), %{name => Money.new(:EUR, amount)})
+      end
+    end
+
+    [line] = now(world, :mug).lines
+
+    assert_raise Ash.Error.Invalid, ~r/one currency/, fn ->
+      Ash.Seed.update!(line, %{tax: Money.new(:EUR, 0)})
+    end
   end
 end

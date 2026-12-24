@@ -254,7 +254,7 @@ defmodule MishkaCommerceWeb.FieldTypes.RuleRows do
   end
 
   defp answered(%{kind: :money} = what, value),
-    do: value |> Money.read([kept: :amount] ++ bounds(what)) |> kept()
+    do: value |> Money.read(bounds(what)) |> kept()
 
   defp answered(%{kind: :choice, choices: choices}, value) do
     values = Enum.map(choices, fn {_label, choice} -> choice end)

@@ -219,7 +219,7 @@ grep -rn "# TODO" lib
 - No plugin that measures a distance ships with Commerce, so local delivery by a distance waits for one
   (`MishkaCommerce.Plugin.Distance`).
 - `parcels` and `way: :back` of `Delivery.Request` are for a caller that splits an order or takes it back: 6.1 and the returns.
-- Nothing calls `MishkaCommerce.Delivery.choose/3` until the checkout (5.1), which hands `seen_minor:` to it, `off_minor:` to
+- Nothing calls `MishkaCommerce.Delivery.choose/3` until the checkout (5.1), which hands `seen:` to it, `off:` to
   `Answer.to_snapshot/2` for a free delivery of a discount, and `:delivery` to `Pay.Tax.calculate/3`. `Delivery.promise/1` is for the product page and the cart
   of the shop, and `Delivery.ready/1` for the checks of the Overview.
 

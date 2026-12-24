@@ -51,7 +51,7 @@ defmodule MishkaCommerce.Orders.ListTest do
       &MishkaCommerce.hold_order(thing(&1, :held), "Is the address right?", as(&1))
     )
     |> sold(:back)
-    |> set(:back, payment_state: :partly_refunded, refunded_minor: 100)
+    |> set(:back, payment_state: :partly_refunded, refunded: Money.new(:USD, 1))
     |> sold(:disputed)
     |> set(:disputed, disputed: true)
     |> sold(:trial)
@@ -105,8 +105,8 @@ defmodule MishkaCommerce.Orders.ListTest do
             name: "Speckled Mug",
             sku: "KC-MUG-SPK",
             quantity: 1,
-            unit_minor: 5000,
-            total_minor: 5000
+            unit: "50.00",
+            total: "50.00"
           }
         ]
       )

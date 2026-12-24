@@ -22,6 +22,7 @@ defmodule MishkaCommerce.Orders.OrderLine do
     ]
 
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
+  alias MishkaCommerce.Amount
 
   @names ["admin:dashboard:commerce:order", "admin:api:commerce:order"]
   @staff_only [:product_data, :variant_data, :custom]
@@ -36,10 +37,15 @@ defmodule MishkaCommerce.Orders.OrderLine do
     end
 
     check_constraints do
-      check_constraint :total_minor, "order_line_adds_up",
+      check_constraint :total, "order_line_adds_up",
         check:
-          "quantity > 0 AND unit_minor >= 0 AND discount_minor >= 0 AND total_minor >= 0 AND total_minor = unit_minor * quantity - discount_minor",
+          "quantity > 0 AND LEAST((unit).amount, (discount).amount, (tax).amount, (total).amount) >= 0 AND (total).amount = (unit).amount * quantity - (discount).amount",
         message: "a line costs its unit times its quantity, less its discount"
+
+      check_constraint :total, "order_line_one_currency",
+        check:
+          "(unit).currency_code = (total).currency_code AND (discount).currency_code = (total).currency_code AND (tax).currency_code = (total).currency_code",
+        message: "every amount of a line is of one currency"
     end
   end
 
@@ -73,18 +79,17 @@ defmodule MishkaCommerce.Orders.OrderLine do
         :custom,
         :weight_grams,
         :delivered,
-        :currency,
         :quantity,
-        :unit_minor,
-        :discount_minor,
-        :tax_minor,
-        :total_minor
+        :unit,
+        :discount,
+        :tax,
+        :total
       ]
     end
 
     update :system_amend do
       description "Other amounts of a line, as its order was changed."
-      accept [:position, :quantity, :discount_minor, :tax_minor, :total_minor]
+      accept [:position, :quantity, :discount, :tax, :total]
     end
 
     destroy :system_drop do
@@ -170,17 +175,22 @@ defmodule MishkaCommerce.Orders.OrderLine do
       description "Whether it has to be sent or picked up. A file has not."
     end
 
-    attribute :currency, :string do
-      allow_nil? false
+    attribute :quantity, :integer, allow_nil?: false, public?: true
+    attribute :unit, Amount, allow_nil?: false, public?: true
+    attribute :discount, Amount, allow_nil?: false, public?: true
+    attribute :tax, Amount, allow_nil?: false, public?: true
+    attribute :total, Amount, allow_nil?: false, public?: true
+  end
+
+  calculations do
+    calculate :currency, :string, expr(total[:currency]) do
       public? true
-      constraints min_length: 3, max_length: 3
+      description "The currency of every amount it has."
     end
 
-    attribute :quantity, :integer, allow_nil?: false, public?: true
-    attribute :unit_minor, :integer, allow_nil?: false, public?: true
-    attribute :discount_minor, :integer, allow_nil?: false, default: 0, public?: true
-    attribute :tax_minor, :integer, allow_nil?: false, default: 0, public?: true
-    attribute :total_minor, :integer, allow_nil?: false, public?: true
+    calculate :worth, :decimal, expr(total[:amount]) do
+      description "What it cost, as a number a sum is made of. Its `currency` says of what."
+    end
   end
 
   identities do

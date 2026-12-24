@@ -30,13 +30,28 @@ Read this before you change `lib/mishka_commerce/orders/` or call it. Why it is 
 | Who | Calls |
 |---|---|
 | the checkout (5.1) | `Pay.checkout/2` with a snapshot. It never places an order itself: `Pay.place_order/1` for the buyer who comes back, the provider's word and the job all end in `Orders.Placing` |
-| the pages of orders (5.2) | `MishkaCommerce.list_orders/1`, `get_order/2`, `get_order_by_number/2`, `order_history/2`, `note_on_order/3`, `move_order/3`, `step_order_back/3`, `hold_order/3`, `release_order/2`, `let_order_go_on/3`, `cancel_order/3`, `place_order_by_hand/3`; the calculation `missing_minor`; `Pay.late/2` for money that came after a cancel; `Orders.path/1` and `Orders.next/1` for the steps |
+| the pages of orders (5.2) | `MishkaCommerce.list_orders/1`, `get_order/2`, `get_order_by_number/2`, `order_history/2`, `note_on_order/3`, `move_order/3`, `step_order_back/3`, `hold_order/3`, `release_order/2`, `let_order_go_on/3`, `cancel_order/3`, `place_order_by_hand/3`; the calculation `missing`; `Pay.late/2` for money that came after a cancel; `Orders.path/1` and `Orders.next/1` for the steps |
 | to have an order paid | `Pay.checkout_order/3`, with `test: order.test` and `state: order.state`. One that ended is refused |
 | money and changes, from anywhere | `MishkaCommerce.give_order_money_back/4` and `cancel_and_refund_order/3`: one press, one id, never inside a transaction; `Orders.Changing.change/3`; `Orders.Making.make/2`; `Orders.Paying.link/3` and `came/2` |
 | parcels (6.1) | `Orders.reached(order_id, "packed", site_id)`. It passes the steps before it, and said twice it changes nothing |
 | what a buyer follows | `MishkaCommerce.my_orders/1`, `my_order/2`, `my_order_lines/2`, `Orders.progress/1` |
 | returns (6.2) | `Pay.refund/3`: the order counts its money again by itself. A refund kept as credit names the order (`Buyers.refund_as_credit/4`), so cancelling does not give it twice |
 | emails, numbers | the signals in `orders/signals.ex`, sent in the transaction of what happened, and the notices of `usage-rules/events.md` |
+
+## The amounts
+
+Each is a `Money` ([money.md](money.md)), and the table refuses a row whose amounts are of two currencies or do not add up.
+
+| On | Names |
+|---|---|
+| an order, `Orders.Facts` and the snapshot | `items`, `discount`, `delivery_price`, `tax_total`, `credit`, `total`; an order has `paid` and `refunded` too |
+| a line | `unit`, `discount`, `tax`, `total` |
+| the calculations of an order | `missing`: what is still to pay; `currency`; `worth`: the total as a number, for a sum |
+
+`delivery` and `tax` of an order are the maps of how it is sent and who counted the tax. `delivery["price"]` is what the way cost before a
+discount. An event of the history keeps an amount as `Amount.kept/1` writes it: read it with `Amount.held/1`.
+
+An order that is changed at the rate it had loses the `ref` of its tax, since no service counted the new one.
 
 ## What the checkout has to pass
 
@@ -47,7 +62,7 @@ that of the moment it was sold. Draw it with `<Components.swatch look={line.look
    its buyer reads it, their credit and their segment's discounts are open, and a code is counted for them. Leave it out for a guest.
 2. Price with the same buyer: `Offers.price/3` with `user:` for who is signed in, or `named: true` for a customer a person of the store
    picked. Give the whole answer as `discounts` whenever something is off.
-3. The amount off is that of `discounts`, for the lines and for the delivery (`Answer.to_snapshot(offer, off_minor: applied.delivery_off_minor)`).
+3. The amount off is that of `discounts`, for the lines and for the delivery (`Answer.to_snapshot(offer, off: applied.delivery_off)`).
 4. The currency is the store's. A shown currency is for reading.
 5. `delivered: Kinds.needs_delivery?(sold)` on each line. A cart with one such line needs a delivery, settled for its address; one with
    none has `delivery: nil` and asks nothing for it. Give the delivery request the same: `Request.of_snapshot(snapshot, site_id, & &1.delivered)`.

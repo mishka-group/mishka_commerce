@@ -14,7 +14,7 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrdersOf do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Localized
-  alias MishkaCommerce.Money
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Orders.{Order, Sold}
   alias MishkaCommerceWeb.Components
   alias MishkaCommerceWeb.Parts.Orders.OrderMoves
@@ -79,14 +79,14 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrdersOf do
       },
       %{
         label: gettext("Spent"),
-        value: Money.format(sold.spent),
+        value: Amount.words(sold.spent),
         note: gettext("Without what went back"),
         icon: "coin",
         tone: :ok
       },
       %{
         label: gettext("Usual order"),
-        value: if(sold.average, do: Money.format(sold.average), else: "–"),
+        value: if(sold.average, do: Amount.words(sold.average), else: "–"),
         icon: "trend"
       },
       %{
@@ -126,7 +126,7 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrdersOf do
       <Components.facts lines>
         <:fact label={gettext("Sold")}>{Localized.number(@sold.units)}</:fact>
         <:fact label={gettext("Orders with it")}>{Localized.number(@sold.orders)}</:fact>
-        <:fact label={gettext("Sales")}>{Money.format(@sold.sales)}</:fact>
+        <:fact label={gettext("Sales")}>{Amount.words(@sold.sales)}</:fact>
       </Components.facts>
     </Components.card>
     """

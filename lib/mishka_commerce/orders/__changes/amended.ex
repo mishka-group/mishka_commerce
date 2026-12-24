@@ -15,6 +15,7 @@ defmodule MishkaCommerce.Orders.Changes.Amended do
   require Ash.Query
 
   alias Ash.Changeset
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Orders.Changes.{Bought, Happened, Now}
   alias MishkaCommerce.Orders.{Changing, OrderLine, Taking}
   alias MishkaCommerce.Stock
@@ -28,7 +29,7 @@ defmodule MishkaCommerce.Orders.Changes.Amended do
 
   defp judged(%{data: order} = changeset) do
     seen = Changeset.get_argument(changeset, :seen)
-    dearer? = Changeset.get_attribute(changeset, :total_minor) > order.total_minor
+    dearer? = Amount.compare(Changeset.get_attribute(changeset, :total), order.total) == :gt
 
     case {may(changeset, order), seen in [nil, order.version]} do
       {:ok, true} ->
@@ -45,9 +46,9 @@ defmodule MishkaCommerce.Orders.Changes.Amended do
     end
   end
 
-  defp may(changeset, %{stage: :packed, total_minor: total} = order) do
+  defp may(changeset, %{stage: :packed, total: total} = order) do
     same? =
-      Changeset.get_attribute(changeset, :total_minor) == total and
+      Amount.same?(Changeset.get_attribute(changeset, :total), total) and
         units(Changeset.get_argument(changeset, :lines)) == units(lines(order))
 
     if same?, do: Changing.may_move(order), else: Changing.may(order)
@@ -79,9 +80,8 @@ defmodule MishkaCommerce.Orders.Changes.Amended do
     lines = Changeset.get_argument(changeset, :lines)
 
     facts = %{
-      "total_before_minor" => before.total_minor,
-      "total_minor" => order.total_minor,
-      "currency" => order.currency
+      "total_before" => Amount.kept(before.total),
+      "total" => Amount.kept(order.total)
     }
 
     with :ok <- gone(order, lines),
@@ -115,7 +115,7 @@ defmodule MishkaCommerce.Orders.Changes.Amended do
     |> Enum.with_index()
     |> Enum.filter(fn {line, _place} -> match?(%{id: "" <> _}, line) end)
     |> Enum.reduce_while(:ok, fn {line, place}, :ok ->
-      amounts = Map.take(line, [:quantity, :discount_minor, :tax_minor, :total_minor])
+      amounts = Map.take(line, [:quantity, :discount, :tax, :total])
 
       OrderLine
       |> Ash.Query.filter(order_id == ^id and id == ^line.id)

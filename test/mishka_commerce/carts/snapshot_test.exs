@@ -5,62 +5,65 @@
 defmodule MishkaCommerce.Carts.SnapshotTest do
   use ExUnit.Case, async: true
 
-  alias MishkaCommerce.Carts.Snapshot
-  alias MishkaCommerce.Money, as: Old
+  import MishkaCommerce.Test.Sales, only: [in_money: 2]
 
-  @two %{reference: "mug", name: "Mug", quantity: 2, unit_minor: 2500, total_minor: 4500}
+  alias MishkaCommerce.Carts.Snapshot
+
+  @two %{reference: "mug", name: "Mug", quantity: 2, unit: "25.00", total: "45.00"}
   @asked %{
     currency: "USD",
-    lines: [Map.put(@two, :discount_minor, 500)],
-    items_minor: 5000,
-    discount_minor: 500,
-    delivery_minor: 700,
-    tax_minor: 400,
-    credit_minor: 100,
+    lines: [Map.put(@two, :discount, "5.00")],
+    items: "50.00",
+    discount: "5.00",
+    delivery_price: "7.00",
+    tax_total: "4.00",
+    credit: "1.00",
     customer_id: "0190a0a0-0000-7000-8000-000000000001",
-    total_minor: 5500,
+    total: "55.00",
     ship_to: %{country: "US"},
     delivery: %{key: "rate:1", name: "Post"},
     discounts: %{
       currency: "USD",
-      items: Old.at(5000, "USD"),
-      off: Old.at(500, "USD"),
-      delivery_off: Old.at(0, "USD"),
-      total: Old.at(4500, "USD"),
+      items: Money.new(:USD, 50),
+      off: Money.new(:USD, 5),
+      delivery_off: Money.new(:USD, 0),
+      total: Money.new(:USD, 45),
       plain: nil,
       parts: [
         %{
           discount_id: "one",
           name: "Spring",
           kind: "amount",
-          amount: Old.at(500, "USD"),
-          delivery: Old.at(0, "USD")
+          amount: Money.new(:USD, 5),
+          delivery: Money.new(:USD, 0)
         }
       ]
     }
   }
 
-  defp off(minor, delivery \\ 0) do
+  defp off(amount, delivery \\ 0) do
     part = %{
       discount_id: "one",
       name: "Spring",
       kind: "amount",
-      amount: Old.at(minor, "USD"),
-      delivery: Old.at(delivery, "USD")
+      amount: Money.new(:USD, amount),
+      delivery: Money.new(:USD, delivery)
     }
 
     %{
       currency: "USD",
-      items: Old.at(5000, "USD"),
-      off: Old.at(minor, "USD"),
-      delivery_off: Old.at(delivery, "USD"),
-      total: Old.at(5000 - minor, "USD"),
+      items: Money.new(:USD, 50),
+      off: Money.new(:USD, amount),
+      delivery_off: Money.new(:USD, delivery),
+      total: Money.new(:USD, 50 - amount),
       parts: [part]
     }
   end
 
+  defp built(facts), do: facts |> in_money("USD") |> Snapshot.builder()
+
   defp wrong(changes) do
-    {:error, errors} = @asked |> Map.merge(changes) |> Snapshot.builder()
+    {:error, errors} = @asked |> Map.merge(changes) |> built()
     Enum.map(errors, & &1.field)
   end
 
@@ -72,65 +75,66 @@ defmodule MishkaCommerce.Carts.SnapshotTest do
       custom: %{"gift" => %{"words" => "Hello"}}
     }
 
-    assert {:ok, snapshot} = @asked |> Map.merge(more) |> Snapshot.builder()
+    assert {:ok, snapshot} = @asked |> Map.merge(more) |> built()
     assert %{email: "ada@shop.test", ship_to: %{country: "DE"}} = snapshot
     stored = snapshot |> Snapshot.dump() |> JSON.encode!() |> JSON.decode!()
     assert Snapshot.of(%{snapshot: stored}) == snapshot
-    assert Money.equal?(Snapshot.total(snapshot), Money.new(:USD, 55))
+    assert Money.equal?(snapshot.total, Money.new(:USD, 55))
     assert Snapshot.of(%{snapshot: %{}}) == nil
   end
 
   test "tax that is in the prices is not added" do
     assert {:ok, _snapshot} =
-             Snapshot.builder(%{@asked | total_minor: 5100} |> Map.put(:tax_included, true))
+             built(%{@asked | total: "51.00"} |> Map.put(:tax_included, true))
   end
 
   test "amounts that do not add up are refused, each by its name" do
-    assert wrong(%{total_minor: 5501}) == [:total_minor]
-    assert wrong(%{items_minor: 5001}) == [:items_minor]
-    assert wrong(%{discount_minor: 0, total_minor: 6000}) == [:discount_minor]
+    assert wrong(%{total: "55.01"}) == [:total]
+    assert wrong(%{items: "50.01"}) == [:items]
+    assert wrong(%{discount: "0.00", total: "60.00"}) == [:discount]
     assert wrong(%{lines: [@two]}) == [:lines]
     assert wrong(%{lines: []}) == [:lines]
-    assert wrong(%{tax_minor: -400, total_minor: 4700}) == [:tax_minor]
+    assert wrong(%{tax_total: "-4.00", total: "51.00"}) == [:tax_total]
+    assert wrong(%{credit: Money.new(:EUR, 1)}) == [:currency]
   end
 
   describe "a discount" do
     test "that no rule gave is refused, and so is one that says another amount" do
-      line = %{@two | quantity: 1, unit_minor: 5000, total_minor: 100}
+      line = %{@two | quantity: 1, unit: "50.00", total: "1.00"}
 
       off = %{
-        lines: [Map.put(line, :discount_minor, 4900)],
-        discount_minor: 4900,
-        total_minor: 1100
+        lines: [Map.put(line, :discount, "49.00")],
+        discount: "49.00",
+        total: "11.00"
       }
 
       assert wrong(Map.put(off, :discounts, nil)) == [:discounts]
       assert wrong(off) == [:discounts]
 
       assert {:ok, _all_said} =
-               @asked |> Map.merge(off) |> Map.put(:discounts, off(4900)) |> Snapshot.builder()
+               @asked |> Map.merge(off) |> Map.put(:discounts, off(49)) |> built()
     end
 
     test "is one of its parts, of this cart and in its currency" do
-      assert wrong(%{discounts: %{off(500) | parts: []}}) == [:discounts]
-      assert wrong(%{discounts: %{off(500) | items: Old.at(9000, "USD")}}) == [:discounts]
-      assert wrong(%{discounts: %{off(500) | currency: "EUR"}}) == [:discounts]
+      assert wrong(%{discounts: %{off(5) | parts: []}}) == [:discounts]
+      assert wrong(%{discounts: %{off(5) | items: Money.new(:USD, 90)}}) == [:discounts]
+      assert wrong(%{discounts: %{off(5) | currency: "EUR"}}) == [:discounts]
     end
 
     test "off the delivery is said too" do
-      post = %{key: "rate:1", name: "Post", price_minor: 1000}
+      post = %{key: "rate:1", name: "Post", price: "10.00"}
       assert wrong(%{delivery: post}) == [:discounts]
-      assert wrong(%{delivery: post, discounts: off(500, 200)}) == [:discounts]
+      assert wrong(%{delivery: post, discounts: off(5, 2)}) == [:discounts]
 
       assert {:ok, _said} =
                @asked
-               |> Map.merge(%{delivery: post, discounts: off(500, 300)})
-               |> Snapshot.builder()
+               |> Map.merge(%{delivery: post, discounts: off(5, 3)})
+               |> built()
     end
   end
 
   test "store credit names whose it is" do
-    assert {:error, errors} = @asked |> Map.delete(:customer_id) |> Snapshot.builder()
+    assert {:error, errors} = @asked |> Map.delete(:customer_id) |> built()
     assert [:customer_id] = Enum.map(errors, & &1.field)
   end
 
@@ -144,7 +148,7 @@ defmodule MishkaCommerce.Carts.SnapshotTest do
     @van %{key: "local", name: "Our van"}
 
     defp sent(delivery, place),
-      do: @asked |> Map.merge(%{delivery: delivery, ship_to: place}) |> Snapshot.builder()
+      do: @asked |> Map.merge(%{delivery: delivery, ship_to: place}) |> built()
 
     defp refused?(delivery, place) do
       case sent(delivery, place) do
@@ -162,17 +166,17 @@ defmodule MishkaCommerce.Carts.SnapshotTest do
 
     test "is needed by whatever has to be sent, and by nothing else" do
       assert refused?(nil, @home)
-      file = Map.merge(@two, %{discount_minor: 500, delivered: false})
+      file = Map.merge(@two, %{discount: "5.00", delivered: false})
       mug = %{file | reference: "real", delivered: true}
-      nothing = %{delivery: nil, ship_to: nil, delivery_minor: 0, total_minor: 4800}
+      nothing = %{delivery: nil, ship_to: nil, delivery_price: "0.00", total: "48.00"}
 
       assert {:ok, %{delivery: nil}} =
-               @asked |> Map.merge(nothing) |> Map.put(:lines, [file]) |> Snapshot.builder()
+               @asked |> Map.merge(nothing) |> Map.put(:lines, [file]) |> built()
 
-      assert wrong(%{nothing | delivery_minor: 700, total_minor: 5500} |> Map.put(:lines, [file])) ==
+      assert wrong(%{nothing | delivery_price: "7.00", total: "55.00"} |> Map.put(:lines, [file])) ==
                [:delivery]
 
-      both = %{lines: [file, mug], items_minor: 10_000, discount_minor: 1000, total_minor: 9300}
+      both = %{lines: [file, mug], items: "100.00", discount: "10.00", total: "93.00"}
       assert wrong(Map.merge(nothing, both)) == [:delivery]
     end
 

@@ -473,7 +473,7 @@ defmodule MishkaCommerce.Offers.OrderTest do
         customer: thing(world, :mara),
         named: false,
         cart: cart(world),
-        sales_minor: 0,
+        sales: Money.new(:USD, 0),
         orders_before: fn _ids -> 0 end
       }
 

@@ -220,9 +220,9 @@ defmodule MishkaCommerce.Catalogue.Samples do
         do: {value, %{color: tile}}
   end
 
-  defp tiles(variants, index, value) do
+  defp tiles(variants, index, chosen) do
     for %{"options" => options, "tile" => tile} <- variants,
-        Enum.at(options, index) == value,
+        Enum.at(options, index) == chosen,
         uniq: true,
         do: tile
   end

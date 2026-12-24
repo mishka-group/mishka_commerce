@@ -26,14 +26,14 @@ defmodule MishkaCommerce.Orders.OnSaleAtOnceTest do
 
   defp line(world, name) do
     %{id: id, product_id: product} = variant(world, name)
-    costs = %{quantity: 1, unit_minor: 5000, total_minor: 5000}
+    costs = %{quantity: 1, unit: "50.00", total: "50.00"}
     Map.merge(costs, %{reference: "#{name}", name: "A", product_id: product, variant_id: id})
   end
 
   defp orders(world, names) do
     lines = Enum.map(names, &line(world, &1))
-    total = 5000 * length(lines)
-    snapshot = snapshot(world, lines: lines, items_minor: total, total_minor: total)
+    total = "#{50 * length(lines)}"
+    snapshot = snapshot(world, lines: lines, items: total, total: total)
     Placing.by_hand(Ash.UUIDv7.generate(), snapshot, tenant: site_id(world))
   end
 

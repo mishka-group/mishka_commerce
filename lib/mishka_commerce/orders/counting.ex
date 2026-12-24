@@ -28,17 +28,12 @@ defmodule MishkaCommerce.Orders.Counting do
   require Ash.Query
 
   alias MishkaCommerce.{Amount, Events, Pay, Settings}
-  alias MishkaCommerce.Money, as: Old
   alias MishkaCommerce.Orders.Helpers.Path
   alias MishkaCommerce.Orders.Order
   alias MishkaCommerce.Pay.Checkout
   alias MishkaCommerce.Resources.Changes.Ask
 
   @at_the_door ~w(cash_on_delivery pay_at_pickup)
-
-  @doc "What the buyer pays for the order."
-  @spec total(struct()) :: Money.t()
-  def total(%{total_minor: minor, currency: currency}), do: Old.at(minor, currency)
 
   @doc "Counts the money of an order and writes it, in one transaction. nil for an order the store has not."
   @spec count(String.t(), String.t()) :: {:ok, Order.t() | nil} | {:error, term()}
@@ -64,13 +59,13 @@ defmodule MishkaCommerce.Orders.Counting do
 
   defp counted(%{id: id, site_id: site_id} = unread) do
     order = %{unread | payment_way: unread.payment_way || paid_with(unread)}
-    figures = Pay.figures(site_id, id, total(order), keys(order))
+    figures = Pay.figures(site_id, id, order.total, keys(order))
 
     counted = %{
       payment_way: order.payment_way,
       payment_state: state(order, figures),
-      paid_minor: Old.from_pay(figures.paid).minor,
-      refunded_minor: Old.from_pay(figures.refunded).minor,
+      paid: figures.paid,
+      refunded: figures.refunded,
       disputed: figures.disputed,
       risk: figures.risk
     }
@@ -133,8 +128,8 @@ defmodule MishkaCommerce.Orders.Counting do
 
   defp state(order, %{paid: paid} = figures) do
     cond do
-      Money.positive?(paid) -> with_money(order, total(order), figures)
-      Money.zero?(total(order)) -> :paid
+      Money.positive?(paid) -> with_money(order, order.total, figures)
+      Money.zero?(order.total) -> :paid
       true -> without_money(order, Money.positive?(figures.coming))
     end
   end

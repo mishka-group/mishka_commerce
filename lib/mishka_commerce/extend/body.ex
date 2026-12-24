@@ -114,18 +114,27 @@ defmodule MishkaCommerce.Extend.Body do
        test: true,
        currency: "USD",
        country: "US",
-       items_minor: 4_200,
-       delivery_minor: 500,
-       tax_minor: 0,
-       discount_minor: 0,
-       total_minor: 4_700,
+       items: Amount.of("USD", 42),
+       delivery_price: Amount.of("USD", 5),
+       tax_total: Amount.of("USD", 0),
+       discount: Amount.of("USD", 0),
+       credit: Amount.of("USD", 0),
+       total: Amount.of("USD", 47),
        payment_state: :paid,
-       paid_minor: 4_700,
-       refunded_minor: 0,
+       paid: Amount.of("USD", 47),
+       refunded: Amount.of("USD", 0),
        state: :open,
        step: "paid",
        placed_at: ~U[2026-05-02 10:14:00Z],
-       lines: [%{reference: "1", sku: "TEST-MUG", kind: "goods", quantity: 2, total_minor: 4_200}]
+       lines: [
+         %{
+           reference: "1",
+           sku: "TEST-MUG",
+           kind: "goods",
+           quantity: 2,
+           total: Amount.of("USD", 42)
+         }
+       ]
      }}
   end
 
