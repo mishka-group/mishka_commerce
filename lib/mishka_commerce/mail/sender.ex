@@ -10,7 +10,9 @@ defmodule MishkaCommerce.Mail.Sender do
   site has none, and a buyer does not know that one.
   """
 
+  alias Ash.Changeset
   alias MishkaCmsCore.Mail, as: Mailer
+  alias MishkaCmsCore.Runtime.Setting
   alias MishkaCmsCore.Settings
   alias MishkaCommerceWeb.Shared.StoreName
 
@@ -38,13 +40,28 @@ defmodule MishkaCommerce.Mail.Sender do
   def own(site_id),
     do: Map.new(@keys, fn {field, key} -> {field, Settings.get_own(key, "", site_id) || ""} end)
 
-  @doc "Whether `actor` may change it."
-  @spec allowed?(map() | nil) :: boolean()
-  def allowed?(actor) do
-    Enum.all?(@keys, fn {_field, key} ->
-      Settings.permitted?(%{permission: Settings.write_permission(key)}, actor)
-    end)
+  @doc """
+  Whether `actor` may change it for the site. The core's own policy answers: it takes the permission of the setting and, on the master
+  site, whose mailer the masters' sign-in uses too, a master. It is asked of the write `MishkaCmsCore.Settings.put_as/4` makes: a
+  master's own action, or the one of the site.
+  """
+  @spec allowed?(map() | nil, String.t()) :: boolean()
+  def allowed?(nil, _site_id), do: false
+
+  def allowed?(actor, site_id) do
+    Enum.all?(@keys, fn {_field, key} -> Ash.can?(write(actor, key, site_id), actor) end)
   end
+
+  defp write(%{site_id: nil}, key, site_id),
+    do:
+      Changeset.for_create(Setting, :master_set, %{
+        key: key,
+        value: %{"value" => ""},
+        site_id: site_id
+      })
+
+  defp write(_actor, key, site_id),
+    do: Changeset.for_create(Setting, :set, %{key: key, value: %{"value" => ""}}, tenant: site_id)
 
   @doc "Writes it as `actor`. The first value the mailer refuses ends it."
   @spec put(map(), String.t(), t()) :: :ok | {:error, term()}
