@@ -74,7 +74,9 @@ defmodule MishkaCommerce.Orders.Counts do
     end
   end
 
-  defp currencies(%{site_id: site_id} = user) do
+  @doc "The currencies the stores `user` reads sell in."
+  @spec currencies(map()) :: [atom()]
+  def currencies(%{site_id: site_id} = user) do
     StoreProfile
     |> Ash.Query.for_read(Reader.action(site_id, :read, :master_read), %{}, Reader.opts(user))
     |> Ash.Query.select([:currency])

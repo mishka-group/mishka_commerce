@@ -11,7 +11,8 @@ defmodule MishkaCommerce.Returns.Noting do
 
   require Ash.Query
 
-  alias MishkaCommerce.Returns.CreditNote
+  alias MishkaCommerce.Amount
+  alias MishkaCommerce.Returns.{CreditNote, Plan, Return}
 
   @doc "A note of `amount` for the order, in the transaction of what happened. nil for a test order and for nothing."
   @spec write(struct(), Money.t(), :money | :credit, String.t() | nil) ::
@@ -19,8 +20,9 @@ defmodule MishkaCommerce.Returns.Noting do
   def write(order, amount, kind, return_id \\ nil)
   def write(%{test: true}, _amount, _kind, _return_id), do: {:ok, nil}
 
-  def write(%{id: id, site_id: site_id}, amount, kind, return_id) do
+  def write(%{id: id, site_id: site_id} = order, amount, kind, return_id) do
     if Money.positive?(amount) do
+      return_id = return_id || (kind == :money && owed_to(order, amount)) || nil
       facts = %{order_id: id, amount: amount, kind: kind, return_id: return_id}
 
       with {:ok, number} <- number(site_id) do
@@ -48,19 +50,22 @@ defmodule MishkaCommerce.Returns.Noting do
          do: {:ok, "CN-#{last}"}
   end
 
-  @doc "Says that the notes of the order's money written since `from` are those of the return."
-  @spec of_return(struct(), DateTime.t()) :: :ok
-  def of_return(%{id: id, order_id: order_id, site_id: site_id}, from) do
-    CreditNote
+  defp owed_to(%{id: order_id, site_id: site_id}, amount) do
+    Return
     |> Ash.Query.filter(
-      order_id == ^order_id and is_nil(return_id) and kind == :money and inserted_at >= ^from
+      order_id == ^order_id and wants == :money and state in [:settling, :settled]
     )
-    |> Ash.bulk_update!(:system_of_return, %{return_id: id},
-      tenant: site_id,
-      authorize?: false,
-      strategy: [:atomic, :stream]
-    )
+    |> Ash.Query.sort(settling_at: :asc)
+    |> Ash.Query.load(:credit_notes)
+    |> Ash.read!(tenant: site_id, authorize?: false)
+    |> Enum.find_value(fn %{plan: plan, credit_notes: notes, id: id} ->
+      %{money: money} = Plan.of(plan)
+      planned = money |> Enum.map(&Amount.held(&1.amount)) |> Amount.total(amount.currency)
 
-    :ok
+      noted =
+        for(%{kind: :money} = note <- notes, do: note.amount) |> Amount.total(amount.currency)
+
+      if Amount.compare(Money.add!(noted, amount), planned) != :gt, do: id
+    end)
   end
 end

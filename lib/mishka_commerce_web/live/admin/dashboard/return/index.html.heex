@@ -1,0 +1,350 @@
+<%!--
+SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+
+SPDX-License-Identifier: Apache-2.0
+--%>
+
+<RecordPage.not_here
+  :if={is_nil(@return)}
+  title={gettext("This return is not here")}
+  text={gettext("The link may be old, or the return belongs to another store.")}
+  back={gettext("Returns")}
+  navigate={path(@socket, "/admin/dashboard/commerce/returns")}
+  testid="commerce-return-not-here"
+/>
+
+<div :if={@return} class="mk-page flex flex-col gap-4" data-testid="commerce-return-page">
+  <Components.design_styles
+    nonce={assigns[:csp_nonce]}
+    page={__MODULE__}
+    user={@current_user}
+    counts={assigns[:sidebar_counts]}
+  />
+  <Components.page_head
+    title={ReturnWords.title(@return.lines)}
+    live_held={@live_held}
+    crumbs={[
+      %{label: gettext("Commerce"), navigate: path(@socket, "/admin/dashboard/commerce")},
+      %{label: gettext("Returns"), navigate: path(@socket, "/admin/dashboard/commerce/returns")},
+      %{label: @return.about_order[:number]}
+    ]}
+    testid="commerce-return-head"
+  >
+    <:pill>
+      <Components.pill entry={ReturnWords.pill(@return)} testid="commerce-return-pill" />
+      <Components.chip testid="commerce-return-wants-chip">
+        {gettext("Gets: {$what}", what: ReturnWords.wants(@return.wants))}
+      </Components.chip>
+      <Components.chip :if={@return.test} icon="beaker">{gettext("Test order")}</Components.chip>
+      <Components.store_label :if={@store} name={@store} />
+    </:pill>
+    <:sub>{sub(@return)}</:sub>
+    <:actions>
+      <Slots.actions name={Events.return_actions()} user={@user} record={@return} />
+      <Components.action_button
+        :if={:decline in @desk.can}
+        icon="x"
+        phx-click="ask_decline"
+        data-testid="commerce-return-decline"
+      >
+        {gettext("Decline")}
+      </Components.action_button>
+      <Components.action_button
+        :if={:other_shelf in @desk.can and @desk.next.event == "restock"}
+        icon="box"
+        phx-click="write_off"
+        data-testid="commerce-return-write-off"
+      >
+        {gettext("It came back, do not sell it")}
+      </Components.action_button>
+      <Components.action_button
+        :if={:other_shelf in @desk.can and @desk.next.event == "write_off"}
+        icon="box"
+        phx-click="restock"
+        data-testid="commerce-return-restock"
+      >
+        {gettext("It came back, sell it again")}
+      </Components.action_button>
+      <Components.action_button
+        :if={:take_back_another in @desk.can}
+        icon="undo"
+        phx-click="take_back_another"
+        data-testid="commerce-return-take-back-another"
+      >
+        {gettext("Do not send another one")}
+      </Components.action_button>
+      <Components.action_button
+        :if={@desk.next}
+        variant={:primary}
+        icon={@desk.next.icon}
+        phx-click={@desk.next.event}
+        disabled={@busy}
+        data-testid="commerce-return-next"
+      >
+        {@desk.next.label}
+      </Components.action_button>
+    </:actions>
+  </Components.page_head>
+
+  <p
+    :if={@busy}
+    role="status"
+    class="m-0 text-[12.5px] font-bold text-[#4f4bcc]"
+    data-testid="commerce-return-busy"
+  >
+    {gettext("One moment…")}
+  </p>
+  <Components.banner
+    :if={@return.trouble}
+    tone={:bad}
+    icon="warn"
+    title={gettext("The money did not go")}
+    testid="commerce-return-trouble"
+  >
+    {@return.trouble}
+  </Components.banner>
+  <Components.banner
+    :if={@return.state == :asked and @return.late}
+    tone={:warn}
+    icon="clock"
+    title={gettext("Asked after the days of your rules")}
+    testid="commerce-return-late"
+  >
+    {gettext("You may still take it back. It is your choice.")}
+  </Components.banner>
+  <Components.banner
+    :if={@return.decline_reason}
+    tone={:bad}
+    icon="x"
+    title={gettext("Declined")}
+    testid="commerce-return-declined"
+  >
+    <bdi>{@return.decline_reason}</bdi>
+  </Components.banner>
+
+  <Components.card testid="commerce-return-steps-card">
+    <Components.steps_strip
+      steps={ReturnWords.steps(@return)}
+      label={gettext("How far the return is")}
+      testid="commerce-return-steps"
+    />
+  </Components.card>
+
+  <div class="grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] items-start gap-4 max-[1180px]:grid-cols-1">
+    <div class="flex min-w-0 flex-col gap-4">
+      <Components.card
+        title={gettext("What comes back")}
+        sub={ReturnWords.translated(@return.reason_label)}
+        testid="commerce-return-lines"
+      >
+        <ul class="m-0 flex list-none flex-col gap-2 p-0">
+          <li
+            :for={line <- @return.lines}
+            class="flex items-center gap-3 rounded-xl border border-[#f0efea] bg-[#fbfaf7] px-3 py-2"
+            data-testid="commerce-return-line"
+          >
+            <Components.swatch look={line.look} size={36} />
+            <span class="min-w-0 flex-1">
+              <span class="block text-[13px] font-bold [overflow-wrap:anywhere] text-[#17161a]">
+                <bdi>{line.name}</bdi>
+              </span>
+              <span class="block text-[11px] font-medium text-[#6f6d68]">
+                {Bidi.dotted([
+                  line.variant_name,
+                  line.sku,
+                  gettext("{$count} of {$bought}", count: line.quantity, bought: line.bought)
+                ])}
+              </span>
+            </span>
+            <span class={["text-sm font-semibold", Components.space_font()]}>
+              {Amount.words(line.amount)}
+            </span>
+          </li>
+        </ul>
+        <div :if={@return.words} class="mt-3" data-testid="commerce-return-words">
+          <h3 class="m-0 mb-1 text-xs font-bold text-[#5c5a54]">
+            {gettext("In the words of the buyer")}
+          </h3>
+          <p class="m-0 text-[13px] font-medium whitespace-pre-line [overflow-wrap:anywhere] text-[#3a382f]">
+            <bdi>{@return.words}</bdi>
+          </p>
+        </div>
+      </Components.card>
+
+      <Components.card title={gettext("The money")} testid="commerce-return-money">
+        <Components.facts :if={@return.wants != :another} lines testid="commerce-return-bill">
+          <:fact label={gettext("What came back")}>{Amount.words(@return.items)}</:fact>
+          <:fact :if={any?(@return.delivery_back)} label={gettext("Postage of the first parcel")}>
+            {Amount.words(@return.delivery_back)}
+          </:fact>
+          <:fact label={gettext("Postage back")}>
+            {if any?(@return.postage),
+              do: Amount.words(Money.negate!(@return.postage)),
+              else: gettext("The store pays it")}
+          </:fact>
+          <:fact label={
+            if @return.given, do: gettext("Given back"), else: gettext("To give back")
+          }>
+            <strong data-testid="commerce-return-due">{Amount.words(@desk.due)}</strong>
+          </:fact>
+          <:fact
+            :if={any?(@desk.credit) and @return.wants == :money}
+            label={gettext("Of that as store credit")}
+          >
+            {Amount.words(@desk.credit)}
+          </:fact>
+        </Components.facts>
+        <p
+          :if={@return.wants == :another}
+          class="m-0 text-[12.5px] font-medium text-[#6f6d68]"
+          data-testid="commerce-return-no-money"
+        >
+          {gettext("No money moves. The buyer gets another one with an order that costs nothing.")}
+        </p>
+        <div :if={:wants in @desk.can} class="mt-3">
+          <h3 class="m-0 mb-1.5 text-xs font-bold text-[#5c5a54]">
+            {gettext("What the buyer gets")}
+          </h3>
+          <Components.segmented
+            options={options(@desk.wishes)}
+            value={to_string(@return.wants)}
+            event="wants"
+            label={gettext("What the buyer gets")}
+            testid="commerce-return-wants"
+          />
+        </div>
+        <ul
+          :if={@return.credit_notes != []}
+          class="m-0 mt-3 list-none p-0"
+          data-testid="commerce-return-notes"
+        >
+          <li
+            :for={note <- @return.credit_notes}
+            class="flex justify-between gap-3 border-t border-[#f0efea] py-2 text-[12.5px] font-semibold text-[#17161a]"
+          >
+            <span>
+              {gettext("Credit note {$number}, {$kind}",
+                number: note.number,
+                kind: note(note.kind)
+              )}
+            </span>
+            <span>{Amount.words(note.amount)}</span>
+          </li>
+        </ul>
+        <Slots.place name={Events.return_money()} user={@user} record={@return} />
+      </Components.card>
+    </div>
+
+    <div class="flex min-w-0 flex-col gap-4">
+      <Components.card title={gettext("The way back")} testid="commerce-return-way-card">
+        <Components.segmented
+          :if={:way in @desk.can}
+          options={options(@desk.ways)}
+          value={@return.way_back}
+          event="way"
+          label={gettext("How it comes back")}
+          testid="commerce-return-way"
+        />
+        <p :if={:way not in @desk.can} class="m-0 text-[12.5px] font-semibold text-[#3a382f]">
+          {ReturnWords.way(@return.way_back)}
+        </p>
+        <Components.action_button
+          :if={@return.label_url}
+          class="mt-3"
+          variant={:small}
+          icon="ext"
+          href={@return.label_url}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-testid="commerce-return-label"
+        >
+          {gettext("Open the label")}
+        </Components.action_button>
+        <Components.action_button
+          :if={:label in @desk.can}
+          class="mt-3"
+          variant={:small}
+          icon="tag"
+          phx-click={FormWindow.open(@way_form)}
+          aria-haspopup="dialog"
+          data-testid="commerce-return-label-edit"
+        >
+          {gettext("Postage and label")}
+        </Components.action_button>
+        <p
+          :if={:label in @desk.can and is_nil(@return.label_url)}
+          class="mt-2.5 mb-0 text-xs font-semibold text-[#8a5a00]"
+          data-testid="commerce-return-no-label"
+        >
+          {gettext(
+            "There is no label yet. Paste its link before you approve, so the buyer gets it."
+          )}
+        </p>
+      </Components.card>
+
+      <Components.card title={gettext("The buyer and the order")} testid="commerce-return-buyer">
+        <Components.facts lines>
+          <:fact label={gettext("Buyer")}>
+            <bdi>{ReturnWords.buyer(@return.about_order)}</bdi>
+          </:fact>
+          <:fact label={gettext("Returns by this buyer")}>
+            {Localized.number(@desk.of_buyer)}
+          </:fact>
+          <:fact label={gettext("Inside the rules")}>{ReturnWords.in_time(@return)}</:fact>
+          <:fact label={gettext("What they asked for")}>{chosen(@return)}</:fact>
+          <:fact :if={@return.done_by} label={gettext("Settled")}>
+            {DoneBy.by(@return.done_by)}
+          </:fact>
+        </Components.facts>
+        <div class="mt-3 flex flex-wrap gap-2">
+          <Components.action_button
+            :if={:order in @desk.can}
+            variant={:small}
+            icon="receipt"
+            navigate={path(@socket, OrderWords.path(@return.order_id))}
+            data-testid="commerce-return-order"
+          >
+            {gettext("Open the order")}
+          </Components.action_button>
+          <Components.action_button
+            :if={:order in @desk.can and @return.replacement_id}
+            variant={:small}
+            icon="truck"
+            navigate={path(@socket, OrderWords.path(@return.replacement_id))}
+            data-testid="commerce-return-replacement"
+          >
+            {gettext("The order of the other one")}
+          </Components.action_button>
+          <Components.action_button
+            :if={:customer in @desk.can}
+            variant={:small}
+            icon="user"
+            navigate={path(@socket, "/admin/dashboard/commerce/customers/#{@return.customer_id}")}
+            data-testid="commerce-return-customer"
+          >
+            {gettext("Open the customer")}
+          </Components.action_button>
+        </div>
+      </Components.card>
+
+      <Slots.place name={Events.return_side()} user={@user} record={@return} />
+    </div>
+  </div>
+
+  <.live_component
+    :if={:label in @desk.can}
+    module={FormWindow}
+    id={@way_form}
+    resource={WayForm}
+    current_user={@user}
+    title={gettext("Postage and label")}
+    sub={gettext("For the parcel that comes back.")}
+    icon="tag"
+    width={480}
+    save={gettext("Save")}
+    defaults={@way}
+  />
+
+  <Ask.window question={@question} />
+  <Toast.toasts toasts={@gervaz_toasts} ui={UIAdapter} />
+</div>

@@ -13,6 +13,7 @@ defmodule MishkaCommerce.Returns.Domain do
   resources do
     resource MishkaCommerce.Returns.Return do
       define :get_return, action: :read, get_by: [:id]
+      define :master_get_return, action: :master_get, get_by: [:id]
       define :returns_of_order, action: :of_order, args: [:order_id]
       define :ask_return, action: :ask, args: [:order_id, :pieces]
       define :choose_return, action: :choose
@@ -25,6 +26,10 @@ defmodule MishkaCommerce.Returns.Domain do
       define :take_back_another, action: :take_back_another, args: [:return_id]
     end
 
+    resource MishkaCommerce.Returns.AskForm
+    resource MishkaCommerce.Returns.WayForm
+    resource MishkaCommerce.Returns.ReasonForm
+    resource MishkaCommerce.Returns.RulesForm
     resource MishkaCommerce.Returns.ReturnLine
     resource MishkaCommerce.Returns.CreditNote
 

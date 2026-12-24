@@ -45,16 +45,10 @@ defmodule MishkaCommerce.Returns.CreditNote do
       primary? true
       accept [:order_id, :return_id, :number, :amount, :kind]
     end
-
-    update :system_of_return do
-      description "Says which return the money was for."
-      accept [:return_id]
-      change filter(expr(is_nil(return_id)))
-    end
   end
 
   policies do
-    policy action([:system_write, :system_of_return]) do
+    policy action(:system_write) do
       forbid_if always()
     end
   end
@@ -74,6 +68,13 @@ defmodule MishkaCommerce.Returns.CreditNote do
 
   relationships do
     belongs_to :return, Return, attribute_public?: true
+  end
+
+  calculations do
+    calculate :worth, :decimal, expr(amount[:amount]) do
+      public? true
+      description "Its amount without the currency, for a sum of one currency."
+    end
   end
 
   identities do

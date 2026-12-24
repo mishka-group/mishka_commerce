@@ -362,6 +362,50 @@ SPDX-License-Identifier: Apache-2.0
         </p>
       </Components.card>
 
+      <Components.card
+        :if={@returns != [] or @back != nil}
+        title={gettext("Returns")}
+        testid="commerce-order-returns"
+      >
+        <:tools :if={@back}>
+          <Components.action_button
+            variant={:small}
+            icon="undo"
+            phx-click={FormWindow.open(@windows.back)}
+            aria-haspopup="dialog"
+            data-testid="commerce-order-back"
+          >
+            {gettext("Something comes back")}
+          </Components.action_button>
+        </:tools>
+        <ul :if={@returns != []} class="m-0 list-none p-0">
+          <li
+            :for={return <- @returns}
+            class="border-t border-[#f0efea] py-2.5 first:border-0"
+            data-testid="commerce-order-return"
+          >
+            <.link
+              navigate={path(@socket, ReturnWords.path(return))}
+              class="flex items-center justify-between gap-3 text-[12.5px] font-bold text-[#17161a]"
+            >
+              <span class="min-w-0">
+                <bdi>{ReturnWords.called(return.lines)}</bdi>
+                <span class="block text-[11.5px] font-medium text-[#6f6d68]">
+                  {Bidi.dotted([
+                    ReturnWords.translated(return.reason_label),
+                    Localized.ago(return.asked_at)
+                  ])}
+                </span>
+              </span>
+              <Components.pill entry={ReturnWords.pill(return)} />
+            </.link>
+          </li>
+        </ul>
+        <p :if={@returns == []} class="m-0 text-[12.5px] font-medium text-[#6f6d68]">
+          {gettext("Nothing came back. Buyers ask from the page of their order.")}
+        </p>
+      </Components.card>
+
       <Slots.place name={Events.order_main()} user={@user} record={@order} />
 
       <Components.card title={gettext("What happened")} testid="commerce-order-history-card">
@@ -636,6 +680,20 @@ SPDX-License-Identifier: Apache-2.0
     width={520}
     save={gettext("Save the note")}
     defaults={@note}
+  />
+
+  <.live_component
+    :if={@back}
+    module={FormWindow}
+    id={@windows.back}
+    resource={AskForm}
+    current_user={@user}
+    title={gettext("Something of {$number} comes back", number: @order.number)}
+    sub={gettext("For a buyer who asked by phone, by message or in the shop.")}
+    icon="undo"
+    width={620}
+    save={gettext("Write it down")}
+    defaults={@back}
   />
 
   <Ask.window question={@question} />

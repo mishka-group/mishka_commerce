@@ -253,7 +253,6 @@ defmodule MishkaCommerce.Returns.Settling do
 
   defp closed(return, order, actor, facts, another) do
     plan = Plan.of(return.plan)
-    :ok = Noting.of_return(return, return.settling_at)
 
     with {:ok, _line} <- credited(return, plan, order),
          {:ok, _event} <- history(order, return, facts, actor, another),

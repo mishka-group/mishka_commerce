@@ -26,22 +26,29 @@ defmodule MishkaCommerce.Returns.Reasons do
     field :colour, String.t(), doc: "The colour the store gave it, before its tone."
     field :faulty, boolean(), default: false
     field :own, boolean(), default: false, doc: "Whether the store wrote it."
+    field :hidden, boolean(), default: false, doc: "Whether buyers do not see it."
     field :plugin, module()
   end
 
   @doc "Every reason a buyer may choose now, in order: the plugins' ones as the store calls them, then its own."
   @spec all(String.t()) :: [t()]
-  def all(site_id) do
+  def all(site_id), do: site_id |> every() |> Enum.reject(& &1.hidden)
+
+  @doc "All of them, with those the store hid from its buyers. For no store they are the ones the plugins bring."
+  @spec every(String.t() | nil) :: [t()]
+  def every(nil),
+    do: for(plugin <- Plugins.installed(ReturnReason), do: built(plugin.info(), nil, plugin))
+
+  def every(site_id) do
     rows = ReasonRow |> Ash.read!(tenant: site_id, authorize?: false) |> Map.new(&{&1.key, &1})
 
     brought =
       for plugin <- Plugins.all(ReturnReason, site_id),
           %{key: key} = info = plugin.info(),
-          not match?(%{^key => %{hidden: true}}, rows),
           do: built(info, rows[key], plugin)
 
     own =
-      for {_key, %{own: true, hidden: false} = row} <-
+      for {_key, %{own: true} = row} <-
             Enum.sort_by(rows, &elem(&1, 1).inserted_at, DateTime),
           do: built(%{key: row.key, label: row.label}, row, nil)
 
@@ -68,7 +75,11 @@ defmodule MishkaCommerce.Returns.Reasons do
   end
 
   defp built(info, row, plugin) do
-    said = if row, do: row |> Map.take([:label, :icon, :colour, :faulty]) |> given(), else: %{}
+    said =
+      if row,
+        do: row |> Map.take([:label, :icon, :colour, :faulty, :hidden]) |> given(),
+        else: %{}
+
     of_plugin = info |> Map.take([:key, :label, :icon, :tone, :faulty]) |> given()
 
     {:ok, reason} =

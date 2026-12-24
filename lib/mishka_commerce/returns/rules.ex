@@ -12,6 +12,7 @@ defmodule MishkaCommerce.Returns.Rules do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
+  alias MishkaCmsCore.Settings, as: Definitions
   alias MishkaCommerce.Settings
 
   @permission ["admin:api:commerce:return", "admin:dashboard:commerce:return"]
@@ -24,6 +25,13 @@ defmodule MishkaCommerce.Returns.Rules do
   @doc "The setting a rule is kept in."
   @spec key(atom()) :: String.t()
   def key(name) when name in [:days, :cost | @switches], do: "commerce.returns.#{name}"
+
+  @doc "What a rule is called, and the line of help under it."
+  @spec words(atom()) :: %{title: String.t(), help: String.t()}
+  def words(name) do
+    %{label: label, description: description} = Enum.find(settings(), &(&1.key == key(name)))
+    %{title: Definitions.text(label), help: Definitions.text(description)}
+  end
 
   @doc "Whether the rule is on in the store."
   @spec on?(atom(), String.t()) :: boolean()

@@ -41,13 +41,15 @@ defmodule MishkaCommerce.Returns.Return do
     fragments: [
       MishkaCommerce.Resources.Fragments.ReturnPolicies,
       MishkaCommerce.Orders.Fragments.OfOrder,
-      MishkaCommerce.Returns.Fragments.ReturnMoves
+      MishkaCommerce.Returns.Fragments.ReturnMoves,
+      MishkaCommerce.Returns.Fragments.ReturnTable
     ]
 
   alias MishkaCommerce.Amount
   alias MishkaCommerce.Buyers.{Customer, Helpers}
   alias MishkaCommerce.Orders.Order
   alias MishkaCommerce.Resources.Calculations.DoneBy
+  alias MishkaCommerce.Returns.Calculations.AboutOrder
   alias MishkaCommerce.Returns.{CreditNote, ReturnLine}
 
   @states [:asked, :approved, :declined, :received, :settling, :settled]
@@ -102,7 +104,9 @@ defmodule MishkaCommerce.Returns.Return do
     module MishkaCommerce.Topics
     prefix "commerce"
 
+    publish_all :create, ["return", [nil, :site_id], "created"], transform: &Helpers.only_ids/1
     publish_all :create, ["area", "returns", "created"], transform: &Helpers.only_ids/1
+    publish_all :update, ["return", [nil, :site_id], "updated"], transform: &Helpers.only_ids/1
     publish_all :update, ["area", "returns", "changed"], transform: &Helpers.only_ids/1
   end
 
@@ -274,6 +278,32 @@ defmodule MishkaCommerce.Returns.Return do
     calculate :late, :boolean, expr(is_nil(day) or day > days) do
       public? true
       description "Whether it was asked for after the days of the rules."
+    end
+
+    calculate :about_order, :map, AboutOrder do
+      public? true
+      sensitive? true
+      filterable? false
+      sortable? false
+      description "The number of its order, and the name and the town of the buyer."
+    end
+
+    calculate :found_by, :boolean do
+      description "Whether `text` is in the number of the order, in the name or the email of its buyer, or in the name or the SKU of a piece."
+      argument :text, :string, allow_nil?: false, constraints: [max_length: 200]
+
+      calculation expr(
+                    fragment(
+                      "EXISTS (SELECT 1 FROM mishka_commerce_orders AS o WHERE o.id = ? AND position(lower(?) in lower(concat_ws(' ', o.number, o.customer_name, o.email))) > 0)",
+                      order_id,
+                      ^arg(:text)
+                    ) or
+                      fragment(
+                        "EXISTS (SELECT 1 FROM mishka_commerce_return_lines AS l WHERE l.return_id = ? AND position(lower(?) in lower(concat_ws(' ', l.name, l.sku))) > 0)",
+                        id,
+                        ^arg(:text)
+                      )
+                  )
     end
 
     calculate :done_by, :term, {DoneBy, of: :settled_by_id} do
