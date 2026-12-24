@@ -22,7 +22,7 @@ defmodule MishkaCommerce.Delivery.Area do
   def topics, do: ["shipping", "shipments"]
 
   @impl true
-  def plugins, do: [Delivery.Hooks.ShippingTile]
+  def plugins, do: [Delivery.Hooks.ShippingTile, Delivery.Hooks.Needs]
 
   @impl true
   def routes(:admin) do

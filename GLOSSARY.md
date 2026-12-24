@@ -515,6 +515,10 @@ _Avoid_: widget (that is a dashboard card)
 **Day total**:
 The money numbers of one store for one day, moved in the same transaction as the order (ADR 0011).
 
+**Sales**:
+What buyers paid, with tax and delivery, less what went back to them, each on the day it moved (ADR 0090).
+_Avoid_: revenue, turnover, income
+
 **Document**:
 An invoice or a credit note: a number and a frozen copy of what it says.
 

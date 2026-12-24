@@ -10,7 +10,7 @@ defmodule MishkaCommerce.Orders.Samples do
   An order of the past was placed by nobody here: its rows are written as they would be after that, with times in the past, and
   what an order takes (stock, a use of a code) is in the samples of those areas. The payment of each is written by
   `MishkaCommerce.Pay.Samples`, for the id `MishkaCommerce.Pay.Samples.order_id/2` gives. The next order of the store has the number
-  after the last of these.
+  after the last of these. The totals of those days are counted from them at the end.
 
   A young order reached its steps faster than the store usually does, so that none of its times is still to come.
 
@@ -24,7 +24,8 @@ defmodule MishkaCommerce.Orders.Samples do
   alias MishkaCommerce.Catalogue.{Look, Variant}
   alias MishkaCommerce.Delivery.{ParcelSamples, PickupPoint, ShippingZone}
   alias MishkaCommerce.Dev.{Sample, Samples}
-  alias MishkaCommerce.Helpers.Shapes
+  alias MishkaCommerce.Helpers.{Days, Shapes}
+  alias MishkaCommerce.Numbers.Rebuilding
   alias MishkaCommerce.Orders.{Flow, FlowStep, Order, OrderEvent, OrderLine}
   alias MishkaCommerce.Orders.Helpers.Path
   alias MishkaCommerce.Pay
@@ -94,9 +95,18 @@ defmodule MishkaCommerce.Orders.Samples do
     if filled.made > 0 do
       counted(profile, Samples.rows(sample, "orders"))
       measured(site_id)
+      totalled(sample, profile.time_zone)
     end
 
     filled
+  end
+
+  defp totalled(%{site_id: site_id, now: now} = sample, zone) do
+    oldest =
+      sample |> Samples.rows("orders") |> Enum.map(& &1["placed_minutes_ago"]) |> Enum.max()
+
+    from = sample |> Samples.ago(oldest, :minute) |> Days.day(zone)
+    Rebuilding.rebuild(site_id, from, Days.day(now, zone))
   end
 
   defp own_steps("kiln", scope), do: MishkaCommerce.add_flow_step!(@picked, scope)
@@ -146,8 +156,6 @@ defmodule MishkaCommerce.Orders.Samples do
   end
 
   defp stands(%{"payment" => payment} = row, last, at, way, currency) do
-    money = Map.fetch!(@money, payment)
-    came? = money in @came
     done? = last.key == "delivered"
 
     %{
@@ -156,18 +164,35 @@ defmodule MishkaCommerce.Orders.Samples do
       step_since: at,
       state: state(row, done?),
       done_at: if(done?, do: at),
-      payment_state: money,
       stage: last.stage,
-      paid: Amount.of(currency, if(came?, do: row["paid"] || row["total"], else: 0)),
-      paid_at: if(came? and money != :part_paid, do: when_paid(way)),
-      risk: if(came?, do: risk(row)),
+      units: Enum.sum_by(row["lines"], & &1["quantity"]),
       disputed: payment == "disputed",
       hold_reason: row["hold_reason"],
       held_for: held_for(row),
       held_at: if(row["fulfilment"] == "hold", do: at),
       ended_at: if(row["canceled"], do: DateTime.add(at, 20, :minute))
     }
+    |> Map.merge(came(Map.fetch!(@money, payment), row, way, currency))
   end
+
+  defp came(money, row, way, currency) when money in @came do
+    %{
+      payment_state: money,
+      paid: Amount.of(currency, row["paid"] || row["total"]),
+      paid_at: if(money != :part_paid, do: when_paid(way)),
+      sold_at: when_paid(way),
+      risk: risk(row)
+    }
+  end
+
+  defp came(money, _row, _way, currency),
+    do: %{
+      payment_state: money,
+      paid: Amount.of(currency, 0),
+      paid_at: nil,
+      sold_at: nil,
+      risk: nil
+    }
 
   defp risk(row), do: row |> Pay.Samples.risk() |> String.to_existing_atom()
 
@@ -181,6 +206,7 @@ defmodule MishkaCommerce.Orders.Samples do
   defp state(_row, false), do: :open
 
   defp when_paid([_placed, {_paid, at} | _later]), do: at
+  defp when_paid([{_placed, at}]), do: at
 
   defp bought(%{profile: profile, sample: %{store: store}} = world, row, placed) do
     customer = world.customers[row["buyer"]]
@@ -367,17 +393,30 @@ defmodule MishkaCommerce.Orders.Samples do
       })
     end
 
+    if order.sold_at, do: told(order, :money, :money, order.sold_at, money(order, order.paid, 0))
+
     if Money.positive?(order.refunded) do
-      told(order, :money, :money, order.step_since, %{
-        step_key: order.step_key,
-        facts: %{
-          "payment_state" => to_string(order.payment_state),
-          "paid" => Amount.kept(order.paid),
-          "refunded" => Amount.kept(order.refunded),
-          "more_refunded" => Amount.kept(order.refunded)
-        }
-      })
+      told(order, :money, :money, order.step_since, money(order, 0, order.refunded))
     end
+  end
+
+  defp money(%{total: %{currency: currency}} = order, more_paid, more_refunded) do
+    [paid, back] =
+      for amount <- [more_paid, more_refunded],
+          do: if(amount == 0, do: Amount.of(currency, 0), else: amount)
+
+    %{
+      step_key: order.step_key,
+      facts: %{
+        "payment_state" => to_string(order.payment_state),
+        "paid" => Amount.kept(order.paid),
+        "refunded" => Amount.kept(back),
+        "more_paid" => Amount.kept(paid),
+        "more_refunded" => Amount.kept(back),
+        "sales" => Amount.kept(Money.sub!(paid, back)),
+        "back" => Amount.kept(back)
+      }
+    }
   end
 
   defp by(%{key: "paid"}), do: :money

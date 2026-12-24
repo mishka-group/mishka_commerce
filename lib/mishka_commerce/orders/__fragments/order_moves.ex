@@ -41,7 +41,8 @@ defmodule MishkaCommerce.Orders.Fragments.OrderMoves do
     CatchesUp,
     EndsUnpaid,
     GoesOn,
-    Happened
+    Happened,
+    Sells
   }
 
   alias MishkaCommerce.Orders.Changes.{Money, Now, OnItsWay, Reach}
@@ -194,6 +195,11 @@ defmodule MishkaCommerce.Orders.Fragments.OrderMoves do
       validate {TenantContext, require_master: false}
       change {Ask, question: Events.order_before_change(), payload: &Facts.asked/2, on: :lines}
       change Amended
+      change Sells
+
+      emit Signals, :order_sold,
+        dynamic?: true,
+        description: "When it adds more or less to its day than it did."
 
       emit Signals, :order_changed,
         fields: [:test, :version, order_id: :id],
@@ -223,6 +229,12 @@ defmodule MishkaCommerce.Orders.Fragments.OrderMoves do
       change {Ask, question: Events.order_before_change(), payload: &Facts.asked/2, on: :state}
       change Now
       change Cancelled
+      change Sells
+
+      emit Signals, :order_sold,
+        dynamic?: true,
+        description: "When it adds more or less to its day than it did."
+
       change {Happened, kind: :cancelled}
       emit Signals, :order_ended, dynamic?: true, description: "Once it is ended."
       change {Tell, notice: Events.order_changed(), payload: &Facts.payload/1}
@@ -260,6 +272,11 @@ defmodule MishkaCommerce.Orders.Fragments.OrderMoves do
       require_atomic? false
       accept [:payment_way, :payment_state, :paid, :refunded, :disputed, :risk]
       change Money
+      change Sells
+
+      emit Signals, :order_sold,
+        dynamic?: true,
+        description: "When it adds more or less to its day than it did."
 
       emit Signals, :order_money,
         dynamic?: true,

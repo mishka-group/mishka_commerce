@@ -292,7 +292,7 @@ store may write to an address (ADR 0025). Every email that is not about an order
 | Resource | Attributes | Notes |
 |---|---|---|
 | `Numbers.DayTotal` | `day` (in the store's time zone), `currency`, `orders`, `sales`, `items`, `discount`, `delivery_price`, `tax_total`, `refunds`, `units`, `new_customers`, `carts_started`, `carts_left`, `carts_won`, `returns_asked`, `visits`, `product_views` | unique `[:site_id, :day, :currency]`. Moved by atomic increments (section 9) |
-| `Numbers.HourTotal` | `hour`, `orders`, `sales` | unique `[:site_id, :hour]`; kept 14 days |
+| `Numbers.HourTotal` | `day`, `clock` (0 to 23 of the store), `placed`, `orders`, `sales` | unique for each day, clock and currency; kept 36 days |
 | `Numbers.ReportSchedule` | `saved_view_id`, `every` (`day`, `week`, `month`), `at_hour`, `to` (user ids and emails), `format`, `last_sent_at`, `on` | an AshOban trigger sends it |
 | `Storefront.SearchTerm` | `term`, `day`, `count`, `found` | unique `[:site_id, :term, :day]`; "words that found nothing" |
 | `Storefront.VisitDay` | `day`, `country`, `currency`, `count` | unique tuple; no visitor is stored |
@@ -472,6 +472,7 @@ in the test kit.
 | `PolicyPage` | `commerce:storefront:policies` | a starter text | `PolicyCase` |
 | `Market` | `commerce:languages:markets` | `rates/2`: what one unit of the store's currency is in others | `MarketCase` |
 | `Texts` | `commerce:languages:texts` | `counts/2` and `missing/3`: what of an area is written in each language | `TextsCase` |
+| `Need` | `commerce:overview:needs` | `lines/1`: what waits for a person, for the Overview and the bell | `NeedCase` |
 | `ReportKind`, `ReportSplit` | `commerce:reports:kinds`, `commerce:reports:splits` | a measure or a split over the day totals or its own read | `ReportCase` |
 | `LiveEvent`, `LiveBox` | `commerce:live:events`, `commerce:live:boxes` | a line of the stream, a box of the map | `LiveCase` |
 | `EmailChannel` | `commerce:emails:channels` | another way to send an email of the store | `ChannelCase` |
@@ -593,9 +594,7 @@ One rule: a number is computed in one place and read from there by every page (#
   the moment the order commits, on every page. The nightly rebuild only repairs (ADR 0011).
 - A test order moves no total. An import with `channel: :import` moves totals only when the run asks
   for it.
-- "Sales" everywhere means paid orders, net of discounts, with delivery, without tax when the store's
-  prices add tax and with it when they hold it, less refunds on the day of the refund. The one
-  definition is the moduledoc of `Numbers`; a page never adds its own.
+- "Sales" everywhere means the money that came less what went back, each on its day (ADR 0090).
 - Counts by state (tabs, lanes, needs) are grouped aggregates over the live rows, one read per page,
   never one read per tab.
 - The menu counts go through `MishkaCmsCore.Sidebar.Counts.put/4`, written by the same increments.

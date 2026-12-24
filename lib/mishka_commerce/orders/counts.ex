@@ -5,7 +5,7 @@
 defmodule MishkaCommerce.Orders.Counts do
   @moduledoc """
   How many orders there are in each tab of the list (`MishkaCommerce.Orders.OrderList`), under each mark and in the tiles above it,
-  and what was sold today, all in one read, whatever the number of orders:
+  in one read whatever the number of orders, with the sales of today as every page says them (`MishkaCommerce.Numbers`):
 
       Counts.of(user)
       #=> %{"to_ship" => 6, "on_hold" => 1, ..., "all" => 312, "tests" => 2, "today" => 9, "sales" => [%Money{...}]}
@@ -19,27 +19,18 @@ defmodule MishkaCommerce.Orders.Counts do
 
   alias MishkaCommerce.Amount
   alias MishkaCommerce.Helpers.Reader
+  alias MishkaCommerce.Numbers
   alias MishkaCommerce.Orders.{Order, OrderList}
   alias MishkaCommerce.Store.StoreProfile
 
   @doc "The numbers of the orders `user` may read."
   @spec of(map()) :: %{String.t() => non_neg_integer() | [Money.t()]}
   def of(%{site_id: site_id} = user) do
-    currencies = currencies(user)
-    today = OrderList.today(site_id)
-    sales = expr(not test and ^today and state != :ended)
-    sums = sums(currencies, sales, "sales")
-
-    counted =
-      Order
-      |> Ash.Query.for_read(Reader.action(site_id, :read, :master_read), %{}, Reader.opts(user))
-      |> Ash.aggregate!(OrderList.counts(site_id) ++ sums, Reader.opts(user))
-
-    {sold, numbers} = Map.split(counted, Enum.map(sums, &elem(&1, 0)))
-
-    numbers
+    Order
+    |> Ash.Query.for_read(Reader.action(site_id, :read, :master_read), %{}, Reader.opts(user))
+    |> Ash.aggregate!(OrderList.counts(site_id), Reader.opts(user))
     |> Map.new(fn {name, number} -> {to_string(name), number} end)
-    |> Map.put("sales", money(currencies, sold, "sales"))
+    |> Map.put("sales", user |> Numbers.today() |> Numbers.amounts(:sales))
   end
 
   @doc """
@@ -63,7 +54,7 @@ defmodule MishkaCommerce.Orders.Counts do
   end
 
   @most 20
-  @slots Map.new(["sales", "all" | OrderList.lanes()], fn name ->
+  @slots Map.new(["all" | OrderList.lanes()], fn name ->
            {name, Enum.map(1..@most, &:"#{name}_#{&1}")}
          end)
 

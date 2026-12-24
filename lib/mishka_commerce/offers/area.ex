@@ -19,6 +19,9 @@ defmodule MishkaCommerce.Offers.Area do
   @names ["admin:dashboard:commerce:discount"]
 
   @impl true
+  def plugins, do: [Offers.Hooks.Needs]
+
+  @impl true
   def topics, do: ["discounts"]
 
   @impl true

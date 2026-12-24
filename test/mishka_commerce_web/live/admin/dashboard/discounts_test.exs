@@ -256,7 +256,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
 
       assert words(open(seller), "commerce-discounts-guesses") =~ "many discount codes"
 
-      assert words(open(owner, "/admin/dashboard/commerce"), "commerce-overview-needs-guesses") =~
+      assert words(
+               open(owner, "/admin/dashboard/commerce"),
+               "commerce-overview-needs-codes_tried-guesses"
+             ) =~
                "many discount codes"
     end
 

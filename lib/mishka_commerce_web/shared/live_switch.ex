@@ -45,12 +45,18 @@ defmodule MishkaCommerceWeb.Shared.LiveSwitch do
   @spec tables(Phoenix.LiveView.Socket.t(), String.t() | [String.t()], LivePage.refresh()) ::
           Phoenix.LiveView.Socket.t()
   def tables(socket, areas, refresh) when is_function(refresh, 1) do
-    topics = fn site_id -> areas |> List.wrap() |> Enum.map(&Topics.topic(&1, site_id)) end
-
     socket
     |> attach_hook(:commerce_live_hold, :handle_info, &hold_row(&1, &2, refresh))
     |> Realtime.attach()
-    |> LivePage.follow(topics, every: every())
+    |> follow(areas)
+  end
+
+  @doc "Follows the `areas` of the store's news on a page with no table: what it hears it reads by itself."
+  @spec follow(Phoenix.LiveView.Socket.t(), String.t() | [String.t()]) ::
+          Phoenix.LiveView.Socket.t()
+  def follow(socket, areas) do
+    topics = fn site_id -> areas |> List.wrap() |> Enum.map(&Topics.topic(&1, site_id)) end
+    LivePage.follow(socket, topics, every: every())
   end
 
   defp every, do: Application.get_env(:mishka_commerce, :live_every, @every)
