@@ -13,7 +13,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DevelopersTest do
 
   @moduletag :store
   @path "/admin/dashboard/commerce/developers"
-  @keeper ["admin:dashboard:commerce:developer"]
+  @keeper ["admin:dashboard:commerce:developer", "admin:dashboard:commerce:order"]
 
   defp scope(%{site: site} = store), do: [tenant: site.id, actor: Test.actor(store, @keeper)]
 
@@ -37,7 +37,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DevelopersTest do
     do: inspect(:sys.get_state(view.pid), limit: :infinity, printable_limit: :infinity)
 
   defp hook!(store) do
-    facts = %{url: "https://#{TestHosts.new()}/in", events: ["product.created"]}
+    facts = %{secret_url: "https://#{TestHosts.new()}/in", events: ["product.created"]}
     MishkaCommerce.add_webhook!(facts, scope(store))
   end
 
@@ -90,14 +90,18 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DevelopersTest do
     form = element(view, "#commerce-developers-hook form")
 
     render_submit(form, %{
-      "form" => %{"url" => "https://127.0.0.1/in", "events" => ["order.paid"]}
+      "form" => %{"secret_url" => "https://127.0.0.1/in", "events" => ["order.paid"]}
     })
 
     at_rest(view)
     assert MishkaCommerce.webhooks!(scope(store)) == []
 
     host = TestHosts.new()
-    render_submit(form, %{"form" => %{"url" => "https://#{host}/in", "events" => ["order.paid"]}})
+
+    render_submit(form, %{
+      "form" => %{"secret_url" => "https://#{host}/in", "events" => ["order.paid"]}
+    })
+
     at_rest(view)
     assert [%{on: true}] = MishkaCommerce.webhooks!(scope(store))
     secret = words(view, "commerce-developers-once-text")
@@ -114,7 +118,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DevelopersTest do
   } do
     hook = hook!(store)
     Req.Test.stub(Sending, &Plug.Conn.send_resp(&1, 500, "no"))
-    Catalogue.draft(%{World.world() | here: :shop, stores: %{shop: store}}, :mug)
+    world = %{World.world() | here: :shop, stores: %{shop: store}}
+    world |> Catalogue.draft(:mug) |> World.listen()
 
     due = fn ->
       for call <- MishkaCommerce.webhook_deliveries!(scope(store)),
@@ -152,6 +157,45 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DevelopersTest do
     pressed(view, "hook_remove", %{"id" => hook.id})
     agreed(view)
     assert MishkaCommerce.webhooks!(scope(store)) == []
+  end
+
+  test "a webhook gets a new secret after a question, and the page shows it once", %{
+    site: site,
+    store: store
+  } do
+    hook = hook!(store)
+    view = opened(site)
+    pressed(view, "hook_renew", %{"id" => hook.id})
+    agreed(view)
+    secret = words(view, "commerce-developers-once-text")
+    assert "whsec_" <> _random = secret
+    refute secret == hook.__metadata__.plaintext_secret
+    view |> element("[data-testid=commerce-developers-once-done]") |> render_click()
+    at_rest(view)
+    refute state(view) =~ secret
+  end
+
+  test "a webhook that was turned off by itself says so", %{site: site, store: store} do
+    Ash.Seed.update!(hook!(store), %{on: false, off_why: :no_answer}, tenant: site.id)
+    card = words(opened(site), "commerce-developers-hooks-card")
+    assert card =~ "Turned off by itself"
+    assert card =~ "the last 20 calls got no answer"
+  end
+
+  test "the form of a key offers what its maker holds, and the list says what a key lost", %{
+    site: site,
+    store: store
+  } do
+    key = MishkaCommerce.make_api_key!(%{name: "Till", rights: ["orders:read"]}, scope(store))
+    Ash.Seed.update!(key, %{made_by_id: Ash.UUID.generate()}, tenant: site.id)
+    view = opened(site)
+    assert words(view, "commerce-developers-keys-card") =~ "It opens nothing: who made it is gone"
+
+    view |> element("[data-testid=commerce-developers-key-open]") |> render_click()
+    at_rest(view)
+    form = view |> element("#commerce-developers-key") |> render()
+    assert form =~ "Read orders"
+    refute form =~ "Read payouts"
   end
 
   test "each event shows the body it sends, and the page promises no API", %{site: site} do

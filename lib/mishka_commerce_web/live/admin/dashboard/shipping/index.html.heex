@@ -364,7 +364,7 @@ SPDX-License-Identifier: Apache-2.0
       defaults={defaults(assigns)}
       title={gettext("New zone")}
       sub={
-        gettext("A group of countries that share their delivery rates, in {$store}.",
+        gettext("In {$store}, a group of countries that share their delivery rates.",
           store: @site_name
         )
       }
@@ -380,7 +380,7 @@ SPDX-License-Identifier: Apache-2.0
       defaults={rate_defaults(assigns)}
       title={gettext("New delivery rate")}
       sub={
-        gettext("What a buyer in the zone picks at the checkout of {$store}.", store: @site_name)
+        gettext("At the checkout of {$store}, a buyer in the zone picks one.", store: @site_name)
       }
       icon="truck"
       width={600}
@@ -415,7 +415,7 @@ SPDX-License-Identifier: Apache-2.0
       current_user={@current_user}
       defaults={defaults(assigns)}
       title={gettext("Change the pickup place")}
-      sub={gettext("A pickup place of {$store}.", store: @site_name)}
+      sub={gettext("Where the buyers of {$store} may collect.", store: @site_name)}
       icon="store"
     />
     <.live_component

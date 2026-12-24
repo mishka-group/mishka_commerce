@@ -28,7 +28,7 @@ defmodule MishkaCommerce.Store.RulesTest do
   test "a definition with a group of the page is a rule of it, a switch before a number", %{
     store: %{site: site}
   } do
-    assert ["orders", "stock"] = Rule.groups()
+    assert ["orders", "stock", "extend"] = Rule.groups()
 
     assert [
              %{kind: :switch, on: true, label: "Order without an account"},

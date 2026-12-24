@@ -32,6 +32,7 @@ A module that is a plain mishka_installer hook on the event runs too, for every 
 | `commerce:stock:before_move` | now | `move`: a map, below | nothing | the change is refused with the sentence on `units`, whole |
 | `commerce:store:before_create` | now | `store`: a map of `site_id` and `order_prefix`, as there is no profile yet | nothing | the site is made no store, and the installer shows the sentence |
 | `commerce:store:before_pause` | now | `store`: the `MishkaCommerce.Store.StoreProfile` | nothing | refused on `state`; the store stays open |
+| `commerce:fields:before_save` | now | `field`: the `MishkaCommerce.Custom.Field` as it would be. Its `key` is nil when the store makes one from the name | nothing | refused on `name`; the field stays as it was, or is not made |
 | `commerce:customer:before_merge` | now | `customer`: who stays; `other`: who is merged into them | nothing | refused on `id`; both stay |
 | `commerce:discount:before_apply` | now | `discount`: its `id`, `name` and `kind`; `cart`; `amount`: what it takes off, as `Money` | `amount` | this discount takes nothing off, and the buyer reads the sentence |
 | `commerce:tax:before_calculate` | now | `lines`: each with `reference`, `amount` and `quantity`; `address`; `currency` | `lines` | the tax is not worked out, so the checkout stops with the sentence |
@@ -76,7 +77,6 @@ What an order takes, ships or gives back is not asked here.
 | `commerce:refund:before_send` | not yet | 6.2 refunds | nothing |
 | `commerce:return:before_accept` | not yet | 6.2 returns | nothing |
 | `commerce:shipment:before_label` | not yet | 6.1 shipments | nothing |
-| `commerce:fields:before_save` | not yet | 7.2 custom fields | nothing |
 | `commerce:io:before_import` | not yet | 8.1 import and export | `rows` |
 | `commerce:io:before_export` | not yet | 8.1 import and export | `rows` |
 | `commerce:store:before_close` | not yet | 7.4 stores | nothing |
@@ -121,6 +121,9 @@ Commerce's own for this.
 
 ### Told now
 
+A notice that comes of what a rule of the store did (`MishkaCommerce.Custom.Rule`) also has `by_rule`, the id of that run. If you answer a
+notice by changing the same record, leave those alone, or you and the rule call each other.
+
 | Notice | Status | Payload | When |
 |---|---|---|---|
 | `commerce:product:created` | now | `product` | a product was made |
@@ -134,7 +137,7 @@ Commerce's own for this.
 | `commerce:stock:confirm_buyer` | now | `request_id`, `variant_id` | an address that was typed is to be asked if it is its owner's wish |
 | `commerce:order:placed` | now | `order`: the facts of the order | an order was made, paid or not. Once, however often the payment is told |
 | `commerce:order:paid` | now | `order` | its money is all there |
-| `commerce:order:step_done` | now | `order`; `step`: the one it reached; `from`: the one before | it moved on |
+| `commerce:order:step_done` | now | `order`; `step`: the one it reached; `from`: the one before; `reached`: which of `:paid`, `:packed`, `:shipped` and `:delivered` it came past, whatever the store put between them | it moved on |
 | `commerce:order:changed` | now | `order` | it was held, let go, cancelled, or went a step back |
 | `commerce:order:refunded` | now | `order` | more of its money went back, `refunded` in all |
 | `commerce:store:created` | now | `store` | a site was made a store |

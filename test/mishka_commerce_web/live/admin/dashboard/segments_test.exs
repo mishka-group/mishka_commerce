@@ -167,6 +167,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SegmentsTest do
       {words(view, "commerce-segment-fits"), notice =~ "bg-[#fbf1df]"}
     end
 
+    assert words(view, "commerce-segment-fits") =~ "Fill in a condition"
     assert {"2 buyers fit" <> _rest, false} = fitting.("Studio")
     assert {"Nobody fits right now." <> _rest, true} = fitting.("Nothing")
   end

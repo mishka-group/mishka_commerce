@@ -211,8 +211,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SampleOrdersTest do
       before = length(orders(site))
       {refused, ways} = make(conn, form)
       assert refused =~ "The tax could not be worked out"
-      assert refused =~ "Or choose “No tax on this order” under Tax"
-      assert refused =~ "Stripe, with its test keys, says:"
+      assert refused =~ "choose “No tax on this order” under Tax"
+      assert refused =~ "See how your tax service does"
+      refute refused =~ "under Payments"
       refute refused =~ @not_for_people
       assert length(orders(site)) == before
       assert "later" in ways
@@ -220,7 +221,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SampleOrdersTest do
       for way <- ways do
         undone(fn ->
           {said, _ways} = make(conn, Map.merge(form, %{"tax" => "none", "pay" => way}))
-          assert {way, length(orders(site)), said =~ "is created in"} == {way, before + 1, true}
+          assert {way, length(orders(site)), said =~ "is created."} == {way, before + 1, true}
           refute said =~ @not_for_people
         end)
       end
@@ -234,7 +235,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.SampleOrdersTest do
           |> Map.put("tax", "none")
         )
 
-      assert {site.name, said =~ "is created in"} == {site.name, true}, said
+      assert {site.name, said =~ "is created."} == {site.name, true}, said
     end
   end
 

@@ -61,7 +61,12 @@ defmodule MishkaCommerce.Plugins do
   a plugin of Commerce (another package's own hook) has no switch and is on.
   """
   @spec on?(module() | String.t(), String.t() | nil) :: boolean()
-  def on?(key, site_id) when is_binary(key), do: switched?(key, true, site_id)
+  def on?(key, site_id) when is_binary(key) do
+    case Installed.modules(key) do
+      [] -> switched?(key, true, site_id)
+      modules -> Enum.any?(modules, &on?(&1, site_id))
+    end
+  end
 
   def on?(module, site_id) when is_atom(module) do
     if contract?(module) do
@@ -77,10 +82,14 @@ defmodule MishkaCommerce.Plugins do
   `admin:dashboard:commerce:extend`. The pages that show its parts hear it on the `plugins` topic.
 
   One that says `always_on` is not turned off, and the plugins on `commerce:extend:before_switch_off` may refuse, each
-  with a sentence: `{:error, sentence}`. A plugin that is turned off because it fails does not hold that by failing there.
+  with a sentence: `{:error, sentence}`. Without a store nothing is turned: that would be a switch of every store at once. A plugin that is turned off because it fails does not hold that by failing there.
   """
-  @spec switch(map(), String.t(), boolean(), String.t()) :: {:ok, boolean()} | {:error, term()}
-  def switch(actor, key, on?, site_id) when is_boolean(on?) do
+  @spec switch(map(), String.t(), boolean(), String.t() | nil) ::
+          {:ok, boolean()} | {:error, term()}
+  def switch(_actor, _key, _on?, site_id) when site_id in [nil, ""],
+    do: {:error, gettext("Pick a store first.")}
+
+  def switch(actor, key, on?, site_id) when is_boolean(on?) and is_binary(site_id) do
     with :ok <- may_turn(on? or not may_switch?(actor, site_id), key, site_id),
          {:ok, _value} <-
            Settings.put_as(actor, switch_key(key), on?,

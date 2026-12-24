@@ -37,8 +37,10 @@ defmodule MishkaCommerceWeb.Parts.Buyers.SegmentWords do
     with {conditions, site_id} <- asked(state), do: Segments.count(conditions, site_id).now
   end
 
-  @doc "That many buyers fit, in words."
-  @spec fitting(non_neg_integer()) :: String.t()
+  @doc "That many buyers fit, in words. With `nil`, what is missing to count them."
+  @spec fitting(non_neg_integer() | nil) :: String.t()
+  def fitting(nil), do: gettext("Fill in a condition to see how many buyers fit.")
+
   def fitting(0),
     do: gettext("Nobody fits right now. The segment fills by itself when a buyer does.")
 

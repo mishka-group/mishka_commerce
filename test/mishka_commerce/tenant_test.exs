@@ -7,6 +7,7 @@ defmodule MishkaCommerce.TenantTest do
     domain: MishkaCommerce,
     except: [
       MishkaCommerce.Catalogue.KeptEdit,
+      MishkaCommerce.Custom.FieldValue,
       MishkaCommerce.EventLog,
       MishkaCommerce.Pay.InboxEvent,
       MishkaCommerce.Pay.WebhookRejection
@@ -43,9 +44,19 @@ defmodule MishkaCommerce.TenantTest do
   }
 
   alias MishkaCommerce.Buyers.{Segment, SegmentMember}
+  alias MishkaCommerce.Custom.{Field, RecordType, Rule, RuleRun, TypeRecord}
   alias MishkaCommerce.Delivery.{Box, LocalDelivery, PickupPoint}
   alias MishkaCommerce.Delivery.{ShippingRate, ShippingZone, ZoneCountry}
-  alias MishkaCommerce.Extend.{ApiKey, PluginDay, PluginSettings, Webhook, WebhookDelivery}
+
+  alias MishkaCommerce.Extend.{
+    ApiKey,
+    Happening,
+    PluginDay,
+    PluginSettings,
+    Webhook,
+    WebhookDelivery
+  }
+
   alias MishkaCommerce.Mail
   alias MishkaCommerce.Numbers.{DayTotal, HourTotal}
   alias MishkaCommerce.Offers.{Discount, DiscountCode, DiscountUse}
@@ -315,12 +326,19 @@ defmodule MishkaCommerce.TenantTest do
     Factory.create!(store, PluginSettings, %{plugin: "my_shop.rewards", values: %{"rate" => 9}})
   end
 
-  def row(ApiKey, store),
-    do: Factory.create!(store, ApiKey, %{name: Factory.unique("Till"), rights: ["orders:read"]})
+  def row(ApiKey, store) do
+    key = %{name: Factory.unique("Till"), rights: ["orders:read"]}
+    Factory.create!(store, ApiKey, key, actor: Test.actor(store, :owner))
+  end
+
+  def row(Happening, store) do
+    about = %{event: "order.paid", record_id: Ash.UUID.generate()}
+    Factory.create!(store, Happening, about, action: :system_note)
+  end
 
   def row(Webhook, store) do
     url = "https://#{MishkaCommerce.TestHosts.new()}/in"
-    Factory.create!(store, Webhook, %{url: url, events: ["order.paid"]})
+    Factory.create!(store, Webhook, %{secret_url: url, events: ["order.paid"]})
   end
 
   def row(WebhookDelivery, store) do
@@ -339,6 +357,39 @@ defmodule MishkaCommerce.TenantTest do
   def row(FeedPart, store) do
     part = %{feed_id: row(ProductFeed, store).id, version: Ash.UUID.generate(), place: 0}
     Factory.create!(store, FeedPart, Map.put(part, :body, "x"), action: :system_write)
+  end
+
+  def row(Field, store),
+    do: Factory.create!(store, Field, %{record: :collection, name: "Glaze"}, action: :add)
+
+  def row(Rule, store) do
+    rule = %{name: "Hold", event: "order.paid", steps: [%{"field" => "hold"}]}
+    Factory.create!(store, Rule, rule, action: :add)
+  end
+
+  def row(RuleRun, store) do
+    rule = row(Rule, store)
+
+    heard = %{
+      rule_id: rule.id,
+      event: rule.event,
+      subject: :order,
+      record_id: Ash.UUIDv7.generate(),
+      heard: "order.paid:one",
+      steps: rule.steps
+    }
+
+    Factory.create!(store, RuleRun, heard, action: :system_open)
+  end
+
+  def row(RecordType, store) do
+    type = %{name: "Size chart", fields: [%{name: "Notes", kind: "text"}]}
+    Factory.create!(store, RecordType, type, action: :add)
+  end
+
+  def row(TypeRecord, store) do
+    record = %{type_id: row(RecordType, store).id, name: "Mugs"}
+    Factory.create!(store, TypeRecord, record, action: :add)
   end
 
   def row(resource, %{site: %{id: id}}) do

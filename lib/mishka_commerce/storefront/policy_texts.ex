@@ -50,7 +50,7 @@ defmodule MishkaCommerce.Storefront.PolicyTexts do
   @terms [
     {gettext_noop("Who you buy from"),
      gettext_noop(
-       "You buy from {$store}.\n\n{$seller}\n\nWrite to us about your order, and we answer."
+       "When you buy here, {$store} is the seller.\n\n{$seller}\n\nWrite to us about your order, and we answer."
      )},
     {gettext_noop("Your order"),
      gettext_noop(

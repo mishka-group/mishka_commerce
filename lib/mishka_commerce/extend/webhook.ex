@@ -11,7 +11,8 @@ defmodule MishkaCommerce.Extend.Webhook do
 
   `https` only, up to 200 letters, once per store, and never into the network of the server: it is asked where it leads as it is
   saved (`MishkaCommerce.Extend.Changes.OpenAddress`) and again before each call. It may hold a token of the other system in its
-  path, so it is `sensitive?`: no log and no row of the history has it.
+  path, so it is `sensitive?` and is called `secret_url`: no log and no row of the history has it, and the box of a form that is
+  typed in is left out of the server's log by its name.
 
   The name is asked before the transaction, so that no lock waits for a name server. That is all a person of another store
   could bring about, so `:create` may do it before the fence of its policy answers.
@@ -20,6 +21,17 @@ defmodule MishkaCommerce.Extend.Webhook do
 
   Each call is signed with it (`MishkaCommerce.Extend.Sending`). It is made here, is in the metadata `:plaintext_secret` of the
   answer of `:create` once, and is kept sealed (`MishkaCommerce.Helpers.Secret`), since every call needs it again.
+  `:renew_secret` makes another. For a day after that a call is signed with both, so the other system can change it without losing one.
+
+  ## How many
+
+  A store has as many as its setting `commerce.extend.webhooks` says, 10 until somebody changes it, and tests one ten times a
+  minute at most (`MishkaCommerce.Extend.Changes.Pace`): the jobs that call are shared by all stores.
+
+  ## Turned off by itself
+
+  When 20 calls in a row were lost (`MishkaCommerce.Extend.Changes.Reckon`), each after its five tries, nobody is listening there. It
+  is turned off then, `off_why` says so, and the people who may keep webhooks are told. One call that arrives begins the count again, and so does a person who turns it on.
 
   ## Off, and removed
 
@@ -44,8 +56,9 @@ defmodule MishkaCommerce.Extend.Webhook do
   @behaviour MishkaCommerce.Store.Told
 
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
-  alias MishkaCommerce.Extend.Changes.{EndWaiting, MakeSecret, OpenAddress}
+  alias MishkaCommerce.Extend.Changes.{EndWaiting, MakeSecret, OpenAddress, Reckon}
   alias MishkaCommerce.Extend.{Outward, WebhookDelivery}
+  alias MishkaCommerce.Extend.Validations.Room
 
   @needed dgettext_noop("errors", "is required")
   @pick dgettext_noop("errors", "Pick at least one event.")
@@ -65,12 +78,12 @@ defmodule MishkaCommerce.Extend.Webhook do
 
   events do
     event_log MishkaCommerce.EventLog
-    only_actions [:create, :update, :switch, :remove]
+    only_actions [:create, :update, :switch, :renew_secret, :remove, :system_turn_off]
   end
 
   guardedstruct do
     auto_wire true
-    field :url, :string, derives: "sanitize(trim)"
+    field :secret_url, :string, derives: "sanitize(trim)"
   end
 
   actions do
@@ -95,11 +108,12 @@ defmodule MishkaCommerce.Extend.Webhook do
     create :create do
       description "Adds an address. Its signing secret is in the metadata `:plaintext_secret` of the answer, this once."
       primary? true
-      accept [:url, :events]
+      accept [:secret_url, :events]
       allow_post_action_authorization? true
       validate {TenantContext, require_master: false}
-      validate present(:url), message: @needed
+      validate present(:secret_url), message: @needed
       validate attribute_does_not_equal(:events, []), message: @pick
+      validate Room
       change OpenAddress
       change MakeSecret
     end
@@ -115,6 +129,42 @@ defmodule MishkaCommerce.Extend.Webhook do
       description "Turns it on or off. Off ends what still waited to be sent."
       require_atomic? false
       accept [:on]
+      change set_attribute(:off_why, nil)
+      change set_attribute(:lost_in_a_row, 0)
+      change EndWaiting
+    end
+
+    update :renew_secret do
+      description "Makes another signing secret, in the metadata `:plaintext_secret` this once. The one before is good for a day more."
+      require_atomic? false
+      accept []
+
+      validate attribute_equals(:removed_at, nil),
+        message: dgettext_noop("errors", "This webhook was removed.")
+
+      change MakeSecret
+    end
+
+    update :system_arrived do
+      description "Notes that a call arrived."
+      accept []
+      change set_attribute(:lost_in_a_row, 0)
+    end
+
+    update :system_lost do
+      description "Notes that a call was given up, and turns it off when that were too many in a row."
+      require_atomic? false
+      accept []
+      change atomic_update(:lost_in_a_row, expr(lost_in_a_row + 1))
+      change Reckon
+    end
+
+    update :system_turn_off do
+      description "Turns off one that does not answer."
+      require_atomic? false
+      accept []
+      change set_attribute(:on, false)
+      change set_attribute(:off_why, :no_answer)
       change EndWaiting
     end
 
@@ -125,12 +175,13 @@ defmodule MishkaCommerce.Extend.Webhook do
       change set_attribute(:removed_at, &DateTime.utc_now/0)
       change set_attribute(:on, false)
       change set_attribute(:secret, nil)
+      change set_attribute(:old_secret, nil)
       change EndWaiting
     end
   end
 
   policies do
-    policy action(:system_listening) do
+    policy action([:system_listening, :system_arrived, :system_lost, :system_turn_off]) do
       forbid_if always()
     end
   end
@@ -148,7 +199,7 @@ defmodule MishkaCommerce.Extend.Webhook do
   attributes do
     uuid_v7_primary_key :id
 
-    attribute :url, :string do
+    attribute :secret_url, :string do
       allow_nil? false
       public? true
       sensitive? true
@@ -163,6 +214,22 @@ defmodule MishkaCommerce.Extend.Webhook do
     end
 
     attribute :secret, :string, sensitive?: true
+    attribute :old_secret, :string, sensitive?: true
+    attribute :old_secret_until, :utc_datetime_usec
+
+    attribute :lost_in_a_row, :integer do
+      allow_nil? false
+      public? true
+      default 0
+      description "How many calls were given up since one arrived."
+    end
+
+    attribute :off_why, :atom do
+      public? true
+      constraints one_of: [:no_answer]
+      description "Why it is off, when no person turned it off."
+    end
+
     attribute :on, :boolean, allow_nil?: false, public?: true, default: true
     attribute :removed_at, :utc_datetime_usec, public?: true
 
@@ -204,7 +271,7 @@ defmodule MishkaCommerce.Extend.Webhook do
   end
 
   identities do
-    identity :one_address, [:site_id, :url] do
+    identity :one_address, [:site_id, :secret_url] do
       where expr(is_nil(removed_at))
       message @here
     end
@@ -216,6 +283,11 @@ defmodule MishkaCommerce.Extend.Webhook do
   def told(:switch, %{"on" => true}, _name), do: gettext("A webhook was turned on")
   def told(:switch, _data, _name), do: gettext("A webhook was turned off")
   def told(:remove, _data, _name), do: gettext("A webhook was removed")
+  def told(:renew_secret, _data, _name), do: gettext("A webhook was given a new secret")
+
+  def told(:system_turn_off, _data, _name),
+    do: gettext("A webhook that did not answer was turned off")
+
   def told(_other, _data, _name), do: nil
 
   @impl MishkaCommerce.Store.Told

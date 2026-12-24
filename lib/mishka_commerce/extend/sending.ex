@@ -11,7 +11,14 @@ defmodule MishkaCommerce.Extend.Sending do
       X-Mishka-Event: order.paid
       X-Mishka-Delivery: 0199…        the id of the call, the same in each try
       X-Mishka-Try: 1 of 5
-      X-Mishka-Signature: sha256=…    the HMAC SHA-256 of the body with the secret of the webhook, in hex
+      X-Mishka-Signature: t=1767225600,v1=…
+
+  ## The signature
+
+  `t` is the second the call was signed at, and `v1` the HMAC SHA-256 of `t`, a point and the body as it came, with the secret of the
+  webhook, in hex. The time is in what is signed, so nobody who once saw a call can send it again as a new one: **refuse one whose `t`
+  is older than five minutes**. For a day after the secret was renewed there are two `v1`, the new one first, and one that fits is
+  enough.
 
   ## Never into the server's own network
 
@@ -60,10 +67,17 @@ defmodule MishkaCommerce.Extend.Sending do
     with {:ok, _target} <- target(url), do: :ok
   end
 
-  @doc "The signature of `body` with `secret`, as the header has it."
-  @spec signature(String.t(), String.t()) :: String.t()
-  def signature(body, secret),
-    do: "sha256=" <> Base.encode16(:crypto.mac(:hmac, :sha256, secret, body), case: :lower)
+  @doc "The signature of `body` at the second `at` with each of `secrets`, as the header has it."
+  @spec signature(String.t(), [String.t()], integer()) :: String.t()
+  def signature(body, secrets, at) do
+    signed =
+      for secret <- secrets do
+        mac = :crypto.mac(:hmac, :sha256, secret, "#{at}.#{body}")
+        "v1=" <> Base.encode16(mac, case: :lower)
+      end
+
+    Enum.join(["t=#{at}" | signed], ",")
+  end
 
   @doc "Sends `delivery` to `webhook`, as the try `nth` says it is."
   @spec try(WebhookDelivery.t(), Webhook.t(), String.t()) :: outcome()
@@ -78,8 +92,8 @@ defmodule MishkaCommerce.Extend.Sending do
   end
 
   defp called(delivery, webhook, nth) do
-    with {:ok, secret} <- Secret.open(webhook.secret),
-         {:ok, target} <- target(webhook.url) do
+    with {:ok, secret} <- Secret.open(webhook.secret, Secret.place(webhook, :secret)),
+         {:ok, target} <- target(webhook.secret_url) do
       body = delivery |> Body.of() |> Jason.encode!()
 
       headers = [
@@ -87,7 +101,7 @@ defmodule MishkaCommerce.Extend.Sending do
         {"x-mishka-event", delivery.event},
         {"x-mishka-delivery", delivery.id},
         {"x-mishka-try", nth},
-        {"x-mishka-signature", signature(body, secret)}
+        {"x-mishka-signature", signature(body, [secret | still_good(webhook)], now())}
       ]
 
       post(target, body, headers)
@@ -96,6 +110,19 @@ defmodule MishkaCommerce.Extend.Sending do
       _no_secret -> %{failure: :unreadable, status_code: nil}
     end
   end
+
+  defp now, do: DateTime.to_unix(DateTime.utc_now())
+
+  defp still_good(%{old_secret: sealed, old_secret_until: %DateTime{} = until} = webhook) do
+    with :lt <- DateTime.compare(DateTime.utc_now(), until),
+         {:ok, secret} <- Secret.open(sealed, Secret.place(webhook, :old_secret)) do
+      [secret]
+    else
+      _over_or_unreadable -> []
+    end
+  end
+
+  defp still_good(_first_secret), do: []
 
   defp target(url) do
     case options()[:resolver] do

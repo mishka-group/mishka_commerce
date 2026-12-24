@@ -16,9 +16,10 @@ defmodule MishkaCommerce.Storefront.Items do
   alias MishkaCommerce.Catalogue.Helpers.OptionWords
   alias MishkaCommerce.Catalogue.{Photo, Product, ProductText, Variant}
   alias MishkaCommerce.Catalogue.Preparations.FirstText
+  alias MishkaCommerce.Custom.Fields
   alias MishkaCommerce.Stock
   alias MishkaCommerce.Store.Helpers.ShopLanguages
-  alias MishkaCommerce.Storefront.{Address, Item, Look, Price, Shown, Visitor, Words}
+  alias MishkaCommerce.Storefront.{Address, Filters, Item, Look, Price, Shown, Visitor, Words}
 
   @text [:id, :site_id, :product_id, :language, :name, :tagline, :slug]
   @card [:id, :site_id, :tax_kind, :count_stock, :sold_out_way, :kind, :icon, :color]
@@ -148,9 +149,11 @@ defmodule MishkaCommerce.Storefront.Items do
     texts = texts(visitor)
 
     [
+      on_shop: %{},
       public_options: [:swatches],
       public_texts: Ash.Query.select(texts, [:description | @text]),
-      public_variants: Ash.Query.select(Variant, [:barcode | @variant]),
+      public_variants:
+        Variant |> Ash.Query.select([:barcode | @variant]) |> Ash.Query.load(:on_shop),
       public_photos: photos(),
       public_parts: [public_part_variant: [public_product: [public_texts: texts]]]
     ]
@@ -200,9 +203,20 @@ defmodule MishkaCommerce.Storefront.Items do
         barcode: chosen && chosen.barcode,
         ship_by: ship_by(product, note),
         options: options(product, chosen, notes, text, visitor),
-        parts: parts(product.public_parts, visitor)
+        parts: parts(product.public_parts, visitor),
+        facts: facts(product, chosen, visitor)
       }
     }
+  end
+
+  defp facts(product, chosen, %{site_id: site_id, language: language}) do
+    fields = Filters.known(site_id)
+    of_product = Fields.on_shop([product], :product, fields, site_id, language)
+    of_variant = Fields.on_shop(List.wrap(chosen), :variant, fields, site_id, language)
+
+    for {_id, facts} <- Enum.concat(of_product, of_variant),
+        fact <- facts,
+        do: Map.take(fact, [:key, :name, :said, :href])
   end
 
   defp chosen(variants, asked, notes) do

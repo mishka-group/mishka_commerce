@@ -13,7 +13,12 @@
     ],
     "needs_plugin": null,
     "translated": false,
-    "choices": []
+    "choices": [],
+    "values": [
+      2026,
+      2025,
+      2026
+    ]
   },
   {
     "key": "origin",
@@ -30,6 +35,12 @@
     "needs_plugin": null,
     "translated": true,
     "choices": [
+      "Uji",
+      "Yame",
+      "Nishio",
+      "Kagoshima"
+    ],
+    "values": [
       "Uji",
       "Yame",
       "Nishio",
@@ -54,6 +65,11 @@
       "Ceremonial",
       "Premium",
       "Culinary"
+    ],
+    "values": [
+      "Ceremonial",
+      "Premium",
+      "Culinary"
     ]
   },
   {
@@ -69,7 +85,12 @@
     ],
     "needs_plugin": null,
     "translated": false,
-    "choices": []
+    "choices": [],
+    "values": [
+      75,
+      80,
+      70
+    ]
   },
   {
     "key": "best",
@@ -85,7 +106,12 @@
     ],
     "needs_plugin": null,
     "translated": false,
-    "choices": []
+    "choices": [],
+    "values": [
+      "2027-05-01",
+      "2027-03-15",
+      "2027-08-20"
+    ]
   },
   {
     "key": "noshi",
@@ -97,11 +123,16 @@
       "editor",
       "shop",
       "mail",
+      "filter",
       "api"
     ],
     "needs_plugin": null,
     "translated": false,
-    "choices": []
+    "choices": [],
+    "values": [
+      true,
+      false
+    ]
   },
   {
     "key": "club",
@@ -116,7 +147,11 @@
     ],
     "needs_plugin": null,
     "translated": false,
-    "choices": []
+    "choices": [],
+    "values": [
+      "2024-04-02",
+      "2025-01-19"
+    ]
   },
   {
     "key": "season",
@@ -136,6 +171,12 @@
       "Summer",
       "Autumn",
       "Winter"
+    ],
+    "values": [
+      "Shincha",
+      "Autumn",
+      "Winter",
+      "Summer"
     ]
   }
 ]

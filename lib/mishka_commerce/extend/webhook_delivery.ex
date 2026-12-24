@@ -8,7 +8,8 @@ defmodule MishkaCommerce.Extend.WebhookDelivery do
 
   The body is never kept. The row names the record, and the body is made from it as it is sent
   (`MishkaCommerce.Extend.Body`), so nothing of an order stands here twice and there is no secret to find: of the answer only
-  its number is kept, never its words.
+  its number is kept, never its words. What was so at the moment and nowhere else later is in `facts`
+  (`MishkaCommerce.Extend.Outward`).
 
   ## Its way
 
@@ -19,7 +20,8 @@ defmodule MishkaCommerce.Extend.WebhookDelivery do
   | `:lost` | five tries failed, or it was given up: `failure` says why |
 
   The trigger `:deliver` sends it at once and tries it again after a minute, 15 minutes, 2 hours and 12 hours, five tries within
-  a day. The `id` goes with each try, so the other side knows a call it had already. `:send_again` starts over for a person who asks.
+  a day. The `id` goes with each try, so the other side knows a call it had already. `:send_again` starts a lost one over for a
+  person who asks.
   Rows are deleted after 30 days.
   """
 
@@ -38,7 +40,7 @@ defmodule MishkaCommerce.Extend.WebhookDelivery do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias AshOban.Checks.AshObanInteraction
-  alias MishkaCommerce.Extend.Changes.{Send, StartOver}
+  alias MishkaCommerce.Extend.Changes.{Pace, Send, StartOver}
   alias MishkaCommerce.Extend.{Outward, Webhook}
 
   @failures [:answer, :no_answer, :no_way, :address, :redirect, :off, :unreadable, :broken]
@@ -104,8 +106,12 @@ defmodule MishkaCommerce.Extend.WebhookDelivery do
     end
 
     create :system_open do
-      description "Notes a call and sends it."
-      accept [:webhook_id, :event, :record_id, :called]
+      description "Notes a call and sends it. Opened twice for one happening, it is the row that is there."
+      accept [:webhook_id, :event, :record_id, :called, :facts, :happening_id, :happened_at]
+      upsert? true
+      upsert_identity :once
+      upsert_fields []
+      upsert_condition expr(false)
       change set_attribute(:next_try_at, &DateTime.utc_now/0)
       change run_oban_trigger(:deliver)
     end
@@ -114,14 +120,16 @@ defmodule MishkaCommerce.Extend.WebhookDelivery do
       description "Sends the webhook a made-up record of the first of its events, marked as a test."
       accept []
       argument :webhook_id, :uuid, allow_nil?: false
+      change {Pace, name: "test", most: 10}
       change {StartOver, test: true}
       change run_oban_trigger(:deliver)
     end
 
     update :send_again do
-      description "Sends it once more, with five new tries."
+      description "Sends one that was lost once more, with five new tries."
       require_atomic? false
       accept []
+      change {Pace, name: "again", most: 60}
       change StartOver
       change run_oban_trigger(:deliver)
     end
@@ -198,6 +206,20 @@ defmodule MishkaCommerce.Extend.WebhookDelivery do
       description "What a person calls the record: the number of an order."
     end
 
+    attribute :facts, :map do
+      allow_nil? false
+      public? true
+      default %{}
+
+      description "What was so when it happened, and may be otherwise as it is sent: the step, the state."
+    end
+
+    attribute :happening_id, :uuid do
+      description "The `MishkaCommerce.Extend.Happening` it tells of, which is gone by then. A test has none."
+    end
+
+    attribute :happened_at, :utc_datetime_usec, public?: true
+
     attribute :test, :boolean, allow_nil?: false, public?: true, default: false
 
     attribute :state, :atom do
@@ -229,5 +251,9 @@ defmodule MishkaCommerce.Extend.WebhookDelivery do
       public? true
       read_action :every
     end
+  end
+
+  identities do
+    identity :once, [:webhook_id, :happening_id]
   end
 end

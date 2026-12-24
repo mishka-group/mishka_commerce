@@ -12,10 +12,11 @@ defmodule MishkaCommerce.Dev.SamplesTest do
   alias MishkaCmsCore.Accounts.User
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCmsCore.Runtime.States.SettingsState
-  alias MishkaCommerce.Dev.Samples
+  alias MishkaCommerce.Dev.{Samples, SampleTax}
   alias MishkaCommerce.Helpers.Secret
   alias MishkaCommerce.Hooks.Seed
-  alias MishkaCommerce.Pay.{Payment, Setup, Tax}
+  alias MishkaCommerce.Pay.{Payment, Setup, Tax, TaxRequest}
+  alias MishkaCommerce.Plugins
   alias MishkaCommerce.Test
   alias MishkaPay.Test, as: PayTest
 
@@ -100,6 +101,22 @@ defmodule MishkaCommerce.Dev.SamplesTest do
     assert Enum.sort(Enum.map(people(id), & &1.id)) == Enum.sort(Enum.map(people, & &1.id))
   end
 
+  test "each store has fields with values, and rules that ran on none of its orders" do
+    for {_name, id} <- sites() do
+      seed(id)
+      scope = [tenant: id, authorize?: false]
+      assert [_field, _another | _more] = MishkaCommerce.list_fields!(scope)
+      assert [_type] = MishkaCommerce.list_record_types!(scope)
+      assert [_rule, _other | _more] = MishkaCommerce.list_rules!(scope)
+      assert MishkaCommerce.rule_runs!(scope) == []
+
+      filled =
+        scope |> MishkaCommerce.list_products!() |> Enum.count(&(&1.custom != %{}))
+
+      assert filled > 0
+    end
+  end
+
   test "each store is paid as its design says, with no key that could be one" do
     sites = sites()
 
@@ -158,12 +175,49 @@ defmodule MishkaCommerce.Dev.SamplesTest do
     assert missing =~ "No keys"
   end
 
+  test "the sample tax is on for the kiln alone, taxes an order there, and no build but a developer's has it" do
+    %{"localhost" => kiln, "site-a" => matcha} = sites()
+    seed(kiln)
+    seed(matcha)
+    assert Plugins.on?(SampleTax, kiln)
+    refute Plugins.on?(SampleTax, matcha)
+    refute Plugins.on?(SampleTax, Test.store().site.id)
+
+    owner = Test.actor(%{site: %{id: kiln}}, :owner)
+    assert {:ok, false} = Plugins.switch(owner, SampleTax.__contract_values__().key, false, kiln)
+    seed(kiln)
+    refute Plugins.on?(SampleTax, kiln)
+
+    assert SampleTax.modules() == []
+    refute SampleTax in MishkaCommerce.Application.plugins()
+    assert {:off, sentence} = SampleTax.state(kiln)
+    assert sentence =~ "developer"
+    dev? = Application.get_env(:mishka_cms_core, :env_dev?)
+    on_exit(fn -> Application.put_env(:mishka_cms_core, :env_dev?, dev?) end)
+    Application.put_env(:mishka_cms_core, :env_dev?, true)
+    assert SampleTax.modules() == [SampleTax]
+    assert SampleTax.state(kiln) == :on
+
+    {:ok, request} =
+      TaxRequest.builder(%{
+        site_id: kiln,
+        currency: "USD",
+        in_prices: false,
+        address: %{country: "US"},
+        lines: [%{reference: "one", amount: Money.new(:USD, "50.00"), quantity: 1}]
+      })
+
+    assert {:ok, %{tax: tax}} = SampleTax.calculate(request)
+    assert Money.equal?(tax, Money.new(:USD, "5.00"))
+  end
+
   test "a store seeded with the text that is no key loses it at the next run" do
     %{"localhost" => id} = sites()
     seed(id)
     scope = [tenant: id, authorize?: false]
     connection = MishkaCommerce.pay_connection!("stripe", scope)
-    keys = %{"secret_key" => Secret.seal("a-sample-and-no-key")}
+    at = Secret.place(connection, :test_keys, "secret_key")
+    keys = %{"secret_key" => Secret.seal("a-sample-and-no-key", at)}
     Ash.Seed.update!(connection, %{test_keys: keys}, tenant: id)
     seed(id)
     assert MishkaCommerce.pay_connection!("stripe", scope).test_keys == %{}

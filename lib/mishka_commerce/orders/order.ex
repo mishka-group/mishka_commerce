@@ -55,7 +55,8 @@ defmodule MishkaCommerce.Orders.Order do
     fragments: [
       MishkaCommerce.Resources.Fragments.OrderPolicies,
       MishkaCommerce.Orders.Fragments.OrderMoves,
-      MishkaCommerce.Orders.Fragments.OrderTable
+      MishkaCommerce.Orders.Fragments.OrderTable,
+      MishkaCommerce.Custom.Fragments.OnOrders
     ]
 
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
@@ -64,6 +65,7 @@ defmodule MishkaCommerce.Orders.Order do
   alias MishkaCommerce.Buyers.Calculations.InOtherLetters
   alias MishkaCommerce.Buyers.{Customer, Helpers}
   alias MishkaCommerce.Carts.Snapshot
+  alias MishkaCommerce.Custom.Helpers.Follow
   alias MishkaCommerce.Events
   alias MishkaCommerce.Offers.Applied
   alias MishkaCommerce.Orders.Actions.MadeByHand
@@ -118,6 +120,7 @@ defmodule MishkaCommerce.Orders.Order do
     :discounts,
     :custom,
     :payment_way,
+    :paid_before,
     :placed_at,
     :step_id,
     :step_key,
@@ -149,12 +152,20 @@ defmodule MishkaCommerce.Orders.Order do
     :risk,
     :risk_answered_at,
     :held_for,
-    :unpaid_until
+    :unpaid_until,
+    :paid_before
   ]
 
   postgres do
     table "mishka_commerce_orders"
     repo Application.compile_env!(:mishka_cms_core, :repo)
+
+    custom_statements do
+      statement :custom_fields do
+        up Follow.up("mishka_commerce_orders", :order)
+        down Follow.down("mishka_commerce_orders")
+      end
+    end
 
     references do
       reference :site, on_delete: :delete
@@ -352,6 +363,11 @@ defmodule MishkaCommerce.Orders.Order do
       argument :id, :uuid, allow_nil?: false
       argument :snapshot, :struct, allow_nil?: false, constraints: [instance_of: Snapshot]
       argument :way, :string
+
+      argument :paid_before, :boolean,
+        default: false,
+        description: "The person has its money already."
+
       run MadeByHand
     end
 
@@ -494,9 +510,11 @@ defmodule MishkaCommerce.Orders.Order do
       allow_nil? false
       default %{}
       public? true
+      sensitive? true
       filterable? false
       sortable? false
-      description "What plugins of the store keep with it, names as given."
+
+      description "What plugins of the store keep with it, names as given, and what it has in the custom fields of the store (`MishkaCommerce.Custom.Field`)."
     end
 
     attribute :payment_way, :string do
@@ -504,6 +522,16 @@ defmodule MishkaCommerce.Orders.Order do
       constraints max_length: 60
 
       description "The key of the way the buyer picked, or of the first that paid an order made by hand. None for an order that costs nothing."
+    end
+
+    attribute :paid_before, :boolean do
+      allow_nil? false
+      public? true
+      filterable? false
+      sortable? false
+      default false
+
+      description "Whether the person who made it by hand had its money already. Its buyer is then never asked for it, not even in the moment before it is marked as paid."
     end
 
     attribute :placed_at, :utc_datetime_usec do

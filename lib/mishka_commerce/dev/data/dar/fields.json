@@ -17,6 +17,11 @@
       "Light",
       "Medium",
       "Dark"
+    ],
+    "values": [
+      "Medium",
+      "Dark",
+      "Light"
     ]
   },
   {
@@ -38,6 +43,12 @@
       "Yemen",
       "Colombia",
       "Blend"
+    ],
+    "values": [
+      "Ethiopia",
+      "Yemen",
+      "Colombia",
+      "Blend"
     ]
   },
   {
@@ -54,7 +65,12 @@
     ],
     "needs_plugin": null,
     "translated": true,
-    "choices": []
+    "choices": [],
+    "values": [
+      "Dark chocolate, cardamom and orange peel.",
+      "Jasmine and ripe peach.",
+      "Toasted almond and date."
+    ]
   },
   {
     "key": "alt",
@@ -69,7 +85,12 @@
     ],
     "needs_plugin": null,
     "translated": false,
-    "choices": []
+    "choices": [],
+    "values": [
+      1950,
+      2100,
+      1700
+    ]
   },
   {
     "key": "roasted",
@@ -85,7 +106,12 @@
     ],
     "needs_plugin": null,
     "translated": false,
-    "choices": []
+    "choices": [],
+    "values": [
+      "2026-12-08",
+      "2026-12-14",
+      "2026-12-18"
+    ]
   },
   {
     "key": "window",
@@ -106,6 +132,10 @@
       "Morning",
       "Afternoon",
       "Evening"
+    ],
+    "values": [
+      "Morning",
+      "Evening"
     ]
   },
   {
@@ -121,7 +151,11 @@
     ],
     "needs_plugin": null,
     "translated": false,
-    "choices": []
+    "choices": [],
+    "values": [
+      "Corner Roasters",
+      "Majlis Coffee"
+    ]
   },
   {
     "key": "licence",
@@ -150,6 +184,10 @@
     ],
     "needs_plugin": null,
     "translated": true,
-    "choices": []
+    "choices": [],
+    "values": [
+      "Roasted on Sundays and sent on Mondays.",
+      "A gift for every table."
+    ]
   }
 ]

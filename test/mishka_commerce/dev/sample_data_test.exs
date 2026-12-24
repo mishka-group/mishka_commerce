@@ -15,7 +15,7 @@ defmodule MishkaCommerce.Dev.SampleDataTest do
   end
 
   test "every store has every topic, and what its rows name is there" do
-    assert length(Samples.topics()) == 15
+    assert length(Samples.topics()) == 16
 
     for %{key: key, languages: [own | _]} <- Samples.stores() do
       for topic <- Samples.topics(), do: refute(Samples.rows(key, topic) == [])

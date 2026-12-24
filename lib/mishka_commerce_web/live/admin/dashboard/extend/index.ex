@@ -140,7 +140,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Extend.Index do
       %{
         label: if(site_id, do: gettext("On in this store"), else: gettext("On in a store")),
         value: Localized.number(on(plugins)),
-        note: off_note(length(plugins) - on(plugins)),
+        note: PluginWords.off_of(length(plugins) - on(plugins), length(plugins)),
         icon: "check",
         tone: :ok,
         testid: "commerce-extend-stat-on"
@@ -163,9 +163,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Extend.Index do
       }
     ]
   end
-
-  defp off_note(0), do: gettext("every one is on")
-  defp off_note(count), do: gettext("{$plugins} off", plugins: PluginWords.plugins(count))
 
   defp only_options(plugins) do
     [

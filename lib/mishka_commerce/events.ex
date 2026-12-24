@@ -16,7 +16,7 @@ defmodule MishkaCommerce.Events do
       `MishkaCommerce.Plugins.all/2`;
     * a **question** (`questions/0`): asked with `MishkaCommerce.PluginRun.ask/4` before Commerce
       does something, and its answer is read;
-    * a **notice** (`notices/0`): told with `MishkaCommerce.PluginRun.tell/3` after it happened.
+    * a **notice** (`notices/0`): told with `MishkaCommerce.PluginRun.tell/4` after it happened.
 
   `MishkaCommerce.Hooks.Notices` gives the notices to the installer's list of events, which Mishka
   Automation offers as what a workflow starts on, so a new one needs nothing more.

@@ -20,6 +20,8 @@ defmodule MishkaCommerceWeb.Shared.LiveSwitch do
   the first change is read at once, and the later ones together at the end of them. That needs the `every:` of the core's
   `LivePage.follow/3`; a core without it reads once for each burst. `config :mishka_commerce, live_every: 1_000` sets
   another time, in milliseconds.
+
+  What the reader does themself does not wait for that: a page reads again as it says what a press did.
   """
 
   use Phoenix.Component

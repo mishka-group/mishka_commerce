@@ -16,11 +16,19 @@ Find the placeholders in code with:
 grep -rn "# TODO" lib
 ```
 
+## Custom fields and rules
+
+- A rule cannot wait for: "an order has a note", "a parcel is slow", since nothing tells them. Hide cash on delivery, a support task, and first in
+  the list to pack are no steps, since nothing is behind them. Each is a line in `Moments` or `Steps` when its lane lands (#57).
+- The export of the list of fields and of rules, and the import of records of a type, come with the Io lane (8.1).
+- `commerce:fields:records`, a plugin that brings a kind of record of its own, is not told yet (#56).
+- A custom field is no filter of the list of orders.
+
 ## The menu
 
 - Each lane puts its own pages under the parent of #3's table: Live view and Reports under Overview; Fulfilment,
   Returns and Abandoned carts under Orders; Segments under Customers; Tax and Payouts under
-  Payments; Order flow, Rules, Custom fields and Developers under Extend; Stores and Plan and
+  Payments; Stores and Plan and
   usage under Settings.
 - Who may open Stock and not Products (the ready set `packer`) has no Stock in the menu with the core of Hex (0.0.10);
   the page opens by its address. The core's next release moves it up (mishka_cms_core #235): then raise the
@@ -84,10 +92,10 @@ grep -rn "# TODO" lib
 - Whether a product may go live with no photo at all, drawn as its tile, is the owner's to say. Now it needs one (`Sellable`), and only one
   whose picture was thrown away stands without.
 - The editor has no box for a variant's barcode or its low mark (both are kept, and Stock sets the low mark) (#31).
-- Draw when their lanes land, in the editor: custom fields, "Ask Automation" (#31).
+- Draw when their lanes land, in the editor: "Ask Automation" (#31).
 - A plugin's kind cannot keep a key on a product: `kind_data` is not sealed, so the save refuses it. Sealing it needs
   `SealSecrets` for the product and for its variants, inside the save of `content:`.
-- With their lanes: the custom fields' card, the payment fee of "Money on one unit", "Ask Automation".
+- With their lanes: the payment fee of "Money on one unit", "Ask Automation".
 - The phone board (#64) has a live switch and one sheet for price and stock. Here the phone has the page in one column.
 
 ## Order flow
@@ -96,8 +104,6 @@ grep -rn "# TODO" lib
   line that Automation is off. Import / Export (8.1). Extend: "Open the plugin" of a plugin's step (#28): its page is
   `/admin/dashboard/commerce/extend/<key>`.
 - In the place of "Where the steps show" stands "What the buyer follows", until the pages and emails it lists exist (#28).
-- Order flow still stands under Commerce, and Extend is there now: who next opens `orders/area.ex` gives it
-  `parent: "commerce.extend"` and takes it out of `@before_its_parent` in `areas_test.exs`.
 
 ## Orders
 

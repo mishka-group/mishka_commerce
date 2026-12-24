@@ -33,7 +33,7 @@ SPDX-License-Identifier: Apache-2.0
   >
     <:sub>
       <span data-testid="commerce-overview-scope">
-        {(@site_name && gettext("Everything here is of {$store}.", store: @site_name)) ||
+        {(@site_name && gettext("{$store} and nothing else is on this page.", store: @site_name)) ||
           gettext("Everything here is of every store of this install.")}
       </span>
     </:sub>

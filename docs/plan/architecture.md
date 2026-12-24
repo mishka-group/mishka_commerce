@@ -415,7 +415,7 @@ There are three kinds of name (ADR 0001):
 | A **place** on a page | `commerce:<page>:<place>` | drawn through the core's `PageParts` on `"dashboard:page_parts"`. `Events.place/1` maps the name to a page key, a part kind and an area: `commerce:order:side` is page `"commerce.order"`, kind `:panel`, area `"side"` | `commerce:order:side` |
 | A **list** a plugin adds to | `commerce:<area>:<things>` | a plugin kind: a contract module, read through `MishkaCommerce.Plugins.all/2` | `commerce:shipping:rates` |
 | A **question** | `commerce:<record>:before_<verb>` | `PluginRun.ask/4`; the answer is read; fail closed | `commerce:order:before_place` |
-| A **notice** | past tense | `PluginRun.tell/3` after commit; nothing is read | `commerce:order:paid` |
+| A **notice** | past tense | `PluginRun.tell/4` after commit; nothing is read | `commerce:order:paid` |
 
 ### PluginRun
 
@@ -575,9 +575,8 @@ system-only read action (`multitenancy :allow_global`, keyset) with `use_tenant_
 | `:prune` | `OrderEvent` no; `WebhookDelivery`, `HourTotal`, `SearchTerm`, `Cart` (`deleted`, `left` past the store's keep time) | keeps tables small |
 
 **Rules (#57).** A rule is data: `when` an event of `MishkaCommerce.Events`, `if` conditions over the
-event's record, `then` a list of actions. `Custom.Rules.heard/3` is called by `PluginRun.tell/3` for
-every notice, reads the store's rules for that event from an ETS cache keyed by site (filled on
-write, so the hot path reads no table), and queues one job per matching rule. Built-in "then"
+event's record, `then` a list of actions. `Custom.Rules` is a listener of `Extend.Happening`: what happened is
+a row written in its transaction when a rule waits for it, a job hands it over, and one job is queued per matching rule. Built-in "then"
 actions: send a notice through `Notify.deliver/2`, send an email of the store, tag a customer, hold
 an order, and, where Mishka Automation is usable, send it a signal. A rule never runs inside the
 transaction of the thing it heard, and a rule cannot start itself (a depth of 1 is passed along).

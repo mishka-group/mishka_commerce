@@ -167,7 +167,11 @@ _Avoid_: cache (nothing is ever late)
 A live product that buyers find by search alone.
 
 **Custom field**:
-A field a store adds to its records on the Custom fields page (#56), beside **record types** of its own.
+A field a store adds to its records on the Custom fields page (#56). It has a **key** and a **kind** that never change, and a name that does.
+**Deleted** it shows nowhere and the records keep their values, until it is deleted for good.
+
+**Record type**:
+Records of a shop's own kind, such as size charts, with fields of their own. A product picks one of its records.
 
 ## Stock
 
@@ -385,6 +389,7 @@ A buyer's name, email and addresses are removed and the orders stay for the book
 **Rule**:
 When something happens, if a condition holds, then do something, for one store (#57). A **built-in rule**
 is a switch that lives on another page and is listed there too.
+A **run** is what it did once, for one record. To **try it out** is to count what it would have done, and does nothing.
 _Avoid_: workflow (that is Mishka Automation's)
 
 **Report**:

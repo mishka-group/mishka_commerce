@@ -26,6 +26,7 @@ defmodule MishkaCommerce.Catalogue.Domain do
       define :hide_product, action: :hide
       define :archive_product, action: :archive
       define :restore_product, action: :restore
+      define :save_product_fields, action: :save_fields, args: [:custom]
       define :delete_product, action: :destroy
       define :public_products, action: :public_read
       define :public_product, action: :public_get, args: [:id]
@@ -44,6 +45,7 @@ defmodule MishkaCommerce.Catalogue.Domain do
       define :list_variants, action: :read
       define :get_variant, action: :read, get_by: [:id]
       define :reprice_variant, action: :reprice
+      define :save_variant_fields, action: :save_fields, args: [:custom]
       define :set_low_mark, action: :set_low_mark, args: [:low_from]
       define :public_variants, action: :public_by_ids, args: [:ids]
     end
@@ -58,6 +60,7 @@ defmodule MishkaCommerce.Catalogue.Domain do
       define :master_get_collection, action: :master_list, get_by: [:id]
       define :create_collection, action: :create
       define :update_collection, action: :update
+      define :save_collection_fields, action: :save_fields, args: [:custom]
       define :arrange_collection, action: :arrange
       define :show_collection, action: :show
       define :add_to_collection, action: :add_products, args: [:product_ids]

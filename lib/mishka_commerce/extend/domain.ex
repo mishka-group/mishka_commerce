@@ -42,8 +42,13 @@ defmodule MishkaCommerce.Extend.Domain do
       define :add_webhook, action: :create
       define :change_webhook, action: :update
       define :switch_webhook, action: :switch, args: [:on]
+      define :renew_webhook_secret, action: :renew_secret
       define :remove_webhook, action: :remove
       define :webhooks_listening, action: :system_listening, args: [:event]
+    end
+
+    resource MishkaCommerce.Extend.Happening do
+      define :happenings, action: :read
     end
 
     resource MishkaCommerce.Extend.WebhookDelivery do

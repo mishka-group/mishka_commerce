@@ -5,7 +5,7 @@
 defmodule MishkaCommerce.Store.Rule do
   @moduledoc """
   The card "Rules of the store": what Commerce does by itself, as switches and numbers. It has no table. A row is a
-  setting an area defines (`c:MishkaCommerce.Area.settings/0`) with one of the three groups, so a lane adds a rule
+  setting an area defines (`c:MishkaCommerce.Area.settings/0`) with one of the four groups, so a lane adds a rule
   with one definition and reads it with `MishkaCommerce.Settings.get/2`:
 
       Settings.define("commerce.orders.archive", :boolean,
@@ -41,7 +41,7 @@ defmodule MishkaCommerce.Store.Rule do
   alias MishkaCommerceWeb.Parts.Store.RuleRow
   alias MishkaCommerceWeb.Templates.{Actions, Gallery}
 
-  @groups ["orders", "stock", "buyers"]
+  @groups ["orders", "stock", "buyers", "extend"]
 
   mishka_gervaz do
     table do

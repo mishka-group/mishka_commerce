@@ -79,7 +79,7 @@ defmodule MishkaCommerce.Pay.Trouble do
   def sentence(:keys),
     do:
       gettext(
-        "The keys of this provider are missing or cannot be read. Save them again under Payments."
+        "The keys of this provider are missing or cannot be read. Save them under Payments."
       )
 
   def sentence(:keys_refused),

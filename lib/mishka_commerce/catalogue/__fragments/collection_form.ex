@@ -12,7 +12,7 @@ defmodule MishkaCommerce.Catalogue.Fragments.CollectionForm do
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerce.Helpers.StoreField
-  alias MishkaCommerceWeb.FieldTypes.{OtherLanguages, RuleRows}
+  alias MishkaCommerceWeb.FieldTypes.{CustomFields, OtherLanguages, RuleRows}
   alias MishkaCommerceWeb.FormTemplates.TypedPick
   alias MishkaCommerceWeb.Parts.Catalogue.CollectionForms
 
@@ -96,6 +96,15 @@ defmodule MishkaCommerce.Catalogue.Fragments.CollectionForm do
             end
 
             extra %{name: 40, note: 140}
+          end
+        end
+
+        field :custom, CustomFields do
+          options &CustomFields.of_collection/1
+          visible &CustomFields.of_collection?/1
+
+          ui do
+            label fn -> dgettext("mishka_gervaz", "Custom fields") end
           end
         end
 

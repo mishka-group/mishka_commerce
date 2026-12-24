@@ -54,7 +54,7 @@ defmodule MishkaCommerceWeb.Parts.Extend.DeliveryCells do
 
   @doc "The address it went to, and that the webhook is gone when it is."
   @spec to(map()) :: Phoenix.LiveView.Rendered.t()
-  def to(%{webhook: %{url: url, removed_at: removed}}) do
+  def to(%{webhook: %{secret_url: url, removed_at: removed}}) do
     words = String.replace_prefix(url, "https://", "")
     code(if(removed, do: gettext("{$address} (removed)", address: words), else: words), nil)
   end

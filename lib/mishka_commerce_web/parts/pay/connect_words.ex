@@ -121,14 +121,11 @@ defmodule MishkaCommerceWeb.Parts.Pay.ConnectWords do
   def keys(state, key_set) do
     provider = provider(state)
 
-    StructFields.options(state, attribute(key_set),
+    StructFields.options(state, Keys.attribute(key_set),
       struct: Keys.struct_of(provider),
       words: words(provider, state, key_set)
     )
   end
-
-  defp attribute(:test), do: :test_keys
-  defp attribute(:live), do: :live_keys
 
   defp words(provider, %{defaults: %{host: host}, current_user: %{site_id: site_id}}, key_set)
        when is_binary(provider) and is_binary(host) do

@@ -301,7 +301,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
   defp gone(socket), do: Toast.push(socket, :info, gettext("It is not here any more."))
 
   defp offer_undo(socket, tone, words, undo),
-    do: Toast.push(socket, tone, words, undo: undo, ms: @undo_ms)
+    do: did(socket, tone, words, undo: undo, ms: @undo_ms)
+
+  defp did(socket, tone, words, opts \\ []),
+    do: socket |> all_again() |> Toast.push(tone, words, opts)
 
   ## What the lists and the forms tell the page
 
@@ -354,8 +357,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
         count: form.low_from
       )
 
-    new_socket = socket |> all_again() |> Toast.push(:ok, words)
-    {:noreply, new_socket}
+    {:noreply, did(socket, :ok, words)}
   end
 
   def handle_info({:form_saved, :create, %MoveForm{} = form}, socket) do
@@ -378,7 +380,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
         day: Localized.date(batch.expected_on, :MMMd)
       )
 
-    {:noreply, Toast.push(socket, :ok, words)}
+    {:noreply, did(socket, :ok, words)}
   end
 
   def handle_info({:form_saved, :create, %Location{} = place}, socket) do
@@ -391,9 +393,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
   end
 
   def handle_info({:form_saved, :update, %Location{name: name}}, socket),
-    do:
-      {:noreply,
-       Toast.push(socket, :ok, gettext("The place is called {$place} now.", place: name))}
+    do: {:noreply, did(socket, :ok, gettext("The place is called {$place} now.", place: name))}
 
   def handle_info({:toast_undo, undo}, socket), do: {:noreply, undo(socket, undo)}
   def handle_info(_message, socket), do: {:noreply, socket}
@@ -443,8 +443,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
   end
 
   defp cancelled(socket, batch),
-    do:
-      Toast.push(socket, :info, gettext("{$batch} is not expected any more.", batch: batch.name))
+    do: did(socket, :info, gettext("{$batch} is not expected any more.", batch: batch.name))
 
   ## Undo
 
@@ -475,7 +474,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
   defp undone(socket, answers) do
     case Enum.find(answers, &match?({:error, _error}, &1)) do
       nil ->
-        Toast.push(socket, :info, gettext("It is as it was before."))
+        did(socket, :info, gettext("It is as it was before."))
 
       {:error, error} ->
         Failure.log("a change of the stock was not undone", :error, error, [])
