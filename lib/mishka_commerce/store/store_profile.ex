@@ -444,6 +444,12 @@ defmodule MishkaCommerce.Store.StoreProfile do
              )
     end
 
+    update :system_next_credit_note do
+      description "Takes the next number of a credit note."
+      accept []
+      change atomic_update(:last_credit_note_number, expr(last_credit_note_number + 1))
+    end
+
     update :system_set_up do
       description "Gives a store that is being set up its details, the currency too, and opens it."
       require_atomic? false
@@ -461,7 +467,7 @@ defmodule MishkaCommerce.Store.StoreProfile do
       authorize_if always()
     end
 
-    policy action([:system_set_up, :system_next_number]) do
+    policy action([:system_set_up, :system_next_number, :system_next_credit_note]) do
       forbid_if always()
     end
   end
@@ -484,9 +490,10 @@ defmodule MishkaCommerce.Store.StoreProfile do
     publish_all :create, ["area", "store", "created"]
 
     publish_all :update, ["store_profile", [nil, :site_id], "updated"],
-      except: [:system_next_number]
+      except: [:system_next_number, :system_next_credit_note]
 
-    publish_all :update, ["area", "store", "changed"], except: [:system_next_number]
+    publish_all :update, ["area", "store", "changed"],
+      except: [:system_next_number, :system_next_credit_note]
   end
 
   attributes do

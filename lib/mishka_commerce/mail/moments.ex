@@ -19,6 +19,7 @@ defmodule MishkaCommerce.Mail.Moments do
   | `paylink` | it was changed and costs more than was paid | change |
   | `welcome` | the first order of a customer is paid | customer |
   | `credit` | a person or a refund gave store credit | line of the credit |
+  | `retok`, `retno` | a return is approved, or declined (`MishkaCommerce.Returns.Changes.Moves`) | yes of it, return |
   | `backask`, `backstock` | somebody asked to be told, and the product is back | time they asked |
 
   What another part of Commerce or a plugin sends goes through `MishkaCommerce.Mail.post/3`.
@@ -40,6 +41,7 @@ defmodule MishkaCommerce.Mail.Moments do
   alias MishkaCommerce.Orders.Order
   alias MishkaCommerce.Orders.Signals.{OrderChanged, OrderMoved}
   alias MishkaCommerce.Pay.Keys
+  alias MishkaCommerce.Returns
   alias MishkaCommerce.Stock.BackInStockRequest
   alias MishkaCommerce.Stock.WaitingSignals.{BuyerAsked, BuyerWaited}
 
@@ -135,11 +137,14 @@ defmodule MishkaCommerce.Mail.Moments do
     do: state != :ended and stage in [:shipped, :delivered] and sent_out?(order)
 
   def still?("delivered", %{} = order), do: due?("delivered", order)
+  def still?("retok", %{} = order), do: Returns.approved(order) != nil
   def still?(_told_anyway, _order), do: true
 
   @doc "The seconds an email waits before it goes: a step of an order can be taken back for a moment."
   @spec wait(String.t()) :: non_neg_integer()
-  def wait(email) when email in ["shipped", "delivered", "pickready"], do: @step_waits
+  def wait(email) when email in ["shipped", "delivered", "pickready", "retok"],
+    do: @step_waits
+
   def wait(_now), do: 0
 
   defp sent_out?(%{delivery: delivery} = order), do: delivery != nil and not Path.pickup?(order)

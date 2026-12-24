@@ -64,15 +64,30 @@ defmodule MishkaCommerce.Delivery.Resend do
     first = Follow.order(parcel.order_id, site_id)
 
     with :ok <- may(parcel),
-         {:ok, snapshot} <- snapshot(first, parcel),
-         {:ok, order} <- placed(parcel, snapshot, opts) do
+         {:ok, snapshot} <- snapshot(first, packed(parcel.id, site_id)),
+         {:ok, order} <-
+           placed(press("resend:#{parcel.id}:#{parcel.resent_order_id}"), snapshot, opts) do
       kept(parcel, first, order, opts[:actor])
       {:ok, order}
     end
   end
 
-  defp placed(parcel, snapshot, opts) do
-    case MishkaCommerce.place_order_by_hand(press(parcel), snapshot, %{way: nil}, opts) do
+  @doc """
+  Sends `pieces` of an order once more, how many by the id of their line, by an order that costs nothing. `press:` names the press, so
+  the same one twice is one order, and `by:` is the person who may do it, as whoever asks has seen.
+  """
+  @spec again(struct(), %{String.t() => pos_integer()}, keyword()) ::
+          {:ok, struct()} | {:error, String.t() | term()}
+  def again(%{site_id: site_id} = order, pieces, opts) do
+    with {:ok, snapshot} <- snapshot(order, units(pieces, site_id)) do
+      opts[:press]
+      |> press()
+      |> placed(snapshot, tenant: site_id, actor: opts[:by], authorize?: false)
+    end
+  end
+
+  defp placed(press, snapshot, opts) do
+    case MishkaCommerce.place_order_by_hand(press, snapshot, %{way: nil}, opts) do
       {:ok, order} -> {:ok, order}
       {:refuse, sentence} -> {:error, sentence}
       {:error, error} -> {:error, error}
@@ -80,12 +95,12 @@ defmodule MishkaCommerce.Delivery.Resend do
     end
   end
 
-  defp press(%{id: id, resent_order_id: before}) do
-    <<name::binary-size(16), _rest::binary>> = :crypto.hash(:sha256, "resend:#{id}:#{before}")
+  defp press(name) do
+    <<name::binary-size(16), _rest::binary>> = :crypto.hash(:sha256, name)
     Ecto.UUID.load!(name)
   end
 
-  defp snapshot(order, %{id: id, site_id: site_id}) do
+  defp snapshot(order, lines) do
     nothing = Amount.of(order.total.currency, 0)
 
     %{
@@ -98,7 +113,7 @@ defmodule MishkaCommerce.Delivery.Resend do
       delivery: way(order.delivery),
       items: nothing,
       total: nothing,
-      lines: for({line, units} <- packed(id, site_id), do: line(line, units, nothing))
+      lines: for({line, units} <- lines, do: line(line, units, nothing))
     }
     |> Map.reject(fn {_name, value} -> value in [nil, ""] end)
     |> Shapes.to_data()
@@ -123,12 +138,14 @@ defmodule MishkaCommerce.Delivery.Resend do
   end
 
   defp packed(shipment_id, site_id) do
-    units =
-      ShipmentLine
-      |> Ash.Query.filter(shipment_id == ^shipment_id)
-      |> Ash.read!(tenant: site_id, authorize?: false)
-      |> Map.new(&{&1.order_line_id, &1.quantity})
+    ShipmentLine
+    |> Ash.Query.filter(shipment_id == ^shipment_id)
+    |> Ash.read!(tenant: site_id, authorize?: false)
+    |> Map.new(&{&1.order_line_id, &1.quantity})
+    |> units(site_id)
+  end
 
+  defp units(units, site_id) do
     ids = Map.keys(units)
 
     OrderLine

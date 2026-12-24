@@ -183,12 +183,28 @@ defmodule MishkaCommerce.Mail.Kind do
           key: "retok",
           heading: "Your return is approved",
           text: "Print the label, put it on the box and hand it to the courier.",
+          instead: %{
+            no_label: "Pack it well. The shop tells you how to send it.",
+            shop: "Bring it to the shop in its opening hours. You need no label.",
+            keep: "Keep it. You do not have to send anything back.",
+            another_way: "Pack it well. The shop tells you how it comes back."
+          },
           label: gettext("Your return is approved"),
           goes: gettext("With the label to send it back"),
           icon: "box",
           group: "returns",
-          button: "Print the label",
-          later: true
+          button: "Print the label"
+        },
+        %{
+          key: "retno",
+          heading: "Your return is not taken",
+          text: "The shop cannot take it back. {reason}",
+          label: gettext("Your return is not taken"),
+          goes: gettext("When a return is declined, with your reason"),
+          icon: "x",
+          group: "returns",
+          button: "See the order",
+          words: ["reason"]
         },
         %{
           key: "cart1",

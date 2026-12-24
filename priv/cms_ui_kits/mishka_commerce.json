@@ -2048,6 +2048,94 @@
         }
       ],
       "body": null,
+      "dependencies": [
+        "commerce-field"
+      ],
+      "description": "Lets the buyer behind a link of an email ask to send something of the order back, and says what became of what they sent back.",
+      "examples": [],
+      "extra": {
+        "icon": "box",
+        "ui_kit": "mishka_commerce"
+      },
+      "format": "heex",
+      "helpers": [
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site_id])",
+          "name": "site_id"
+        },
+        {
+          "args": "",
+          "code": "__MODULE__.__component_information__([:private, :site])",
+          "name": "site_name"
+        },
+        {
+          "args": "assigns",
+          "code": "MishkaCommerce.Storefront.behind_link(site_id(), assigns, assigns[:preview], [:order])",
+          "name": "behind"
+        }
+      ],
+      "name": "commerce-order-return",
+      "permissions": [],
+      "precompile": false,
+      "priority": 0,
+      "required": false,
+      "site_id": null,
+      "slots": [],
+      "stateful": false,
+      "type": "media",
+      "template": "<section\n  :for={link <- behind(assigns)}\n  :if={link.back}\n  {@rest}\n  id=\"commerce-return\"\n  data-role=\"commerce-order-return\"\n  class=\"flex flex-col gap-5 text-fg dark:text-fg-dark\"\n>\n  <p\n    :if={link.done == :asked}\n    role=\"status\"\n    class=\"rounded-2xl bg-sunk px-5 py-4 text-sm font-semibold dark:bg-sunk-dark\"\n  >\n    <bdi>{t(\"Thank you. The shop knows that you want to send something back.\")}</bdi>\n  </p>\n  <p\n    :if={link.done == :refused}\n    role=\"alert\"\n    class=\"rounded-2xl bg-warn-wash px-5 py-4 text-sm text-warn-ink dark:bg-warn-wash-dark dark:text-warn-ink-dark\"\n  >\n    <bdi>{t(\"That did not work. Choose how many you send back and why, and try again.\")}</bdi>\n  </p>\n  <article\n    :for={sent <- link.back.past}\n    data-role=\"commerce-sent-back\"\n    class=\"flex flex-col gap-2 rounded-2xl border border-edge p-5 sm:p-6 dark:border-edge-dark\"\n  >\n    <h2 class=\"text-sm font-semibold text-dim dark:text-dim-dark\">\n      <bdi>{t(\"You send back\")}</bdi>\n    </h2>\n    <p :for={piece <- sent.pieces} class=\"font-semibold break-words\"><bdi>{piece}</bdi></p>\n    <p class=\"leading-relaxed\"><bdi>{sent.told}</bdi></p>\n    <p :if={sent.why} class=\"leading-relaxed text-dim dark:text-dim-dark\">\n      <bdi>{sent.why}</bdi>\n    </p>\n    <a\n      :if={sent.label}\n      href={sent.label}\n      target=\"_blank\"\n      rel=\"noopener noreferrer nofollow\"\n      class=\"flex min-h-12 w-full items-center justify-center rounded-xl border border-fg px-6 text-base font-semibold dark:border-fg-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\"\n    >\n      <bdi>{t(\"Print the label\")}</bdi>\n    </a>\n  </article>\n  <details\n    :if={link.back.pieces != []}\n    open={link.done == :refused}\n    class=\"rounded-2xl border border-edge p-5 sm:p-6 dark:border-edge-dark\"\n  >\n    <summary class=\"flex min-h-11 cursor-pointer items-center text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\">\n      <bdi>{t(\"Send something back\")}</bdi>\n    </summary>\n    <form method=\"post\" action={link.back_action} class=\"mt-4 flex flex-col gap-5\">\n      <fieldset class=\"flex flex-col gap-3\">\n        <legend class=\"mb-2 text-sm text-dim dark:text-dim-dark\">\n          <bdi>{t(\"How many of each do you send back?\")}</bdi>\n        </legend>\n        <.component\n          :for={piece <- link.back.pieces}\n          component_name=\"commerce-field\"\n          site={site_name()}\n          kind=\"pick\"\n          name={\"pieces[\" <> piece.id <> \"]\"}\n          label={Enum.join(Enum.filter([piece.name, piece.note], & &1), \", \")}\n          choices={piece.units}\n        />\n      </fieldset>\n      <.component\n        component_name=\"commerce-field\"\n        site={site_name()}\n        kind=\"pick\"\n        name=\"reason\"\n        label={t(\"Why do you send it back?\")}\n        choices={link.back.reasons}\n        needed={true}\n      />\n      <fieldset :if={length(link.back.wants) > 1} class=\"flex flex-col gap-2\">\n        <legend class=\"mb-2 text-sm text-dim dark:text-dim-dark\">\n          <bdi>{t(\"What do you want for it?\")}</bdi>\n        </legend>\n        <.component\n          :for={{{words, value}, place} <- Enum.with_index(link.back.wants)}\n          component_name=\"commerce-field\"\n          site={site_name()}\n          kind=\"choice\"\n          name=\"wants\"\n          value={value}\n          label={words}\n          checked={place == 0}\n        />\n      </fieldset>\n      <fieldset :if={length(link.back.ways) > 1} class=\"flex flex-col gap-2\">\n        <legend class=\"mb-2 text-sm text-dim dark:text-dim-dark\">\n          <bdi>{t(\"How do you send it back?\")}</bdi>\n        </legend>\n        <.component\n          :for={{{words, value}, place} <- Enum.with_index(link.back.ways)}\n          component_name=\"commerce-field\"\n          site={site_name()}\n          kind=\"choice\"\n          name=\"way\"\n          value={value}\n          label={words}\n          checked={place == 0}\n        />\n      </fieldset>\n      <.component\n        component_name=\"commerce-field\"\n        site={site_name()}\n        kind=\"area\"\n        name=\"words\"\n        label={t(\"Anything the shop should know?\")}\n        longest={1000}\n      />\n      <button\n        type=\"submit\"\n        class=\"flex min-h-12 w-full items-center justify-center rounded-xl bg-fg px-6 text-base font-semibold text-page dark:bg-fg-dark dark:text-page-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark\"\n      >\n        <bdi>{t(\"Ask to send it back\")}</bdi>\n      </button>\n    </form>\n  </details>\n</section>"
+    },
+    {
+      "active": true,
+      "attrs": [
+        {
+          "name": "preview",
+          "opts": {
+            "default": null,
+            "doc": "The state the page is previewed in, as the page has it in @preview_state. A visitor's page has none."
+          },
+          "type": "any"
+        },
+        {
+          "name": "language",
+          "opts": {
+            "default": "",
+            "doc": "The language to speak. A page hands over its own; left empty, the main one of the shop."
+          },
+          "type": "string"
+        },
+        {
+          "name": "params",
+          "opts": {
+            "default": {},
+            "doc": "What the address asks, as the page has it in @query_params."
+          },
+          "type": "any"
+        },
+        {
+          "name": "current_user",
+          "opts": {
+            "default": null,
+            "doc": "Who is signed in. Everything is read as them, and as a guest without one."
+          },
+          "type": "any"
+        },
+        {
+          "name": "page_source",
+          "opts": {
+            "default": null,
+            "doc": "What the page read already, so the block does not read it again."
+          },
+          "type": "any"
+        },
+        {
+          "name": "rest",
+          "opts": {},
+          "type": "global"
+        }
+      ],
+      "body": null,
       "dependencies": [],
       "description": "The parcels of the order behind a link of an email: how far each one is, what is in it and the courier's number, or the place and the code to fetch it. It says nothing about the buyer.",
       "examples": [],

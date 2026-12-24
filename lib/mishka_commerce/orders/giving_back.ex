@@ -19,7 +19,7 @@ defmodule MishkaCommerce.Orders.GivingBack do
 
   require Ash.Query
 
-  alias MishkaCommerce.{Amount, Events, Pay}
+  alias MishkaCommerce.{Amount, Events, Pay, PluginRun}
   alias MishkaCommerce.Orders.{Counting, Facts, Order, Paying}
   alias MishkaCommerce.Pay.{Figures, Payment}
   alias MishkaCommerce.Resources.Changes.Ask
@@ -66,9 +66,10 @@ defmodule MishkaCommerce.Orders.GivingBack do
     amount = amount || left
 
     with :ok <- fits(amount, left),
-         :ok <- may(order, amount) do
+         :ok <- allowed(order, amount) do
       answer = sent(order, amount, about)
-      _or_by_the_job = Counting.count(order.id, order.site_id)
+      counted = Counting.count(order.id, order.site_id)
+      told(answer, counted)
       answer
     end
   end
@@ -89,13 +90,20 @@ defmodule MishkaCommerce.Orders.GivingBack do
     end
   end
 
-  defp may(%{site_id: site_id} = order, amount) do
-    asked = %{order: Facts.of(order), amount: amount}
+  defp told({:ok, amount}, {:ok, %Order{site_id: site_id} = order}),
+    do: PluginRun.tell(Events.refund_sent(), %{order: Facts.of(order), amount: amount}, site_id)
 
-    case Ask.ask(Events.order_before_refund(), asked, site_id, :amount) do
-      {:ok, _context} -> :ok
-      {:error, refusal} -> {:error, refusal}
-    end
+  defp told(_stopped, _order), do: :ok
+
+  @doc "Asks the plugins whether `amount` may go back, for the return `return_id` when it is for one."
+  @spec allowed(struct(), Money.t(), String.t() | nil) :: :ok | {:error, Exception.t()}
+  def allowed(%{site_id: site_id} = order, amount, return_id \\ nil) do
+    asked = %{order: Facts.of(order), amount: amount}
+    of_return = Map.put(asked, :return_id, return_id)
+
+    with {:ok, _context} <- Ask.ask(Events.order_before_refund(), asked, site_id, :amount),
+         {:ok, _context} <- Ask.ask(Events.refund_before_send(), of_return, site_id, :amount),
+         do: :ok
   end
 
   defp sent(order, amount, about) do

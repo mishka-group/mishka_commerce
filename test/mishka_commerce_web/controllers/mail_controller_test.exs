@@ -13,16 +13,21 @@ defmodule MishkaCommerceWeb.MailControllerTest do
   use MishkaCommerce.ConnCase, async: false
 
   import MishkaCommerce.Test.Storefront, only: [furnished: 1, shop_pages: 1, shop_pages: 2]
+  import MishkaCommerce.Test.{Parcels, Returns}
+  import MishkaCommerce.Test.Sales, only: [now: 2]
+  import MishkaCommerce.Test.Stock, only: [stocked: 3]
   import Plug.Conn, only: [get_resp_header: 2]
 
   alias MishkaCmsCore.Runtime.{HeadCodes, Languages, LiveViewHelpers, PageSource, Translations}
   alias MishkaCmsCore.Runtime.States.WebRunTimeMetaDataState
+  alias MishkaCmsCore.Test.Text
   alias MishkaCommerce.Mail
   alias MishkaCommerce.Mail.{Hooks, Letter, LinkPages, Links}
   alias MishkaCommerce.Orders.Placing
+  alias MishkaCommerce.Returns.{Delivered, Rules}
   alias MishkaCommerce.Store.Mailboxes
   alias MishkaCommerce.Storefront.{BlockSource, Pages}
-  alias MishkaCommerce.Test.{Sales, World}
+  alias MishkaCommerce.Test.{Catalogue, Sales, World}
 
   @moduletag :store
 
@@ -223,6 +228,91 @@ defmodule MishkaCommerceWeb.MailControllerTest do
     assert master |> get(pay) |> led(302) =~ "/pay/"
     assert master |> post(pay, %{}) |> led(303)
     assert master |> post("/commerce/back-in-stock/confirm/nobody", %{}) |> led(303)
+  end
+
+  describe "something of an order that arrived" do
+    setup %{world: world, site: site} do
+      world =
+        world
+        |> World.person(:owner)
+        |> Catalogue.live(:mug)
+        |> stocked(:mug, 9)
+        |> bought(:order, mug: 3)
+        |> arrives(:order)
+
+      key = key(site, World.thing(world, :order))
+      %{world: world, key: key, piece: hd(now(world, :order).lines).id}
+    end
+
+    defp shown(key, context),
+      do: context.guest |> get("/commerce/emails/order/" <> key) |> led(302) |> drawn(context)
+
+    defp asks(key, context, facts) do
+      context.guest
+      |> post("/commerce/emails/return/" <> key, facts)
+      |> led(303)
+      |> drawn(context)
+      |> Text.unmarked()
+    end
+
+    test "is sent back by a form with the reasons and the ways of the store", context do
+      %{key: key, piece: line, world: world} = context
+      html = shown(key, context)
+      assert html =~ "Send something back"
+      assert html =~ "pieces[#{line}]"
+      assert html =~ "I changed my mind"
+      refute html =~ "Changed their mind"
+
+      sent = %{"pieces" => %{line => "2"}, "reason" => "faulty", "words" => "It hums."}
+      html = asks(key, context, Map.merge(sent, %{"wants" => "another", "way" => "label"}))
+      assert html =~ "The shop knows that you want to send something back."
+      assert html =~ "2 × "
+      assert html =~ "The shop looks at it and writes to you."
+      refute html =~ "It hums."
+
+      [return] = Delivered.returns(now(world, :order))
+      assert %{state: :asked, asked_by: :buyer, wants: :another, reason: "faulty"} = return
+      assert [%{quantity: 2}] = return.lines
+
+      assert asks(key, context, sent) =~ "That did not work."
+      assert [_only_one] = Delivered.returns(now(world, :order))
+    end
+
+    test "goes on being told, up to the no of the store", %{key: key, world: world} = context do
+      world = world |> buyer_asks(:back, :order, mug: 1) |> does_return(:approve, :back)
+      assert shown(key, context) =~ "Print the label, put it on the box"
+
+      world
+      |> buyer_asks(:other, :order, mug: 2)
+      |> does_return(:decline, :other, %{decline_reason: "It was used."})
+
+      html = shown(key, context)
+      assert html =~ "The shop does not take it back."
+      assert html =~ "It was used."
+    end
+
+    test "is not taken without a thing, a reason or an order of the key", context do
+      %{key: key, piece: line, world: world} = context
+
+      for sent <- [
+            %{},
+            %{"pieces" => "x", "reason" => "faulty"},
+            %{"pieces" => %{line => "0"}, "reason" => "faulty"},
+            %{"pieces" => %{line => "4"}, "reason" => "faulty"},
+            %{"pieces" => %{line => "1"}, "reason" => "nothing"},
+            %{"pieces" => %{line => "1"}, "reason" => "faulty", "wants" => "gold"},
+            %{"pieces" => %{Ash.UUIDv7.generate() => "1"}, "reason" => "faulty"}
+          ],
+          do: assert(asks(key, context, sent) =~ "That did not work.", inspect(sent))
+
+      assert context.guest |> post("/commerce/emails/return/nobody", %{}) |> response(303)
+      assert Delivered.returns(now(world, :order)) == []
+    end
+
+    test "is not offered when the days are over", %{key: key, store: store} = context do
+      MishkaCommerce.Test.put!(store, Rules.key(:days), 0)
+      refute shown(key, context) =~ "Send something back"
+    end
   end
 
   test "a key nobody has reads as one that worked", %{guest: guest} = context do

@@ -24,7 +24,9 @@ defmodule MishkaCommerce.Mail.Hooks.Page.Preview do
 
   def call(given), do: {:reply, given}
 
-  defp states(:order), do: [{"order", gettext("An order")}]
+  defp states(:order),
+    do: [{"order", gettext("An order")}, {"back", gettext("Something to send back")}]
+
   defp states(:pay), do: [{"pay", gettext("To be paid")}]
 
   defp states(:stop),

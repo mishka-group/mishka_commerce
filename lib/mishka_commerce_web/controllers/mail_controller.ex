@@ -11,6 +11,7 @@ defmodule MishkaCommerceWeb.MailController do
   |---|---|---|
   | `/commerce/emails/order/:token` | to the page of the order | |
   | `/commerce/emails/pay/:token` | to the page where it is paid | to the page of the provider, by `way` |
+  | `/commerce/emails/return/:token` | | asks to send something of the order back |
   | `/commerce/emails/stop/:token` | to the page that asks | stops every email that is not about an order, or lets them come `again` |
   | `/commerce/back-in-stock/confirm/:token` | to the page that asks | says yes to being told |
 
@@ -27,6 +28,8 @@ defmodule MishkaCommerceWeb.MailController do
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCommerce.Mail.{BehindLink, LinkPages}
   alias MishkaCommerce.Mail.Hooks.Page.Headers
+  alias MishkaCommerce.Returns
+  alias MishkaCommerce.Returns.Offer
   alias MishkaCommerce.Storefront.Address
   alias MishkaCommerceWeb.Shared.StoreHost
 
@@ -46,6 +49,21 @@ defmodule MishkaCommerceWeb.MailController do
     else
       :error -> to_page(conn, 303, :pay, key, params["l"], "failed")
     end
+  end
+
+  @doc "Asks to send pieces of the order back, by the rules of the store (`MishkaCommerce.Returns.ask/2`)."
+  @spec asks_back(Plug.Conn.t(), map()) :: Plug.Conn.t()
+  def asks_back(conn, %{"token" => key} = params) do
+    done =
+      with {:ok, _letter, order} <- BehindLink.order(key, tenant(conn)),
+           {:ok, given} <- Offer.asked(params),
+           {:ok, _return} <- Returns.ask(order, given) do
+        "asked"
+      else
+        _refused -> "refused"
+      end
+
+    to_page(conn, 303, :order, key, params["l"], done)
   end
 
   @doc "Stops the emails, or lets them come again with `again`."

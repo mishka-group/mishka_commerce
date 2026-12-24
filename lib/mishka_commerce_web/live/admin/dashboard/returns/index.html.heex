@@ -1,0 +1,144 @@
+<%!--
+SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+
+SPDX-License-Identifier: Apache-2.0
+--%>
+
+<div class="mk-page flex flex-col gap-4" data-testid="commerce-returns-page">
+  <Components.design_styles
+    nonce={assigns[:csp_nonce]}
+    page={__MODULE__}
+    user={@current_user}
+    counts={assigns[:sidebar_counts]}
+  />
+  <Components.page_head
+    title={gettext("Returns")}
+    live_held={@live_held}
+    crumbs={[
+      %{label: gettext("Commerce"), navigate: path(@socket, "/admin/dashboard/commerce")},
+      %{label: gettext("Returns")}
+    ]}
+    testid="commerce-returns-head"
+  >
+    <:sub>{sub(@counts)}</:sub>
+    <:actions>
+      <Components.action_button
+        :if={@rules}
+        icon="gear"
+        phx-click={FormWindow.open(@ids.rules)}
+        aria-haspopup="dialog"
+        data-testid="commerce-returns-change-rules"
+      >
+        {gettext("Return rules")}
+      </Components.action_button>
+    </:actions>
+  </Components.page_head>
+
+  <Components.banner
+    :if={is_nil(@rules)}
+    icon="store"
+    title={gettext("All stores")}
+    testid="commerce-returns-all-stores"
+  >
+    {gettext("Each return belongs to one store. Pick a store to see and change its rules.")}
+  </Components.banner>
+
+  <ReturnTiles.tiles counts={@counts} lately={@lately} />
+
+  <.live_component
+    module={Table}
+    id={@ids.table}
+    resource={Return}
+    current_user={@current_user}
+    url_state={@url_state}
+  />
+
+  <div class="grid grid-cols-2 items-start gap-4 max-[980px]:grid-cols-1">
+    <ReturnTiles.reasons lately={@lately} />
+    <ReturnTiles.rules :if={@rules} rules={@rules}>
+      <:tools>
+        <Components.action_button
+          variant={:small}
+          icon="edit"
+          phx-click={FormWindow.open(@ids.rules)}
+          aria-haspopup="dialog"
+          data-testid="commerce-returns-rules-edit"
+        >
+          {gettext("Change")}
+        </Components.action_button>
+      </:tools>
+    </ReturnTiles.rules>
+    <Components.card
+      :if={@rules}
+      title={gettext("The reasons a buyer can pick")}
+      sub={gettext("Change their words, or write your own.")}
+      testid="commerce-returns-reason-list"
+    >
+      <:tools>
+        <Components.action_button
+          variant={:small}
+          icon="plus"
+          phx-click="new_reason"
+          aria-haspopup="dialog"
+          data-testid="commerce-returns-reason-new"
+        >
+          {gettext("Reason")}
+        </Components.action_button>
+      </:tools>
+      <ul class="m-0 flex list-none flex-col p-0">
+        <li
+          :for={reason <- @reasons}
+          class="flex items-center gap-3 border-b border-[#f0efea] py-2.5 last:border-0"
+          data-testid={"commerce-returns-reason-#{reason.key}"}
+        >
+          <span style={reason.colour && "color: #{reason.colour}"} class="inline-flex flex-none">
+            <Components.glyph name={reason.icon} size={17} />
+          </span>
+          <span class="min-w-0 flex-1 text-[12.5px] font-bold [overflow-wrap:anywhere] text-[#17161a]">
+            {ReturnWords.translated(reason.label)}
+            <span class="block text-[11px] font-medium text-[#6f6d68]">{said(reason)}</span>
+          </span>
+          <Components.action_button
+            variant={:small}
+            phx-click="reason"
+            phx-value-key={reason.key}
+            aria-haspopup="dialog"
+            data-testid={"commerce-returns-reason-edit-#{reason.key}"}
+          >
+            {gettext("Change")}
+          </Components.action_button>
+        </li>
+      </ul>
+    </Components.card>
+  </div>
+
+  <.live_component
+    :if={@rules}
+    module={FormWindow}
+    id={@ids.rules}
+    resource={RulesForm}
+    current_user={@current_user}
+    title={gettext("Return rules")}
+    sub={gettext("Buyers read them on their order and before they pay.")}
+    icon="gear"
+    width={600}
+    save={gettext("Save the rules")}
+    defaults={@rules}
+  />
+  <.live_component
+    :if={@rules}
+    module={FormWindow}
+    id={@ids.reason}
+    resource={ReasonForm}
+    current_user={@current_user}
+    title={(@chosen && gettext("Change this reason")) || gettext("A new reason")}
+    sub={gettext("Returns asked for before keep the words they had.")}
+    icon="tag"
+    width={560}
+    save={gettext("Save")}
+    defaults={ReturnFields.reason(@chosen, @current_user.site_id)}
+  />
+
+  <Ask.window question={@question} />
+  <Toast.toasts toasts={@gervaz_toasts} ui={UIAdapter} />
+</div>

@@ -58,6 +58,7 @@ defmodule MishkaCommerce.Mail.Area do
     pressed =
       for {path, action} <- [
             {"/commerce/emails/pay/:token", :go_to_pay},
+            {"/commerce/emails/return/:token", :asks_back},
             {"/commerce/emails/stop/:token", :stopped},
             {"/commerce/back-in-stock/confirm/:token", :confirmed}
           ],

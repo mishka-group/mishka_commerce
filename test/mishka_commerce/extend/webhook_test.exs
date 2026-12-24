@@ -364,7 +364,7 @@ defmodule MishkaCommerce.Extend.WebhookTest do
     url = thing(world, :hook).secret_url
     assert_refused(hook(world, %{secret_url: url}), "This address is on the list already.")
     assert_refused(hook(world, %{events: []}), "Pick at least one event.")
-    assert_refused(hook(world, %{events: ["return.opened"]}))
+    assert_refused(hook(world, %{events: ["payout.paid"]}))
 
     assert_refused(
       hook(world, %{secret_url: "https://#{TestHosts.new()}/" <> String.duplicate("a", 200)})
