@@ -133,7 +133,7 @@ defmodule MishkaCommerce.Helpers.Csv do
   defp plain(text, {_between, ends, _longest, last?} = how, cells, before) do
     case :binary.match(text, ends) do
       {at, 1} ->
-        <<cell::binary-size(at), rest::binary>> = text
+        <<cell::binary-size(^at), rest::binary>> = text
         ended(rest, how, [read([before, cell]) | cells])
 
       :nomatch when last? ->

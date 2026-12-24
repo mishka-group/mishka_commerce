@@ -42,10 +42,10 @@ defmodule MishkaCommerce.Helpers.JsonList do
 
   defp scan(text, from, at, number, found) do
     case text do
-      <<_seen::binary-size(from)>> ->
+      <<_seen::binary-size(^from)>> ->
         {Enum.reverse(found), {at, kept(at, text), number}}
 
-      <<_seen::binary-size(from), byte, _rest::binary>> ->
+      <<_seen::binary-size(^from), byte, _rest::binary>> ->
         step(at, byte, text, from, number, found)
     end
   end
@@ -67,7 +67,7 @@ defmodule MishkaCommerce.Helpers.JsonList do
     do: scan(text, from + 1, :done, number, found)
 
   defp step(:between, ?{, text, from, number, found) do
-    <<_before::binary-size(from), rest::binary>> = text
+    <<_before::binary-size(^from), rest::binary>> = text
     scan(rest, 1, {:in, 1, false}, number, found)
   end
 
@@ -88,7 +88,7 @@ defmodule MishkaCommerce.Helpers.JsonList do
 
   defp step({:in, 1, false}, byte, text, from, number, found) when byte in [?}, ?]] do
     size = from + 1
-    <<object::binary-size(size), rest::binary>> = text
+    <<object::binary-size(^size), rest::binary>> = text
     scan(rest, 0, :between, number + 1, [{number, :binary.copy(object)} | found])
   end
 

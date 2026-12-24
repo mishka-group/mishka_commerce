@@ -21,6 +21,7 @@ defmodule MishkaCommerce.Io.Maps.Discounts do
   require Ash.Query
 
   alias MishkaCommerce.Catalogue.{Collection, Variant}
+  alias MishkaCommerce.Catalogue.Helpers.Stores
   alias MishkaCommerce.Io.{Cells, Mapping, Same, Wrong}
   alias MishkaCommerce.Offers.Discount
 
@@ -182,9 +183,7 @@ defmodule MishkaCommerce.Io.Maps.Discounts do
 
   defp kinds(_cells, %{site_id: site_id} = scope) do
     currency =
-      Mapping.once(scope, :currency, fn ->
-        MishkaCommerce.Store.Stores.currencies([site_id])[site_id]
-      end)
+      Mapping.once(scope, :currency, fn -> Stores.currencies([site_id])[site_id] end)
 
     [
       {"name", :name, :text},

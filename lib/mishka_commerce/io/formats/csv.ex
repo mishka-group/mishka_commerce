@@ -12,6 +12,8 @@ defmodule MishkaCommerce.Io.Formats.Csv do
   (`MishkaCommerce.Helpers.Csv`). A line's number is the one the spreadsheet shows: the names of the columns are line 1.
   """
 
+  use Gettext, backend: MishkaCmsCore.Gettext
+
   use MishkaCommerce.Plugin.IoFormat,
     key: "csv",
     label: gettext_noop("CSV, for a spreadsheet"),
@@ -20,8 +22,6 @@ defmodule MishkaCommerce.Io.Formats.Csv do
     content_type: "text/csv; charset=utf-8",
     priority: 10,
     always_on: true
-
-  use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerce.Helpers.Csv
 

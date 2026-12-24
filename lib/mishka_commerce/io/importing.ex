@@ -26,8 +26,7 @@ defmodule MishkaCommerce.Io.Importing do
   alias MishkaCmsCore.Localized
   alias MishkaCommerce.{Events, Failure, PluginRun}
   alias MishkaCommerce.Io.Changes.Asked
-  alias MishkaCommerce.Io.{Files, Formats, Problem, Running, Same, Sources}
-  alias MishkaCommerceWeb.Shared.Refusal
+  alias MishkaCommerce.Io.{Files, Formats, Problem, Running, Sources}
 
   @most_problems 1_000
   @most_of_one 1_000

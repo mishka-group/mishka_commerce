@@ -27,8 +27,8 @@ defmodule MishkaCommerce.Io.Maps.Products do
 
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCommerce.Catalogue.{Collection, Looks, Product, ProductText, Variant}
+  alias MishkaCommerce.Catalogue.Helpers.Stores
   alias MishkaCommerce.Io.{Cells, Mapping, OwnFields, Pictures, Same, Wrong}
-  alias MishkaCommerce.Store.Stores
 
   @texts [:tagline, :description, :slug, :seo_title, :seo_description]
   @options 1..3
@@ -384,7 +384,7 @@ defmodule MishkaCommerce.Io.Maps.Products do
     said = Same.changed(facts, List.first(shown) || %{}, of_product(site_id)) |> Map.delete("id")
     paired = pair(rows, product, shown, of_variant(site_id))
 
-    if (product && said == %{}) and
+    if product != nil and said == %{} and
          Enum.all?(paired, fn {_row, held, said} -> held && said == %{} end) do
       {:ok, :same}
     else

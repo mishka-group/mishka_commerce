@@ -32,7 +32,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Products.Index do
   on_mount(MishkaCmsCore.Accounts.AdminSite)
 
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, Windows}
-  alias MishkaCommerce.Catalogue
   alias MishkaCommerce.Catalogue.{AddForm, Collections, Product, Variant}
   alias MishkaCommerceWeb.{Components, UIAdapter}
 
@@ -47,7 +46,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Products.Index do
   alias MishkaCommerceWeb.Shared.{FormWindow, IoPage, LiveSwitch, Pages, SavedViews, StoreName}
   alias MishkaCommerceWeb.Templates.EditGrid
   alias MishkaCommerceWeb.Templates.EditGrid.Leaving
-  alias MishkaGervaz.Table.Templates.Shared
   alias MishkaGervaz.Table.Web.Live, as: Table
   alias MishkaGervaz.Table.Web.UrlSync
   alias MishkaGervaz.Toast

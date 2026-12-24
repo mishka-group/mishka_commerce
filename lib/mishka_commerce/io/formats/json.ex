@@ -11,6 +11,8 @@ defmodule MishkaCommerce.Io.Formats.Json do
   It is read an object at a time, so a file of any size is never held whole. The number of a row is its place in the list.
   """
 
+  use Gettext, backend: MishkaCmsCore.Gettext
+
   use MishkaCommerce.Plugin.IoFormat,
     key: "json",
     label: gettext_noop("JSON, for another program"),
@@ -19,8 +21,6 @@ defmodule MishkaCommerce.Io.Formats.Json do
     content_type: "application/json",
     priority: 20,
     always_on: true
-
-  use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerce.Helpers.JsonList
 
