@@ -4,7 +4,7 @@
 
 defmodule MishkaCommerceWeb.Templates.Columns.Money do
   @moduledoc """
-  An amount (`MishkaCommerce.Money`) in the reader's way of writing it, in the column's `align`.
+  An amount (`MishkaCommerce.Amount`) in the reader's way of writing it, in the column's `align`.
   A pair of them, `{from, to}`, reads "$28.00 to $32.00". `extra %{sub: …}` puts a muted line under it, as `MishkaCommerceWeb.Templates.Columns.Lines` does.
   `struck` is what it was before, struck through beside it: words, or nothing.
   """

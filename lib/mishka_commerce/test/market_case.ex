@@ -17,7 +17,7 @@ defmodule MishkaCommerce.Test.MarketCase do
   use ExUnit.CaseTemplate
   @behaviour MishkaCommerce.Test.PluginCase
 
-  alias MishkaCommerce.Money
+  alias MishkaCommerce.Helpers.Currencies
   alias MishkaCommerce.Store.Helpers.Rates
 
   using opts do
@@ -46,7 +46,7 @@ defmodule MishkaCommerce.Test.MarketCase do
       assert is_map(plugin.rates("XTS", site.id))
 
       for {code, said} <- plugin.rates(checked[:base] || "USD", site.id) do
-        assert {:ok, _money} = Money.zero(code)
+        assert {:ok, _field, _code} = Currencies.code(:currency, code)
         assert %{rate: %Decimal{} = rate, at: %DateTime{}} = said
         assert Rates.rate?(rate), "the rate of #{code} is #{rate}"
       end

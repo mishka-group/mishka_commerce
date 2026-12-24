@@ -55,7 +55,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
     TaxNumber
   }
 
-  alias MishkaCommerce.Money, as: Old
+  alias MishkaCommerce.Helpers.Currencies
   alias MishkaCommerceWeb.{Components, Design, Slots, UIAdapter}
   alias MishkaCommerceWeb.FieldTypes.Countries
   alias MishkaCommerceWeb.Parts.Buyers.{Lines, List, MergeWindow}

@@ -25,8 +25,8 @@ defmodule MishkaCommerce.Test.Catalogue do
   alias MishkaCmsCore.Test.Factory
   alias MishkaCommerce.Amount
   alias MishkaCommerce.Catalogue.{Collection, Collections, Product}
-  alias MishkaCommerce.Money, as: Old
   alias MishkaCommerce.Test.World
+  alias MishkaPay.Money, as: PayMoney
 
   @parts [:texts, :options, :variants, :photos, :related]
 
@@ -103,8 +103,8 @@ defmodule MishkaCommerce.Test.Catalogue do
   def money_of(_world, %Money{} = money), do: money
 
   def money_of(world, minor) when is_integer(minor) do
-    {:ok, money} = Old.new(minor, currency(world))
-    Old.now(money)
+    {:ok, money} = PayMoney.signed_from_minor(minor, currency(world))
+    money
   end
 
   def money_of(world, text), do: Amount.of(currency(world), text)

@@ -14,7 +14,8 @@ defmodule MishkaCommerceWeb.Parts.Store.CurrencyCard do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Localized
-  alias MishkaCommerce.{Amount, Money}
+  alias MishkaCommerce.Amount
+  alias MishkaCommerce.Helpers.Currencies
   alias MishkaCommerce.Plugin.Market
   alias MishkaCommerce.Plugins
   alias MishkaCommerceWeb.Components
@@ -29,7 +30,7 @@ defmodule MishkaCommerceWeb.Parts.Store.CurrencyCard do
     %{
       code: code,
       on: on,
-      name: Money.currency_name(code),
+      name: Currencies.name(code),
       price: example && Amount.words(example.shown),
       rounded: example && rounded(example),
       rate: used && "1 #{base} = #{Rate.written(used.rate)} #{code}",
