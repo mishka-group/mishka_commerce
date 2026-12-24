@@ -684,6 +684,26 @@ defmodule MyShop.FastPost do
 
   def rates(_elsewhere), do: {:ok, []}
 
+  @impl true
+  def label(%{reference: id, service: service, request: request}) do
+    {:ok, offers} = rates(request)
+    %{name: name, price: cost} = Enum.find(offers, &(&1.service == service))
+    {:ok, %{ref: "label-" <> id, number: "FP" <> number(id), name: name, cost: cost}}
+  end
+
+  @impl true
+  def paper(%{number: number}), do: {:ok, %{type: "application/pdf", body: "%PDF-1.4 " <> number}}
+
+  @impl true
+  def page(number), do: "https://fast-post.example/follow/" <> number
+
+  @impl true
+  def scans(%{number: number}) do
+    {:ok, [%{key: number <> "-1", kind: :picked_up, at: ~U[2026-07-31 14:20:00Z], place: "Portland, OR"}]}
+  end
+
+  defp number(id), do: id |> String.replace("-", "") |> String.slice(-12, 12) |> String.upcase()
+
   defp offer(service, name, takes, price),
     do: %{service: service, name: name, takes: takes, price: price}
 end
@@ -700,7 +720,12 @@ end
 - You are asked again as the buyer presses the button. Another price than before is shown to them as a change.
 - `state/1` says in one sentence why it cannot answer, for the seller. It is asked while the page of Shipping is drawn, so it
   reads what you kept and calls nobody. After half a second it counts as broken.
-- Buying a label and following a parcel join this contract with the fulfilment.
+- `label/1` and what stands under it are for a parcel somebody packed. Leave out what your courier does not do: a person types the number, prints
+  the label at the courier or calls them. `label/1` is given the id of the parcel as `reference`, and answers the same label when it is asked for that one
+  again, since the store may never have read the first answer.
+- `scans/1` is asked every few hours. A courier that calls you does better: prove that the call is theirs, and hand the scans to
+  `MishkaCommerce.Delivery.Tracking.heard(site_id, "my_shop.fast_post", number, scans)`. A scan that comes twice or late changes nothing twice.
+- No address, no name and no number of a parcel belongs into a log or an error of yours.
 
 ```elixir
 defmodule MyShop.FastPostTest do

@@ -36,7 +36,7 @@ defmodule MishkaCommerce.Orders.OrderEvent do
   alias MishkaCommerce.Resources.Calculations.DoneBy
 
   @kinds [:placed, :money, :step, :step_back, :hold, :release] ++
-           [:goes_on_unpaid, :cancelled, :note, :changed, :risk_answered, :look_again]
+           [:goes_on_unpaid, :cancelled, :note, :changed, :risk_answered, :look_again, :parcel]
   @doers [:person, :buyer, :money, :system]
   @needed dgettext_noop("errors", "is required")
 
@@ -72,6 +72,8 @@ defmodule MishkaCommerce.Orders.OrderEvent do
       field :total, :map, validator: {MishkaCommerce.Amount, :kept_field}
       field :total_before, :map, validator: {MishkaCommerce.Amount, :kept_field}
       field :what, :string, derives: "validate(optional=[string, max_len=40])"
+      field :parcel, :integer, derives: "validate(optional=[integer, min_len=1])"
+      field :other, :string, derives: "validate(optional=[string, max_len=40])"
       field :no_discount, :string, derives: "validate(optional=[string, max_len=300])"
     end
   end

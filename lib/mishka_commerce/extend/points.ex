@@ -120,6 +120,8 @@ defmodule MishkaCommerce.Extend.Points do
     "commerce:return:asked" => gettext_noop("A buyer asked to send something back"),
     "commerce:return:received" => gettext_noop("A return arrived"),
     "commerce:shipment:moved" => gettext_noop("A parcel moved"),
+    "commerce:shipment:changed" => gettext_noop("A parcel has another courier or number"),
+    "commerce:shipment:quiet" => gettext_noop("Nothing was heard of a parcel for too long"),
     "commerce:customer:erased" => gettext_noop("A buyer was erased"),
     "commerce:segment:joined" => gettext_noop("A buyer joined a segment"),
     "commerce:segment:left" => gettext_noop("A buyer left a segment"),

@@ -11,7 +11,8 @@ defmodule MishkaCommerce.Orders.Fragments.OrderMoves do
   |---|---|---|
   | `:move` | a person, `order_move` | reaches the next step of the flow |
   | `:step_back` | a person, `order_move` | takes the last step back, for Undo |
-  | `:system_reach` | the area | reaches any later step: the courier, the money |
+  | `:system_reach` | the area | reaches any later step: the money, another part of the shop |
+  | `:system_follow` | the area | stands where its parcels are (`MishkaCommerce.Delivery.Follow`) |
   | `:hold`, `:release` | a person, `order_move` | keeps it from moving, and lets it go |
   | `:hold_for_risk` | the area, and a person who takes a release back, `order_move` | holds it for the risk of its payment |
   | `:answer_risk`, `:look_again` | a person, `order_move` | says that the risk is fine, and takes that back |
@@ -33,7 +34,16 @@ defmodule MishkaCommerce.Orders.Fragments.OrderMoves do
   alias MishkaCommerce.Buyers.Signals, as: Buyers
   alias MishkaCommerce.Events
   alias MishkaCommerce.Orders.Actions.GiveBack
-  alias MishkaCommerce.Orders.Changes.{Amended, Cancelled, EndsUnpaid, GoesOn, Happened}
+
+  alias MishkaCommerce.Orders.Changes.{
+    Amended,
+    Cancelled,
+    CatchesUp,
+    EndsUnpaid,
+    GoesOn,
+    Happened
+  }
+
   alias MishkaCommerce.Orders.Changes.{Money, Now, OnItsWay, Reach}
   alias MishkaCommerce.Orders.{Facts, Signals}
   alias MishkaCommerce.Permissions
@@ -72,6 +82,20 @@ defmodule MishkaCommerce.Orders.Fragments.OrderMoves do
       argument :to, :string, allow_nil?: false
       change {Reach, how: :any}
       emit Signals, :order_moved, dynamic?: true, description: "When it reached the step now."
+      change {Tell, news: &Facts.step_news/1}
+    end
+
+    update :system_follow do
+      description "Stands where its parcels brought it, on or back."
+      require_atomic? false
+      accept []
+      argument :to, :string, allow_nil?: false
+      change {Reach, how: :follow}
+
+      emit Signals, :order_moved,
+        dynamic?: true,
+        description: "When it stands somewhere else now."
+
       change {Tell, news: &Facts.step_news/1}
     end
 
@@ -127,6 +151,11 @@ defmodule MishkaCommerce.Orders.Fragments.OrderMoves do
       change {Tell, notice: Events.order_changed(), payload: &Facts.payload/1}
     end
 
+    update :system_to_pack do
+      description "What a rule says to who packs it: that it is one of the first, and a line on its slip."
+      accept [:pack_first, :slip_lines]
+    end
+
     update :release do
       description "Lets an order on hold move again."
       require_atomic? false
@@ -140,6 +169,7 @@ defmodule MishkaCommerce.Orders.Fragments.OrderMoves do
       change set_attribute(:risk_answered_at, &DateTime.utc_now/0), where: [present(:risk)]
       change {Happened, kind: :release}
       change OnItsWay
+      change CatchesUp
       change {Tell, notice: Events.order_changed(), payload: &Facts.payload/1}
     end
 
@@ -280,6 +310,8 @@ defmodule MishkaCommerce.Orders.Fragments.OrderMoves do
 
     policy action([
              :system_reach,
+             :system_follow,
+             :system_to_pack,
              :system_count,
              :system_end_unpaid,
              :system_tax_told,

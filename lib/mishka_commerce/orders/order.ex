@@ -53,6 +53,7 @@ defmodule MishkaCommerce.Orders.Order do
     notifiers: [Ash.Notifier.PubSub, MishkaCommerce.Orders.Notifiers.CountToShip],
     extensions: [AshStateMachine, AshOban, GuardedStruct.AshResource],
     fragments: [
+      MishkaCommerce.Orders.Fragments.LetsGo,
       MishkaCommerce.Resources.Fragments.OrderPolicies,
       MishkaCommerce.Orders.Fragments.OrderMoves,
       MishkaCommerce.Orders.Fragments.OrderTable,
@@ -241,6 +242,7 @@ defmodule MishkaCommerce.Orders.Order do
       transition :move, from: [:open, :done], to: [:open, :done]
       transition :step_back, from: [:open, :done], to: :open
       transition :system_reach, from: [:open, :done], to: [:open, :done]
+      transition :system_follow, from: [:open, :done], to: [:open, :done]
     end
   end
 
@@ -592,6 +594,23 @@ defmodule MishkaCommerce.Orders.Order do
 
     attribute :held_at, :utc_datetime_usec, public?: true, filterable?: false, sortable?: false
 
+    attribute :pack_first, :boolean do
+      allow_nil? false
+      default false
+      public? true
+
+      description "Whether it stands before the others in the list to pack, as a rule said (`MishkaCommerce.Custom.Rule`)."
+    end
+
+    attribute :slip_lines, {:array, :string} do
+      allow_nil? false
+      default []
+      public? true
+      filterable? false
+      sortable? false
+      description "What a rule has printed on the packing slip, under the items."
+    end
+
     attribute :hold_reason, :string do
       public? true
       filterable? false
@@ -651,6 +670,12 @@ defmodule MishkaCommerce.Orders.Order do
 
     has_many :lines, OrderLine, sort: [position: :asc]
     has_many :events, OrderEvent, sort: [at: :desc, id: :desc]
+
+    has_many :parcels, MishkaCommerce.Delivery.Shipment do
+      sort part: :asc
+
+      description "What it is sent in (`MishkaCommerce.Delivery.Shipment`), read with the permission of the delivery."
+    end
   end
 
   calculations do
@@ -676,24 +701,8 @@ defmodule MishkaCommerce.Orders.Order do
       description "What of its total never came."
     end
 
-    calculate :cleared,
-              :boolean,
-              expr(
-                payment_state in [:paid, :held, :on_delivery] or
-                  (payment_state in [:part_paid, :partly_refunded] and
-                     (not is_nil(goes_on_unpaid_at) or paid[:amount] >= total[:amount]))
-              ) do
-      description "Whether its money lets it go on, as `MishkaCommerce.Orders.Helpers.Path.cleared?/1` says of one order."
-    end
-
     calculate :worth, :decimal, expr(paid[:amount] - refunded[:amount]) do
       description "What the store has of its money, as a number a sum is made of. Its `currency` says of what."
-    end
-
-    calculate :picked_up,
-              :boolean,
-              expr(not is_nil(fragment("(? ->> 'pickup_point_id')", delivery))) do
-      description "Whether the buyer picks it up."
     end
 
     calculate :found_by, :boolean do

@@ -18,6 +18,7 @@ defmodule MishkaCommerce.Mail.Sending do
   alias MishkaCommerce.Catalogue.Variant
 
   alias MishkaCommerce.Mail.{
+    AsItIs,
     BehindLink,
     Goods,
     Html,
@@ -25,6 +26,7 @@ defmodule MishkaCommerce.Mail.Sending do
     LinkPages,
     Links,
     Moments,
+    ParcelMoments,
     Plain,
     Sample,
     Sender,
@@ -82,8 +84,16 @@ defmodule MishkaCommerce.Mail.Sending do
 
   defp still(%{trial: true}, _order), do: :ok
 
-  defp still(%{email: email, again_of: nil}, order),
+  defp still(%{email: email, again_of: nil, shipment_id: nil}, order),
     do: if(Moments.still?(email, order), do: :ok, else: {:skip, :no_longer})
+
+  defp still(%{email: email, again_of: nil, shipment_id: id, site_id: site_id}, _order) do
+    parcel = ParcelMoments.parcel(id, site_id)
+
+    if parcel != nil and ParcelMoments.still?(email, parcel),
+      do: :ok,
+      else: {:skip, :no_longer}
+  end
 
   defp still(_again, _order), do: :ok
 
@@ -153,6 +163,7 @@ defmodule MishkaCommerce.Mail.Sending do
       language: letter.language,
       name: letter.name,
       order: order,
+      parcel: ParcelMoments.parcel(letter.shipment_id, site_id),
       customer_id: letter.customer_id,
       customer: kind.key == "credit" && customer(letter),
       words: letter.words,
@@ -220,6 +231,7 @@ defmodule MishkaCommerce.Mail.Sending do
   end
 
   defp written(kind, template, %{site_id: site_id} = letter, about, to) do
+    kind = AsItIs.kind(kind, about[:order])
     words = Templates.words(kind, template, letter.language, site_id)
 
     with {:ok, sheet} <- Writer.sheet(kind, words, template && template.code, about),

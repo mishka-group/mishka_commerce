@@ -102,6 +102,31 @@ defmodule MishkaCommerce.Custom.RulesTest do
     assert about == %{site_id: here, rule_id: id, event: "order.paid", state: :done}
   end
 
+  test "an order is put first in the list to pack, and a line is printed on its slip once" do
+    card = %{"field" => "slip", "value" => "Add the thank-you card"}
+    first = %{"field" => "pack_first"}
+
+    world =
+      shop()
+      |> rule(:first, steps: [first, card])
+      |> rule(:same, steps: [first, card])
+      |> sold(:one)
+      |> paid(:one)
+      |> works()
+
+    assert %{pack_first: true, slip_lines: ["Add the thank-you card"]} = now(world, :one)
+    outcomes = for name <- [:first, :same], %{outcomes: did} <- runs(world, name), do: did
+    assert Enum.sort(outcomes) == [[:done, :done], [:nothing, :nothing]]
+  end
+
+  test "a parcel nobody hears of any more is told of, by the number of its order" do
+    world = shop() |> rule(:slow, event: "shipment.slow", steps: [@tell]) |> sold(:one)
+    %{id: id, number: number} = now(world, :one)
+    slow = %{shipment: %{order_id: id, order_number: number}}
+    world = world |> heard(Events.shipment_quiet(), slow) |> works()
+    assert [%{state: :done, called: ^number}] = runs(world, :slow)
+  end
+
   test "one event is one run, however often it is heard" do
     world =
       shop() |> rule(:once, steps: [@tell]) |> sold(:one) |> paid(:one) |> paid(:one) |> works()

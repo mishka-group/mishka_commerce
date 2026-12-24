@@ -337,6 +337,26 @@ SPDX-License-Identifier: Apache-2.0
             {delivery_price(@order)}
           </:fact>
         </Components.facts>
+        <ul
+          :if={@parcels != []}
+          class="m-0 mt-3 list-none p-0"
+          data-testid="commerce-order-parcels"
+        >
+          <li :for={parcel <- @parcels} class="border-t border-[#f0efea] py-2.5">
+            <.link
+              navigate={path(@socket, ParcelWords.path(parcel))}
+              class="flex items-center justify-between gap-3 text-[12.5px] font-bold text-[#17161a]"
+            >
+              <span class="min-w-0">
+                {ParcelWords.title(parcel)}
+                <span class="block text-[11.5px] font-medium text-[#6f6d68]">
+                  {ParcelWords.about(parcel)}
+                </span>
+              </span>
+              <Components.pill entry={ParcelWords.pill(parcel)} />
+            </.link>
+          </li>
+        </ul>
         <p class="mt-3 mb-0 text-[11.5px] font-medium text-[#6f6d68]">
           {to_do(@order)}
         </p>

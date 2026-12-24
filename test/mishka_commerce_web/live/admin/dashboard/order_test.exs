@@ -10,6 +10,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrderTest do
   import MishkaCommerce.Test.World, only: [person: 2]
 
   alias MishkaCommerce.Catalogue.Look
+  alias MishkaCommerce.Delivery.Follow
   alias MishkaCommerce.Orders.Paying
   alias MishkaCommerce.Test
   alias MishkaCommerce.Test.Hooks.Orders, as: Parts
@@ -94,6 +95,18 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrderTest do
       yes(view)
       assert %{state: :done, stage: :delivered} = now(world, :sale)
       refute there?(view, "next")
+    end
+
+    test "each parcel stands on it and leads to its page, for who may see parcels", context do
+      %{site: site, world: world} = context
+      world = sold(world, :sale, customer_name: "Mara Voss")
+      view = open(site, world)
+      refute there?(view, "parcels")
+      press(view, "next")
+      [%{id: id}] = Follow.parcels(World.thing(world, :sale).id, site.id)
+      assert words(view, "commerce-order-parcels") =~ "Waits for the courier"
+      assert has_element?(view, "[data-testid=commerce-order-parcels] a[href$='#{id}']")
+      refute site |> open(world, @reader) |> there?("parcels")
     end
 
     test "an order that is picked up is made ready and handed over", context do

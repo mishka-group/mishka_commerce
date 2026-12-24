@@ -11,6 +11,7 @@ defmodule MishkaCommerce.Custom.Moments do
   |---|---|---|
   | `order.placed`, `order.paid`, `order.shipped`, `order.delivered`, `order.cancelled` | the order | once an order, though a step is taken back and done again |
   | `order.step_changed` | the order | once for each step |
+  | `shipment.slow` | the order of the parcel | each time nothing was heard of one for too long |
   | `refund.created` | the order | each time |
   | `product.created` | the product | once |
   | `product.updated` | the product | each time |
@@ -43,6 +44,7 @@ defmodule MishkaCommerce.Custom.Moments do
     {"order.shipped", :order, Events.order_step_done()},
     {"order.delivered", :order, Events.order_step_done()},
     {"order.cancelled", :order, Events.order_changed()},
+    {"shipment.slow", :order, Events.shipment_quiet()},
     {"refund.created", :order, Events.order_refunded()},
     {"product.created", :product, Events.product_created()},
     {"product.updated", :product, Events.product_updated()},
@@ -52,7 +54,7 @@ defmodule MishkaCommerce.Custom.Moments do
   @names Enum.map(@moments, &elem(&1, 0))
   @subjects Map.new(@moments, fn {name, subject, _notice} -> {name, subject} end)
   @from Enum.group_by(@moments, &elem(&1, 2), &elem(&1, 0))
-  @each_time ["refund.created", "product.updated", "stock.low"]
+  @each_time ["shipment.slow", "refund.created", "product.updated", "stock.low"]
 
   @doc "The events a rule can wait for, in the order a form has them."
   @spec all() :: [String.t()]
@@ -84,6 +86,9 @@ defmodule MishkaCommerce.Custom.Moments do
   defp record(%{order: %{id: id, number: number}}),
     do: %{record_id: id, variant_id: nil, called: number}
 
+  defp record(%{shipment: %{order_id: id, order_number: number}}),
+    do: %{record_id: id, variant_id: nil, called: number}
+
   defp record(%{product: %{id: id}}), do: %{record_id: id, variant_id: nil, called: nil}
 
   defp record(%{product_id: id, variant_id: variant_id}),
@@ -109,6 +114,7 @@ defmodule MishkaCommerce.Custom.Moments do
   defp mark("order.delivered"),
     do: expr(exists(events, kind == :step and step_key == "delivered"))
 
+  defp mark("shipment.slow"), do: expr(exists(parcels, not is_nil(quiet_at)))
   defp mark("order.cancelled"), do: expr(state == :ended)
   defp mark("refund.created"), do: expr(payment_state in [:partly_refunded, :refunded])
   defp mark("stock.low"), do: expr(exists(shelf, state in [:low, :sold_out]))

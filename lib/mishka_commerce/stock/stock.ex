@@ -215,10 +215,31 @@ defmodule MishkaCommerce.Stock do
       hold = of_order(order_id, site_id)
 
       case Ledger.of_source(source, site_id) do
-        [] -> shipped(hold, wanted, facts(source, opts), site_id)
+        [] -> shipped(hold, wanted, source |> Ledger.next(site_id) |> facts(opts), site_id)
         moves -> moves
       end
     end)
+  end
+
+  @doc "Whether `ship/3` would find every unit, in the transaction that ships them: it holds the shelves until then."
+  @spec enough?([Units.line()], String.t(), keyword()) :: boolean()
+  def enough?(lines, site_id, opts) do
+    wanted = Units.of(lines, site_id)
+    hold = opts |> Keyword.fetch!(:order) |> of_order(site_id)
+
+    cond do
+      wanted == %{} -> true
+      is_nil(hold) or hold.state != :taken -> false
+      true -> hold |> parts(wanted, site_id) |> Enum.all?(fn {_id, part} -> part != :short end)
+    end
+  end
+
+  defp parts(hold, wanted, site_id) do
+    kept = Keep.kept(hold, site_id)
+    levels = wanted |> Map.keys() |> Levels.read(site_id, true)
+
+    for {id, %{units: units}} <- Enum.sort(wanted),
+        do: {id, out(units, kept[id] || %{}, levels[id] || [])}
   end
 
   defp shipped(hold, wanted, _facts, _site_id)
@@ -229,11 +250,7 @@ defmodule MishkaCommerce.Stock do
 
   defp shipped(hold, wanted, facts, site_id) do
     kept = Keep.kept(hold, site_id)
-    levels = wanted |> Map.keys() |> Levels.read(site_id, true)
-
-    parts =
-      for {id, %{units: units}} <- Enum.sort(wanted),
-          do: {id, out(units, kept[id] || %{}, levels[id] || [])}
+    parts = parts(hold, wanted, site_id)
 
     with [] <- for({id, :short} <- parts, do: id),
          {:ok, moves} <-

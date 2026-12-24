@@ -1,0 +1,216 @@
+<%!--
+SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+
+SPDX-License-Identifier: Apache-2.0
+--%>
+
+<div class="mk-page flex flex-col gap-4" data-testid="commerce-fulfilment-page">
+  <Components.design_styles
+    nonce={assigns[:csp_nonce]}
+    page={__MODULE__}
+    user={@current_user}
+    counts={assigns[:sidebar_counts]}
+  />
+  <Components.page_head
+    title={gettext("Fulfilment")}
+    live_held={@live_held}
+    crumbs={[
+      %{label: gettext("Commerce"), navigate: path(@socket, "/admin/dashboard/commerce")},
+      %{label: gettext("Fulfilment")}
+    ]}
+    testid="commerce-fulfilment-head"
+  >
+    <:sub>{sub(@counts)}</:sub>
+    <:actions>
+      <Components.action_button
+        icon="print"
+        href={path(@socket, ParcelPaperController.list_path())}
+        target="_blank"
+        data-testid="commerce-fulfilment-print-list"
+      >
+        {gettext("Print the pick list")}
+      </Components.action_button>
+      <Components.action_button
+        :if={@counts["pick"] + @counts["pack"] > 0}
+        variant={:primary}
+        icon="box"
+        phx-click="ask_pack_all"
+        data-testid="commerce-fulfilment-pack-all"
+      >
+        {pack_words(@sells?, @counts["pick"] + @counts["pack"])}
+      </Components.action_button>
+    </:actions>
+  </Components.page_head>
+
+  <Components.banner
+    :if={is_nil(@site_id)}
+    icon="store"
+    title={gettext("All stores")}
+    testid="commerce-fulfilment-all-stores"
+  >
+    {gettext("Each order is packed and sent in its own store.")}
+  </Components.banner>
+
+  <section
+    :if={@counts["waits"] > 0}
+    class={[
+      "sticky bottom-3 z-20 order-last flex flex-wrap items-center gap-4 rounded-2xl px-6 py-4 text-white min-[981px]:static min-[981px]:order-none max-[980px]:p-3",
+      Components.dark_block()
+    ]}
+    data-testid="commerce-fulfilment-courier"
+  >
+    <Components.tile icon="truck" size={40} class="max-[980px]:hidden" />
+    <div class="min-w-0 flex-1 max-[980px]:hidden">
+      <div class="text-[15px] font-bold">{gettext("Is the courier here?")}</div>
+      <div class="text-xs font-medium text-[#b9b7c0]">
+        {(@mails? && gettext("Each buyer gets the tracking number at once.")) ||
+          gettext("Hand over what is packed with one press.")}
+      </div>
+    </div>
+    <button
+      type="button"
+      phx-click="ask_hand_over"
+      class="flex min-h-12 cursor-pointer flex-col items-center justify-center rounded-xl bg-white px-6 text-sm font-bold text-[#17161a] hover:bg-[#f2f1ec] max-[980px]:min-h-14 max-[980px]:w-full max-[980px]:text-base"
+      data-testid="commerce-fulfilment-hand-over"
+    >
+      {gettext("Hand over what is packed")}
+      <span :if={@mails?} class="text-[11px] font-medium text-[#6f6d68] min-[981px]:hidden">
+        {gettext("Each buyer gets the tracking number at once.")}
+      </span>
+    </button>
+  </section>
+
+  <div class="grid grid-cols-[minmax(0,1fr)_320px] items-start gap-4 max-[1180px]:grid-cols-1">
+    <div class="flex min-w-0 flex-col gap-3">
+      <Components.segmented
+        options={views()}
+        value={@view}
+        event="view"
+        label={gettext("How the list is shown")}
+        testid="commerce-fulfilment-view"
+      />
+      <.live_component
+        :if={@view == "orders"}
+        module={Table}
+        id={@ids.table}
+        resource={ToSend}
+        current_user={@current_user}
+        url_state={@url_state}
+      />
+      <.live_component
+        :if={@view == "list"}
+        module={Table}
+        id={@ids.list}
+        resource={PickRow}
+        current_user={@current_user}
+      />
+      <p class="m-0 text-xs font-medium text-[#6f6d68]">
+        {gettext("The oldest payment is first, so nothing waits behind a newer order.")}
+      </p>
+    </div>
+
+    <div class="flex flex-col gap-4">
+      <Components.card
+        title={gettext("Couriers")}
+        icon="truck"
+        sub={gettext("What arrived by the day they said")}
+        testid="commerce-fulfilment-couriers"
+      >
+        <p :if={@pace.couriers == []} class="m-0 text-[12.5px] font-medium text-[#6f6d68]">
+          {gettext("No parcel went with a courier in the last 30 days.")}
+        </p>
+        <div :for={courier <- @pace.couriers} class="py-2">
+          <div class="flex justify-between gap-3 text-[12.5px] font-semibold">
+            <bdi class="truncate">{courier.name}</bdi>
+            <span>{percent(courier.on_time)}</span>
+          </div>
+          <Components.meter
+            :if={courier.on_time}
+            value={courier.on_time}
+            max={100}
+            label={gettext("{$courier}, on time", courier: courier.name)}
+            shown={percent(courier.on_time)}
+            tone={if courier.on_time < 80, do: :warn, else: :ok}
+          />
+          <div class="mt-1 text-[11px] font-medium text-[#6f6d68]">
+            {ParcelWords.parcels(courier.count)}
+          </div>
+        </div>
+      </Components.card>
+
+      <Components.card
+        title={gettext("How fast it goes out")}
+        icon="clock"
+        sub={gettext("The last 30 days")}
+        testid="commerce-fulfilment-pace"
+      >
+        <Components.facts lines>
+          <:fact label={gettext("From paid to handed over")}>
+            {(@pace.to_leave && FlowWords.took(@pace.to_leave)) || "–"}
+          </:fact>
+          <:fact label={gettext("Arrive on time")}>{percent(@pace.on_time)}</:fact>
+          <:fact label={gettext("Come back")}>{percent(@pace.back)}</:fact>
+          <:fact :if={@pace.postage} label={gettext("Postage, usual parcel")}>
+            <Components.money money={@pace.postage} />
+          </:fact>
+        </Components.facts>
+      </Components.card>
+
+      <Components.card
+        title={gettext("When a parcel is handed over")}
+        icon="sliders"
+        testid="commerce-fulfilment-switches"
+      >
+        <Components.toggle_row
+          on={@mails?}
+          title={gettext("Email the tracking number")}
+          help={gettext("Each buyer hears of their parcel as it leaves.")}
+          locked={is_nil(@site_id)}
+          reason={gettext("Pick one store first.")}
+          phx-click="mails"
+          testid="commerce-fulfilment-switch-mails"
+        />
+        <Components.toggle_row
+          :for={switch <- [:slip_with_label, :signature]}
+          on={@on[switch] == true}
+          title={@rules[Delivery.key(switch)].title}
+          help={@rules[Delivery.key(switch)].help}
+          locked={is_nil(@site_id)}
+          reason={gettext("Pick one store first.")}
+          phx-click="setting"
+          phx-value-key={Delivery.key(switch)}
+          testid={"commerce-fulfilment-switch-#{switch}"}
+        />
+      </Components.card>
+    </div>
+  </div>
+
+  <.live_component
+    module={FormWindow}
+    id={@ids.pack}
+    resource={PackForm}
+    current_user={@current_user}
+    title={(@about && gettext("Pack {$number}", number: @about.number)) || gettext("Pack")}
+    sub={gettext("All of it in one box? Then press Packed.")}
+    icon="box"
+    save={gettext("Packed")}
+    defaults={@packing}
+  />
+  <.live_component
+    module={FormWindow}
+    id={@ids.fetch}
+    resource={FetchForm}
+    current_user={@current_user}
+    title={
+      (@about && gettext("Hand over {$number}", number: @about.number)) || gettext("Hand over")
+    }
+    sub={gettext("Ask the buyer for the code in their email.")}
+    icon="store"
+    width={460}
+    save={gettext("They have it")}
+    defaults={@fetching}
+  />
+
+  <Ask.window question={@question} />
+  <Toast.toasts toasts={@gervaz_toasts} ui={UIAdapter} />
+</div>

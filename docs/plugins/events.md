@@ -24,7 +24,7 @@ You answer before it happens. A plugin that fails, or is too slow, refuses. The 
 | `commerce:refund:before_send` | not yet | Before a refund is sent | nothing |
 | `commerce:tax:before_calculate` | now | Before the tax is worked out | `lines` |
 | `commerce:return:before_accept` | not yet | Before a return is accepted | nothing |
-| `commerce:shipment:before_label` | not yet | Before a label is bought | nothing |
+| `commerce:shipment:before_label` | now | Before a label is bought | nothing |
 | `commerce:discount:before_apply` | now | Before a discount takes money off | `amount` |
 | `commerce:customer:before_merge` | now | Before two buyers become one | nothing |
 | `commerce:search:before_query` | now | Before the shop is searched | `query` |
@@ -69,7 +69,9 @@ It happened. What you answer is not read. The contract is [notice](notice.md).
 | `commerce:payout:failed` | not yet | A payout failed | - |
 | `commerce:return:asked` | not yet | A buyer asked to send something back | - |
 | `commerce:return:received` | not yet | A return arrived | - |
-| `commerce:shipment:moved` | not yet | A parcel moved | - |
+| `commerce:shipment:moved` | now | A parcel moved | - |
+| `commerce:shipment:changed` | now | A parcel has another courier or number | - |
+| `commerce:shipment:quiet` | now | Nothing was heard of a parcel for too long | `shipment.slow` |
 | `commerce:customer:erased` | not yet | A buyer was erased | - |
 | `commerce:segment:joined` | now | A buyer joined a segment | - |
 | `commerce:segment:left` | now | A buyer left a segment | - |
@@ -150,8 +152,8 @@ The contract is [slot](slot.md).
 | `commerce:collection:side` | now | A card on Collection | [slot](slot.md) |
 | `commerce:stock:filters` | now | A filter on Stock | [slot](slot.md) |
 | `commerce:stock:locations` | now | A card on Stock | [slot](slot.md) |
-| `commerce:shipment:actions` | not yet | A button at the top of One shipment | [slot](slot.md) |
-| `commerce:shipment:side` | not yet | A card on One shipment | [slot](slot.md) |
+| `commerce:shipment:actions` | now | A button at the top of One shipment | [slot](slot.md) |
+| `commerce:shipment:side` | now | A card on One shipment | [slot](slot.md) |
 | `commerce:shipping:pickup` | now | A section of Shipping | [slot](slot.md) |
 | `commerce:shipping:local` | now | A section of Shipping | [slot](slot.md) |
 | `commerce:zone:side` | now | A card on One shipping zone | [slot](slot.md) |

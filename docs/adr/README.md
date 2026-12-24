@@ -76,5 +76,9 @@ first ones were written with the plan in `docs/plan/`.
 | [0065](0065-a-field-is-kept-in-its-record-and-copied-for-the-filters.md) | A custom field's value is kept in its record, and the database copies it for the filters | custom fields |
 | [0066](0066-every-page-a-visitor-sees-is-a-page-of-the-site.md) | Every page a visitor sees is a page of the site | storefront, emails, cart |
 | [0067](0067-a-rule-is-parts-by-name-and-a-run-is-a-row.md) | A rule is parts by name, and a run of it is a row | rules |
+| [0100](0100-an-order-follows-its-parcels.md) | An order follows its parcels, and its pieces leave the shelf with them | delivery, orders, stock |
+| [0101](0101-who-packs-reads-the-order-through-a-window-of-its-own.md) | Who packs reads the order through a window of its own | delivery, permissions |
+| [0102](0102-what-a-courier-says-is-written-once.md) | What a courier says is written once, and the furthest wins | delivery, plugins |
+| [0103](0103-sending-it-again-is-an-order-for-nothing.md) | Sending the items again is an order for nothing | delivery, orders |
 
 Take the highest number you can see on every open branch and add one.

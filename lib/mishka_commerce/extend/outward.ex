@@ -22,6 +22,7 @@ defmodule MishkaCommerce.Extend.Outward do
     {"order.shipped", "order", [Events.order_step_done()]},
     {"order.delivered", "order", [Events.order_step_done()]},
     {"order.cancelled", "order", [Events.order_changed()]},
+    {"shipment.slow", "order", [Events.shipment_quiet()]},
     {"refund.created", "order", [Events.order_refunded()]},
     {"return.opened", "return", []},
     {"product.created", "product", [Events.product_created()]},
@@ -86,6 +87,7 @@ defmodule MishkaCommerce.Extend.Outward do
   defp fits?(_event, _payload), do: true
 
   defp record(%{order: %{id: id, number: number}}), do: {id, number}
+  defp record(%{shipment: %{order_id: id, order_number: number}}), do: {id, number}
   defp record(%{product: %{id: id}}), do: {id, nil}
   defp record(%{move: %{variant_id: id}}), do: {id, nil}
   defp record(%{variant_id: id}), do: {id, nil}
@@ -98,6 +100,7 @@ defmodule MishkaCommerce.Extend.Outward do
   def label("order.shipped"), do: gettext("The courier took the parcel")
   def label("order.delivered"), do: gettext("The buyer has it")
   def label("order.cancelled"), do: gettext("An order was cancelled")
+  def label("shipment.slow"), do: gettext("Nothing was heard of a parcel for days")
   def label("refund.created"), do: gettext("Money went back to a buyer")
   def label("return.opened"), do: gettext("A buyer asked to send something back")
   def label("product.created"), do: gettext("A product was added")

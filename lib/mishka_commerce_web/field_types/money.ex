@@ -23,6 +23,9 @@ defmodule MishkaCommerceWeb.FieldTypes.Money do
     * `:min` and `:max` - the least and the most: a `Money`, or a number of the currency's whole units. `min: :above_zero`
       refuses nothing too. Nothing is below zero
 
+  A field with `default 0` is one where nothing is an answer, such as a price that makes a delivery free. Its box is empty with a pale `0.00` in it while it is nothing, so what
+  is typed stands alone, and an empty box is nothing again.
+
   A text that is no amount stays in the box as it was typed, with a sentence under it that says what to type
   instead. An empty box is no amount (`nil`).
   """
@@ -43,11 +46,14 @@ defmodule MishkaCommerceWeb.FieldTypes.Money do
   @impl true
   def render(assigns, field) do
     options = Options.read(field, assigns.state)
+    nothing = nothing(field, options[:currency])
+    nothing? = nothing != nil and nothing?(assigns.value)
 
     assigns =
       assign(assigns,
         currency: options[:currency],
-        text: text(assigns.value, options[:currency]),
+        text: if(nothing?, do: nil, else: text(assigns.value, options[:currency])),
+        placeholder: if(nothing, do: Amount.typed(nothing), else: assigns.placeholder),
         required: Map.get(field, :required) == true
       )
 
@@ -67,9 +73,18 @@ defmodule MishkaCommerceWeb.FieldTypes.Money do
     """
   end
 
+  defp nothing(%{default: 0}, "" <> currency), do: Amount.of(currency, 0)
+  defp nothing(_field, _currency), do: nil
+
+  defp nothing?(0), do: true
+  defp nothing?(%Money{} = amount), do: Money.zero?(amount)
+  defp nothing?(%{"amount" => _amount} = kept), do: kept |> Amount.held() |> nothing?()
+  defp nothing?(_typed), do: false
+
   @impl true
-  def parse_params(value, %{options: options}) do
+  def parse_params(value, %{options: options} = field) do
     case read(value, options) do
+      {:ok, nil} -> nothing(field, options[:currency])
       {:ok, amount} -> amount
       {:error, sentence} -> %{"typed" => TypedNumber.typed(value), "problem" => sentence}
     end
