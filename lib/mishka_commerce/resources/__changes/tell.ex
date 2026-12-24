@@ -19,6 +19,9 @@ defmodule MishkaCommerce.Resources.Changes.Tell do
   The change hands Ash a notification for this module, which is its notifier too. Ash keeps it until the
   outermost transaction is through, so an action that runs inside another tells nothing when the whole is rolled
   back. Give it last in the action: it takes the record as the changes before it left it.
+
+  What an action does as a step of a rule (`MishkaCommerce.Custom.Steps.context/1`) is told with `by_rule`, the id of the run, so no
+  rule hears what a rule did.
   """
 
   use Ash.Resource.Change
@@ -39,22 +42,31 @@ defmodule MishkaCommerce.Resources.Changes.Tell do
   end
 
   @impl Ash.Resource.Change
-  def change(%{resource: resource} = changeset, opts, _context) do
+  def change(%{resource: resource} = changeset, opts, %{source_context: source}) do
+    by_rule = get_in(source, [:shared, :commerce_rule])
+
     Changeset.after_action(changeset, fn _changeset, record ->
       notification =
-        Notification.new(resource, data: record, for: __MODULE__, metadata: %{told: opts})
+        Notification.new(resource,
+          data: record,
+          for: __MODULE__,
+          metadata: %{told: opts, by_rule: by_rule}
+        )
 
       {:ok, record, [notification]}
     end)
   end
 
   @impl Ash.Notifier
-  def notify(%Notification{data: %{site_id: site_id} = record, metadata: %{told: opts}}) do
+  def notify(%Notification{data: %{site_id: site_id} = record, metadata: %{told: opts} = about}) do
     for {notice, payload} <- news(opts[:news], opts, record),
-        do: PluginRun.tell(notice, payload, site_id)
+        do: PluginRun.tell(notice, by(payload, about[:by_rule]), site_id)
 
     :ok
   end
+
+  defp by(payload, nil), do: payload
+  defp by(payload, run_id), do: Map.put(payload, :by_rule, run_id)
 
   defp news(nil, opts, record), do: [{opts[:notice], payload(opts[:payload], record)}]
   defp news(news, _opts, record), do: news.(record)

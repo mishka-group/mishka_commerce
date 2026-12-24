@@ -23,6 +23,7 @@ turns it on and off on the page Extend, for each store. Commerce is not changed.
 | [email_channel.md](email_channel.md) | A way to write to a buyer | `MishkaCommerce.Plugin.EmailChannel` |
 | [email_word.md](email_word.md) | A word in the text of an email | `MishkaCommerce.Plugin.EmailWord` |
 | [feed.md](feed.md) | A product feed | `MishkaCommerce.Plugin.Feed` |
+| [field_kind.md](field_kind.md) | A kind of custom field | `MishkaCommerce.Plugin.FieldKind` |
 | [flow_step.md](flow_step.md) | A step of the order flow | `MishkaCommerce.Plugin.FlowStep` |
 | [market.md](market.md) | A source of exchange rates | `MishkaCommerce.Plugin.Market` |
 | [notice.md](notice.md) | A notice | `MishkaCommerce.Plugin.Notice` |
@@ -33,6 +34,7 @@ turns it on and off on the page Extend, for each store. Commerce is not changed.
 | [product_kind.md](product_kind.md) | A kind of product | `MishkaCommerce.Plugin.ProductKind` |
 | [question.md](question.md) | A question | `MishkaCommerce.Plugin.Question` |
 | [rate.md](rate.md) | A kind of delivery rate | `MishkaCommerce.Plugin.Rate` |
+| [rule_part.md](rule_part.md) | A part of an automatic rule | `MishkaCommerce.Plugin.RulePart` |
 | [search_source.md](search_source.md) | A search for the shop | `MishkaCommerce.Plugin.SearchSource` |
 | [segment_field.md](segment_field.md) | A field for a segment of buyers | `MishkaCommerce.Plugin.SegmentField` |
 | [tag.md](tag.md) | A script on the pages of the shop | `MishkaCommerce.Plugin.Tag` |

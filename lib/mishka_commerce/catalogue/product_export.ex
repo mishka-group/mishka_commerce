@@ -10,7 +10,8 @@ defmodule MishkaCommerce.Catalogue.ProductExport do
       ProductExport.stream(%{filters: %{"state" => "low"}, columns: ["name", "sku"]}, actor: admin, tenant: site_id)
 
   `:filters` mean what they mean on the page (`MishkaCommerce.Catalogue.ProductList`), `:ids` are the ticked products, and
-  `:columns` some of `columns/0`. A value the person may not read is an empty cell. A cell that a spreadsheet would run as a
+  `:columns` some of `columns/1`: the custom fields of products and variants (`MishkaCommerce.Custom.Fields`) come after the
+  rest, each under its key. A value the person may not read is an empty cell. A cell that a spreadsheet would run as a
   formula starts with an apostrophe.
 
   TODO: lane 8.1 makes every export an `Io.Run`, with Excel, JSON and a run in the background; this becomes its source.
@@ -22,10 +23,11 @@ defmodule MishkaCommerce.Catalogue.ProductExport do
 
   alias MishkaCommerce.Amount
   alias MishkaCommerce.Catalogue.{ProductList, Variant}
+  alias MishkaCommerce.Custom.{Fields, Kinds}
   alias MishkaCommerce.Helpers.Reader
 
   @columns ~w(id name status type sku options price price_before cost on_shelf to_sell barcode weight_grams icon color option_looks)
-  @filters [:state, :type, :collection, :q, :mark]
+  @filters [:state, :type, :collection, :field, :q, :mark]
   @batch 200
 
   @typedoc "What is asked for."
@@ -35,15 +37,24 @@ defmodule MishkaCommerce.Catalogue.ProductExport do
           optional(:columns) => [String.t()] | nil
         }
 
-  @doc "The words and the name of each column a file may have."
-  @spec columns() :: [{String.t(), String.t()}]
-  def columns, do: Enum.map(@columns, &{label(&1), &1})
+  @doc "The words and the name of each column a file of the store may have. For all stores, those every store has."
+  @spec columns(String.t() | nil) :: [{String.t(), String.t()}]
+  def columns(site_id),
+    do: Enum.map(@columns, &{label(&1), &1}) ++ Enum.map(fields(site_id), &{&1.name, &1.key})
+
+  defp fields(nil), do: []
+
+  defp fields(site_id),
+    do: for(field <- Fields.all(site_id), field.record in [:product, :variant], do: field)
 
   @doc "The lines of the file, its head first. Raises `Ash.Error.Forbidden` for who may not read the products."
   @spec stream(wanted(), keyword()) :: Enumerable.t()
   def stream(wanted, opts) do
     site_id = opts[:tenant]
-    columns = Enum.filter(@columns, &(&1 in (wanted[:columns] || @columns)))
+    fields = fields(site_id)
+    all = @columns ++ Enum.map(fields, & &1.key)
+    columns = Enum.filter(all, &(&1 in (wanted[:columns] || all)))
+    of = Map.new(fields, &{&1.key, &1})
 
     rows =
       wanted
@@ -51,13 +62,36 @@ defmodule MishkaCommerce.Catalogue.ProductExport do
       |> Reader.over(site_id)
       |> Ash.Query.for_read(Reader.action(site_id, :read, :master_read), %{}, opts)
       |> Ash.stream!(batch_size: @batch)
-      |> Stream.map(fn variant -> line(Enum.map(columns, &value(&1, variant))) end)
+      |> Stream.chunk_every(@batch)
+      |> Stream.flat_map(&lines(&1, columns, of, site_id))
 
     Stream.concat(
       [[0xFEFF], line(columns)] |> :unicode.characters_to_binary() |> List.wrap(),
       rows
     )
   end
+
+  defp lines(variants, columns, fields, site_id) do
+    names = names(variants, columns, fields, site_id)
+
+    for variant <- variants,
+        do: columns |> Enum.map(&cell(&1, fields[&1], variant, names)) |> line()
+  end
+
+  defp cell(column, nil, variant, _names), do: value(column, variant)
+  defp cell(_column, field, variant, names), do: field |> held(variant) |> Kinds.written(names)
+
+  defp names(variants, columns, fields, site_id) do
+    asked = for column <- columns, field = fields[column], do: field
+
+    records =
+      Enum.map(variants, &%{custom: Map.merge(&1.product.custom || %{}, &1.custom || %{})})
+
+    Fields.names(records, asked, site_id)
+  end
+
+  defp held(%{record: :product, key: key}, %{product: %{custom: custom}}), do: custom[key]
+  defp held(%{key: key}, %{custom: custom}), do: custom[key]
 
   defp query(wanted, site_id) do
     filters = Map.get(wanted, :filters, %{})
@@ -68,7 +102,10 @@ defmodule MishkaCommerce.Catalogue.ProductExport do
     |> ticked(wanted[:ids])
     |> ProductList.shown(values)
     |> Ash.Query.sort(product_id: :desc, position: :asc)
-    |> Ash.Query.load([:listed, product: [:type, :icon, :color, options: [:name, :looks]]])
+    |> Ash.Query.load([
+      :listed,
+      product: [:type, :icon, :color, :custom, options: [:name, :looks]]
+    ])
   end
 
   defp ticked(query, nil), do: query

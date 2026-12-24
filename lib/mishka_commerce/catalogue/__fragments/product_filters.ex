@@ -19,6 +19,7 @@ defmodule MishkaCommerce.Catalogue.Fragments.ProductFilters do
 
   alias MishkaCommerce.Catalogue
   alias MishkaCommerce.Catalogue.{Collections, ProductList}
+  alias MishkaCommerce.Custom.FieldConditions
   alias MishkaCommerce.Helpers.Reader
 
   @every &__MODULE__.every_product?/1
@@ -86,6 +87,26 @@ defmodule MishkaCommerce.Catalogue.Fragments.ProductFilters do
           ui do
             label fn -> dgettext("mishka_gervaz", "Type") end
             prompt dgettext_noop("mishka_gervaz", "Every type")
+          end
+        end
+
+        filter :field, :select do
+          options fn %{current_user: user} ->
+            FieldConditions.picks([:product, :variant], user.site_id)
+          end
+
+          visible fn %{current_user: user} = state ->
+            every_product?(state) and
+              FieldConditions.picks([:product, :variant], user.site_id) != []
+          end
+
+          apply fn query, value, %{current_user: user} ->
+            ProductList.narrow(query, :field, value, user.site_id)
+          end
+
+          ui do
+            label fn -> dgettext("mishka_gervaz", "Custom field") end
+            prompt dgettext_noop("mishka_gervaz", "Every custom field")
           end
         end
 

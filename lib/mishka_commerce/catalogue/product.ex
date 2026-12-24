@@ -40,7 +40,7 @@ defmodule MishkaCommerce.Catalogue.Product do
 
   ## What a visitor may ask about
 
-  The tags, the kind's data, the draft's step and each language's state are for the store's own people. A
+  The tags, the custom fields as they are kept, the kind's data, the draft's step and each language's state are for the store's own people. A
   field policy hides their values, and none of them can be filtered or sorted on, since an answer to a
   filter tells the value as well. `variants` and the other relationships of the admin's are private: a
   page loads them, and no input from outside goes through them. A page that filters on such a field does
@@ -74,7 +74,8 @@ defmodule MishkaCommerce.Catalogue.Product do
       MishkaCommerce.Catalogue.Fragments.ProductFilters,
       MishkaCommerce.Catalogue.Fragments.ProductAdmin,
       MishkaCommerce.Catalogue.Fragments.ProductForm,
-      MishkaCommerce.Storefront.Fragments.OnTheShelves
+      MishkaCommerce.Storefront.Fragments.OnTheShelves,
+      MishkaCommerce.Custom.Fragments.OnProducts
     ]
 
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
@@ -112,13 +113,15 @@ defmodule MishkaCommerce.Catalogue.Product do
   alias MishkaCommerce.Catalogue.Notifiers.CountProducts
   alias MishkaCommerce.Catalogue.Preparations.InCollection
   alias MishkaCommerce.Catalogue.Validations.{Free, KnownKind, PreOrder, WithinPlan}
+  alias MishkaCommerce.Custom.Changes.KeepFields
+  alias MishkaCommerce.Custom.Helpers.Follow
   alias MishkaCommerce.Resources.Changes.{Ask, Tell}
   alias MishkaCommerce.Stock.Preparations.OnTheSite
   alias MishkaCommerce.Store.StoreProfile
 
   @names ["admin:dashboard:commerce:catalogue", "admin:api:commerce:catalogue"]
   @off_the_site [:draft, :hidden, :archived]
-  @hidden [:kind_data, :draft_step, :tags, :language_states]
+  @hidden [:custom, :kind_data, :draft_step, :tags, :language_states]
   @facts [
     :kind,
     :type,
@@ -142,6 +145,13 @@ defmodule MishkaCommerce.Catalogue.Product do
   postgres do
     table "mishka_commerce_products"
     repo Application.compile_env!(:mishka_cms_core, :repo)
+
+    custom_statements do
+      statement :custom_fields do
+        up Follow.up("mishka_commerce_products", :product)
+        down Follow.down("mishka_commerce_products")
+      end
+    end
 
     references do
       reference :site, on_delete: :delete
@@ -176,6 +186,7 @@ defmodule MishkaCommerce.Catalogue.Product do
       :hide,
       :archive,
       :restore,
+      :save_fields,
       :destroy
     ]
   end
@@ -500,6 +511,12 @@ defmodule MishkaCommerce.Catalogue.Product do
     publish_all :destroy, ["area", "products", "deleted"]
   end
 
+  changes do
+    change {KeepFields, record: :product},
+      on: [:create, :update],
+      where: negate(action_is([:duplicate, :save_fields]))
+  end
+
   validations do
     validate KnownKind, on: [:create, :update], where: [changing(:kind)]
     validate PreOrder, on: [:create, :update]
@@ -643,7 +660,10 @@ defmodule MishkaCommerce.Catalogue.Product do
       allow_nil? false
       default %{}
       public? true
-      description "The values of the store's own fields, by the field's key."
+      filterable? false
+      sortable? false
+
+      description "What it has in the custom fields of the store, by the field's key (`MishkaCommerce.Custom.Field`). A visitor reads `shop_fields`."
     end
 
     attribute :kind_data, :map do
@@ -734,6 +754,19 @@ defmodule MishkaCommerce.Catalogue.Product do
     calculate :name_in, :string, NameIn do
       description "The name in `language`, else the first there is, for a list and its sort. The order is the database's, not the language's own."
       argument :language, :string, allow_nil?: false
+    end
+
+    calculate :is_tagged, :boolean do
+      description "Whether it has the tag, however its letters are written."
+      argument :tag, :string, allow_nil?: false, constraints: [max_length: 200]
+
+      calculation expr(
+                    fragment(
+                      "EXISTS (SELECT 1 FROM unnest(?) AS t(tag) WHERE lower(t.tag) = lower(?))",
+                      tags,
+                      ^arg(:tag)
+                    )
+                  )
     end
 
     calculate :sold_lately, :integer do

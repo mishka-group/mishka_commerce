@@ -1,0 +1,34 @@
+[
+  {
+    "name": "Maker",
+    "picked_on": [
+      "product"
+    ],
+    "fields": [
+      {
+        "name": "About",
+        "kind": "text"
+      },
+      {
+        "name": "Works since",
+        "kind": "number"
+      }
+    ],
+    "records": [
+      {
+        "name": "Ana Ribeiro",
+        "values": [
+          "Throws every mug on a kick wheel in Porto.",
+          2011
+        ]
+      },
+      {
+        "name": "Tomas Reis",
+        "values": [
+          "Mixes the glazes from ash and local clay.",
+          2016
+        ]
+      }
+    ]
+  }
+]

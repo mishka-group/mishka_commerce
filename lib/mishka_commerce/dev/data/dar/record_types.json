@@ -1,0 +1,34 @@
+[
+  {
+    "name": "Farm",
+    "picked_on": [
+      "product"
+    ],
+    "fields": [
+      {
+        "name": "About",
+        "kind": "text"
+      },
+      {
+        "name": "Farmers",
+        "kind": "number"
+      }
+    ],
+    "records": [
+      {
+        "name": "Konga",
+        "values": [
+          "A washing station in the hills of Yirgacheffe.",
+          620
+        ]
+      },
+      {
+        "name": "Haraz",
+        "values": [
+          "Dried on the roofs of the village.",
+          85
+        ]
+      }
+    ]
+  }
+]

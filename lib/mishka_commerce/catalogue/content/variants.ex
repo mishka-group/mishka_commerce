@@ -11,6 +11,7 @@ defmodule MishkaCommerce.Catalogue.Content.Variants do
 
   alias MishkaCommerce.Catalogue.{Bundle, Content, Holds, Kinds, Sku, Variant}
   alias MishkaCommerce.Catalogue.Content.Options
+  alias MishkaCommerce.Custom.Fields
 
   @facts [
     :price,
@@ -20,7 +21,8 @@ defmodule MishkaCommerce.Catalogue.Content.Variants do
     :weight_grams,
     :low_from,
     :active,
-    :kind_data
+    :kind_data,
+    :custom
   ]
   @copied [:price, :compare_at, :cost, :weight_grams, :low_from]
 
@@ -42,6 +44,7 @@ defmodule MishkaCommerce.Catalogue.Content.Variants do
          rows = Enum.map(listed, &row(&1, state)),
          :ok <- fitting(rows, options),
          {:ok, rows} <- with_kind(rows, state),
+         {:ok, rows} <- with_fields(rows, state),
          {:ok, rows} <- Sku.fill(rows, state),
          :ok <- removable(rows, state) do
       placed = rows |> Enum.with_index() |> Enum.map(&placed/1)
@@ -144,7 +147,7 @@ defmodule MishkaCommerce.Catalogue.Content.Variants do
   # What a column can't leave empty is as good as not given.
   defp given(attrs) do
     Map.reject(attrs, fn {key, value} ->
-      is_nil(value) and key in [:low_from, :active, :kind_data]
+      is_nil(value) and key in [:low_from, :active, :kind_data, :custom]
     end)
   end
 
@@ -203,6 +206,33 @@ defmodule MishkaCommerce.Catalogue.Content.Variants do
 
   defp kept({:error, message}, written, index),
     do: {written, {index, :kind_data, message, []}}
+
+  defp with_fields(rows, %{site_id: site_id}) do
+    fields = Fields.of(:variant, site_id)
+
+    {done, refusals} =
+      rows
+      |> Enum.with_index()
+      |> Enum.map(fn {{row, attrs}, index} ->
+        given = attrs[:custom]
+        held = if row, do: row.custom, else: %{}
+
+        if is_nil(given) and row do
+          {{row, attrs}, []}
+        else
+          with_custom(Fields.cast(given || %{}, held, fields, site_id, true), {row, attrs}, index)
+        end
+      end)
+      |> Enum.unzip()
+
+    with :ok <- refusals |> List.flatten() |> refused(), do: {:ok, done}
+  end
+
+  defp with_custom({:ok, custom}, {row, attrs}, _index),
+    do: {{row, Map.put(attrs, :custom, custom)}, []}
+
+  defp with_custom({:error, wrong}, written, index),
+    do: {written, Enum.map(wrong, fn {_key, sentence} -> {index, :custom, sentence, []} end)}
 
   defp removable(rows, %{current: %{variants: held}, site_id: site_id, holders: holders}) do
     kept = for {%{id: id}, _attrs} <- rows, do: id

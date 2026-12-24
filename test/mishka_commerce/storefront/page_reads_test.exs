@@ -10,7 +10,7 @@ defmodule MishkaCommerce.Storefront.PageReadsTest do
 
   use MishkaCommerce.Test.Case, async: false
 
-  import MishkaCommerce.Test.Catalogue
+  import MishkaCommerce.Test.{Catalogue, Custom}
   import MishkaCommerce.Test.Storefront
   import Phoenix.LiveViewTest, only: [rendered_to_string: 1]
 
@@ -64,10 +64,23 @@ defmodule MishkaCommerce.Storefront.PageReadsTest do
       photo = picture(world)
       options = [%{name: "Size", values: ["S", "L"]}]
       facts = [price: 2800, options: options, photos: [%{media_id: photo}]]
-      world = live(world, :"p#{number}", facts)
+      world = world |> live(:"p#{number}", facts) |> filled(:"p#{number}")
       if rem(number, 3) == 0, do: thrown_away(photo, site_id(world))
       world
     end)
+  end
+
+  defp filled(world, name) do
+    [variant | _more] = read(world, name, :variants)
+
+    world
+    |> person(:owner)
+    |> fills(name, %{"custom.finish" => "Oat", "custom.care" => "By hand"})
+    |> assert_ok()
+    |> thing(:variant, variant)
+    |> fills(:variant, %{"custom.batch" => "K-121"})
+    |> assert_ok()
+    |> person(:visitor)
   end
 
   defp thrown_away(photo, site_id) do
@@ -99,6 +112,9 @@ defmodule MishkaCommerce.Storefront.PageReadsTest do
       |> store(:kiln)
       |> furnished()
       |> shop_pages()
+      |> field(:finish, kind: "choice", choices: ["Oat", "Moss"], places: [:shop, :filter])
+      |> field(:care, places: [:shop])
+      |> field(:batch, record: :variant, places: [:shop])
       |> grown(1..1)
       |> by_hand(:first, [1])
 

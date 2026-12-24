@@ -164,7 +164,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
           tags: Plugins.infos(Tag, site_id),
           searches: Plugins.infos(SearchSource, site_id),
           search: SaveSearchRules.now(site_id),
-          options: Filters.options(site_id),
+          options: Filters.choices(site_id),
+          fields: Filters.fields(site_id),
           filters: Filters.offered(site_id),
           look: Storefront.look(site_id),
           on: Map.new(@checkout ++ @engines, &{&1, Settings.get(&1, site_id)}),
@@ -867,18 +868,18 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
   end
 
   defp filter_choices(options) do
-    [{gettext("Price"), "price"}, {gettext("In stock"), "in_stock"}] ++
-      for {name, _values} <- options, do: {name, "option:" <> name}
+    [{gettext("Price"), "price"}, {gettext("In stock"), "in_stock"} | options]
   end
 
-  defp filter_words(filters, options) do
-    words = Map.new(filter_choices(options), fn {label, value} -> {value, label} end)
+  defp filter_words(filters, options, fields) do
+    named = for %{key: key, name: name} <- fields, do: {name, "option:" <> key}
+    words = Map.new(filter_choices(options) ++ named, fn {label, value} -> {value, label} end)
     for filter <- filters, do: words[filter] || String.replace_prefix(filter, "option:", "")
   end
 
   defp search_defaults(%{search: search, options: options, filters: filters}) do
     Map.merge(search, %{
-      filters: filters,
+      filters: Enum.reject(filters, &String.starts_with?(&1, "option:custom.")),
       look_choices: looks(),
       filter_choices: filter_choices(options)
     })

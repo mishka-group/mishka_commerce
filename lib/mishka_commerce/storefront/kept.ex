@@ -40,7 +40,7 @@ defmodule MishkaCommerce.Storefront.Kept do
   @impl true
   def init(nil) do
     :ets.new(@table, [:named_table, :public, read_concurrency: true])
-    :ok = Topics.subscribe(["products", "store"], nil)
+    :ok = Topics.subscribe(["products", "store", "fields"], nil)
     :ok = Phoenix.PubSub.subscribe(MishkaCmsCore.PubSub, Languages.topic())
     {:ok, nil}
   end

@@ -55,7 +55,8 @@ defmodule MishkaCommerce.Orders.Order do
     fragments: [
       MishkaCommerce.Resources.Fragments.OrderPolicies,
       MishkaCommerce.Orders.Fragments.OrderMoves,
-      MishkaCommerce.Orders.Fragments.OrderTable
+      MishkaCommerce.Orders.Fragments.OrderTable,
+      MishkaCommerce.Custom.Fragments.OnOrders
     ]
 
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
@@ -64,6 +65,7 @@ defmodule MishkaCommerce.Orders.Order do
   alias MishkaCommerce.Buyers.Calculations.InOtherLetters
   alias MishkaCommerce.Buyers.{Customer, Helpers}
   alias MishkaCommerce.Carts.Snapshot
+  alias MishkaCommerce.Custom.Helpers.Follow
   alias MishkaCommerce.Events
   alias MishkaCommerce.Offers.Applied
   alias MishkaCommerce.Orders.Actions.MadeByHand
@@ -155,6 +157,13 @@ defmodule MishkaCommerce.Orders.Order do
   postgres do
     table "mishka_commerce_orders"
     repo Application.compile_env!(:mishka_cms_core, :repo)
+
+    custom_statements do
+      statement :custom_fields do
+        up Follow.up("mishka_commerce_orders", :order)
+        down Follow.down("mishka_commerce_orders")
+      end
+    end
 
     references do
       reference :site, on_delete: :delete
@@ -493,9 +502,11 @@ defmodule MishkaCommerce.Orders.Order do
       allow_nil? false
       default %{}
       public? true
+      sensitive? true
       filterable? false
       sortable? false
-      description "What plugins of the store keep with it, names as given."
+
+      description "What plugins of the store keep with it, names as given, and what it has in the custom fields of the store (`MishkaCommerce.Custom.Field`)."
     end
 
     attribute :payment_way, :string do

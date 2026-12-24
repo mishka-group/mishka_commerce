@@ -79,7 +79,12 @@ defmodule MishkaCommerce.AreasTest do
              "commerce.overview"
            ]
 
-    assert keys(["admin:dashboard:commerce:settings"]) == ["commerce", "commerce.settings"]
+    assert keys(["admin:dashboard:commerce:settings"]) == [
+             "commerce",
+             "commerce.rules",
+             "commerce.settings"
+           ]
+
     assert keys(["admin:dashboard:blog:post"]) == []
   end
 

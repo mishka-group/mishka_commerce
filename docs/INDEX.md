@@ -32,6 +32,7 @@ current. A page that is not reachable from here fails `test/mishka_commerce/agen
 | [agents/offers.md](agents/offers.md) | discounts and segments, and what carts and orders call | current |
 | [agents/orders.md](agents/orders.md) | orders, how one is placed, the steps they go through, and what the later lanes call | current |
 | [agents/delivery.md](agents/delivery.md) | zones, rates, pickup, local delivery, couriers, and the one call of the checkout | current |
+| [agents/custom.md](agents/custom.md) | custom fields, record types and rules | current |
 | [agents/money.md](agents/money.md) | every amount: its type, sums, filters, rounding, words, and the traps | current; an area moves to it one at a time |
 | [agents/store.md](agents/store.md) | the store, settings, languages, currencies | current |
 | [agents/storefront.md](agents/storefront.md) | what a visitor sees: blocks, pages, search, feeds, SEO, and what the cart gets | current |
@@ -91,6 +92,7 @@ line here, under its area.
 | catalogue | [data](handoffs/2026-12-22-catalogue-data.md), [pages](handoffs/2026-12-22-products.md), [the edit grid put right](handoffs/2026-12-22-gridfix.md), [the product editor](handoffs/2026-12-22-product-editor.md), [collections](handoffs/2026-12-22-collections.md), [collections made fast and tight](handoffs/2026-12-23-collections-fast.md), [the counts of Products made fast](handoffs/2026-12-23-products-fast.md), [what each looks like](handoffs/2026-12-23-looks.md) |
 | buyers | [data and pages](handoffs/2026-12-22-buyers.md) |
 | extend | [the three pages and their data](handoffs/2026-12-23-extend.md) |
+| custom fields and rules | [data and pages](handoffs/2026-12-24-custom-fields-and-rules.md) |
 | getting paid | [the core](handoffs/2026-12-22-getting-paid.md), [the pages put right](handoffs/2026-12-22-payfix.md) |
 | discounts and segments | [data and pages](handoffs/2026-12-22-discounts-segments.md) |
 | delivery | [data and pages](handoffs/2026-12-22-shipping.md) |
