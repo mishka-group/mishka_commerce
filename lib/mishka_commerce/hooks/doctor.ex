@@ -19,6 +19,7 @@ defmodule MishkaCommerce.Hooks.Doctor do
   use Gettext, backend: MishkaCmsCore.Gettext
   use MishkaInstaller.Event.Hook, event: "doctor:checks", initial: %{priority: 60}
 
+  alias MishkaCmsCore.Localized
   alias MishkaCommerce.Buyers.{Helpers, Spellings}
   alias MishkaCommerce.Catalogue.OnSale
   alias MishkaCommerce.Provision
@@ -102,7 +103,7 @@ defmodule MishkaCommerce.Hooks.Doctor do
         gettext(
           "The page {$page} is shown without {$blocks}. Put it back in the page builder, or make sure your own does its work.",
           page: title,
-          blocks: Enum.join(blocks, ", ")
+          blocks: Localized.list(blocks)
         )
     }
   end

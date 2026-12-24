@@ -130,6 +130,7 @@ defmodule MishkaCommerce.Storefront.Pages do
   ]
   @own ["commerce:cart", "commerce:checkout", "commerce:thanks"]
   @needs %{
+    "commerce:product" => ["commerce-buy-button"],
     "commerce:cart" => ["commerce-cart", "commerce-cart-summary"],
     "commerce:checkout" => [
       "commerce-checkout-contact",
