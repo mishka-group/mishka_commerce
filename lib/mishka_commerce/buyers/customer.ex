@@ -50,7 +50,8 @@ defmodule MishkaCommerce.Buyers.Customer do
     fragments: [
       MishkaCommerce.Resources.Fragments.CustomerPolicies,
       MishkaCommerce.Resources.Fragments.EditedByPeople,
-      MishkaCommerce.Buyers.Fragments.CustomerList
+      MishkaCommerce.Buyers.Fragments.CustomerList,
+      MishkaCommerce.Custom.Fragments.OnCustomers
     ]
 
   use Gettext, backend: MishkaCmsCore.Gettext
@@ -78,6 +79,7 @@ defmodule MishkaCommerce.Buyers.Customer do
   alias MishkaCommerce.Buyers.Changes.{FirstFacts, Happened, StillHere, Tagged}
   alias MishkaCommerce.Buyers.Types.Email
   alias MishkaCommerce.Buyers.Validations.EmailIsTheirs
+  alias MishkaCommerce.Custom.Helpers.Follow
   alias MishkaCommerce.Events
   alias MishkaCommerce.Resources.Changes.Ask
   alias MishkaCommerce.Resources.Types.Language
@@ -98,6 +100,14 @@ defmodule MishkaCommerce.Buyers.Customer do
   postgres do
     table "mishka_commerce_customers"
     repo Application.compile_env!(:mishka_cms_core, :repo)
+
+    custom_statements do
+      statement :custom_fields do
+        up Follow.up("mishka_commerce_customers", :customer)
+        down Follow.down("mishka_commerce_customers")
+      end
+    end
+
     identity_wheres_to_sql one_email: "erased_at IS NULL AND merged_into_id IS NULL"
 
     references do

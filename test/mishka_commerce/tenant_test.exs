@@ -43,6 +43,7 @@ defmodule MishkaCommerce.TenantTest do
   }
 
   alias MishkaCommerce.Buyers.{Segment, SegmentMember}
+  alias MishkaCommerce.Custom.{Field, FieldValue, RecordType, TypeRecord}
   alias MishkaCommerce.Delivery.{Box, LocalDelivery, PickupPoint}
   alias MishkaCommerce.Delivery.{ShippingRate, ShippingZone, ZoneCountry}
   alias MishkaCommerce.Offers.{Discount, DiscountCode, DiscountUse}
@@ -295,6 +296,27 @@ defmodule MishkaCommerce.TenantTest do
   def row(FeedPart, store) do
     part = %{feed_id: row(ProductFeed, store).id, version: Ash.UUID.generate(), place: 0}
     Factory.create!(store, FeedPart, Map.put(part, :body, "x"), action: :system_write)
+  end
+
+  def row(Field, store),
+    do: Factory.create!(store, Field, %{record: :collection, name: "Glaze"}, action: :add)
+
+  def row(FieldValue, store) do
+    row(Field, store)
+    season = %{name: "Winter", kind: :hand, custom: %{"custom.glaze" => "Oat"}}
+    Factory.create!(store, Collection, season)
+    [value] = Ash.read!(FieldValue, as_system(store))
+    value
+  end
+
+  def row(RecordType, store) do
+    type = %{name: "Size chart", fields: [%{name: "Notes", kind: "text"}]}
+    Factory.create!(store, RecordType, type, action: :add)
+  end
+
+  def row(TypeRecord, store) do
+    record = %{type_id: row(RecordType, store).id, name: "Mugs"}
+    Factory.create!(store, TypeRecord, record, action: :add)
   end
 
   def row(resource, %{site: %{id: id}}) do

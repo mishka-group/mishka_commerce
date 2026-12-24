@@ -33,7 +33,7 @@ store's switch, the event and the checks come with it.
 | `commerce:live:events` | not yet | - |
 | `commerce:live:boxes` | not yet | - |
 | `commerce:emails:channels` | not yet | - |
-| `commerce:fields:kinds` | not yet | - |
+| `commerce:fields:kinds` | now | `MishkaCommerce.Plugin.FieldKind` |
 | `commerce:fields:records` | not yet | - |
 | `commerce:rules:parts` | not yet | - |
 | `commerce:io:formats` | not yet | - |
@@ -222,6 +222,51 @@ defmodule MishkaCommerce.Test.Kinds.EmailAtTest do
     op: "at",
     value: "example.com",
     async: true
+```
+
+## A kind of custom field
+
+```elixir
+defmodule MyShop.Colour do
+  @moduledoc "A kind of custom field of a plugin: a colour. The example of `usage-rules/kinds.md`."
+
+  use MishkaCommerce.Plugin.FieldKind,
+    key: "my_shop.colour",
+    label: "Colour",
+    summary: "A colour of the shop, such as #5b57d6.",
+    icon: "spark"
+
+  @impl true
+  def input(_field, _site_id), do: %{as: :text, placeholder: "#5b57d6", max: 7}
+
+  @impl true
+  def cast(value, _field, _site_id) do
+    if is_binary(value) and value =~ ~r/\A#[0-9a-f]{6}\z/,
+      do: {:ok, value},
+      else: {:error, "needs a colour such as #5b57d6"}
+  end
+
+  @impl true
+  def said(value, _field, _site_id), do: String.upcase(value)
+end
+```
+
+- `input/2` says how a form asks: `as` is `:text`, `:number`, `:switch`, `:date` or `:choice`, with `placeholder`, `help`, `max` and
+  `choices`.
+- `cast/3` runs on the server for every save, and answers a plain value: a text, a whole number, `true` or `false`. A refusal
+  ends a sentence that starts with the name of the field.
+- `said/3` is text for a person, never HTML.
+- Switched off, the fields of the kind leave every form, page and filter, and the records keep their values.
+- `sorts_as: :number` has the database compare the values as numbers.
+
+```elixir
+defmodule MyShop.ColourTest do
+  use MishkaCommerce.Test.FieldKindCase,
+    plugin: MyShop.Colour,
+    value: "#5b57d6",
+    wrong: "mauve",
+    async: true
+end
 ```
 
 ## A rule of a collection

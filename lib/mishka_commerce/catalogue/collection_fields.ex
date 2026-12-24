@@ -15,6 +15,7 @@ defmodule MishkaCommerce.Catalogue.CollectionFields do
   | `option` | one of whose variants on sale has the value, whatever the case of its letters |
   | `text` | with the word in its name or tagline, in any language |
   | `type` | of that type |
+  | `custom.glaze` | what a custom field of it, or of a variant of it, asks (`MishkaCommerce.Custom.FieldConditions`) |
   | `stock` | that is not sold out, or is sold ahead: what a store that hides the sold out shows (`MishkaCommerce.Stock.Preparations.OnTheSite`) |
 
   The price and the stock ask what the product keeps of its variants (`MishkaCommerce.Catalogue.OnSale`), so the database can do
@@ -30,10 +31,12 @@ defmodule MishkaCommerce.Catalogue.CollectionFields do
   alias MishkaCommerce.{Amount, Conditions, Plugins}
   alias MishkaCommerce.Catalogue.Helpers.Stores
   alias MishkaCommerce.Catalogue.Product
+  alias MishkaCommerce.Custom.FieldConditions
   alias MishkaCommerce.Plugin.CollectionRule
   alias MishkaCommerce.Stock.Preparations.OnTheSite
 
   @built_in ["price", "option", "text", "type", "stock"]
+  @records [:product, :variant]
 
   @impl true
   def all(site_id) do
@@ -80,7 +83,7 @@ defmodule MishkaCommerce.Catalogue.CollectionFields do
         icon: "box",
         note: gettext("Only products that can be ordered now, one that is sold ahead too.")
       }
-      | plugins(site_id)
+      | FieldConditions.all(@records, site_id) ++ plugins(site_id)
     ]
   end
 
@@ -138,6 +141,9 @@ defmodule MishkaCommerce.Catalogue.CollectionFields do
 
   def holds(%{"field" => "stock"}, _site_id), do: OnTheSite.left()
 
+  def holds(%{"field" => "custom." <> _name} = rule, site_id),
+    do: FieldConditions.holds(rule, @records, site_id)
+
   def holds(%{"field" => key} = rule, site_id) when key not in @built_in,
     do: Conditions.of_plugin(CollectionRule, Product, rule, site_id)
 
@@ -149,6 +155,7 @@ defmodule MishkaCommerce.Catalogue.CollectionFields do
   """
   @spec plugin(map(), String.t()) :: {:on | :off, String.t() | nil} | nil
   def plugin(%{"field" => key}, _site_id) when key in @built_in, do: nil
+  def plugin(%{"field" => "custom." <> _name}, _site_id), do: nil
 
   def plugin(%{"field" => key}, site_id) do
     case Enum.find(Plugins.installed(CollectionRule), &(&1.__contract_values__().key == key)) do

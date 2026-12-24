@@ -85,7 +85,8 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
       "id" => nil,
       "values" => values,
       "active" => "true",
-      "kind" => %{}
+      "kind" => %{},
+      "custom" => %{}
     })
   end
 
@@ -168,7 +169,8 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
       "cost" => money(variant.cost, currency),
       "grams" => to_string(variant.weight_grams),
       "active" => to_string(variant.active),
-      "kind" => variant.kind_data || %{}
+      "kind" => variant.kind_data || %{},
+      "custom" => variant.custom || %{}
     })
   end
 
@@ -286,14 +288,37 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
     rows
     |> cells(typed, ["active" | @cells])
     |> Enum.map(fn %{"key" => key} = row ->
-      case typed[key] do
-        %{"kind" => %{} = kind} -> %{row | "kind" => StructFields.wrapped(kind)}
-        _no_kind -> row
-      end
+      row |> kind(typed[key]) |> custom(typed[key])
     end)
   end
 
   defp grid(rows, _none), do: rows
+
+  defp kind(row, %{"kind" => %{} = kind}), do: %{row | "kind" => StructFields.wrapped(kind)}
+  defp kind(row, _no_kind), do: row
+
+  # A switch nobody touched posts "false" as well, and stays unanswered.
+  defp custom(%{"custom" => held} = row, %{"custom" => %{} = typed}) do
+    answers = Map.reject(typed, fn {key, value} -> value == "false" and is_nil(held[key]) end)
+    %{row | "custom" => Map.merge(held, answers)}
+  end
+
+  defp custom(row, _none), do: row
+
+  @doc "Puts a file of the library in a custom field of a variant, by its address."
+  @spec variant_file(t(), String.t(), String.t(), String.t()) :: step()
+  def variant_file(%{"variants" => rows} = draft, variant, field, url) do
+    rows =
+      Enum.map(rows, fn
+        %{"key" => ^variant, "custom" => held} = row ->
+          %{row | "custom" => Map.put(held, field, url)}
+
+        another ->
+          another
+      end)
+
+    {:ok, %{draft | "variants" => rows}}
+  end
 
   defp filled(row, %{} = typed, names) do
     for name <- names,

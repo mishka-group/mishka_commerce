@@ -14,7 +14,7 @@ defmodule MishkaCommerce.Catalogue.Variant do
 
   ## What a visitor never gets
 
-  `cost`, `low_from` and `kind_data` are for who holds `admin:dashboard:commerce:catalogue` in this
+  `cost`, `low_from`, `kind_data` and `custom` are for who holds `admin:dashboard:commerce:catalogue` in this
   store, whatever action or relationship reads the row (`field_policies`). A visitor's reads leave
   them out too (`:public_read`, `:public_by_ids`).
 
@@ -32,7 +32,8 @@ defmodule MishkaCommerce.Catalogue.Variant do
       MishkaCommerce.Resources.Fragments.CataloguePolicies,
       MishkaCommerce.Catalogue.Fragments.Part,
       MishkaCommerce.Catalogue.Fragments.ProductFilters,
-      MishkaCommerce.Catalogue.Fragments.VariantAdmin
+      MishkaCommerce.Catalogue.Fragments.VariantAdmin,
+      MishkaCommerce.Custom.Fragments.OnVariants
     ]
 
   use MishkaGervaz.Messages, backend: MishkaCmsCore.Gettext
@@ -43,11 +44,12 @@ defmodule MishkaCommerce.Catalogue.Variant do
   alias MishkaCommerce.Catalogue.Calculations.PriceMinor
   alias MishkaCommerce.Catalogue.Changes.{LowMoved, PriceMoved, Version}
   alias MishkaCommerce.Catalogue.Validations.{CompareAt, OwnPrice}
+  alias MishkaCommerce.Custom.Helpers.Follow
   alias MishkaCommerce.Store.Validations.OfStore
 
   @names ["admin:dashboard:commerce:catalogue", "admin:api:commerce:catalogue"]
   @range [min: "0.0001", max: Amount.most()]
-  @hidden [:cost, :low_from, :kind_data]
+  @hidden [:cost, :low_from, :kind_data, :custom]
   @public [
     :id,
     :site_id,
@@ -75,11 +77,20 @@ defmodule MishkaCommerce.Catalogue.Variant do
     :low_from,
     :position,
     :active,
-    :kind_data
+    :kind_data,
+    :custom
   ]
 
   postgres do
     table "mishka_commerce_variants"
+
+    custom_statements do
+      statement :custom_fields do
+        up Follow.up("mishka_commerce_variants", :variant)
+        down Follow.down("mishka_commerce_variants")
+      end
+    end
+
     calculations_to_sql sku_key: "lower(sku)"
 
     check_constraints do
@@ -123,6 +134,7 @@ defmodule MishkaCommerce.Catalogue.Variant do
       :destroy,
       :reprice,
       :set_low_mark,
+      :save_fields,
       :system_follow_parts
     ]
   end
@@ -295,6 +307,16 @@ defmodule MishkaCommerce.Catalogue.Variant do
       filterable? false
       sortable? false
       description "What the product's kind keeps for it (`MishkaCommerce.Plugin.ProductKind`)."
+    end
+
+    attribute :custom, :map do
+      allow_nil? false
+      default %{}
+      public? true
+      filterable? false
+      sortable? false
+
+      description "What it has in the custom fields of the store, by the field's key (`MishkaCommerce.Custom.Field`)."
     end
 
     attribute :version, :integer do

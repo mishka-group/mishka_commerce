@@ -52,6 +52,12 @@ defmodule MishkaCommerce.CodeDesignTest do
       "the raw fields of a form, which reads them again",
     {MishkaCommerce.Catalogue.Product, :custom} =>
       "the admin's own fields: a schema as data (#56)",
+    {MishkaCommerce.Catalogue.Collection, :custom} =>
+      "the admin's own fields: a schema as data (#56)",
+    {MishkaCommerce.Catalogue.Variant, :custom} =>
+      "the admin's own fields: a schema as data (#56)",
+    {MishkaCommerce.Custom.TypeRecord, :values} =>
+      "the fields of its type: a schema as data (#56)",
     {MishkaCommerce.Catalogue.Collection, :rules} =>
       "`Condition.builder/1` with the fields of the store",
     {MishkaCommerce.Catalogue.MenuEntry, :rules} => "the same column, read for the menu alone",

@@ -49,6 +49,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, LivePage, RecordPage, Windows}
   alias MishkaCommerce.Buyers.Helpers
+  alias MishkaCommerce.Custom.FieldsForm
   alias MishkaCommerce.{Events, Failure, Money, Pay}
   alias MishkaCommerce.Helpers.{Bidi, Shapes, TimeZones}
 
@@ -73,6 +74,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
     OrderWords
   }
 
+  alias MishkaCommerceWeb.Parts.Custom.FieldsCard
   alias MishkaCommerceWeb.Parts.Pay.NeedsRow
   alias MishkaCommerceWeb.Shared.{FormWindow, LiveSwitch, Refusal, StoreHost, StoreName}
   alias MishkaGervaz.Messages
@@ -624,6 +626,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
   def handle_info({:form_saved, _mode, %{order_id: of}}, %{assigns: %{order: %{id: id}}} = socket)
       when of != id,
       do: {:noreply, stale(socket)}
+
+  def handle_info({:form_saved, _mode, %FieldsForm{}}, socket),
+    do: {:noreply, tells(socket, :ok, gettext("The custom fields are saved."))}
 
   def handle_info({:form_saved, _mode, %OrderEvent{}}, socket),
     do: {:noreply, tells(socket, :ok, gettext("The note is saved."))}

@@ -42,6 +42,16 @@ defmodule MishkaCommerce.Storefront.Item do
       field :barcode, String.t()
       field :ship_by, String.t(), doc: "When a product that is sold ahead is sent."
 
+      sub_field :facts, list(struct()),
+        structs: true,
+        doc:
+          "The custom fields the store put on the shop, of the product and of the chosen variant." do
+        field :key, String.t(), enforce: true
+        field :name, String.t(), enforce: true
+        field :said, String.t(), enforce: true
+        field :href, String.t(), doc: "Of a link and of a file."
+      end
+
       sub_field :options, list(struct()), structs: true do
         field :name, String.t(), enforce: true
         field :chosen, String.t()

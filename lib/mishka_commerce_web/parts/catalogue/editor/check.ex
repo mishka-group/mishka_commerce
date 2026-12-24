@@ -311,6 +311,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
     |> with_code(row)
     |> with_cost(row, about)
     |> with_kind(kind_data(row, about))
+    |> with_custom(row, about)
     |> then(&given(row, &1))
   end
 
@@ -324,6 +325,17 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Check do
 
   defp with_kind(facts, {:ok, data}), do: Map.put(facts, :kind_data, data)
   defp with_kind(facts, _none), do: facts
+
+  defp with_custom(facts, %{"custom" => typed}, %{custom: %{variant: [_one | _more] = asked}}) do
+    unanswered =
+      for %{field: %{kind: "yes_no", needed: true, key: key}} <- asked,
+          into: %{},
+          do: {key, false}
+
+    Map.put(facts, :custom, Map.merge(unanswered, typed))
+  end
+
+  defp with_custom(facts, _row, _about), do: facts
 
   defp photo(%{"media_id" => media_id, "alt" => alt, "shows" => shows} = row, values) do
     facts = %{media_id: media_id, alt: typed(alt)}

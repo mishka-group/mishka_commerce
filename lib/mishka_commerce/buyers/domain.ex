@@ -28,6 +28,7 @@ defmodule MishkaCommerce.Buyers.Domain do
       define :set_customer_tax_number, action: :set_tax_number, args: [:tax_number]
       define :stop_customer_tax, action: :stop_tax, args: [:no_tax_reason]
       define :charge_customer_tax, action: :charge_tax
+      define :save_customer_fields, action: :save_fields, args: [:custom]
       define :merge_customer, action: :merge, args: [:other_id]
       define :my_profile, action: :my_profile
       define :update_my_profile, action: :my_update

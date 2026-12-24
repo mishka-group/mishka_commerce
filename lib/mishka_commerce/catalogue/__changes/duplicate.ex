@@ -15,6 +15,7 @@ defmodule MishkaCommerce.Catalogue.Changes.Duplicate do
 
   alias Ash.Changeset
   alias MishkaCommerce.Catalogue.{Product, Sku}
+  alias MishkaCommerce.Custom.Fields
 
   @facts [
     :kind,
@@ -65,20 +66,26 @@ defmodule MishkaCommerce.Catalogue.Changes.Duplicate do
   end
 
   defp content(product) do
+    fields = :variant |> Fields.of(product.site_id) |> Enum.map(& &1.key)
     values = Map.new(product.variants, &{&1.id, &1.option_values})
     skus = Sku.copies(product.variants, product.site_id)
 
     %{
       texts: Enum.map(product.texts, &text/1),
       options: Enum.map(product.options, &Map.take(&1, [:name, :values, :looks, :texts])),
-      variants:
-        Enum.map(product.variants, &(&1 |> Map.take(@variant) |> Map.put(:sku, skus[&1.id]))),
+      variants: Enum.map(product.variants, &variant(&1, skus[&1.id], fields)),
       photos:
         Enum.map(product.photos, fn photo ->
           photo |> Map.take([:media_id, :alt]) |> Map.put(:variant, values[photo.variant_id])
         end),
       parts: Enum.map(product.parts, &Map.take(&1, [:part_variant_id, :quantity]))
     }
+  end
+
+  defp variant(%{custom: custom} = variant, sku, fields) do
+    variant
+    |> Map.take(@variant)
+    |> Map.merge(%{sku: sku, custom: Map.take(custom, fields)})
   end
 
   defp text(text), do: text |> Map.take(@words) |> Map.put(:name, copy(text.name))

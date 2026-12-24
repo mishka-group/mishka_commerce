@@ -67,5 +67,6 @@ first ones were written with the plan in `docs/plan/`.
 | [0049](0049-an-option-is-named-once-and-said-in-each-language.md) | An option and its values are named once, and said in each language | catalogue, storefront, orders |
 | [0050](0050-money-is-ex-moneys-stored-by-ash-money.md) | Money is ex_money's `Money`, stored by ash_money | money |
 | [0060](0060-an-extension-brings-its-words-in-english-alone.md) | An extension brings its words in English alone | storefront, languages |
+| [0065](0065-a-field-is-kept-in-its-record-and-copied-for-the-filters.md) | A custom field's value is kept in its record, and the database copies it for the filters | custom fields |
 
 Take the highest number you can see on every open branch and add one.

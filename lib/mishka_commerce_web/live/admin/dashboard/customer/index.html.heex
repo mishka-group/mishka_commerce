@@ -396,6 +396,15 @@ SPDX-License-Identifier: Apache-2.0
         </p>
       </Components.card>
 
+      <.live_component
+        :if={not @customer.is_erased}
+        module={FieldsCard}
+        id="commerce-customer-fields"
+        record={:customer}
+        of={@customer}
+        user={@user}
+      />
+
       <Slots.place name={Events.customer_side()} user={@user} record={@customer} />
 
       <Components.card

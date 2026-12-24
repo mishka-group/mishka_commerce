@@ -23,6 +23,7 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
   alias MishkaCommerce.Catalogue.Preparations.InCollection
   alias MishkaCommerce.Settings
   alias MishkaCommerce.Store.Helpers.ShopLanguages
+  alias MishkaCommerce.Storefront.Filters
 
   @search_in "commerce.storefront.search_in"
 
@@ -138,14 +139,36 @@ defmodule MishkaCommerce.Storefront.Preparations.Asked do
 
   defp with_options(query, %{options: options}) when is_map(options) do
     Enum.reduce(options, query, fn {name, values}, query ->
-      Query.filter(
-        query,
-        exists(variants, active and fragment("? ->> ? = ANY(?)", option_values, ^name, ^values))
-      )
+      with_option(query, name, values)
     end)
   end
 
   defp with_options(query, _asked), do: query
+
+  defp with_option(%{tenant: site_id} = query, "custom." <> _word = key, values) do
+    words = Enum.map(values, &String.downcase/1)
+
+    case Enum.find(Filters.fields(site_id), &(&1.key == key)) do
+      nil ->
+        Query.filter(query, false)
+
+      %{id: id, record: :variant} ->
+        Query.filter(
+          query,
+          exists(variants, active and exists(field_values, field_id == ^id and words in ^words))
+        )
+
+      %{id: id} ->
+        Query.filter(query, exists(field_values, field_id == ^id and words in ^words))
+    end
+  end
+
+  defp with_option(query, name, values) do
+    Query.filter(
+      query,
+      exists(variants, active and fragment("? ->> ? = ANY(?)", option_values, ^name, ^values))
+    )
+  end
 
   defp on_sale(query, %{on_sale: true}),
     do: Query.filter(query, exists(variants, active and compare_at[:amount] > price[:amount]))

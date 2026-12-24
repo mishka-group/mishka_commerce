@@ -20,6 +20,7 @@ defmodule MishkaCommerce.Orders.Domain do
       define :my_orders, action: :my_orders
       define :my_order, action: :my_order, args: [:number]
       define :place_order_by_hand, action: :place_by_hand, args: [:id, :snapshot]
+      define :save_order_fields, action: :save_fields, args: [:custom]
       define :move_order, action: :move, args: [:to]
       define :step_order_back, action: :step_back, args: [:from]
       define :hold_order, action: :hold, args: [:hold_reason]

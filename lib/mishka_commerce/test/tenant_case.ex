@@ -92,12 +92,12 @@ defmodule MishkaCommerce.Test.TenantCase do
     assert {:error, _no_store} = Ash.read(resource, actor: admin), "#{name} is read with no store"
 
     ids = ids(resource, actor: admin, tenant: own.site.id)
-    assert rows.own.id in ids, "#{name}: a store's admin does not see its own row"
-    refute rows.other.id in ids, "#{name}: a store's admin sees another store's row"
+    assert key(rows.own) in ids, "#{name}: a store's admin does not see its own row"
+    refute key(rows.other) in ids, "#{name}: a store's admin sees another store's row"
     assert Ash.count!(resource, actor: admin, tenant: own.site.id) == length(ids)
 
     assert {:error, _not_found} =
-             Ash.get(resource, rows.other.id, actor: admin, tenant: own.site.id)
+             Ash.get(resource, key(rows.other), actor: admin, tenant: own.site.id)
 
     assert elsewhere(resource, actor: admin, tenant: other.site.id) == [],
            "#{name}: a store's admin reads another store by naming it"
@@ -115,7 +115,10 @@ defmodule MishkaCommerce.Test.TenantCase do
 
   defp ids(resource, opts),
     do:
-      resource |> Ash.read!(opts) |> List.wrap() |> Enum.flat_map(&results/1) |> Enum.map(& &1.id)
+      resource |> Ash.read!(opts) |> List.wrap() |> Enum.flat_map(&results/1) |> Enum.map(&key/1)
+
+  defp key(%{id: id}), do: id
+  defp key(%resource{} = row), do: Map.take(row, Info.primary_key(resource))
 
   # An action for a visitor or a buyer has rules of its own, and the area's tests prove them.
   defp writes!(resource, rows, %{other: other, admin: admin}) do
@@ -146,7 +149,7 @@ defmodule MishkaCommerce.Test.TenantCase do
   defp master!(resource, rows, %{own: own, admin: admin, master: master}) do
     ids = ids(resource, action: :master_read, actor: master)
 
-    assert rows.own.id in ids and rows.other.id in ids,
+    assert key(rows.own) in ids and key(rows.other) in ids,
            "#{inspect(resource)}: a master does not see every store's rows"
 
     assert elsewhere(resource, action: :master_read, actor: admin, tenant: own.site.id) == [],

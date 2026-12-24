@@ -480,6 +480,14 @@ SPDX-License-Identifier: Apache-2.0
         </address>
       </Components.card>
 
+      <.live_component
+        module={FieldsCard}
+        id="commerce-order-fields"
+        record={:order}
+        of={@order}
+        user={@user}
+      />
+
       <Slots.place name={Events.order_side()} user={@user} record={@order} />
 
       <Components.card title={gettext("Payment")} testid="commerce-order-payment">

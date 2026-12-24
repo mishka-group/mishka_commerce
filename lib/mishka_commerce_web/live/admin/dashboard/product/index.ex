@@ -190,7 +190,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Product.Index do
   def handle_info(_not_ours, socket), do: {:noreply, socket}
 
   defp export(%{id: id, site_id: site_id}) do
-    columns = Enum.map(ProductExport.columns(), &elem(&1, 1))
+    columns = Enum.map(ProductExport.columns(site_id), &elem(&1, 1))
     ProductExportController.path(%{columns: columns, filters: %{}, ids: [id]}, site_id)
   end
 

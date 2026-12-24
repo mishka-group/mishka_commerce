@@ -32,6 +32,7 @@ current. A page that is not reachable from here fails `test/mishka_commerce/agen
 | [agents/offers.md](agents/offers.md) | discounts and segments, and what carts and orders call | current |
 | [agents/orders.md](agents/orders.md) | orders, how one is placed, the steps they go through, and what the later lanes call | current |
 | [agents/delivery.md](agents/delivery.md) | zones, rates, pickup, local delivery, couriers, and the one call of the checkout | current |
+| [agents/custom.md](agents/custom.md) | custom fields, record types and rules | current |
 | [agents/money.md](agents/money.md) | every amount: its type, sums, filters, rounding, words, and the traps | current; an area moves to it one at a time |
 | [agents/store.md](agents/store.md) | the store, settings, languages, currencies | current |
 | [agents/storefront.md](agents/storefront.md) | what a visitor sees: blocks, pages, search, feeds, SEO, and what the cart gets | current |

@@ -64,7 +64,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
   alias MishkaCommerce.{Failure, Limits}
   alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerceWeb.{Components, UIAdapter}
-  alias MishkaCommerceWeb.FieldTypes.ProductDraft
+  alias MishkaCommerceWeb.FieldTypes.{CustomFields, ProductDraft}
   alias MishkaCommerceWeb.Parts.Catalogue.Editor.{Cards, Draft, Held, TakeBack}
   alias MishkaCommerceWeb.Parts.Catalogue.ProductRow
   alias MishkaCommerceWeb.Parts.Offers.Words
@@ -165,7 +165,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
       first_stock?: first_stock?(site_id, editor),
       kept: nil,
       kept_version: nil,
-      retype?: false
+      retype?: false,
+      custom: Map.new([:product, :variant], &{&1, CustomFields.asked(&1, site_id)})
     }
 
     assign(socket, editor: editor, about: about, room?: Limits.allowed?(site_id, :product))

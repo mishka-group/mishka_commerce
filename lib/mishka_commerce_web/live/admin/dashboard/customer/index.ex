@@ -55,9 +55,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
     TaxNumber
   }
 
+  alias MishkaCommerce.Custom.FieldsForm
   alias MishkaCommerceWeb.{Components, Design, Slots, UIAdapter}
   alias MishkaCommerceWeb.FieldTypes.Countries
   alias MishkaCommerceWeb.Parts.Buyers.{Lines, List, MergeWindow}
+  alias MishkaCommerceWeb.Parts.Custom.FieldsCard
   alias MishkaCommerceWeb.Parts.Orders.OrdersOf
   alias MishkaCommerceWeb.Shared.{DoneBy, FormWindow, LiveSwitch, StoreName}
   alias MishkaGervaz.Table.Web.Live
@@ -306,6 +308,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customer.Index do
   defp saved(%Customer{}, socket), do: ok(socket, gettext("Their details are saved."))
   defp saved(%Address{}, socket), do: ok(socket, gettext("The address is saved."))
   defp saved(%CustomerNote{}, socket), do: ok(socket, gettext("The note is saved."))
+
+  defp saved(%FieldsForm{}, socket), do: ok(socket, gettext("The custom fields are saved."))
 
   defp saved(%TagForm{tag: tag}, socket) do
     words = gettext("\"{$tag}\" is on {$name}.", tag: tag, name: name(socket))

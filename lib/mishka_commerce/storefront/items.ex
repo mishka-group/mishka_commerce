@@ -16,6 +16,7 @@ defmodule MishkaCommerce.Storefront.Items do
   alias MishkaCommerce.Catalogue.Helpers.OptionWords
   alias MishkaCommerce.Catalogue.{Photo, Product, ProductText, Variant}
   alias MishkaCommerce.Catalogue.Preparations.FirstText
+  alias MishkaCommerce.Custom.Fields
   alias MishkaCommerce.Stock
   alias MishkaCommerce.Store.Helpers.ShopLanguages
   alias MishkaCommerce.Storefront.{Address, Item, Look, Price, Shown, Visitor, Words}
@@ -195,9 +196,19 @@ defmodule MishkaCommerce.Storefront.Items do
         barcode: chosen && chosen.barcode,
         ship_by: ship_by(product, note),
         options: options(product, chosen, notes, text, visitor),
-        parts: parts(product.public_parts, visitor)
+        parts: parts(product.public_parts, visitor),
+        facts: facts(product, chosen, visitor)
       }
     }
+  end
+
+  defp facts(%{id: id}, chosen, %{site_id: site_id, language: language}) do
+    of_product = Fields.on_shop(:product, [id], site_id, language)
+    of_variant = Fields.on_shop(:variant, Enum.map(List.wrap(chosen), & &1.id), site_id, language)
+
+    for {_id, facts} <- Enum.concat(of_product, of_variant),
+        fact <- facts,
+        do: Map.take(fact, [:key, :name, :said, :href])
   end
 
   defp chosen(variants, asked, notes) do

@@ -32,6 +32,7 @@ A module that is a plain mishka_installer hook on the event runs too, for every 
 | `commerce:stock:before_move` | now | `move`: a map, below | nothing | the change is refused with the sentence on `units`, whole |
 | `commerce:store:before_create` | now | `store`: a map of `site_id` and `order_prefix`, as there is no profile yet | nothing | the site is made no store, and the installer shows the sentence |
 | `commerce:store:before_pause` | now | `store`: the `MishkaCommerce.Store.StoreProfile` | nothing | refused on `state`; the store stays open |
+| `commerce:fields:before_save` | now | `field`: the `MishkaCommerce.Custom.Field` as it would be. Its `key` is nil when the store makes one from the name | nothing | refused on `name`; the field stays as it was, or is not made |
 | `commerce:customer:before_merge` | now | `customer`: who stays; `other`: who is merged into them | nothing | refused on `id`; both stay |
 | `commerce:discount:before_apply` | now | `discount`: its `id`, `name` and `kind`; `cart`; `amount`: what it takes off, as `Money` | `amount` | this discount takes nothing off, and the buyer reads the sentence |
 | `commerce:tax:before_calculate` | now | `lines`: each with `reference`, `amount` and `quantity`; `address`; `currency` | `lines` | the tax is not worked out, so the checkout stops with the sentence |
@@ -75,7 +76,6 @@ What an order takes, ships or gives back is not asked here.
 | `commerce:return:before_accept` | not yet | 6.2 returns | nothing |
 | `commerce:shipment:before_label` | not yet | 6.1 shipments | nothing |
 | `commerce:email:before_send` | not yet | 5.3 emails | `subject`, `body` |
-| `commerce:fields:before_save` | not yet | 7.2 custom fields | nothing |
 | `commerce:io:before_import` | not yet | 8.1 import and export | `rows` |
 | `commerce:io:before_export` | not yet | 8.1 import and export | `rows` |
 | `commerce:extend:before_switch_off` | not yet | 7.3 extend | nothing |

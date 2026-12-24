@@ -340,7 +340,7 @@ SPDX-License-Identifier: Apache-2.0
             </h3>
             <ul class="mt-1.5 mb-0 flex list-none flex-wrap gap-[5px] p-0">
               <li
-                :for={label <- filter_words(@filters, @options)}
+                :for={label <- filter_words(@filters, @options, @fields)}
                 class="rounded-[7px] border border-[#dcdaf7] bg-[#f7f6ff] px-2 py-0.5 text-[11.5px] font-bold text-[#4f4bcc]"
               >
                 {label}

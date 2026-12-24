@@ -11,6 +11,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Events do
   |---|---|
   | `option_add`, `option_remove`, `value_add`, `value_remove`, `apply` | the options and their variants |
   | `value_rename`, `value_picture`, `value_bare` | what a value of an option is called, its picture, by its `url`, and taking that away |
+  | `variant_file` | a file of the library in a custom field of a variant, by its `url` |
   | `photo_add` | a picture of the media library, by its `url` |
   | `remove`, `move` | a row of the photos, the parts or the products beside it |
   | `fill`, `language_state`, `follow_name` | a language |
@@ -204,6 +205,10 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Events do
 
   defp step("photo_add", %{"url" => url}, draft, state) when is_binary(url),
     do: of_library(url, state, &Draft.add_photo(draft, &1))
+
+  defp step("variant_file", %{"key" => key, "field" => field, "url" => "" <> url}, draft, _state)
+       when is_binary(key) and is_binary(field),
+       do: Draft.variant_file(draft, key, field, url)
 
   defp step(_unknown, _params, draft, _state), do: {:ok, draft}
 
