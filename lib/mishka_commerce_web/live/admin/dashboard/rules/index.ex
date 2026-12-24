@@ -385,7 +385,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Rules.Index do
 
   defp stats(%{rules: rules, groups: groups}) do
     built = switches(groups)
-    ran = rules |> Enum.map(& &1.ran) |> Enum.sum()
+    ran = Enum.sum_by(rules, & &1.ran)
 
     latest =
       rules

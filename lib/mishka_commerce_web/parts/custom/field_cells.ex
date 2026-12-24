@@ -142,7 +142,7 @@ defmodule MishkaCommerceWeb.Parts.Custom.FieldCells do
       __changed__: nil,
       has: has,
       all: max(all, 1),
-      said: gettext("{$has} of {$all}", has: Localized.number(has), all: Localized.number(all)),
+      said: gettext("{$has} of {$all}", has: has, all: all),
       missing: if(needed? and empty > 0, do: gettext("{$count} still empty", count: empty))
     }
 

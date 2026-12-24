@@ -102,7 +102,12 @@ defmodule MishkaCommerce.Custom.Changes.Perform do
 
   defp too_often do
     gettext(
-      "It ran {$most} times for this record in an hour, so it was stopped. Something else answers what it does.",
+      """
+      .input {$most :number}
+      .match $most
+      one {{It ran {$most} time for this record in an hour, so it was stopped. Something else answers what it does.}}
+      *   {{It ran {$most} times for this record in an hour, so it was stopped. Something else answers what it does.}}\
+      """,
       most: @most_in_an_hour
     )
   end

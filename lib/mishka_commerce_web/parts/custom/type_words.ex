@@ -9,7 +9,6 @@ defmodule MishkaCommerceWeb.Parts.Custom.TypeWords do
 
   require Ash.Query
 
-  alias MishkaCmsCore.Localized
   alias MishkaCommerce.Custom.{Field, Fields, Kinds}
   alias MishkaCommerceWeb.Parts.Custom.FieldWords
 
@@ -41,12 +40,13 @@ defmodule MishkaCommerceWeb.Parts.Custom.TypeWords do
     gettext(
       """
       .input {$count :number}
+      .input {$all :number}
       .match $count
       one {{{$count} of {$all} picks one}}
       *   {{{$count} of {$all} pick one}}\
       """,
       count: picked,
-      all: Localized.number(all)
+      all: all
     )
   end
 

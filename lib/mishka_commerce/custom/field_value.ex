@@ -77,6 +77,11 @@ defmodule MishkaCommerce.Custom.FieldValue do
       authorize_if accessing_from(Order, :field_values)
       authorize_if accessing_from(Customer, :field_values)
     end
+
+    policy always() do
+      description "Of the reader's own store. A visitor and a master have none of their own, and read the store of the page."
+      authorize_if expr(is_nil(^actor(:site_id)) or site_id == ^actor(:site_id))
+    end
   end
 
   multitenancy do

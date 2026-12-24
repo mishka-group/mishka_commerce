@@ -175,7 +175,6 @@ defmodule MishkaCommerce.Custom.Rule do
       allow_nil? false
       default "order.paid"
       public? true
-      constraints match: ~r/\A(#{Enum.map_join(Moments.all(), "|", &Regex.escape/1)})\z/
       description "When it runs."
     end
 

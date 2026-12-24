@@ -109,12 +109,26 @@ defmodule MishkaCommerceWeb.Parts.Custom.RuleWords do
     said =
       if Moments.subject(event) == :order,
         do:
-          gettext("It would have run on {$fits} of the last {$all} orders this happened to.",
+          gettext(
+            """
+            .input {$fits :number}
+            .input {$all :number}
+            .match $all
+            one {{It would have run on {$fits} of the {$all} order this happened to.}}
+            *   {{It would have run on {$fits} of the last {$all} orders this happened to.}}\
+            """,
             fits: fits,
             all: looked
           ),
         else:
-          gettext("It would have run on {$fits} of the last {$all} products this happened to.",
+          gettext(
+            """
+            .input {$fits :number}
+            .input {$all :number}
+            .match $all
+            one {{It would have run on {$fits} of the {$all} product this happened to.}}
+            *   {{It would have run on {$fits} of the last {$all} products this happened to.}}\
+            """,
             fits: fits,
             all: looked
           )

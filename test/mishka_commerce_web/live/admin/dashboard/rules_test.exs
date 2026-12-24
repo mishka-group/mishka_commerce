@@ -168,7 +168,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.RulesTest do
     press(view, "commerce-rules-template-check")
     form = view |> element("#commerce-rules-new") |> render() |> unmarked()
     assert form =~ "Check a large order by hand"
-    assert form =~ "It would have run on 0 of the last 1 orders"
+    assert form =~ "It would have run on 0 of the 1 order"
   end
 
   test "a rule is changed, and saving it as it is says so", %{store: store} = context do

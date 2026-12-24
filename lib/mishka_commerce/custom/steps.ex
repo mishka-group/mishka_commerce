@@ -184,7 +184,7 @@ defmodule MishkaCommerce.Custom.Steps do
   defp told(_done), do: {:ok, :done}
 
   @doc "What a person calls the record of a run: the number of the order, the name of the product and its variant."
-  @spec called(struct(), struct()) :: String.t()
+  @spec called(struct(), map()) :: String.t()
   def called(record, %{subject: :order}), do: record.number
 
   def called(record, %{variant_id: variant_id, site_id: site_id}) do
