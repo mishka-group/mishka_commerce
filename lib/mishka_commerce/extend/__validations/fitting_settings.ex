@@ -36,9 +36,9 @@ defmodule MishkaCommerce.Extend.Validations.FittingSettings do
     end
   end
 
-  defp kept(%{data: %{values: %{} = values}}, struct) do
+  defp kept(%{data: %{values: %{} = values} = row}, struct) do
     for name <- Secret.names(struct),
-        {:ok, text} <- [Secret.open(values[name])],
+        {:ok, text} <- [Secret.open(values[name], Secret.place(row, :values, name))],
         into: %{},
         do: {name, text}
   end

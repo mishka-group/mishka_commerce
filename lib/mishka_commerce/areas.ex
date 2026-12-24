@@ -70,9 +70,12 @@ defmodule MishkaCommerce.Areas do
   @spec samples() :: [module()]
   def samples, do: fold(:samples)
 
-  @doc "The modules of Commerce that hear every notice."
+  @doc """
+  The modules of Commerce that hear every happening (`MishkaCommerce.Extend.Happening`), or those of
+  `config :mishka_commerce, listeners: [...]` instead, for a test.
+  """
   @spec listeners() :: [module()]
-  def listeners, do: fold(:listeners)
+  def listeners, do: Application.get_env(:mishka_commerce, :listeners) || fold(:listeners)
 
   @doc "The words the pages of every area say to a visitor, each once, or those of `config :mishka_commerce, words: [...]` instead, for a test."
   @spec words() :: [String.t()]

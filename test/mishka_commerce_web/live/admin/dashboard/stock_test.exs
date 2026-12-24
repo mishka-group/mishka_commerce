@@ -1036,6 +1036,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StockTest do
 
   describe "places" do
     test "one is added, filled, and removed only while it is empty", %{site: site, world: world} do
+      Application.put_env(:mishka_commerce, :live_every, :timer.hours(1))
+      on_exit(fn -> Application.put_env(:mishka_commerce, :live_every, 0) end)
       world = mugs(world)
       view = list(admin_conn(site, @keeper))
       click(view, "commerce-stock-place-add")

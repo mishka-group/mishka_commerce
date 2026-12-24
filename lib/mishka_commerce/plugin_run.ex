@@ -4,7 +4,7 @@
 
 defmodule MishkaCommerce.PluginRun do
   @moduledoc """
-  The one way a `commerce:*` event runs (ADR 0001): `ask/4` before Commerce does something, `tell/3`
+  The one way a `commerce:*` event runs (ADR 0001): `ask/4` before Commerce does something, `tell/4`
   after it did. Both walk the plugins started on the event, in the installer's order, without the ones
   the store switched off (ADR 0009). Which those are is settled once, as the event starts: a switch
   turned meanwhile counts from the next one.
@@ -30,9 +30,13 @@ defmodule MishkaCommerce.PluginRun do
 
   ## A notice never fails its caller
 
-  `tell/3` answers `:ok` at once and hands the payload to each plugin, then to Commerce's own listeners
-  (`c:MishkaCommerce.Area.listeners/0`), in a supervised process. **Tell after commit.** One that
-  fails is logged and counted, and the others still hear it, whatever it answers.
+  `tell/4` answers `:ok` at once and hands the payload to each plugin in a supervised process. **Tell after commit.** One that
+  fails is logged and counted, and the others still hear it, whatever it answers. So does one that takes longer than its limit
+  (`limit:`, 10 seconds for each): it is stopped, and the next one hears it.
+
+  A server that stops takes the process with it, and nobody tells that notice again. What must be told for sure, such as a call to a
+  webhook, stands on `MishkaCommerce.Extend.Happening` instead, which `MishkaCommerce.Resources.Changes.Tell` writes in the
+  transaction.
 
   An event that is not in `MishkaCommerce.Events` is a mistake in the code and raises in both.
 
@@ -50,9 +54,9 @@ defmodule MishkaCommerce.PluginRun do
 
     * `[:mishka_cms, :commerce_plugin, :run, :start | :stop]`, a span for each plugin that ran:
       `%{event:, plugin:, module:, site_id:}`, the plugin's key (nil for a plain hook), and on `:stop`
-      an `outcome:` too, `:ok`, `:refused`, `:raised`, `:exited` or `:wrong_reply`, with `failure:`, the
-      text for a page that shows how the plugin does (nil when it did well). A plugin stopped by the
-      limit has no `:stop`;
+      an `outcome:` too, `:ok`, `:refused`, `:raised`, `:exited`, `:wrong_reply` or, for a notice, `:timeout`, with `failure:`, the
+      text for a page that shows how the plugin does (nil when it did well). A plugin
+      of a question stopped by the limit has no `:stop`;
     * `[:mishka_cms, :commerce_plugin, :refused]`, once for each question refused: `%{event:, site_id:,
       plugin:, reason:}`, the reason an outcome above, `:timeout` or `:cannot_run`;
     * `[:mishka_cms, :commerce_plugin, :told]`, once a notice was handed to everybody: `%{event:,
@@ -63,7 +67,8 @@ defmodule MishkaCommerce.PluginRun do
 
   require Logger
 
-  alias MishkaCommerce.{Areas, Events, Failure, Plugins}
+  alias MishkaCommerce.{Events, Failure, Plugins}
+  alias MishkaCommerce.Extend.Runs
   alias MishkaGervaz.Messages
   alias MishkaInstaller.Event.ModuleStateCompiler
 
@@ -72,6 +77,7 @@ defmodule MishkaCommerce.PluginRun do
   @refused [:mishka_cms, :commerce_plugin, :refused]
   @told [:mishka_cms, :commerce_plugin, :told]
   @limit 2_000
+  @notice_limit 10_000
   @refusals [:refuse, "refuse"]
 
   @questions Events.questions()
@@ -294,37 +300,55 @@ defmodule MishkaCommerce.PluginRun do
     do: gettext("{$plugin} stopped with an error, so nothing was done.", plugin: plugin)
 
   @doc """
-  Tells everybody who listens on `event` that it happened, after commit. Always `:ok`, at once.
+  Tells the plugins that listen on `event` that it happened, after commit. Always `:ok`, at once. `limit:` is how long each of
+  them may take, in milliseconds.
 
       PluginRun.tell(Events.order_paid(), %{order: order}, order.site_id)
   """
-  @spec tell(String.t(), map(), String.t()) :: :ok
-  def tell(event, payload, site_id) do
+  @spec tell(String.t(), map(), String.t(), keyword()) :: :ok
+  def tell(event, payload, site_id, opts \\ []) do
     told = payload!(event, @notices, payload, site_id)
-    {:ok, _pid} = Task.Supervisor.start_child(@supervisor, fn -> hand(event, told) end)
+    limit = Keyword.get(opts, :limit, @notice_limit)
+    {:ok, _pid} = Task.Supervisor.start_child(@supervisor, fn -> hand(event, told, limit) end)
     :ok
   end
 
-  defp hand(event, %{site_id: site_id} = payload) do
-    outcome = hand(plugins(event, site_id), event, payload)
-    Enum.each(Areas.listeners(), &listen(&1, event, payload))
+  defp hand(event, %{site_id: site_id} = payload, limit) do
+    outcome = hand(plugins(event, site_id), event, payload, limit)
     :telemetry.execute(@told, %{count: 1}, %{event: event, site_id: site_id, outcome: outcome})
   end
 
-  defp hand({:ok, plugins}, event, payload) do
-    Enum.each(plugins, &run(&1, event, payload, fn _answer -> {:ok, nil} end))
+  defp hand({:ok, plugins}, event, payload, limit) do
+    Enum.each(plugins, &hears(&1, event, payload, limit))
     :ok
   end
 
-  defp hand(:cannot_run, event, _payload) do
+  defp hand(:cannot_run, event, _payload, _limit) do
     Logger.error("[MishkaCommerce] A plugin on #{event} is started but not loaded: none heard it")
     :cannot_run
   end
 
-  defp listen(listener, event, %{site_id: site_id} = payload) do
-    caught(inspect(listener), event, fn ->
-      listener.heard(event, payload, site_id)
-      {:ok, nil}
-    end)
+  defp hears(plugin, event, payload, limit) do
+    heard = fn -> run(plugin, event, payload, fn _answer -> {:ok, nil} end) end
+    task = Task.Supervisor.async_nolink(@supervisor, heard)
+
+    case Task.yield(task, limit) || Task.shutdown(task, :brutal_kill) do
+      {:ok, _heard} -> :ok
+      {:exit, _reason} -> stopped(plugin, event, payload, :exited, "exit")
+      nil -> stopped(plugin, event, payload, :timeout, Runs.too_long())
+    end
+  end
+
+  defp stopped(plugin, event, %{site_id: site_id}, outcome, failure) do
+    Logger.error("[MishkaCommerce] The plugin #{key(plugin)} on #{event}: #{failure}")
+
+    :telemetry.execute(@run ++ [:stop], %{duration: 0}, %{
+      event: event,
+      plugin: key(plugin),
+      module: plugin,
+      site_id: site_id,
+      outcome: outcome,
+      failure: failure
+    })
   end
 end

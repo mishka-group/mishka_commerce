@@ -32,7 +32,7 @@ defmodule MishkaCommerce.Pay.Validations.ReadyKeys do
   end
 
   defp held(changeset, mode) do
-    attribute = attribute(mode)
+    attribute = Keys.attribute(mode)
     typed = changeset |> Changeset.get_attribute(attribute) |> secret()
     kept = changeset.data |> Map.get(attribute) |> secret()
 
@@ -40,9 +40,6 @@ defmodule MishkaCommerce.Pay.Validations.ReadyKeys do
       do: :ok,
       else: {:error, field: attribute, message: missing(mode)}
   end
-
-  defp attribute(:live), do: :live_keys
-  defp attribute(_test), do: :test_keys
 
   defp secret(%{} = keys) do
     case Map.get(keys, "secret_key", Map.get(keys, :secret_key, "")) do

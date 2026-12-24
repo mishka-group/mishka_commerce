@@ -8,6 +8,7 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderForms do
   in their `defaults`.
   """
 
+  use Phoenix.Component
   use Gettext, backend: MishkaCmsCore.Gettext
 
   require Ash.Query
@@ -108,6 +109,21 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderForms do
         description: gettext("Tax you still owe is paid by you")
       }
     ]
+  end
+
+  @doc "Under the question about the tax: the page that says how the tax service does, beside the form, so nothing typed is lost."
+  @spec tax_help(map()) :: Phoenix.LiveView.Rendered.t()
+  def tax_help(_state) do
+    assigns = %{}
+
+    ~H"""
+    <a
+      href="/admin/dashboard/commerce/tax"
+      target="_blank"
+      rel="noopener"
+      class="font-bold text-[#17161a] underline underline-offset-2"
+    >{gettext("See how your tax service does")}</a>
+    """
   end
 
   @doc "Whether the tax service of the store is asked again when `order` changes. One made without tax stays so."

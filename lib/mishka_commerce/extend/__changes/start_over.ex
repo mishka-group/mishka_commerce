@@ -5,7 +5,7 @@
 defmodule MishkaCommerce.Extend.Changes.StartOver do
   @moduledoc """
   Puts a `MishkaCommerce.Extend.WebhookDelivery` in the queue again, with its five tries, or a new test of a webhook with
-  `test: true`. A webhook that is off or removed is refused, and so is a call that is still on its way.
+  `test: true`. A webhook that is off or removed is refused, and so is a call that arrived or is still on its way.
   """
 
   use Ash.Resource.Change
@@ -17,14 +17,18 @@ defmodule MishkaCommerce.Extend.Changes.StartOver do
   @off dgettext_noop("errors", "This webhook is off. Turn it on first.")
   @gone dgettext_noop("errors", "This webhook was removed.")
   @waits dgettext_noop("errors", "It is on its way already.")
+  @arrived dgettext_noop("errors", "It arrived already.")
   @fresh %{state: :waiting, failure: nil, status_code: nil, took_ms: nil, tries: 0}
 
   @impl true
   def change(changeset, opts, _context),
     do: Changeset.before_action(changeset, &started(&1, opts[:test] == true))
 
-  defp started(%{data: %{state: :waiting, tries: 0}} = changeset, false),
+  defp started(%{data: %{state: :waiting}} = changeset, false),
     do: Changeset.add_error(changeset, field: :state, message: @waits)
+
+  defp started(%{data: %{state: :sent}} = changeset, false),
+    do: Changeset.add_error(changeset, field: :state, message: @arrived)
 
   defp started(changeset, test?) do
     id =

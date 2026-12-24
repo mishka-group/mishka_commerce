@@ -441,10 +441,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Payments.Index do
     )
   end
 
-  defp step_said(%{usual: nil}, store), do: gettext("The checkout of {$store}.", store: store)
+  defp step_said(%{usual: nil}, store),
+    do: gettext("The checkout {$store} has now.", store: store)
 
   defp step_said(%{usual: usual}, store),
-    do: gettext("A usual cart of {$amount} in {$store}.", amount: usual, store: store)
+    do: gettext("In {$store}, a usual cart of {$amount}.", amount: usual, store: store)
 
   defp after_failure, do: @after_failure
   defp rules, do: @rules

@@ -290,7 +290,11 @@ SPDX-License-Identifier: Apache-2.0
     resource={Connection}
     current_user={@current_user}
     title={gettext("Connect a provider")}
-    sub={gettext("For {$store}. Other stores keep their own accounts.", store: @site_name)}
+    sub={
+      gettext("{$store} has these to itself. Other stores keep their own accounts.",
+        store: @site_name
+      )
+    }
     icon="plug"
     width={560}
     save={gettext("Connect")}

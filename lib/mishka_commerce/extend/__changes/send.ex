@@ -5,7 +5,8 @@
 defmodule MishkaCommerce.Extend.Changes.Send do
   @moduledoc """
   One try of a `MishkaCommerce.Extend.WebhookDelivery` (`MishkaCommerce.Extend.Sending.try/2`), and what follows from it: it
-  arrived, it is tried again later, or it is given up. The call is made before the transaction, so no connection to the database
+  arrived, it is tried again later, or it is given up. The webhook counts the ones it lost in a row by it
+  (`MishkaCommerce.Extend.Changes.Reckon`), a test aside. The call is made before the transaction, so no connection to the database
   waits for a slow address.
   """
 
@@ -25,7 +26,29 @@ defmodule MishkaCommerce.Extend.Changes.Send do
   def tries, do: @tries
 
   @impl true
-  def change(changeset, _opts, _context), do: Changeset.before_transaction(changeset, &sent/1)
+  def change(changeset, _opts, _context) do
+    changeset
+    |> Changeset.before_transaction(&sent/1)
+    |> Changeset.after_action(&counted/2)
+  end
+
+  defp counted(_changeset, %{test: false, failure: failure} = delivery) when failure != :off do
+    case {delivery.state, webhook(delivery)} do
+      {:sent, %{lost_in_a_row: lost} = webhook} when lost > 0 -> note(webhook, :system_arrived)
+      {:lost, %{} = webhook} -> note(webhook, :system_lost)
+      _goes_on -> :ok
+    end
+
+    {:ok, delivery}
+  end
+
+  defp counted(_changeset, delivery), do: {:ok, delivery}
+
+  defp note(%{site_id: site_id} = webhook, action) do
+    webhook
+    |> Changeset.for_update(action, %{}, tenant: site_id, authorize?: false)
+    |> Ash.update!()
+  end
 
   defp sent(%{data: %{state: :waiting} = delivery} = changeset) do
     try = delivery.tries + 1

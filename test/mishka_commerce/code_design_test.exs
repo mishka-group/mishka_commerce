@@ -48,6 +48,9 @@ defmodule MishkaCommerce.CodeDesignTest do
       "`Condition.builder/1` with what its event can do, by `Validations.Parts`",
     {MishkaCommerce.Custom.RuleRun, :conditions} => "those of its rule, as they were",
     {MishkaCommerce.Custom.RuleRun, :steps} => "those of its rule, as they were",
+    {MishkaCommerce.Extend.Happening, :facts} =>
+      "what `Outward.of/2` wrote, which differs by event and is only read back",
+    {MishkaCommerce.Extend.WebhookDelivery, :facts} => "a copy of the happening's",
     {MishkaCommerce.Extend.PluginSettings, :values} =>
       "the struct its plugin named, asked by `Validations.FittingSettings`",
     {MishkaCommerce.Mail.Letter, :words} =>

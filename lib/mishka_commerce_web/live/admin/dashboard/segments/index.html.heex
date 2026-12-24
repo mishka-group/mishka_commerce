@@ -25,7 +25,7 @@ SPDX-License-Identifier: Apache-2.0
     testid="commerce-segments-head"
   >
     <:sub>
-      {(@store && gettext("Saved groups of the buyers of {$store}.", store: @store)) ||
+      {(@store && gettext("The buyers of {$store}, in saved groups.", store: @store)) ||
         gettext("Saved groups of the buyers of all your stores, each of one store.")}
       {gettext("Each one fills itself. Press a row to see who is in it now.")}
     </:sub>

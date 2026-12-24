@@ -89,8 +89,11 @@ defmodule MishkaCommerceWeb.FormTemplates.SecretsTest do
     refute log =~ "hush"
 
     saved = again(row)
-    assert Secret.open(saved.token) == {:ok, @typed}
-    assert Secret.open(saved.settings["api_key"]) == {:ok, @typed}
+    assert Secret.open(saved.token, Secret.place(saved, :token)) == {:ok, @typed}
+
+    assert Secret.open(saved.settings["api_key"], Secret.place(saved, :settings, "api_key")) ==
+             {:ok, @typed}
+
     refute inspect(saved, limit: :infinity) =~ "hush"
     refute saved.settings["api_key"] =~ "hush"
   end
@@ -110,16 +113,24 @@ defmodule MishkaCommerceWeb.FormTemplates.SecretsTest do
     kept = again(row)
 
     assert %{"days" => 9} = kept.settings
-    assert Secret.open(kept.token) == {:ok, @kept}
-    assert Secret.open(kept.settings["api_key"]) == {:ok, @kept}
-    assert Secret.open(kept.settings["signing_secret"]) == {:ok, @kept}
+    assert Secret.open(kept.token, Secret.place(kept, :token)) == {:ok, @kept}
+
+    assert Secret.open(kept.settings["api_key"], Secret.place(kept, :settings, "api_key")) ==
+             {:ok, @kept}
+
+    assert Secret.open(
+             kept.settings["signing_secret"],
+             Secret.place(kept, :settings, "signing_secret")
+           ) == {:ok, @kept}
 
     forgetting = Map.put(settings, "forget", ["signing_secret"])
     view |> form("#sample-connection-form", typed(forgetting, "")) |> render_submit()
     removed = again(row)
 
     refute is_map_key(removed.settings, "signing_secret")
-    assert Secret.open(removed.settings["api_key"]) == {:ok, @kept}
+
+    assert Secret.open(removed.settings["api_key"], Secret.place(removed, :settings, "api_key")) ==
+             {:ok, @kept}
 
     forgotten = removed |> Ash.Changeset.for_update(:forget_token, %{}) |> Ash.update!()
     assert forgotten.token == nil
@@ -194,7 +205,7 @@ defmodule MishkaCommerceWeb.FormTemplates.SecretsTest do
   defp personal(MishkaCommerce.Orders.PlaceForm),
     do: [:email, :name, :line1, :line2, :postcode, :city, :region, :country, :phone]
 
-  defp personal(MishkaCommerce.Extend.Webhook), do: [:url]
+  defp personal(MishkaCommerce.Extend.Webhook), do: [:secret_url]
 
   defp personal(_resource), do: []
 

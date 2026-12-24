@@ -90,8 +90,8 @@ defmodule MishkaCommerce.Orders.Area do
         label: gettext_noop("Order flow"),
         path: "/admin/dashboard/commerce/flow",
         module: Flow.Index,
-        parent: "commerce",
-        order: 140,
+        parent: "commerce.extend",
+        order: 10,
         permissions: ["admin:dashboard:commerce:extend"]
       }
     ]

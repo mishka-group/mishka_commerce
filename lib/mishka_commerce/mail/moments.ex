@@ -11,7 +11,7 @@ defmodule MishkaCommerce.Mail.Moments do
   | Email | Goes when | Once for each |
   |---|---|---|
   | `confirm` | the money lets the order go on | order |
-  | `wait` | the buyer pays by themself, by a transfer or at a store | order |
+  | `wait` | the buyer pays by themself, by a transfer or at a store, and the seller had not the money as the order was made | order |
   | `payfail` | the payment failed | order |
   | `refund` | more of its money went back | order and amount that went back |
   | `shipped`, `delivered` | it reached the step, unless it is picked up | order |
@@ -105,6 +105,8 @@ defmodule MishkaCommerce.Mail.Moments do
   @spec due?(String.t(), struct()) :: boolean()
   def due?(_email, %{state: :ended}), do: false
   def due?("confirm", order), do: Path.cleared?(order) and news?(order)
+
+  def due?("wait", %{paid_before: true}), do: false
 
   def due?("wait", %{payment_state: :awaiting, payment_way: way} = order) when is_binary(way),
     do: missing?(order) and way |> String.split(":") |> hd() |> Keys.by_hand?()

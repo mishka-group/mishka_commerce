@@ -153,6 +153,12 @@ defmodule MishkaCommerceWeb.Parts.Extend.PluginWords do
     )
   end
 
+  @doc "How many of `all` plugins are off, in words."
+  @spec off_of(non_neg_integer(), non_neg_integer()) :: String.t()
+  def off_of(_off, 0), do: gettext("none is installed yet")
+  def off_of(0, _all), do: gettext("every one is on")
+  def off_of(off, _all), do: gettext("{$plugins} off", plugins: plugins(off))
+
   @doc "How many places of the pages, and how many moments of the server."
   @spec joins(PluginRow.t()) :: String.t()
   def joins(row) do

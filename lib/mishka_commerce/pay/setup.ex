@@ -35,7 +35,8 @@ defmodule MishkaCommerce.Pay.Setup do
     struct = Keys.struct_of(provider)
     words = Keys.words(provider)
     secret = Secret.names(struct)
-    held = held(connection, key_set)
+    attribute = Keys.attribute(key_set)
+    held = Map.fetch!(connection, attribute)
 
     for %{kind: :field, name: name} <- struct.__fields__() do
       text = to_string(name)
@@ -44,13 +45,14 @@ defmodule MishkaCommerce.Pay.Setup do
       %{
         name: name,
         label: get_in(words, [name, :label]) || text,
-        kept: if(text in secret, do: Secret.kept(value), else: value not in [nil, ""])
+        kept:
+          if(text in secret,
+            do: Secret.kept(value, Secret.place(connection, attribute, text)),
+            else: value not in [nil, ""]
+          )
       }
     end
   end
-
-  defp held(%{live_keys: keys}, :live), do: keys
-  defp held(%{test_keys: keys}, :test), do: keys
 
   @doc "What the seller still has to do before the provider can be relied on, a sentence each."
   @spec missing(Connection.t() | nil) :: [String.t()]

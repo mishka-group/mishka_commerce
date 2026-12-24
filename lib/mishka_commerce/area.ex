@@ -45,7 +45,7 @@ defmodule MishkaCommerce.Area do
   @doc "Fill the sample stores: modules with a `run/1`, given the store (`MishkaCommerce.Dev.Samples`)."
   @callback samples() :: [module()]
 
-  @doc "Modules of Commerce that hear every notice of `MishkaCommerce.PluginRun.tell/3`."
+  @doc "Modules of Commerce that must hear what happened for sure (`MishkaCommerce.Extend.Happening`)."
   @callback listeners() :: [module()]
 
   @doc "The module that writes the order of a payment (`MishkaCommerce.Pay.Placing`)."

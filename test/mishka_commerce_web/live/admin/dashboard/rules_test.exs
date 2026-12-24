@@ -8,8 +8,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.RulesTest do
 
   import MishkaCommerce.Test.Sales, only: [now: 2, sold: 3]
 
-  alias MishkaCommerce.Custom.{RuleRun, Rules}
+  alias MishkaCommerce.Custom.RuleRun
   alias MishkaCommerce.Events
+  alias MishkaCommerce.Extend.Happening
   alias MishkaCommerce.{Settings, Test}
   alias MishkaCommerce.Test.World
 
@@ -44,7 +45,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.RulesTest do
 
   defp paid(world, name) do
     %{site_id: site_id} = order = now(world, name)
-    :ok = Rules.heard(Events.order_paid(), %{order: order}, site_id)
+    :ok = Happening.note(Events.order_paid(), %{order: order}, site_id)
+    Oban.drain_queue(queue: :commerce_told)
     world
   end
 

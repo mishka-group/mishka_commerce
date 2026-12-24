@@ -11,7 +11,7 @@
 6 lib/mishka_commerce/plugin_run.ex
 1 lib/mishka_commerce/provision.ex
 1 lib/mishka_commerce/resources/__changes/event_secrets.ex
-4 lib/mishka_commerce/resources/__changes/seal_secrets.ex
+3 lib/mishka_commerce/resources/__changes/seal_secrets.ex
 1 lib/mishka_commerce/settings.ex
 2 lib/mishka_commerce/stock/__actions/back_in_stock.ex
 1 lib/mishka_commerce/stock/__changes/batch_lines.ex
