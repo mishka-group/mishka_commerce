@@ -1,50 +1,53 @@
-<section
-  :if={@shown && @shown.form && @shown.form.kind != :none}
-  {@rest}
-  id="commerce-address"
-  data-role="commerce-checkout-address"
-  aria-labelledby="commerce-address-title"
-  class="rounded-2xl border border-edge bg-surface p-4 text-fg sm:p-6 dark:border-edge-dark dark:bg-surface-dark dark:text-fg-dark"
->
-  <h2 id="commerce-address-title" class="text-lg font-semibold">
-    {(@shown.form.kind == :tax && t("Where do you live?")) || t("Where does it go?")}
-  </h2>
-  <p :if={@shown.form.kind == :tax} class="mt-1 text-sm text-dim dark:text-dim-dark">
-    {t("The tax goes by it. Nothing is sent by post.")}
-  </p>
-  <.form
-    for={%{}}
-    phx-change="write"
-    phx-submit="write"
-    phx-target={@myself}
-    class="mt-4 flex flex-col gap-4"
+<div class="contents">
+  <section
+    :if={@shown && not @shown.empty && @shown.form && @shown.form.kind != :none}
+    {@rest}
+    id="commerce-address"
+    data-role="commerce-checkout-address"
+    aria-labelledby="commerce-address-title"
+    class="rounded-2xl border border-edge bg-surface p-4 text-fg sm:p-6 dark:border-edge-dark dark:bg-surface-dark dark:text-fg-dark"
   >
-    <.component
-      component_name="commerce-field"
-      site={site_name()}
-      kind="pick"
-      name="place[country]"
-      label={t("Country")}
-      value={@shown.form.place[:country]}
-      choices={@shown.form.countries}
-      needed={true}
-      wrong={@shown.wrong[:country] || ""}
-      autocomplete="shipping country"
-    />
-    <.component
-      :for={field <- @shown.form.fields}
-      component_name="commerce-field"
-      site={site_name()}
-      kind={(field.choices != [] && "pick") || "text"}
-      name={"place[" <> to_string(field.name) <> "]"}
-      label={field.label}
-      value={@shown.form.place[field.name]}
-      choices={field.choices}
-      needed={field.needed}
-      wrong={@shown.wrong[field.name] || ""}
-      autocomplete={field.autocomplete}
-      wait="blur"
-      longest={field.longest}
-    />
-  </.form>
-</section>
+    <h2 id="commerce-address-title" class="text-lg font-semibold">
+      {(@shown.form.kind == :tax && t("Where do you live?")) || t("Where does it go?")}
+    </h2>
+    <p :if={@shown.form.kind == :tax} class="mt-1 text-sm text-dim dark:text-dim-dark">
+      {t("The tax goes by it. Nothing is sent by post.")}
+    </p>
+    <.form
+      for={%{}}
+      id="commerce-address-form"
+      phx-change="write"
+      phx-submit="write"
+      phx-target={@myself}
+      class="mt-4 flex flex-col gap-4"
+    >
+      <.component
+        component_name="commerce-field"
+        site={site_name()}
+        kind="pick"
+        name="place[country]"
+        label={t("Country")}
+        value={@shown.form.place[:country]}
+        choices={@shown.form.countries}
+        needed={true}
+        wrong={@shown.wrong[:country] || ""}
+        autocomplete="shipping country"
+      />
+      <.component
+        :for={field <- @shown.form.fields}
+        component_name="commerce-field"
+        site={site_name()}
+        kind={(field.choices != [] && "pick") || "text"}
+        name={"place[" <> to_string(field.name) <> "]"}
+        label={field.label}
+        value={@shown.form.place[field.name]}
+        choices={field.choices}
+        needed={field.needed}
+        wrong={@shown.wrong[field.name] || ""}
+        autocomplete={field.autocomplete}
+        wait="blur"
+        longest={field.longest}
+      />
+    </.form>
+  </section>
+</div>

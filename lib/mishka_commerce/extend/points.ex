@@ -167,11 +167,11 @@ defmodule MishkaCommerce.Extend.Points do
     commerce:reports:kinds commerce:reports:splits commerce:live:events commerce:live:boxes
     commerce:fields:kinds commerce:fields:records commerce:rules:parts
     commerce:io:formats commerce:io:sources commerce:plan:meters
-    commerce:cart:before_add commerce:checkout:before_start commerce:refund:before_send
+    commerce:refund:before_send
     commerce:return:before_accept commerce:shipment:before_label
     commerce:fields:before_save commerce:io:before_import commerce:io:before_export
     commerce:store:before_close commerce:plan:before_change
-    commerce:cart:left commerce:checkout:paid commerce:refund:sent commerce:payout:paid
+    commerce:cart:left commerce:refund:sent commerce:payout:paid
     commerce:payout:failed commerce:return:asked commerce:return:received commerce:shipment:moved
     commerce:customer:erased commerce:store:closed commerce:plan:changed
   )

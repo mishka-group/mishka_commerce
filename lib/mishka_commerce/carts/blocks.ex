@@ -31,11 +31,12 @@ defmodule MishkaCommerce.Carts.Blocks do
 
   import Phoenix.Component, only: [assign: 2, assign: 3]
 
+  alias MishkaCmsCore.Runtime.Compilers.Helpers
   alias MishkaCmsCore.Runtime.{Languages, LiveViewHelpers}
   alias MishkaCmsCore.Runtime.States.SiteState
   alias MishkaCommerce.{Carts, Mail, Storefront}
-  alias MishkaCommerce.Carts.{Paying, Shown, Who, Words}
-  alias MishkaCommerce.Storefront.Source
+  alias MishkaCommerce.Carts.{Paying, Shown, Thanks, Who, Words}
+  alias MishkaCommerce.Storefront.{Address, Source}
   alias Phoenix.LiveView
 
   @names ~w(commerce-cart commerce-cart-code commerce-cart-summary commerce-checkout-contact commerce-checkout-address) ++
@@ -43,6 +44,8 @@ defmodule MishkaCommerce.Carts.Blocks do
   @pay "commerce-checkout-pay"
   @icon "commerce-cart-icon"
   @icons [@icon, "commerce-cart-icon-layout"]
+  @looks 5
+  @between 2_000
   @presses %{
     "add" => :add,
     "set" => :set,
@@ -55,10 +58,11 @@ defmodule MishkaCommerce.Carts.Blocks do
   @spec names() :: [String.t()]
   def names, do: @names
 
-  @doc "The module of a block as this site draws it, or nil when it has none."
+  @doc "The module of a block as this site draws it, nil when no page drew it yet: then it is on none that is open."
   @spec resolved(String.t(), String.t()) :: module() | nil
   def resolved(name, site_id) do
     with {:ok, %{name: site}} <- SiteState.get(site_id),
+         true <- name |> Helpers.module_name(site, "Component") |> Helpers.loaded?(),
          {:ok, module} <- LiveViewHelpers.resolve_component(name, site) do
       module
     else
@@ -94,9 +98,15 @@ defmodule MishkaCommerce.Carts.Blocks do
     end
   end
 
-  @doc "The button that puts a product in, with why nothing is sold now. It has no cart until it is pressed."
+  @doc """
+  The button that puts a product in, with why nothing can be bought now. It has no cart until it is pressed, and asks no row: that the store is
+  paused is said by the product it is given.
+  """
   @spec offered(LiveView.Socket.t(), String.t()) :: {:ok, LiveView.Socket.t()}
-  def offered(socket, site_id), do: {:ok, assign(socket, :paused, Carts.paused(site_id))}
+  def offered(socket, site_id),
+    do:
+      {:ok,
+       assign(socket, :paused, if(Carts.missing(site_id) != [], do: Words.said(:no_checkout)))}
 
   @doc "The icon with how many units there are: from the page, from a press, or one read of its own."
   @spec counted(LiveView.Socket.t(), String.t()) :: {:ok, LiveView.Socket.t()}
@@ -113,6 +123,46 @@ defmodule MishkaCommerce.Carts.Blocks do
       true ->
         {:ok, assign(socket, :units, site_id |> Who.of(assigns) |> Carts.units())}
     end
+  end
+
+  @doc "How often the thanks ask for a payment that is not told yet."
+  @spec looks() :: pos_integer()
+  def looks, do: @looks
+
+  @doc """
+  The thanks, of the page or read again. While the payment is not told yet it asks the provider a few times, each a while after the one before, and
+  loads the page again once there is an order.
+  """
+  @spec thanked(LiveView.Socket.t(), String.t()) :: {:ok, LiveView.Socket.t()}
+  def thanked(%{assigns: %{look: look} = assigns} = socket, site_id) do
+    shown = thanks(assigns, site_id)
+    asks? = (shown && shown.state == :waiting) and LiveView.connected?(socket)
+    socket = assign(socket, :shown, shown)
+
+    cond do
+      not asks? or look >= @looks -> {:ok, socket}
+      look == 0 and not assigns.busy -> {:ok, begins(socket)}
+      true -> {:ok, looks_again(socket, site_id)}
+    end
+  end
+
+  defp begins(socket), do: socket |> assign(:busy, true) |> later(1)
+
+  defp thanks(%{page_source: %Source{thanks: %Thanks{} = thanks}}, _site_id), do: thanks
+
+  defp thanks(assigns, site_id) do
+    with %{} = visitor <- Storefront.visitor(site_id, assigns),
+         do: site_id |> Who.of(assigns) |> Thanks.of(visitor)
+  end
+
+  defp later(%{assigns: %{myself: myself}} = socket, look) do
+    LiveView.send_update_after(myself, [look: look], look * @between)
+    socket
+  end
+
+  defp looks_again(%{assigns: assigns} = socket, site_id) do
+    who = Who.of(site_id, assigns)
+    if who, do: LiveView.start_async(socket, :look, fn -> Paying.look(who) end), else: socket
   end
 
   defp depth(%{shown: %Shown{depth: depth}}), do: depth
@@ -186,6 +236,21 @@ defmodule MishkaCommerce.Carts.Blocks do
     shown = site_id |> read(assigns) |> Map.merge(said)
     {:noreply, ready_again(socket, shown, site_id)}
   end
+
+  def finished(:look, {:ok, true}, %{assigns: assigns} = socket, site_id) do
+    visitor = Storefront.visitor(site_id, assigns)
+
+    case site_id |> Who.of(assigns) |> Thanks.of(visitor) do
+      %{state: :waiting} ->
+        {:noreply, later(socket, assigns.look + 1)}
+
+      _told ->
+        {:noreply, LiveView.redirect(socket, to: Address.page(visitor, "commerce:thanks") || "/")}
+    end
+  end
+
+  def finished(:look, _not_yet, %{assigns: %{look: look}} = socket, _site_id),
+    do: {:noreply, later(socket, look + 1)}
 
   defp ready_again(socket, shown, site_id),
     do: socket |> assign(:busy, false) |> refresh(shown, site_id)

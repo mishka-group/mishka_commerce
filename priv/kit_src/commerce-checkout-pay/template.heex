@@ -1,114 +1,119 @@
-<section
-  :if={@shown && @shown.form}
-  {@rest}
-  id="commerce-pay"
-  data-role="commerce-checkout-pay"
-  aria-labelledby="commerce-pay-title"
-  class="flex flex-col gap-4 rounded-2xl border border-edge bg-surface p-4 text-fg sm:p-6 dark:border-edge-dark dark:bg-surface-dark dark:text-fg-dark"
->
-  <h2 id="commerce-pay-title" class="text-lg font-semibold">{t("How do you pay?")}</h2>
-  <.form
-    for={%{}}
-    action="/commerce/checkout/pay"
-    method="post"
-    phx-change="write"
-    phx-submit="pay"
-    phx-target={@myself}
-    class="flex flex-col gap-4"
+<div class="contents">
+  <section
+    :if={@shown && not @shown.empty && @shown.form}
+    {@rest}
+    id="commerce-pay"
+    data-role="commerce-checkout-pay"
+    aria-labelledby="commerce-pay-title"
+    class="flex flex-col gap-4 rounded-2xl border border-edge bg-surface p-4 text-fg sm:p-6 dark:border-edge-dark dark:bg-surface-dark dark:text-fg-dark"
   >
-    <.component
-      component_name="commerce-field"
-      site={site_name()}
-      kind="hidden"
-      name="seen"
-      value={@shown.seen}
-    />
-    <.component
-      component_name="commerce-field"
-      site={site_name()}
-      kind="hidden"
-      name="language"
-      value={@language}
-    />
-    <fieldset :if={@shown.pay_ways != []} class="flex flex-col gap-3">
-      <legend class="sr-only">{t("How do you pay?")}</legend>
-      <.component
-        :for={way <- @shown.pay_ways}
-        component_name="commerce-field"
-        site={site_name()}
-        kind="choice"
-        name="way"
-        value={way.key}
-        label={way.label}
-        note={way.told || ""}
-        checked={way.key == chosen(@way, @shown.pay_ways)}
-      />
-    </fieldset>
-    <p :if={@shown.pay_ways == [] and @shown.free} class="text-sm text-dim dark:text-dim-dark">
-      {t("There is nothing to pay.")}
-    </p>
-    <p
-      :if={@shown.pay_ways == [] and not @shown.free}
-      role="status"
-      class="rounded-xl bg-warn-wash px-4 py-3 text-sm text-warn-ink dark:bg-warn-wash-dark dark:text-warn-ink-dark"
+    <h2 id="commerce-pay-title" class="text-lg font-semibold">{t("How do you pay?")}</h2>
+    <.form
+      for={%{}}
+      id="commerce-pay-form"
+      action="/commerce/checkout/pay"
+      method="post"
+      phx-change="write"
+      phx-submit="pay"
+      phx-target={@myself}
+      class="flex flex-col gap-4"
     >
-      {t("The shop has no way to pay at this moment. Your cart is kept.")}
-    </p>
-    <div :if={@shown.form.asks.terms}>
       <.component
         component_name="commerce-field"
         site={site_name()}
         kind="hidden"
-        name="terms"
-        value="false"
+        name="seen"
+        value={@shown.seen}
       />
       <.component
         component_name="commerce-field"
         site={site_name()}
-        kind="tick"
-        name="terms"
-        label={t("I accept the terms of sale")}
-        value="true"
-        checked={@shown.form.terms}
-        wrong={@shown.wrong[:terms] || ""}
+        kind="hidden"
+        name="language"
+        value={@language}
       />
-    </div>
-    <div
-      :if={@shown.by == "commerce-checkout-pay" and @shown.said}
-      id={"commerce-stopped-" <> @shown.nth}
-      role="alert"
-      tabindex="-1"
-      phx-mounted={Phoenix.LiveView.JS.focus()}
-      data-role="commerce-told"
-      class="rounded-xl bg-warn-wash px-4 py-3 text-sm text-warn-ink outline-none dark:bg-warn-wash-dark dark:text-warn-ink-dark"
-    >
-      <p>{@shown.said}</p>
-      <ul :if={@shown.wrong != %{}} role="list" class="mt-1 flex flex-wrap gap-x-4">
-        <li :for={{part, words} <- parts(@shown)}>
-          <a
-            href={"#commerce-" <> part}
-            class="inline-flex min-h-11 items-center underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
-          >{words}</a>
-        </li>
-      </ul>
-    </div>
-    <p
-      :if={@shown.trouble && is_nil(@shown.said)}
-      role="status"
-      class="text-sm text-warn-ink dark:text-warn-ink-dark"
-    >
-      {@shown.trouble}
-    </p>
-    <button
-      type="submit"
-      disabled={@busy or not is_nil(@shown.paused) or (@shown.pay_ways == [] and not @shown.free)}
-      class="flex min-h-12 w-full items-center justify-center rounded-xl bg-fg px-6 text-base font-semibold text-page dark:bg-fg-dark dark:text-page-dark disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
-    >
-      <span :if={not @busy}><bdi>{@shown.pay_label || t("Pay")}</bdi></span>
-      <span :if={@busy} role="status">{t("One moment…")}</span>
-    </button>
-  </.form>
-  <noscript>
-    <p class="text-sm">{t("Turn on JavaScript to change your cart and to pay.")}</p>
-  </noscript>
-</section>
+      <fieldset :if={@shown.pay_ways != []} class="flex flex-col gap-3">
+        <legend class="sr-only">{t("How do you pay?")}</legend>
+        <.component
+          :for={way <- @shown.pay_ways}
+          component_name="commerce-field"
+          site={site_name()}
+          kind="choice"
+          name="way"
+          value={way.key}
+          label={way.label}
+          note={way.told || ""}
+          checked={way.key == chosen(@way, @shown.pay_ways)}
+        />
+      </fieldset>
+      <p :if={@shown.pay_ways == [] and @shown.free} class="text-sm text-dim dark:text-dim-dark">
+        {t("There is nothing to pay.")}
+      </p>
+      <p
+        :if={@shown.pay_ways == [] and not @shown.free}
+        role="status"
+        class="rounded-xl bg-warn-wash px-4 py-3 text-sm text-warn-ink dark:bg-warn-wash-dark dark:text-warn-ink-dark"
+      >
+        {t("The shop has no way to pay at this moment. Your cart is kept.")}
+      </p>
+      <div :if={@shown.form.asks.terms}>
+        <.component
+          component_name="commerce-field"
+          site={site_name()}
+          kind="hidden"
+          name="terms"
+          value="false"
+        />
+        <.component
+          component_name="commerce-field"
+          site={site_name()}
+          kind="tick"
+          name="terms"
+          label={t("I accept the terms of sale")}
+          value="true"
+          checked={@shown.form.terms}
+          wrong={@shown.wrong[:terms] || ""}
+        />
+      </div>
+      <div
+        :if={@shown.by == "commerce-checkout-pay" and @shown.said}
+        id={"commerce-stopped-" <> @shown.nth}
+        role="alert"
+        tabindex="-1"
+        phx-mounted={Phoenix.LiveView.JS.focus()}
+        data-role="commerce-told"
+        class="rounded-xl bg-warn-wash px-4 py-3 text-sm text-warn-ink outline-none dark:bg-warn-wash-dark dark:text-warn-ink-dark"
+      >
+        <p>{@shown.said}</p>
+        <ul :if={@shown.wrong != %{}} role="list" class="mt-1 flex flex-wrap gap-x-4">
+          <li :for={{part, words} <- parts(@shown)}>
+            <a
+              href={"#commerce-" <> part}
+              class="inline-flex min-h-11 items-center underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
+            >{words}</a>
+          </li>
+        </ul>
+      </div>
+      <p
+        :if={@shown.trouble && is_nil(@shown.said)}
+        role="status"
+        class="text-sm text-warn-ink dark:text-warn-ink-dark"
+      >
+        {@shown.trouble}
+      </p>
+      <button
+        type="submit"
+        disabled={
+          @busy or not is_nil(@shown.paused) or (@shown.pay_ways == [] and not @shown.free)
+        }
+        class="flex min-h-12 w-full items-center justify-center rounded-xl bg-fg px-6 text-base font-semibold text-page dark:bg-fg-dark dark:text-page-dark disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
+      >
+        <span :if={not @busy}><bdi>{@shown.pay_label || t("Pay")}</bdi></span>
+        <span :if={@busy} role="status">{t("One moment…")}</span>
+      </button>
+    </.form>
+    <noscript>
+      <p class="text-sm">{t("Turn on JavaScript to change your cart and to pay.")}</p>
+    </noscript>
+  </section>
+</div>

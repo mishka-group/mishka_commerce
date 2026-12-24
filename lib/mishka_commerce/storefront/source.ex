@@ -13,7 +13,7 @@ defmodule MishkaCommerce.Storefront.Source do
 
   alias MishkaCmsCore.Runtime.PageSource
   alias MishkaCommerce.Carts
-  alias MishkaCommerce.Carts.{Shown, Who}
+  alias MishkaCommerce.Carts.{Shown, Thanks, Who}
   alias MishkaCommerce.Storefront.{Groups, Items, Tally, Visitor}
 
   @kinds %{
@@ -36,6 +36,7 @@ defmodule MishkaCommerce.Storefront.Source do
     field :cart, struct(),
       doc: "`MishkaCommerce.Carts.Shown`, on the page of the cart and of the checkout."
 
+    field :thanks, struct(), doc: "`MishkaCommerce.Carts.Thanks`, on the page after an order."
     field :who, String.t(), doc: "Whose cart it is, by a name that says nobody's."
   end
 
@@ -60,6 +61,13 @@ defmodule MishkaCommerce.Storefront.Source do
       who = Who.of(site_id, given)
       cart = if who, do: Carts.shown(who, depth: @carts[record]), else: Shown.none(visitor)
       struct!(__MODULE__, visitor: visitor, cart: cart, who: who && Who.name(who))
+    end
+  end
+
+  def read(%{record: "commerce:thanks", site_id: site_id} = given) when is_binary(site_id) do
+    with %Visitor{} = visitor <- Visitor.of(site_id, given.language, actor: given.current_user) do
+      thanks = site_id |> Who.of(given) |> Thanks.of(visitor)
+      struct!(__MODULE__, visitor: visitor, thanks: thanks)
     end
   end
 

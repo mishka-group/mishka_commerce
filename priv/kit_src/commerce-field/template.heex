@@ -23,7 +23,7 @@
     />
     <span class="flex min-w-0 flex-1 flex-col">
       <bdi>{@label}</bdi>
-      <bdi :if={@note != ""} class="text-dim dark:text-dim-dark">{@note}</bdi>
+      <span :if={@note != ""} class="text-dim dark:text-dim-dark"><bdi>{@note}</bdi></span>
     </span>
     <span :if={@aside != ""} class="flex-none font-medium"><bdi>{@aside}</bdi></span>
   </label>

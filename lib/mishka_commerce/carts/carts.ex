@@ -37,7 +37,6 @@ defmodule MishkaCommerce.Carts do
   """
 
   alias MishkaCommerce.Carts.{
-    Blocks,
     Form,
     Goods,
     Limits,
@@ -54,7 +53,6 @@ defmodule MishkaCommerce.Carts do
 
   @event [:mishka_cms, :commerce_carts, :press]
   @needed ["commerce:cart", "commerce:checkout", "commerce:thanks"]
-  @blocks ["commerce-cart", "commerce-checkout-pay"]
 
   @typedoc "`depth:` is the page it is shown on, `all:` whether what lacks is said too, `said:` and `tone:` a sentence."
   @type opts :: [depth: :cart | :checkout, all: boolean(), said: String.t(), tone: atom()]
@@ -82,13 +80,20 @@ defmodule MishkaCommerce.Carts do
       with {:ok, id} <- variant(typed),
            :ok <- sold(who.site_id),
            quantity = typed |> quantity() |> max(1),
-           %{} = line <- line(who, id, quantity) do
+           %{} = line <- line(who, id, quantity + had(who, id)) do
         Rows.press(who, &put(&1, line, quantity))
       end
     end)
   end
 
   defp sold(site_id), do: if(paused = paused(site_id), do: {:refuse, paused}, else: :ok)
+
+  defp had(who, id) do
+    case Rows.open(who) do
+      nil -> 0
+      %{lines: lines} -> Enum.find_value(lines, 0, &(&1.variant_id == id && &1.quantity))
+    end
+  end
 
   defp line(who, id, quantity) do
     [line] = Goods.lines([%{variant_id: id, quantity: quantity}], who)
@@ -291,12 +296,13 @@ defmodule MishkaCommerce.Carts do
     end
   end
 
-  @doc "The pages and blocks a buyer needs that are missing or not shown, by their record or name. None while all is well."
+  @doc """
+  The pages a buyer needs that are missing or not shown, by their record. None while all is well. It is read from memory. A page a seller took a
+  block off is the matter of the site's check (`MishkaCommerce.Hooks.Doctor`): they may have put one of their own in its place, so nothing is
+  stopped for it.
+  """
   @spec missing(String.t()) :: [String.t()]
-  def missing(site_id) do
-    pages = Enum.filter(@needed, &(Address.path(site_id, &1, nil) == :error))
-    pages ++ Enum.filter(@blocks, &is_nil(Blocks.resolved(&1, site_id)))
-  end
+  def missing(site_id), do: Enum.filter(@needed, &(Address.path(site_id, &1, nil) == :error))
 
   @doc "Whether the store has a way to be paid now."
   @spec payable?(String.t()) :: boolean()

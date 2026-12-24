@@ -74,5 +74,8 @@ first ones were written with the plan in `docs/plan/`.
 | [0059](0059-a-webhook-says-names-of-its-own.md) | A webhook says names of its own, and reads the record as it leaves | extend |
 | [0060](0060-an-extension-brings-its-words-in-english-alone.md) | An extension brings its words in English alone | storefront, languages |
 | [0066](0066-every-page-a-visitor-sees-is-a-page-of-the-site.md) | Every page a visitor sees is a page of the site | storefront, emails, cart |
+| [0070](0070-a-press-answers-the-whole-cart.md) | A press answers the whole cart, and the blocks of a page are handed that one answer | cart |
+| [0071](0071-a-try-to-pay-is-named-by-what-is-asked.md) | A try to pay is named by the cart, the way and the sum that was seen | cart, pay, stock |
+| [0072](0072-who-comes-back-from-paying-is-known-by-their-session.md) | Who comes back from paying is known by their session, not by the address | cart, pay |
 
 Take the highest number you can see on every open branch and add one.

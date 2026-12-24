@@ -1,160 +1,166 @@
-<section
-  :if={@shown}
-  {@rest}
-  data-role="commerce-cart"
-  aria-labelledby="commerce-cart-title"
-  class="flex flex-col gap-5 text-fg dark:text-fg-dark"
->
-  <h1 id="commerce-cart-title" tabindex="-1" class="text-4xl leading-tight font-bold outline-none">
-    {t("Your cart")}
-  </h1>
-  <p
-    :if={@shown.by == "commerce-cart" and @shown.said}
-    role={(@shown.tone == :bad && "alert") || "status"}
-    data-role="commerce-told"
-    class={[
-      "rounded-xl px-4 py-3 text-sm",
-      (@shown.tone == :bad &&
-         "bg-warn-wash text-warn-ink dark:bg-warn-wash-dark dark:text-warn-ink-dark") ||
-        "bg-sunk text-fg dark:bg-sunk-dark dark:text-fg-dark"
-    ]}
+<div class="contents">
+  <section
+    :if={@shown}
+    {@rest}
+    data-role="commerce-cart"
+    aria-labelledby="commerce-cart-title"
+    class="flex flex-col gap-5 text-fg dark:text-fg-dark"
   >
-    {@shown.said}
-  </p>
-  <p
-    :if={@shown.paused}
-    role="status"
-    class="rounded-xl bg-sunk px-4 py-3 text-sm dark:bg-sunk-dark"
-  >
-    {@shown.paused}
-  </p>
-  <noscript>
-    <p class="rounded-xl bg-sunk px-4 py-3 text-sm dark:bg-sunk-dark">
-      {t("Turn on JavaScript to change your cart and to pay.")}
-    </p>
-  </noscript>
-
-  <div
-    :if={@shown.empty}
-    data-role="commerce-cart-empty"
-    class="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-edge px-6 py-16 text-center dark:border-edge-dark"
-  >
-    <p class="text-lg font-semibold">{t("Your cart is empty.")}</p>
-    <.link
-      :if={@shown.shop_href}
-      navigate={@shown.shop_href}
-      class="inline-flex min-h-11 items-center text-sm text-brand underline underline-offset-4 dark:text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
-    >{t("Look around the shop")}</.link>
-  </div>
-
-  <ul
-    :if={not @shown.empty}
-    role="list"
-    class="flex flex-col divide-y divide-edge border-y border-edge dark:divide-edge-dark dark:border-edge-dark"
-  >
-    <li
-      :for={line <- @shown.lines}
-      id={"commerce-line-" <> line.id}
-      data-role="commerce-cart-line"
-      class="flex gap-4 py-5"
+    <h1
+      id="commerce-cart-title"
+      tabindex="-1"
+      class="text-4xl leading-tight font-bold outline-none"
     >
-      <div class="relative size-20 flex-none self-start overflow-hidden rounded-xl bg-sunk sm:size-24 dark:bg-sunk-dark">
-        <.component
-          component_name="commerce-picture"
-          site={site_name()}
-          look={line.look}
-          name={line.name}
-          quiet={true}
-        />
-      </div>
-      <div class="flex min-w-0 flex-1 flex-col gap-2">
-        <div class="flex items-start justify-between gap-4">
-          <div class="min-w-0">
-            <.link
-              :if={line.href}
-              navigate={line.href}
-              class="font-medium break-words underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
-            ><bdi>{line.name}</bdi></.link>
-            <span :if={is_nil(line.href)} class="font-medium break-words"><bdi>{line.name}</bdi></span>
-            <p :if={line.options} class="text-sm text-dim dark:text-dim-dark">
-              <bdi>{line.options}</bdi>
+      {t("Your cart")}
+    </h1>
+    <p
+      :if={@shown.by == "commerce-cart" and @shown.said}
+      role={(@shown.tone == :bad && "alert") || "status"}
+      data-role="commerce-told"
+      class={[
+        "rounded-xl px-4 py-3 text-sm",
+        (@shown.tone == :bad &&
+           "bg-warn-wash text-warn-ink dark:bg-warn-wash-dark dark:text-warn-ink-dark") ||
+          "bg-sunk text-fg dark:bg-sunk-dark dark:text-fg-dark"
+      ]}
+    >
+      {@shown.said}
+    </p>
+    <p
+      :if={@shown.paused}
+      role="status"
+      class="rounded-xl bg-sunk px-4 py-3 text-sm dark:bg-sunk-dark"
+    >
+      {@shown.paused}
+    </p>
+    <noscript>
+      <p class="rounded-xl bg-sunk px-4 py-3 text-sm dark:bg-sunk-dark">
+        {t("Turn on JavaScript to change your cart and to pay.")}
+      </p>
+    </noscript>
+
+    <div
+      :if={@shown.empty}
+      data-role="commerce-cart-empty"
+      class="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-edge px-6 py-16 text-center dark:border-edge-dark"
+    >
+      <p class="text-lg font-semibold">{t("Your cart is empty.")}</p>
+      <.link
+        :if={@shown.shop_href}
+        navigate={@shown.shop_href}
+        class="inline-flex min-h-11 items-center text-sm text-brand underline underline-offset-4 dark:text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
+      >{t("Look around the shop")}</.link>
+    </div>
+
+    <ul
+      :if={not @shown.empty}
+      role="list"
+      class="flex flex-col divide-y divide-edge border-y border-edge dark:divide-edge-dark dark:border-edge-dark"
+    >
+      <li
+        :for={line <- @shown.lines}
+        id={"commerce-line-" <> line.id}
+        data-role="commerce-cart-line"
+        class="flex gap-4 py-5"
+      >
+        <div class="relative size-20 flex-none self-start overflow-hidden rounded-xl bg-sunk sm:size-24 dark:bg-sunk-dark">
+          <.component
+            component_name="commerce-picture"
+            site={site_name()}
+            look={line.look}
+            name={line.name}
+            quiet={true}
+          />
+        </div>
+        <div class="flex min-w-0 flex-1 flex-col gap-2">
+          <div class="flex items-start justify-between gap-4">
+            <div class="min-w-0">
+              <.link
+                :if={line.href}
+                navigate={line.href}
+                class="font-medium break-words underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
+              ><bdi>{line.name}</bdi></.link>
+              <span :if={is_nil(line.href)} class="font-medium break-words"><bdi>{line.name}</bdi></span>
+              <p :if={line.options} class="text-sm text-dim dark:text-dim-dark">
+                <bdi>{line.options}</bdi>
+              </p>
+            </div>
+            <p :if={line.total} class="flex flex-none flex-col items-end font-medium">
+              <span :if={line.before} class="text-sm text-dim line-through dark:text-dim-dark">
+                <span class="sr-only">{t("Before the discount")}</span><bdi>{line.before}</bdi>
+              </span>
+              <bdi>{line.total}</bdi>
+              <span :if={line.each} class="text-sm font-normal text-dim dark:text-dim-dark">
+                {t("%{price} each", price: line.each)}
+              </span>
             </p>
           </div>
-          <p :if={line.total} class="flex flex-none flex-col items-end font-medium">
-            <span :if={line.before} class="text-sm text-dim line-through dark:text-dim-dark">
-              <span class="sr-only">{t("Before the discount")}</span><bdi>{line.before}</bdi>
-            </span>
-            <bdi>{line.total}</bdi>
-            <span :if={line.each} class="text-sm font-normal text-dim dark:text-dim-dark">{t(
-              "%{price} each",
-              price: line.each
-            )}</span>
-          </p>
-        </div>
-        <p :if={line.told} class="text-sm text-dim dark:text-dim-dark">{line.told}</p>
-        <p
-          :if={line.trouble}
-          data-role="commerce-line-trouble"
-          class="rounded-lg bg-warn-wash px-3 py-2 text-sm text-warn-ink dark:bg-warn-wash-dark dark:text-warn-ink-dark"
-        >
-          {line.trouble}
-        </p>
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <.form
-            :if={line.total}
-            for={%{}}
-            phx-change="set"
-            phx-submit="set"
-            phx-target={@myself}
-            class="flex items-center gap-1"
+          <p :if={line.told} class="text-sm text-dim dark:text-dim-dark">{line.told}</p>
+          <p
+            :if={line.trouble}
+            data-role="commerce-line-trouble"
+            class="rounded-lg bg-warn-wash px-3 py-2 text-sm text-warn-ink dark:bg-warn-wash-dark dark:text-warn-ink-dark"
           >
-            <button
-              type="button"
-              phx-click="set"
+            {line.trouble}
+          </p>
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <.form
+              :if={line.total}
+              for={%{}}
+              id={"commerce-units-" <> line.id}
+              phx-change="set"
+              phx-submit="set"
               phx-target={@myself}
-              phx-value-variant_id={line.id}
-              phx-value-quantity={line.fewer}
-              disabled={line.fewer == 0}
-              aria-label={t("One less")}
-              class="inline-flex min-h-11 items-center justify-center rounded-xl border border-edge px-4 text-sm font-medium text-fg dark:border-edge-dark dark:text-fg-dark disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark w-11 px-0"
-            >−</button>
-            <.component
-              component_name="commerce-field"
-              site={site_name()}
-              kind="hidden"
-              name="variant_id"
-              value={line.id}
-            />
-            <div class="w-16">
+              class="flex items-center gap-1"
+            >
+              <button
+                type="button"
+                phx-click="set"
+                phx-target={@myself}
+                phx-value-variant_id={line.id}
+                phx-value-quantity={line.fewer}
+                disabled={line.fewer == 0}
+                aria-label={t("One less")}
+                class="inline-flex min-h-11 items-center justify-center rounded-xl border border-edge px-4 text-sm font-medium text-fg dark:border-edge-dark dark:text-fg-dark disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark w-11 px-0"
+              >−</button>
               <.component
                 component_name="commerce-field"
                 site={site_name()}
-                kind="units"
-                name="quantity"
-                value={line.quantity}
-                label={t("How many")}
-                quiet={true}
-                wait="blur"
-                longest={3}
+                kind="hidden"
+                name="variant_id"
+                value={line.id}
               />
-            </div>
+              <div class="w-16">
+                <.component
+                  component_name="commerce-field"
+                  site={site_name()}
+                  kind="units"
+                  name="quantity"
+                  value={line.quantity}
+                  label={t("How many")}
+                  quiet={true}
+                  wait="blur"
+                  longest={3}
+                />
+              </div>
+              <button
+                type="button"
+                phx-click="set"
+                phx-target={@myself}
+                phx-value-variant_id={line.id}
+                phx-value-quantity={line.more}
+                aria-label={t("One more")}
+                class="inline-flex min-h-11 items-center justify-center rounded-xl border border-edge px-4 text-sm font-medium text-fg dark:border-edge-dark dark:text-fg-dark disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark w-11 px-0"
+              >+</button>
+            </.form>
             <button
               type="button"
-              phx-click="set"
-              phx-target={@myself}
-              phx-value-variant_id={line.id}
-              phx-value-quantity={line.more}
-              aria-label={t("One more")}
-              class="inline-flex min-h-11 items-center justify-center rounded-xl border border-edge px-4 text-sm font-medium text-fg dark:border-edge-dark dark:text-fg-dark disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark w-11 px-0"
-            >+</button>
-          </.form>
-          <button
-            type="button"
-            phx-click={take_out(line.id, @myself)}
-            class="inline-flex min-h-11 items-center text-sm text-dim underline underline-offset-4 hover:text-fg dark:text-dim-dark dark:hover:text-fg-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
-          >{t("Take out")}<span class="sr-only"><bdi>{line.name}</bdi></span></button>
+              phx-click={take_out(line.id, @myself)}
+              class="inline-flex min-h-11 items-center text-sm text-dim underline underline-offset-4 hover:text-fg dark:text-dim-dark dark:hover:text-fg-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
+            >{t("Take out")}<span class="sr-only"><bdi>{line.name}</bdi></span></button>
+          </div>
         </div>
-      </div>
-    </li>
-  </ul>
-</section>
+      </li>
+    </ul>
+  </section>
+</div>

@@ -313,7 +313,8 @@ defmodule MishkaCommerce.Carts.Paying do
     |> then(&if(way, do: Map.put(&1, :way, way.key), else: &1))
   end
 
-  defp whole(who, path), do: to_string(Address.base(who.site_id)) <> path
+  defp whole(%{site_id: site_id, visitor: %{language: language}}, path),
+    do: "#{Address.base(site_id)}#{path}?#{URI.encode_query(l: language)}"
 
   defp onward(%{checkout: checkout, url: url}, %{who: who, way: way}) do
     if way == nil or way.by_hand do

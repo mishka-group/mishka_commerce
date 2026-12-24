@@ -13,7 +13,7 @@ defmodule MishkaCommerce.Carts.Shown do
 
   use GuardedStruct
 
-  alias MishkaCommerce.{Amount, Carts, Delivery, Pay}
+  alias MishkaCommerce.{Amount, Carts, Delivery, Pay, Settings}
   alias MishkaCommerce.Carts.{Cart, Form, Goods, Places, Pricing, Who, Words}
   alias MishkaCommerce.Storefront.{Address, Visitor}
 
@@ -45,6 +45,9 @@ defmodule MishkaCommerce.Carts.Shown do
     end
 
     field :total, String.t()
+
+    field :charged, String.t(),
+      doc: "Which currency is charged, for who read the prices in another one."
 
     field :total_later, boolean(),
       default: false,
@@ -127,6 +130,7 @@ defmodule MishkaCommerce.Carts.Shown do
         empty: priced.lines == [],
         lines: Enum.map(priced.lines, &line/1),
         paused: paused,
+        charged: charged(visitor),
         cart_href: Address.page(visitor, "commerce:cart"),
         checkout_href: Address.page(visitor, "commerce:checkout"),
         shop_href: Address.page(visitor, "commerce:shop"),
@@ -208,6 +212,13 @@ defmodule MishkaCommerce.Carts.Shown do
       code_why: cart.code && applied.why_not && applied.why_not.sentence,
       delivery_free_from: free_from(priced)
     }
+  end
+
+  defp charged(%Visitor{currency: same, charged: same}), do: nil
+
+  defp charged(%Visitor{charged: currency, site_id: site_id}) do
+    if Settings.get("commerce.languages.say_charged", site_id),
+      do: Words.said(:charged, currency: currency)
   end
 
   defp later?(%{sent?: sent?}, :cart), do: sent?

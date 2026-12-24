@@ -1,8 +1,53 @@
 # Carts: for an agent who changes it
 
-What a buyer is about to buy. Code: `lib/mishka_commerce/carts/`. Today it holds one shape, `MishkaCommerce.Carts.Snapshot`;
-the cart itself and the checkout come with lane 5.1. Decision:
-[ADR 0020](../adr/0020-a-payment-settles-only-its-own-stored-attempt.md).
+What a buyer is about to buy, from the first press to the thanks. Code: `lib/mishka_commerce/carts/`, the addresses in
+`lib/mishka_commerce_web/controllers/cart_controller.ex`, the blocks in `priv/kit_src/`. Decisions: ADR
+[0020](../adr/0020-a-payment-settles-only-its-own-stored-attempt.md), [0066](../adr/0066-every-page-a-visitor-sees-is-a-page-of-the-site.md),
+[0070](../adr/0070-a-press-answers-the-whole-cart.md), [0071](../adr/0071-a-try-to-pay-is-named-by-what-is-asked.md),
+[0072](../adr/0072-who-comes-back-from-paying-is-known-by-their-session.md).
+
+## Where things are
+
+| What | Where |
+|---|---|
+| every press of a buyer | `carts.ex`: `shown/2`, `add/3`, `set/3`, `code/3`, `write/3`, `deliver/3`, `units/1`, `sells?/1` |
+| whose cart it is | `who.ex`: a session, a user, or both. A guest's cart is moved at sign-in by `claim.ex` |
+| the rows, always read and written here | `rows.ex`; `cart.ex` and `cart_line.ex` hold them. A line keeps no price that counts |
+| what a line is now: its price, its stock, what is wrong with it | `goods.ex`: a fixed number of reads, however many lines |
+| what it all comes to | `pricing.ex`: `Bill`, `Offers`, `Delivery`, `Pay.Tax`, in the order of an order made by hand |
+| what a page shows | `shown.ex`: the whole answer, said and formatted |
+| the fields of a country | `places.ex`; what was typed and what is wrong with it: `form.ex` |
+| the press to pay, and the way back | `paying.ex`; the page after it: `thanks.ex` |
+| the blocks' own side: their state, and how they tell each other | `blocks.ex` |
+| how much one visitor may do | `limits.ex` |
+| the test verbs | `MishkaCommerce.Test.Carts`, as a buyer: `adds`, `sets`, `codes`, `writes`, `takes`, `pays`, `signs_in_here` |
+
+## A block of the cart
+
+A block is stateful (`handle_event` in its template), and holds no rule: it calls `Carts.Blocks.pressed/5`, which presses, keeps the answer and hands
+it to the other blocks of the page by their names. A new block that shows the cart is added to `Blocks.names/0`, else it stays as it was
+after a press. `blocks_together_test.exs` proves it on a real page.
+
+A press with no socket yet, or from a page the CMS keeps for every visitor, is a plain form to `POST /commerce/cart/add` or
+`POST /commerce/checkout/pay`, answered with a 303.
+
+## What must stay true
+
+1. Nothing a browser sends is a price, a sum, a currency or the id of a cart or a customer. A field of that kind is not read.
+2. A page asks as many queries for thirty lines as for one. `cart_test.exs` counts them.
+3. No name, email or address is in an address of the site, a log, a notice, a question or telemetry. `checkout_test.exs` looks.
+4. A provider is asked outside of every transaction, and only through `MishkaCommerce.Pay`.
+5. Units are held by the press to pay and by nothing before it. Whatever changes the cart gives them back.
+6. `Carts.sells?/1` is false while the page of the cart, the checkout or the thanks is not shown.
+7. The pages of the cart, the checkout and the thanks are kept nowhere, are in no index and take no script of the site.
+
+## Left for the lanes after it
+
+| Lane | It finds |
+|---|---|
+| left carts (6.3) | `updated_at`, `stage` (how far the buyer came) and the `email` they typed on `Cart`; `state` says that it is over |
+| the buyer's account (6.4) | `Who.of/2` with a user, and the address a buyer typed last |
+| tracking, returns (6.1, 6.2) | the page of the order of the emails (`commerce:order_link`), which the thanks lead to |
 
 ## The snapshot
 
@@ -15,7 +60,7 @@ from it, never from the cart as it is by then.
 | `Snapshot.of/1` | the one an attempt keeps, read back through the same rules. `nil` for an attempt that pays an order there already is |
 | `Snapshot.dump/1` | the plain data that is stored |
 
-## What must stay true
+## What must stay true of it
 
 1. Every amount is a `Money` of `currency` ([money.md](money.md)). The sums are in the moduledoc, and
    `test/mishka_commerce/carts/snapshot_test.exs` holds them.

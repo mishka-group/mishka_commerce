@@ -351,12 +351,15 @@ defmodule MishkaCommerce.Pay do
       success_url: asked.success_url,
       cancel_url: asked[:cancel_url],
       customer: customer(asked),
-      locale: asked[:language],
-      expires_at: asked[:expires_at],
+      locale: page_of(way, asked[:language]),
+      expires_at: page_of(way, asked[:expires_at]),
       payment_methods: way.method && [way.method],
       capture: if(checkout.hold, do: :manual)
     }
   end
+
+  defp page_of(%{by_hand: true}, _asked), do: nil
+  defp page_of(_way, asked), do: asked
 
   defp hold?(way, site_id) do
     Settings.get("commerce.pay.capture_when_sent", site_id) == true and

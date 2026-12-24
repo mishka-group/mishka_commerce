@@ -71,6 +71,7 @@ defmodule MishkaCommerce.Carts.Words do
     tax: "Tax",
     tax_in: "Tax in it",
     total: "Total",
+    charged: "You pay in %{currency}",
     pay: "Pay %{total}",
     order: "Place the order",
     from: "from %{price}"

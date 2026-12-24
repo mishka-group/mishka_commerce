@@ -26,7 +26,7 @@ defmodule MishkaCommerce.TenantTest do
     StoreCredit
   }
 
-  alias MishkaCommerce.Carts.Snapshot
+  alias MishkaCommerce.Carts.{Cart, CartLine, Rows, Snapshot}
 
   alias MishkaCommerce.Catalogue.{
     Bundle,
@@ -194,6 +194,19 @@ defmodule MishkaCommerce.TenantTest do
       })
 
     Factory.create!(store, DiscountUse, use, action: :system_write)
+  end
+
+  def row(Cart, store) do
+    facts = %{visitor: Factory.unique("visitor"), language: "en"}
+    Ash.create!(Cart, facts, [action: :system_open] ++ as_system(store))
+  end
+
+  def row(CartLine, store) do
+    cart = store |> then(&row(Cart, &1)) |> Ash.load!(:lines, as_system(store))
+    about = %{name: "Mug", price: Amount.of("USD", 28)}
+    {:ok, :ok} = Ash.transact(CartLine, fn -> Rows.hold!(cart, filled(store).id, 1, about) end)
+    [line] = Ash.read!(CartLine, as_system(store))
+    line
   end
 
   def row(Order, store), do: order(store)

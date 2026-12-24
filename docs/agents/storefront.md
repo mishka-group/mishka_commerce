@@ -56,22 +56,17 @@ A block has no comparison of money, no rule and no query. When one needs a new f
 4. What `commerce:product:before_show` refuses is nowhere: page, list, search, feed, sitemap, rich data. `Shown` is asked by all.
 5. A page of the shop works with no JavaScript as far as looking goes, right to left, dark, at 360 px, and by the keyboard.
 
-## What the cart gets (lane 5.1)
+## What the cart takes
 
-- The slot `buy` of `commerce-product` and of `commerce-product-card` is given the `Item`. `item.buy.variant_id` is the variant it would put
-  in, nil while the visitor must choose on the product's page. `item.buy.way` is `:add`, `:pre_order`, `:tell_me` or `:none`.
-  It holds no price and no units: the cart asks both again.
+[carts.md](carts.md) is the guide of the cart. What it takes from here:
+
+- `item.buy.variant_id` is the variant a button puts in, nil while the visitor must choose on the product's page. `item.buy.way` is `:add`,
+  `:pre_order`, `:tell_me` or `:none`. It holds no price and no units: the cart asks both again.
 - `Storefront.open?/1` is false for a store that is paused or closed: then `way` is `:none` everywhere.
 - Input of a visitor is drawn by `commerce-field`, the one block with an `<input>` (ADR 0018).
 - `Policies.links(visitor, "checkout")` answers the live pages of rules a checkout must link. `Policies.still_needed/1` says which an open
   shop has not published.
-- The legal name, the address and the phone are hidden fields of `StoreProfile`: read them as the actor who asks, never as the system,
-  for anything a person reads or publishes (`Policies.text/4`).
-- A line of an order takes the words of its options with `options_label(language: …)`, in the language its name is taken in (ADR 0049).
-- `MishkaCommerce.Settings.get/2` of `commerce.checkout.guest`, `.phone`, `.note`, `.terms` and `.newsletter`: the seller sets them on the page
-  Storefront, and nothing obeys them until the checkout does.
-- The pages `commerce:cart` and `commerce:checkout` go into `Pages.kinds/0`. The admin page already asks before it stops one of them.
-- `Address.page(visitor, "commerce:cart")` is the address of each, wherever the seller moved it.
+- `Address.page(visitor, "commerce:cart")` is the address of the page, wherever the seller moved it.
 
 ## The products of a collection
 

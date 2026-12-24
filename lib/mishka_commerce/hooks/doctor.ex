@@ -12,7 +12,8 @@ defmodule MishkaCommerce.Hooks.Doctor do
   (`MishkaCommerce.Buyers.Spellings`), and that the pages of its shop are there (`MishkaCommerce.Storefront.Pages`). The
   repair of the first makes it again (`MishkaCommerce.Provision`), that of the second believes the shelf and writes a line for
   the difference, that of the third works them out again, that of the emails writes them one way and leaves a merge to the
-  seller, and that of the last makes the page again.
+  seller, and that of the last makes the page again. A block a seller took off the cart or the checkout is named and not put back, since they may
+  have one of their own in its place.
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
@@ -28,7 +29,8 @@ defmodule MishkaCommerce.Hooks.Doctor do
   @impl true
   def call(%{app: :mishka_commerce, checks: checks} = data),
     do:
-      {:reply, %{data | checks: checks ++ [profile(), stock(), on_sale(), mailboxes(), pages()]}}
+      {:reply,
+       %{data | checks: checks ++ [profile(), stock(), on_sale(), mailboxes(), pages(), buying()]}}
 
   def call(data), do: {:reply, data}
 
@@ -56,6 +58,17 @@ defmodule MishkaCommerce.Hooks.Doctor do
     }
   end
 
+  defp buying do
+    %{
+      id: "shop_buying",
+      label: gettext("What a buyer needs to pay"),
+      permission: "admin:dashboard:commerce:storefront",
+      group: gettext("Commerce"),
+      group_id: "commerce",
+      run: &complete/2
+    }
+  end
+
   defp stock do
     %{
       id: "stock_adds_up",
@@ -73,6 +86,25 @@ defmodule MishkaCommerce.Hooks.Doctor do
       [] -> :ok
       missing -> {:problems, Enum.map(missing, &gone/1)}
     end
+  end
+
+  defp complete(site_id, _actor) do
+    case Pages.incomplete(site_id) do
+      [] -> :ok
+      lacks -> {:problems, Enum.map(lacks, &lacking/1)}
+    end
+  end
+
+  defp lacking(%{record: record, title: title, blocks: blocks}) do
+    %{
+      id: record,
+      text:
+        gettext(
+          "The page {$page} is shown without {$blocks}. Put it back in the page builder, or make sure your own does its work.",
+          page: title,
+          blocks: Enum.join(blocks, ", ")
+        )
+    }
   end
 
   defp gone(%{title: title, record: record}) do

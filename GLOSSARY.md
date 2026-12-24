@@ -224,7 +224,20 @@ when it is back".
 ## Orders
 
 **Cart**:
-What a visitor has picked and not paid. It holds stock only at checkout.
+What a visitor has picked and not paid (`Carts.Cart`), of a browser or of an account. It holds stock only from the press to pay.
+_Avoid_: basket, bag, session.
+
+**Line** (of a cart):
+A variant and how many of it, with no price: a price is asked when it is shown and when it is paid (`Carts.CartLine`).
+
+**Press**:
+One thing a buyer does to their cart. It answers the whole cart as it is then (ADR 0070).
+
+**What was seen**:
+A short name for the sum a page showed and all it is made of. A press to pay sends it, and pays nothing else (ADR 0071).
+
+**Page of the thanks**:
+Where a buyer lands after paying. It knows them by their session, never by its address (ADR 0072).
 
 **Abandoned cart**:
 A cart that was left, listed with the step it stopped at; the **reminder rule** of the store may mail
