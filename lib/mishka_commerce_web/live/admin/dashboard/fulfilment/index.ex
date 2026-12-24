@@ -7,7 +7,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Fulfilment.Index do
   Everything that has to leave, `/admin/dashboard/commerce/fulfilment` (#44): a lane for each step, a row an order, and on each row the one next thing to do. It is made for a
   phone in a hand: one wide button a row, and one for everything that waits.
 
-    * **The rows** are `MishkaCommerce.Delivery.ToSend`, which has no price and no email. The lane is in the address of the page.
+    * **The rows** are `MishkaCommerce.Delivery.ToSend`, which has no price and no email. The lane is in the address of the page, and without one it is the first that has work.
     * **The pick list** (`?view=list`) is `MishkaCommerce.Delivery.PickRow`: what to take off the shelf, each variant once.
     * **What a press does** is `MishkaCommerceWeb.Parts.Delivery.ParcelMoves`. A press the buyers are written to at once asks first and has no Undo.
     * **Beside it** stand the couriers and how fast the store sends (`MishkaCommerce.Delivery.Pace`), and what happens as a parcel is handed over.
@@ -42,6 +42,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Fulfilment.Index do
     pack: "commerce-fulfilment-pack",
     fetch: "commerce-fulfilment-fetch"
   }
+  @work ~w(pick pack waits)
   @switches [:slip_with_label, :signature]
   @keys Enum.map(@switches, &Delivery.key/1)
 
@@ -89,15 +90,17 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Fulfilment.Index do
   def handle_params(params, uri, socket) do
     new_socket =
       assign(socket,
-        url_state: params |> UrlSync.decode(uri, ToSend) |> in_a_lane(),
+        url_state: params |> UrlSync.decode(uri, ToSend) |> in_a_lane(socket.assigns.counts),
         view: if(params["view"] == "list", do: "list", else: "orders")
       )
 
     {:noreply, new_socket}
   end
 
-  defp in_a_lane(%{filters: filters} = url_state),
-    do: %{url_state | filters: Map.put_new(filters, :lane, "pack")}
+  defp in_a_lane(%{filters: filters} = url_state, counts) do
+    first = Enum.find(@work, "pack", &(counts[&1] > 0))
+    %{url_state | filters: Map.put_new(filters, :lane, first)}
+  end
 
   ## The buttons of the page
 
@@ -270,8 +273,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Fulfilment.Index do
   def handle_info({:form_saved, :create, %PackForm{}}, socket),
     do: {:noreply, saved(socket, gettext("Packed."))}
 
-  def handle_info({:form_saved, :create, %FetchForm{}}, socket),
-    do: {:noreply, saved(socket, gettext("Handed over to the buyer."))}
+  def handle_info({:form_saved, :create, %FetchForm{} = given}, socket) do
+    {tone, words} = ParcelWords.handed(given)
+    new_socket = socket |> Toast.push(tone, words, ms: 9_000) |> news()
+    {:noreply, new_socket}
+  end
 
   def handle_info(_not_ours, socket), do: {:noreply, socket}
 
@@ -290,7 +296,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Fulfilment.Index do
 
       parcel ->
         socket
-        |> assign(fetching: ParcelFields.fetch(parcel), about: order)
+        |> assign(fetching: ParcelFields.fetch(parcel, socket.assigns.current_user), about: order)
         |> FormWindow.show(@ids.fetch)
     end
   end

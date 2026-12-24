@@ -158,7 +158,8 @@ defmodule MishkaCommerce.Orders.Changes.Reach do
   end
 
   defp written(%{context: %{order_step: %{kind: kind} = about}} = changeset, order) do
-    with {:ok, _event} <- Happened.write(order, kind, Map.delete(about, :kind)),
+    with {:ok, _event} <-
+           Happened.write(order, kind, about |> Map.delete(:kind) |> Map.merge(unpaid(order))),
          :ok <- told(changeset, order, about) do
       reached = Path.reached(order, changeset.context.order_stage)
 
@@ -168,6 +169,11 @@ defmodule MishkaCommerce.Orders.Changes.Reach do
   end
 
   defp written(_there_already, order), do: {:ok, order}
+
+  defp unpaid(%{step_key: "paid", payment_state: state}) when state in [:on_delivery, :part_paid],
+    do: %{facts: %{"unpaid" => true}}
+
+  defp unpaid(_order), do: %{}
 
   defp told(changeset, order, about) do
     signal = %{

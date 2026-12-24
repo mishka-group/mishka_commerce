@@ -107,6 +107,21 @@ defmodule MishkaCommerce.Carts.CheckoutTest do
       assert all(world, Checkout) == []
     end
 
+    test "a pickup asks who comes, and the order has that name" do
+      world = shop() |> pickup(:studio, name: "The studio") |> adds(:mug)
+
+      world =
+        world |> writes(%{"place" => %{"name" => ""}}) |> takes("Pick up at The studio")
+
+      assert %{form: %{kind: :pickup, countries: [], fields: fields}} = cart(world, :checkout)
+      assert Enum.map(fields, & &1.name) == [:name]
+      assert {:stay, %{wrong: %{name: _needed} = wrong}} = pays(world, @card).last
+      assert map_size(wrong) == 1
+      named = writes(world, %{"place" => %{"name" => "Ana Ruiz"}})
+      assert leaves(pays(named, @card))
+      assert [%{snapshot: %{"customer_name" => "Ana Ruiz"}}] = all(named, Checkout)
+    end
+
     test "a pickup place needs no address" do
       world = shop() |> pickup(:studio, name: "The studio") |> adds(:mug)
       world = world |> writes() |> takes("Pick up at The studio")
@@ -120,14 +135,17 @@ defmodule MishkaCommerce.Carts.CheckoutTest do
 
     test "the tax of a pickup is counted from the postcode in the address of its place" do
       world = taxed("1420 SE Alder Street, Portland, OR 97214")
-      assert %{form: %{kind: :none}, total: "$28.00", total_later: false} = cart(world, :checkout)
+
+      assert %{form: %{kind: :pickup}, total: "$28.00", total_later: false} =
+               cart(world, :checkout)
+
       assert leaves(pays(world, @card))
     end
 
     test "a pickup place that names no postcode asks the buyer for theirs, and nobody is stuck" do
       world = taxed("14 Alder Street, Portland")
-      assert %{form: %{kind: :tax, fields: fields}} = cart(world, :checkout)
-      assert Enum.map(fields, & &1.name) == [:postcode]
+      assert %{form: %{kind: :pickup_tax, fields: fields}} = cart(world, :checkout)
+      assert Enum.map(fields, & &1.name) == [:name, :postcode]
       assert %{total: "$28.00"} = cart(world, :checkout)
       nowhere = writes(world, %{"place" => %{"postcode" => ""}})
       assert {:stay, %{wrong: %{postcode: _needed}}} = pays(nowhere, @card).last

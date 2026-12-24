@@ -188,6 +188,19 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrdersTest do
 
       assert made(world) == []
     end
+
+    test "that is sent says which part of its address is missing", context do
+      %{site: site, world: world} = context
+      view = open(site, @makers)
+      sent = %{"variant_id" => variant(world, :mug).id, "quantity" => "1", "send" => "sent"}
+      make(view, Map.merge(sent, %{"line1" => "1 Main", "city" => "Salem", "pay" => "later"}))
+      assert render(view) =~ "Choose the country it goes to."
+      refute render(view) =~ "it is the store&#39;s own"
+      assert made(world) == []
+
+      make(view, Map.merge(sent, %{"country" => "US", "city" => "Salem", "pay" => "later"}))
+      assert render(view) =~ "Write the street and the number."
+    end
   end
 
   test "the picked orders are packed at once, those that cannot be are named, and it is taken back",

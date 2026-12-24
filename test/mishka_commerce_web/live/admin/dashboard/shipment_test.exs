@@ -73,6 +73,29 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShipmentTest do
     end
   end
 
+  test "what happened is of this parcel alone, on the clock of the store", context do
+    %{site: site, world: world} = context
+    world = world |> packed() |> bought(:other, mug: 1) |> packs(:away, :other)
+    %{packed_at: at, site_id: site_id} = parcel(world, :parcel)
+    away = World.thing(world, :away).id
+
+    Ash.Seed.seed!(
+      MishkaCommerce.Delivery.TrackingEvent,
+      %{shipment_id: away, kind: :lost, by: :system, at: at, site_id: site_id, key: "x"},
+      tenant: site_id
+    )
+
+    MishkaCommerce.Store.StoreProfile
+    |> Ash.read_one!(tenant: site_id, authorize?: false)
+    |> Ash.Seed.update!(%{time_zone: "Asia/Tokyo"}, tenant: site_id)
+
+    page = unmarked(render(open(site, world)))
+    assert has_element?(open(site, world), "#commerce-parcel-scans", "Packed")
+    refute has_element?(open(site, world), "#commerce-parcel-scans", "Lost")
+    tokyo = at |> DateTime.shift_zone!("Asia/Tokyo") |> MishkaCmsCore.Localized.datetime()
+    assert page =~ unmarked(tokyo)
+  end
+
   test "a number typed by hand is on the parcel, then the courier has it, and the buyer",
        context do
     %{site: site, world: world} = context

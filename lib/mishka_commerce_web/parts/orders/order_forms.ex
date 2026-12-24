@@ -79,6 +79,14 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderForms do
   @spec sent?(map()) :: boolean()
   def sent?(state), do: to_string(FormStore.value(state, :send)) == "sent"
 
+  @doc "Under the country of a new order."
+  @spec country_help(map()) :: String.t()
+  def country_help(state) do
+    if sent?(state),
+      do: gettext("Where the parcel goes."),
+      else: gettext("Only the tax needs it. Left empty, it is the store's own.")
+  end
+
   @doc "Whether a tax service of the form's store is asked for a new order."
   @spec taxed?(map()) :: boolean()
   def taxed?(state) do

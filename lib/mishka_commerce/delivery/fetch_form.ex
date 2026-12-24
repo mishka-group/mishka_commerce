@@ -6,6 +6,9 @@ defmodule MishkaCommerce.Delivery.FetchForm do
   @moduledoc """
   A parcel handed over at the shop: the buyer says the code of their email and the person types it. Without it, such as for a buyer who has no phone with them, the person
   says that they know who it is, and the history of the order keeps that.
+
+  Of an order that is paid at the counter it asks whether the money is there. Who works on payments writes it down with the same press, so the
+  goods and the money are one step; without it the parcel may still go, and the order stays to be paid.
   """
 
   use Ash.Resource,
@@ -18,6 +21,7 @@ defmodule MishkaCommerce.Delivery.FetchForm do
 
   alias MishkaCommerce.Delivery.Actions.FromParcelForm
   alias MishkaCommerce.Delivery.Fragments.ParcelForm
+  alias MishkaCommerceWeb.Parts.Delivery.ParcelFields
 
   mishka_gervaz do
     form do
@@ -35,6 +39,15 @@ defmodule MishkaCommerce.Delivery.FetchForm do
       end
 
       groups do
+        group :money do
+          fields [:money]
+          visible &ParcelFields.owed?/1
+
+          ui do
+            columns 1
+          end
+        end
+
         group :code do
           fields [:code, :known]
 
@@ -45,6 +58,15 @@ defmodule MishkaCommerce.Delivery.FetchForm do
       end
 
       fields do
+        field :money, :choice_cards do
+          visible &ParcelFields.owed?/1
+          options &ParcelFields.moneys/1
+
+          ui do
+            label fn -> dgettext("mishka_gervaz", "The money") end
+          end
+        end
+
         field :code, :text do
           ui do
             label fn -> dgettext("mishka_gervaz", "The code of the buyer") end
@@ -77,7 +99,7 @@ defmodule MishkaCommerce.Delivery.FetchForm do
     create :give do
       description "Hands the parcel over."
       primary? true
-      accept [:about, :store, :code, :known]
+      accept [:about, :store, :code, :known, :money]
       manual {FromParcelForm, does: :give}
     end
   end
@@ -85,5 +107,6 @@ defmodule MishkaCommerce.Delivery.FetchForm do
   attributes do
     attribute :code, :string, public?: true, sensitive?: true, constraints: [max_length: 20]
     attribute :known, :boolean, public?: true, default: false
+    attribute :money, :atom, public?: true, constraints: [one_of: [:have, :later]]
   end
 end

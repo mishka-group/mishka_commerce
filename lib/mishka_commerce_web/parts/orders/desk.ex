@@ -108,10 +108,21 @@ defmodule MishkaCommerceWeb.Parts.Orders.Desk do
       %{
         label: label(order, stop),
         state: state(order, stop),
-        at: stop.at
+        at: if(not unpaid?(order, stop), do: stop.at)
       }
     end
   end
+
+  defp unpaid?(%{payment_state: state}, %{key: "paid", reached: true}),
+    do: state in [:on_delivery, :part_paid]
+
+  defp unpaid?(_order, _stop), do: false
+
+  defp label(%{payment_state: :on_delivery}, %{key: "paid", reached: true}),
+    do: gettext("Not paid yet")
+
+  defp label(%{payment_state: :part_paid}, %{key: "paid", reached: true}),
+    do: gettext("Not all is paid")
 
   defp label(order, %{key: "packed", label: label}),
     do: if(Path.pickup?(order), do: gettext("Ready"), else: label)
@@ -123,7 +134,7 @@ defmodule MishkaCommerceWeb.Parts.Orders.Desk do
 
   defp state(%{step_key: key, state: :done}, %{key: key}), do: :done
   defp state(%{step_key: key}, %{key: key}), do: :now
-  defp state(_order, %{reached: true}), do: :done
+  defp state(order, %{reached: true} = stop), do: if(unpaid?(order, stop), do: :next, else: :done)
   defp state(_order, _ahead), do: :next
 
   @doc "The main button of the order for somebody who may move it, or nil."

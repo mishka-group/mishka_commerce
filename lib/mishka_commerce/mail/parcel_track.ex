@@ -18,7 +18,7 @@ defmodule MishkaCommerce.Mail.ParcelTrack do
   alias MishkaCmsCore.Localized
   alias MishkaCommerce.Delivery.{Follow, Shipment}
   alias MishkaCommerce.Delivery.Helpers.Parcels
-  alias MishkaCommerce.Helpers.Shapes
+  alias MishkaCommerce.Helpers.{Shapes, TimeZones}
   alias MishkaCommerce.Mail.{Letter, Words, Writer}
 
   @road [:packed, :on_its_way, :out, :delivered]
@@ -155,11 +155,12 @@ defmodule MishkaCommerce.Mail.ParcelTrack do
   defp tone(_moving), do: :moving
 
   defp expected(%{expected_at: nil}), do: nil
-  defp expected(%{expected_at: day}), do: Localized.date(day)
+  defp expected(%{expected_at: at, site_id: id}), do: at |> TimeZones.at(id) |> Localized.date()
 
   defp stops(%{state: state} = parcel) do
     reached = Enum.find_index(@road, &(&1 == state))
     scans = Map.new(parcel.scans, &{&1.kind, &1})
+    zone = TimeZones.of(parcel.site_id)
 
     times = %{
       packed: {parcel.packed_at, nil},
@@ -175,7 +176,7 @@ defmodule MishkaCommerce.Mail.ParcelTrack do
       filled(%{
         label: Words.said(@said[stop]),
         passed: passed?,
-        at: passed? && at && Localized.datetime(at),
+        at: passed? && at && at |> DateTime.shift_zone!(zone) |> Localized.datetime(:yMMMdHm),
         where: passed? && where
       })
     end

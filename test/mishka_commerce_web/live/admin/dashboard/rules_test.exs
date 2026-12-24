@@ -225,6 +225,15 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.RulesTest do
     assert words(view, "commerce-rules-chosen") =~ "Two"
   end
 
+  test "an address of a rule that is deleted says so, and shows no other", context do
+    rule!(context.store, %{name: "One"})
+    gone = rule!(context.store, %{name: "Two"})
+    MishkaCommerce.archive_rule!(gone, tenant: context.store.site_id, authorize?: false)
+    view = open(context.keeper, @path <> "?rule=#{gone.id}")
+    assert words(view, "commerce-rules-gone") =~ "This rule is deleted"
+    refute has_element?(view, "[data-testid=commerce-rules-chosen]")
+  end
+
   test "it is tried on the real orders, and does nothing to them", %{store: store} = context do
     rule!(store, %{conditions: [@over_100]})
     world = selling(store) |> sold(:big, costs: "200.00") |> sold(:small, costs: "9.00")

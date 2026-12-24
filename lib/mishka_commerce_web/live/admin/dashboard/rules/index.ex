@@ -92,13 +92,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Rules.Index do
           MishkaCommerce.list_rules!([load: [:ran, :last_ran_at, :failed]] ++ Reader.opts(user))
 
         parts = RuleWords.parts(site_id)
-        chosen = Enum.find(rules, List.first(rules), &(&1.id == picked))
+        chosen = if picked, do: Enum.find(rules, &(&1.id == picked)), else: List.first(rules)
 
         assign(socket,
           store?: true,
           rules: rules,
           parts: parts,
           chosen: chosen,
+          gone?: picked != nil and chosen == nil,
           unfit: unfit(chosen),
           templates: RuleTemplates.all(site_id, currency, parts),
           large: RuleTemplates.large(site_id, currency),
