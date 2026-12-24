@@ -26,6 +26,7 @@ turns it on and off on the page Extend, for each store. Commerce is not changed.
 | [flow_step.md](flow_step.md) | A step of the order flow | `MishkaCommerce.Plugin.FlowStep` |
 | [market.md](market.md) | A source of exchange rates | `MishkaCommerce.Plugin.Market` |
 | [notice.md](notice.md) | A notice | `MishkaCommerce.Plugin.Notice` |
+| [need.md](need.md) | Something that waits for a person | `MishkaCommerce.Plugin.Need` |
 | [order_document.md](order_document.md) | A paper of an order | `MishkaCommerce.Plugin.OrderDocument` |
 | [palette.md](palette.md) | Colours for a product without a photo | `MishkaCommerce.Plugin.Palette` |
 | [pay_way.md](pay_way.md) | A way to pay | `MishkaCommerce.Plugin.PayWay` |

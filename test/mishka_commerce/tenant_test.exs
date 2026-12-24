@@ -47,6 +47,7 @@ defmodule MishkaCommerce.TenantTest do
   alias MishkaCommerce.Delivery.{ShippingRate, ShippingZone, ZoneCountry}
   alias MishkaCommerce.Extend.{ApiKey, PluginDay, PluginSettings, Webhook, WebhookDelivery}
   alias MishkaCommerce.Mail
+  alias MishkaCommerce.Numbers.{DayTotal, HourTotal}
   alias MishkaCommerce.Offers.{Discount, DiscountCode, DiscountUse}
   alias MishkaCommerce.Orders.{Flow, FlowStep, Order, OrderEvent, OrderLine, Placing}
   alias MishkaCommerce.Pay
@@ -289,6 +290,18 @@ defmodule MishkaCommerce.TenantTest do
   def row(VisitDay, store) do
     counted = %{kind: "shop", language: "en", currency: "USD", day: Date.utc_today(), count: 1}
     Factory.create!(store, VisitDay, counted, action: :system_count)
+  end
+
+  def row(DayTotal, store) do
+    order(store)
+    [day] = Ash.read!(DayTotal, as_system(store))
+    day
+  end
+
+  def row(HourTotal, store) do
+    order(store)
+    [hour] = Ash.read!(HourTotal, as_system(store))
+    hour
   end
 
   def row(PluginDay, store) do

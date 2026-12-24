@@ -187,6 +187,8 @@ defmodule MishkaCommerce.Store.Helpers.ChangeWords do
   defp profile(:renumber, %{"order_prefix" => prefix}),
     do: gettext("Order prefix set to {$prefix}", prefix: prefix)
 
+  defp profile(:set_goal, _data), do: gettext("The goal of the month was changed")
+
   defp profile(:change_currency, %{"currency" => code}),
     do: gettext("The store charges in {$currency}", currency: Currencies.name(code))
 

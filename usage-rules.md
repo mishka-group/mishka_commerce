@@ -12,7 +12,7 @@ of product, a source of rates.
 |---|---|
 | stop something, or hear that it happened | [usage-rules/events.md](usage-rules/events.md) |
 | draw a card, a button, a column or a filter on a page | [usage-rules/places.md](usage-rules/places.md) |
-| add a kind of product or discount, a field of a segment, a rule of a collection, a way to pay, a tax service, exchange rates, texts to translate | [usage-rules/kinds.md](usage-rules/kinds.md) |
+| add a kind of product or discount, a field of a segment, a rule of a collection, a way to pay, a tax service, exchange rates, texts to translate, a line of "Needs you" | [usage-rules/kinds.md](usage-rules/kinds.md) |
 | take, add, round, share or write an amount of money | [usage-rules/money.md](usage-rules/money.md) |
 | add a switch or a number to the store's settings, or sample rows | [usage-rules/settings.md](usage-rules/settings.md) |
 | test any of it | [usage-rules/testing.md](usage-rules/testing.md) |
@@ -71,4 +71,4 @@ end
 Each contract's moduledoc has its fields and callbacks: `MishkaCommerce.Plugin.Question`, `MishkaCommerce.Plugin.Notice`,
 `MishkaCommerce.Slot`, `MishkaCommerce.Plugin.ProductKind`, `MishkaCommerce.Plugin.Market`, `MishkaCommerce.Plugin.Texts`,
 `MishkaCommerce.Plugin.DiscountKind`, `MishkaCommerce.Plugin.SegmentField`, `MishkaCommerce.Plugin.CollectionRule`, `MishkaCommerce.Plugin.PayWay`,
-`MishkaCommerce.Plugin.TaxService`. How a plugin is run, timed and counted is `MishkaCommerce.PluginRun`.
+`MishkaCommerce.Plugin.TaxService`, `MishkaCommerce.Plugin.Need`. How a plugin is run, timed and counted is `MishkaCommerce.PluginRun`.

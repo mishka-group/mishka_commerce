@@ -674,3 +674,43 @@ defmodule MishkaCommerce.Test.Kinds.License do
   @impl true
   defdelegate numbers(site_id, days), to: Voucher
 end
+
+defmodule MishkaCommerce.Test.Hooks.LateCourier do
+  @moduledoc "A line of \"Needs you\" of another extension, with one that opens another site and one of which there is none."
+
+  use MishkaCommerce.Plugin.Need,
+    key: "my_shop.late_courier",
+    label: "Late couriers",
+    summary: "Says when a courier did not come."
+
+  @impl true
+  def lines(_user) do
+    late = %{
+      id: "late",
+      title: "A courier did not come",
+      count: 3,
+      icon: "truck",
+      tone: :bad,
+      priority: 5,
+      link: "/admin/dashboard/my_shop/couriers"
+    }
+
+    [
+      late,
+      %{late | id: "nowhere", link: "https://example.com"},
+      %{late | id: "none", count: 0}
+    ]
+  end
+end
+
+defmodule MishkaCommerce.Test.Hooks.BrokenNeed do
+  @moduledoc "A line that cannot be read."
+
+  use MishkaCommerce.Plugin.Need,
+    key: "my_shop.broken_need",
+    label: "Broken",
+    summary: "Fails."
+
+  @impl true
+  def lines(%{site_id: _any}), do: raise("no answer")
+end

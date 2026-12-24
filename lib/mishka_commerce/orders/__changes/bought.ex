@@ -41,7 +41,9 @@ defmodule MishkaCommerce.Orders.Changes.Bought do
 
   @impl true
   def change(changeset, _opts, %{actor: actor}) do
-    Changeset.after_action(changeset, fn changeset, order ->
+    changeset
+    |> Changeset.force_change_attribute(:units, units(changeset))
+    |> Changeset.after_action(fn changeset, order ->
       about = Map.merge(done_by(order, actor), %{at: order.placed_at, facts: facts(changeset)})
 
       with :ok <- lines(order, Changeset.get_argument(changeset, :lines)),
@@ -49,6 +51,15 @@ defmodule MishkaCommerce.Orders.Changes.Bought do
            do: {:ok, order}
     end)
   end
+
+  @doc "How many things are in the lines the action is given."
+  @spec units(Changeset.t()) :: non_neg_integer()
+  def units(changeset),
+    do:
+      changeset
+      |> Changeset.get_argument(:lines)
+      |> List.wrap()
+      |> Enum.sum_by(&Map.get(&1, :quantity, 0))
 
   defp done_by(%{channel: :checkout}, _nobody), do: %{by: :buyer}
   defp done_by(_order, actor), do: Happened.done_by(actor)

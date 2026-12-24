@@ -28,7 +28,6 @@ defmodule MishkaCommerce.Events do
   # {name, page, kind of page part, area of the page}
   @places [
     {"commerce:overview:cards", "commerce.overview", :panel, "cards"},
-    {"commerce:overview:needs", "commerce.overview", :fact, "needs"},
     {"commerce:orders:filters", "commerce.orders", :filter, nil},
     {"commerce:orders:bulk_actions", "commerce.orders", :bulk_action, nil},
     {"commerce:orders:columns", "commerce.orders", :column, nil},
@@ -94,6 +93,7 @@ defmodule MishkaCommerce.Events do
   ]
 
   @lists [
+    "commerce:overview:needs",
     "commerce:order:steps",
     "commerce:order:documents",
     "commerce:product_edit:kinds",

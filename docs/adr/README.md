@@ -74,5 +74,6 @@ first ones were written with the plan in `docs/plan/`.
 | [0059](0059-a-webhook-says-names-of-its-own.md) | A webhook says names of its own, and reads the record as it leaves | extend |
 | [0060](0060-an-extension-brings-its-words-in-english-alone.md) | An extension brings its words in English alone | storefront, languages |
 | [0066](0066-every-page-a-visitor-sees-is-a-page-of-the-site.md) | Every page a visitor sees is a page of the site | storefront, emails, cart |
+| [0090](0090-sales-are-money-in-less-money-out-on-its-own-day.md) | Sales are the money that came less what went back, each on its own day | numbers, orders, pages of money |
 
 Take the highest number you can see on every open branch and add one.

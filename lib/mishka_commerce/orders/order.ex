@@ -170,6 +170,7 @@ defmodule MishkaCommerce.Orders.Order do
     custom_indexes do
       index [:site_id, :placed_at]
       index [:site_id, :stage, :placed_at], where: "NOT test"
+      index [:site_id, :sold_at], where: "sold_at IS NOT NULL AND NOT test"
       index [:site_id, :payment_way]
 
       index [:unpaid_until],
@@ -524,6 +525,19 @@ defmodule MishkaCommerce.Orders.Order do
     attribute :refunded, Amount, allow_nil?: false, public?: true
     attribute :paid_at, :utc_datetime_usec, public?: true
 
+    attribute :sold_at, :utc_datetime_usec do
+      public? true
+
+      description "Since when the store has money of it, or when it was placed if it costs nothing."
+    end
+
+    attribute :units, :integer do
+      allow_nil? false
+      default 0
+      public? true
+      description "How many things are in it."
+    end
+
     attribute :goes_on_unpaid_at, :utc_datetime_usec do
       public? true
       filterable? false
@@ -709,6 +723,10 @@ defmodule MishkaCommerce.Orders.Order do
               :boolean,
               expr((payment_state == :failed and state != :ended) or disputed) do
       description "Whether its payment failed or a buyer's bank asks for it back."
+    end
+
+    calculate :in_dispute, :boolean, expr(disputed) do
+      description "Whether a buyer's bank asks for its money back, for a count."
     end
 
     calculate :worrying,
