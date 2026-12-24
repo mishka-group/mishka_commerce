@@ -101,7 +101,7 @@ line here, under its area.
 | getting paid | [the core](handoffs/2026-12-22-getting-paid.md), [the pages put right](handoffs/2026-12-22-payfix.md) |
 | discounts and segments | [data and pages](handoffs/2026-12-22-discounts-segments.md) |
 | delivery | [data and pages](handoffs/2026-12-22-shipping.md), [parcels, tracking and pickup](handoffs/2026-12-24-parcels.md) |
-| cart | [the cart, the checkout, paying and the thanks](handoffs/2026-12-24-cart-and-checkout.md) |
+| cart | [the cart, the checkout, paying and the thanks](handoffs/2026-12-24-cart-and-checkout.md), [the carts buyers left](handoffs/2026-12-24-left-carts.md) |
 | orders | [data, placing and the flow](handoffs/2026-12-23-orders.md), [the pages](handoffs/2026-12-23-order-pages.md) |
 | returns | [the way, the money and the pages](handoffs/2026-12-24-returns.md) |
 | emails | [the emails and their page](handoffs/2026-12-23-emails.md) |

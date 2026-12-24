@@ -332,6 +332,18 @@ defmodule MishkaCommerce.Carts.CheckoutTest do
     end
   end
 
+  test "the thanks show a line as the cart did, with the discount on a line of its own" do
+    world = shop() |> connected("offline", mode: :live)
+    world = world |> discount(:ten, percent: 10) |> adds(:mug, 2)
+    world = world |> codes(thing(world, :ten).code) |> writes()
+    assert %{lines: [%{total: "$56.00"}]} = cart(world, :checkout)
+    [way | _more] = for %{key: "offline" <> _ = key} <- cart(world, :checkout).pay_ways, do: key
+    assert {:go, _thanks} = pays(world, way).last
+
+    assert %{order: %{lines: [%{amount: "$56.00"}], rows: rows}} = thanks(world)
+    assert Enum.any?(rows, &(&1.value == "−$5.60"))
+  end
+
   test "an account's order is its customer's, and the yes to news is kept with its words" do
     world = shop() |> signs_in_here(:mara) |> adds(:mug)
     provider = thing(world, :provider)

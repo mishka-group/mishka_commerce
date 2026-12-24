@@ -157,6 +157,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
           languages: languages,
           language: language,
           pages: Pages.rows(site_id, language),
+          incomplete: Pages.incomplete(site_id),
           policies: PolicyRow.of(site_id, language, actor),
           open?: Storefront.open?(site_id),
           blocks: BlockRow.of(site_id),
@@ -311,6 +312,21 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
   def handle_event("extension_install", _params, socket), do: {:noreply, repaired(socket)}
 
   def handle_event("pages_add", _params, socket), do: {:noreply, add_pages(socket)}
+
+  def handle_event("page_draft", %{"record" => record}, socket) do
+    %{site_id: site_id, current_user: actor, incomplete: incomplete} = socket.assigns
+
+    new_socket =
+      with true <- Enum.any?(incomplete, &(&1.record == record)),
+           {:ok, _draft} <- Pages.draft(actor, site_id, record) do
+        Toast.push(socket, :ok, Pages.draft_said())
+      else
+        false -> refresh(socket)
+        {:error, error} -> refused(socket, error)
+      end
+
+    {:noreply, new_socket}
+  end
 
   def handle_event("block_put", _params, socket) do
     %{site_id: site_id, current_user: actor} = socket.assigns

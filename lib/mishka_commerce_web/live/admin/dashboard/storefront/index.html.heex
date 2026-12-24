@@ -95,6 +95,27 @@ SPDX-License-Identifier: Apache-2.0
         </Components.action_button>
       </:action>
     </Components.banner>
+    <Components.banner
+      :for={page <- @incomplete}
+      tone={:bad}
+      title={Pages.lacks(page)}
+      testid={"commerce-storefront-incomplete-" <> String.replace(page.record, ":", "-")}
+    >
+      {gettext(
+        "A buyer needs it to buy here. If you do not have one of your own there, take ours: your page stays as it is until you publish the draft."
+      )}
+      <:action>
+        <Components.action_button
+          variant={:primary}
+          icon="plus"
+          phx-click="page_draft"
+          phx-value-record={page.record}
+          phx-disable-with={gettext("Adding…")}
+        >
+          {gettext("Make a draft with it")}
+        </Components.action_button>
+      </:action>
+    </Components.banner>
     <Components.head_cards cards={stats(assigns)} testid="commerce-storefront-stats" />
 
     <Components.banner

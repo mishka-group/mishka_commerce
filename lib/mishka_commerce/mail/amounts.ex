@@ -33,9 +33,10 @@ defmodule MishkaCommerce.Mail.Amounts do
   @spec owed(struct()) :: String.t() | nil
   def owed(order), do: order |> Path.missing() |> worded()
 
-  @doc "What a line costs."
+  @doc "What a line costs before the discount, which has a row of its own under the lines, as in the cart."
   @spec line(struct()) :: String.t()
-  def line(%{total: total}), do: Amount.words(total)
+  def line(%{total: total, discount: discount}),
+    do: total |> Money.add!(discount) |> Amount.words()
 
   @doc "The total, also when it is nothing."
   @spec total(struct()) :: String.t()

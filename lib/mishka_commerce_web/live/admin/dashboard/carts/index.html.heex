@@ -1,0 +1,161 @@
+<%!--
+SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+
+SPDX-License-Identifier: Apache-2.0
+--%>
+
+<div id={@page_id} class="mk-page flex flex-col gap-4" data-testid="commerce-carts-page">
+  <Components.design_styles
+    nonce={assigns[:csp_nonce]}
+    page={__MODULE__}
+    user={@current_user}
+    counts={assigns[:sidebar_counts]}
+  />
+  <Components.page_head
+    title={gettext("Abandoned carts")}
+    crumbs={[
+      %{label: gettext("Commerce"), navigate: path(@socket, "/admin/dashboard/commerce")},
+      %{label: gettext("Orders"), navigate: path(@socket, "/admin/dashboard/commerce/orders")},
+      %{label: gettext("Abandoned carts")}
+    ]}
+    live_held={@live_held}
+    testid="commerce-carts-head"
+  >
+    <:sub>
+      <span :if={@left_after}>
+        {idle_words(@left_after)}
+      </span>
+      <span :if={is_nil(@left_after)}>
+        {gettext("The carts of all your stores, money in USD.")}
+      </span>
+    </:sub>
+    <:actions>
+      <Components.action_button
+        variant={:primary}
+        icon="mail"
+        phx-click="remind_all"
+        disabled={@numbers.waiting == 0}
+        aria-haspopup="dialog"
+        data-testid="commerce-carts-remind-all"
+      >
+        {remind_words(@numbers.waiting)}
+      </Components.action_button>
+    </:actions>
+  </Components.page_head>
+
+  <Components.head_cards cards={tiles(@numbers)} testid="commerce-carts-tiles" />
+
+  <div class="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] items-start gap-4 max-[980px]:grid-cols-1">
+    <Components.card
+      title={gettext("Where they stopped")}
+      sub={gettext("The last 30 days. Each block is a step where carts were left.")}
+      icon="split"
+      testid="commerce-carts-stops"
+    >
+      <p
+        :if={@numbers.left == 0}
+        class="m-0 text-[12.5px] font-medium text-[#6f6d68]"
+        data-testid="commerce-carts-stops-empty"
+      >
+        {gettext("No cart was left in the last 30 days.")}
+      </p>
+      <ul :if={@numbers.left > 0} class="m-0 flex list-none flex-col gap-3 p-0">
+        <li :for={stop <- stops(@numbers)} data-testid={"commerce-carts-stop-#{stop.stage}"}>
+          <div class="flex items-baseline justify-between gap-3 text-[12.5px] font-bold text-[#17161a]">
+            <span>{stop.label}</span>
+            <span>{Localized.number(stop.count)} · {stop.share}</span>
+          </div>
+          <Components.meter
+            value={stop.count}
+            max={@numbers.left}
+            label={stop.label}
+            shown={stop.share}
+            tone={stop.tone}
+            class="my-1.5 h-2 w-full"
+          />
+          <div class="text-[11.5px] font-medium text-[#6f6d68]">{stop.hint}</div>
+        </li>
+      </ul>
+    </Components.card>
+
+    <Components.card
+      title={gettext("The reminders")}
+      sub={gettext("Only to buyers who agreed to emails. The others are never written to.")}
+      icon="mail"
+      testid="commerce-carts-reminders"
+    >
+      <p
+        :if={@steps == []}
+        class="m-0 text-[12.5px] font-medium text-[#6f6d68]"
+        data-testid="commerce-carts-reminders-each"
+      >
+        {gettext("Each store has its own. Open one store to change it.")}
+      </p>
+      <div :for={step <- @steps} class="border-b border-[#f0efea] last:border-0">
+        <Components.toggle_row
+          on={step.switched?}
+          title={step_title(step)}
+          help={step_help(step)}
+          testid={"commerce-carts-#{step.email}"}
+          phx-click="switch"
+          phx-value-email={step.email}
+        />
+        <div :if={step.nth == 1 and step.on?} class="pb-3">
+          <Components.segmented
+            options={
+              for hours <- [1, 4, 24], do: %{value: to_string(hours), label: hours_words(hours)}
+            }
+            value={to_string(step.after)}
+            event="first_after"
+            label={gettext("When the first reminder goes")}
+            testid="commerce-carts-first"
+          />
+        </div>
+        <div :if={step.nth == 3 and step.switched?} class="flex flex-col gap-2 pb-3">
+          <span class="text-[12px] font-bold text-[#3a382f]">{gettext("Only for")}</span>
+          <Components.segmented
+            options={segments(@segments)}
+            value={@segment || ""}
+            event="segment"
+            label={gettext("Who gets the last reminder")}
+            testid="commerce-carts-segment"
+          />
+        </div>
+      </div>
+      <p
+        :if={@steps != []}
+        class="mb-0 mt-3 rounded-xl border border-[#ecebe6] bg-[#faf9f6] px-3 py-2 text-[11.5px] font-semibold text-[#3a382f]"
+        data-testid="commerce-carts-stop-line"
+      >
+        {stop_line(@steps)}
+        <.link
+          navigate={path(@socket, "/admin/dashboard/commerce/emails")}
+          class="font-bold text-[#4f4bcc] no-underline"
+        >
+          {gettext("Change the words")}
+        </.link>
+      </p>
+      <Slots.place
+        name={Events.carts_recovery()}
+        user={@current_user}
+        about={%{steps: @steps, left_after: @left_after}}
+      />
+    </Components.card>
+  </div>
+
+  <div>
+    <.live_component module={Live} id={@list} resource={Cart} current_user={@current_user}>
+      <:before_table :let={table}>
+        <SavedViews.row views={@saved_views} state={table.state} myself={table.myself} />
+      </:before_table>
+    </.live_component>
+    <p class="mt-2.5 mb-0 text-[11.5px] font-medium text-[#6f6d68]">
+      {gettext(
+        "A cart is kept for 30 days, then it is deleted with the email in it. A visitor who gave no email cannot be reminded."
+      )}
+    </p>
+  </div>
+  <SavedViews.window views={@saved_views} user={@current_user} />
+  <Ask.window question={@question} />
+  <Toast.toasts toasts={@gervaz_toasts} ui={UIAdapter} />
+</div>

@@ -56,7 +56,8 @@ It happened. What you answer is not read. The contract is [notice](notice.md).
 | `commerce:stock:came_back` | now | A variant is back in stock | - |
 | `commerce:stock:back_for_buyer` | now | A buyer waits to hear that it is back | - |
 | `commerce:stock:confirm_buyer` | now | A buyer asked to be told when it is back | - |
-| `commerce:cart:left` | not yet | A cart was left | - |
+| `commerce:cart:left` | now | A cart was left | `cart.left` |
+| `commerce:cart:recovered` | now | A left cart became an order | `cart.recovered` |
 | `commerce:checkout:paid` | now | A checkout was paid | - |
 | `commerce:payment:accepted` | now | A person accepted a late payment | - |
 | `commerce:order:placed` | now | An order was placed | `order.placed` |
@@ -161,9 +162,9 @@ The contract is [slot](slot.md).
 | `commerce:return:actions` | now | A button at the top of One return | [slot](slot.md) |
 | `commerce:return:money` | now | A card on One return | [slot](slot.md) |
 | `commerce:return:side` | now | A card on One return | [slot](slot.md) |
-| `commerce:carts:recovery` | not yet | A section of Abandoned carts | [slot](slot.md) |
-| `commerce:cart:actions` | not yet | A button at the top of One cart | [slot](slot.md) |
-| `commerce:cart:side` | not yet | A card on One cart | [slot](slot.md) |
+| `commerce:carts:recovery` | now | A section of Abandoned carts | [slot](slot.md) |
+| `commerce:cart:actions` | now | A button at the top of One cart | [slot](slot.md) |
+| `commerce:cart:side` | now | A card on One cart | [slot](slot.md) |
 | `commerce:customers:tiles` | now | A card on Customers | [slot](slot.md) |
 | `commerce:customers:groups` | now | A tab on Customers | [slot](slot.md) |
 | `commerce:customer:actions` | now | A button at the top of One customer | [slot](slot.md) |

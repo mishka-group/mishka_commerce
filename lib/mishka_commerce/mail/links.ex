@@ -42,6 +42,13 @@ defmodule MishkaCommerce.Mail.Links do
     }
   end
 
+  @doc "What brings a left cart back, by the key of a reminder or of the cart."
+  @spec cart(String.t(), String.t() | nil, String.t()) :: String.t()
+  def cart(key, language, site_id) do
+    asked = if language, do: "?" <> URI.encode_query(%{"l" => language}), else: ""
+    whole("/commerce/cart/back/" <> URI.encode(key, &URI.char_unreserved?/1) <> asked, site_id)
+  end
+
   @doc "What says yes to being told that a product is back, by the key of the request."
   @spec confirm(String.t(), String.t(), String.t()) :: String.t()
   def confirm(key, language, site_id), do: page(:confirm, key, language, site_id)

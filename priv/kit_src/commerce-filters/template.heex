@@ -10,7 +10,7 @@
     class="group rounded-2xl border border-edge bg-surface dark:border-edge-dark dark:bg-surface-dark"
   >
     <summary class="flex min-h-12 cursor-pointer items-center justify-between rounded-2xl px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark">
-      {t("Filter")}
+      <bdi>{t("Filter")}</bdi>
       <svg
         width="16"
         height="16"
@@ -35,7 +35,7 @@
       />
       <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         <fieldset :if={filters.price?} class="flex flex-col gap-2">
-          <legend class="mb-2 text-sm font-semibold">{t("Price")}</legend>
+          <legend class="mb-2 text-sm font-semibold"><bdi>{t("Price")}</bdi></legend>
           <div class="flex gap-3">
             <.component
               component_name="commerce-field"
@@ -87,7 +87,7 @@
         type="submit"
         class="min-h-11 self-start rounded-xl bg-fg px-6 text-sm font-semibold text-page dark:bg-fg-dark dark:text-page-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
       >
-        {t("Show products")}
+        <bdi>{t("Show products")}</bdi>
       </button>
     </form>
   </details>
@@ -103,7 +103,7 @@
         patch={href}
         class="inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark border-edge bg-surface dark:border-edge-dark dark:bg-surface-dark"
       >
-        <span class="sr-only">{t("Remove")}</span> <bdi>{label}</bdi>
+        <span class="sr-only"><bdi>{t("Remove")}</bdi></span> <bdi>{label}</bdi>
         <span aria-hidden="true">×</span>
       </.link>
     </li>
@@ -112,7 +112,7 @@
         patch={none(assigns)}
         class="inline-flex min-h-11 items-center px-2 text-sm text-brand underline underline-offset-4 dark:text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
       >
-        {t("Clear all")}
+        <bdi>{t("Clear all")}</bdi>
       </.link>
     </li>
   </ul>

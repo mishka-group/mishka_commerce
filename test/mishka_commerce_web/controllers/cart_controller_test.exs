@@ -19,8 +19,10 @@ defmodule MishkaCommerceWeb.CartControllerTest do
 
   alias MishkaCmsCore.Runtime.VisitorKey
   alias MishkaCommerce.Carts.Cart
+  alias MishkaCommerce.Carts.Hooks.SignedIn
   alias MishkaCommerce.Pay.Checkout
-  alias MishkaCommerce.Test.{Catalogue, Delivery, Orders, Pay, Provider, World}
+  alias MishkaCommerce.Test
+  alias MishkaCommerce.Test.{Buyers, Catalogue, Delivery, Orders, Pay, Provider, World}
 
   @moduletag :store
 
@@ -29,6 +31,8 @@ defmodule MishkaCommerceWeb.CartControllerTest do
       %World{here: :here, stores: %{here: store}}
       |> Catalogue.live(:mug, price: "28.00")
       |> stocked(:mug, 5)
+      |> Catalogue.live(:bowl, price: "10.00")
+      |> stocked(:bowl, 5)
       |> Delivery.zone(:home, ["US"])
       |> Delivery.rate(:post, :home, name: "Post", price: "6")
       |> Pay.connected("stripe", mode: :live)
@@ -116,6 +120,35 @@ defmodule MishkaCommerceWeb.CartControllerTest do
     stranger = MishkaCmsCore.Test.Admin.build_conn_for_host()
     assert stranger |> get("/commerce/checkout/return") |> led() == "/shop/checkout"
     assert stranger |> get("/commerce/checkout/cancel") |> led() == "/shop/checkout"
+  end
+
+  defp signs_in(conn, user) do
+    {:ok, token, _claims} = AshAuthentication.Jwt.token_for_user(user, %{}, tenant: user.site_id)
+    user = Ash.Resource.put_metadata(user, :token, token)
+
+    conn
+    |> again()
+    |> Plug.Test.init_test_session(Plug.Conn.get_session(conn))
+    |> AshAuthentication.Plug.Helpers.store_in_session(user)
+    |> get("/commerce/checkout/return")
+  end
+
+  test "a guest who signs in finds their cart in their account, on this browser and on the next",
+       context do
+    Test.plug_in(SignedIn)
+    account = context.world |> browser(:tablet) |> Buyers.account(:mara) |> adds(:bowl)
+
+    guest = post(context.conn, "/commerce/cart/add", line(context.world, :mug, 2))
+    mara = signs_in(guest, World.person(account))
+    refute VisitorKey.hash(VisitorKey.of(mara)) == VisitorKey.hash(VisitorKey.of(guest))
+
+    assert %{units: 3} = cart(account)
+    assert %{units: 0} = cart(context.world)
+
+    more = mara |> again() |> post("/commerce/cart/add", line(context.world, :mug, 1))
+    assert led(more) == "/shop/cart"
+    assert %{units: 4} = cart(account)
+    assert [_theirs] = for(cart <- carts(account), cart.state == :open, do: cart)
   end
 
   test "a shop whose cart has no page leads to the shop, and sells nothing", context do

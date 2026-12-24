@@ -24,6 +24,6 @@
     </li>
   </ul>
   <p :if={length(@photos) > 1} class="text-center text-xs text-dim lg:hidden dark:text-dim-dark">
-    {t("Swipe to see %{count} photos", count: length(@photos))}
+    <bdi>{t("Swipe to see %{count} photos", count: length(@photos))}</bdi>
   </p>
 </div>

@@ -138,6 +138,8 @@ notice by changing the same record, leave those alone, or you and the rule call 
 | `commerce:order:placed` | now | `order`: the facts of the order | an order was made, paid or not. Once, however often the payment is told |
 | `commerce:order:paid` | now | `order` | its money is all there |
 | `commerce:checkout:paid` | now | `order` | the money of an order that came from a cart is all there, right after `commerce:order:paid`. Not told of an order a person of the store made |
+| `commerce:cart:left` | now | `cart`: its `id`, `stage`, `units`, `goods_worth`, `language`, `left_at`, `won_at` and `won_order_id`, and nothing of its buyer | nobody pressed in it for as long as the store says. Again when its buyer came back and went away once more |
+| `commerce:cart:recovered` | now | `cart` | a left cart that got a reminder, or whose link was opened, is an order |
 | `commerce:order:step_done` | now | `order`; `step`: the one it reached; `from`: the one before; `reached`: which of `:paid`, `:packed`, `:shipped` and `:delivered` it came past, whatever the store put between them | it moved on |
 | `commerce:order:changed` | now | `order` | it was held, let go, cancelled, or went a step back |
 | `commerce:order:refunded` | now | `order` | more of its money went back, `refunded` in all |
@@ -153,6 +155,9 @@ notice by changing the same record, leave those alone, or you and the rule call 
 | `commerce:segment:joined` | now | `segment`: its `id` and `name`; `customer_id` | a buyer fits a segment that did not hold them, seen when the segment is refreshed |
 | `commerce:segment:left` | now | the same | a buyer of the segment does not fit any more |
 | `commerce:payment:accepted` | now | `payment`: the `MishkaCommerce.Pay.Payment` | a person of the store had the order placed for money that came after its attempt had ended or was replaced |
+| `commerce:refund:sent` | now | `order`; `amount`; `return_id` when it was for a return | a person gave money or store credit back, once for each time |
+| `commerce:return:asked` | now | `return`: a `MishkaCommerce.Returns.ReturnFacts` | a buyer, or a person of the store for them, asked to send something back |
+| `commerce:return:received` | now | `return` | a person said that it came back |
 
 A `shipment` never has a name, an address or the number to follow it with: such a number opens a page of the courier with the address on it.
 
@@ -163,12 +168,8 @@ A `shipment` never has a name, an address or the number to follow it with: such 
 
 | Notice | Status | Comes with lane |
 |---|---|---|
-| `commerce:cart:left` | not yet | 6.3 abandoned carts |
-| `commerce:refund:sent` | now | `order`; `amount`; `return_id` when it was for a return | a person gave money or store credit back, once for each time |
 | `commerce:payout:paid` | not yet | 7.1 payouts |
 | `commerce:payout:failed` | not yet | 7.1 payouts |
-| `commerce:return:asked` | now | `return`: a `MishkaCommerce.Returns.ReturnFacts` | a buyer, or a person of the store for them, asked to send something back |
-| `commerce:return:received` | now | `return` | a person said that it came back |
 | `commerce:customer:erased` | not yet | 6.4 privacy |
 | `commerce:store:closed` | not yet | 7.4 stores |
 | `commerce:plan:changed` | not yet | 7.4 plan |

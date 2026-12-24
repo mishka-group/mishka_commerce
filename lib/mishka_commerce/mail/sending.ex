@@ -15,6 +15,7 @@ defmodule MishkaCommerce.Mail.Sending do
   alias MishkaCmsCore.Mail, as: Mailer
   alias MishkaCommerce.{Buyers, Events, Failure, PluginRun, Plugins, Settings, Stock}
   alias MishkaCommerce.Buyers.Customer
+  alias MishkaCommerce.Carts.{CartReminder, LeftGoods, Reminding}
   alias MishkaCommerce.Catalogue.Variant
 
   alias MishkaCommerce.Mail.{
@@ -69,6 +70,7 @@ defmodule MishkaCommerce.Mail.Sending do
   end
 
   defp on(_kind, _template, %{trial: true}), do: :ok
+  defp on(_kind, _template, %{by_hand: true}), do: :ok
 
   defp on(kind, template, _letter),
     do: if(Templates.on?(kind, template), do: :ok, else: {:skip, :switched_off})
@@ -83,6 +85,9 @@ defmodule MishkaCommerce.Mail.Sending do
   end
 
   defp still(%{trial: true}, _order), do: :ok
+
+  defp still(%{cart_id: "" <> id, site_id: site_id}, _order),
+    do: if(Reminding.still?(id, site_id), do: :ok, else: {:skip, :no_longer})
 
   defp still(%{email: email, again_of: nil, shipment_id: nil}, order),
     do: if(Moments.still?(email, order), do: :ok, else: {:skip, :no_longer})
@@ -113,6 +118,12 @@ defmodule MishkaCommerce.Mail.Sending do
 
   defp agreed(_kind, %{trial: true}, _to), do: :ok
   defp agreed(_kind, %{test: true}, _to), do: :ok
+
+  defp agreed(kind, %{cart_id: "" <> id, site_id: site_id}, to) do
+    if id |> Reminding.of(site_id) |> Reminding.agreed?(),
+      do: quiet(kind, to, site_id),
+      else: {:skip, :no_consent}
+  end
 
   defp agreed(%{advert: true} = kind, %{site_id: site_id} = letter, to) do
     news = if letter.channel == "email", do: :email, else: :sms
@@ -173,8 +184,15 @@ defmodule MishkaCommerce.Mail.Sending do
       button: button(kind, letter, order)
     }
 
+    base = Map.merge(base, left(letter))
+
     with {:ok, link} <- link(kind, letter, order), do: {:ok, Map.put(base, :link, link)}
   end
+
+  defp left(%{cart_id: "" <> id, site_id: site_id, language: language}),
+    do: %{bought: id |> Reminding.of(site_id) |> LeftGoods.of(language)}
+
+  defp left(_of_no_cart), do: %{}
 
   defp button(%{key: "retok"}, %{link: link}, _order) when link in [nil, ""], do: "See the order"
 
@@ -197,6 +215,15 @@ defmodule MishkaCommerce.Mail.Sending do
   end
 
   defp link(_kind, %{link: link}, _order) when link not in [nil, ""], do: {:ok, link}
+
+  defp link(
+         _kind,
+         %{cart_id: "" <> _id, once: once, language: language, site_id: site_id},
+         _order
+       ) do
+    %{key: key} = Ash.get!(CartReminder, once, tenant: site_id, authorize?: false)
+    {:ok, Links.cart(key, language, site_id)}
+  end
 
   defp link(%{key: key}, %{request_id: id, language: language, site_id: site_id}, _order)
        when key in ["backask", "backstock"] and id != nil do
@@ -236,12 +263,15 @@ defmodule MishkaCommerce.Mail.Sending do
     kind = AsItIs.kind(kind, about[:order])
     words = Templates.words(kind, template, letter.language, site_id)
 
-    with {:ok, sheet} <- Writer.sheet(kind, words, template && template.code, about),
+    with {:ok, sheet} <- Writer.sheet(kind, words, code(letter, template), about),
          {:ok, sheet} <- asked(sheet, letter, about[:order]) do
       sheet = marked(sheet, letter)
       {:ok, %{to: to, subject: sheet.subject, sheet: sheet, kind: kind}}
     end
   end
+
+  defp code(%{cart_id: "" <> _id, words: words}, _template), do: words["code"]
+  defp code(_letter, template), do: template && template.code
 
   defp asked(sheet, %{trial: true}, _order), do: {:ok, sheet}
 

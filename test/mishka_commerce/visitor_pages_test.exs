@@ -30,6 +30,8 @@ defmodule MishkaCommerce.VisitorPagesTest do
     {:post, "/commerce/emails/stop/:token"} => "a press, and the one click of a mail program",
     {:post, "/commerce/cart/add"} => "the press of a browser with no script",
     {:post, "/commerce/checkout/pay"} => "the hop to the page of a provider",
+    {:get, "/commerce/cart/back/:key"} =>
+      "a link of an email: it fills the cart and leads to its page",
     {:get, "/commerce/checkout/return"} => "the hop back from it",
     {:get, "/commerce/checkout/cancel"} => "the hop back from it, unpaid",
     {:get, "/commerce/back-in-stock/confirm/:token"} => "a link of an email sent before",

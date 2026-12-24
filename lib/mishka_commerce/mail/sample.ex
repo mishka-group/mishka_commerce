@@ -24,7 +24,7 @@ defmodule MishkaCommerce.Mail.Sample do
       site_id: site_id,
       language: language,
       name: @name,
-      bought: Words.speaking(language, site_id, fn -> bought(language, site_id) end),
+      bought: Words.speaking(language, site_id, fn -> of(kind, bought(language, site_id)) end),
       words: %{},
       days: Unpaid.days(site_id),
       link: shop,
@@ -32,6 +32,9 @@ defmodule MishkaCommerce.Mail.Sample do
       sample: true
     }
   end
+
+  defp of(%{group: "carts"}, %{rows: [_number | rows]} = bought), do: %{bought | rows: rows}
+  defp of(_kind, bought), do: bought
 
   defp bought(language, site_id) do
     case Rates.of(site_id) do

@@ -176,6 +176,13 @@ defmodule MishkaCommerceWeb.Design do
       used_up: {:mute, gettext_noop("Used up")},
       ended: {:mute, gettext_noop("Ended")}
     ],
+    left_cart: [
+      open: {:warn, gettext_noop("No reminder yet")},
+      reminded: {:info, gettext_noop("Reminder sent")},
+      no_email: {:mute, gettext_noop("No email")},
+      no_yes: {:mute, gettext_noop("No yes to emails")},
+      won: {:ok, gettext_noop("Won back")}
+    ],
     plugin: [
       on: {:ok, gettext_noop("Running well")},
       failing: {:bad, gettext_noop("Fails often")},

@@ -12,13 +12,15 @@
     role="alert"
     class="rounded-2xl bg-warn-wash px-5 py-4 text-sm text-warn-ink dark:bg-warn-wash-dark dark:text-warn-ink-dark"
   >
-    {t("The payment page did not open. Try again in a moment.")}
+    <bdi>{t("The payment page did not open. Try again in a moment.")}</bdi>
   </p>
   <p :if={not link.owed?} class="leading-relaxed text-dim dark:text-dim-dark">
-    {t("Nothing is left to pay.")}
+    <bdi>{t("Nothing is left to pay.")}</bdi>
   </p>
   <form :if={link.ways != []} method="post" action={link.action} class="flex flex-col gap-3">
-    <p class="leading-relaxed text-dim dark:text-dim-dark">{t("Choose how to pay.")}</p>
+    <p class="leading-relaxed text-dim dark:text-dim-dark">
+      <bdi>{t("Choose how to pay.")}</bdi>
+    </p>
     <button
       :for={way <- link.ways}
       type="submit"

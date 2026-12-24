@@ -16,7 +16,7 @@
       data-role="commerce-price-before"
       class="text-sm font-normal text-dim dark:text-dim-dark"
     >
-      <span class="sr-only">{t("Before")}</span> <bdi>{@price.before}</bdi>
+      <span class="sr-only"><bdi>{t("Before")}</bdi></span> <bdi>{@price.before}</bdi>
     </s>
     <span
       :if={@price.off}
@@ -29,7 +29,7 @@
   <p :if={@price.tax || (@large && @price.charged)} class="text-xs text-dim dark:text-dim-dark">
     <span :if={@price.tax} data-role="commerce-price-tax">{tax(@price.tax)}</span>
     <span :if={@large && @price.charged} data-role="commerce-price-charged">
-      {t("You pay %{price}", price: @price.charged)}
+      <bdi>{t("You pay %{price}", price: @price.charged)}</bdi>
     </span>
   </p>
 </div>
