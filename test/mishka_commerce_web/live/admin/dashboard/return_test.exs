@@ -7,10 +7,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ReturnTest do
   use MishkaCommerce.ConnCase, async: false
 
   import MishkaCommerce.Test.{Parcels, Returns, Sales}
+  import MishkaCommerce.Test.Pay, only: [connected: 3]
   import MishkaCommerce.Test.Stock, only: [assert_stock: 3, stocked: 3]
   import MishkaCommerce.Test.World, only: [person: 2]
 
-  alias MishkaCommerce.Test.{Catalogue, World}
+  alias MishkaCommerce.Test.{Catalogue, Orders, Provider, Shop, World}
 
   @moduletag :store
   @path "/admin/dashboard/commerce/returns/"
@@ -19,8 +20,22 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ReturnTest do
 
   setup %{store: store} do
     {:ok, world} = World.builder(%{here: :shop, stores: %{shop: store}})
-    world = world |> person(:owner) |> Catalogue.live(:mug) |> stocked(:mug, 10)
-    %{world: world |> bought(:order, mug: 2) |> arrives(:order)}
+    bank = Provider.start()
+
+    world =
+      world
+      |> connected("stripe", mode: :live)
+      |> Orders.real()
+      |> person(:owner)
+      |> Catalogue.live(:mug)
+      |> stocked(:mug, 10)
+      |> bought(:order, [mug: 2], paid: false)
+
+    order = now(world, :order)
+    {:ok, %{checkout: checkout}} = Shop.rest(world, %{id: order.id, total: order.total})
+    Shop.paid(world, bank, checkout)
+    Shop.drives(world)
+    %{world: arrives(world, :order)}
   end
 
   defp open(site, world, names \\ @owner) do

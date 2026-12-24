@@ -16,8 +16,10 @@ defmodule MishkaCommerce.Mail.LinkSource do
   alias MishkaCmsCore.Install.Extensions
   alias MishkaCmsCore.Runtime.PageSource
   alias MishkaCommerce.Mail.{BehindLink, Kind, LinkPages, Links, ParcelTrack, Sample, Words}
+  alias MishkaCommerce.Returns.Offer
 
   @done %{
+    order: %{"asked" => :asked, "refused" => :refused},
     pay: %{"failed" => :failed},
     stop: %{"stopped" => :stopped, "again" => :again},
     confirm: %{"yes" => :yes}
@@ -28,9 +30,11 @@ defmodule MishkaCommerce.Mail.LinkSource do
 
     field :done, atom(),
       doc:
-        "What a press did: `:stopped` or `:again`, `:yes`, or `:failed` for a provider's page that did not open."
+        "What a press did: `:stopped` or `:again`, `:yes`, `:failed` for a provider's page that did not open, `:asked` or `:refused` for what is sent back."
 
     field :action, String.t(), doc: "Where a press goes, by a `POST`."
+    field :back, struct(), doc: "What can be sent back of it, a `MishkaCommerce.Returns.Offer`."
+    field :back_action, String.t(), doc: "Where the ask to send something back goes, by a `POST`."
     field :where, String.t(), doc: "Where the order is, in one sentence."
     field :lines, list(), default: []
     field :rows, list(), default: []
@@ -82,6 +86,8 @@ defmodule MishkaCommerce.Mail.LinkSource do
       action: Links.press(:pay, key, language),
       where: Words.speaking(language, site_id, fn -> BehindLink.where(order) end),
       parcels: Words.speaking(language, site_id, fn -> ParcelTrack.of(order) end),
+      back: if(kind == :order, do: Words.speaking(language, site_id, fn -> Offer.of(order) end)),
+      back_action: Links.press(:return, key, language),
       owed?: BehindLink.owed?(order),
       ways: ways,
       pay: if(ways != [], do: LinkPages.address(:pay, key, language, site_id))
@@ -100,6 +106,13 @@ defmodule MishkaCommerce.Mail.LinkSource do
   @doc "What the preview of a page shows in one of its states, made of a product of the shop and of no order."
   @spec sample(String.t(), String.t(), String.t()) :: t() | nil
   def sample("order", language, site_id), do: sampled(:order, language, site_id)
+
+  def sample("back", language, site_id) do
+    %{lines: lines} = source = sampled(:order, language, site_id)
+    offer = Words.speaking(language, site_id, fn -> Offer.sample(lines, site_id) end)
+    %{source | parcels: [], back: offer, back_action: "#"}
+  end
+
   def sample("pay", language, site_id), do: sampled(:pay, language, site_id)
 
   def sample(state, _language, _site_id) do

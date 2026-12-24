@@ -17,6 +17,10 @@ defmodule MishkaCommerce.Returns.Ways do
     for plugin <- Plugins.all(ReturnWay, site_id), offered?(plugin, site_id), do: plugin.info()
   end
 
+  @doc "Every way that is installed, for no store."
+  @spec all() :: [struct()]
+  def all, do: for(plugin <- Plugins.installed(ReturnWay), do: plugin.info())
+
   @doc "Finds `key` also when it was switched off since, for an old return. Nil when its plugin is gone."
   @spec find(String.t()) :: struct() | nil
   def find(key) do

@@ -51,7 +51,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ReturnsTest do
     view = open(site)
     page = render(view)
     assert page =~ "It hums."
-    refute page =~ "Changed their mind"
+    refute page =~ "It was used."
     assert words(view, "commerce-returns-stat-asked") =~ "1"
 
     view |> element("[data-testid=commerce-returns-row] button", "Approve") |> render_click()
@@ -66,11 +66,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ReturnsTest do
     number = now(world, :order).number
 
     for text <- [number, "Mug", "mara"] do
-      view = open(site, @path <> "?" <> URI.encode_query(%{"returns_q" => text}))
+      view = open(site, @path <> "?" <> URI.encode_query(%{"returns_filter_q" => text}))
       assert render(view) =~ number, "nothing for #{text}"
     end
 
-    view = open(site, @path <> "?returns_q=nobody")
+    view = open(site, @path <> "?returns_filter_q=nobody")
     refute render(view) =~ number
   end
 

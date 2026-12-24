@@ -15,6 +15,8 @@ defmodule MishkaCommerce.Returns do
   | the money | `MishkaCommerce.Returns.Settling`, `CreditNote` |
   """
 
+  require Ash.Query
+
   alias MishkaCommerce.Returns.{Delivered, Return}
 
   @doc """
@@ -39,5 +41,15 @@ defmodule MishkaCommerce.Returns do
     |> Delivered.returns()
     |> Enum.filter(& &1.approved_at)
     |> Enum.max_by(& &1.approved_at, DateTime, fn -> nil end)
+  end
+
+  @doc "How many returns the buyer of this one asked for in all, this one with them."
+  @spec of_buyer(struct()) :: pos_integer()
+  def of_buyer(%{customer_id: nil}), do: 1
+
+  def of_buyer(%{customer_id: customer_id, site_id: site_id}) do
+    Return
+    |> Ash.Query.filter(customer_id == ^customer_id and not test)
+    |> Ash.count!(tenant: site_id, authorize?: false)
   end
 end

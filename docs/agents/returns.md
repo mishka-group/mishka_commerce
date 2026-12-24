@@ -17,6 +17,8 @@ Read this before you change `lib/mishka_commerce/returns/`, its pages, or call i
 | what a store changed about a reason, and its own ones | `reason_row.ex` |
 | the money: decided, sent, noted | `settling.ex`, `plan.ex` |
 | another one | `another.ex`, which makes its order with `delivery/resend.ex` |
+| what the buyer is offered on the page of their order, and told of it | `offer.ex`, drawn by the block `commerce-order-return`, pressed at `MailController.asks_back/2` |
+| the pages Returns, One return and the card on One order | `parts/returns/` and `live/admin/dashboard/{returns,return}/` |
 | the credit notes, for every refund of the store | `credit_note.ex`, written by `noting.ex` |
 | what plugins, webhooks and rules are told | `return_facts.ex` |
 | test verbs | `MishkaCommerce.Test.Returns`; for a plugin `MishkaCommerce.Test.ReturnKindCase` |

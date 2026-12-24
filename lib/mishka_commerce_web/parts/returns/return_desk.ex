@@ -11,12 +11,11 @@ defmodule MishkaCommerceWeb.Parts.Returns.ReturnDesk do
   use GuardedStruct
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  require Ash.Query
-
   alias MishkaCommerce.Delivery.Follow
   alias MishkaCommerce.Orders.GivingBack
   alias MishkaCommerce.Pay.{Figures, Keys}
-  alias MishkaCommerce.Returns.{Return, Rules, Settling, Ways}
+  alias MishkaCommerce.Returns
+  alias MishkaCommerce.Returns.{Rules, Settling, Ways}
   alias MishkaCommerceWeb.Parts.Returns.{ReturnMoves, ReturnWords}
 
   guardedstruct do
@@ -55,7 +54,7 @@ defmodule MishkaCommerceWeb.Parts.Returns.ReturnDesk do
         money: would[:money],
         credit: would[:credit],
         by_hand: return.wants == :money and by_hand?(order),
-        of_buyer: of_buyer(return),
+        of_buyer: Returns.of_buyer(return),
         wishes: for(one <- wishes(return), do: {ReturnWords.wants(one), to_string(one)}),
         ways: ways(return)
       }
@@ -131,13 +130,5 @@ defmodule MishkaCommerceWeb.Parts.Returns.ReturnDesk do
     if List.keymember?(offered, way, 1),
       do: offered,
       else: offered ++ [{ReturnWords.way(way), way}]
-  end
-
-  defp of_buyer(%{customer_id: nil}), do: 1
-
-  defp of_buyer(%{customer_id: customer_id, site_id: site_id}) do
-    Return
-    |> Ash.Query.filter(customer_id == ^customer_id and not test)
-    |> Ash.count!(tenant: site_id, authorize?: false)
   end
 end

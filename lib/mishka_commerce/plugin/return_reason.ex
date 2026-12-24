@@ -29,6 +29,9 @@ defmodule MishkaCommerce.Plugin.ReturnReason do
   guardedstruct using: {__MODULE__, :joins} do
     field :icon, String.t(), default: "undo", doc: "The icon beside it."
 
+    field :buyer_text, String.t(),
+      doc: "What the buyer picks, where it is said in other words than to the store."
+
     field :tone, atom(),
       default: :info,
       derives: "validate(enum=Atom[ok::warn::bad::info::mute::blue])",

@@ -10,6 +10,7 @@ Beside `key`, `label`, `summary` and [what every plugin may say](README.md#what-
 
 | Option | Needed | What it is |
 |---|---|---|
+| `buyer_text:` | if you like | What the buyer picks, when the store reads it in other words: "I changed my mind". |
 | `icon:` | if you like | The icon beside it. |
 | `tone:` | if you like | Its colour: `:ok`, `:warn`, `:bad`, `:info`, `:mute` or `:blue`. A store may give it another. |
 | `faulty:` | if you like | The store was at fault: it is written off, the store pays the way back, and the first postage goes back too. |

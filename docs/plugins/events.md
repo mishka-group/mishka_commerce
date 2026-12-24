@@ -157,10 +157,10 @@ The contract is [slot](slot.md).
 | `commerce:shipping:pickup` | now | A section of Shipping | [slot](slot.md) |
 | `commerce:shipping:local` | now | A section of Shipping | [slot](slot.md) |
 | `commerce:zone:side` | now | A card on One shipping zone | [slot](slot.md) |
-| `commerce:returns:filters` | not yet | A filter on Returns | [slot](slot.md) |
-| `commerce:return:actions` | not yet | A button at the top of One return | [slot](slot.md) |
-| `commerce:return:money` | not yet | A card on One return | [slot](slot.md) |
-| `commerce:return:side` | not yet | A card on One return | [slot](slot.md) |
+| `commerce:returns:filters` | now | A filter on Returns | [slot](slot.md) |
+| `commerce:return:actions` | now | A button at the top of One return | [slot](slot.md) |
+| `commerce:return:money` | now | A card on One return | [slot](slot.md) |
+| `commerce:return:side` | now | A card on One return | [slot](slot.md) |
 | `commerce:carts:recovery` | not yet | A section of Abandoned carts | [slot](slot.md) |
 | `commerce:cart:actions` | not yet | A button at the top of One cart | [slot](slot.md) |
 | `commerce:cart:side` | not yet | A card on One cart | [slot](slot.md) |

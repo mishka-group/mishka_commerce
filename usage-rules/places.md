@@ -74,6 +74,10 @@ end
 | `commerce:order:risk` | now | under the risk of the payment | the same | what you know of the risk. It holds nothing by itself |
 | `commerce:shipment:actions` | now | the head of One parcel | the `MishkaCommerce.Delivery.Shipment` | a button; with no look of its own its press runs `handle` |
 | `commerce:shipment:side` | now | the narrow column of One parcel | the same | who only packs opens this page: show no price and nothing of the buyer |
+| `commerce:returns:filters` | now | beside the filters of Returns | none | it draws; the list is not narrowed by it |
+| `commerce:return:actions` | now | the head of One return | the `MishkaCommerce.Returns.Return` | a button; with no look of its own its press runs `handle` |
+| `commerce:return:money` | now | the card with the money of One return | the same | say what it is, not what to press: money goes back by one button |
+| `commerce:return:side` | now | the narrow column of One return | the same | a card |
 | `commerce:customers:tiles` | now | the tiles over the list | none | - |
 | `commerce:customers:groups` | now | the groups over the list | none | - |
 | `commerce:customer:actions` | now | the head of One customer | the customer | a button; with no look of its own its press runs `handle` |
@@ -98,10 +102,6 @@ The page, or the spot on it, is not built. The names are fixed.
 | `commerce:shipping:pickup` | now |
 | `commerce:shipping:local` | now |
 | `commerce:zone:side` | now |
-| `commerce:returns:filters` | not yet |
-| `commerce:return:actions` | not yet |
-| `commerce:return:money` | not yet |
-| `commerce:return:side` | not yet |
 | `commerce:carts:recovery` | not yet |
 | `commerce:cart:actions` | not yet |
 | `commerce:cart:side` | not yet |

@@ -25,6 +25,7 @@ defmodule MishkaCommerce.VisitorPagesTest do
     {:get, "/commerce/emails/order/:token"} => "a link of an email sent before",
     {:get, "/commerce/emails/pay/:token"} => "a link of an email sent before",
     {:post, "/commerce/emails/pay/:token"} => "the hop to the page of a provider",
+    {:post, "/commerce/emails/return/:token"} => "a press",
     {:get, "/commerce/emails/stop/:token"} => "a link of an email sent before",
     {:post, "/commerce/emails/stop/:token"} => "a press, and the one click of a mail program",
     {:post, "/commerce/cart/add"} => "the press of a browser with no script",

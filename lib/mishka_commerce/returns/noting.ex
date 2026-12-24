@@ -6,7 +6,8 @@ defmodule MishkaCommerce.Returns.Noting do
   @moduledoc """
   Writes the credit notes (`MishkaCommerce.Returns.CreditNote`). Money that went back is noted as the money of the order is counted
   (`MishkaCommerce.Orders.Changes.Money`), so a refund somebody made on the page of the provider has its note too, and one that is
-  heard of twice has one. Store credit is noted by the return that gave it.
+  heard of twice has one. A provider may answer after the return is settled, so the note looks for the return it belongs to. Store credit
+  is noted by the return that gave it.
   """
 
   require Ash.Query

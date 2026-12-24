@@ -58,7 +58,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Return.Index do
       |> Windows.attach()
       |> FormWindow.attach()
       |> Toast.attach()
-      |> LiveSwitch.tables(["returns", "orders"], &heard/1)
+      |> LiveSwitch.tables(["returns", "orders"], &again/1)
       |> found(id)
 
     {:ok, new_socket}
@@ -81,9 +81,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Return.Index do
     end
   end
 
-  defp heard(%{assigns: %{return: nil}} = socket), do: socket
-  defp heard(socket), do: again(socket)
-
+  defp again(%{assigns: %{return: nil}} = socket), do: socket
   defp again(%{assigns: %{return: %{id: id}}} = socket), do: found(socket, id)
 
   ## The buttons
@@ -215,7 +213,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Return.Index do
     %{return: return} = socket.assigns
 
     if id in [return.id, return.order_id, return.replacement_id],
-      do: {:noreply, LivePage.heard_row(socket, message, %{}, &heard/1)},
+      do: {:noreply, LivePage.heard_row(socket, message, %{}, &again/1)},
       else: {:noreply, socket}
   end
 

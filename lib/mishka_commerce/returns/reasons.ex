@@ -21,6 +21,10 @@ defmodule MishkaCommerce.Returns.Reasons do
   guardedstruct do
     field :key, String.t(), enforce: true
     field :label, String.t(), enforce: true
+
+    field :buyer_text, String.t(),
+      doc: "What the buyer reads in its place, unless the store gave it words of its own."
+
     field :icon, String.t(), default: "undo"
     field :tone, atom(), default: :info
     field :colour, String.t(), doc: "The colour the store gave it, before its tone."
@@ -80,10 +84,11 @@ defmodule MishkaCommerce.Returns.Reasons do
         do: row |> Map.take([:label, :icon, :colour, :faulty, :hidden]) |> given(),
         else: %{}
 
-    of_plugin = info |> Map.take([:key, :label, :icon, :tone, :faulty]) |> given()
+    of_plugin = info |> Map.take([:key, :label, :buyer_text, :icon, :tone, :faulty]) |> given()
 
     {:ok, reason} =
       of_plugin
+      |> Map.drop(if(said[:label], do: [:buyer_text], else: []))
       |> Map.merge(said)
       |> Map.merge(%{own: plugin == nil, plugin: plugin})
       |> given()
@@ -162,6 +167,7 @@ defmodule MishkaCommerce.Returns.Reasons.ChangedMind do
     key: "changed_mind",
     label: gettext_noop("Changed their mind"),
     summary: gettext_noop("They do not want it any more."),
+    buyer_text: gettext_noop("I changed my mind"),
     icon: "undo",
     tone: :info,
     priority: 50
@@ -176,6 +182,7 @@ defmodule MishkaCommerce.Returns.Reasons.TooLate do
     key: "too_late",
     label: gettext_noop("Came too late"),
     summary: gettext_noop("It arrived when it was not needed any more."),
+    buyer_text: gettext_noop("It came too late"),
     icon: "clock",
     tone: :warn,
     priority: 60
