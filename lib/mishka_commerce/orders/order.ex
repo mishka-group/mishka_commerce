@@ -488,6 +488,7 @@ defmodule MishkaCommerce.Orders.Order do
       allow_nil? false
       default %{}
       public? true
+      sensitive? true
       filterable? false
       sortable? false
 

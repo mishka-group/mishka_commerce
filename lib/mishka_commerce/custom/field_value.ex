@@ -12,13 +12,20 @@ defmodule MishkaCommerce.Custom.FieldValue do
 
   `words` is the value in small letters, its first 300: a text in every language it is said in, a day as `2026-12-02`, `true`,
   the id of a file. `number` is there for a number and an amount.
+
+  ## Who reads it
+
+  Nobody, whatever they hold. A record's values are read off the record, whose own policy and field policy decide. So a row is only
+  reached beside a record somebody may read, and even there `words` and `number` are refused. An expression of our own
+  (`MishkaCommerce.Custom.FieldConditions`) may ask them, a filter or a sort that came from outside may not, and a
+  count is done as the system.
   """
 
   use Ash.Resource,
     otp_app: :mishka_commerce,
     domain: MishkaCommerce,
     data_layer: AshPostgres.DataLayer,
-    fragments: [MishkaCommerce.Resources.Fragments.ExtendPolicies]
+    authorizers: [Ash.Policy.Authorizer]
 
   alias MishkaCommerce.Buyers.Customer
   alias MishkaCommerce.Catalogue.{Collection, Product, Variant}
@@ -41,14 +48,15 @@ defmodule MishkaCommerce.Custom.FieldValue do
     end
   end
 
-  policies do
-    bypass action(:read) do
-      description "A filter over a record asks it, for whoever may read that record."
-      authorize_if accessing_from(Product, :field_values)
-      authorize_if accessing_from(Variant, :field_values)
-      authorize_if accessing_from(Collection, :field_values)
-      authorize_if accessing_from(Order, :field_values)
-      authorize_if accessing_from(Customer, :field_values)
+  field_policies do
+    private_fields :include
+
+    field_policy [:words, :number] do
+      forbid_if always()
+    end
+
+    field_policy :* do
+      authorize_if always()
     end
   end
 
@@ -60,6 +68,23 @@ defmodule MishkaCommerce.Custom.FieldValue do
     end
   end
 
+  policies do
+    policy always() do
+      description "Beside a record that may be read, and no other way."
+      authorize_if accessing_from(Product, :field_values)
+      authorize_if accessing_from(Variant, :field_values)
+      authorize_if accessing_from(Collection, :field_values)
+      authorize_if accessing_from(Order, :field_values)
+      authorize_if accessing_from(Customer, :field_values)
+    end
+  end
+
+  multitenancy do
+    strategy :attribute
+    attribute :site_id
+    global? false
+  end
+
   attributes do
     attribute :record_id, :uuid do
       allow_nil? false
@@ -68,11 +93,16 @@ defmodule MishkaCommerce.Custom.FieldValue do
       description "The product, variant, order, customer or collection."
     end
 
-    attribute :words, :string, public?: true
-    attribute :number, :decimal, public?: true
+    attribute :words, :string, sensitive?: true
+    attribute :number, :decimal, sensitive?: true
   end
 
   relationships do
+    belongs_to :site, MishkaCmsCore.Runtime.Site do
+      domain MishkaCmsCore.Runtime
+      allow_nil? false
+    end
+
     belongs_to :field, Field do
       primary_key? true
       allow_nil? false

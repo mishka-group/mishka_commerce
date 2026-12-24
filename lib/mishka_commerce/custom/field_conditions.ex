@@ -74,11 +74,20 @@ defmodule MishkaCommerce.Custom.FieldConditions do
   def picked(pick, records, site_id) do
     case String.split(pick, "=", parts: 2) do
       [@prefix <> _name = key, value] ->
-        holds(%{"field" => key, "op" => "is", "value" => value}, records, site_id)
+        if offered?(key, records, site_id),
+          do: holds(%{"field" => key, "op" => "is", "value" => value}, records, site_id),
+          else: expr(false)
 
       _no_pick ->
         nil
     end
+  end
+
+  defp offered?(key, records, site_id) do
+    Enum.any?(
+      Fields.all(site_id),
+      &(&1.key == key and &1.record in records and :filter in &1.places)
+    )
   end
 
   defp asked(%{kind: "yes_no"}, _input, _site_id) do

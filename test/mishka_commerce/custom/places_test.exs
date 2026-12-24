@@ -34,8 +34,8 @@ defmodule MishkaCommerce.Custom.PlacesTest do
 
   test "a visitor reads what the store put on the shop and nothing else", %{world: world} do
     [shown] =
-      Product
-      |> Ash.get!(thing(world, :mug).id, tenant: site_id(world), load: [:shop_fields])
+      thing(world, :mug).id
+      |> MishkaCommerce.public_product!(tenant: site_id(world), load: [:shop_fields])
       |> Map.fetch!(:shop_fields)
 
     assert %{key: "custom.glaze", name: "Glaze", said: "Oat"} = shown
@@ -48,7 +48,7 @@ defmodule MishkaCommerce.Custom.PlacesTest do
     assert Enum.map(values, & &1.value) == ["Oat", "Moss"]
 
     listing = Listing.read(visitor, %{"option" => %{"custom.glaze" => ["Oat"]}})
-    assert names(listing) == ["Mug"]
+    assert ["Mug" <> _number] = names(listing)
     assert listing.asked.narrowed?
   end
 
@@ -75,7 +75,7 @@ defmodule MishkaCommerce.Custom.PlacesTest do
   test "an export has a column for each field, under its key", %{world: world} do
     wanted = %{columns: ["name", "custom.glaze", "custom.care"]}
     csv = wanted |> ProductExport.stream(as(world)) |> Enum.join()
-    assert csv =~ "Mug,Oat,Wash by hand"
+    assert csv =~ ~r/^Mug \d+,Oat,Wash by hand\r$/m
     assert {"Glaze", "custom.glaze"} in ProductExport.columns(site_id(world))
   end
 
