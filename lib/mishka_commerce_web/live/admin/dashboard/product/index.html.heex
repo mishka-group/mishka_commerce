@@ -58,7 +58,7 @@ SPDX-License-Identifier: Apache-2.0
     <:actions>
       <Components.action_button
         icon="swap"
-        href={export(@product)}
+        phx-click="export"
         data-testid="commerce-product-export"
       >
         {gettext("Export")}

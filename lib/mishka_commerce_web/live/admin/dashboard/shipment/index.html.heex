@@ -47,6 +47,13 @@ SPDX-License-Identifier: Apache-2.0
     </:pill>
     <:sub>{ParcelWords.about(@parcel)}</:sub>
     <:actions>
+      <Components.action_button
+        icon="swap"
+        phx-click="export"
+        data-testid="commerce-parcel-export"
+      >
+        {gettext("Export")}
+      </Components.action_button>
       <Slots.actions name={Events.shipment_actions()} user={@user} record={@parcel} />
       <Components.action_button
         :if={@parcel.state != :opened}

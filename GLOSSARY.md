@@ -597,6 +597,17 @@ _Avoid_: widget, section
 A page of the site the law or a buyer asks of a shop: refunds, privacy, terms, delivery. The admin page calls them "Policy pages".
 _Avoid_: legal page
 
+**Run** (of a file):
+One export or one import of a list, from the moment a person asks until its file is deleted.
+_Avoid_: job (that is what does it), batch (that is stock on its way)
+
+**Try**:
+An import that says what it would do and writes nothing. "Bring it in for real" does it with the same file.
+_Avoid_: dry run, preview
+
+**Map** (of a list):
+How the records of one list become rows of a file, and the rows records.
+
 **Item**:
 A product as the shop shows it to one visitor, with every word and price already worked out.
 

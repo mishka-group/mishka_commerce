@@ -121,6 +121,9 @@ SPDX-License-Identifier: Apache-2.0
         {mark_words(mark)}
       </Components.mark_bar>
     </:before_table>
+    <:filter_actions :let={table}>
+      <IoPage.button list="stock" state={table.state} />
+    </:filter_actions>
     <:table_footer>
       <.foot sets={@figures.sets} />
     </:table_footer>
@@ -388,5 +391,6 @@ SPDX-License-Identifier: Apache-2.0
 
   <SavedViews.window views={@saved_views} user={@current_user} />
   <Ask.window question={@question} />
+  <IoPage.window io={@io} current_user={@current_user} />
   <Toast.toasts toasts={@gervaz_toasts} ui={UIAdapter} />
 </div>

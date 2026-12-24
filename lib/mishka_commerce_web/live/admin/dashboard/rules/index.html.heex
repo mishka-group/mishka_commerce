@@ -16,6 +16,7 @@ SPDX-License-Identifier: Apache-2.0
   >
     <:sub>{said(assigns)}</:sub>
     <:actions :if={@store?}>
+      <IoPage.button list="rules" variant={:secondary} />
       <Components.action_button
         variant={:primary}
         icon="plus"
@@ -268,5 +269,6 @@ SPDX-License-Identifier: Apache-2.0
   />
 
   <Ask.window question={@question} />
+  <IoPage.window io={@io} current_user={@current_user} />
   <Toast.toasts toasts={@gervaz_toasts} ui={UIAdapter} />
 </div>
