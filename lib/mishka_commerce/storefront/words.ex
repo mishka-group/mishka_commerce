@@ -51,7 +51,8 @@ defmodule MishkaCommerce.Storefront.Words do
     "Refunds and returns",
     "Privacy",
     "Terms of sale",
-    "Delivery"
+    "Delivery",
+    "Yes"
   ]
 
   @doc "What stands beside a price of the tax, or nil."

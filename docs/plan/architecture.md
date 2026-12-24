@@ -574,9 +574,8 @@ system-only read action (`multitenancy :allow_global`, keyset) with `use_tenant_
 | `:prune` | `OrderEvent` no; `WebhookDelivery`, `HourTotal`, `SearchTerm`, `Cart` (`deleted`, `left` past the store's keep time) | keeps tables small |
 
 **Rules (#57).** A rule is data: `when` an event of `MishkaCommerce.Events`, `if` conditions over the
-event's record, `then` a list of actions. `Custom.Rules.heard/3` is called by `PluginRun.tell/4` for
-every notice, reads the store's rules for that event from an ETS cache keyed by site (filled on
-write, so the hot path reads no table), and queues one job per matching rule. Built-in "then"
+event's record, `then` a list of actions. `Custom.Rules` is a listener of `Extend.Happening`: what happened is
+a row written in its transaction when a rule waits for it, a job hands it over, and one job is queued per matching rule. Built-in "then"
 actions: send a notice through `Notify.deliver/2`, send an email of the store, tag a customer, hold
 an order, and, where Mishka Automation is usable, send it a signal. A rule never runs inside the
 transaction of the thing it heard, and a rule cannot start itself (a depth of 1 is passed along).
@@ -878,7 +877,7 @@ CSRF; each checks `Install.Extensions.active?/2` itself, because the gate plug d
 | `GET /commerce/checkout/cancel` | back to the cart, the holds given back |
 | `GET /commerce/cart/recover/:token` | a signed, single-purpose, 30-day token from a reminder email; ties the cart to this visitor's key and opens the cart page |
 | `GET /commerce/documents/:token` | a signed link to an invoice or credit note file, for emails until the core's mailer takes attachments |
-| `/commerce/emails/stop/:key`, `/commerce/back-in-stock/confirm/:key`, `/commerce/consent/stop/:token` | no sign-in. The page of a link has one button; the press is what stops or confirms, since mail scanners open links |
+| `/commerce/emails/stop/:token`, `/commerce/back-in-stock/confirm/:token`, `/commerce/consent/stop/:token` | no sign-in. A `GET` leads to the page of the site (ADR 0066), which has one button; the press is a `POST` here, and is what stops or confirms, since mail scanners open links |
 | `GET /commerce/feed/:format` | the product feed; cached; no personal data |
 
 `routes(:api)`: `POST /commerce/webhooks/:provider/:tenant`, behind the extension gate, no session,

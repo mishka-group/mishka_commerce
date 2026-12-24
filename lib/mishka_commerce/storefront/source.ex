@@ -4,15 +4,15 @@
 
 defmodule MishkaCommerce.Storefront.Source do
   @moduledoc """
-  What a page of the shop read once, for its head, its frame and its blocks (`MishkaCmsCore.Runtime.PageSource`): who looks, and on
-  the page of a product or a collection that one. It is read as the visitor and is theirs: a block takes from it only what it would have
+  What a page of the shop read once, for its head, its frame and its blocks (`MishkaCmsCore.Runtime.PageSource`): who looks, the
+  collections of the menu, and on the page of a product or a collection that one and the languages it is in. It is read as the visitor and is theirs: a block takes from it only what it would have
   read itself, for the same site, person, language and currency. A page counts as seen once, and not again when it is patched.
   """
 
   use GuardedStruct
 
   alias MishkaCmsCore.Runtime.PageSource
-  alias MishkaCommerce.Storefront.{Groups, Items, Tally, Visitor}
+  alias MishkaCommerce.Storefront.{Editions, Groups, Items, Tally, Visitor}
 
   @kinds %{
     "commerce:shop" => "shop",
@@ -29,6 +29,12 @@ defmodule MishkaCommerce.Storefront.Source do
 
     field :collection, map(),
       doc: "`MishkaCommerce.Storefront.Groups`, on the page of a collection."
+
+    field :menu, list(), default: [], doc: "The collections of the menu, all of them."
+
+    field :editions, list(),
+      default: [],
+      doc: "`MishkaCommerce.Storefront.Editions` of the product or the collection."
   end
 
   @doc "The source of a page of the shop, `missing/0` of the core when its product or collection is not there, nil for any other page."
@@ -42,7 +48,10 @@ defmodule MishkaCommerce.Storefront.Source do
              currency: params["currency"],
              actor: given.current_user
            ) do
-      record |> of_page(visitor, params) |> counted(visitor, @kinds[record], given.held)
+      record
+      |> of_page(visitor, params)
+      |> with_menu()
+      |> counted(visitor, @kinds[record], given.held)
     end
   end
 
@@ -56,7 +65,8 @@ defmodule MishkaCommerce.Storefront.Source do
           slug: params["slug"],
           variant: params["variant"],
           item: item,
-          product: product
+          product: product,
+          editions: Editions.of(product.id, visitor)
         )
 
       :error ->
@@ -66,12 +76,25 @@ defmodule MishkaCommerce.Storefront.Source do
 
   defp of_page("commerce:collection", visitor, params) do
     case Groups.at(visitor, params["slug"]) do
-      nil -> PageSource.missing()
-      group -> struct!(__MODULE__, visitor: visitor, slug: group.slug, collection: group)
+      nil ->
+        PageSource.missing()
+
+      group ->
+        struct!(__MODULE__,
+          visitor: visitor,
+          slug: group.slug,
+          collection: group,
+          editions: Editions.of(group.row, visitor)
+        )
     end
   end
 
   defp of_page(_the_shop, visitor, _params), do: struct!(__MODULE__, visitor: visitor)
+
+  defp with_menu(%__MODULE__{visitor: visitor} = source),
+    do: %{source | menu: Groups.menu(visitor)}
+
+  defp with_menu(missing), do: missing
 
   defp counted(%__MODULE__{} = source, visitor, kind, nil) do
     Tally.seen(visitor, kind)
@@ -86,6 +109,18 @@ defmodule MishkaCommerce.Storefront.Source do
     do: collection
 
   def collection(_no_source, _visitor), do: nil
+
+  @doc "The collections of the menu `source` has read, for this visitor, nil when it is no page of the shop."
+  @spec menu(term(), Visitor.t()) :: [Groups.t()] | nil
+  def menu(%__MODULE__{menu: menu, visitor: visitor}, visitor), do: menu
+  def menu(_no_source, _visitor), do: nil
+
+  @doc "The row of the product `id` when the page is that of it, for this visitor."
+  @spec product(term(), Visitor.t(), String.t()) :: struct() | nil
+  def product(%__MODULE__{product: %{id: id} = product, visitor: visitor}, visitor, id),
+    do: product
+
+  def product(_no_source, _visitor, _id), do: nil
 
   @doc "The visitor of `source`, when it is the one who would be read for."
   @spec visitor(term(), String.t(), map()) :: Visitor.t() | nil

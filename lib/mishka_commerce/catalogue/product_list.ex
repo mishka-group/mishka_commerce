@@ -15,6 +15,7 @@ defmodule MishkaCommerce.Catalogue.ProductList do
   | `:q` | words in a name, a tagline, the type, a SKU or an option's value |
   | `:mark` | `waiting`: buyers asked to be told when it is back; `sets`: made of other products |
   | `:collection` | the id of a collection, or `none`: in no collection |
+  | `:field` | a custom field on the filters with one of its choices, `custom.glaze=Oat` (`MishkaCommerce.Custom.FieldConditions`) |
   | `:order` | `name`, `stock`, `price` |
 
   Prices are kept in the smallest unit of the store's currency, so over every store (no `site_id`) they are put in
@@ -30,6 +31,7 @@ defmodule MishkaCommerce.Catalogue.ProductList do
   alias Ash.Query
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCommerce.Catalogue.{Collections, Variant}
+  alias MishkaCommerce.Custom.FieldConditions
 
   @states ~w(live draft hidden archived)
 
@@ -50,6 +52,9 @@ defmodule MishkaCommerce.Catalogue.ProductList do
 
   defp asked(:collection, id, site_id) when is_binary(id) and id != "",
     do: Collections.in_one(id, site_id)
+
+  defp asked(:field, value, site_id) when is_binary(value) and is_binary(site_id),
+    do: FieldConditions.picked(value, [:product, :variant], site_id)
 
   defp asked(filter, value, _site_id), do: asked(filter, value)
 

@@ -25,6 +25,9 @@ defmodule MishkaCommerce.Resources.Changes.Tell do
   The plugins are told by a process, which a server that stops takes with it. So what the notice says to the outside is written in the
   transaction as well (`MishkaCommerce.Extend.Happening`), and a job hands that to the webhooks and to whoever else stands on that
   door.
+
+  What an action does as a step of a rule (`MishkaCommerce.Custom.Steps.context/1`) is told with `by_rule`, the id of the run, so no
+  rule hears what a rule did.
   """
 
   use Ash.Resource.Change
@@ -46,27 +49,34 @@ defmodule MishkaCommerce.Resources.Changes.Tell do
   end
 
   @impl Ash.Resource.Change
-  def change(%{resource: resource} = changeset, opts, _context) do
+  def change(%{resource: resource} = changeset, opts, %{source_context: source}) do
+    by_rule = get_in(source, [:shared, :commerce_rule])
+
     Changeset.after_action(changeset, fn _changeset, record ->
-      noted(record, opts)
+      noted(record, opts, by_rule)
 
       notification =
-        Notification.new(resource, data: record, for: __MODULE__, metadata: %{told: opts})
+        Notification.new(resource,
+          data: record,
+          for: __MODULE__,
+          metadata: %{told: opts, by_rule: by_rule}
+        )
 
       {:ok, record, [notification]}
     end)
   end
 
-  defp noted(%{site_id: site_id} = record, opts) do
+  defp noted(%{site_id: site_id} = record, opts, by_rule) do
     if opts[:news] != nil or Outward.heard_as(opts[:notice]) != [] do
-      for {notice, payload} <- told(opts, record), do: Happening.note(notice, payload, site_id)
+      for {notice, payload} <- told(opts, record),
+          do: Happening.note(notice, by(payload, by_rule), site_id)
     end
   end
 
   @impl Ash.Notifier
-  def notify(%Notification{data: %{site_id: site_id} = record, metadata: %{told: opts}}) do
+  def notify(%Notification{data: %{site_id: site_id} = record, metadata: %{told: opts} = about}) do
     for {notice, payload} <- told(opts, record),
-        do: PluginRun.tell(notice, payload, site_id)
+        do: PluginRun.tell(notice, by(payload, about[:by_rule]), site_id)
 
     :ok
   end
@@ -77,6 +87,9 @@ defmodule MishkaCommerce.Resources.Changes.Tell do
       news -> news.(record)
     end
   end
+
+  defp by(payload, nil), do: payload
+  defp by(payload, run_id), do: Map.put(payload, :by_rule, run_id)
 
   defp payload(name, record) when is_atom(name), do: %{name => record}
   defp payload(read, record), do: read.(record)

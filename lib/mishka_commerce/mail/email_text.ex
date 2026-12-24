@@ -16,6 +16,7 @@ defmodule MishkaCommerce.Mail.EmailText do
 
   alias MishkaCommerce.Mail.Changes.SaveText
   alias MishkaCommerce.Mail.EmailTemplate
+  alias MishkaCommerce.Mail.Validations.KnownBraces
   alias MishkaCommerceWeb.Parts.Emails.Cells
 
   mishka_gervaz do
@@ -37,6 +38,7 @@ defmodule MishkaCommerce.Mail.EmailText do
         field :heading, :text do
           required true
           max_length EmailTemplate.heading_length()
+          live_errors true
 
           ui do
             label fn -> dgettext("mishka_gervaz", "Heading") end
@@ -47,6 +49,7 @@ defmodule MishkaCommerce.Mail.EmailText do
         field :text, :textarea do
           required true
           max_length EmailTemplate.text_length()
+          live_errors true
 
           ui do
             label fn -> dgettext("mishka_gervaz", "Text") end
@@ -92,6 +95,7 @@ defmodule MishkaCommerce.Mail.EmailText do
     create :save do
       description "Writes the words of one email in one language."
       accept [:email, :language, :heading, :text, :code]
+      validate KnownBraces
       manual SaveText
     end
   end

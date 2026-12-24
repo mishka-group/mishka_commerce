@@ -57,6 +57,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
     Terms
   }
 
+  alias MishkaCommerce.Mail.LinkPages
   alias MishkaCommerce.Storefront.Changes.SaveSearchRules
   alias MishkaCommerceWeb.{Components, Design, ShopPagesExportController, UIAdapter}
   alias MishkaCommerceWeb.Parts.Storefront.{FeedCard, Looks, PageRow}
@@ -85,6 +86,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
   @card "commerce.storefront.card"
   @photo "commerce.storefront.photo"
   @needed ["commerce:cart", "commerce:checkout"]
+  @behind_links LinkPages.records()
   @drawn 5
 
   @impl true
@@ -162,7 +164,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
           tags: Plugins.infos(Tag, site_id),
           searches: Plugins.infos(SearchSource, site_id),
           search: SaveSearchRules.now(site_id),
-          options: Filters.options(site_id),
+          options: Filters.choices(site_id),
+          fields: Filters.fields(site_id),
           filters: Filters.offered(site_id),
           look: Storefront.look(site_id),
           on: Map.new(@checkout ++ @engines, &{&1, Settings.get(&1, site_id)}),
@@ -335,10 +338,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
 
   def handle_info({:row_action, "page_show", %{"id" => record, "on" => on?}}, socket) do
     case Enum.find(socket.assigns.pages, &(&1.id == record)) do
-      %{title: title} when record in @needed and on? != true ->
+      %{title: title} when (record in @needed or record in @behind_links) and on? != true ->
         question = [
           title: gettext("Stop showing {$page}?", page: title),
-          body: gettext("Without this page nobody can buy. Do this only while you rebuild it."),
+          body: without(record),
           tone: :danger,
           confirm_label: gettext("Stop showing it")
         ]
@@ -538,7 +541,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
       socket
       |> pages_back()
       |> Toast.push(
-        if(shown? or record not in @needed, do: :ok, else: :warn),
+        if(shown? or record not in (@needed ++ @behind_links), do: :ok, else: :warn),
         shown_said(record, title, shown?),
         undo: {:page, record, not shown?}
       )
@@ -547,6 +550,18 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
       _gone -> refresh(socket)
     end
   end
+
+  defp without("commerce:stop_link") do
+    gettext(
+      "It is where a buyer stops the emails. Emails that are not about an order are not sent until it is back."
+    )
+  end
+
+  defp without(record) when record in @behind_links,
+    do: gettext("Links in emails lead to this page. Without it they open the front of the shop.")
+
+  defp without(_to_buy),
+    do: gettext("Without this page nobody can buy. Do this only while you rebuild it.")
 
   defp shown_said(_record, title, true), do: gettext("{$page} is shown to visitors.", page: title)
 
@@ -853,18 +868,18 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
   end
 
   defp filter_choices(options) do
-    [{gettext("Price"), "price"}, {gettext("In stock"), "in_stock"}] ++
-      for {name, _values} <- options, do: {name, "option:" <> name}
+    [{gettext("Price"), "price"}, {gettext("In stock"), "in_stock"} | options]
   end
 
-  defp filter_words(filters, options) do
-    words = Map.new(filter_choices(options), fn {label, value} -> {value, label} end)
+  defp filter_words(filters, options, fields) do
+    named = for %{key: key, name: name} <- fields, do: {name, "option:" <> key}
+    words = Map.new(filter_choices(options) ++ named, fn {label, value} -> {value, label} end)
     for filter <- filters, do: words[filter] || String.replace_prefix(filter, "option:", "")
   end
 
   defp search_defaults(%{search: search, options: options, filters: filters}) do
     Map.merge(search, %{
-      filters: filters,
+      filters: Enum.reject(filters, &String.starts_with?(&1, "option:custom.")),
       look_choices: looks(),
       filter_choices: filter_choices(options)
     })

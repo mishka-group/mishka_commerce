@@ -1,0 +1,27 @@
+[
+  {
+    "name": "Tea garden",
+    "picked_on": [
+      "product"
+    ],
+    "fields": [
+      {
+        "name": "Where",
+        "kind": "text"
+      },
+      {
+        "name": "Height in metres",
+        "kind": "number"
+      }
+    ],
+    "records": [
+      {
+        "name": "Hoshino",
+        "values": [
+          "Shaded for three weeks before the harvest.",
+          420
+        ]
+      }
+    ]
+  }
+]

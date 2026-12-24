@@ -36,7 +36,7 @@ defmodule MishkaCommerce.Store.Helpers.Rates do
 
   alias MishkaCommerce.{Amount, Failure, Plugins, Settings}
   alias MishkaCommerce.Plugin.Market
-  alias MishkaCommerce.Store.ShownCurrency
+  alias MishkaCommerce.Store.{ShownCurrency, StoreProfile}
 
   @round "commerce.languages.round_shown"
   @provider "commerce.languages.provider_rates"
@@ -55,14 +55,15 @@ defmodule MishkaCommerce.Store.Helpers.Rates do
   @typedoc "A rate, when it was set, and by whom: a person, or the plugin of this key."
   @type rate :: %{rate: Decimal.t(), at: DateTime.t() | nil, by: :typed | String.t()}
 
-  @doc "The rates of the store `site_id`, or `nil` for a site that is no store."
-  @spec of(String.t()) :: t() | nil
-  def of(site_id) do
-    case MishkaCommerce.public_store_profile!(tenant: site_id, not_found_error?: false) do
-      nil -> nil
-      %{currency: base} -> of(site_id, base, MishkaCommerce.shown_currencies!(tenant: site_id))
-    end
-  end
+  @doc "The rates of the store `site_id`, or of the one whose profile was read already; `nil` for a site that is no store."
+  @spec of(String.t() | StoreProfile.t() | nil) :: t() | nil
+  def of(nil), do: nil
+
+  def of(%StoreProfile{site_id: site_id, currency: base}),
+    do: of(site_id, base, MishkaCommerce.shown_currencies!(tenant: site_id))
+
+  def of(site_id),
+    do: of(MishkaCommerce.public_store_profile!(tenant: site_id, not_found_error?: false))
 
   defp of(site_id, base, currencies) do
     given = given(base, site_id)

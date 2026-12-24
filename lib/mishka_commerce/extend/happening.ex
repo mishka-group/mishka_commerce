@@ -33,7 +33,8 @@ defmodule MishkaCommerce.Extend.Happening do
 
   `event` is a name of `MishkaCommerce.Extend.Outward`, `record_id` the record it is about, `called` what a person calls that, and
   `facts` what was so at that moment and is not to be read later: the step and the one before, the state. There is no name, email or
-  address in them.
+  address in them. `by_rule` is the run of the rule that did it, if one did: a rule does not hear what a rule did
+  (`MishkaCommerce.Custom.Rules`).
 
   One that nobody could take in eight tries is `:lost`: it is in the log, and is kept for 30 days.
   """
@@ -116,7 +117,7 @@ defmodule MishkaCommerce.Extend.Happening do
 
     create :system_note do
       description "Notes what happened, and has it told once the transaction is through."
-      accept [:event, :record_id, :called, :facts]
+      accept [:event, :record_id, :called, :facts, :by_rule]
       change run_oban_trigger(:hand)
     end
 
@@ -166,6 +167,7 @@ defmodule MishkaCommerce.Extend.Happening do
 
     attribute :called, :string, public?: true, constraints: [max_length: 60]
     attribute :facts, :map, allow_nil?: false, public?: true, default: %{}
+    attribute :by_rule, :uuid, public?: true
 
     attribute :state, :atom do
       allow_nil? false
@@ -184,8 +186,10 @@ defmodule MishkaCommerce.Extend.Happening do
   @spec note(String.t(), map(), String.t()) :: :ok
   def note(notice, payload, site_id) do
     for %{event: event} = told <- Outward.of(notice, payload), waits?(event, site_id) do
+      about = Map.put(told, :by_rule, payload[:by_rule])
+
       __MODULE__
-      |> Ash.Changeset.for_create(:system_note, told, tenant: site_id, authorize?: false)
+      |> Ash.Changeset.for_create(:system_note, about, tenant: site_id, authorize?: false)
       |> Ash.create!()
     end
 

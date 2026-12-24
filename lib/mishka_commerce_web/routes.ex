@@ -8,7 +8,7 @@ defmodule MishkaCommerceWeb.Routes do
   with `MishkaCmsCore.ExtensionRouter`.
 
   No page of the shop is a `:live` route of `:public`: a visitor's page is a CMS page, made of Commerce's
-  components (ADR 0007).
+  components (ADR 0066).
   """
 
   @behaviour MishkaCmsCore.ExtensionRouter

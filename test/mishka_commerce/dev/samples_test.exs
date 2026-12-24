@@ -101,6 +101,22 @@ defmodule MishkaCommerce.Dev.SamplesTest do
     assert Enum.sort(Enum.map(people(id), & &1.id)) == Enum.sort(Enum.map(people, & &1.id))
   end
 
+  test "each store has fields with values, and rules that ran on none of its orders" do
+    for {_name, id} <- sites() do
+      seed(id)
+      scope = [tenant: id, authorize?: false]
+      assert [_field, _another | _more] = MishkaCommerce.list_fields!(scope)
+      assert [_type] = MishkaCommerce.list_record_types!(scope)
+      assert [_rule, _other | _more] = MishkaCommerce.list_rules!(scope)
+      assert MishkaCommerce.rule_runs!(scope) == []
+
+      filled =
+        scope |> MishkaCommerce.list_products!() |> Enum.count(&(&1.custom != %{}))
+
+      assert filled > 0
+    end
+  end
+
   test "each store is paid as its design says, with no key that could be one" do
     sites = sites()
 

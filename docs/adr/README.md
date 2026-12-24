@@ -73,6 +73,9 @@ first ones were written with the plan in `docs/plan/`.
 | [0058](0058-an-api-key-is-a-row-of-the-store.md) | An API key is a row of the store with rights of its own, and no user. Which rights it may have: 0081 | extend |
 | [0059](0059-a-webhook-says-names-of-its-own.md) | A webhook says names of its own, and reads the record as it leaves | extend |
 | [0060](0060-an-extension-brings-its-words-in-english-alone.md) | An extension brings its words in English alone | storefront, languages |
+| [0065](0065-a-field-is-kept-in-its-record-and-copied-for-the-filters.md) | A custom field's value is kept in its record, and the database copies it for the filters | custom fields |
+| [0066](0066-every-page-a-visitor-sees-is-a-page-of-the-site.md) | Every page a visitor sees is a page of the site | storefront, emails, cart |
+| [0067](0067-a-rule-is-parts-by-name-and-a-run-is-a-row.md) | A rule is parts by name, and a run of it is a row | rules |
 | [0080](0080-what-happened-is-a-row-before-it-is-told.md) | What happened is a row before it is told outside, and all who must hear it take one door | extend, plugins |
 | [0081](0081-a-key-has-no-more-rights-than-who-made-it.md) | A key has no more rights than the person who made it has now | extend |
 | [0082](0082-a-call-is-signed-with-its-time.md) | A call is signed with its time, and its secret can be renewed | extend |

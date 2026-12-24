@@ -11,6 +11,8 @@ defmodule MishkaCommerce.Extend.HappeningTest do
   import MishkaCommerce.Test.Sales
 
   alias AshOban.Test, as: Jobs
+  alias MishkaCommerce.Custom.Rules
+  alias MishkaCommerce.Events
   alias MishkaCommerce.Extend.{Body, Happening, Telling, WebhookDelivery}
   alias MishkaCommerce.{Repo, TestHosts}
   alias MishkaCommerce.Test.Stock
@@ -86,6 +88,30 @@ defmodule MishkaCommerce.Extend.HappeningTest do
     assert Telling.happened(happening) == :ok
     assert Telling.happened(happening) == :ok
     assert [_one] = calls(world)
+  end
+
+  test "a rule stands at the same door: one run however often it is handed over, and none for what a rule did" do
+    rule = %{name: "Tell", event: "product.updated", steps: [%{"field" => "tell"}]}
+
+    world =
+      shop()
+      |> draft(:mug)
+      |> hook(["product.updated"])
+      |> act("adds a rule", &MishkaCommerce.add_rule(rule, as(&1)))
+
+    changed = %{product: thing(world, :mug)}
+    :ok = Happening.note(Events.product_updated(), changed, site_id(world))
+    [happening] = waiting(world)
+    assert Rules.happened(happening) == :ok
+    assert Rules.happened(happening) == :ok
+    assert [%{event: "product.updated"}] = MishkaCommerce.rule_runs!(as(world))
+
+    by_rule = Map.put(changed, :by_rule, Ash.UUID.generate())
+    :ok = Happening.note(Events.product_updated(), by_rule, site_id(world))
+    hand()
+    assert waiting(world) == []
+    assert [_the_first] = MishkaCommerce.rule_runs!(as(world))
+    assert [_the_change, _of_the_rule] = calls(world)
   end
 
   test "one listener that fails keeps the others from nothing, and is asked again until it is lost" do

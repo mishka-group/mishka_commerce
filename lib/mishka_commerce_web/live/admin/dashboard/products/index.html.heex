@@ -130,7 +130,7 @@ SPDX-License-Identifier: Apache-2.0
     current_user={@current_user}
     only={:export}
     formats={[{"CSV", "csv"}]}
-    columns={ProductExport.columns()}
+    columns={ProductExport.columns(@current_user.site_id)}
     rows={(@ticked && :ticked) || :all}
     counts={%{all: @export.all, shown: @export.shown || 0, ticked: length(@ticked || [])}}
   />

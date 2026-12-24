@@ -15,6 +15,7 @@ defmodule MishkaCommerce.Storefront.Kit do
   as a release never changes it while it runs. What a page hands a block by itself is no setting of `blocks/0`, since no seller chooses it.
   """
 
+  alias MishkaCmsCore.Runtime.ExtensionProvision
   alias MishkaCmsCore.Runtime.Handlers.UiKitHandler
   alias MishkaCmsCore.Runtime.Translations
 
@@ -54,6 +55,20 @@ defmodule MishkaCommerce.Storefront.Kit do
   @doc "Writes every block of the bundle over what the site has: for a seed and a test, not for a site somebody edits."
   @spec install!(String.t()) :: {:ok, map()} | {:error, term()}
   def install!(site_id), do: UiKitHandler.install_kit!(bundle_path(), site_id: site_id)
+
+  @doc "Writes the blocks the site has none of. One a seller changed, or put away, stays as it is."
+  @spec bring!(String.t()) :: [String.t()]
+  def bring!(site_id) do
+    blocks_alone = %{
+      app: :mishka_commerce,
+      section: "commerce",
+      bundle_path: bundle_path(),
+      pages: fn _site -> [] end
+    }
+
+    %{components: names} = ExtensionProvision.ensure!(blocks_alone, site_id)
+    names
+  end
 
   @doc "The words the blocks ask for, `t(\"...\")` in a template or a helper, as the CMS reads them off a block it saves."
   @spec keys() :: [String.t()]

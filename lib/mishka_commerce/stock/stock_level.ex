@@ -111,6 +111,10 @@ defmodule MishkaCommerce.Stock.StockLevel do
       description "The units there that no order holds."
     end
 
+    calculate :left, :integer, expr(on_shelf - held - pre_ordered) do
+      description "What can be sold of the units there, below nothing when more was sold ahead than came."
+    end
+
     calculate :cost, MishkaCommerce.Amount, expr(type(on_shelf, :decimal) * shelf.cost) do
       description "What the units there cost, nothing for a variant whose cost nobody gave."
     end

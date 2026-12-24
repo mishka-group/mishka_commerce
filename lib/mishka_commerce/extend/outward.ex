@@ -109,10 +109,12 @@ defmodule MishkaCommerce.Extend.Outward do
   defp record(%{variant_id: id} = payload),
     do: {id, nil, Map.take(payload, [:product_id, :state])}
 
+  defp said(value) when is_atom(value) and not is_nil(value), do: to_string(value)
+  defp said(value) when is_binary(value) or is_number(value), do: value
+  defp said(_nothing_to_say), do: nil
+
   defp plain(facts) do
-    for {name, value} <- facts, value != nil, into: %{} do
-      {to_string(name), if(is_atom(value), do: to_string(value), else: value)}
-    end
+    for {name, value} <- facts, said = said(value), into: %{}, do: {to_string(name), said}
   end
 
   @doc "When the event is sent, in the reader's words."

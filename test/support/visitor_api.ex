@@ -29,4 +29,17 @@ defmodule MishkaCommerce.Test.VisitorApi do
 
     use AshJsonApi.Router, domains: [MishkaCommerce.Test.VisitorApi]
   end
+
+  @doc "What a visitor of the site `site_id` is answered at `path`: the status and the text."
+  @spec answer(String.t(), String.t()) :: {non_neg_integer(), String.t()}
+  def answer(site_id, path) do
+    conn =
+      :get
+      |> Plug.Test.conn(URI.encode(path))
+      |> Plug.Conn.put_req_header("accept", "application/vnd.api+json")
+      |> Ash.PlugHelpers.set_tenant(site_id)
+      |> __MODULE__.Router.call(__MODULE__.Router.init([]))
+
+    {conn.status, conn.resp_body}
+  end
 end

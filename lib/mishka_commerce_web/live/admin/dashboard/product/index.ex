@@ -18,7 +18,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Product.Index do
   Five places take a plugin's parts: `commerce:product:actions`, `commerce:product:main`, `commerce:product:timeline`,
   `commerce:product:side`, and `commerce:mobile:product`, under the head on a phone.
 
-  TODO: the custom fields come with their lane, and "Ask Automation" with the job that writes a product's words.
+  TODO: "Ask Automation" comes with the job that writes a product's words.
   """
 
   use MishkaCmsCore.ExtensionLiveView
@@ -190,7 +190,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Product.Index do
   def handle_info(_not_ours, socket), do: {:noreply, socket}
 
   defp export(%{id: id, site_id: site_id}) do
-    columns = Enum.map(ProductExport.columns(), &elem(&1, 1))
+    columns = Enum.map(ProductExport.columns(site_id), &elem(&1, 1))
     ProductExportController.path(%{columns: columns, filters: %{}, ids: [id]}, site_id)
   end
 

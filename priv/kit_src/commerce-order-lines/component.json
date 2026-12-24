@@ -1,0 +1,23 @@
+{
+  "name": "commerce-order-lines",
+  "description": "What an order behind a link of an email holds and comes to: its products, the delivery, the tax and the total.",
+  "type": "media",
+  "icon": "list",
+  "visitor": true,
+  "attrs": [
+    {
+      "name": "preview",
+      "type": "any",
+      "default": null,
+      "doc": "The state the page is previewed in, as the page has it in @preview_state. A visitor's page has none."
+    }
+  ],
+  "slots": [],
+  "helpers": [
+    {
+      "name": "behind",
+      "args": "assigns",
+      "code": "MishkaCommerce.Storefront.behind_link(site_id(), assigns, assigns[:preview], [:order, :pay])"
+    }
+  ]
+}

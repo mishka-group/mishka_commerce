@@ -12,7 +12,7 @@ defmodule MishkaCommerce.Catalogue.Content do
   |---|---|---|---|
   | `texts` | `language`, `name`, `tagline`, `description`, `slug`, `seo_title`, `seo_description`, `state` | `language` | the site's languages |
   | `options` | `id`, `name`, `values`, `looks`, `texts` | `id`, else the name | 3 |
-  | `variants` | `id`, `option_values`, `sku`, `price`, `compare_at`, `cost`, `barcode`, `weight_grams`, `low_from`, `active`, `kind_data` | `id`, else `option_values` | 24 |
+  | `variants` | `id`, `option_values`, `sku`, `price`, `compare_at`, `cost`, `barcode`, `weight_grams`, `low_from`, `active`, `kind_data`, `custom` | `id`, else `option_values` | 24 |
   | `photos` | `id`, `media_id`, `alt`, `variant_id`, or `variant`, the option values of one | `id`, else `media_id` | 8 |
   | `parts` | `part_variant_id`, `quantity` | `part_variant_id` | 12, of 1 to 99 units |
   | `related` | `related_product_id` | itself | 8 |
@@ -130,7 +130,8 @@ defmodule MishkaCommerce.Catalogue.Content do
                   weight_grams: [type: :integer],
                   low_from: [type: :integer],
                   active: [type: :boolean],
-                  kind_data: [type: :map]
+                  kind_data: [type: :map],
+                  custom: [type: :map]
                 ]
               ]
             ]

@@ -40,6 +40,14 @@ defmodule MishkaCommerce.CodeDesignTest do
     {MishkaCommerce.Buyers.Customer, :custom} => "the admin's own fields: a schema as data (#56)",
     {MishkaCommerce.Buyers.Segment, :conditions} =>
       "`Condition.builder/1` with the fields of the store",
+    {MishkaCommerce.Custom.FieldsForm, :custom} =>
+      "a form with no table: `Changes.SaveIntoRecord` gives it to the record, which checks each value",
+    {MishkaCommerce.Custom.Rule, :conditions} =>
+      "`Condition.builder/1` with what its event can ask, by `Validations.Parts`",
+    {MishkaCommerce.Custom.Rule, :steps} =>
+      "`Condition.builder/1` with what its event can do, by `Validations.Parts`",
+    {MishkaCommerce.Custom.RuleRun, :conditions} => "those of its rule, as they were",
+    {MishkaCommerce.Custom.RuleRun, :steps} => "those of its rule, as they were",
     {MishkaCommerce.Extend.Happening, :facts} =>
       "what `Outward.of/2` wrote, which differs by event and is only read back",
     {MishkaCommerce.Extend.WebhookDelivery, :facts} => "a copy of the happening's",
@@ -63,6 +71,12 @@ defmodule MishkaCommerce.CodeDesignTest do
       "the raw fields of a form, which reads them again",
     {MishkaCommerce.Catalogue.Product, :custom} =>
       "the admin's own fields: a schema as data (#56)",
+    {MishkaCommerce.Catalogue.Collection, :custom} =>
+      "the admin's own fields: a schema as data (#56)",
+    {MishkaCommerce.Catalogue.Variant, :custom} =>
+      "the admin's own fields: a schema as data (#56)",
+    {MishkaCommerce.Custom.TypeRecord, :values} =>
+      "the fields of its type: a schema as data (#56)",
     {MishkaCommerce.Catalogue.Collection, :rules} =>
       "`Condition.builder/1` with the fields of the store",
     {MishkaCommerce.Catalogue.MenuEntry, :rules} => "the same column, read for the menu alone",
