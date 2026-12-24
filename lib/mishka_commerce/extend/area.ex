@@ -12,7 +12,7 @@ defmodule MishkaCommerce.Extend.Area do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  alias MishkaCommerce.Dev.CareCard
+  alias MishkaCommerce.Dev.SampleTax
   alias MishkaCommerce.Settings
   alias MishkaCommerceWeb.Live.Admin.Dashboard.{Developers, Extend, Module}
 
@@ -20,10 +20,10 @@ defmodule MishkaCommerce.Extend.Area do
   def listeners, do: [MishkaCommerce.Extend.Telling]
 
   @impl true
-  def plugins, do: CareCard.modules()
+  def plugins, do: SampleTax.modules()
 
   @impl true
-  def samples, do: [CareCard]
+  def samples, do: [SampleTax]
 
   @impl true
   def settings do
