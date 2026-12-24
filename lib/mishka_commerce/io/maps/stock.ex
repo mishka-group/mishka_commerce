@@ -156,27 +156,25 @@ defmodule MishkaCommerce.Io.Maps.Stock do
   defp shown(shelf, nil), do: %{"low_from" => shelf.low_from}
   defp shown(shelf, place), do: Map.put(there(place), "low_from", shelf.low_from)
 
-  defp counted(%{units: units}, %{id: id, held: held}, shelf, rows, opts)
-       when is_integer(units) do
-    if units < held do
-      [%{line: line}] = rows
+  defp counted(%{units: units}, %{held: held}, _shelf, [%{line: line}], _opts)
+       when is_integer(units) and units < held do
+    {:error,
+     [
+       {line, "on_shelf",
+        gettext("{$count} of them are held for orders, so there cannot be fewer.", count: held)}
+     ]}
+  end
 
-      {:error,
-       [
-         {line, "on_shelf",
-          gettext("{$count} of them are held for orders, so there cannot be fewer.", count: held)}
-       ]}
-    else
-      given = %{
-        way: :set,
-        units: units,
-        kind: :counted,
-        location_id: id,
-        note: gettext("From a file")
-      }
+  defp counted(%{units: units}, %{id: id}, shelf, rows, opts) when is_integer(units) do
+    given = %{
+      way: :set,
+      units: units,
+      kind: :counted,
+      location_id: id,
+      note: gettext("From a file")
+    }
 
-      shelf |> MishkaCommerce.change_stock(given, opts) |> done(rows)
-    end
+    shelf |> MishkaCommerce.change_stock(given, opts) |> done(rows)
   end
 
   defp counted(%{units: units}, nil, _shelf, [%{line: line}], _opts) when is_integer(units),

@@ -44,7 +44,6 @@ defmodule MishkaCommerce.Io.OwnFields do
 
   defp row(_hidden, _fields, _names, _site_id), do: %{}
 
-  defp written(true, _kind, _site_id), do: "yes"
   defp written("true", "yes_no", _site_id), do: "yes"
   defp written("false", "yes_no", _site_id), do: "no"
   defp written(path, "file", site_id), do: Pictures.address(path, site_id)

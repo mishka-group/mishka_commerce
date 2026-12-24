@@ -21,6 +21,7 @@ defmodule MishkaCommerce.Io.Lists do
     Maps.Stock,
     Maps.Customers,
     Maps.Orders,
+    Maps.Parcels,
     Maps.Discounts,
     Maps.Fields,
     Maps.Rules

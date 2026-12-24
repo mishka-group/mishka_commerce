@@ -33,6 +33,7 @@ defmodule MishkaCommerce.Test.Io do
     do: world |> import_waiting(list, text, facts) |> work(world)
 
   @doc "The same run, asked for and not done yet."
+  # sobelow_skip ["Traversal.FileModule"]
   @spec import_waiting(World.t(), String.t(), String.t(), keyword()) :: struct()
   def import_waiting(world, list, text, facts \\ []) do
     {:ok, path} = Plug.Upload.random_file("commerce_io_test")

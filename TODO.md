@@ -28,7 +28,6 @@ grep -rn "# TODO" lib
 
 - The pick list is by name: the stock keeps no place on a shelf (#44).
 - No hour of the courier on the page: no setting of a store says when one comes (#44).
-- "Export" of One parcel comes with the Io lane (8.1) (#45).
 - What came back goes on the shelf, or money goes back, with the returns (6.2). Until then a person counts it in on Stock.
 - The core of Commerce ships no real courier, so a store without a plugin types each number (#45).
 
@@ -83,7 +82,7 @@ grep -rn "# TODO" lib
 
 ## Import and export
 
-- Order flow, Returns, Payments, Payouts, Tax, Segments, Shipping, Settings and Deliveries have no import and export: each is a map in
+- Order flow, Fulfilment as a list (One parcel has its button), Returns, Payments, Payouts, Tax, Segments, Shipping, Settings and Deliveries have no import and export: each is a map in
   `io/maps/` (#18).
 - The files of the shop's pages and of the texts of the emails are written at once and as CSV alone, so a format of a plugin is not on
   those two forms, and their texts are not brought in (#18, #39).

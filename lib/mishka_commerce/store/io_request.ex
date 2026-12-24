@@ -20,6 +20,7 @@ defmodule MishkaCommerce.Store.IoRequest do
 
   alias MishkaCommerce.Helpers.StoreField
   alias MishkaCommerce.Store.Changes.KeepUpload
+  alias MishkaCommerceWeb.FormTemplates.TypedPick
 
   @export &__MODULE__.export?/1
   @import &__MODULE__.import?/1
@@ -259,6 +260,12 @@ defmodule MishkaCommerce.Store.IoRequest do
             columns 2
           end
         end
+      end
+
+      events do
+        relation TypedPick.Relation
+        validation TypedPick.Validation
+        submit TypedPick.Submit
       end
 
       uploads do

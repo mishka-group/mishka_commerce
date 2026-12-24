@@ -546,7 +546,7 @@ defmodule MishkaCommerce.Io.Maps.Products do
 
     if product == nil or Enum.any?(rows, fn {_language, words} -> words != %{} end) do
       for {language, words} <- rows,
-          language in held or Enum.any?(Map.values(words)),
+          language in held or Enum.any?(words, &elem(&1, 1)),
           do: words |> Map.reject(&empty_state?/1) |> Map.put(:language, language)
     end
   end

@@ -39,7 +39,7 @@ defmodule MishkaCommerce.Io.Cells do
           | {:currency, String.t()}
 
   @doc "The attributes the cells of a row say, each `{column, attribute, kind}`, or every cell that says nothing readable."
-  @spec read(map(), pos_integer(), [{String.t(), atom(), kind()}]) ::
+  @spec read(map(), pos_integer(), [{String.t(), term(), kind()}]) ::
           {:ok, map()} | {:error, [Mapping.problem()]}
   def read(cells, line, wanted) do
     {attrs, wrong} =

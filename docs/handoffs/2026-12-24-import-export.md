@@ -4,8 +4,8 @@ To work here, start with [the guide of the area](../agents/io.md).
 
 ## Done
 
-- **Lists** that go out and come back: products with their variants, collections, stock, customers, discounts, custom fields and rules. Orders only
-  go out.
+- **Lists** that go out and come back: products with their variants, collections, stock, customers, discounts, custom fields and rules. Orders and
+  parcels only go out, a parcel from its own page.
 - **The form** of every list: the rows shown, the ticked ones or all; the columns; the format; and for a file its try. A plugin's format or source
   is on it without a change.
 - **A run**: tried first, followed on its page, stopped, taken up after a crash with no row done twice. Each problem row has its line, its column and

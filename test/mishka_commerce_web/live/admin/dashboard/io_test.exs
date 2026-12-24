@@ -111,6 +111,20 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.IoTest do
     refute has_element?(page, "[data-testid=commerce-io-for-real]")
   end
 
+  test "a file of the server is not read because its path was sent in the form", %{
+    keeper: keeper,
+    by: by
+  } do
+    path = Path.join(System.tmp_dir!(), "commerce-io-not-uploaded.csv")
+    File.write!(path, "name,email\r\nMara,mara@example.com\r\n")
+    on_exit(fn -> File.rm(path) end)
+
+    file = %{"path" => path, "client_name" => "people.csv"}
+    view = keeper |> import_form() |> send_form(%{"task" => "import", "files" => %{"0" => file}})
+    at_rest(view)
+    assert MishkaCommerce.list_runs!(by) == []
+  end
+
   test "a file of another kind is refused in the form, before a run is made", %{
     keeper: keeper,
     by: by

@@ -167,7 +167,7 @@ defmodule MishkaCommerce.Io.Maps.Customers do
 
   defp kinds do
     texts = ~w(name local_name email phone language tax_number no_tax_reason)a
-    address = for {column, name} <- @address, do: {column, :"at_#{name}", :text}
+    address = for {column, name} <- @address, do: {column, {:at, name}, :text}
 
     Enum.map(texts, &{to_string(&1), &1, :text}) ++
       [{"tags", :tags, :list}, {"agreed", :agreed, :yes_no}] ++ address
@@ -241,7 +241,7 @@ defmodule MishkaCommerce.Io.Maps.Customers do
   defp at(%{id: id} = customer, attrs, cells, rows, opts) do
     given =
       for {_column, name} <- @address,
-          {:ok, value} <- [Map.fetch(attrs, :"at_#{name}")],
+          {:ok, value} <- [Map.fetch(attrs, {:at, name})],
           into: %{},
           do: {name, value}
 

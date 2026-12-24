@@ -14,7 +14,7 @@ defmodule MishkaCommerce.Io.Maps.Fields do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  import MishkaCommerce.Io.Cells, only: [joined: 1, json: 1, plain: 1, yes_no: 1]
+  import MishkaCommerce.Io.Cells, only: [joined: 1, json: 1, plain: 1]
   import MishkaCommerce.Io.Mapping, only: [column: 2, column: 3]
 
   require Ash.Query
@@ -66,8 +66,8 @@ defmodule MishkaCommerce.Io.Maps.Fields do
           "kind" => field.kind,
           "choices" => joined(field.choices),
           "places" => joined(Enum.map(field.places, &to_string/1)),
-          "needed" => yes_no(field.needed),
-          "translated" => yes_no(field.translated),
+          "needed" => Cells.yes_no(field.needed),
+          "translated" => Cells.yes_no(field.translated),
           "texts" => json(field.texts)
         }
       ]

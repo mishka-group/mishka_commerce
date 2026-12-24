@@ -21,8 +21,6 @@ defmodule MishkaCommerce.Io.Mapping do
   Everything is read and written with `scope.opts`, the options of the person: a map never has more rights than the page has.
   """
 
-  alias MishkaCommerce.Io.Run
-
   @typedoc """
   A column. `kind` is what its cells are, so `28` and `28.00` are the same price: `:text`, `:number`, `:yes_no`, or `:read_only` for
   one that is written into the file and never read from it.
@@ -126,6 +124,6 @@ defmodule MishkaCommerce.Io.Mapping do
   def in_file?(%{memo: memo}, name), do: :ets.member(memo, {:named, name})
 
   @doc "The options a record of the run's store is read with by the system."
-  @spec system(scope() | Run.t()) :: keyword()
+  @spec system(%{:site_id => String.t(), optional(atom()) => term()}) :: keyword()
   def system(%{site_id: site_id}), do: [tenant: site_id, authorize?: false]
 end

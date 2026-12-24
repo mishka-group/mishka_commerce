@@ -96,7 +96,7 @@ line here, under its area.
 | numbers | [the totals, the Overview, the bell and the search](handoffs/2026-12-24-numbers.md) |
 | extend | [the three pages and their data](handoffs/2026-12-23-extend.md) |
 | custom fields and rules | [data and pages](handoffs/2026-12-24-custom-fields-and-rules.md) |
-| import and export | [the runs, eight lists and their form](handoffs/2026-12-24-import-export.md) |
+| import and export | [the runs, the lists and their form](handoffs/2026-12-24-import-export.md) |
 | getting paid | [the core](handoffs/2026-12-22-getting-paid.md), [the pages put right](handoffs/2026-12-22-payfix.md) |
 | discounts and segments | [data and pages](handoffs/2026-12-22-discounts-segments.md) |
 | delivery | [data and pages](handoffs/2026-12-22-shipping.md), [parcels, tracking and pickup](handoffs/2026-12-24-parcels.md) |

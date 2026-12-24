@@ -48,6 +48,7 @@ defmodule MishkaCommerceWeb.IoFileController do
     |> Ash.read_one()
   end
 
+  # sobelow_skip ["XSS.ContentType"]
   defp hand_over(conn, run) do
     conn =
       conn

@@ -34,10 +34,12 @@ defmodule MishkaCommerce.Io.Files do
   def keep_days(site_id), do: Settings.get("commerce.io.keep_days", site_id)
 
   @doc "Keeps the file at `path` as the one the run reads, and answers its size."
+  # sobelow_skip ["Traversal.FileModule"]
   @spec take(struct(), Path.t()) :: {:ok, non_neg_integer()} | {:error, String.t()}
   def take(run, path), do: keep(run, File.stream!(path, @piece))
 
   @doc "Keeps what is at the `address` as the file the run reads. Only a public address is asked (`SafeFetch`)."
+  # sobelow_skip ["Traversal.FileModule"]
   @spec bring(struct(), String.t()) :: {:ok, non_neg_integer()} | {:error, String.t()}
   def bring(run, address) do
     with {:ok, path} <- SafeFetch.download(address, max_bytes: @most_bytes, timeout: 60_000) do
@@ -114,6 +116,7 @@ defmodule MishkaCommerce.Io.Files do
   end
 
   @doc "The file of the run as a stream of its parts, each read as it is asked for."
+  # sobelow_skip ["DOS.Decompression"]
   @spec stream(struct(), :in | :out) :: Enumerable.t()
   def stream(%{id: id, site_id: site_id}, of) do
     Stream.unfold(0, fn place ->

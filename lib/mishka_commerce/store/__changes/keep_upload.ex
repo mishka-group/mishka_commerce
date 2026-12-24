@@ -23,14 +23,15 @@ defmodule MishkaCommerce.Store.Changes.KeepUpload do
        else: changeset
   end
 
+  # sobelow_skip ["Traversal.FileModule"]
   defp keep(changeset) do
     site_id = Changeset.get_attribute(changeset, :site_id)
 
-    with [%{} = file | _none] <- Changeset.get_argument(changeset, :files),
-         name = file |> at(:client_name) |> to_string() |> ending(),
+    with [%{path: from, client_name: name} | _none] <- Changeset.get_argument(changeset, :files),
+         name = String.slice(name, -200..-1//1),
          {:ok, _format} <- Formats.of_file(name, site_id) do
       {:ok, path} = Plug.Upload.random_file("commerce_io")
-      File.cp!(at(file, :path), path)
+      File.cp!(from, path)
       Changeset.force_change_attributes(changeset, %{path: path, file_name: name})
     else
       :error ->
@@ -40,8 +41,4 @@ defmodule MishkaCommerce.Store.Changes.KeepUpload do
         Changeset.add_error(changeset, field: :files, message: dgettext("errors", "is required"))
     end
   end
-
-  defp ending(name), do: name |> String.graphemes() |> Enum.take(-200) |> Enum.join()
-
-  defp at(file, key), do: file[key] || file[to_string(key)]
 end

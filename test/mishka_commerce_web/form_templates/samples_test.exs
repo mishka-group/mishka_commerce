@@ -215,14 +215,25 @@ defmodule MishkaCommerceWeb.FormTemplates.SamplesTest do
       assert render(view) =~ "What the filters show, "
       refute render(view) =~ "The ticked rows"
 
-      form.(%{"form" => %{"task" => "import"}})
+      form.(%{"form" => %{"task" => "import", "source" => "link"}})
       submit = &(view |> element("#commerce-samples-io-form form") |> render_submit(&1))
-      assert submit.(%{"form" => %{"task" => "import", "link" => ""}}) =~ "is required"
 
-      assert submit.(%{"form" => %{"task" => "import", "link" => "javascript:alert(1)"}}) =~
+      assert submit.(%{"form" => %{"task" => "import", "source" => "link", "link" => ""}}) =~
+               "is required"
+
+      assert submit.(%{
+               "form" => %{
+                 "task" => "import",
+                 "source" => "link",
+                 "link" => "javascript:alert(1)"
+               }
+             }) =~
                "starts with https"
 
-      submit.(%{"form" => %{"task" => "import", "link" => "https://a.test/rows.csv"}})
+      submit.(%{
+        "form" => %{"task" => "import", "source" => "link", "link" => "https://a.test/rows.csv"}
+      })
+
       assert render(view) =~ "try_first: true"
     end
 

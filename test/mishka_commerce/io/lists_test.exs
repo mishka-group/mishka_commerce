@@ -7,7 +7,7 @@ defmodule MishkaCommerce.Io.ListsTest do
 
   use MishkaCommerce.Test.Case, async: true
 
-  import MishkaCommerce.Test.{Buyers, Catalogue, Custom, Io, Offers, Sales, Stock}
+  import MishkaCommerce.Test.{Buyers, Catalogue, Custom, Io, Offers, Parcels, Sales, Stock}
 
   alias MishkaCommerce.Io.Lists
 
@@ -30,7 +30,8 @@ defmodule MishkaCommerce.Io.ListsTest do
       |> collection(:gifts, products: [:mug])
       |> customer(:mara, address: %{}, tags: ["Cafe"])
       |> discount(:spring)
-      |> sold(:first)
+      |> bought(:first, mug: 1)
+      |> packs(:parcel, :first)
 
     add_rule(world)
 
