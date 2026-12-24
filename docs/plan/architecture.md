@@ -881,7 +881,7 @@ CSRF; each checks `Install.Extensions.active?/2` itself, because the gate plug d
 | `GET /commerce/checkout/cancel` | back to the cart, the holds given back |
 | `GET /commerce/cart/recover/:token` | a signed, single-purpose, 30-day token from a reminder email; ties the cart to this visitor's key and opens the cart page |
 | `GET /commerce/documents/:token` | a signed link to an invoice or credit note file, for emails until the core's mailer takes attachments |
-| `/commerce/emails/stop/:key`, `/commerce/back-in-stock/confirm/:key`, `/commerce/consent/stop/:token` | no sign-in. The page of a link has one button; the press is what stops or confirms, since mail scanners open links |
+| `/commerce/emails/stop/:key`, `/commerce/back-in-stock/confirm/:key`, `/commerce/consent/stop/:token` | no sign-in. A `GET` leads to the page of the site (ADR 0066), which has one button; the press is a `POST` here, and is what stops or confirms, since mail scanners open links |
 | `GET /commerce/feed/:format` | the product feed; cached; no personal data |
 
 `routes(:api)`: `POST /commerce/webhooks/:provider/:tenant`, behind the extension gate, no session,

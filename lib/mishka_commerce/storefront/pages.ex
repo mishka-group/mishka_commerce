@@ -11,6 +11,9 @@ defmodule MishkaCommerce.Storefront.Pages do
   `definitions/1` is what `MishkaCommerce.Provision` writes for a site that lacks them, and what the CMS compares a site's own with
   when it offers a newer one. A page somebody has is never written over.
 
+  Four of them open by the key in their address, from a link in an email (`MishkaCommerce.Mail.LinkPages`), and are kept out of every
+  search engine. `"private_address"` in their `extra` tells the CMS that the address itself is a secret.
+
   Who keeps the storefront may have no right to the CMS's own pages, and still sees here which of the shop's are there.
   """
 
@@ -53,8 +56,47 @@ defmodule MishkaCommerce.Storefront.Pages do
       path: "#{@shop}/c/:slug",
       description: nil,
       blocks: ["commerce-collection", "commerce-filters", "commerce-product-list"]
+    },
+    %{
+      record: "commerce:order_link",
+      name: "Shop order",
+      title: "Your order",
+      path: "#{@shop}/order/:key",
+      description: nil,
+      blocks: ["commerce-order", "commerce-order-lines"]
+    },
+    %{
+      record: "commerce:pay_link",
+      name: "Shop pay an order",
+      title: "Pay now",
+      path: "#{@shop}/pay/:key",
+      description: nil,
+      blocks: ["commerce-order-pay", "commerce-order-lines"]
+    },
+    %{
+      record: "commerce:stop_link",
+      name: "Shop emails",
+      title: "Our emails",
+      path: "#{@shop}/emails/:key",
+      description: nil,
+      blocks: ["commerce-emails-stop"]
+    },
+    %{
+      record: "commerce:back_in_stock_link",
+      name: "Shop back in stock",
+      title: "Back in stock",
+      path: "#{@shop}/back-in-stock/:key",
+      description: nil,
+      blocks: ["commerce-back-in-stock"]
     }
   ]
+  @behind_links [
+    "commerce:order_link",
+    "commerce:pay_link",
+    "commerce:stop_link",
+    "commerce:back_in_stock_link"
+  ]
+  @unindexed [%{tag: "meta", attrs: %{"name" => "robots"}, content: "noindex, nofollow"}]
 
   @doc "The kinds of page the shop has, in their order, with the blocks each starts with."
   @spec kinds() :: [%{record: String.t(), title: String.t(), blocks: [String.t()]}]
@@ -91,8 +133,15 @@ defmodule MishkaCommerce.Storefront.Pages do
         layout_id: layout_id,
         active: true
       })
+      |> unlisted(page.record)
     end
   end
+
+  defp unlisted(page, record) when record in @behind_links,
+    do:
+      Map.merge(page, %{seo_tags: @unindexed, extra: Map.put(page.extra, "private_address", true)})
+
+  defp unlisted(page, _record), do: page
 
   @doc "Those of `definitions/1` the site has none of, wherever a person moved the ones it has: what a run of the installer writes."
   @spec missing(site()) :: [map()]
@@ -142,6 +191,16 @@ defmodule MishkaCommerce.Storefront.Pages do
     """
   end
 
+  defp template("commerce:" <> _behind_a_link = record, site) do
+    %{blocks: blocks} = Enum.find(@pages, &(&1.record == record))
+
+    """
+    <div class="mx-auto flex w-full max-w-xl flex-col gap-8 py-12">
+    #{Enum.map_join(blocks, "\n", &behind_link(&1, site))}
+    </div>
+    """
+  end
+
   defp foot(site) do
     """
       <div class="flex flex-wrap items-center justify-between gap-4 border-t border-edge pt-6 dark:border-edge-dark">
@@ -162,6 +221,18 @@ defmodule MishkaCommerce.Storefront.Pages do
         params={@query_params}
         current_user={assigns[:current_user]}
         page_source={assigns[:page_source]}
+      />\
+    """
+  end
+
+  defp behind_link(name, site) do
+    """
+      <.component
+        component_name="#{name}"
+        site="#{site}"
+        language={@page.language}
+        page_source={assigns[:page_source]}
+        preview={assigns[:preview_state]}
       />\
     """
   end
@@ -191,15 +262,18 @@ defmodule MishkaCommerce.Storefront.Pages do
   defp state(%{active: true}), do: :shown
   defp state(_stopped), do: :stopped
 
-  defp shown_path(%{record: "commerce:" <> what} = kind, language, site_id) do
+  defp shown_path(%{record: record} = kind, language, site_id) do
     path =
       if kind.page, do: kind.page.path, else: Enum.find(@pages, &(&1.record == kind.record)).path
 
     path
-    |> Address.filled(language, %{"slug" => "record-slug"}, site_id)
+    |> Address.filled(language, %{"slug" => "record-slug", "key" => "record-slug"}, site_id)
     |> to_string()
-    |> String.replace("record-slug", "{#{what}}")
+    |> String.replace("record-slug", "{#{captured(record)}}")
   end
+
+  defp captured(record) when record in @behind_links, do: "key"
+  defp captured("commerce:" <> what), do: what
 
   @doc "The pages of a store as they are now, each kind of `kinds/0` with its `page`, nil when there is none, shown or not."
   @spec all(String.t()) :: [map()]

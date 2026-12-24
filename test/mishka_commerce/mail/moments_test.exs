@@ -6,13 +6,14 @@ defmodule MishkaCommerce.Mail.MomentsTest do
   use MishkaCommerce.Test.Case, async: true
 
   import MishkaCommerce.Test.{Buyers, Catalogue, Mail, Sales}
+  import MishkaCommerce.Test.Storefront, only: [shop_pages: 1]
   import Swoosh.TestAssertions
 
   alias MishkaCommerce.Orders.Counting
   alias MishkaCommerce.Pay.Payment
   alias MishkaCommerce.Test.Stock, as: Shelf
 
-  defp kiln, do: world() |> store(:kiln) |> speaks(["en", "es"]) |> person(:owner)
+  defp kiln, do: world() |> store(:kiln) |> speaks(["en", "es"]) |> person(:owner) |> shop_pages()
 
   defp gives_back(world, name, amount) do
     %{id: id} = thing(world, name)
@@ -147,6 +148,7 @@ defmodule MishkaCommerce.Mail.MomentsTest do
         world
         |> store(:matcha)
         |> person(:owner)
+        |> shop_pages()
         |> customer(:yuki, email: "yuki@example.com")
         |> agrees(:yuki)
         |> sold(:bowl, email: "yuki@example.com")
@@ -179,7 +181,7 @@ defmodule MishkaCommerce.Mail.MomentsTest do
       assert ["backask"] = sent(world)
 
       assert_email_sent(fn %{text_body: text} ->
-        assert text =~ "/commerce/back-in-stock/confirm/"
+        assert text =~ "/shop/back-in-stock/"
       end)
     end
   end

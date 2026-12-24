@@ -6,6 +6,7 @@ defmodule MishkaCommerce.Mail.LettersTest do
   use MishkaCommerce.Test.Case, async: true
 
   import MishkaCommerce.Test.{Buyers, Mail, Sales}
+  import MishkaCommerce.Test.Storefront, only: [shop_pages: 1, shop_pages: 2]
   import Swoosh.TestAssertions
 
   alias Ash.ForbiddenField
@@ -15,7 +16,7 @@ defmodule MishkaCommerce.Mail.LettersTest do
 
   @storefront ["admin:dashboard:commerce:storefront"]
 
-  defp kiln, do: world() |> store(:kiln) |> person(:owner)
+  defp kiln, do: world() |> store(:kiln) |> person(:owner) |> shop_pages()
   defp sold_one(world), do: world |> sold(:mug, email: "mara@example.com") |> mails_go()
   defp confirmed(world), do: world |> letters("confirm") |> hd()
 
@@ -135,6 +136,25 @@ defmodule MishkaCommerce.Mail.LettersTest do
     world = mails_go(world)
     assert [%{state: :skipped, reason: reason}] = letters(world, "cart2")
     assert reason in [:stopped, :no_consent]
+  end
+
+  test "an email somebody must be able to stop waits for the page that stops it, one of an order does not" do
+    world =
+      kiln()
+      |> shop_pages(without: ["commerce:stop_link"])
+      |> customer(:mara, email: "mara@example.com")
+      |> agrees(:mara)
+
+    facts = %{once: "one", customer_id: thing(world, :mara).id, link: "https://shop.example/c"}
+    {:ok, _letter} = Mail.post(site_id(world), "cart1", facts)
+
+    assert [%{state: :skipped, reason: :no_stop_page}] = world |> mails_go() |> letters("cart1")
+    assert %{state: :sent} = world |> sold_one() |> confirmed()
+  end
+
+  test "the button of an email leads to the page of the site" do
+    kiln() |> sold(:mug, email: "mara@example.com", language: "en") |> mails_go()
+    assert_email_sent(fn email -> assert email.text_body =~ "/shop/order/" end)
   end
 
   test "an erased address takes its letters with it" do

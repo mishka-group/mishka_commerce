@@ -14,6 +14,7 @@ defmodule MishkaCommerce.Mail.Why do
     :no_longer,
     :no_consent,
     :stopped,
+    :no_stop_page,
     :plugin,
     :not_written,
     :not_configured,
@@ -39,6 +40,13 @@ defmodule MishkaCommerce.Mail.Why do
   def text(:no_longer), do: gettext("It was no longer needed when it was its turn.")
   def text(:no_consent), do: gettext("This buyer did not say yes to emails like this.")
   def text(:stopped), do: gettext("This buyer stopped emails like this.")
+
+  def text(:no_stop_page),
+    do:
+      gettext(
+        "The page where a buyer stops these emails is not shown. Show it on the page Storefront."
+      )
+
   def text(:plugin), do: gettext("A plugin of the store stopped it.")
   def text(:not_written), do: gettext("It could not be written. Look at the text of the email.")
   def text(:not_configured), do: gettext("The store has no email provider that is ready.")

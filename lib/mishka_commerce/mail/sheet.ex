@@ -69,6 +69,10 @@ defmodule MishkaCommerce.Mail.Sheet do
       field :why, String.t(), enforce: true
       field :label, String.t(), enforce: true
       field :href, String.t(), enforce: true
+
+      field :at_once, String.t(),
+        enforce: true,
+        doc: "What a mail program sends its one click to."
     end
   end
 end

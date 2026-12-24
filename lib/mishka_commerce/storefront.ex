@@ -21,6 +21,7 @@ defmodule MishkaCommerce.Storefront do
   """
 
   alias MishkaCommerce.Catalogue.{Collections, Product}
+  alias MishkaCommerce.Mail.LinkSource
   alias MishkaCommerce.Settings
 
   alias MishkaCommerce.Storefront.{
@@ -290,6 +291,25 @@ defmodule MishkaCommerce.Storefront do
       nil -> []
       visitor -> Policies.links(visitor, place)
     end
+  end
+
+  @doc """
+  What is behind the link of an email the page was opened by, for the blocks of one of `kinds`: in a list of one, or in an empty one on
+  any other page. In the preview of such a page, in `state`, it is an example (`MishkaCommerce.Mail.LinkSource.sample/3`).
+  """
+  @spec behind_link(String.t(), map(), String.t() | nil, [atom()]) :: [LinkSource.t()]
+  def behind_link(site_id, assigns, state, kinds) do
+    case assigns[:page_source] || example(site_id, assigns, state) do
+      %LinkSource{kind: kind} = source -> if kind in kinds, do: [source], else: []
+      _another_page -> []
+    end
+  end
+
+  defp example(_site_id, _assigns, nil), do: nil
+
+  defp example(site_id, assigns, state) do
+    with %Visitor{language: language} <- visitor(site_id, assigns),
+         do: LinkSource.sample(state, language, site_id)
   end
 
   @doc "Whether the store sells now. A paused one shows its products and sells none."

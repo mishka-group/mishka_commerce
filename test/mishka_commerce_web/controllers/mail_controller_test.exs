@@ -3,24 +3,32 @@
 # SPDX-License-Identifier: Apache-2.0
 
 defmodule MishkaCommerceWeb.MailControllerTest do
-  # Not async: `localhost` is served from the node's site cache (`MishkaCommerce.ConnCase`).
+  @moduledoc """
+  What is behind the links of an email: pages of the site, opened by a key alone. A link is followed as a browser follows it, and the page it
+  ends on is drawn by the blocks of the site.
+  """
+
+  # Not async: `localhost` is served from the node's site cache (`MishkaCommerce.ConnCase`),
+  # and a block is a module of the node.
   use MishkaCommerce.ConnCase, async: false
 
+  import MishkaCommerce.Test.Storefront, only: [furnished: 1, shop_pages: 1, shop_pages: 2]
   import Plug.Conn, only: [get_resp_header: 2]
 
+  alias MishkaCmsCore.Runtime.{HeadCodes, Languages, LiveViewHelpers, PageSource, Translations}
+  alias MishkaCmsCore.Runtime.States.WebRunTimeMetaDataState
   alias MishkaCommerce.Mail
-  alias MishkaCommerce.Mail.Letter
+  alias MishkaCommerce.Mail.{Hooks, Letter, LinkPages, Links}
   alias MishkaCommerce.Orders.Placing
   alias MishkaCommerce.Store.Mailboxes
+  alias MishkaCommerce.Storefront.{BlockSource, Pages}
   alias MishkaCommerce.Test.{Sales, World}
 
   @moduletag :store
 
   setup %{store: store} do
-    %{
-      guest: MishkaCmsCore.Test.Admin.build_conn_for_host(),
-      world: %World{here: :here, stores: %{here: store}}
-    }
+    world = %World{here: :here, stores: %{here: store}} |> furnished() |> shop_pages()
+    %{guest: MishkaCmsCore.Test.Admin.build_conn_for_host(), world: world}
   end
 
   defp placed(world, facts \\ []) do
@@ -38,25 +46,77 @@ defmodule MishkaCommerceWeb.MailControllerTest do
     key
   end
 
-  test "the order behind a link stands there without a word about its buyer", context do
+  defp stop_key(site) do
+    {:ok, key} =
+      Ash.transact(MishkaCommerce.Store.Mailbox, fn ->
+        Mailboxes.key("mara@example.com", site.id)
+      end)
+
+    key
+  end
+
+  defp led(conn, status) do
+    assert conn.status == status
+    refute conn.resp_body =~ ~r/<(h1|form|main|style)/
+    assert ["no-store"] = get_resp_header(conn, "cache-control")
+    assert ["no-referrer"] = get_resp_header(conn, "referrer-policy")
+    [location] = get_resp_header(conn, "location")
+    location
+  end
+
+  defp source(location, context), do: asked(location, context).source
+
+  defp asked(location, %{site: site}) do
+    %URI{path: path, query: query} = URI.parse(location)
+    assert {:ok, %{record: record}, captured} = WebRunTimeMetaDataState.resolve(path, site.name)
+    page = Enum.find(Pages.definitions(site), &(&1.extra["record"] == record))
+    params = Map.merge(URI.decode_query(query || ""), captured)
+
+    given =
+      PageSource.given(%{path: page.path, section: "commerce", language: params["lang"]},
+        site_id: site.id,
+        extra: page.extra,
+        params: params
+      )
+
+    assert {:reply, :halt, %{source: source}} = Hooks.Page.Source.call(given)
+
+    %{site: site, page: page, params: params, source: source}
+  end
+
+  defp drawn(location, context) do
+    %{site: site, page: page, params: params, source: source} = asked(location, context)
+    :ok = Translations.put_site(site.id)
+    Languages.speak(params["lang"])
+
+    for name <- BlockSource.dependencies(page.template), into: "" do
+      %{
+        __changed__: nil,
+        component_name: name,
+        site: site.name,
+        language: params["lang"],
+        params: params,
+        page_source: source
+      }
+      |> LiveViewHelpers.component()
+      |> rendered_to_string()
+    end
+  end
+
+  test "the page of an order shows it without a word about its buyer", context do
     order = placed(context.world, customer_name: "Mara Kiln")
-    conn = get(context.guest, "/commerce/emails/order/" <> key(context.site, order))
-    html = html_response(conn, 200)
+    old = "/commerce/emails/order/" <> key(context.site, order)
+    html = context.guest |> get(old) |> led(302) |> drawn(context)
 
     assert html =~ order.number
     assert html =~ "Mug"
     refute html =~ "mara@example.com"
     refute html =~ "Mara"
-    assert ["no-store"] = get_resp_header(conn, "cache-control")
-    assert ["no-referrer"] = get_resp_header(conn, "referrer-policy")
-    assert [policy] = get_resp_header(conn, "content-security-policy")
-    [_all, nonce] = Regex.run(~r/style-src 'nonce-([^']+)'/, policy)
-    assert html =~ ~s(<style nonce="#{nonce}">)
   end
 
-  test "the page says where the order is, as the button Track the parcel promises", context do
+  test "it says where the order is, as the button Track the parcel promises", context do
     order = placed(context.world)
-    path = "/commerce/emails/order/" <> key(context.site, order)
+    old = "/commerce/emails/order/" <> key(context.site, order)
 
     for {facts, said} <- [
           {%{stage: :shipped}, "It is on its way."},
@@ -64,41 +124,104 @@ defmodule MishkaCommerceWeb.MailControllerTest do
           {%{state: :ended}, "This order was cancelled."}
         ] do
       Ash.Seed.update!(order, facts)
-      assert context.guest |> get(path) |> html_response(200) =~ said
+      assert context.guest |> get(old) |> led(302) |> drawn(context) =~ said
     end
   end
 
-  test "a wrong key is a page that says so", %{guest: guest} do
-    assert guest |> get("/commerce/emails/order/nothing") |> html_response(404) =~ "does not work"
+  test "a key of no order, or of another store's, is an address the site does not have",
+       context do
+    other = MishkaCommerce.Test.open(create_site!())
+    theirs = placed(%World{here: :here, stores: %{here: other}})
+
+    for key <- ["nothing", key(other.site, theirs)], kind <- ["order", "pay"] do
+      location = context.guest |> get("/commerce/emails/#{kind}/#{key}") |> led(302)
+      assert source(location, context) == PageSource.missing()
+    end
+  end
+
+  test "a page a seller moved is where every link leads, and one that is not shown leads to the shop",
+       %{guest: guest, site: site, world: world} do
+    key = key(site, placed(world))
+
+    shop_pages(world,
+      at: %{"commerce:order_link" => "/:lang/mine/:key"},
+      without: ["commerce:pay_link"]
+    )
+
+    assert Links.order(key, "en", site.id) =~ "/mine/" <> key
+    assert guest |> get("/commerce/emails/order/" <> key) |> led(302) == "/mine/" <> key
+    assert guest |> get("/commerce/emails/pay/" <> key) |> led(302) == "/shop"
+    assert guest |> post("/commerce/emails/pay/" <> key, %{"way" => "x"}) |> led(303) == "/shop"
+  end
+
+  test "the page is kept nowhere, tells nobody where a visitor came from and holds no script of the site",
+       %{site: site, world: world} do
+    key = key(site, placed(world))
+
+    for kind <- [:order, :pay, :stop, :confirm] do
+      path = LinkPages.address(kind, key, "en", site.id)
+      policy = "default-src 'self'; form-action 'self'; img-src https:"
+
+      conn =
+        %{build_conn(:get, path) | assigns: %{current_site: site}}
+        |> Plug.Conn.put_resp_header("content-security-policy", policy)
+        |> Hooks.Page.Headers.call()
+        |> elem(1)
+
+      assert get_resp_header(conn, "cache-control") == ["no-store"]
+      assert get_resp_header(conn, "referrer-policy") == ["no-referrer"]
+      assert get_resp_header(conn, "x-robots-tag") == ["noindex, nofollow"]
+      [policy] = get_resp_header(conn, "content-security-policy")
+      assert policy =~ "form-action 'self' https:;" == (kind == :pay)
+
+      head = %{HeadCodes.given(site.id, path, %{path: path}, "n") | items: [:script]}
+      assert {:reply, :halt, %{items: []}} = Hooks.Page.Head.call(head)
+      assert {:reply, %{items: [:script]}} = Hooks.Page.Head.call(%{head | path: "/shop"})
+    end
+
+    shop = %{build_conn(:get, "/shop") | assigns: %{current_site: site}}
+    assert Hooks.Page.Headers.call(shop) == {:reply, shop}
   end
 
   test "looking at the stop page stops nothing, one press does, and another lets them come again",
-       %{guest: guest, site: site} do
-    {:ok, key} =
-      Ash.transact(MishkaCommerce.Store.Mailbox, fn ->
-        Mailboxes.key("mara@example.com", site.id)
-      end)
+       %{guest: guest, site: site} = context do
+    old = "/commerce/emails/stop/" <> stop_key(site)
 
-    path = "/commerce/emails/stop/" <> key
-
-    assert guest |> get(path) |> html_response(200) =~ "Stop these emails"
+    html = guest |> get(old) |> led(302) |> drawn(context)
+    assert html =~ "Stop these emails"
+    assert [press] = Regex.run(~r/<form[^>]* action="([^"]+)"/, html, capture: :all_but_first)
     refute Mailboxes.quiet?("mara@example.com", site.id)
 
-    assert guest |> post(path, %{"List-Unsubscribe" => "One-Click"}) |> html_response(200)
+    html = guest |> post(press, %{}) |> led(303) |> drawn(context)
     assert Mailboxes.quiet?("mara@example.com", site.id)
+    assert html =~ "Send them again"
 
-    assert guest |> post(path, %{"again" => "yes"}) |> html_response(200)
+    guest |> post(press, %{"again" => "yes"}) |> led(303)
     refute Mailboxes.quiet?("mara@example.com", site.id)
   end
 
-  test "a key nobody has reads as one that worked", %{guest: guest} do
-    html = guest |> post("/commerce/emails/stop/nobody", %{}) |> html_response(200)
+  test "the one click of a mail program stops them, and is sent nowhere else", %{
+    guest: guest,
+    site: site
+  } do
+    path = "/commerce/emails/stop/" <> stop_key(site)
+    assert guest |> post(path, %{"List-Unsubscribe" => "One-Click"}) |> response(200) == ""
+    assert Mailboxes.quiet?("mara@example.com", site.id)
+  end
+
+  test "a key nobody has reads as one that worked", %{guest: guest} = context do
+    html = guest |> post("/commerce/emails/stop/nobody", %{}) |> led(303) |> drawn(context)
     assert html =~ "no more emails like this"
   end
 
   test "an order with nothing to pay offers no way to pay", context do
-    order = placed(context.world)
-    conn = get(context.guest, "/commerce/emails/pay/" <> key(context.site, order))
-    refute html_response(conn, 200) =~ "<form"
+    old = "/commerce/emails/pay/" <> key(context.site, placed(context.world))
+    refute context.guest |> get(old) |> led(302) |> drawn(context) =~ "<form"
+  end
+
+  test "looking at the question of an address says no yes", context do
+    old = "/commerce/back-in-stock/confirm/nobody"
+    assert context.guest |> get(old) |> led(302) |> drawn(context) =~ "Is this your address?"
+    assert context.guest |> post(old, %{}) |> led(303) |> drawn(context) =~ "Thank you."
   end
 end

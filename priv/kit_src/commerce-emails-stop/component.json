@@ -1,0 +1,28 @@
+{
+  "name": "commerce-emails-stop",
+  "description": "Asks whether the emails of the shop stop, and lets them come again. It is where the link at the foot of an email leads.",
+  "type": "media",
+  "icon": "mail",
+  "visitor": true,
+  "attrs": [
+    {
+      "name": "preview",
+      "type": "any",
+      "default": null,
+      "doc": "The state the page is previewed in, as the page has it in @preview_state. A visitor's page has none."
+    }
+  ],
+  "slots": [],
+  "helpers": [
+    {
+      "name": "behind",
+      "args": "assigns",
+      "code": "MishkaCommerce.Storefront.behind_link(site_id(), assigns, assigns[:preview], [:stop])"
+    },
+    {
+      "name": "said",
+      "args": "done",
+      "code": "case done do\n  :stopped -> t(\"You get no more emails like this from us.\")\n  :again -> t(\"You get our emails again.\")\n  _asked -> t(\"Do you want no more emails like this?\")\nend"
+    }
+  ]
+}

@@ -18,6 +18,8 @@ defmodule MishkaCommerce.Mail.Sample do
   @doc "What the sample email `kind` is about, for `MishkaCommerce.Mail.Writer.sheet/4`."
   @spec about(Kind.t(), String.t(), String.t()) :: Writer.about()
   def about(kind, language, site_id) do
+    shop = Links.shop(language, site_id)
+
     %{
       site_id: site_id,
       language: language,
@@ -25,8 +27,8 @@ defmodule MishkaCommerce.Mail.Sample do
       bought: Words.speaking(language, site_id, fn -> bought(language, site_id) end),
       words: %{},
       days: Unpaid.days(site_id),
-      link: Links.shop(language, site_id),
-      stop: if(Kind.stoppable?(kind), do: Links.shop(language, site_id)),
+      link: shop,
+      stop: if(Kind.stoppable?(kind), do: %{href: shop, at_once: shop}),
       sample: true
     }
   end

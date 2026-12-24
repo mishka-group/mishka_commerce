@@ -1,0 +1,28 @@
+<dl
+  :for={link <- behind(assigns)}
+  :if={link.lines != [] or link.rows != []}
+  {@rest}
+  data-role="commerce-order-lines"
+  class="flex flex-col text-fg dark:text-fg-dark"
+>
+  <div
+    :for={line <- link.lines}
+    class="flex justify-between gap-4 border-t border-edge py-3 dark:border-edge-dark"
+  >
+    <dt class="min-w-0 break-words">
+      <bdi>{line.name}</bdi> <span class="whitespace-nowrap">&times;&nbsp;{line.quantity}</span>
+      <span :if={line[:note]} class="block text-sm text-dim dark:text-dim-dark"><bdi>{line.note}</bdi></span>
+    </dt>
+    <dd class="flex-none text-end"><bdi>{line.amount}</bdi></dd>
+  </div>
+  <div
+    :for={row <- link.rows}
+    class={[
+      "flex justify-between gap-4 border-t border-edge py-3 dark:border-edge-dark",
+      row.strong && "font-bold"
+    ]}
+  >
+    <dt class={!row.strong && "text-dim dark:text-dim-dark"}><bdi>{row.label}</bdi></dt>
+    <dd class="min-w-0 text-end break-words whitespace-pre-line"><bdi>{row.value}</bdi></dd>
+  </div>
+</dl>

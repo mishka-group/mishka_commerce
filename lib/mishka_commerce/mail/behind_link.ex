@@ -34,9 +34,9 @@ defmodule MishkaCommerce.Mail.BehindLink do
     |> Ash.read_one!(tenant: site_id, authorize?: false)
   end
 
-  @doc "What the page of an order shows: the lines and the amounts of a confirmation, and what is still to pay."
-  @spec told(struct(), struct()) :: %{lines: [map()], rows: [map()]}
-  def told(%{language: language, site_id: site_id}, order) do
+  @doc "What the page of an order shows in `language`: the lines and the amounts of a confirmation, and what is still to pay."
+  @spec told(struct(), String.t()) :: %{lines: [map()], rows: [map()]}
+  def told(%{site_id: site_id} = order, language) do
     kind = %{key: if(Amounts.given_back?(order), do: "refund", else: place(order)), items: true}
     about = %{order: order, site_id: site_id}
 
@@ -78,10 +78,10 @@ defmodule MishkaCommerce.Mail.BehindLink do
 
   @doc "The page of the provider where it is paid, by one of `ways/1`."
   @spec pay(struct(), struct(), String.t()) :: {:ok, String.t()} | :error
-  def pay(%{key: key, site_id: site_id}, order, way) do
+  def pay(%{key: key, language: language, site_id: site_id}, order, way) do
     with true <- Enum.any?(ways(order), &(&1.key == way)),
          {:ok, %{url: "https://" <> _host = url}} <-
-           Paying.link(order, way, Links.order(key, site_id)) do
+           Paying.link(order, way, Links.order(key, language, site_id)) do
       {:ok, url}
     else
       _none -> :error
