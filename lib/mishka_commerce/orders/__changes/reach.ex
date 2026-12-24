@@ -171,7 +171,7 @@ defmodule MishkaCommerce.Orders.Changes.Reach do
   defp written(_there_already, order), do: {:ok, order}
 
   defp unpaid(%{step_key: "paid", payment_state: state}) when state in [:on_delivery, :part_paid],
-    do: %{facts: %{"unpaid" => true}}
+    do: %{facts: %{"payment_state" => to_string(state)}}
 
   defp unpaid(_order), do: %{}
 

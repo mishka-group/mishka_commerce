@@ -92,7 +92,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShipmentTest do
     page = unmarked(render(open(site, world)))
     assert has_element?(open(site, world), "#commerce-parcel-scans", "Packed")
     refute has_element?(open(site, world), "#commerce-parcel-scans", "Lost")
-    tokyo = at |> DateTime.shift_zone!("Asia/Tokyo") |> MishkaCmsCore.Localized.datetime()
+    tokyo = at |> DateTime.shift_zone!("Asia/Tokyo") |> MishkaCmsCore.Localized.datetime(:yMMMdHm)
     assert page =~ unmarked(tokyo)
   end
 

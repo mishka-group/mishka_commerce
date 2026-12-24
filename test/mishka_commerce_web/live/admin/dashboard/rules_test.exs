@@ -228,7 +228,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.RulesTest do
   test "an address of a rule that is deleted says so, and shows no other", context do
     rule!(context.store, %{name: "One"})
     gone = rule!(context.store, %{name: "Two"})
-    MishkaCommerce.archive_rule!(gone, tenant: context.store.site_id, authorize?: false)
+    MishkaCommerce.archive_rule!(gone, tenant: context.store.site.id, authorize?: false)
     view = open(context.keeper, @path <> "?rule=#{gone.id}")
     assert words(view, "commerce-rules-gone") =~ "This rule is deleted"
     refute has_element?(view, "[data-testid=commerce-rules-chosen]")
