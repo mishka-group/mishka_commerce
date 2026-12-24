@@ -17,7 +17,16 @@ defmodule MishkaCommerce.Test.ProviderTest do
   end
 
   defp at_the_same_point(provider, payment, minor) do
-    :ok = :sys.suspend(provider)
+    test = self()
+
+    Provider.set(provider,
+      at:
+        {"refunds",
+         fn ->
+           send(test, {:there, self()})
+           receive do: (:go_on -> :ok)
+         end}
+    )
 
     asks =
       for n <- 1..2 do
@@ -32,27 +41,14 @@ defmodule MishkaCommerce.Test.ProviderTest do
         end)
       end
 
-    step(provider, asks)
+    there =
+      for _n <- 1..2 do
+        assert_receive {:there, asker}
+        asker
+      end
+
+    Enum.each(there, &send(&1, :go_on))
     Task.await_many(asks)
-  end
-
-  defp step(provider, asks) do
-    all_wait(provider, asks)
-    :ok = :sys.resume(provider)
-
-    if Enum.any?(asks, &Process.alive?(&1.pid)) do
-      :ok = :sys.suspend(provider)
-      step(provider, asks)
-    end
-  end
-
-  defp all_wait(provider, asks) do
-    {:message_queue_len, waiting} = Process.info(provider, :message_queue_len)
-
-    if waiting < Enum.count(asks, &Process.alive?(&1.pid)) do
-      :erlang.yield()
-      all_wait(provider, asks)
-    end
   end
 
   test "it counts two refunds asked at the same point", %{provider: provider, payment: payment} do
