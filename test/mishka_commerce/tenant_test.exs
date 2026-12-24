@@ -7,6 +7,7 @@ defmodule MishkaCommerce.TenantTest do
     domain: MishkaCommerce,
     except: [
       MishkaCommerce.Catalogue.KeptEdit,
+      MishkaCommerce.Custom.FieldValue,
       MishkaCommerce.EventLog,
       MishkaCommerce.Pay.InboxEvent,
       MishkaCommerce.Pay.WebhookRejection
@@ -43,7 +44,7 @@ defmodule MishkaCommerce.TenantTest do
   }
 
   alias MishkaCommerce.Buyers.{Segment, SegmentMember}
-  alias MishkaCommerce.Custom.{Field, FieldValue, RecordType, TypeRecord}
+  alias MishkaCommerce.Custom.{Field, RecordType, Rule, RuleRun, TypeRecord}
   alias MishkaCommerce.Delivery.{Box, LocalDelivery, PickupPoint}
   alias MishkaCommerce.Delivery.{ShippingRate, ShippingZone, ZoneCountry}
   alias MishkaCommerce.Extend.{ApiKey, PluginDay, PluginSettings, Webhook, WebhookDelivery}
@@ -332,12 +333,24 @@ defmodule MishkaCommerce.TenantTest do
   def row(Field, store),
     do: Factory.create!(store, Field, %{record: :collection, name: "Glaze"}, action: :add)
 
-  def row(FieldValue, store) do
-    row(Field, store)
-    season = %{name: "Winter", kind: :hand, custom: %{"custom.glaze" => "Oat"}}
-    Factory.create!(store, Collection, season)
-    [value] = Ash.read!(FieldValue, as_system(store))
-    value
+  def row(Rule, store) do
+    rule = %{name: "Hold", event: "order.paid", steps: [%{"field" => "hold"}]}
+    Factory.create!(store, Rule, rule, action: :add)
+  end
+
+  def row(RuleRun, store) do
+    rule = row(Rule, store)
+
+    heard = %{
+      rule_id: rule.id,
+      event: rule.event,
+      subject: :order,
+      record_id: Ash.UUIDv7.generate(),
+      heard: "order.paid:one",
+      steps: rule.steps
+    }
+
+    Factory.create!(store, RuleRun, heard, action: :system_open)
   end
 
   def row(RecordType, store) do

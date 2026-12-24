@@ -297,7 +297,6 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Draft do
   defp kind(row, %{"kind" => %{} = kind}), do: %{row | "kind" => StructFields.wrapped(kind)}
   defp kind(row, _no_kind), do: row
 
-  # A switch nobody touched posts "false" as well, and stays unanswered.
   defp custom(%{"custom" => held} = row, %{"custom" => %{} = typed}) do
     answers = Map.reject(typed, fn {key, value} -> value == "false" and is_nil(held[key]) end)
     %{row | "custom" => Map.merge(held, answers)}

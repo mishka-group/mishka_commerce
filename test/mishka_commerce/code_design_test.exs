@@ -40,6 +40,14 @@ defmodule MishkaCommerce.CodeDesignTest do
     {MishkaCommerce.Buyers.Customer, :custom} => "the admin's own fields: a schema as data (#56)",
     {MishkaCommerce.Buyers.Segment, :conditions} =>
       "`Condition.builder/1` with the fields of the store",
+    {MishkaCommerce.Custom.FieldsForm, :custom} =>
+      "a form with no table: `Changes.SaveIntoRecord` gives it to the record, which checks each value",
+    {MishkaCommerce.Custom.Rule, :conditions} =>
+      "`Condition.builder/1` with what its event can ask, by `Validations.Parts`",
+    {MishkaCommerce.Custom.Rule, :steps} =>
+      "`Condition.builder/1` with what its event can do, by `Validations.Parts`",
+    {MishkaCommerce.Custom.RuleRun, :conditions} => "those of its rule, as they were",
+    {MishkaCommerce.Custom.RuleRun, :steps} => "those of its rule, as they were",
     {MishkaCommerce.Extend.PluginSettings, :values} =>
       "the struct its plugin named, asked by `Validations.FittingSettings`",
     {MishkaCommerce.Mail.Letter, :words} =>

@@ -46,7 +46,8 @@ defmodule MishkaCommerce.Custom.Field do
     extensions: [AshEvents.Events, AshOban, GuardedStruct.AshResource],
     fragments: [
       MishkaCommerce.Resources.Fragments.ExtendPolicies,
-      MishkaCommerce.Resources.Fragments.EditedByPeople
+      MishkaCommerce.Resources.Fragments.EditedByPeople,
+      MishkaCommerce.Custom.Fragments.FieldScreen
     ]
 
   use Gettext, backend: MishkaCmsCore.Gettext
@@ -211,6 +212,9 @@ defmodule MishkaCommerce.Custom.Field do
 
       validate attribute_equals(:erase_at, nil),
         message: dgettext_noop("errors", "is being deleted for good")
+
+      validate attribute_equals(:type_id, nil),
+        message: dgettext_noop("errors", "comes back with its record type")
 
       change set_attribute(:archived_at, nil)
     end
@@ -399,6 +403,11 @@ defmodule MishkaCommerce.Custom.Field do
 
   calculations do
     calculate :name_key, :string, expr(fragment("lower(?)", name))
+
+    calculate :filled, :map, MishkaCommerce.Custom.Calculations.Filled do
+      public? true
+      description "How many records have a value in it, and how many there are."
+    end
   end
 
   identities do

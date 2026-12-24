@@ -29,7 +29,7 @@ You answer before it happens. A plugin that fails, or is too slow, refuses. The 
 | `commerce:customer:before_merge` | now | Before two buyers become one | nothing |
 | `commerce:search:before_query` | now | Before the shop is searched | `query` |
 | `commerce:email:before_send` | now | Before an email leaves | `subject`, `body` |
-| `commerce:fields:before_save` | not yet | Before custom fields are saved | nothing |
+| `commerce:fields:before_save` | now | Before custom fields are saved | nothing |
 | `commerce:io:before_import` | not yet | Before a file is imported | `rows` |
 | `commerce:io:before_export` | not yet | Before a file is exported | `rows` |
 | `commerce:extend:before_switch_off` | now | Before a plugin is turned off in a store | nothing |
@@ -113,9 +113,9 @@ It happened. What you answer is not read. The contract is [notice](notice.md).
 | `commerce:emails:kinds` | now | An email the store sends | [email](email.md) |
 | `commerce:emails:words` | now | A word in the text of an email | [email_word](email_word.md) |
 | `commerce:emails:channels` | now | A way to write to a buyer | [email_channel](email_channel.md) |
-| `commerce:fields:kinds` | not yet | A kind of custom field | - |
+| `commerce:fields:kinds` | now | A kind of custom field | [field_kind](field_kind.md) |
 | `commerce:fields:records` | not yet | A record with custom fields | - |
-| `commerce:rules:parts` | not yet | A part of an automatic rule | - |
+| `commerce:rules:parts` | now | A part of an automatic rule | [rule_part](rule_part.md) |
 | `commerce:io:formats` | not yet | A file format | - |
 | `commerce:io:sources` | not yet | A source to import from | - |
 | `commerce:plan:meters` | not yet | A meter of the plan | - |

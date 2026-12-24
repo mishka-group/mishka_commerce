@@ -756,6 +756,19 @@ defmodule MishkaCommerce.Catalogue.Product do
       argument :language, :string, allow_nil?: false
     end
 
+    calculate :is_tagged, :boolean do
+      description "Whether it has the tag, however its letters are written."
+      argument :tag, :string, allow_nil?: false, constraints: [max_length: 200]
+
+      calculation expr(
+                    fragment(
+                      "EXISTS (SELECT 1 FROM unnest(?) AS t(tag) WHERE lower(t.tag) = lower(?))",
+                      tags,
+                      ^arg(:tag)
+                    )
+                  )
+    end
+
     calculate :sold_lately, :integer do
       description """
       What the store `site_id` sent of it in the last 30 days, counted down as the shelf does: the least is the best. The sales

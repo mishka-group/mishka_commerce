@@ -37,7 +37,7 @@ store's switch, the event and the checks come with it.
 | `commerce:emails:channels` | now | `MishkaCommerce.Plugin.EmailChannel` |
 | `commerce:fields:kinds` | now | `MishkaCommerce.Plugin.FieldKind` |
 | `commerce:fields:records` | not yet | - |
-| `commerce:rules:parts` | not yet | - |
+| `commerce:rules:parts` | now | `MishkaCommerce.Plugin.RulePart` |
 | `commerce:io:formats` | not yet | - |
 | `commerce:io:sources` | not yet | - |
 | `commerce:plan:meters` | not yet | - |
@@ -268,6 +268,82 @@ defmodule MyShop.ColourTest do
     value: "#5b57d6",
     wrong: "mauve",
     async: true
+end
+```
+
+## A part of a rule
+
+Something the "if" of a rule looks at:
+
+```elixir
+defmodule MyShop.Heavy do
+  @moduledoc "How heavy an order is, for the \"if\" of a rule."
+
+  use MishkaCommerce.Plugin.RulePart,
+    part: :condition,
+    key: "my_shop.heavy",
+    label: "Weight of the order",
+    summary: "What all of its products weigh together.",
+    icon: "box"
+
+  import Ash.Expr
+
+  @impl true
+  def asks(_site_id),
+    do: %{kind: :number, min: 0, max: 1000, unit: "kg", ops: [{"is over", "over"}]}
+
+  @impl true
+  def holds("over", kilos, _site_id),
+    do: expr(sum(lines, field: :weight_grams) > ^(kilos * 1000))
+end
+```
+
+- `asks/1` says what stands beside it, as for a segment.
+- `holds/3` is an Ash expression over the order, or over the product with `about: :product`. Put a typed value in with `^`.
+
+```elixir
+defmodule MyShop.HeavyTest do
+  use MishkaCommerce.Test.RulePartCase, plugin: MyShop.Heavy, op: "over", value: 20, async: true
+end
+```
+
+And something its "then" does:
+
+```elixir
+defmodule MyShop.AskColleague do
+  @moduledoc "Asks a colleague to look at the order, for the \"then\" of a rule."
+
+  use MishkaCommerce.Plugin.RulePart,
+    part: :step,
+    key: "my_shop.ask_colleague",
+    label: "Ask a colleague",
+    summary: "Writes their name into the history of the order.",
+    icon: "user"
+
+  @impl true
+  def asks(_site_id), do: %{kind: :text}
+
+  @impl true
+  def run(colleague, %{order: order, context: context}, site_id) do
+    opts = [tenant: site_id, authorize?: false, context: context]
+
+    case MishkaCommerce.note_on_order(order.id, "#{colleague}, please look at it", opts) do
+      {:ok, _note} -> :ok
+      {:error, _error} -> {:error, "The note could not be written."}
+    end
+  end
+end
+```
+
+- `run/3` runs in a job, after what happened is saved. It answers `:ok`, or `{:error, sentence}`: the seller reads the sentence and can
+  try the run again.
+- It may be asked once more for one run when the server stopped in the middle. `about.run_id` is what you do a thing once by.
+- `about.context` goes to every action of Commerce you call. What a rule did is told with `by_rule`, and starts no other rule.
+- Switched off, a condition holds for nothing and a step fails with a sentence.
+
+```elixir
+defmodule MyShop.AskColleagueTest do
+  use MishkaCommerce.Test.RulePartCase, plugin: MyShop.AskColleague, value: "Anna", async: true
 end
 ```
 

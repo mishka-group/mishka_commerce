@@ -45,5 +45,23 @@ defmodule MishkaCommerce.Custom.Domain do
     end
 
     resource MishkaCommerce.Custom.FieldsForm
+    resource MishkaCommerce.Custom.LookAt
+
+    resource MishkaCommerce.Custom.Rule do
+      define :list_rules, action: :read
+      define :get_rule, action: :every, get_by: [:id]
+      define :add_rule, action: :add
+      define :update_rule, action: :update
+      define :turn_rule, action: :turn, args: [:on]
+      define :archive_rule, action: :archive
+      define :restore_rule, action: :restore
+      define :rules_listening, action: :system_listening, args: [:event]
+    end
+
+    resource MishkaCommerce.Custom.RuleRun do
+      define :rule_runs, action: :read
+      define :get_rule_run, action: :read, get_by: [:id]
+      define :try_rule_again, action: :again
+    end
   end
 end

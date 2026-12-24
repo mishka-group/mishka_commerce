@@ -19,7 +19,8 @@ defmodule MishkaCommerce.Custom.TypeRecord do
     extensions: [AshEvents.Events, GuardedStruct.AshResource],
     fragments: [
       MishkaCommerce.Resources.Fragments.ExtendPolicies,
-      MishkaCommerce.Resources.Fragments.EditedByPeople
+      MishkaCommerce.Resources.Fragments.EditedByPeople,
+      MishkaCommerce.Custom.Fragments.RecordScreen
     ]
 
   use Gettext, backend: MishkaCmsCore.Gettext

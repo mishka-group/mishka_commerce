@@ -26,7 +26,8 @@ defmodule MishkaCommerce.Custom.RecordType do
     extensions: [AshEvents.Events, GuardedStruct.AshResource],
     fragments: [
       MishkaCommerce.Resources.Fragments.ExtendPolicies,
-      MishkaCommerce.Resources.Fragments.EditedByPeople
+      MishkaCommerce.Resources.Fragments.EditedByPeople,
+      MishkaCommerce.Custom.Fragments.TypeScreen
     ]
 
   use Gettext, backend: MishkaCmsCore.Gettext
@@ -178,6 +179,11 @@ defmodule MishkaCommerce.Custom.RecordType do
 
   calculations do
     calculate :name_key, :string, expr(fragment("lower(?)", name))
+
+    calculate :used, :map, MishkaCommerce.Custom.Calculations.TypeUse do
+      public? true
+      description "Its records, and how many records of the store picked one."
+    end
   end
 
   identities do
