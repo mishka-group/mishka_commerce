@@ -1,0 +1,59 @@
+<section
+  :if={@shown && not @shown.empty}
+  {@rest}
+  data-role="commerce-cart-summary"
+  aria-label={t("The total")}
+  class="flex flex-col gap-4 rounded-2xl border border-edge bg-surface p-4 text-fg sm:p-6 dark:border-edge-dark dark:bg-surface-dark dark:text-fg-dark"
+>
+  <ul
+    :if={@shown.depth == :checkout}
+    role="list"
+    class="flex flex-col gap-2 border-b border-edge pb-4 text-sm dark:border-edge-dark"
+  >
+    <li :for={line <- @shown.lines} class="flex justify-between gap-4">
+      <span class="min-w-0 break-words">
+        <bdi>{line.name}</bdi>
+        <bdi :if={line.options} class="text-dim dark:text-dim-dark">{line.options}</bdi>
+        <span class="text-dim dark:text-dim-dark">× {MishkaCmsCore.Localized.number(line.quantity)}</span>
+        <span :if={line.trouble} class="block text-warn-ink dark:text-warn-ink-dark">{line.trouble}</span>
+      </span>
+      <bdi :if={line.total} class="flex-none">{line.total}</bdi>
+    </li>
+    <li :if={@shown.cart_href}>
+      <.link
+        navigate={@shown.cart_href}
+        class="inline-flex min-h-11 items-center text-sm text-brand underline underline-offset-4 dark:text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
+      >{t("Change your cart")}</.link>
+    </li>
+  </ul>
+  <dl class="flex flex-col gap-2 text-sm">
+    <div
+      :for={row <- @shown.sums}
+      data-role={"commerce-sum-" <> row.key}
+      class="flex justify-between gap-4"
+    >
+      <dt class="text-dim dark:text-dim-dark"><bdi>{row.label}</bdi></dt>
+      <dd><bdi>{row.text}</bdi></dd>
+    </div>
+    <div class="flex items-baseline justify-between gap-4 border-t border-edge pt-3 text-base font-semibold dark:border-edge-dark">
+      <dt>{(@shown.total_later && t("Total so far")) || t("Total")}</dt>
+      <dd data-role="commerce-total" class="text-xl"><bdi>{@shown.total}</bdi></dd>
+    </div>
+  </dl>
+  <p :if={@shown.delivery_free_from} class="text-sm text-dim dark:text-dim-dark">
+    {t("%{amount} more and the delivery is free.", amount: @shown.delivery_free_from)}
+  </p>
+  <.link
+    :if={@shown.depth == :cart and is_nil(@shown.trouble) and @shown.checkout_href}
+    navigate={@shown.checkout_href}
+    data-role="commerce-to-checkout"
+    class="flex min-h-12 w-full items-center justify-center rounded-xl bg-fg px-6 text-base font-semibold text-page dark:bg-fg-dark dark:text-page-dark disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
+  >{t("Go to the checkout")}</.link>
+  <p
+    :if={@shown.depth == :cart and @shown.trouble}
+    role="status"
+    class="text-sm text-warn-ink dark:text-warn-ink-dark"
+  >
+    {@shown.trouble}
+  </p>
+</section>

@@ -1,0 +1,33 @@
+{
+  "name": "commerce-cart",
+  "description": "The things in the cart: how many of each, what they cost, and a sentence beside one whose price changed or that cannot be bought any more.",
+  "type": "media",
+  "icon": "bag",
+  "visitor": true,
+  "stateful": true,
+  "buyer": true,
+  "attrs": [],
+  "slots": [],
+  "helpers": [
+    {
+      "name": "mount",
+      "args": "socket",
+      "code": "MishkaCommerce.Carts.Blocks.mount(socket)"
+    },
+    {
+      "name": "update",
+      "args": "_assigns, socket",
+      "code": "MishkaCommerce.Carts.Blocks.update(socket, site_id())"
+    },
+    {
+      "name": "handle_event",
+      "args": "press, typed, socket",
+      "code": "MishkaCommerce.Carts.Blocks.pressed(\"commerce-cart\", press, typed, socket, site_id())"
+    },
+    {
+      "name": "take_out",
+      "args": "id, target",
+      "code": "Phoenix.LiveView.JS.push(\"set\", value: %{\"variant_id\" => id, \"quantity\" => 0}, target: target)\n|> Phoenix.LiveView.JS.focus(to: \"#commerce-cart-title\")"
+    }
+  ]
+}

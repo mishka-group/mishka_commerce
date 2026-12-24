@@ -24,21 +24,29 @@ defmodule MishkaCommerce.Stock.Keep do
   @spec settle(Hold.t(), %{String.t() => Units.wanted()}, String.t()) ::
           :ok | {:short, [String.t()]}
   def settle(hold, wanted, site_id) do
-    kept = kept(hold, site_id)
-    levels = Levels.read(Map.keys(wanted), site_id)
-    ids = Enum.sort(Enum.uniq(Map.keys(wanted) ++ Map.keys(kept)))
-
-    needs =
-      for id <- ids,
-          {units, ahead} = want(wanted[id]),
-          need = units - Enum.sum(Map.values(kept[id] || %{})),
-          need != 0,
-          do: %{id: id, need: need, ahead: ahead, levels: levels[id] || [], kept: kept[id] || %{}}
+    needs = needs(hold, wanted, site_id)
 
     case for(need <- needs, short?(need), do: need.id) do
       [] -> take(needs, hold, site_id)
       ids -> {:short, ids}
     end
+  end
+
+  @doc "The variants there is not enough of for what is wanted, beside what the hold keeps already, if there is one. It takes nothing."
+  @spec lacking(Hold.t() | nil, %{String.t() => Units.wanted()}, String.t()) :: [String.t()]
+  def lacking(hold, wanted, site_id),
+    do: for(need <- needs(hold, wanted, site_id), short?(need), do: need.id)
+
+  defp needs(hold, wanted, site_id) do
+    kept = if hold, do: kept(hold, site_id), else: %{}
+    levels = Levels.read(Map.keys(wanted), site_id)
+    ids = Enum.sort(Enum.uniq(Map.keys(wanted) ++ Map.keys(kept)))
+
+    for id <- ids,
+        {units, ahead} = want(wanted[id]),
+        need = units - Enum.sum(Map.values(kept[id] || %{})),
+        need != 0,
+        do: %{id: id, need: need, ahead: ahead, levels: levels[id] || [], kept: kept[id] || %{}}
   end
 
   defp want(nil), do: {0, :no}

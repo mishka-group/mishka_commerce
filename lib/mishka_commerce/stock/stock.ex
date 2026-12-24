@@ -506,6 +506,31 @@ defmodule MishkaCommerce.Stock do
   end
 
   @doc """
+  The variants of `lines` a buyer cannot have as many of as they ask, by the `variant_id` of the line: a set is named when one of its
+  parts is short. What the checkout of the cart `cart:` holds already is theirs. A look that takes nothing, for a cart that is shown;
+  only `hold/3` promises.
+  """
+  @spec lacking([Units.line()], String.t(), keyword()) :: [String.t()]
+  def lacking(lines, site_id, opts \\ []) do
+    each = Units.by_line(lines, site_id)
+
+    short =
+      opts[:cart] |> held_by(site_id) |> Keep.lacking(Units.together(each), site_id)
+
+    for {line, wanted} <- Enum.zip(lines, each),
+        Enum.any?(wanted, fn {id, _units} -> id in short end),
+        do: line.variant_id
+  end
+
+  defp held_by(nil, _site_id), do: nil
+
+  defp held_by(cart_id, site_id) do
+    Hold
+    |> Ash.Query.filter(cart_id == ^cart_id and state == :held)
+    |> Ash.read_one!(tenant: site_id, authorize?: false)
+  end
+
+  @doc """
   What a visitor is told of each variant, and all they are told: `:in_stock`, `:few_left` when the store says so
   (`commerce.stock.say_few_left`) and the variant is low, or `:sold_out`, which is `:pre_order` or `:tell_me`
   where the product offers it. It is worked out here and never a field to filter or sort by, so no question

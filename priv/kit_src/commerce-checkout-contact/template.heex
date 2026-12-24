@@ -1,0 +1,95 @@
+<section
+  :if={@shown && @shown.form}
+  {@rest}
+  id="commerce-contact"
+  data-role="commerce-checkout-contact"
+  aria-labelledby="commerce-contact-title"
+  class="rounded-2xl border border-edge bg-surface p-4 text-fg sm:p-6 dark:border-edge-dark dark:bg-surface-dark dark:text-fg-dark"
+>
+  <h2 id="commerce-contact-title" class="text-lg font-semibold">{t("Who is it for?")}</h2>
+  <.form
+    for={%{}}
+    phx-change="write"
+    phx-submit="write"
+    phx-target={@myself}
+    class="mt-4 flex flex-col gap-4"
+  >
+    <.component
+      component_name="commerce-field"
+      site={site_name()}
+      kind="email"
+      name="email"
+      label={t("Email")}
+      value={@shown.form.email}
+      needed={true}
+      wrong={@shown.wrong[:email] || ""}
+      autocomplete="email"
+      wait="blur"
+      longest={320}
+    />
+    <.component
+      :if={@shown.form.asks.phone}
+      component_name="commerce-field"
+      site={site_name()}
+      kind="phone"
+      name="phone"
+      label={t("Phone number, for the delivery")}
+      value={@shown.form.phone}
+      needed={true}
+      wrong={@shown.wrong[:phone] || ""}
+      autocomplete="tel"
+      wait="blur"
+      longest={40}
+    />
+    <div :if={@shown.form.asks.newsletter}>
+      <.component
+        component_name="commerce-field"
+        site={site_name()}
+        kind="hidden"
+        name="newsletter"
+        value="false"
+      />
+      <.component
+        component_name="commerce-field"
+        site={site_name()}
+        kind="tick"
+        name="newsletter"
+        label={t("Send me news and offers by email")}
+        value="true"
+        checked={@shown.form.news}
+      />
+    </div>
+    <.component
+      :if={@shown.form.asks.note}
+      component_name="commerce-field"
+      site={site_name()}
+      kind="area"
+      name="note"
+      label={t("A note to the shop (optional)")}
+      value={@shown.form.note}
+      wait="blur"
+      longest={1000}
+    />
+  </.form>
+  <p :if={not @shown.form.signed_in} class="mt-3 text-sm text-dim dark:text-dim-dark">
+    {(@shown.form.asks.guest && t("Do you have an account?")) ||
+      t("This shop sells to accounts only.")}
+    <a
+      href="/auth"
+      class="inline-flex min-h-11 items-center text-sm text-brand underline underline-offset-4 dark:text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
+    >{t("Sign in")}</a>
+  </p>
+  <p
+    :if={@shown.by == "commerce-checkout-contact" and @shown.said}
+    role={(@shown.tone == :bad && "alert") || "status"}
+    data-role="commerce-told"
+    class={[
+      "mt-3 rounded-xl px-4 py-3 text-sm",
+      (@shown.tone == :bad &&
+         "bg-warn-wash text-warn-ink dark:bg-warn-wash-dark dark:text-warn-ink-dark") ||
+        "bg-sunk text-fg dark:bg-sunk-dark dark:text-fg-dark"
+    ]}
+  >
+    {@shown.said}
+  </p>
+</section>

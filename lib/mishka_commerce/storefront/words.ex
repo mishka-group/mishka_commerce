@@ -36,6 +36,7 @@ defmodule MishkaCommerce.Storefront.Words do
     name: "By name"
   }
   @counted %{
+    "%{count} things in it" => {"{$count} thing in it", "{$count} things in it"},
     "%{count} products" => {"{$count} product", "{$count} products"},
     "More than %{count} products" =>
       {"More than {$count} product", "More than {$count} products"},

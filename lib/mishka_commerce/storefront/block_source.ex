@@ -39,6 +39,28 @@ defmodule MishkaCommerce.Storefront.BlockSource do
     }
   ]
 
+  @buyer [
+    %{
+      "name" => "visitor_key",
+      "type" => "any",
+      "default" => nil,
+      "doc" => "What tells this visitor from another, as the page has it in @visitor_key."
+    },
+    %{
+      "name" => "client_request",
+      "type" => "any",
+      "default" => nil,
+      "doc" => "Where the visitor connects from, as the page has it in @client_request."
+    },
+    %{
+      "name" => "shown",
+      "type" => "any",
+      "default" => nil,
+      "doc" =>
+        "The cart as it is, MishkaCommerce.Carts.Shown. The blocks of the cart hand it to each other."
+    }
+  ]
+
   @shared [
     %{
       "name" => "site_id",
@@ -56,11 +78,16 @@ defmodule MishkaCommerce.Storefront.BlockSource do
   @spec visitor_attrs() :: [map()]
   def visitor_attrs, do: @visitor
 
+  @doc "The attributes a block of the cart has besides."
+  @spec buyer_attrs() :: [map()]
+  def buyer_attrs, do: @buyer
+
   @doc "The component of `source`, whose keys are text, as part of the kit `kit`."
   @spec component(map(), String.t()) :: map()
   def component(%{"name" => name, "template" => template} = source, kit) do
     attrs = Map.get(source, "attrs", [])
     attrs = if source["visitor"], do: attrs ++ @visitor, else: attrs
+    attrs = if source["buyer"], do: attrs ++ @buyer, else: attrs
     helpers = Map.get(source, "helpers", [])
 
     %{
@@ -68,7 +95,7 @@ defmodule MishkaCommerce.Storefront.BlockSource do
       "description" => source["description"],
       "type" => source["type"] || "general",
       "format" => "heex",
-      "stateful" => false,
+      "stateful" => source["stateful"] == true,
       "active" => true,
       "precompile" => false,
       "required" => false,

@@ -1,37 +1,105 @@
 <input :if={@kind == "hidden"} type="hidden" name={@name} value={@value} />
 
-<label
-  :if={@kind == "tick"}
+<div
+  :if={@kind in ["tick", "choice"]}
   {@rest}
   data-role="commerce-field"
-  class="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-fg dark:text-fg-dark"
+  class="flex flex-col gap-1"
 >
-  <input
-    type="checkbox"
-    name={@name}
-    value={@value}
-    checked={@checked}
-    class="size-5 flex-none accent-brand dark:accent-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
-  />
-  <span><bdi>{@label}</bdi></span>
-</label>
+  <label class={[
+    "flex min-h-11 cursor-pointer items-center gap-3 text-sm text-fg dark:text-fg-dark",
+    (@kind == "choice" &&
+       "rounded-xl border border-edge px-4 py-3 has-checked:border-fg has-checked:bg-sunk dark:border-edge-dark dark:has-checked:border-fg-dark dark:has-checked:bg-sunk-dark") ||
+      ""
+  ]}>
+    <input
+      type={(@kind == "choice" && "radio") || "checkbox"}
+      name={@name}
+      value={@value}
+      checked={@checked}
+      aria-invalid={(@wrong != "" && "true") || nil}
+      aria-describedby={(@wrong != "" && wrong_id(@name)) || nil}
+      class="size-5 flex-none accent-brand dark:accent-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
+    />
+    <span class="flex min-w-0 flex-1 flex-col">
+      <bdi>{@label}</bdi>
+      <bdi :if={@note != ""} class="text-dim dark:text-dim-dark">{@note}</bdi>
+    </span>
+    <span :if={@aside != ""} class="flex-none font-medium"><bdi>{@aside}</bdi></span>
+  </label>
+  <p :if={@wrong != ""} id={wrong_id(@name)} class="text-sm text-warn-ink dark:text-warn-ink-dark">
+    {@wrong}
+  </p>
+</div>
 
 <label
-  :if={@kind in ["text", "search", "amount"]}
+  :if={@kind not in ["tick", "choice", "hidden"]}
   {@rest}
   data-role="commerce-field"
   class="flex min-w-0 flex-1 flex-col gap-1.5 text-sm text-dim dark:text-dim-dark"
 >
   <span class={@quiet && "sr-only"}><bdi>{@label}</bdi></span>
+  <select
+    :if={@kind == "pick"}
+    name={@name}
+    autocomplete={@autocomplete}
+    aria-required={(@needed && "true") || nil}
+    aria-invalid={(@wrong != "" && "true") || nil}
+    aria-describedby={(@wrong != "" && wrong_id(@name)) || nil}
+    class={[
+      "min-h-11 w-full min-w-0 rounded-xl border bg-surface px-4 text-base text-fg dark:bg-surface-dark dark:text-fg-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark",
+      (@wrong != "" && "border-warn-ink dark:border-warn-ink-dark") ||
+        "border-edge dark:border-edge-dark"
+    ]}
+  >
+    <option value="">{t("Choose")}</option>
+    <option :for={{words, value} <- @choices} value={value} selected={value == @value}>
+      {words}
+    </option>
+  </select>
+  <textarea
+    :if={@kind == "area"}
+    name={@name}
+    rows="3"
+    dir="auto"
+    maxlength={@longest}
+    placeholder={@placeholder}
+    phx-debounce={(@wait != "" && @wait) || nil}
+    aria-invalid={(@wrong != "" && "true") || nil}
+    aria-describedby={(@wrong != "" && wrong_id(@name)) || nil}
+    class={[
+      "w-full min-w-0 py-2.5 rounded-xl border bg-surface px-4 text-base text-fg dark:bg-surface-dark dark:text-fg-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark",
+      (@wrong != "" && "border-warn-ink dark:border-warn-ink-dark") ||
+        "border-edge dark:border-edge-dark"
+    ]}
+  >{Phoenix.HTML.Form.normalize_value("textarea", @value)}</textarea>
   <input
-    type={(@kind == "search" && "search") || "text"}
-    inputmode={(@kind == "amount" && "decimal") || nil}
+    :if={@kind not in ["pick", "area"]}
+    type={type(@kind)}
+    dir={direction(@kind)}
+    inputmode={keys(@kind)}
     enterkeyhint={(@kind == "search" && "search") || nil}
     name={@name}
     value={@value}
     placeholder={@placeholder}
     maxlength={@longest}
-    autocomplete="off"
-    class="w-full min-w-0 min-h-11 rounded-xl border border-edge bg-surface px-4 text-base text-fg dark:border-edge-dark dark:bg-surface-dark dark:text-fg-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
+    autocomplete={@autocomplete}
+    phx-debounce={(@wait != "" && @wait) || nil}
+    aria-required={(@needed && "true") || nil}
+    aria-invalid={(@wrong != "" && "true") || nil}
+    aria-describedby={(@wrong != "" && wrong_id(@name)) || nil}
+    class={[
+      "min-h-11 w-full min-w-0 rounded-xl border bg-surface px-4 text-base text-fg dark:bg-surface-dark dark:text-fg-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark",
+      (@kind == "units" && "text-center") || "",
+      (@wrong != "" && "border-warn-ink dark:border-warn-ink-dark") ||
+        "border-edge dark:border-edge-dark"
+    ]}
   />
+  <span
+    :if={@wrong != ""}
+    id={wrong_id(@name)}
+    class="text-sm text-warn-ink dark:text-warn-ink-dark"
+  >
+    {@wrong}
+  </span>
 </label>

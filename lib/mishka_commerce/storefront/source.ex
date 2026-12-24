@@ -12,6 +12,8 @@ defmodule MishkaCommerce.Storefront.Source do
   use GuardedStruct
 
   alias MishkaCmsCore.Runtime.PageSource
+  alias MishkaCommerce.Carts
+  alias MishkaCommerce.Carts.{Shown, Who}
   alias MishkaCommerce.Storefront.{Groups, Items, Tally, Visitor}
 
   @kinds %{
@@ -19,6 +21,7 @@ defmodule MishkaCommerce.Storefront.Source do
     "commerce:product" => "product",
     "commerce:collection" => "collection"
   }
+  @carts %{"commerce:cart" => :cart, "commerce:checkout" => :checkout}
 
   guardedstruct do
     field :visitor, struct(), enforce: true
@@ -29,6 +32,11 @@ defmodule MishkaCommerce.Storefront.Source do
 
     field :collection, map(),
       doc: "`MishkaCommerce.Storefront.Groups`, on the page of a collection."
+
+    field :cart, struct(),
+      doc: "`MishkaCommerce.Carts.Shown`, on the page of the cart and of the checkout."
+
+    field :who, String.t(), doc: "Whose cart it is, by a name that says nobody's."
   end
 
   @doc "The source of a page of the shop, `missing/0` of the core when its product or collection is not there, nil for any other page."
@@ -43,6 +51,15 @@ defmodule MishkaCommerce.Storefront.Source do
              actor: given.current_user
            ) do
       record |> of_page(visitor, params) |> counted(visitor, @kinds[record], given.held)
+    end
+  end
+
+  def read(%{record: record, site_id: site_id} = given)
+      when is_map_key(@carts, record) and is_binary(site_id) do
+    with %Visitor{} = visitor <- Visitor.of(site_id, given.language, actor: given.current_user) do
+      who = Who.of(site_id, given)
+      cart = if who, do: Carts.shown(who, depth: @carts[record]), else: Shown.none(visitor)
+      struct!(__MODULE__, visitor: visitor, cart: cart, who: who && Who.name(who))
     end
   end
 
@@ -86,6 +103,18 @@ defmodule MishkaCommerce.Storefront.Source do
     do: collection
 
   def collection(_no_source, _visitor), do: nil
+
+  @doc "The cart of `source`, when it is that of who looks."
+  @spec cart(term(), String.t(), map()) :: Shown.t() | nil
+  def cart(%__MODULE__{cart: %Shown{} = cart, who: name} = source, site_id, assigns) do
+    with %Visitor{} <- visitor(source, site_id, assigns) do
+      if name == name(assigns), do: cart
+    end
+  end
+
+  def cart(_no_source, _site_id, _assigns), do: nil
+
+  defp name(assigns), do: Who.name(assigns[:current_user], assigns[:visitor_key])
 
   @doc "The visitor of `source`, when it is the one who would be read for."
   @spec visitor(term(), String.t(), map()) :: Visitor.t() | nil

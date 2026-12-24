@@ -1,0 +1,56 @@
+<section
+  :if={@shown && not @shown.empty}
+  {@rest}
+  data-role="commerce-cart-code"
+  class="flex flex-col gap-3 text-fg dark:text-fg-dark"
+>
+  <.form
+    :if={is_nil(@shown.code)}
+    for={%{}}
+    phx-submit="code"
+    phx-target={@myself}
+    class="flex items-end gap-3"
+  >
+    <.component
+      component_name="commerce-field"
+      site={site_name()}
+      name="code"
+      label={t("Discount code")}
+      longest={100}
+    />
+    <button
+      type="submit"
+      phx-disable-with={t("One moment…")}
+      class="inline-flex min-h-11 items-center justify-center rounded-xl border border-edge px-4 text-sm font-medium text-fg dark:border-edge-dark dark:text-fg-dark disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
+    >{t("Use it")}</button>
+  </.form>
+  <div
+    :if={@shown.code}
+    class="flex items-center justify-between gap-4 rounded-xl border border-edge px-4 dark:border-edge-dark"
+  >
+    <p class="min-w-0 py-2 text-sm">
+      {t("Code")} <bdi class="font-semibold break-all">{@shown.code}</bdi>
+      <span :if={@shown.code_why} class="block text-warn-ink dark:text-warn-ink-dark">{@shown.code_why}</span>
+    </p>
+    <button
+      type="button"
+      phx-click="code"
+      phx-value-code=""
+      phx-target={@myself}
+      class="inline-flex min-h-11 items-center text-sm text-brand underline underline-offset-4 dark:text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
+    >{t("Take out")}</button>
+  </div>
+  <p
+    :if={@shown.by == "commerce-cart-code" and @shown.said}
+    role={(@shown.tone == :bad && "alert") || "status"}
+    data-role="commerce-told"
+    class={[
+      "rounded-xl px-4 py-3 text-sm",
+      (@shown.tone == :bad &&
+         "bg-warn-wash text-warn-ink dark:bg-warn-wash-dark dark:text-warn-ink-dark") ||
+        "bg-sunk text-fg dark:bg-sunk-dark dark:text-fg-dark"
+    ]}
+  >
+    {@shown.said}
+  </p>
+</section>
