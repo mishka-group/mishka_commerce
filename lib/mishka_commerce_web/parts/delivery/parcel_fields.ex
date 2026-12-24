@@ -10,12 +10,15 @@ defmodule MishkaCommerceWeb.Parts.Delivery.ParcelFields do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Delivery.Changes.Packed
   alias MishkaCommerce.Delivery.Follow
   alias MishkaCommerce.Helpers.Bidi
+  alias MishkaCommerce.Orders.Helpers.Path
   alias MishkaCommerce.Plugin.Carrier
   alias MishkaCommerce.Plugins
   alias MishkaCommerceWeb.FieldTypes.Measure
+  alias MishkaCommerceWeb.Parts.Orders.OrderMoves
 
   @doc "The defaults of the form that packs `order` (`MishkaCommerce.Delivery.ToSend`)."
   @spec pack(struct()) :: map()
@@ -54,8 +57,38 @@ defmodule MishkaCommerceWeb.Parts.Delivery.ParcelFields do
   end
 
   @doc "The defaults of the form that hands `parcel` over at the shop."
-  @spec fetch(struct()) :: map()
-  def fetch(%{id: id, site_id: site_id}), do: %{about: id, store: site_id}
+  @spec fetch(struct(), map()) :: map()
+  def fetch(%{id: id, order_id: order_id, site_id: site_id}, user) do
+    order = Follow.order(order_id, site_id)
+    owed? = order.payment_state == :on_delivery
+    takes? = owed? and OrderMoves.may?(user, :payment)
+    owed = if takes?, do: order |> Path.missing() |> Amount.words()
+    %{about: id, store: site_id, owed?: owed?, owed: owed}
+  end
+
+  @doc "Whether the money of the order is still to take at the counter."
+  @spec owed?(map()) :: boolean()
+  def owed?(state), do: given(state, :owed?, false)
+
+  @doc "What is said of the money at the counter. That it is there is for who works on payments, who alone sees how much it is."
+  @spec moneys(map()) :: [map()]
+  def moneys(state) do
+    owed = given(state, :owed, nil)
+
+    have = %{
+      label: gettext("I have the money"),
+      value: :have,
+      description: owed && gettext("{$amount}. The order is paid then", amount: owed)
+    }
+
+    later = %{
+      label: gettext("Not yet"),
+      value: :later,
+      description: gettext("The order stays to be paid")
+    }
+
+    if owed, do: [have, later], else: [later]
+  end
 
   @doc false
   def pieces(state), do: given(state, :pieces, [])

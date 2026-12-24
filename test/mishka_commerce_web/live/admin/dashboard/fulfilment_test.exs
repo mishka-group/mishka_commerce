@@ -305,6 +305,55 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.FulfilmentTest do
     end
   end
 
+  if Pay.by_hand?() do
+    defp owed(world) do
+      world =
+        world
+        |> Pay.connected("offline", mode: :live)
+        |> Test.Orders.real()
+        |> bought(:owes, [mug: 1], delivery: @pickup, paid: false)
+
+      {:ok, _order} = Paying.by_hand(now(world, :owes), "offline:pay_at_pickup")
+      packs(world, :one, :owes)
+    end
+
+    test "the money of a pickup is written down as it is handed over", context do
+      %{site: site, world: world} = context
+      world = owed(world)
+      view = open(site, ["admin:dashboard:commerce:payment" | @packer])
+      lane(view, "waits")
+      next(view, world, :owes)
+      assert fill(view, "fetch", %{"known" => "true"}) =~ "Say whether you have the money"
+      assert now(world, :owes).stage == :packed
+
+      fill(view, "fetch", %{"known" => "true", "money" => "have"})
+      assert %{stage: :delivered, payment_state: :paid} = now(world, :owes)
+    end
+
+    test "a pickup handed over unpaid says that its money is still to come", context do
+      %{site: site, world: world} = context
+      world = owed(world)
+      view = open(site, @hands)
+      lane(view, "waits")
+      next(view, world, :owes)
+      refute has_element?(view, "#commerce-fulfilment-fetch input[value=have]")
+      fill(view, "fetch", %{"known" => "true", "money" => "later"})
+      assert %{stage: :delivered, payment_state: :on_delivery} = now(world, :owes)
+
+      {:ok, view, _html} =
+        live(
+          admin_conn(site, ["admin:dashboard:commerce:payment" | @packer]),
+          "/admin/dashboard/commerce/orders/" <> World.thing(world, :owes).id
+        )
+
+      page = at_rest(view)
+      assert page =~ "Not paid yet"
+      refute page =~ "Nothing is left to do"
+      refute page =~ "Paid, so it goes on"
+      assert page =~ "The money came"
+    end
+  end
+
   test "one that is paid asks the counter for no money", context do
     %{site: site, world: world} = context
     world = world |> bought(:sale, [mug: 1], delivery: @pickup) |> packs(:one, :sale)
@@ -314,6 +363,20 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.FulfilmentTest do
 
   defp one_path(world),
     do: "/admin/dashboard/commerce/shipments/" <> World.thing(world, :one).id
+
+  test "it opens the first lane that has work, and the one to pack when none has", context do
+    %{site: site, world: world} = context
+    view = open(site)
+    assert lit(view) =~ lane_name("pack")
+    bought(world, :sale, [mug: 1], delivery: @pickup) |> packs(:one, :sale)
+    assert lit(open(site)) =~ lane_name("waits")
+  end
+
+  defp lit(view) do
+    view
+    |> element("[data-testid=commerce-fulfilment-lane][aria-pressed=true]")
+    |> render()
+  end
 
   test "the pick list has each variant once, for all that is to pack", context do
     %{site: site, world: world} = context

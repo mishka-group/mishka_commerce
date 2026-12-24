@@ -18,7 +18,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrdersTest do
   alias MishkaCommerce.Orders.Order
   alias MishkaCommerce.Test.Hooks.Orders, as: Parts
   alias MishkaCommerce.Test.World
-  alias MishkaCommerceWeb.Parts.Orders.OrderForms
+  alias MishkaCommerceWeb.Parts.Orders.{OrderForms, OrderWords}
 
   @moduletag :store
   @path "/admin/dashboard/commerce/orders"
@@ -139,6 +139,19 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrdersTest do
           )
 
         assert words["paid:offline:cash_on_delivery"] == "Cash: you have the money already"
+
+        handed = %{
+          channel: :admin,
+          delivery: nil,
+          ship_to: nil,
+          payment_way: "offline:cash_on_delivery",
+          site_id: context.site.id
+        }
+
+        sent = %{handed | ship_to: %{country: "US"}}
+        assert OrderWords.paid_by(handed) == "Cash"
+        assert OrderWords.paid_by(sent) == "Cash on delivery"
+
         assert words["paid:offline:bank_transfer"] =~ "Bank transfer: "
         assert words["offline:cash_on_delivery"] =~ "Cash on delivery: "
 
@@ -187,6 +200,19 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrdersTest do
       })
 
       assert made(world) == []
+    end
+
+    test "that is sent says which part of its address is missing", context do
+      %{site: site, world: world} = context
+      view = open(site, @makers)
+      sent = %{"variant_id" => variant(world, :mug).id, "quantity" => "1", "send" => "sent"}
+      make(view, Map.merge(sent, %{"line1" => "1 Main", "city" => "Salem", "pay" => "later"}))
+      assert render(view) =~ "Choose the country it goes to."
+      refute render(view) =~ "it is the store&#39;s own"
+      assert made(world) == []
+
+      make(view, Map.merge(sent, %{"country" => "US", "city" => "Salem", "pay" => "later"}))
+      assert render(view) =~ "Write the street and the number."
     end
   end
 

@@ -76,7 +76,7 @@ defmodule MishkaCommerce.Carts.Form do
   end
 
   @doc "What is wrong with what the cart holds, by the name of its field. `kind` is what an address is for, or `:none` when none is asked."
-  @spec wrong(Cart.t(), %{atom() => boolean()}, :parcel | :tax | :none, :typed | :all) :: %{
+  @spec wrong(Cart.t(), %{atom() => boolean()}, Places.kind() | :none, :typed | :all) :: %{
           atom() => String.t()
         }
   def wrong(cart, rules, kind, how) do

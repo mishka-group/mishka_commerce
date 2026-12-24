@@ -12,7 +12,7 @@ defmodule MishkaCommerceWeb.Parts.Delivery.ParcelWords do
 
   alias MishkaCmsCore.Localized
   alias MishkaCommerce.Delivery.Shipment
-  alias MishkaCommerce.Helpers.Bidi
+  alias MishkaCommerce.Helpers.{Bidi, TimeZones}
   alias MishkaCommerceWeb.Design
   alias MishkaCommerceWeb.Parts.Catalogue.Margin
   alias MishkaCommerceWeb.Parts.Orders.OrderWords
@@ -101,16 +101,17 @@ defmodule MishkaCommerceWeb.Parts.Delivery.ParcelWords do
   @spec way(struct(), map()) :: map()
   def way(%{way: :pickup, state: state} = parcel, _state) do
     there? = state == :delivered
+    zone = TimeZones.of(parcel.site_id)
 
     %{
       caption: if(there?, do: gettext("Handed over"), else: gettext("Waits at the shop")),
-      value: if(there?, do: moment(parcel.delivered_at), else: gettext("For its buyer")),
-      note: gettext("The buyer says the code of their email."),
+      value: if(there?, do: moment(parcel.delivered_at, zone), else: gettext("For its buyer")),
+      note: gettext("The buyer shows the code in their email."),
       stops: [
-        %{label: gettext("Packed"), at: moment(parcel.packed_at), state: :done},
+        %{label: gettext("Packed"), at: moment(parcel.packed_at, zone), state: :done},
         %{
           label: gettext("Handed over"),
-          at: moment(parcel.delivered_at),
+          at: moment(parcel.delivered_at, zone),
           state: if(there?, do: :done, else: :later)
         }
       ]
@@ -118,33 +119,43 @@ defmodule MishkaCommerceWeb.Parts.Delivery.ParcelWords do
   end
 
   def way(%{state: state} = parcel, _state) do
-    {caption, value} = arrives(parcel)
+    zone = TimeZones.of(parcel.site_id)
+    {caption, value} = arrives(parcel, zone)
 
     %{
       caption: caption,
       value: value,
       note: courier(parcel),
       side: parcel.seen_at && gettext("Last heard {$ago}", ago: Localized.ago(parcel.seen_at)),
-      stops: stops(parcel, state)
+      stops: stops(parcel, state, zone)
     }
   end
 
-  defp arrives(%{state: :delivered, delivered_at: at}), do: {gettext("Arrived"), moment(at)}
-  defp arrives(%{state: :packed}), do: {gettext("Waits here"), gettext("For the courier")}
-  defp arrives(%{state: :lost}), do: {gettext("Lost"), gettext("The courier cannot find it")}
-  defp arrives(%{state: :back}), do: {gettext("Came back"), gettext("It is with you again")}
-  defp arrives(%{state: :opened}), do: {gettext("Opened"), gettext("It was never sent")}
+  defp arrives(%{state: :delivered, delivered_at: at}, zone),
+    do: {gettext("Arrived"), moment(at, zone)}
 
-  defp arrives(%{expected_at: nil, handed_at: at}),
+  defp arrives(%{state: :packed}, _zone), do: {gettext("Waits here"), gettext("For the courier")}
+
+  defp arrives(%{state: :lost}, _zone),
+    do: {gettext("Lost"), gettext("The courier cannot find it")}
+
+  defp arrives(%{state: :back}, _zone),
+    do: {gettext("Came back"), gettext("It is with you again")}
+
+  defp arrives(%{state: :opened}, _zone), do: {gettext("Opened"), gettext("It was never sent")}
+
+  defp arrives(%{expected_at: nil, handed_at: at}, _zone),
     do: {gettext("On its way"), gettext("Left {$ago}", ago: Localized.ago(at))}
 
-  defp arrives(%{expected_at: at}) do
+  defp arrives(%{expected_at: at}, zone) do
+    day = at |> DateTime.shift_zone!(zone) |> Localized.date()
+
     if DateTime.before?(at, DateTime.utc_now()),
-      do: {gettext("Should be there"), Localized.date(at)},
-      else: {gettext("Arrives"), Localized.date(at)}
+      do: {gettext("Should be there"), day},
+      else: {gettext("Arrives"), day}
   end
 
-  defp stops(parcel, state) do
+  defp stops(parcel, state, zone) do
     ended? = state in [:lost, :back, :opened]
     here = Enum.find_index(@road, &(&1 == state)) || if(parcel.handed_at, do: 1, else: 0)
     scans = Map.new(parcel.scans, &{&1.kind, &1})
@@ -160,7 +171,7 @@ defmodule MishkaCommerceWeb.Parts.Delivery.ParcelWords do
       %{
         label: stop(stop),
         note: with(%{place: place} <- scans[heard(stop)], do: place),
-        at: if(place <= here, do: moment(times[stop])),
+        at: if(place <= here, do: moment(times[stop], zone)),
         state: stands(place, here, state, ended?)
       }
     end
@@ -180,8 +191,8 @@ defmodule MishkaCommerceWeb.Parts.Delivery.ParcelWords do
   defp stop(:out), do: gettext("Out for delivery")
   defp stop(:delivered), do: gettext("Delivered")
 
-  defp moment(nil), do: nil
-  defp moment(at), do: Localized.datetime(at)
+  defp moment(nil, _zone), do: nil
+  defp moment(at, zone), do: at |> DateTime.shift_zone!(zone) |> Localized.datetime(:yMMMdHm)
 
   ## What was heard of it
 
@@ -227,6 +238,19 @@ defmodule MishkaCommerceWeb.Parts.Delivery.ParcelWords do
     do: gettext("Take the money first: this order is paid at the counter. Then ask for the code.")
 
   def at_the_counter(_paid), do: gettext("Ask the buyer for the code in their email.")
+
+  @doc "What the page says once `given` (`MishkaCommerce.Delivery.FetchForm`) handed a parcel over."
+  @spec handed(struct()) :: {atom(), String.t()}
+  def handed(%{said: "" <> trouble}),
+    do: {:warn, gettext("The buyer has it, but the money is not written down.") <> " " <> trouble}
+
+  def handed(%{money: :have}),
+    do: {:ok, gettext("Handed over to the buyer. The order is paid.")}
+
+  def handed(%{money: :later}),
+    do: {:warn, gettext("Handed over to the buyer. The order is still to be paid.")}
+
+  def handed(_paid), do: {:ok, gettext("Handed over to the buyer.")}
 
   @doc "Whether the parcel is on the road."
   @spec on_the_road?(struct()) :: boolean()

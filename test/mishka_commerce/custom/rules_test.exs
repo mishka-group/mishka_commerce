@@ -12,6 +12,7 @@ defmodule MishkaCommerce.Custom.RulesTest do
   import MishkaCommerce.Test.Sales
 
   alias MishkaCmsCore.Notify.Notification
+  alias MishkaCmsCore.Test.Text
   alias MishkaCommerce.Custom.{RuleRun, Rules}
   alias MishkaCommerce.Events
   alias MishkaCommerce.Extend.Happening
@@ -197,9 +198,14 @@ defmodule MishkaCommerce.Custom.RulesTest do
 
     assert [%{state: :failed, error: "Not today.", outcomes: [:done]} = run] = runs(world, :two)
 
-    assert [%{body: "Not today."} | _others] =
+    number = thing(world, :one).number
+
+    assert [%{body: body} | _others] =
              Ash.read!(Notification, authorize?: false, tenant: site_id(world))
              |> Enum.filter(&(&1.type == "commerce:rule:failed"))
+
+    assert Text.unmarked(body) ==
+             "\"#{thing(world, :two).name}\", for #{number}: Not today."
 
     world = answer(world, Events.order_before_change(), fn payload -> {:ok, payload} end)
     MishkaCommerce.try_rule_again!(run, as(world))

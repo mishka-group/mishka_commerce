@@ -9,8 +9,8 @@ defmodule MishkaCommerce.Custom.Changes.Perform do
   the conditions again, since the first steps may have changed what they look at. It runs outside a transaction,
   since a step may ask a plugin.
 
-  The first step that cannot be done ends the run as `:failed`, and the people who keep the rules are told, once an hour for each
-  rule. So does `broken: true`, what the job calls when this server failed three times.
+  The first step that cannot be done ends the run as `:failed`, and the people who keep the rules are told which rule and which record, once an hour for
+  each rule. So does `broken: true`, what the job calls when this server failed three times.
 
   A rule that runs for one record more than ten times in an hour is stopped with a sentence. What a rule does starts no other rule, so
   that is another system that answers it, back and forth.
@@ -134,13 +134,29 @@ defmodule MishkaCommerce.Custom.Changes.Perform do
     if not told_already?, do: notify(run)
   end
 
+  defp body(%{rule_id: rule_id, site_id: site_id, error: error} = run) do
+    %{name: rule} = Ash.get!(Rule, rule_id, action: :every, tenant: site_id, authorize?: false)
+
+    case run.called || called(run) do
+      nil ->
+        gettext("\"{$rule}\": {$why}", rule: rule, why: error)
+
+      record ->
+        gettext("\"{$rule}\", for {$record}: {$why}", rule: rule, record: record, why: error)
+    end
+  end
+
+  defp called(run) do
+    with %{} = record <- found(run, []), do: Steps.called(record, run)
+  end
+
   defp notify(run) do
     told =
       Notify.deliver(
         %{
           type: "commerce:rule:failed",
           title: gettext_noop("A rule could not finish"),
-          body: run.error,
+          body: body(run),
           severity: :warn,
           link: "#{@page}?rule=#{run.rule_id}",
           source: "mishka_commerce"

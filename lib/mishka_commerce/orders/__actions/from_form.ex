@@ -33,6 +33,8 @@ defmodule MishkaCommerce.Orders.Actions.FromForm do
     lines: :variant_id,
     stock: :quantity,
     place: :country,
+    line1: :line1,
+    city: :city,
     code: :variant_id,
     order: :variant_id
   }
@@ -48,6 +50,7 @@ defmodule MishkaCommerce.Orders.Actions.FromForm do
 
   defp run(:make, form, actor) do
     with {:ok, site_id} <- store(form.variant_id, actor),
+         :ok <- whole(form),
          {:ok, wanted} <- wanted(form, site_id),
          {:ok, made} <- Making.make(wanted, acting(actor, site_id)) do
       {:ok,
@@ -122,6 +125,19 @@ defmodule MishkaCommerce.Orders.Actions.FromForm do
 
   defp order(id, %{site_id: site_id} = actor),
     do: MishkaCommerce.get_order(id, actor: actor, tenant: site_id)
+
+  defp whole(%{send: :sent} = form) do
+    blank? = &(Map.get(form, &1) in [nil, ""])
+
+    cond do
+      blank?.(:line1) -> {:refuse, :line1, gettext("Write the street and the number.")}
+      blank?.(:city) -> {:refuse, :city, gettext("Write the city.")}
+      blank?.(:country) -> {:refuse, :place, gettext("Choose the country it goes to.")}
+      true -> :ok
+    end
+  end
+
+  defp whole(_handed_over), do: :ok
 
   defp wanted(form, site_id) do
     sent? = form.send == :sent

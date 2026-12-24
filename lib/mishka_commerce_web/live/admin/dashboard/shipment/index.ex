@@ -47,6 +47,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Shipment.Index do
     TrackingEvent
   }
 
+  alias MishkaCommerce.Helpers.TimeZones
   alias MishkaCommerceWeb.{Components, ParcelPaperController, Slots, UIAdapter}
   alias MishkaCommerceWeb.Parts.Catalogue.Margin
   alias MishkaCommerceWeb.Parts.Delivery.{ParcelDesk, ParcelFields, ParcelMoves, ParcelWords}
@@ -136,7 +137,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Shipment.Index do
       user: user,
       desk: ParcelDesk.of(parcel, user),
       number: ParcelFields.number(parcel),
-      fetch: ParcelFields.fetch(parcel),
+      fetch: ParcelFields.fetch(parcel, user),
       store: socket.assigns.all_sites && StoreName.of(site_id)
     )
   end
@@ -444,8 +445,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Shipment.Index do
   def handle_info({:form_saved, :create, %NumberForm{}}, socket),
     do: {:noreply, tells(socket, :ok, gettext("The number is saved."))}
 
-  def handle_info({:form_saved, :create, %FetchForm{}}, socket),
-    do: {:noreply, tells(socket, :ok, gettext("Handed over to the buyer."))}
+  def handle_info({:form_saved, :create, %FetchForm{} = given}, socket) do
+    {tone, words} = ParcelWords.handed(given)
+    {:noreply, tells(socket, tone, words, ms: 9_000)}
+  end
 
   def handle_info({:toast_undo, {:parcel_undo, action, ids}}, socket) do
     new_socket = socket |> ParcelMoves.undo(action, ids) |> again()
@@ -510,8 +513,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Shipment.Index do
 
   defp silent_since(%{seen_at: nil}), do: gettext("The courier said nothing of it yet")
 
-  defp silent_since(%{seen_at: at}),
-    do: gettext("Nothing was heard of it since {$day}", day: Localized.date(at))
+  defp silent_since(%{seen_at: at, site_id: site_id}) do
+    gettext("Nothing was heard of it since {$day}",
+      day: at |> TimeZones.at(site_id) |> Localized.date()
+    )
+  end
 
   defp cost(%{label_cost: %Money{} = cost}), do: Amount.words(cost)
   defp cost(_hidden_or_none), do: nil

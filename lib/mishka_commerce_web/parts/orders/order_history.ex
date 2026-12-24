@@ -54,6 +54,10 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderHistory do
 
   defp event(:placed, _event), do: {gettext("Placed"), "cart", :info}
   defp event(:money, %{facts: facts}), do: money(facts["payment_state"], facts)
+
+  defp event(:step, %{step_key: "paid", facts: %{"payment_state" => _still_owed}}),
+    do: {gettext("It goes on, and its money comes later"), "play", :info}
+
   defp event(:step, %{step_key: "paid"}), do: {gettext("Paid, so it goes on"), "card", :ok}
   defp event(:step, %{step_key: "packed"}), do: {gettext("Packed"), "box", :info}
   defp event(:step, %{step_key: "shipped"}), do: {gettext("On its way"), "truck", :info}
@@ -150,7 +154,10 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderHistory do
   defp money("held", _facts), do: {gettext("The money is held on the card"), "card", :info}
 
   defp money("failed", _facts), do: {gettext("The payment failed"), "warn", :bad}
-  defp money("on_delivery", _facts), do: {gettext("It is paid at the door"), "truck", :info}
+
+  defp money("on_delivery", _facts),
+    do: {gettext("It is paid when the buyer gets it"), "truck", :info}
+
   defp money("awaiting", _facts), do: {gettext("Waits for its money"), "clock", :mute}
 
   defp money(state, facts) do
