@@ -51,7 +51,7 @@ defmodule MishkaCommerce.Test.Desk do
   end
 
   @doc "What stands in on `event` for the store, or nil."
-  @spec kept(String.t(), String.t()) :: (map() -> term()) | nil
+  @spec kept(String.t(), String.t()) :: (map() | tuple() -> term()) | nil
   def kept(site_id, event) do
     case :ets.lookup(@table, {site_id, event}) do
       [{_key, fun}] -> fun

@@ -99,7 +99,7 @@ defmodule MishkaCommerce.Delivery.Fragments.ToSendTable do
 
           ui do
             type Columns.Store
-            width "minmax(100px,0.7fr)"
+            width "minmax(110px,0.7fr)"
             extra %{phone: :line}
           end
         end

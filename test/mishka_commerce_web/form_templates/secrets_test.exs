@@ -191,6 +191,8 @@ defmodule MishkaCommerceWeb.FormTemplates.SecretsTest do
   defp personal(MishkaCommerce.Buyers.Customer),
     do: [:name, :local_name, :email, :phone, :tax_number]
 
+  defp personal(MishkaCommerce.Delivery.FetchForm), do: [:code]
+
   defp personal(MishkaCommerce.Buyers.Address),
     do: [:name, :line1, :line2, :city, :region, :postcode, :phone]
 

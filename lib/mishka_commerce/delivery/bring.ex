@@ -48,7 +48,7 @@ defmodule MishkaCommerce.Delivery.Bring do
     {action, at, states} = @undoes[key]
     there = Enum.filter(parcels, &(&1.state in states))
     now = Enum.filter(there, &(DateTime.compare(Map.fetch!(&1, at), order.step_since) != :lt))
-    last = there |> Enum.sort_by(&Map.fetch!(&1, at), DateTime) |> Enum.take(-1)
+    last = there |> Enum.sort_by(&Map.fetch!(&1, at), {:desc, DateTime}) |> Enum.take(1)
     each(if(now == [], do: last, else: now), action, actor)
   end
 

@@ -65,7 +65,7 @@ defmodule MishkaCommerce.Delivery.PickRow do
 
           ui do
             type Columns.Store
-            width "minmax(100px,0.7fr)"
+            width "minmax(90px,0.6fr)"
             extra %{phone: :line}
           end
         end

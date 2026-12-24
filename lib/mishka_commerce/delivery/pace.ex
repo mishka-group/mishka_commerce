@@ -94,5 +94,5 @@ defmodule MishkaCommerce.Delivery.Pace do
   end
 
   defp middle([]), do: nil
-  defp middle(numbers), do: numbers |> Enum.sort_by(& &1) |> Enum.at(div(length(numbers), 2))
+  defp middle(numbers), do: numbers |> Enum.sort() |> Enum.drop(div(length(numbers), 2)) |> hd()
 end
