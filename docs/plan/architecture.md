@@ -126,7 +126,7 @@ priv/cms_ui_kits/mishka_commerce.json       the bundle built from kit_src (never
 | mail | `MishkaCommerce.Mail` | `EmailTemplate` | C10 |
 | custom | `MishkaCommerce.Custom` | `CustomField`, `RecordType`, `Record`, `Rule` | C10 |
 | extend | `MishkaCommerce.Extend` | `ApiKey`, `Webhook`, `WebhookDelivery`, `PluginDay` | C11 |
-| io | `MishkaCommerce.Io` | `Run` | C14 |
+| io | `MishkaCommerce.Io` | `Run`, `FilePart`, `Problem` | C14 |
 | automation | `MishkaCommerce.Automation` | none | C11, last wave |
 
 Names differ from the stage issues in three places, on purpose: `LocalDelivery` and `Box` are not
@@ -305,7 +305,8 @@ store may write to an address (ADR 0025). Every email that is not about an order
 | `Extend.Webhook` | `url`, `events`, `secret` (sealed as the core seals a `:secret` setting), `on` | |
 | `Extend.WebhookDelivery` | `event`, `payload_ref` (record type and id, never the body), `state` (`waiting`, `sent`, `lost`), `status_code`, `tries`, `next_try_at`, `took_ms` | index `[:webhook_id, :inserted_at]`; kept 30 days |
 | `Extend.PluginDay` | `plugin_key`, `day`, `runs`, `failures`, `total_ms`, `checkout_ms` | unique tuple; written from `PluginRun` telemetry by a flush job |
-| `Io.Run` | `kind` (`import`, `export`), `what` (a record key), `format`, `source`, `state` SM (`queued`, `checking`, `running`, `done`, `failed`, `cancelled`), `dry_run`, `options` (guarded), `total`, `done_count`, `problems` (list of row and sentence), `file_key`, `actor_id` | Log. One AshOban trigger runs it as the person who started it (`AshOban.ActorPersister`) |
+| `Io.Run` | `task` (`import`, `export`), `list` (`Io.Lists`), `format`, `source`, `state` SM (`waiting`, `running`, `stopped`, `done`, `failed`), `try`, `columns`, `filters`, `ids`, `rows` and its counts, `place`, `keep_until`, `asked_by_id` | an AshOban trigger does it with the rights of who asked; deleted after its days |
+| `Io.FilePart`, `Io.Problem` | a piece of the file of a run; a row that did not go in, with its line, column and sentence | go with the run (ADR 0111) |
 
 ### Lifecycles
 
@@ -478,7 +479,7 @@ in the test kit.
 | `EmailChannel` | `commerce:emails:channels` | another way to send an email of the store | `ChannelCase` |
 | `FieldKind`, `FieldRecord` | `commerce:fields:kinds`, `commerce:fields:records` | a custom field type, a record that takes fields | `FieldKindCase` |
 | `RulePart` | `commerce:rules:parts` | a "when", an "if" field or a "then" action | `RulePartCase` |
-| `IoFormat`, `IoSource` | `commerce:io:formats`, `commerce:io:sources` | `read/2`, `write/2`; a source to bring a shop over | `IoFormatCase`, `IoSourceCase` |
+| `IoFormat`, `IoSource` | `commerce:io:formats`, `commerce:io:sources` | `read/1` and `row`, with `open` and `close` around them; a source has `lists/0` and `fetch` | `IoFormatCase`, `IoSourceCase` |
 | `PlanMeter` | `commerce:plan:meters` | a meter and its limit | `PlanCase` |
 | `DocumentRenderer` | `commerce:order:documents` | draws a document's snapshot as a file | `RendererCase` |
 | `PayoutExport` | `commerce:payouts:exports` | an export of payouts | `IoFormatCase` |
@@ -661,7 +662,7 @@ as `automation:lib/mishka_automation_web/settings/` does.
 | Drawer, confirm | the core's `Windows.drawer/1`, `Ask.ask/5` | every form in a drawer; a final action's confirm says "This cannot be taken back." and its toast has no Undo |
 | Async block | the core's `Panel.read/3` | a block that reads by itself, with "Try again" |
 | Phone | `MishkaCommerceWeb.ThumbBar` | the bottom bar and the "More" sheet from the same menu list |
-| Export | `MishkaCommerceWeb.Shared.IoForm` with the core's `DownloadController.route/3` | the rows the filters show or the ticked ones, through `Io.Run` |
+| Export | `MishkaCommerceWeb.Shared.IoPage`, its form `Shared.IoForm`, and the link of `IoFileController` | the rows the filters show or the ticked ones, through `Io.Run` |
 
 ### Every table and every form is mishka_gervaz's
 
@@ -1022,8 +1023,8 @@ detail, and what it is sent is the least the job needs.
 
 - **One form on every page** (`Shared.IoForm`): rows (all, shown, ticked), format, columns, keep the
   ids; an import always starts as a dry run that says what would change, row by row for the problems.
-- Shapes are the JSON:API shapes of the resources. Formats are `IoFormat` plugins (CSV, Excel, JSON
-  built in); sources are `IoSource` plugins. A run is an `Io.Run`, in Activity, with a notice and a
+- A row is a map of cells by the name of their column (`Io.Mapping`). Formats are `IoFormat` plugins (CSV and JSON
+  built in, Excel left to a plugin); sources are `IoSource` plugins. A run is an `Io.Run`, in Activity, with a notice and a
   download at the end.
 - **JSON:API**: routes in each area's domain fragment (`json_api do routes`), as
   `mishka_blog/lib/mishka_blog.ex:26-35`. The host lists its JSON:API domains by hand today, so one

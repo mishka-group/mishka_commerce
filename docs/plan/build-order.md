@@ -464,6 +464,8 @@ they only fold what each area gives:
 - **Tests:** an export of products imported into an empty store gives the same catalogue; a dry run
   changes nothing and names each problem row; a test plugin's format shows on every page's form.
 - **Walk:** seller exports the rows shown, imports with a dry run, follows the run in Activity.
+- **Open:** an import of 100,000 rows on a quiet machine, to its end. And its speed: within an hour it needs 28 rows a second, and on a busy
+  Mac new products went in at 7 and new customers at 14 (`docs/agents/io.md`, "Measured"). Where to begin: the actions of a new product.
 
 ### 8.2 The phone (C13)
 - **Issues:** #17, #64 to #69. **Owns:** `thumb_bar.ex` (from 1.2), `parts/mobile/`, and the narrow
