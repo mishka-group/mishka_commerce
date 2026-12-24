@@ -444,6 +444,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrderTest do
 
       assert %{payment_state: :refunded} = now(world, :sale)
       assert words(view, "commerce-order-banner-refunded") =~ "All its money went back"
+      refute render(view) =~ "Packing slip"
+      refute there?(view, "hold")
       assert words(view, "commerce-order-delivery-pill") == "Nothing to send"
       page = render(view)
       assert page =~ "nothing of it is to be sent"

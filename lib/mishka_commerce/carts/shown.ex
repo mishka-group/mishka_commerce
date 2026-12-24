@@ -228,6 +228,7 @@ defmodule MishkaCommerce.Carts.Shown do
     do: not Pricing.settled?(priced) or priced.tax_state in [:later, :failed]
 
   defp free_from(%{sent?: false}), do: nil
+  defp free_from(%{picked: %{kind: :pickup}}), do: nil
 
   defp free_from(%{sums: %{items: items, discount: discount}, site_id: site_id}) do
     %{missing: missing} =

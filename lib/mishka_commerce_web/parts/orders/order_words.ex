@@ -74,9 +74,19 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderWords do
 
   @doc "How it was paid, by the key of the way. A way whose plugin is gone says its key."
   @spec way(String.t() | nil, String.t() | nil) :: String.t()
-  def way(nil, _site_id), do: gettext("Nothing to pay")
+  def way(key, site_id), do: way(key, site_id, & &1.label)
 
-  def way(key, site_id) do
+  @doc "How `order` was paid, for the seller. What the buyer took along at once was no delivery, so cash is called cash there."
+  @spec paid_by(map()) :: String.t()
+  def paid_by(%{payment_way: key, site_id: site_id} = order) do
+    if Path.handed?(order),
+      do: way(key, site_id, &(&1.held_label || &1.label)),
+      else: way(key, site_id)
+  end
+
+  defp way(nil, _site_id, _called), do: gettext("Nothing to pay")
+
+  defp way(key, site_id, called) do
     {provider, method} =
       case String.split(key, ":", parts: 2) do
         [provider, method] -> {provider, method}
@@ -84,7 +94,7 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderWords do
       end
 
     case PayWay.find(provider, method, site_id) do
-      {:ok, plugin} -> plugin.info().label
+      {:ok, plugin} -> called.(plugin.info())
       _gone -> MishkaPay.Provider.label_of(provider)
     end
   end

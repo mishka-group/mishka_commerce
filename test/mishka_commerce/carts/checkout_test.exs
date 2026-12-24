@@ -130,6 +130,7 @@ defmodule MishkaCommerce.Carts.CheckoutTest do
       assert %{picked: true, price: "Free"} =
                Enum.find(ways, &(&1.name == "Pick up at The studio"))
 
+      assert world.last.delivery_free_from == nil
       assert leaves(pays(world, @card))
     end
 

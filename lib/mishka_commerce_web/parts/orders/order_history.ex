@@ -154,7 +154,10 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderHistory do
   defp money("held", _facts), do: {gettext("The money is held on the card"), "card", :info}
 
   defp money("failed", _facts), do: {gettext("The payment failed"), "warn", :bad}
-  defp money("on_delivery", _facts), do: {gettext("It is paid at the door"), "truck", :info}
+
+  defp money("on_delivery", _facts),
+    do: {gettext("It is paid when the buyer gets it"), "truck", :info}
+
   defp money("awaiting", _facts), do: {gettext("Waits for its money"), "clock", :mute}
 
   defp money(state, facts) do
