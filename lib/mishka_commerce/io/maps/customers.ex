@@ -20,7 +20,7 @@ defmodule MishkaCommerce.Io.Maps.Customers do
 
   require Ash.Query
 
-  alias MishkaCommerce.Buyers.Customer
+  alias MishkaCommerce.Buyers.{Customer, Helpers}
   alias MishkaCommerce.Io.{Cells, OwnFields, Same, Wrong}
 
   @load [:main_address, :takes_emails, :credit]
@@ -120,9 +120,9 @@ defmodule MishkaCommerce.Io.Maps.Customers do
     do: if(id = Cells.id(id), do: one(Ash.Query.filter(Customer, id == ^id), scope))
 
   defp by("email", %{"email" => email}, scope) do
-    case String.trim(email) do
+    case Helpers.email(email) do
       "" -> nil
-      email -> one(Ash.Query.filter(Customer, email == ^email), scope)
+      email -> one(Ash.Query.filter(Customer, email_is == ^email), scope)
     end
   end
 
@@ -136,6 +136,9 @@ defmodule MishkaCommerce.Io.Maps.Customers do
       |> Ash.Query.load(@load)
       |> Ash.Query.limit(1)
       |> Ash.read_one!()
+
+  @impl true
+  def addresses([%{cells: cells}], scope), do: OwnFields.addresses(cells, :customer, scope)
 
   @impl true
   def write(

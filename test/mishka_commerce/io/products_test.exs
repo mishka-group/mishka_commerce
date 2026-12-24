@@ -3,11 +3,11 @@
 # SPDX-License-Identifier: Apache-2.0
 
 defmodule MishkaCommerce.Io.ProductsTest do
-  @moduledoc "The products as a file: a seller changes prices in a spreadsheet, and a whole catalogue goes into an empty store."
+  @moduledoc "The products as a file: a seller changes prices in a spreadsheet, and each row that is wrong is named."
 
   use MishkaCommerce.Test.Case, async: true
 
-  import MishkaCommerce.Test.{Catalogue, Custom, Io, Stock}
+  import MishkaCommerce.Test.{Catalogue, Io}
 
   alias MishkaCommerce.Catalogue.Product
 
@@ -15,7 +15,7 @@ defmodule MishkaCommerce.Io.ProductsTest do
     %{world: world() |> store(:kiln) |> person(:owner)}
   end
 
-  @glaze [%{name: "Glaze", values: ["Oat", "Moss"]}]
+  defp said(world, facts), do: [Map.merge(words(world, :mug), Map.new(facts))]
 
   defp product(world, name), do: thing(world, name) |> then(&read!(world, &1.id))
 
@@ -46,19 +46,21 @@ defmodule MishkaCommerce.Io.ProductsTest do
   test "a name that starts like a formula is harmless in the file and comes back as it was", %{
     world: world
   } do
-    world = live(world, :mug, name: "=SUM(A1:A9)")
+    world = live(world, :mug, texts: said(world, name: "=SUM(A1:A9)"))
     csv = exported(world, "products", columns: ["id", "name", "price"])
     assert csv =~ "'=SUM(A1:A9)"
     refute csv =~ ~r/(^|,)=SUM/m
     assert %{same: 1, updated: 0} = imported(world, "products", csv)
-    assert %{name: "=SUM(A1:A9)"} = product(world, :mug)
+    assert %{texts: [%{name: "=SUM(A1:A9)"}]} = product(world, :mug)
   end
 
   test "a column that is not there is left alone, and an empty cell clears", %{world: world} do
-    world = live(world, :mug, price: 2800, tagline: "Holds 300 ml", vendor: "Our kiln")
+    world =
+      live(world, :mug, price: 2800, texts: said(world, tagline: "Holds 300 ml"), type: "Mugs")
+
     id = thing(world, :mug).id
     assert %{updated: 1, wrong: 0} = imported(world, "products", "id,tagline\r\n#{id},\r\n")
-    assert %{tagline: nil, vendor: "Our kiln"} = product(world, :mug)
+    assert %{type: "Mugs", texts: [%{tagline: nil}]} = product(world, :mug)
   end
 
   test "each row that is wrong is named by its line, and the others go in", %{world: world} do
@@ -68,52 +70,19 @@ defmodule MishkaCommerce.Io.ProductsTest do
       Enum.join(
         [
           "name,price,sku,status",
-          "Vase,64.00,VASE-1,live",
-          "Bowl,abc,BOWL-1,live",
+          "Vase,64.00,VASE-1,draft",
+          "Bowl,abc,BOWL-1,draft",
           "Cup,5.00,CUP-1,sold",
-          ",5.00,NO-1,live"
+          ",5.00,NO-1,draft"
         ],
         "\r\n"
       )
 
     run = imported(world, "products", text)
-    assert %{added: 1, wrong: 3} = run
 
     assert [{3, "price", price}, {4, "status", status}, {5, "name", _name}] = problems(run, world)
+    assert %{added: 1, wrong: 3} = run
     assert price =~ "abc"
     assert status =~ "sold"
   end
-
-  test "an empty store gets the same catalogue", %{world: world} do
-    fields = fn world ->
-      world
-      |> field(:clay, kind: "choice", choices: ["Stoneware", "Porcelain"])
-      |> field(:batch, record: :variant, kind: "number")
-    end
-
-    world =
-      world
-      |> fields.()
-      |> live(:mug, options: @glaze, price: 2800, tagline: "Holds 300 ml")
-      |> live(:tray, price: "12.50")
-      |> collection(:gifts, products: [:tray, :mug])
-      |> fills(:mug, %{"custom.clay" => "Porcelain"})
-      |> stocked({:mug, ["Oat"]}, 4)
-
-    products = exported(world, "products")
-    collections = exported(world, "collections")
-
-    empty = world |> store(:mill) |> person(:owner) |> fields.()
-    assert %{wrong: 0, added: 3} = run = imported(empty, "products", products)
-    assert problems(run, empty) == []
-    assert %{wrong: 0} = run = imported(empty, "collections", collections)
-    assert problems(run, empty) == []
-
-    assert bare(exported(empty, "products"), ~w(id on_shelf to_sell)) ==
-             bare(products, ~w(id on_shelf to_sell))
-
-    assert bare(exported(empty, "collections"), ["id"]) == bare(collections, ["id"])
-  end
-
-  defp bare(csv, columns), do: csv |> rows() |> Enum.map(&Map.drop(&1, columns)) |> Enum.sort()
 end

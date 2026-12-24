@@ -14,7 +14,7 @@ defmodule MishkaCommerce.Io.Importing do
        compared with its row, and written only where they differ.
     4. **The records that named a later one** are given to the map again.
 
-  A plugin is asked for each record before its transaction opens (`commerce:io:before_import`).
+  A plugin is asked for each record before its transaction opens (`commerce:io:before_import`), and its pictures are fetched then too.
 
   A record written in the first go, but for what it named, is counted there: its number is kept below zero.
 
@@ -26,7 +26,7 @@ defmodule MishkaCommerce.Io.Importing do
   alias MishkaCmsCore.Localized
   alias MishkaCommerce.{Events, Failure, PluginRun}
   alias MishkaCommerce.Io.Changes.Asked
-  alias MishkaCommerce.Io.{Files, Formats, Problem, Running, Sources}
+  alias MishkaCommerce.Io.{Files, Formats, Mapping, Pictures, Problem, Running, Sources, Wrong}
 
   @most_problems 1_000
   @most_of_one 1_000
@@ -225,9 +225,18 @@ defmodule MishkaCommerce.Io.Importing do
          {:ok, run} <- tried(rows, number, run, how) do
       {:cont, {:ok, run}}
     else
-      :stopped -> {:halt, :stopped}
-      {:undone, became} -> run |> noted(rows, number, became, how) |> going_on()
-      {:error, _problems} = wrong -> run |> noted(rows, number, wrong, how) |> going_on()
+      :stopped ->
+        {:halt, :stopped}
+
+      {:undone, became} ->
+        run |> noted(rows, number, became, how) |> going_on()
+
+      {:refused, error} ->
+        wrong = Wrong.of(error, rows, Mapping.lines(how.scope))
+        run |> noted(rows, number, wrong, how) |> going_on()
+
+      {:error, _problems} = wrong ->
+        run |> noted(rows, number, wrong, how) |> going_on()
     end
   end
 
@@ -241,7 +250,12 @@ defmodule MishkaCommerce.Io.Importing do
   defp going_on({:ok, run}), do: {:cont, {:ok, run}}
   defp going_on(:stopped), do: {:halt, :stopped}
 
-  defp tried(rows, number, run, %{scope: %{try?: try?} = scope} = how) do
+  defp tried(rows, number, run, %{map: map, scope: %{try?: try?} = scope} = how) do
+    if function_exported?(map, :addresses, 2),
+      do: rows |> map.addresses(scope) |> Enum.each(&Pictures.id(&1, scope))
+
+    Mapping.keep_lines(scope, [])
+
     Running.through(run, fn run ->
       case written(rows, how.map, %{scope | run: run}) do
         {:error, _problems} = wrong -> {:undo, wrong}

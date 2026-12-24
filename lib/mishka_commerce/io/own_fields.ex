@@ -70,6 +70,16 @@ defmodule MishkaCommerce.Io.OwnFields do
     if wrong == [], do: {:ok, custom}, else: {:error, Enum.reverse(wrong)}
   end
 
+  @doc "The addresses of files `cells` has in the fields of `record`."
+  @spec addresses(map(), atom(), Mapping.scope()) :: [String.t()]
+  def addresses(cells, record, scope) do
+    for %{key: key, kind: "file"} <- of(record, scope),
+        %{^key => cell} <- [cells],
+        address = String.trim(cell),
+        address != "",
+        do: address
+  end
+
   defp value("", _field, _scope), do: {:ok, nil}
 
   defp value("{" <> _json = text, %{translated: true}, _scope) do

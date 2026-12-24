@@ -87,7 +87,13 @@ defmodule MishkaCommerce.Io.Mapping do
   @doc "What of a row another row may name, kept before the first row is written, so a try knows what the file has."
   @callback names(cells :: map()) :: [term()]
 
-  @optional_callbacks find: 2, write: 3, names: 1, key: 2
+  @doc """
+  The addresses of the files the rows name. The run fetches them before the transaction of the record opens
+  (`MishkaCommerce.Io.Pictures`), so nothing waits for another server with a row locked.
+  """
+  @callback addresses([row(), ...], scope()) :: [String.t()]
+
+  @optional_callbacks find: 2, write: 3, names: 1, key: 2, addresses: 2
 
   @doc "A column, a text when no `kind` is given."
   @spec column(String.t(), String.t(), kind()) :: column()
@@ -106,6 +112,14 @@ defmodule MishkaCommerce.Io.Mapping do
         answer
     end
   end
+
+  @doc "Keeps the lines of the variants a record is saved with, in their order, for a refusal that names one by its place."
+  @spec keep_lines(scope(), [pos_integer()]) :: true
+  def keep_lines(%{memo: memo}, lines), do: :ets.insert(memo, {:lines, lines})
+
+  @doc "Those lines."
+  @spec lines(scope()) :: [pos_integer()]
+  def lines(%{memo: memo}), do: :ets.lookup_element(memo, :lines, 2, [])
 
   @doc "Whether the file itself has a row that is called `name` (`c:names/1`)."
   @spec in_file?(scope(), term()) :: boolean()

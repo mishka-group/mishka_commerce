@@ -8,7 +8,7 @@ defmodule MishkaCommerce.Io.Maps.Discounts do
   by a SKU of each, the collections by their address.
 
   The many single codes of a discount are not here: they have a file of their own on its page. A discount of a plugin's kind is written
-  without what that kind keeps, which may be a secret, so it is made on its own page.
+  without what that kind keeps, which may be a secret, so it is made on its own page. One that ran already starts the day it is brought in.
   """
 
   @behaviour MishkaCommerce.Io.Mapping
@@ -22,8 +22,9 @@ defmodule MishkaCommerce.Io.Maps.Discounts do
 
   alias MishkaCommerce.Catalogue.{Collection, Variant}
   alias MishkaCommerce.Catalogue.Helpers.Stores
+  alias MishkaCommerce.Helpers.TimeZones
   alias MishkaCommerce.Io.{Cells, Mapping, Same, Wrong}
-  alias MishkaCommerce.Offers.Discount
+  alias MishkaCommerce.Offers.{Codes, Discount}
 
   @load [:code]
 
@@ -74,7 +75,7 @@ defmodule MishkaCommerce.Io.Maps.Discounts do
   def rows(discounts, %{site_id: site_id}) do
     system = [tenant: site_id, authorize?: false]
     skus = skus(Enum.flat_map(discounts, & &1.product_ids), system)
-    addresses = addresses(Enum.flat_map(discounts, & &1.collection_ids), system)
+    slugs = slugs(Enum.flat_map(discounts, & &1.collection_ids), system)
 
     for discount <- discounts do
       [
@@ -98,8 +99,7 @@ defmodule MishkaCommerce.Io.Maps.Discounts do
           "first_order_only" => yes_no(discount.first_order_only),
           "together" => plain(discount.together),
           "products" => joined(for id <- discount.product_ids, sku = skus[id], do: sku),
-          "collections" =>
-            joined(for id <- discount.collection_ids, slug = addresses[id], do: slug),
+          "collections" => joined(for id <- discount.collection_ids, slug = slugs[id], do: slug),
           "uses" => discount.uses_count
         }
       ]
@@ -117,9 +117,9 @@ defmodule MishkaCommerce.Io.Maps.Discounts do
     |> Map.new(&{&1.product_id, &1.sku})
   end
 
-  defp addresses([], _opts), do: %{}
+  defp slugs([], _opts), do: %{}
 
-  defp addresses(ids, opts) do
+  defp slugs(ids, opts) do
     Collection
     |> Ash.Query.filter(id in ^Enum.uniq(ids))
     |> Ash.Query.select([:id, :slug])
@@ -135,8 +135,8 @@ defmodule MishkaCommerce.Io.Maps.Discounts do
     do: if(id = Cells.id(id), do: one(Ash.Query.filter(Discount, id == ^id), scope))
 
   defp by("code", %{"code" => code}, scope) do
-    case String.trim(code) do
-      "" ->
+    case Codes.read(code) do
+      nil ->
         nil
 
       code ->
@@ -144,8 +144,7 @@ defmodule MishkaCommerce.Io.Maps.Discounts do
         |> Ash.Query.filter(
           exists(
             codes,
-            is_nil(batch) and is_nil(retired_at) and
-              string_downcase(code) == ^String.downcase(code)
+            is_nil(batch) and is_nil(retired_at) and code_is(text: ^code)
           )
         )
         |> one(scope)
@@ -260,10 +259,9 @@ defmodule MishkaCommerce.Io.Maps.Discounts do
   defp save(nil, attrs, rows, opts) do
     {status, attrs} = Map.pop(attrs, :status)
 
-    attrs =
-      attrs
-      |> Map.reject(fn {_name, value} -> is_nil(value) end)
-      |> Map.put(:start, start(status, attrs[:starts_on]))
+    start = start(status, attrs[:starts_on], opts[:tenant])
+    attrs = attrs |> Map.reject(fn {_name, value} -> is_nil(value) end) |> Map.put(:start, start)
+    attrs = if start == :now, do: Map.delete(attrs, :starts_on), else: attrs
 
     with {:ok, discount} <- attrs |> MishkaCommerce.create_discount(opts) |> done(rows),
          do: turned(discount, status, rows, opts)
@@ -287,10 +285,11 @@ defmodule MishkaCommerce.Io.Maps.Discounts do
   defp changed(discount, attrs, rows, opts),
     do: discount |> MishkaCommerce.update_discount(Map.delete(attrs, :kind), opts) |> done(rows)
 
-  defp start(:draft, _day), do: :draft
-  defp start(nil, _day), do: :draft
-  defp start(_running, %Date{}), do: :later
-  defp start(_running, nil), do: :now
+  defp start(status, _day, _site_id) when status in [nil, :draft], do: :draft
+  defp start(_running, nil, _site_id), do: :now
+
+  defp start(_running, day, site_id),
+    do: if(Date.after?(day, TimeZones.today(site_id)), do: :later, else: :now)
 
   defp turned(%{status: same} = discount, same, _rows, _opts), do: {:ok, discount}
   defp turned(discount, nil, _rows, _opts), do: {:ok, discount}

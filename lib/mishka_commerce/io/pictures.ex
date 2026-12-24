@@ -69,6 +69,9 @@ defmodule MishkaCommerce.Io.Pictures do
       {:ok, %{id: id}} ->
         {:ok, id}
 
+      {:error, %Ash.Error.Forbidden{}} ->
+        {:error, gettext("You may not add files to the media library, so none is fetched.")}
+
       {:error, _why} ->
         {:error,
          gettext(

@@ -111,14 +111,15 @@ defmodule MishkaCommerce.Io.ListsTest do
     ids = [thing(world, :mug).id]
     world = discount(world, :spring, code: "SPRING", percent: 15, product_ids: ids)
     discounts = exported(world, "discounts")
-    products = exported(world, "products")
+    products = exported(world, "products", columns: ~w(name sku price))
 
     mill = world |> store(:mill) |> person(:owner)
     assert %{wrong: 1} = run = imported(mill, "discounts", discounts, try: true)
     assert [{2, "products", _bring_it_first}] = problems(run, mill)
 
     assert %{added: 1} = imported(mill, "products", products)
-    assert %{added: 1, wrong: 0} = imported(mill, "discounts", discounts)
+    run = imported(mill, "discounts", discounts)
+    assert {problems(run, mill), run.added} == {[], 1}
     assert bare(exported(mill, "discounts"), ["id"]) == bare(discounts, ["id"])
   end
 

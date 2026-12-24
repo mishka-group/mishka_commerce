@@ -115,10 +115,11 @@ defmodule MishkaCommerce.Io.Running do
 
   @doc """
   Runs `fun` with the run locked, in one transaction, while this job still has it. `fun` answers the changed run, `{:undo, answer}` to
-  take back all it wrote, or raises.
+  take back all it wrote, or raises. An action in it that is refused takes back everything at once, and the answer is why
+  (`{:refused, error}`).
   """
   @spec through(struct(), (struct() -> struct() | {:undo, term()})) ::
-          {:ok, struct()} | {:undone, term()} | :stopped
+          {:ok, struct()} | {:undone, term()} | {:refused, Exception.t()} | :stopped
   def through(%{id: id, site_id: site_id, claim: claim}, fun) do
     Run
     |> Ash.transact(fn ->
@@ -133,6 +134,7 @@ defmodule MishkaCommerce.Io.Running do
     |> case do
       {:ok, :stopped} -> :stopped
       {:ok, run} -> {:ok, run}
+      {:error, error} -> {:refused, error}
     end
   catch
     {:undo, answer} -> {:undone, answer}

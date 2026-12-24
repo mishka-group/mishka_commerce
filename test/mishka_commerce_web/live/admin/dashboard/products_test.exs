@@ -685,13 +685,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
       refute file =~ variant(world, :mug).sku
     end
 
-    test "has the day of its store in its name", %{site: site, world: world} do
+    test "has the day of its store in its name", %{site: site, store: store, world: world} do
       zone = World.another_day()
       profile = World.profile(world)
       facts = %{legal_name: "Tea", address: "1 Quay", time_zone: zone}
       MishkaCommerce.set_up_store!(profile, facts, authorize?: false)
 
-      keeper = Test.actor(store(world), @keeper)
+      keeper = Test.actor(store, @keeper)
       asked = %{task: :export, list: "products"}
       run = MishkaCommerce.start_run!(asked, tenant: site.id, actor: keeper)
       day = zone |> DateTime.now!() |> DateTime.to_date() |> Date.to_iso8601()

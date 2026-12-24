@@ -7,7 +7,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.IoTest do
   use MishkaCommerce.ConnCase, async: false
 
   import MishkaCommerce.Test.Buyers
-  import MishkaCommerce.Test.World, except: [store: 1, store: 2]
+  import Plug.Conn, only: [get_resp_header: 2]
 
   alias MishkaCmsCore.ErrorsExceptions.NotFoundError
   alias MishkaCmsCore.Test.{Admin, Factory}
@@ -22,7 +22,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.IoTest do
 
   setup %{store: store, site: site} do
     world = %{World.world() | here: :shop, stores: %{shop: store}}
-    keeper = person(site)
+    keeper = keeper(site)
 
     %{
       world: world,
@@ -32,7 +32,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.IoTest do
     }
   end
 
-  defp person(site),
+  defp keeper(site),
     do:
       Factory.unique_email("keeper")
       |> Admin.create_admin(site.id, @keeper)
@@ -162,7 +162,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.IoTest do
 
       assert keeper |> get(link) |> response(200)
 
-      another = signed_in(person(site))
+      another = signed_in(keeper(site))
       assert_error_sent(404, fn -> get(another, link) end)
       assert_error_sent(404, fn -> get(keeper, file) end)
 

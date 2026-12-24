@@ -378,6 +378,21 @@ defmodule MishkaCommerce.Io.Maps.Products do
   end
 
   @impl true
+  def addresses(rows, scope) do
+    Enum.flat_map(rows, fn %{cells: cells} ->
+      looks = for place <- @options, look = filled(cells["look_#{place}"]), do: look
+      own = for record <- [:product, :variant], do: OwnFields.addresses(cells, record, scope)
+
+      Enum.concat([
+        Cells.listed(cells["pictures"] || ""),
+        List.wrap(filled(cells["variant_picture"])),
+        Enum.reject(looks, &String.starts_with?(&1, "#")),
+        Enum.concat(own)
+      ])
+    end)
+  end
+
+  @impl true
   def write([%{line: line} | _more] = rows, product, %{site_id: site_id} = scope) do
     shown = if product, do: [product] |> rows(scope) |> hd(), else: []
     facts = facts_of(rows, Enum.map(of_product(site_id), & &1.name))
@@ -884,7 +899,9 @@ defmodule MishkaCommerce.Io.Maps.Products do
 
   defp save({_params, _status, :later}, _said, _held, %{last?: false}), do: {:ok, :later}
 
-  defp save({params, status, _later}, _said, %{product: nil} = held, %{opts: opts, run: run}) do
+  defp save({params, status, _later}, _said, %{product: nil} = held, %{opts: opts} = scope) do
+    %{run: run} = scope
+    keep_lines(params, held, scope)
     status = if run.as_drafts, do: :draft, else: status || :draft
     params = put(params, :goes_to, status, status not in [:draft, :live])
 
@@ -892,18 +909,19 @@ defmodule MishkaCommerce.Io.Maps.Products do
          {:ok, product} <- live(product, status, opts) do
       {:ok, product}
     else
-      {:error, error} -> wrong(error, params, held)
+      {:error, error} -> Wrong.of(error, held.rows, Mapping.lines(scope))
     end
   end
 
-  defp save({params, status, _later}, _said, %{product: product} = held, %{opts: opts}) do
+  defp save({params, status, _later}, _said, %{product: product} = held, %{opts: opts} = scope) do
+    keep_lines(params, held, scope)
     params = put(params, :goes_to, status, status not in [nil, :live])
 
     with {:ok, product} <- updated(product, params, opts),
          {:ok, product} <- live(product, status, opts) do
       {:ok, product}
     else
-      {:error, error} -> wrong(error, params, held)
+      {:error, error} -> Wrong.of(error, held.rows, Mapping.lines(scope))
     end
   end
 
@@ -918,7 +936,7 @@ defmodule MishkaCommerce.Io.Maps.Products do
   defp live(product, :live, opts), do: MishkaCommerce.publish_product(product, %{}, opts)
   defp live(product, _another, _opts), do: {:ok, product}
 
-  defp wrong(error, params, %{rows: rows, paired: paired}) do
+  defp keep_lines(params, %{rows: rows, paired: paired}, scope) do
     lines = Map.new(for {%{line: line}, %{id: id}, _said} <- paired, do: {id, line})
     new = for {%{line: line}, nil, _said} <- paired, do: line
 
@@ -933,6 +951,6 @@ defmodule MishkaCommerce.Io.Maps.Products do
     order =
       for row <- params[:content][:variants] || [], do: lines[row[:id]] || of_new[row] || first
 
-    Wrong.of(error, rows, order)
+    Mapping.keep_lines(scope, order)
   end
 end

@@ -7,7 +7,8 @@ defmodule MishkaCommerce.Io.Maps.Collections do
   The collections, one a row: those kept by hand with their products, by a SKU of each and in their order, and those that fill
   themselves with their rules. One is found by its id, else by its address.
 
-  Products are only added. One that is not in the cell stays, as a row that is not in the file does.
+  Products are only added, and those of the cell stand first, in its order. One that is not in the cell stays, as a row that is not in
+  the file does.
   """
 
   @behaviour MishkaCommerce.Io.Mapping
@@ -146,14 +147,13 @@ defmodule MishkaCommerce.Io.Maps.Collections do
       ) do
     shown = if collection, do: [collection] |> rows(scope) |> hd() |> hd(), else: %{}
     said = cells |> Same.changed(shown, columns(site_id)) |> Map.delete("id")
-    held = if collection, do: Cells.listed(shown["products"] || ""), else: []
 
     if collection && said == %{} do
       {:ok, :same}
     else
       with {:ok, attrs} <- Cells.read(said, line, kinds()),
            {:ok, custom} <- OwnFields.read(said, line, :collection, scope),
-           {:ok, products} <- wanted(said, held, line, scope),
+           {:ok, products} <- wanted(said, line, scope),
            attrs = attrs |> with_texts(said, collection, site_id) |> with_custom(custom),
            {:ok, collection} <- save(collection, attrs, rows, opts),
            {:ok, _collection} <- filled(collection, products, rows, opts) do
@@ -204,8 +204,8 @@ defmodule MishkaCommerce.Io.Maps.Collections do
     end
   end
 
-  defp wanted(%{"products" => cell}, held, line, %{opts: opts}) do
-    skus = Cells.listed(cell) -- held
+  defp wanted(%{"products" => cell}, line, %{opts: opts}) do
+    skus = Cells.listed(cell)
 
     found =
       Variant
@@ -231,7 +231,7 @@ defmodule MishkaCommerce.Io.Maps.Collections do
     end
   end
 
-  defp wanted(_not_said, _held, _line, _scope), do: {:ok, []}
+  defp wanted(_not_said, _line, _scope), do: {:ok, []}
 
   defp save(nil, attrs, rows, opts) do
     attrs
@@ -272,11 +272,47 @@ defmodule MishkaCommerce.Io.Maps.Collections do
        ]}
 
   defp filled(collection, products, rows, opts) do
+    held = held_products(collection, opts)
+
+    added =
+      (products -- held)
+      |> Enum.chunk_every(@at_once)
+      |> Enum.reduce_while({:ok, collection}, fn ids, {:ok, collection} ->
+        collection |> MishkaCommerce.add_to_collection(ids, opts) |> done(rows) |> on()
+      end)
+
+    with {:ok, collection} <- added, do: in_order(collection, products, rows, opts)
+  end
+
+  defp in_order(collection, products, rows, opts) do
     products
-    |> Enum.chunk_every(@at_once)
-    |> Enum.reduce_while({:ok, collection}, fn ids, {:ok, collection} ->
-      collection |> MishkaCommerce.add_to_collection(ids, opts) |> done(rows) |> on()
+    |> Enum.with_index()
+    |> Enum.reduce_while({{:ok, collection}, held_products(collection, opts)}, fn
+      {id, place}, {{:ok, collection}, held} ->
+        if Enum.at(held, place) == id,
+          do: {:cont, {{:ok, collection}, held}},
+          else: collection |> placed(id, place, rows, opts) |> then(&moved(&1, held, id, place))
     end)
+    |> elem(0)
+  end
+
+  defp placed(collection, id, place, rows, opts),
+    do: collection |> MishkaCommerce.place_in_collection(id, place, opts) |> done(rows)
+
+  defp moved({:ok, collection}, held, id, place) do
+    held = held |> List.delete(id) |> List.insert_at(place, id)
+    {:cont, {{:ok, collection}, held}}
+  end
+
+  defp moved(wrong, held, _id, _place), do: {:halt, {wrong, held}}
+
+  defp held_products(%{id: id}, opts) do
+    CollectionItem
+    |> Ash.Query.for_read(:read, %{}, opts)
+    |> Ash.Query.filter(collection_id == ^id)
+    |> Ash.Query.sort(position: :asc, id: :asc)
+    |> Ash.read!()
+    |> Enum.map(& &1.product_id)
   end
 
   defp done({:ok, record}, _rows), do: {:ok, record}
