@@ -111,6 +111,7 @@ defmodule MishkaCommerceWeb.Design do
       delivered: {:ok, gettext_noop("Delivered")},
       handed_over: {:ok, gettext_noop("Handed over")},
       returned: {:mute, gettext_noop("Returned")},
+      money_back: {:mute, gettext_noop("Nothing to send")},
       nothing_to_ship: {:mute, gettext_noop("Nothing to ship")},
       waits: {:mute, gettext_noop("Waits for payment")},
       cancelled: {:mute, gettext_noop("Canceled")}

@@ -67,6 +67,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Shipment.Index do
     :moves,
     :weight_unit,
     :order_state,
+    :order_money,
     :done_by
   ]
   @ids %{

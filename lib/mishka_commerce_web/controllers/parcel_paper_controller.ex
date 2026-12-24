@@ -135,6 +135,7 @@ defmodule MishkaCommerceWeb.ParcelPaperController do
   defp stop(%{test: true}), do: gettext("A test order. Do not send it.")
   defp stop(%{state: :opened}), do: gettext("It was opened again. Do not send it.")
   defp stop(%{order_state: :ended}), do: gettext("Canceled. Do not send it.")
+  defp stop(%{order_money: :refunded}), do: gettext("The money went back. Do not send it.")
   defp stop(%{order_state: :on_hold}), do: gettext("On hold. Do not send it yet.")
   defp stop(_goes_on), do: nil
 

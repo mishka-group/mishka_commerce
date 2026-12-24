@@ -319,6 +319,12 @@ defmodule MishkaCommerce.Delivery.Shipment do
       constraints one_of: [:open, :on_hold, :done, :ended]
     end
 
+    calculate :order_money, :atom, {OrderFact, of: :payment_state} do
+      public? true
+
+      description "How the money of its order stands, in a word and with no amount: who packs has to know when all of it went back."
+    end
+
     calculate :goes_to, :map, GoesTo do
       public? true
       sensitive? true

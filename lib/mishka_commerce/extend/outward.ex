@@ -43,6 +43,14 @@ defmodule MishkaCommerce.Extend.Outward do
           Enum.reduce(notices, from, &Map.update(&2, &1, [name], fn names -> names ++ [name] end))
         end)
 
+  @typedoc "One event of a notice."
+  @type told :: %{
+          event: String.t(),
+          record_id: String.t(),
+          called: String.t() | nil,
+          facts: %{String.t() => String.t() | integer()}
+        }
+
   @doc "Every event of the plan, in their order."
   @spec all() :: [String.t()]
   def all, do: @names
@@ -68,29 +76,59 @@ defmodule MishkaCommerce.Extend.Outward do
   def heard_as(notice), do: Map.get(@from, notice, [])
 
   @doc """
-  What the outside is told of a notice: each event with the id of its record and what a person calls it, or nil.
+  What the outside is told of a notice: each event with the id of its record, what a person calls it, and what was so at that moment.
+  A payload that names no record, as a plugin or a test may tell one, is nothing the outside hears.
 
-      Outward.of("commerce:order:paid", %{order: %{id: "…", number: "KC-1"}})
-      #=> [{"order.paid", "…", "KC-1"}]
+      Outward.of("commerce:order:paid", %{order: %{id: "…", number: "KC-1", state: :open, …}})
+      #=> [%{event: "order.paid", record_id: "…", called: "KC-1", facts: %{"state" => "open", …}}]
   """
-  @spec of(String.t(), map()) :: [{String.t(), String.t(), String.t() | nil}]
+  @spec of(String.t(), map()) :: [told()]
   def of(notice, payload) do
-    for event <- Map.get(@from, notice, []),
-        fits?(event, payload),
-        {id, called} = record(payload),
-        do: {event, id, called}
+    case record(payload) do
+      nil ->
+        []
+
+      {id, called, facts} ->
+        for event <- heard_as(notice),
+            fits?(event, payload),
+            do: %{event: event, record_id: id, called: called, facts: plain(facts)}
+    end
   end
 
-  defp fits?("order.shipped", %{step: step}), do: step == "shipped"
-  defp fits?("order.delivered", %{step: step}), do: step == "delivered"
-  defp fits?("order.cancelled", %{order: %{state: state}}), do: state == :cancelled
+  defp fits?("order.shipped", payload), do: :shipped in reached(payload)
+  defp fits?("order.delivered", payload), do: :delivered in reached(payload)
+  defp fits?("order.cancelled", payload), do: match?(%{order: %{state: :ended}}, payload)
   defp fits?(_event, _payload), do: true
 
-  defp record(%{order: %{id: id, number: number}}), do: {id, number}
-  defp record(%{shipment: %{order_id: id, order_number: number}}), do: {id, number}
-  defp record(%{product: %{id: id}}), do: {id, nil}
-  defp record(%{move: %{variant_id: id}}), do: {id, nil}
-  defp record(%{variant_id: id}), do: {id, nil}
+  defp reached(payload), do: Map.get(payload, :reached, [])
+
+  defp record(%{order: %{id: "" <> id} = order} = payload) do
+    now = Map.take(order, [:step, :state, :payment_state])
+    {id, Map.get(order, :number), Map.merge(now, Map.take(payload, [:step, :from]))}
+  end
+
+  defp record(%{shipment: %{id: shipment_id, order_id: "" <> id} = shipment}) do
+    facts = shipment |> Map.take([:part, :state]) |> Map.put(:shipment_id, shipment_id)
+    {id, Map.get(shipment, :order_number), facts}
+  end
+
+  defp record(%{product: %{id: "" <> id} = product}), do: {id, nil, Map.take(product, [:status])}
+
+  defp record(%{move: %{variant_id: "" <> id} = move}),
+    do: {id, nil, Map.take(move, [:kind, :quantity, :before, :after])}
+
+  defp record(%{variant_id: "" <> id} = payload),
+    do: {id, nil, Map.take(payload, [:product_id, :state])}
+
+  defp record(_names_no_record), do: nil
+
+  defp said(value) when is_atom(value) and not is_nil(value), do: to_string(value)
+  defp said(value) when is_binary(value) or is_number(value), do: value
+  defp said(_nothing_to_say), do: nil
+
+  defp plain(facts) do
+    for {name, value} <- facts, said = said(value), into: %{}, do: {to_string(name), said}
+  end
 
   @doc "When the event is sent, in the reader's words."
   @spec label(String.t()) :: String.t()

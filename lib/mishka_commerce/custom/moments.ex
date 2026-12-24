@@ -23,8 +23,7 @@ defmodule MishkaCommerce.Custom.Moments do
   import Ash.Expr
   require Ash.Query
 
-  alias MishkaCommerce.Events
-  alias MishkaCommerce.Extend.Outward
+  alias MishkaCommerce.Extend.{Happening, Outward}
 
   @type subject :: :order | :product
   @type heard :: %{
@@ -33,27 +32,25 @@ defmodule MishkaCommerce.Custom.Moments do
           record_id: String.t(),
           variant_id: String.t() | nil,
           called: String.t() | nil,
-          key: String.t()
+          heard: String.t()
         }
 
-  # {event, what it is about, the notice it comes from}
   @moments [
-    {"order.placed", :order, Events.order_placed()},
-    {"order.paid", :order, Events.order_paid()},
-    {"order.step_changed", :order, Events.order_step_done()},
-    {"order.shipped", :order, Events.order_step_done()},
-    {"order.delivered", :order, Events.order_step_done()},
-    {"order.cancelled", :order, Events.order_changed()},
-    {"shipment.slow", :order, Events.shipment_quiet()},
-    {"refund.created", :order, Events.order_refunded()},
-    {"product.created", :product, Events.product_created()},
-    {"product.updated", :product, Events.product_updated()},
-    {"stock.low", :product, Events.stock_ran_low()}
+    {"order.placed", :order},
+    {"order.paid", :order},
+    {"order.step_changed", :order},
+    {"order.shipped", :order},
+    {"order.delivered", :order},
+    {"order.cancelled", :order},
+    {"shipment.slow", :order},
+    {"refund.created", :order},
+    {"product.created", :product},
+    {"product.updated", :product},
+    {"stock.low", :product}
   ]
 
   @names Enum.map(@moments, &elem(&1, 0))
-  @subjects Map.new(@moments, fn {name, subject, _notice} -> {name, subject} end)
-  @from Enum.group_by(@moments, &elem(&1, 2), &elem(&1, 0))
+  @subjects Map.new(@moments)
   @each_time ["shipment.slow", "refund.created", "product.updated", "stock.low"]
 
   @doc "The events a rule can wait for, in the order a form has them."
@@ -68,37 +65,29 @@ defmodule MishkaCommerce.Custom.Moments do
   @spec subject(String.t()) :: subject()
   def subject(event), do: Map.get(@subjects, event, :order)
 
-  @doc "What a rule hears of a notice: each event with its record, and the key that makes it one run (`key`)."
-  @spec of(String.t(), map()) :: [heard()]
-  def of(notice, payload) do
-    for event <- Map.get(@from, notice, []),
-        happened?(event, payload),
-        %{record_id: "" <> id} = record <- [record(payload)] do
-      Map.merge(record, %{event: event, subject: subject(event), key: key(event, id, payload)})
-    end
+  @doc "What a rule hears of what happened: the record to look at, and in `heard` the key that makes it one run."
+  @spec of(Happening.t()) :: heard()
+  def of(%Happening{event: event, called: called} = happening) do
+    record = record(happening)
+
+    Map.merge(record, %{
+      event: event,
+      subject: subject(event),
+      called: called,
+      heard: event <> ":" <> key(happening, record)
+    })
   end
 
-  defp happened?("order.shipped", %{step: step}), do: step == "shipped"
-  defp happened?("order.delivered", %{step: step}), do: step == "delivered"
-  defp happened?("order.cancelled", %{order: %{state: state}}), do: state == :ended
-  defp happened?(_event, _payload), do: true
+  defp record(%{event: "stock.low", record_id: id, facts: %{"product_id" => product_id}}),
+    do: %{record_id: product_id, variant_id: id}
 
-  defp record(%{order: %{id: id, number: number}}),
-    do: %{record_id: id, variant_id: nil, called: number}
+  defp record(%{record_id: id}), do: %{record_id: id, variant_id: nil}
 
-  defp record(%{shipment: %{order_id: id, order_number: number}}),
-    do: %{record_id: id, variant_id: nil, called: number}
+  defp key(%{event: "order.step_changed", facts: %{"step" => step}}, %{record_id: id}),
+    do: id <> ":" <> step
 
-  defp record(%{product: %{id: id}}), do: %{record_id: id, variant_id: nil, called: nil}
-
-  defp record(%{product_id: id, variant_id: variant_id}),
-    do: %{record_id: id, variant_id: variant_id, called: nil}
-
-  defp record(_nothing_known), do: nil
-
-  defp key("order.step_changed", id, %{step: step}), do: id <> ":" <> step
-  defp key(event, _id, _payload) when event in @each_time, do: Ash.UUIDv7.generate()
-  defp key(_once, id, _payload), do: id
+  defp key(%{event: event, id: happening_id}, _record) when event in @each_time, do: happening_id
+  defp key(_once, %{record_id: id}), do: id
 
   @doc """
   The records of `query` the event happened to, for a rule that is tried out. A change of a product leaves no mark, so

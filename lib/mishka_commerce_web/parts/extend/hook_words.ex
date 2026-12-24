@@ -8,6 +8,7 @@ defmodule MishkaCommerceWeb.Parts.Extend.HookWords do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Localized
+  alias MishkaCommerce.Extend.Changes.Reckon
   alias MishkaCommerce.Extend.Outward
   alias MishkaCommerceWeb.Design
 
@@ -15,7 +16,7 @@ defmodule MishkaCommerceWeb.Parts.Extend.HookWords do
 
   @doc "The host a webhook calls."
   @spec host(map() | String.t()) :: String.t()
-  def host(%{url: url}), do: host(url)
+  def host(%{secret_url: url}), do: host(url)
   def host(url), do: URI.parse(url).host || url
 
   @doc "The card of `hook`."
@@ -24,7 +25,7 @@ defmodule MishkaCommerceWeb.Parts.Extend.HookWords do
     rate = rate(hook)
 
     %{
-      url: hook.url,
+      url: hook.secret_url,
       note: note(hook),
       pill: pill(hook, rate),
       events: hook.events,
@@ -40,6 +41,13 @@ defmodule MishkaCommerceWeb.Parts.Extend.HookWords do
   def rate(%{sent: sent, lost: lost}) when sent + lost > 0, do: sent / (sent + lost)
   def rate(_no_call), do: nil
 
+  defp note(%{on: false, off_why: :no_answer}),
+    do:
+      gettext(
+        "turned off by itself: the last {$count} calls got no answer. Turn it on when it answers again.",
+        count: Reckon.most()
+      )
+
   defp note(%{last_at: nil, inserted_at: at}),
     do: gettext("added {$ago}, nothing sent yet", ago: Localized.ago(at))
 
@@ -47,6 +55,9 @@ defmodule MishkaCommerceWeb.Parts.Extend.HookWords do
 
   defp note(%{last_at: at, took: took}),
     do: gettext("last call {$ago}, answers in {$time}", ago: Localized.ago(at), time: time(took))
+
+  defp pill(%{on: false, off_why: :no_answer}, _rate),
+    do: Design.pill(:bad, gettext("Turned off by itself"))
 
   defp pill(%{on: false}, _rate), do: Design.pill(:mute, gettext("Off"))
   defp pill(%{last_state: :lost}, nil), do: Design.pill(:bad, gettext("No answer"))
@@ -88,7 +99,7 @@ defmodule MishkaCommerceWeb.Parts.Extend.HookWords do
   @spec signed() :: String.t()
   def signed do
     gettext(
-      "Each call carries a signature made with the secret of this webhook, so your server can check that it came from Commerce. The secret is shown once, right after you add the webhook."
+      "Each call carries a signature made with the secret of this webhook, so your server can check that it came from Commerce. The secret is shown once, right after you add the webhook, and you can make a new one any time."
     )
   end
 

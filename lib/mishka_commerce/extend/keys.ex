@@ -12,6 +12,9 @@ defmodule MishkaCommerce.Extend.Keys do
 
   A key that is unknown, revoked, over or not written like one gives the same `:error`, and one that is not written like a key
   asks the database nothing.
+
+  `rights` of the key `open/1` answers are the ones it has **now**: what it was given, less what the person who made it does not hold
+  any more (ADR 0081). So open it for each call, and never keep one.
   """
 
   alias AshAuthentication.Base
@@ -22,13 +25,15 @@ defmodule MishkaCommerce.Extend.Keys do
   @minute 60
   @longest 120
 
-  @doc "The live key `token` is, of whichever store it opens. It notes that the key was used."
+  @doc "The live key `token` is, of whichever store it opens, with the rights it has now. It notes that the key was used."
   @spec open(term()) :: {:ok, ApiKey.t()} | :error
   def open(token) when is_binary(token) and byte_size(token) <= @longest do
     with {:ok, secret} <- secret(token),
          {:ok, %ApiKey{} = key} <-
            MishkaCommerce.api_key_by_hash(:crypto.hash(:sha256, secret), @system) do
-      {:ok, used(key)}
+      key = used(key)
+      %{lost: lost} = Ash.load!(key, :lost, [tenant: key.site_id] ++ @system)
+      {:ok, %{key | rights: key.rights -- lost}}
     else
       _no_key -> :error
     end
@@ -36,7 +41,7 @@ defmodule MishkaCommerce.Extend.Keys do
 
   def open(_no_token), do: :error
 
-  @doc "Whether the key was given the right (`MishkaCommerce.Extend.Rights`)."
+  @doc "Whether the key `open/1` answered may do it (`MishkaCommerce.Extend.Rights`)."
   @spec may?(ApiKey.t(), String.t()) :: boolean()
   def may?(%ApiKey{rights: rights}, right), do: right in rights
 

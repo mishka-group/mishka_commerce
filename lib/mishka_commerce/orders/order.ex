@@ -121,6 +121,7 @@ defmodule MishkaCommerce.Orders.Order do
     :discounts,
     :custom,
     :payment_way,
+    :paid_before,
     :placed_at,
     :step_id,
     :step_key,
@@ -152,7 +153,8 @@ defmodule MishkaCommerce.Orders.Order do
     :risk,
     :risk_answered_at,
     :held_for,
-    :unpaid_until
+    :unpaid_until,
+    :paid_before
   ]
 
   postgres do
@@ -362,6 +364,11 @@ defmodule MishkaCommerce.Orders.Order do
       argument :id, :uuid, allow_nil?: false
       argument :snapshot, :struct, allow_nil?: false, constraints: [instance_of: Snapshot]
       argument :way, :string
+
+      argument :paid_before, :boolean,
+        default: false,
+        description: "The person has its money already."
+
       run MadeByHand
     end
 
@@ -516,6 +523,16 @@ defmodule MishkaCommerce.Orders.Order do
       constraints max_length: 60
 
       description "The key of the way the buyer picked, or of the first that paid an order made by hand. None for an order that costs nothing."
+    end
+
+    attribute :paid_before, :boolean do
+      allow_nil? false
+      public? true
+      filterable? false
+      sortable? false
+      default false
+
+      description "Whether the person who made it by hand had its money already. Its buyer is then never asked for it, not even in the moment before it is marked as paid."
     end
 
     attribute :placed_at, :utc_datetime_usec do

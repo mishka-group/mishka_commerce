@@ -165,8 +165,7 @@ defmodule MishkaCommerce.Pay.Fragments.TaxPlaces do
         enabled false
       end
 
-      empty_state message:
-                    dgettext_noop("mishka_gervaz", "No tax is added to any order right now"),
+      empty_state message: dgettext_noop("mishka_gervaz", "No place collects tax yet"),
                   icon: "check"
 
       presentation do

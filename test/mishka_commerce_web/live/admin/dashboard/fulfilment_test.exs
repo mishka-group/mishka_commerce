@@ -14,6 +14,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.FulfilmentTest do
   alias MishkaCommerce.Delivery.{Shipment, ToSend}
   alias MishkaCommerce.Orders.OrderList
   alias MishkaCommerce.Test.{Catalogue, World}
+  alias MishkaCommerceWeb.Parts.Delivery.ParcelWords
 
   @moduletag :store
   @path "/admin/dashboard/commerce/fulfilment"
@@ -196,6 +197,32 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.FulfilmentTest do
     assert shown(view) =~ "no tracking number"
     refute shown(view) =~ "left"
     refute has_element?(view, "button[phx-value-event=next_step]")
+  end
+
+  test "an order whose money all went back is not sent, and who packs reads why", context do
+    %{site: site, world: world} = context
+    world = world |> bought(:new, mug: 1) |> bought(:packed, mug: 1) |> packs(:one, :packed)
+    tenant = [tenant: site.id]
+
+    for name <- [:new, :packed],
+        do: Ash.Seed.update!(now(world, name), %{payment_state: :refunded}, tenant)
+
+    assert %{"pack" => 0, "waits" => 0, "hold" => 1} =
+             ToSend.counts(%{World.person(world) | site_id: site.id})
+
+    view = open(site)
+    refute shown(view) =~ World.thing(world, :new).number
+    lane(view, "hold")
+    assert shown(view) =~ World.thing(world, :packed).number
+    assert shown(view) =~ "nothing of it is to be sent"
+    refute has_element?(view, "button[phx-value-event=next_step]")
+
+    world |> does(:hand_over, :one) |> assert_refused("nothing of it is to be sent")
+
+    {:ok, page, _html} = live(admin_conn(site, @packer), ParcelWords.path(parcel(world, :one)))
+    assert render(page) =~ "All the money of the order went back"
+    refute has_element?(page, "[data-testid=commerce-parcel-next]")
+    assert has_element?(page, "[data-testid=commerce-parcel-open]")
   end
 
   test "all of them are packed and handed over at once, and what is fetched is left out",

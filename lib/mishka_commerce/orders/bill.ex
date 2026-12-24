@@ -25,7 +25,6 @@ defmodule MishkaCommerce.Orders.Bill do
   alias MishkaCommerce.Pay.{Tax, TaxAnswer}
   alias MishkaCommerce.Plugin.ProductKind.Sold
   alias MishkaCommerce.Stock
-  alias MishkaPay.Provider
 
   @type line :: map()
   @type refusal :: {:refuse, String.t()}
@@ -177,8 +176,8 @@ defmodule MishkaCommerce.Orders.Bill do
   The lines with their tax, and the tax of all of it. `about` has the `:site_id`, the `:id` of the order, the `:currency`, the
   `:place`, `:no_tax`, `:delivery_price` and `:instead`. A store with no tax service answers `:off`.
 
-  A service that does not answer never makes a sale free of tax by itself: it is `:untaxed`, with the sentence that says what the person can choose
-  `:instead`. `:left_out` is that they chose to charge none, so no service is asked.
+  A service that does not answer never makes a sale free of tax by itself: it is `:untaxed`, with the one thing the person can choose `:instead`. Why it
+  did not answer is for the page Tax, which the forms lead to beside it. `:left_out` is that they chose to charge none, so no service is asked.
   """
   @spec tax([line()], map()) ::
           {:ok, %{lines: [line()], tax_total: Money.t(), tax_included: boolean(), tax: map()}}
@@ -208,7 +207,7 @@ defmodule MishkaCommerce.Orders.Bill do
     case Tax.calculate(site_id, asked) do
       {:ok, answer} -> {:ok, taxed(lines, answer)}
       {:off, _sentence} -> :off
-      {:error, sentence} -> {:untaxed, no_tax(sentence, about)}
+      {:error, _why} -> {:untaxed, no_tax(about.instead)}
     end
   end
 
@@ -245,41 +244,17 @@ defmodule MishkaCommerce.Orders.Bill do
     }
   end
 
-  defp no_tax(sentence, %{site_id: site_id, instead: instead} = about) do
-    [
-      gettext("The tax could not be worked out, so nothing was done."),
-      said(Tax.account(site_id), sentence),
-      if(about.place[:postcode] in [nil, ""],
-        do: gettext("Many tax services need a postcode, so write one first.")
-      ),
-      way_out(instead),
-      gettext("To repair it, open Payments, Tax.")
-    ]
-    |> Enum.filter(& &1)
-    |> Enum.join(" ")
-  end
-
-  defp said({:ok, %{provider: provider, key_set: :test}}, sentence),
+  defp no_tax(:kept),
     do:
-      gettext("{$provider}, with its test keys, says: {$reason}",
-        provider: Provider.label_of(provider),
-        reason: sentence
+      gettext(
+        "The tax could not be worked out, so nothing was done: choose “As this order was taxed” under Tax, and it goes on."
       )
 
-  defp said({:ok, %{provider: provider}}, sentence),
+  defp no_tax(_new_order),
     do:
-      gettext("{$provider} says: {$reason}",
-        provider: Provider.label_of(provider),
-        reason: sentence
+      gettext(
+        "The tax could not be worked out, so nothing was done: choose “No tax on this order” under Tax, and it is made without."
       )
-
-  defp said(_another_service, sentence), do: sentence
-
-  defp way_out(:kept),
-    do: gettext("Or choose “As this order was taxed” under Tax, and it goes on.")
-
-  defp way_out(_new_order),
-    do: gettext("Or choose “No tax on this order” under Tax, and it is made without.")
 
   defp taxed(lines, %TaxAnswer{} = answer) do
     %{

@@ -202,7 +202,7 @@ defmodule MishkaCommerce.Test.World do
     answer = fun.(before)
     step = "#{here(before)}: #{who(before)} #{what} -> #{outcome(answer)}"
     done = %{before | last: answer, steps: [step | before.steps]}
-    done |> listen() |> kept(answer, opts[:keep])
+    done |> heard() |> kept(answer, opts[:keep])
   end
 
   defp kept(world, {:ok, thing}, name) when not is_nil(name), do: thing(world, name, thing)
@@ -258,16 +258,29 @@ defmodule MishkaCommerce.Test.World do
 
   @doc """
   The world with its news read: every notice told from this test so far has reached its listeners.
-  It waits for the processes that tell them to end, and guesses no delay.
+  It waits for the processes that tell them to end, and guesses no delay. What waits in the database for its job
+  (`MishkaCommerce.Extend.Happening`) is handed over too.
   """
   @spec listen(t()) :: t()
   def listen(%__MODULE__{} = world) do
     settle()
-    mine = Map.new(world.stores, fn {name, %{site: site}} -> {site.id, name} end)
-    %{world | news: world.news ++ read(mine)}
+    Oban.drain_queue(queue: :commerce_told)
+    heard(world)
   end
 
-  defp drop_news(world), do: %{listen(world) | news: []}
+  defp heard(world) do
+    settle()
+    %{world | news: world.news ++ read(mine(world))}
+  end
+
+  defp mine(%{stores: stores}),
+    do: Map.new(stores, fn {name, %{site: site}} -> {site.id, name} end)
+
+  defp drop_news(world) do
+    settle()
+    _told_before = read(mine(world))
+    %{world | news: []}
+  end
 
   # A notice is told in a process of its own that names this one among its callers, except in the
   # moment it starts, when it names nobody yet: such a one is waited for too.

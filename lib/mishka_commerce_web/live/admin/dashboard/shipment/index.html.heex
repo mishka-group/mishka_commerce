@@ -89,15 +89,10 @@ SPDX-License-Identifier: Apache-2.0
   </Components.page_head>
 
   <Components.banner
-    :if={@parcel.order_state in [:on_hold, :ended] and @parcel.state == :packed}
+    :if={@parcel.state == :packed and ParcelDesk.why_not(@parcel) != nil}
     tone={:bad}
     icon="pause"
-    title={
-      if(@parcel.order_state == :ended,
-        do: gettext("The order is canceled"),
-        else: gettext("The order is on hold")
-      )
-    }
+    title={ParcelDesk.why_not(@parcel)}
     testid="commerce-parcel-held"
   >
     {gettext("Do not send this parcel.")}
@@ -217,7 +212,7 @@ SPDX-License-Identifier: Apache-2.0
             navigate={path(@socket, ParcelWords.path(other))}
             class="flex items-center justify-between gap-3 py-1.5 text-[12.5px] font-semibold text-[#17161a]"
           >
-            {gettext("Parcel {$part}", part: Localized.number(other.part))}
+            {gettext("Parcel {$number}", number: Localized.number(other.part))}
             <Components.pill entry={ParcelWords.pill(Map.put(other, :moves, other.state))} />
           </.link>
         </div>

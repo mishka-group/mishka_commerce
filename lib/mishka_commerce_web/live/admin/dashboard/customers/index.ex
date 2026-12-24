@@ -137,7 +137,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customers.Index do
   def handle_info({:form_saved, :create, %Customer{} = customer}, socket) do
     words = gettext("{$name} is a customer now.", name: customer.name)
     link = [navigate: List.path(customer), link_label: gettext("Open")]
-    {:noreply, Toast.push(socket, :ok, words, link)}
+    new_socket = socket |> numbers() |> Toast.push(:ok, words, link)
+    {:noreply, new_socket}
   end
 
   def handle_info({:form_saved, :create, %TagForm{tag: tag, tagged_ids: ids}}, socket) do
@@ -149,7 +150,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Customers.Index do
 
   def handle_info({:form_saved, :create, %MergeForm{kept_id: id}}, socket) do
     link = [navigate: List.path(id), link_label: gettext("Open")]
-    said = Toast.push(socket, :ok, gettext("The two are one customer now."), link)
+    words = gettext("The two are one customer now.")
+    said = socket |> numbers() |> Toast.push(:ok, words, link)
     {:noreply, update(said, :merges, &(&1 + 1))}
   end
 

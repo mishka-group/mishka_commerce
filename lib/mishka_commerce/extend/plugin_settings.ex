@@ -137,12 +137,15 @@ defmodule MishkaCommerce.Extend.PluginSettings do
 
   defp values(nil, _struct), do: %{}
 
-  defp values(%{values: values}, struct) do
+  defp values(%{values: values} = row, struct) do
     secrets = Secret.names(struct)
 
     for {name, value} <- values,
-        {:ok, open} <- [if(name in secrets, do: Secret.open(value), else: {:ok, value})],
+        {:ok, open} <- [opened(row, name, value, name in secrets)],
         into: %{},
         do: {name, open}
   end
+
+  defp opened(row, name, value, true), do: Secret.open(value, Secret.place(row, :values, name))
+  defp opened(_row, _name, value, false), do: {:ok, value}
 end

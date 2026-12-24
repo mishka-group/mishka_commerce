@@ -14,6 +14,7 @@ defmodule MishkaCommerceWeb.Parts.Delivery.PickCells do
   alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerceWeb.Components
   alias MishkaCommerceWeb.Parts.Orders.OrderWords
+  alias Phoenix.LiveView.JS
 
   @doc "What to take, with a box to tick once it is taken."
   @spec item(map()) :: Phoenix.LiveView.Rendered.t()
@@ -27,22 +28,26 @@ defmodule MishkaCommerceWeb.Parts.Delivery.PickCells do
     }
 
     ~H"""
-    <label
-      class="group flex min-w-0 cursor-pointer items-center gap-3"
+    <button
+      type="button"
+      class="group flex min-w-0 cursor-pointer items-center gap-3 text-start max-[980px]:min-h-11"
       id={"pick-" <> @id}
-      phx-update="ignore"
+      phx-click={JS.toggle_attribute({"aria-pressed", "true", "false"})}
+      aria-pressed="false"
+      aria-label={gettext("{$item}: taken off the shelf", item: @name)}
     >
-      <input
-        type="checkbox"
-        class="size-6 flex-none cursor-pointer rounded-md accent-[#0e7a5a]"
-        aria-label={gettext("{$item}: taken off the shelf", item: @name)}
-      />
+      <span
+        class="grid size-6 flex-none place-content-center rounded-md border-[1.5px] border-[#cfcdc6] bg-white text-white group-aria-pressed:border-[#0e7a5a] group-aria-pressed:bg-[#0e7a5a]"
+        aria-hidden="true"
+      >
+        <Components.glyph name="check" size={14} />
+      </span>
       <Components.swatch look={@look} size={40} />
-      <span class="min-w-0 group-has-checked:text-[#8a877f] group-has-checked:line-through">
+      <span class="min-w-0 group-aria-pressed:text-[#8a877f] group-aria-pressed:line-through">
         <span class="block text-[13px] font-semibold [overflow-wrap:anywhere]"><bdi>{@name}</bdi></span>
         <span class="block text-[11px] font-medium text-[#6f6d68]">{@more}</span>
       </span>
-    </label>
+    </button>
     """
   end
 

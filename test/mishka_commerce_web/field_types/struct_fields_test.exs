@@ -91,7 +91,8 @@ defmodule MishkaCommerceWeb.FieldTypes.StructFieldsTest do
   end
 
   test "which secrets are kept is read from the record, and a hint is only what was given" do
-    record = %Rule{settings: %{"api_key" => Secret.seal("k"), "signing_secret" => "old"}}
+    sealed = Secret.seal("k", Secret.place(%Rule{}, :settings, "api_key"))
+    record = %Rule{settings: %{"api_key" => sealed, "signing_secret" => "old"}}
     options = &StructFields.options(&1, :settings, [struct: Settings] ++ &2)
 
     assert options.(%{form: %{data: record}}, kept: %{"signing_secret" => true})[:kept] ==

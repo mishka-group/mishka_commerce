@@ -159,7 +159,7 @@ defmodule MishkaCommerce.Extend.Points do
   }
 
   @not_yet ~w(
-    commerce:overview:cards commerce:overview:needs commerce:shipment:actions commerce:shipment:side
+    commerce:overview:cards commerce:overview:needs
     commerce:returns:filters commerce:return:actions commerce:return:money commerce:return:side
     commerce:carts:recovery commerce:cart:actions commerce:cart:side
     commerce:stores:columns commerce:store:cards commerce:mobile:tabs commerce:mobile:return
@@ -170,11 +170,11 @@ defmodule MishkaCommerce.Extend.Points do
     commerce:fields:records
     commerce:io:formats commerce:io:sources commerce:plan:meters
     commerce:cart:before_add commerce:checkout:before_start commerce:refund:before_send
-    commerce:return:before_accept commerce:shipment:before_label
+    commerce:return:before_accept
     commerce:io:before_import commerce:io:before_export
     commerce:store:before_close commerce:plan:before_change
     commerce:cart:left commerce:checkout:paid commerce:refund:sent commerce:payout:paid
-    commerce:payout:failed commerce:return:asked commerce:return:received commerce:shipment:moved
+    commerce:payout:failed commerce:return:asked commerce:return:received
     commerce:customer:erased commerce:store:closed commerce:plan:changed
   )
 

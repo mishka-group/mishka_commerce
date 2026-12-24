@@ -14,6 +14,7 @@ defmodule MishkaCommerce.Custom.RulesTest do
   alias MishkaCmsCore.Notify.Notification
   alias MishkaCommerce.Custom.{RuleRun, Rules}
   alias MishkaCommerce.Events
+  alias MishkaCommerce.Extend.Happening
 
   @over_100 %{
     "field" => "total",
@@ -40,7 +41,7 @@ defmodule MishkaCommerce.Custom.RulesTest do
   end
 
   defp heard(world, notice, payload),
-    do: tap(world, &(:ok = Rules.heard(notice, payload, site_id(&1))))
+    do: tap(world, &(:ok = Happening.note(notice, payload, site_id(&1)))) |> listen()
 
   defp paid(world, name) do
     order = now(world, name)
@@ -86,6 +87,7 @@ defmodule MishkaCommerce.Custom.RulesTest do
       end)
 
     assert_told(world, Events.order_placed())
+    world = listen(world)
     assert states(world, :placed) == [:waiting]
   end
 
@@ -122,7 +124,7 @@ defmodule MishkaCommerce.Custom.RulesTest do
   test "a parcel nobody hears of any more is told of, by the number of its order" do
     world = shop() |> rule(:slow, event: "shipment.slow", steps: [@tell]) |> sold(:one)
     %{id: id, number: number} = now(world, :one)
-    slow = %{shipment: %{order_id: id, order_number: number}}
+    slow = %{shipment: %{id: Ash.UUID.generate(), order_id: id, order_number: number, part: 1}}
     world = world |> heard(Events.shipment_quiet(), slow) |> works()
     assert [%{state: :done, called: ^number}] = runs(world, :slow)
   end
@@ -151,8 +153,7 @@ defmodule MishkaCommerce.Custom.RulesTest do
       assert payload.by_rule == hd(runs(world, :hold)).id
     end)
 
-    :ok =
-      Rules.heard(Events.order_paid(), %{order: now(world, :one), by_rule: "x"}, site_id(world))
+    heard(world, Events.order_paid(), %{order: now(world, :one), by_rule: Ash.UUID.generate()})
 
     assert [_the_first] = runs(world, :hold)
   end
@@ -400,7 +401,7 @@ defmodule MishkaCommerce.Custom.RulesTest do
       rule = %{name: "Tell", event: "order.placed", steps: [%{"field" => "tell"}]}
       MishkaCommerce.add_rule!(rule, as(world))
       order = now(world, :one)
-      :ok = Rules.heard(MishkaCommerce.Events.order_placed(), %{order: order}, site_id(world))
+      heard(world, Events.order_placed(), %{order: order})
 
       assert [%{called: called, record_id: %Ash.ForbiddenField{}}] =
                MishkaCommerce.rule_runs!(keeper)

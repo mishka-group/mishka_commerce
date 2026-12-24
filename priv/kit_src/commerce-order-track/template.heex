@@ -14,7 +14,7 @@
     <header class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
       <div class="min-w-0">
         <p :if={parcel.title} class="text-sm font-semibold text-dim dark:text-dim-dark">
-          {parcel.title}
+          <bdi>{parcel.title}</bdi>
         </p>
         <h2 class="text-xl leading-snug font-bold break-words">{parcel.state}</h2>
       </div>
@@ -33,7 +33,7 @@
         ]}
       >
         <span class={["text-sm", stop.passed && "font-semibold"]}>
-          {stop.label}<span class="sr-only">{if stop.passed,
+          <bdi>{stop.label}</bdi><span class="sr-only">{if stop.passed,
             do: t("done"),
             else: t("still to come")}</span>
         </span>
@@ -61,7 +61,7 @@
         :if={value}
         class="flex justify-between gap-4"
       >
-        <dt class="flex-none text-dim dark:text-dim-dark">{label}</dt>
+        <dt class="flex-none text-dim dark:text-dim-dark"><bdi>{label}</bdi></dt>
         <dd class="min-w-0 text-end break-words"><bdi>{value}</bdi></dd>
       </div>
     </dl>

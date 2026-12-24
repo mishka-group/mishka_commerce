@@ -23,13 +23,16 @@ defmodule MishkaCommerceWeb.Parts.Buyers.SegmentCells do
   @spec path(map()) :: String.t()
   def path(%{id: id}), do: "#{@page}?seg=#{id}"
 
-  @doc "How many buyers fit what the form asks for now. That nobody does is a warning."
+  @doc """
+  How many buyers fit what the form asks for now. That nobody does is a warning. Its place is there from the start and as high as any
+  of its sentences, so the boxes under it stay where they are while a person types.
+  """
   @spec fits(map(), map()) :: Phoenix.LiveView.Rendered.t()
   def fits(assigns, state) do
-    assigns = assign(assigns, count: SegmentWords.fits(state))
+    assigns = assign(assigns, count: SegmentWords.fits(state), new?: state.mode == :create)
 
     ~H"""
-    <div :if={@count} class="mb-4" data-testid="commerce-segment-fits">
+    <div :if={@new?} class="mb-4 min-h-[62px] sm:min-h-[46px]" data-testid="commerce-segment-fits">
       <UIAdapter.alert
         type={(@count == 0 && :warning) || :info}
         content={SegmentWords.fitting(@count)}

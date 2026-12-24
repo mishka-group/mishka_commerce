@@ -124,7 +124,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrdersTest do
           "pay" => "offline:bank_transfer"
         })
 
-        assert words(view, "commerce-orders-page") =~ "is created in"
+        assert words(view, "commerce-orders-page") =~ "is created."
         assert [%{channel: :admin, payment_state: :awaiting, ship_to: nil}] = made(world)
       end
     end

@@ -19,7 +19,7 @@ defmodule MishkaCommerce.Delivery.ToSend do
   | `waits` | packed: they wait for the courier, or for the buyer who fetches them |
   | `road` | on the way |
   | `there` | delivered, the last 30 days |
-  | `hold` | on hold |
+  | `hold` | on hold, or packed when all its money went back: nobody sends it |
 
   A test order is in no lane.
   """
@@ -148,7 +148,13 @@ defmodule MishkaCommerce.Delivery.ToSend do
     expr(^OrderList.under("delivered") and not test and step_since > ago(^@there_days, :day))
   end
 
-  def in_lane("hold", _site_id), do: expr(^OrderList.under("on_hold") and not test)
+  def in_lane("hold", _site_id) do
+    expr(
+      not test and
+        (^OrderList.under("on_hold") or
+           (state == :open and stage == :packed and payment_state == :refunded))
+    )
+  end
 
   @doc "The orders that are to be picked and packed."
   @spec to_ship() :: Ash.Expr.t()

@@ -92,6 +92,7 @@ defmodule MishkaCommerceWeb.PackingSlipController do
 
   defp stop(%{test: true}), do: gettext("A test order. Do not send it.")
   defp stop(%{state: :ended}), do: gettext("Canceled. Do not send it.")
+  defp stop(%{payment_state: :refunded}), do: gettext("The money went back. Do not send it.")
   defp stop(%{state: :on_hold}), do: gettext("On hold. Do not send it yet.")
   defp stop(%{stage: :placed}), do: gettext("Not paid yet. Do not send it yet.")
   defp stop(_goes_on), do: nil

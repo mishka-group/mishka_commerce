@@ -14,7 +14,7 @@ defmodule MishkaCommerce.Delivery.Calculations.OrderFact do
 
   alias MishkaCommerce.Orders.Order
 
-  @facts [:number, :state, :stage, :paid_at, :slip_lines]
+  @facts [:number, :state, :stage, :payment_state, :paid_at, :slip_lines]
 
   @impl true
   def init(opts),

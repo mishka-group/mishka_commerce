@@ -106,7 +106,18 @@ defmodule MishkaCommerce.Delivery.Fragments.ToSendTable do
 
         column :parcel do
           static true
-          requires [:to_pack, :parcels, :weight_unit, :state, :hold_reason, :held_for]
+
+          requires [
+            :to_pack,
+            :parcels,
+            :weight_unit,
+            :state,
+            :hold_reason,
+            :held_for,
+            :payment_state,
+            :stage
+          ]
+
           label fn -> dgettext("mishka_gervaz", "Parcel") end
           render &LaneRow.parcel/1
 

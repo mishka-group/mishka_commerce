@@ -93,6 +93,20 @@ defmodule MishkaCommerce.Orders.Helpers.Path do
     reached |> Enum.reverse() |> Enum.find_value(:placed, &@stages[&1.key])
   end
 
+  @order [:placed, :paid, :packed, :shipped, :delivered]
+
+  @doc """
+  The stages the order came past since it stood at `before`, the one it is at included: one a courier brought from Paid to
+  Delivered was shipped too. An order that is picked up never is.
+  """
+  @spec reached(struct(), atom()) :: [atom()]
+  def reached(%{stage: now} = order, before) do
+    from = Enum.find_index(@order, &(&1 == before)) + 1
+    to = Enum.find_index(@order, &(&1 == now))
+    past = Enum.slice(@order, from..to//1)
+    if pickup?(order), do: past -- [:shipped], else: past
+  end
+
   @doc "The step after the one the order stands on, or nil at the last."
   @spec next([step()], order()) :: step() | nil
   def next(steps, order), do: steps |> of(order) |> later(order) |> List.first()
@@ -166,11 +180,15 @@ defmodule MishkaCommerce.Orders.Helpers.Path do
   defp paid(order, key, steps) do
     cond do
       cleared?(order) or left?(steps, order) -> :ok
+      order.payment_state == :refunded -> {:refuse, money_back()}
       order.payment_state in [:part_paid, :partly_refunded] -> {:refuse, short(order)}
       key == "paid" -> {:refuse, gettext("The money brings an order to this step, nobody else.")}
       true -> {:refuse, gettext("This order is not paid yet.")}
     end
   end
+
+  defp money_back,
+    do: gettext("All its money went back to the buyer, so nothing of it is to be sent.")
 
   defp left?(steps, %{step_key: at}) do
     steps |> Enum.map(& &1.key) |> Enum.drop_while(&(&1 != "shipped")) |> Enum.member?(at)

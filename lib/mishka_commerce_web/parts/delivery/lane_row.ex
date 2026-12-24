@@ -124,23 +124,11 @@ defmodule MishkaCommerceWeb.Parts.Delivery.LaneRow do
 
   @doc "How it is sent, and how far its parcels are. One on hold says why."
   @spec parcel(map()) :: Phoenix.LiveView.Rendered.t()
-  def parcel(%{state: :on_hold} = order) do
-    assigns = %{
-      __changed__: nil,
-      why:
-        order.hold_reason ||
-          if(order.held_for == :risk,
-            do: gettext("The payment looks risky. Somebody has to look at it first."),
-            else: gettext("Somebody holds it.")
-          )
-    }
+  def parcel(%{payment_state: :refunded, stage: stage}) when stage in [:paid, :packed],
+    do: stopped(gettext("All its money went back to the buyer, so nothing of it is to be sent."))
 
-    ~H"""
-    <span class="block text-[11.5px] font-semibold text-[#a23a52] [overflow-wrap:anywhere]">
-      <bdi>{@why}</bdi>
-    </span>
-    """
-  end
+  def parcel(%{state: :on_hold, held_for: held_for, hold_reason: reason}),
+    do: stopped(reason || held(held_for))
 
   def parcel(%{parcels: parcels, to_pack: %{way: way, left: left}} = order) do
     assigns = %{
@@ -195,9 +183,23 @@ defmodule MishkaCommerceWeb.Parts.Delivery.LaneRow do
   defp label(%{tracking_number: "" <> number}), do: number
   defp label(_none), do: gettext("no tracking number")
 
+  defp held(:risk), do: gettext("The payment looks risky. Somebody has to look at it first.")
+  defp held(_a_person), do: gettext("Somebody holds it.")
+
+  defp stopped(why) do
+    assigns = %{__changed__: nil, why: why}
+
+    ~H"""
+    <span class="block text-[11.5px] font-semibold text-[#a23a52] [overflow-wrap:anywhere]">
+      <bdi>{@why}</bdi>
+    </span>
+    """
+  end
+
   @doc "The one thing to do with the order next, for its button."
   @spec next(map()) :: map() | nil
   def next(%{state: state}) when state in [:on_hold, :ended, :done], do: nil
+  def next(%{payment_state: :refunded, stage: stage}) when stage in [:paid, :packed], do: nil
 
   def next(%{stage: :paid, id: id, site_id: site_id, step_key: at} = order) do
     case site_id |> Flow.steps() |> Enum.drop_while(&(&1.key != at)) |> Enum.at(1) do

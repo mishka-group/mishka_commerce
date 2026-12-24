@@ -60,6 +60,7 @@ defmodule MishkaCommerceWeb.Parts.Delivery.ParcelDesk do
   @doc "The one main button of the parcel, or nil."
   @spec next(struct()) :: map() | nil
   def next(%{order_state: :on_hold}), do: nil
+  def next(%{order_money: :refunded, state: :packed}), do: nil
 
   def next(%{state: :packed, way: :pickup}),
     do: %{event: "ask_give", label: gettext("Hand it to the buyer"), icon: "store"}
@@ -78,6 +79,16 @@ defmodule MishkaCommerceWeb.Parts.Delivery.ParcelDesk do
     do: %{event: "ask_arrive", label: gettext("Mark as delivered"), icon: "check"}
 
   def next(_over), do: nil
+
+  @doc "Why a packed parcel must not go now, or nil."
+  @spec why_not(struct()) :: String.t() | nil
+  def why_not(%{order_state: :ended}), do: gettext("The order is canceled")
+
+  def why_not(%{order_money: :refunded}),
+    do: gettext("All the money of the order went back to the buyer")
+
+  def why_not(%{order_state: :on_hold}), do: gettext("The order is on hold")
+  def why_not(_goes_on), do: nil
 
   defp can(parcel, user, letter) do
     for {what, true} <-
@@ -103,7 +114,9 @@ defmodule MishkaCommerceWeb.Parts.Delivery.ParcelDesk do
   defp unlabelled?(
          %{test: false, state: :packed, way: :sent, label_ref: nil, tracking_number: nil} = parcel
        ),
-       do: is_nil(parcel.label_wanted_at) and parcel.order_state != :ended
+       do:
+         is_nil(parcel.label_wanted_at) and parcel.order_state != :ended and
+           parcel.order_money != :refunded
 
   defp unlabelled?(_another), do: false
 

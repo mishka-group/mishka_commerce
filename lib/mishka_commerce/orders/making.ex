@@ -98,10 +98,11 @@ defmodule MishkaCommerce.Orders.Making do
     end
   end
 
-  defp placed(%{id: id, pay: pay}, %{lines: lines} = snapshot, opts) do
+  defp placed(%{id: id, pay: pay, paid: paid?}, %{lines: lines} = snapshot, opts) do
     way = if pay != "link", do: pay
+    about = %{way: way, paid_before: way != nil and paid?}
 
-    case MishkaCommerce.place_order_by_hand(id, snapshot, %{way: way}, opts) do
+    case MishkaCommerce.place_order_by_hand(id, snapshot, about, opts) do
       {:ok, order} -> {:ok, order}
       {:refuse, sentence} -> {:refuse, :order, sentence}
       refused -> lines |> Bill.short(refused, opts[:tenant]) |> about(:stock)

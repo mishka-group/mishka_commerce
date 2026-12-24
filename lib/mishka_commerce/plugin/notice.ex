@@ -5,7 +5,7 @@
 defmodule MishkaCommerce.Plugin.Notice do
   @moduledoc """
   A plugin that hears a notice (`MishkaCommerce.Events.notices/0`, told with
-  `MishkaCommerce.PluginRun.tell/3`), after it happened and was committed.
+  `MishkaCommerce.PluginRun.tell/4`), after it happened and was committed.
 
       defmodule MyShop.TellTheWarehouse do
         use MishkaCommerce.Plugin.Notice,

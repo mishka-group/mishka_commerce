@@ -804,6 +804,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
   defp to_do(%{state: :ended}), do: gettext("The order is canceled. Do not send it.")
   defp to_do(%{delivery: nil}), do: gettext("Nothing of it is sent.")
 
+  defp to_do(%{payment_state: :refunded, stage: stage}) when stage in [:placed, :paid, :packed],
+    do: gettext("All its money went back to the buyer, so nothing of it is to be sent.")
+
   defp to_do(%{state: :on_hold}),
     do: gettext("It is on hold. Release the hold before you pack it.")
 

@@ -146,7 +146,7 @@ defmodule MishkaCommerce.Orders.Changes.Reach do
     last? = Path.last?(steps, order, step.key)
 
     changeset
-    |> Changeset.set_context(%{order_step: about})
+    |> Changeset.set_context(%{order_step: about, order_stage: order.stage})
     |> Changeset.force_change_attributes(%{
       step_id: step.id,
       step_key: step.key,
@@ -160,7 +160,10 @@ defmodule MishkaCommerce.Orders.Changes.Reach do
   defp written(%{context: %{order_step: %{kind: kind} = about}} = changeset, order) do
     with {:ok, _event} <- Happened.write(order, kind, Map.delete(about, :kind)),
          :ok <- told(changeset, order, about) do
-      {:ok, Ash.Resource.put_metadata(order, :moved, {kind, about.from_step_key})}
+      reached = Path.reached(order, changeset.context.order_stage)
+
+      {:ok,
+       Ash.Resource.set_metadata(order, %{moved: {kind, about.from_step_key}, reached: reached})}
     end
   end
 

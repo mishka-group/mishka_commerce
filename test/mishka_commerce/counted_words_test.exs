@@ -36,6 +36,11 @@ defmodule MishkaCommerce.CountedWordsTest do
     assert flat == []
   end
 
+  test "the name of a store, which may be Kiln & Co., never stands before the point of a sentence" do
+    ends = for {path, call} <- messages(), call =~ "{$store}.", do: {path, call}
+    assert ends == []
+  end
+
   defp messages do
     for path <- Path.wildcard("lib/**/*.{ex,heex}"),
         [call | _group] <- Regex.scan(@message, File.read!(path)),

@@ -37,13 +37,14 @@ defmodule MishkaCommerce.Extend.Fragments.WebhookScreen do
       columns do
         default_sort inserted_at: :desc, id: :desc
 
-        column :url do
+        column :secret_url do
           static true
 
           requires [
-            :url,
+            :secret_url,
             :events,
             :on,
+            :off_why,
             :sent,
             :lost,
             :took,
@@ -81,6 +82,16 @@ defmodule MishkaCommerce.Extend.Fragments.WebhookScreen do
           ui do
             label fn -> dgettext("mishka_gervaz", "Change the events") end
             icon "edit"
+          end
+        end
+
+        action :renew do
+          type :event
+          event "hook_renew"
+
+          ui do
+            label fn -> dgettext("mishka_gervaz", "New secret") end
+            icon "key"
           end
         end
 
@@ -152,7 +163,7 @@ defmodule MishkaCommerce.Extend.Fragments.WebhookScreen do
       end
 
       fields do
-        field :url, :text do
+        field :secret_url, :text do
           max_length 200
           show_on :create
 

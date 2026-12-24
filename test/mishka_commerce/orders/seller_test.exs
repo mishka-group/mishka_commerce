@@ -10,6 +10,7 @@ defmodule MishkaCommerce.Orders.SellerTest do
   import MishkaCommerce.Test.Buyers, only: [customer: 3]
   import MishkaCommerce.Test.Catalogue, only: [live: 2, variant: 2]
   import MishkaCommerce.Test.Delivery, only: [pickup: 2, rate: 3, zone: 3]
+  import MishkaCommerce.Test.Mail, only: [letters: 1, mails_go: 1]
   import MishkaCommerce.Test.Pay, only: [by_hand?: 0, connected: 3]
   import MishkaCommerce.Test.Sales
   import MishkaCommerce.Test.Shop, except: [orders: 1, paid: 3]
@@ -175,11 +176,11 @@ defmodule MishkaCommerce.Orders.SellerTest do
     end
 
     test "that somebody changed meanwhile is refused", %{world: world, bank: bank} do
-      world = by_card(world, bank, 3)
+      world = by_card(world, bank, 1)
       before = now(world, :sale)
       [line] = before.lines
       assert {:ok, _changed} = changes(world, 2)
-      asked = changing(%{lines: [%{line_id: line.id, quantity: 1}], seen: before.version})
+      asked = changing(%{lines: [%{line_id: line.id, quantity: 3}], seen: before.version})
       assert {:error, error} = Changing.change(before, asked, as(world))
       assert Enum.join(refusal({:error, error}), " ") =~ "Somebody changed this order"
       assert %{total: "100.00"} = plain(now(world, :sale))
@@ -240,8 +241,10 @@ defmodule MishkaCommerce.Orders.SellerTest do
     test "whose tax nobody can work out is not made, and says it is the tax", %{world: world} do
       world = untaxable(world)
       assert {:untaxed, sentence} = made(world, %{})
-      assert sentence =~ "The tax could not be worked out" and sentence =~ "Not there."
-      assert sentence =~ "postcode" and sentence =~ "No tax on this order"
+
+      assert sentence ==
+               "The tax could not be worked out, so nothing was done: choose “No tax on this order” under Tax, and it is made without."
+
       assert Ash.count!(Order, tenant: site_id(world), authorize?: false) == 0
 
       assert {:ok, %{order: order}} = made(world, one(world))
@@ -268,7 +271,7 @@ defmodule MishkaCommerce.Orders.SellerTest do
 
       {:ok, asked} = world |> two(order) |> Changing.builder()
       assert {:untaxed, sentence} = Changing.bill(order, asked)
-      assert sentence =~ "As this order was taxed"
+      assert sentence =~ "choose “As this order was taxed” under Tax"
 
       {:ok, asked} = world |> two(order) |> Map.put(:taxed_as_before, true) |> Changing.builder()
       assert {:ok, bill} = Changing.bill(order, asked)
@@ -309,6 +312,32 @@ defmodule MishkaCommerce.Orders.SellerTest do
         facts = %{pay: "offline:bank_transfer", paid: true}
         assert {:ok, %{order: order, trouble: nil}} = made(world, facts)
         assert %{payment_state: :paid, state: :done, step_key: "delivered"} = order
+      end
+    end
+
+    if by_hand?() do
+      test "that was paid already never asks its buyer for the money", %{world: world} do
+        world = connected(world, "offline", mode: :live)
+        placed = [:mishka_cms, :commerce_orders, :placed]
+        id = "mails between #{site_id(world)}"
+        between = fn _event, _count, _about, _config -> mails_go(world) end
+        :ok = :telemetry.attach(id, placed, between, nil)
+        on_exit(fn -> :telemetry.detach(id) end)
+
+        assert {:ok, %{trouble: nil}} =
+                 made(world, %{pay: "offline:cash_on_delivery", paid: true})
+
+        emails = world |> mails_go() |> letters() |> Enum.map(& &1.email)
+        assert "confirm" in emails
+        refute "wait" in emails
+
+        :telemetry.detach(id)
+        {:ok, %{order: %{id: waits}}} = made(world, %{pay: "offline:bank_transfer"})
+
+        assert waits in for(
+                 %{email: "wait"} = one <- world |> mails_go() |> letters(),
+                 do: one.order_id
+               )
       end
     end
 

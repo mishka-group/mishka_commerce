@@ -55,8 +55,7 @@ defmodule MishkaCommerce.Pay.Hooks.Credentials do
 
   defp keys(%{provider: provider} = connection, key_set) do
     case {Keys.needed?(provider), key_set} do
-      {true, :test} -> opened(connection.test_keys, provider, :test)
-      {true, :live} -> opened(connection.live_keys, provider, :live)
+      {true, key_set} -> opened(connection, key_set)
       {false, :live} -> by_hand(provider)
       {false, :test} -> nil
     end
@@ -71,13 +70,14 @@ defmodule MishkaCommerce.Pay.Hooks.Credentials do
     defp by_hand(_needs_nothing), do: %{}
   end
 
-  defp opened(kept, provider, key_set) do
+  defp opened(%{provider: provider} = connection, key_set) do
+    attribute = Keys.attribute(key_set)
     secrets = provider |> Keys.struct_of() |> Secret.names()
 
     values =
-      for {name, value} <- kept, is_binary(value) and value != "" do
+      for {name, value} <- Map.fetch!(connection, attribute), is_binary(value) and value != "" do
         if name in secrets,
-          do: {name, Secret.open(value)},
+          do: {name, Secret.open(value, Secret.place(connection, attribute, name))},
           else: {name, {:ok, value}}
       end
 

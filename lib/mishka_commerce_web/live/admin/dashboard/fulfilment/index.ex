@@ -328,10 +328,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Fulfilment.Index do
   defp sub(counts) do
     pack = counts["pick"] + counts["pack"]
 
-    gettext("{$pack} to send, {$waits} packed, {$road} on the way.",
+    gettext(
+      ".input {$waits :number}\n.input {$road :number}\n{{{$pack} to send, {$waits} packed, {$road} on the way.}}",
       pack: OrderWords.orders(pack),
-      waits: Localized.number(counts["waits"]),
-      road: Localized.number(counts["road"])
+      waits: counts["waits"],
+      road: counts["road"]
     )
   end
 
