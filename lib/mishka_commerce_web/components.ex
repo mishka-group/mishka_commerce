@@ -1320,11 +1320,14 @@ defmodule MishkaCommerceWeb.Components do
   @doc """
   A number over time as a line, with the time before it as a pale dashed one. `points` and `before`
   are `[%{label: _, value: _, shown: _}]`. Every point can be read by hovering it, and by a screen
-  reader as a list.
+  reader as a list. `ticks` are the words at its lines, from the top one down, of the same height apart, and `last` stands under the
+  last point in the place of its label.
   """
   attr(:points, :list, required: true)
   attr(:before, :list, default: [])
   attr(:label, :string, required: true)
+  attr(:ticks, :list, default: [])
+  attr(:last, :string, default: nil)
   attr(:height, :integer, default: 180)
   attr(:testid, :string, default: nil)
 
@@ -1336,7 +1339,8 @@ defmodule MishkaCommerceWeb.Components do
       assign(assigns,
         now: places(assigns.points, top),
         past: places(assigns.before, top),
-        ends: Enum.uniq([List.first(assigns.points), List.last(assigns.points)])
+        lines: lines(length(assigns.ticks)),
+        ends: ends(assigns)
       )
 
     ~H"""
@@ -1345,14 +1349,34 @@ defmodule MishkaCommerceWeb.Components do
       <ul class="sr-only">
         <li :for={point <- @points}>{point.label}: {point.shown}</li>
       </ul>
-      <div class="relative" style={"height: #{@height}px"} aria-hidden="true">
+      <div
+        class={["relative", @ticks != [] && "ms-14"]}
+        style={"height: #{@height}px"}
+        aria-hidden="true"
+      >
+        <span
+          :for={{tick, y} <- Enum.zip(@ticks, @lines)}
+          class={[
+            "absolute end-full -translate-y-1/2 pe-2 text-[10px] whitespace-nowrap text-[#6f6d68]",
+            mono_font()
+          ]}
+          style={"top: #{y}%"}
+        >
+          {tick}
+        </span>
         <svg
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
           class="absolute inset-0 size-full rtl:-scale-x-100"
         >
+          <polygon
+            :if={match?([_one, _two | _more], @now)}
+            points={"0,96 " <> polyline(@now) <> " 100,96"}
+            fill="#6d69e6"
+            fill-opacity="0.09"
+          />
           <line
-            :for={y <- [4, 50, 96]}
+            :for={y <- @lines}
             x1="0"
             x2="100"
             y1={y}
@@ -1401,13 +1425,28 @@ defmodule MishkaCommerceWeb.Components do
       </div>
       <div
         aria-hidden="true"
-        class={["mt-1.5 flex justify-between text-[10px] text-[#6f6d68]", mono_font()]}
+        class={[
+          "mt-1.5 flex justify-between text-[10px] text-[#6f6d68]",
+          @ticks != [] && "ms-14",
+          mono_font()
+        ]}
       >
-        <span :for={point <- @ends} :if={point}>{point.label}</span>
+        <span :for={label <- @ends}>{label}</span>
       </div>
     </figure>
     """
   end
+
+  defp lines(ticks) when ticks < 2, do: [4, 50, 96]
+
+  defp lines(ticks),
+    do: for(line <- 0..(ticks - 1), do: Float.round(4 + 92 * line / (ticks - 1), 2))
+
+  defp ends(%{points: []}), do: []
+  defp ends(%{points: [only], last: last}), do: [last || only.label]
+
+  defp ends(%{points: [first | _more] = points, last: last}),
+    do: [first.label, last || List.last(points).label]
 
   defp places([], _top), do: []
 

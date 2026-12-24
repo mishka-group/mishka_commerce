@@ -11,7 +11,7 @@ defmodule MishkaCommerceWeb.Parts.Overview.Latest do
   alias MishkaCmsCore.Localized
   alias MishkaCommerce.Numbers.Cards
   alias MishkaCommerceWeb.Components
-  alias MishkaCommerceWeb.Parts.Orders.OrderWords
+  alias MishkaCommerceWeb.Parts.Orders.{OrderRow, OrderWords}
   alias MishkaCommerceWeb.Parts.Overview.Frame
   alias MishkaCommerceWeb.Shared.StoreName
 
@@ -57,9 +57,14 @@ defmodule MishkaCommerceWeb.Parts.Overview.Latest do
               </span>
             </span>
           </span>
-          <Components.money money={order.total} />
-          <Components.pill entry={OrderWords.payment(order)} />
-          <Components.pill entry={OrderWords.delivery(order)} class="max-[640px]:hidden" />
+          <span class="min-w-0 flex-[1_1_200px] max-[640px]:hidden">{OrderRow.items(order, %{})}</span>
+          <span class="flex-none text-end">
+            <Components.money money={order.total} />
+            <span class="block text-[11px] font-medium text-[#6f6d68]">
+              {OrderWords.payment(order).label}
+            </span>
+          </span>
+          <span class="flex-none"><Components.pill entry={OrderWords.delivery(order)} /></span>
         </li>
       </ul>
     </Frame.card>

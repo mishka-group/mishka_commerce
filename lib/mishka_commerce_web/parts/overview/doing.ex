@@ -13,7 +13,7 @@ defmodule MishkaCommerceWeb.Parts.Overview.Doing do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCmsCore.Localized
-  alias MishkaCommerce.Numbers
+  alias MishkaCommerce.{Amount, Numbers}
   alias MishkaCommerceWeb.Components
   alias MishkaCommerceWeb.Parts.Overview.Frame
 
@@ -146,9 +146,11 @@ defmodule MishkaCommerceWeb.Parts.Overview.Doing do
         points={@points}
         before={if(@before?, do: @past, else: [])}
         label={gettext("{$number}, {$days}", number: label(@draw), days: days(@numbers.span))}
+        ticks={ticks(@points, @before? && @past)}
+        last={gettext("today, still counting")}
         testid="commerce-overview-doing-chart"
       />
-      <p :if={@best} class="mt-3 mb-0 text-[12px] font-medium text-[#6f6d68]">{@best}</p>
+      <Frame.note :if={@best}>{@best}</Frame.note>
     </div>
     """
   end
@@ -194,10 +196,23 @@ defmodule MishkaCommerceWeb.Parts.Overview.Doing do
       %{
         label: day(row.day, span),
         value: max(Frame.height(number || 0), 0),
+        number: number || 0,
         shown: Frame.shown(number)
       }
     end
   end
+
+  defp ticks(points, past) do
+    case Enum.max_by(points ++ (past || []), & &1.value) do
+      %{value: value} when value <= 0 -> []
+      %{number: top} -> Enum.map([3, 2, 1, 0], &(top |> third(&1) |> Frame.shown()))
+    end
+  end
+
+  defp third(%Money{} = top, thirds),
+    do: top |> Money.mult!(Decimal.div(thirds, 3)) |> Amount.round()
+
+  defp third(top, thirds), do: Float.round(top * thirds / 3, 1)
 
   defp day(day, %{by: :month}), do: Localized.date(day, :yMMM)
   defp day(day, %{by: :week}), do: gettext("Week of {$day}", day: Localized.date(day, :MMMd))

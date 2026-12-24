@@ -23,7 +23,7 @@ defmodule MishkaCommerceWeb.Parts.Overview.Buyers do
   @doc "Draws the share that came back, and the best."
   @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
-    assigns = assign(assigns, :customers, @customers)
+    assigns = assign(assigns, customers: @customers, again: again(assigns.data))
 
     ~H"""
     <Frame.card
@@ -35,28 +35,40 @@ defmodule MishkaCommerceWeb.Parts.Overview.Buyers do
       more={gettext("Customers")}
       to={@customers}
     >
-      <div class="mb-1 flex items-baseline justify-between gap-3">
-        <span class="text-[12.5px] font-bold text-[#17161a]">{gettext("Came back")}</span>
-        <span class={["text-xl font-semibold text-[#17161a]", Components.space_font()]}>
-          {@data.again |> Numbers.percent(@data.buyers) |> Frame.percent()}
+      <div class="flex items-center gap-4">
+        <span
+          role="meter"
+          aria-label={gettext("Buyers who had bought before")}
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow={@again}
+          aria-valuetext={
+            gettext("{$again} of {$buyers}",
+              again: @data.again,
+              buyers: @data.buyers
+            )
+          }
+          class="relative grid size-[88px] flex-none place-items-center rounded-full"
+          style={"background: conic-gradient(#4f4bcc #{@again}%, #dcdaf7 0)"}
+        >
+          <span class="grid size-[62px] place-content-center rounded-full bg-white text-center">
+            <span class={["text-[15px] font-semibold text-[#17161a]", Components.space_font()]}>
+              {Frame.percent(@again)}
+            </span>
+            <span class="text-[10px] font-medium text-[#6f6d68]">{gettext("came back")}</span>
+          </span>
         </span>
+        <div class="min-w-0 flex-1">
+          <Components.facts lines>
+            <:fact label={gettext("Bought in these days")}>{Localized.number(@data.buyers)}</:fact>
+            <:fact label={gettext("New customers")}>{Localized.number(@data.new)}</:fact>
+            <:fact label={gettext("Customers in all")}>{Localized.number(@data.all)}</:fact>
+          </Components.facts>
+        </div>
       </div>
-      <Components.meter
-        value={@data.again}
-        max={max(@data.buyers, 1)}
-        label={gettext("Buyers who had bought before")}
-        shown={
-          gettext("{$again} of {$buyers}",
-            again: @data.again,
-            buyers: @data.buyers
-          )
-        }
-      />
-      <Components.facts lines>
-        <:fact label={gettext("Bought in these days")}>{Localized.number(@data.buyers)}</:fact>
-        <:fact label={gettext("New customers")}>{Localized.number(@data.new)}</:fact>
-        <:fact label={gettext("Customers in all")}>{Localized.number(@data.all)}</:fact>
-      </Components.facts>
+      <h3 :if={@data.best != []} class="mt-3 mb-0 text-[12px] font-bold text-[#6f6d68]">
+        {gettext("Best buyers")}
+      </h3>
       <ul :if={@data.best != []} class="m-0 mt-3 flex list-none flex-col gap-2.5 p-0">
         <li :for={buyer <- @data.best} class="relative flex items-center gap-2.5">
           <Components.avatar name={name(buyer)} size={28} />
@@ -77,6 +89,9 @@ defmodule MishkaCommerceWeb.Parts.Overview.Buyers do
     </Frame.card>
     """
   end
+
+  defp again(%{again: again, buyers: buyers}), do: Numbers.percent(again, buyers)
+  defp again(_failed), do: 0
 
   defp name(%{name: name, email: email}),
     do: OrderWords.buyer(%{customer_name: name, email: email})

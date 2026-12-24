@@ -35,7 +35,7 @@ defmodule MishkaCommerce.Test.NeedCase do
   end
 
   defp lines(%{plugin: plugin, store: store}), do: store |> Test.actor(:owner) |> fit(plugin)
-  defp master(%{plugin: plugin}), do: nil |> Test.actor(:master) |> fit(plugin)
+  defp master(%{plugin: plugin, store: store}), do: store |> Test.actor(:master) |> fit(plugin)
 
   defp fit(user, plugin) do
     lines = plugin.lines(user)

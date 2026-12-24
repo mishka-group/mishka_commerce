@@ -51,7 +51,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Overview.Index do
       |> assign(
         page_title: gettext("Store overview"),
         site_name: StoreName.of(user.site_id),
-        settings?: settings?(user),
+        settings?: may?(user, :settings),
+        makes?: may?(user, :order_place),
         profile_id: nil,
         steps: nil,
         stage: nil
@@ -111,9 +112,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Overview.Index do
     if stage == before, do: stood, else: Board.put_context(stood, board.context)
   end
 
-  defp settings?(user) do
-    MishkaCmsCore.Settings.permitted?(%{permission: Permissions.names(:settings)}, user)
-  end
+  defp may?(user, what),
+    do: MishkaCmsCore.Settings.permitted?(%{permission: Permissions.names(what)}, user)
 
   # The sites this person may set up here: their own, or for a master on All stores every active
   # one, asked only while no site is a store.

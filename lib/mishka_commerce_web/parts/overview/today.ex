@@ -77,70 +77,73 @@ defmodule MishkaCommerceWeb.Parts.Overview.Today do
     ~H"""
     <section
       class={[
-        "grid grid-cols-[minmax(180px,1fr)_minmax(0,2.2fr)_auto] items-center gap-x-8 gap-y-5 rounded-[18px] p-6 text-white max-[1180px]:grid-cols-[1fr_auto] max-[640px]:grid-cols-1 max-[640px]:p-5",
+        "grid grid-cols-[1.25fr_1fr] overflow-hidden rounded-[18px] text-white max-[1180px]:grid-cols-1",
         Components.dark_block()
       ]}
       aria-label={Settings.text(@widget.title)}
       data-testid={Frame.testid(@widget)}
     >
-      <div class="min-w-0">
-        <div class="flex items-center gap-2 text-[11px] font-bold tracking-[0.08em] text-[#c9c7c2] uppercase">
+      <div class="min-w-0 p-6 max-[640px]:p-5">
+        <div class="flex flex-wrap items-center gap-2 text-[11px] font-bold tracking-[0.08em] text-[#c9c7c2] uppercase">
           <span aria-hidden="true" class="mk-pulse size-2 rounded-full bg-[#1f9d6b]"></span>
           {gettext("Today, live")}
         </div>
-        <.link
-          navigate={orders("period=today")}
-          class={[
-            "mt-2 block text-[34px] leading-tight font-semibold tracking-[-0.02em] text-white no-underline hover:underline max-[640px]:text-[28px]",
-            Components.space_font()
-          ]}
-          data-testid="commerce-overview-today-sales"
-        >
-          {Frame.shown(@data.sales)}
-        </.link>
-        <div :for={sales <- @data.others} class="text-[14px] font-semibold text-[#d9d7d2]">
-          {Frame.shown(sales)}
-        </div>
-        <div class="mt-1 flex flex-wrap items-center gap-x-2 text-[12px] font-medium text-[#c9c7c2]">
+        <div class="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <.link
+            navigate={orders("period=today")}
+            class={[
+              "block text-[38px] leading-tight font-semibold tracking-[-0.02em] text-white no-underline hover:underline max-[640px]:text-[30px]",
+              Components.space_font()
+            ]}
+            data-testid="commerce-overview-today-sales"
+          >
+            {Frame.shown(@data.sales)}
+          </.link>
           <Frame.change now={@data.sales} before={@data.hours.week_ago} dark />
-          <span>
+          <span class="text-[12px] font-medium text-[#c9c7c2]">
             {gettext("{$amount} by this hour a week ago", amount: Frame.shown(@data.hours.week_ago))}
           </span>
         </div>
+        <div :for={sales <- @data.others} class="text-[14px] font-semibold text-[#d9d7d2]">
+          {Frame.shown(sales)}
+        </div>
+        <.bars hours={@data.hours} />
       </div>
-      <.bars hours={@data.hours} />
-      <.goal goal={@data.goal} may_set?={@may_set?} one_store?={@one_store?} />
-      <ul class="col-span-full m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-2.5 p-0 max-[640px]:grid-cols-2">
-        <.vital
-          key="orders"
-          label={gettext("Orders today")}
-          value={@data.placed}
-          to={orders("period=today")}
-        />
-        <.vital key="units" label={gettext("Units sold")} value={@data.units} />
-        <.vital key="average" label={gettext("Average order")} value={@data.average} />
-        <.vital
-          key="to-ship"
-          label={gettext("To ship")}
-          value={@data.stages.to_ship}
-          note={late(@data.stages.oldest)}
-          to={orders("lane=to_ship")}
-        />
-        <.vital
-          key="on-hold"
-          label={gettext("On hold")}
-          value={@data.stages.on_hold}
-          to={orders("lane=on_hold")}
-        />
-        <.vital key="refunds" label={gettext("Given back")} value={hd(@data.refunds)} />
-        <.vital
-          :if={@data.seen}
-          key="seen"
-          label={gettext("Pages seen")}
-          value={@data.seen}
-          note={gettext("in 30 days")}
-        />
-      </ul>
+      <div class="flex min-w-0 flex-col border-s border-[#2f2d35] max-[1180px]:border-s-0 max-[1180px]:border-t">
+        <ul class="m-0 grid flex-1 list-none grid-cols-3 gap-px bg-[#2f2d35] p-0 max-[640px]:grid-cols-2">
+          <.vital
+            key="orders"
+            label={gettext("Orders today")}
+            value={@data.placed}
+            to={orders("period=today")}
+          />
+          <.vital key="units" label={gettext("Units sold")} value={@data.units} />
+          <.vital key="average" label={gettext("Average order")} value={@data.average} />
+          <.vital
+            key="to-ship"
+            label={gettext("To ship")}
+            value={@data.stages.to_ship}
+            note={late(@data.stages.oldest)}
+            to={orders("lane=to_ship")}
+          />
+          <.vital
+            key="on-hold"
+            label={gettext("On hold")}
+            value={@data.stages.on_hold}
+            to={orders("lane=on_hold")}
+          />
+          <.vital key="refunds" label={gettext("Given back")} value={hd(@data.refunds)} />
+          <.vital
+            :if={@data.seen}
+            key="seen"
+            label={gettext("Pages seen")}
+            value={@data.seen}
+            note={gettext("in 30 days")}
+            wide
+          />
+        </ul>
+        <.goal goal={@data.goal} may_set?={@may_set?} one_store?={@one_store?} />
+      </div>
     </section>
     """
   end
@@ -169,12 +172,12 @@ defmodule MishkaCommerceWeb.Parts.Overview.Today do
 
     ~H"""
     <figure
-      class="m-0 min-w-0 max-[1180px]:order-last max-[1180px]:col-span-full"
+      class="m-0 mt-5 min-w-0"
       data-testid="commerce-overview-today-hours"
     >
       <figcaption class="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-medium text-[#c9c7c2]">
         <span class="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" class="size-2 rounded-[2px] bg-[#8b87f0]"></span>{gettext(
+          <span aria-hidden="true" class="size-2 rounded-[2px] bg-[#2aa877]"></span>{gettext(
             "Orders each hour"
           )}
         </span>
@@ -188,7 +191,7 @@ defmodule MishkaCommerceWeb.Parts.Overview.Today do
         <li :for={hour <- @came}>{said(hour)}</li>
         <li :if={@came == []}>{gettext("No order came yet today.")}</li>
       </ul>
-      <div aria-hidden="true" class="flex h-[84px] items-end gap-[3px] max-[640px]:gap-0.5">
+      <div aria-hidden="true" class="flex h-[96px] items-end gap-[3px] max-[640px]:gap-0.5">
         <span
           :for={{now, before} <- @pairs}
           title={said(now)}
@@ -201,7 +204,7 @@ defmodule MishkaCommerceWeb.Parts.Overview.Today do
           <span
             class={[
               "relative w-full rounded-t-[3px]",
-              (now.clock == @hours.clock && "mk-blink bg-[#b5b2ff]") || "bg-[#8b87f0]",
+              (now.clock == @hours.clock && "mk-blink bg-[#b5b2ff]") || "bg-[#2aa877]",
               now.clock <= @hours.clock && "min-h-[2px]"
             ]}
             style={"height: #{Frame.share(now.placed, @top)}%"}
@@ -238,7 +241,11 @@ defmodule MishkaCommerceWeb.Parts.Overview.Today do
     assigns = assign(assigns, :turn, @turn)
 
     ~H"""
-    <div :if={@goal} class="flex items-center gap-4" data-testid="commerce-overview-goal">
+    <div
+      :if={@goal}
+      class="flex items-center gap-4 border-t border-[#2f2d35] px-5 py-4"
+      data-testid="commerce-overview-goal"
+    >
       <span
         role="meter"
         aria-label={gettext("Goal for {$month}", month: month(@goal))}
@@ -246,7 +253,7 @@ defmodule MishkaCommerceWeb.Parts.Overview.Today do
         aria-valuemax="100"
         aria-valuenow={min(@goal.share, 100)}
         aria-valuetext={Frame.percent(@goal.share)}
-        class="relative grid size-[84px] flex-none place-items-center"
+        class="relative grid size-[64px] flex-none place-items-center"
       >
         <svg viewBox="0 0 84 84" aria-hidden="true" class="absolute inset-0 -rotate-90">
           <circle cx="42" cy="42" r="34" fill="none" stroke="#38363e" stroke-width="8" />
@@ -262,7 +269,7 @@ defmodule MishkaCommerceWeb.Parts.Overview.Today do
             stroke-dashoffset={@turn * (1 - min(max(@goal.share, 0), 100) / 100)}
           />
         </svg>
-        <span class={["text-base font-semibold", Components.space_font()]}>
+        <span class={["text-[13px] font-semibold", Components.space_font()]}>
           {Frame.percent(@goal.share)}
         </span>
       </span>
@@ -282,7 +289,7 @@ defmodule MishkaCommerceWeb.Parts.Overview.Today do
     </div>
     <div
       :if={!@goal and @one_store? and @may_set?}
-      class="max-w-[220px] text-[12px] font-medium text-[#c9c7c2]"
+      class="border-t border-[#2f2d35] px-5 py-4 text-[12px] font-medium text-[#c9c7c2]"
       data-testid="commerce-overview-goal"
     >
       <div class="text-[13px] font-bold text-white">{gettext("No goal for the month")}</div>
@@ -327,11 +334,12 @@ defmodule MishkaCommerceWeb.Parts.Overview.Today do
   attr(:value, :any, required: true)
   attr(:note, :string, default: nil)
   attr(:to, :string, default: nil)
+  attr(:wide, :boolean, default: false)
 
   defp vital(assigns) do
     ~H"""
     <li
-      class="relative min-w-0 rounded-xl bg-[#24222a] px-3.5 py-3"
+      class={["relative min-w-0 bg-[#17161a] px-5 py-4", @wide && "col-span-full"]}
       data-testid={"commerce-overview-today-#{@key}"}
     >
       <div class="text-[10.5px] font-bold text-[#c9c7c2]">

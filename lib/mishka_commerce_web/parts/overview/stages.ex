@@ -29,30 +29,39 @@ defmodule MishkaCommerceWeb.Parts.Overview.Stages do
       sub={sub(@data)}
       pill={held(@data)}
     >
-      <ol class="m-0 grid list-none grid-cols-4 gap-2.5 p-0 max-[640px]:grid-cols-2">
-        <li :for={{key, label, icon, tone, note} <- stages()} class="relative min-w-0">
+      <ol class="m-0 grid list-none grid-cols-4 gap-0 p-0 max-[640px]:grid-cols-2 max-[640px]:gap-2">
+        <li :for={{key, label, icon, tone, note} <- stages()} class="min-w-0">
           <.link
             navigate={"/admin/dashboard/commerce/orders?orders_filter_lane=#{key}"}
             class={[
-              "mk-card block h-full rounded-xl border px-3.5 py-3 text-inherit no-underline",
-              Design.tone(tone).border,
-              Design.tone(tone).bg
+              "block h-full py-3.5 ps-6 pe-5 no-underline hover:brightness-[0.97] max-[640px]:rounded-xl max-[640px]:px-3.5",
+              "sm:[clip-path:polygon(0_0,calc(100%-14px)_0,100%_50%,calc(100%-14px)_100%,0_100%,14px_50%)] sm:rtl:[clip-path:polygon(14px_0,100%_0,calc(100%-14px)_50%,100%_100%,14px_100%,0_50%)]",
+              Design.tone(tone).bg,
+              Design.tone(tone).fg
             ]}
             data-testid={"commerce-overview-stages-#{key}"}
           >
-            <span class={["flex items-center gap-1.5 text-[11px] font-bold", Design.tone(tone).fg]}>
+            <span class="flex items-center gap-1.5 text-[11px] font-bold">
               <Components.glyph name={icon} size={13} /> {label}
             </span>
-            <span class={["mt-1 block text-2xl font-semibold text-[#17161a]", Components.space_font()]}>
+            <span class={["mt-1 block text-2xl font-semibold", Components.space_font()]}>
               {Localized.number(@data[key])}
             </span>
-            <span class="block text-[11px] font-medium text-[#6f6d68]">{note}</span>
+            <span class="block text-[11px] font-semibold">{note}</span>
+            <span aria-hidden="true" class="mt-2 block h-1 overflow-hidden rounded-full bg-black/10">
+              <span
+                class="block h-full rounded-full bg-current"
+                style={"width: #{Frame.share(@data[key], top(@data))}%"}
+              ></span>
+            </span>
           </.link>
         </li>
       </ol>
     </Frame.card>
     """
   end
+
+  defp top(data), do: Enum.max([1 | Enum.map(stages(), &data[elem(&1, 0)])])
 
   defp stages do
     [

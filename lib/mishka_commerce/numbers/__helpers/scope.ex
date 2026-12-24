@@ -77,6 +77,6 @@ defmodule MishkaCommerce.Numbers.Helpers.Scope do
   end
 
   @doc "The rows the grouped query answers."
-  @spec all(Ecto.Query.t(), module()) :: [map()]
+  @spec all(Ecto.Query.t(), module()) :: [term()]
   def all(query, resource), do: Info.repo(resource, :read).all(query)
 end

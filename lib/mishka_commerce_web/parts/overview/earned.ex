@@ -12,7 +12,7 @@ defmodule MishkaCommerceWeb.Parts.Overview.Earned do
   use Phoenix.Component
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  alias MishkaCommerce.Numbers
+  alias MishkaCommerce.{Amount, Numbers}
   alias MishkaCommerceWeb.Components
   alias MishkaCommerceWeb.Parts.Overview.Frame
 
@@ -20,7 +20,7 @@ defmodule MishkaCommerceWeb.Parts.Overview.Earned do
   @spec load(map(), map(), map()) :: map() | :failed
   def load(user, _config, _context), do: Frame.read(Numbers, :span, [user, "month"])
 
-  @doc "Draws the lines of each currency."
+  @doc "Draws the steps from the products to what the orders came to, for each currency."
   @spec render(map()) :: Phoenix.LiveView.Rendered.t()
   def render(assigns) do
     assigns = assign(assigns, :tills, tills(assigns.data))
@@ -42,21 +42,39 @@ defmodule MishkaCommerceWeb.Parts.Overview.Earned do
         <h3 :if={length(@tills) > 1} class="m-0 mb-2 text-[12px] font-bold text-[#6f6d68]">
           {till.currency}
         </h3>
-        <dl class="m-0 grid grid-cols-2 gap-x-8 gap-y-0 max-[980px]:grid-cols-1">
-          <div class="min-w-0">
-            <.line label={gettext("Products")} amount={till.items} top={till.top} />
-            <.line label={gettext("Discounts")} amount={till.discount} top={till.top} less />
-            <.line label={gettext("Delivery")} amount={till.delivery_price} top={till.top} />
-            <.line :if={till.added} label={gettext("Tax on top")} amount={till.added} top={till.top} />
-            <.line label={gettext("The orders came to")} amount={till.total} top={till.top} strong />
-          </div>
-          <div class="min-w-0">
-            <.line label={gettext("Paid by buyers")} amount={till.came} top={till.top} />
-            <.line label={gettext("Given back")} amount={till.refunds} top={till.top} less />
-            <.line label={gettext("Sales")} amount={till.sales} top={till.top} strong />
-            <.line label={gettext("Tax in the orders")} amount={till.tax_total} top={till.top} />
+        <dl class="m-0 grid auto-cols-fr grid-flow-col gap-3 max-[640px]:gap-1.5">
+          <div :for={bar <- bars(till)} class="flex min-w-0 flex-col">
+            <dt class="order-2 mt-2 text-center text-[11.5px] font-bold text-[#17161a]">
+              {bar.label}
+            </dt>
+            <dd class="relative m-0 h-[132px]">
+              <span
+                aria-hidden="true"
+                class={["absolute inset-x-0 min-h-[3px] rounded-[5px]", bar.look]}
+                style={"bottom: #{bar.from}%; height: #{bar.to - bar.from}%"}
+              ></span>
+              <span
+                class={[
+                  "absolute inset-x-0 text-center text-[11px] font-bold text-[#17161a]",
+                  Components.space_font()
+                ]}
+                style={"bottom: calc(#{bar.to}% + 3px)"}
+              >
+                {bar.shown}
+              </span>
+            </dd>
           </div>
         </dl>
+        <div class="mt-4">
+          <Components.facts lines>
+            <:fact label={gettext("Paid by buyers")}><Components.money money={till.came} /></:fact>
+            <:fact label={gettext("Given back")}><Components.money money={till.refunds} /></:fact>
+            <:fact label={gettext("Sales")}><Components.money money={till.sales} /></:fact>
+            <:fact label={gettext("Tax in the orders")}>
+              <Components.money money={till.tax_total} />
+            </:fact>
+          </Components.facts>
+        </div>
       </div>
     </Frame.card>
     """
@@ -81,48 +99,49 @@ defmodule MishkaCommerceWeb.Parts.Overview.Earned do
       ])
       |> Map.merge(%{
         came: came,
-        added: if(Money.positive?(added), do: added),
-        top: Enum.max_by([row.items, row.total, came], & &1.amount, Decimal)
+        added: added
       })
     end
   end
 
   defp tills(_failed), do: []
 
-  attr(:label, :string, required: true)
-  attr(:amount, :any, required: true)
-  attr(:top, :any, required: true)
-  attr(:less, :boolean, default: false)
-  attr(:strong, :boolean, default: false)
+  defp bars(till) do
+    goods = {gettext("Products"), till.items, "bg-[#2a282f]"}
+    less = {gettext("Discounts"), Money.mult!(till.discount, -1), "bg-[#eda3b3]"}
+    sent = {gettext("Delivery"), till.delivery_price, "bg-[#e9c37e]"}
 
-  defp line(assigns) do
-    ~H"""
-    <div class={["py-2", @strong && "border-t border-[#ecebe6]"]}>
-      <div class="flex items-baseline justify-between gap-3 text-[12.5px]">
-        <dt class={[
-          "min-w-0",
-          (@strong && "font-bold text-[#17161a]") || "font-medium text-[#5c5a54]"
-        ]}>
-          {@label}
-        </dt>
-        <dd class="m-0 whitespace-nowrap">
-          <span :if={@less and !Money.zero?(@amount)} class="text-[#6f6d68]">−</span><Components.money
-            money={@amount}
-            strong={@strong}
-          />
-        </dd>
-      </div>
-      <div aria-hidden="true" class="mt-1 h-1.5 overflow-hidden rounded-full bg-[#f2f1ec]">
-        <div
-          class={[
-            "h-full rounded-full",
-            (@less && "bg-[#c8546d]") || (@strong && "bg-[#1f9d6b]") || "bg-[#6d69e6]"
-          ]}
-          style={"width: #{Frame.share(@amount, @top)}%"}
-        >
-        </div>
-      </div>
-    </div>
-    """
+    tax =
+      if Money.positive?(till.added),
+        do: [{gettext("Tax on top"), till.added, "bg-[#a9b9e8]"}],
+        else: []
+
+    steps = [goods, less, sent | tax]
+
+    tops =
+      Enum.scan(steps, Money.new!(till.currency, 0), fn {_label, step, _look}, sum ->
+        Money.add!(sum, step)
+      end)
+
+    top = Enum.max_by([till.total | tops], & &1.amount, Decimal)
+
+    drawn =
+      for {{label, step, look}, sum} <- Enum.zip(steps, tops) do
+        [from, to] = Enum.sort([height(Money.sub!(sum, step), top), height(sum, top)])
+        %{label: label, look: look, shown: Amount.words(step), from: from, to: to}
+      end
+
+    drawn ++
+      [
+        %{
+          label: gettext("The orders came to"),
+          look: "bg-[#1f9d6b]",
+          shown: Amount.words(till.total),
+          from: 0,
+          to: height(till.total, top)
+        }
+      ]
   end
+
+  defp height(amount, top), do: round(Frame.share(amount, top) * 0.86)
 end

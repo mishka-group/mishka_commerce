@@ -190,6 +190,35 @@ defmodule MishkaCommerceWeb.Parts.Overview.Frame do
   @spec share(Money.t() | number(), Money.t() | number()) :: integer()
   def share(value, top), do: value |> Numbers.percent(top) |> max(0) |> min(100)
 
+  slot(:inner_block, required: true)
+
+  @doc "What a card found in its numbers, in a sentence at its foot."
+  @spec note(map()) :: Phoenix.LiveView.Rendered.t()
+  def note(assigns) do
+    ~H"""
+    <p class="mt-4 mb-0 flex items-center gap-2.5 rounded-xl border border-[#ecebe6] bg-[#faf9f6] px-3 py-2.5 text-[12.5px] font-semibold text-[#17161a]">
+      <Components.tile icon="spark" tone={:info} size={26} />
+      <span class="min-w-0">{render_slot(@inner_block)}</span>
+    </p>
+    """
+  end
+
+  attr(:parts, :list, required: true, doc: "`{colour, percent}` of each part, in their order")
+
+  @doc "The parts of a whole in one band. Its numbers stand in words beside it, so a screen reader is not told of it."
+  @spec band(map()) :: Phoenix.LiveView.Rendered.t()
+  def band(assigns) do
+    ~H"""
+    <div aria-hidden="true" class="mb-3.5 flex h-2 gap-0.5 overflow-hidden rounded-full bg-[#f2f1ec]">
+      <span
+        :for={{colour, percent} <- @parts}
+        class="h-full"
+        style={"width: #{percent}%; background: #{colour}"}
+      ></span>
+    </div>
+    """
+  end
+
   @doc "The words for the last 30 days, which every card but the chart is of."
   @spec month() :: String.t()
   def month, do: gettext("The last 30 days")

@@ -8,9 +8,10 @@ defmodule MishkaCommerceWeb.Parts.Overview.Codes do
   use Phoenix.Component
   use Gettext, backend: MishkaCmsCore.Gettext
 
+  alias MishkaCmsCore.Localized
   alias MishkaCommerce.Amount
   alias MishkaCommerce.Numbers.Cards
-  alias MishkaCommerceWeb.Components
+  alias MishkaCommerceWeb.{Components, Design}
   alias MishkaCommerceWeb.Parts.Orders.OrderWords
   alias MishkaCommerceWeb.Parts.Overview.Frame
 
@@ -36,22 +37,21 @@ defmodule MishkaCommerceWeb.Parts.Overview.Codes do
       to={@page}
     >
       <ul class="m-0 flex list-none flex-col gap-2.5 p-0">
-        <li :for={row <- @data.rows} class="relative flex items-center gap-3">
-          <span class="min-w-0 flex-1">
-            <.link
-              navigate={"#{@page}/#{row.id}"}
-              class="block truncate text-[12.5px] font-bold text-[#17161a] no-underline after:absolute after:inset-0 after:content-[''] hover:text-[#4f4bcc]"
-            >
-              <bdi>{row.name || gettext("A discount that is gone")}</bdi>
-            </.link>
-            <span class="block text-[11px] font-medium text-[#6f6d68]">
-              {gettext("{$orders}, {$amount} given away",
-                orders: OrderWords.orders(row.uses),
-                amount: Amount.words(row.given)
-              )}
-            </span>
-          </span>
-          <Components.money money={row.sales} />
+        <li
+          :for={row <- @data.rows}
+          class="mk-card relative rounded-xl border border-[#ecebe6] bg-[#faf9f6] px-3 py-2.5"
+        >
+          <.link
+            navigate={"#{@page}/#{row.id}"}
+            class="block truncate text-[12px] font-bold text-[#17161a] no-underline after:absolute after:inset-0 after:content-['']"
+          >
+            <bdi>{row.name || gettext("A discount that is gone")}</bdi>
+          </.link>
+          <dl class="m-0 mt-1.5 grid grid-cols-3 gap-2">
+            <.fact label={gettext("times used")}>{Localized.number(row.uses)}</.fact>
+            <.fact label={gettext("sales with it")}>{Amount.words(row.sales)}</.fact>
+            <.fact label={gettext("given away")} tone={:bad}>{Amount.words(row.given)}</.fact>
+          </dl>
         </li>
       </ul>
       <p class="mt-3 mb-0 border-t border-[#ecebe6] pt-3 text-[12px] font-medium text-[#6f6d68]">
@@ -61,6 +61,25 @@ defmodule MishkaCommerceWeb.Parts.Overview.Codes do
         )}
       </p>
     </Frame.card>
+    """
+  end
+
+  attr(:label, :string, required: true)
+  attr(:tone, :atom, default: nil)
+  slot(:inner_block, required: true)
+
+  defp fact(assigns) do
+    ~H"""
+    <div class="flex min-w-0 flex-col-reverse">
+      <dt class="text-[10.5px] font-medium text-[#6f6d68]">{@label}</dt>
+      <dd class={[
+        "m-0 text-[13px] font-semibold [overflow-wrap:anywhere]",
+        (@tone && Design.tone(@tone).fg) || "text-[#17161a]",
+        Components.space_font()
+      ]}>
+        {render_slot(@inner_block)}
+      </dd>
+    </div>
     """
   end
 end

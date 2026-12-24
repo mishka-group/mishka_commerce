@@ -46,12 +46,21 @@ SPDX-License-Identifier: Apache-2.0
       <Components.action_button
         :if={@settings?}
         navigate={path(@socket, "/admin/dashboard/commerce/settings")}
-        icon="cog"
+        icon="store"
         data-testid="commerce-overview-settings"
       >
-        {gettext("Settings")}
+        {gettext("Store details")}
       </Components.action_button>
       <Board.controls :if={@stage == :numbers} board={@board} />
+      <Components.action_button
+        :if={@makes?}
+        variant={:primary}
+        navigate={path(@socket, "/admin/dashboard/commerce/orders?new=")}
+        icon="plus"
+        data-testid="commerce-overview-new-order"
+      >
+        {gettext("New order")}
+      </Components.action_button>
     </:actions>
   </Components.page_head>
 

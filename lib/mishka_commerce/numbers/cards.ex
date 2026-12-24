@@ -61,7 +61,7 @@ defmodule MishkaCommerce.Numbers.Cards do
         Reader.opts(user)
       )
 
-  @doc "The orders that came last, at most `limit`, without the tests."
+  @doc "The orders that came last, at most `limit`, without the tests, with what was bought."
   @spec latest(map(), pos_integer()) :: [Order.t()]
   def latest(user, limit \\ 6) do
     user
@@ -69,6 +69,7 @@ defmodule MishkaCommerce.Numbers.Cards do
     |> Ash.Query.filter(not test)
     |> Ash.Query.sort(placed_at: :desc)
     |> Ash.Query.limit(limit)
+    |> Ash.Query.load(:lines)
     |> Ash.read!(page: false)
   end
 

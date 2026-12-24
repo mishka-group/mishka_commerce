@@ -46,9 +46,7 @@ defmodule MishkaCommerceWeb.Parts.Overview.Times do
       empty={if(@week == %{}, do: gettext("No order came in these weeks."))}
     >
       <figure class="m-0 min-w-0" data-testid="commerce-overview-times-week">
-        <figcaption class="mb-3 text-[12.5px] font-medium text-[#5c5a54]">
-          {said(@busiest)}
-        </figcaption>
+        <figcaption class="sr-only">{said(@busiest)}</figcaption>
         <ul class="sr-only">
           <li :for={day <- 1..7}>{day_said(@week, day)}</li>
         </ul>
@@ -79,7 +77,21 @@ defmodule MishkaCommerceWeb.Parts.Overview.Times do
             {Today.clock(clock)}
           </span>
         </div>
+        <div
+          aria-hidden="true"
+          class="mt-2.5 flex items-center justify-end gap-1 text-[10.5px] font-medium text-[#6f6d68]"
+        >
+          <span class="me-1">{gettext("few")}</span>
+          <span
+            :for={shade <- [0, 25, 50, 75, 100]}
+            class={["size-3 rounded-[3px]", shade(shade, 100)]}
+          ></span>
+          <span class="ms-1">{gettext("many")}</span>
+        </div>
       </figure>
+      <div aria-hidden="true">
+        <Frame.note>{said(@busiest)}</Frame.note>
+      </div>
     </Frame.card>
     """
   end

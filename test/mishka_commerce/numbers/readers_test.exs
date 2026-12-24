@@ -65,7 +65,7 @@ defmodule MishkaCommerce.Numbers.ReadersTest do
     assert [%{orders: 1, sales: "50.00"}] = plain(read.were)
     points = plain(read.points["USD"])
     assert length(points) == 30
-    assert [%{sales: "30.00"}, _, _, %{sales: "50.00"}] = Enum.take(points, -4)
+    assert [%{sales: "50.00"}, _, _, %{sales: "30.00"} | _older] = Enum.reverse(points)
     assert Enum.sum_by(read.before["USD"], & &1.orders) == 1
 
     assert Amount.plain(Numbers.average(hd(read.totals))) == "40.00"
