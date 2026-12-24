@@ -73,7 +73,8 @@ grep -rn "# TODO" lib
 
 ## Import and export
 
-- Returns, Payments, Payouts, Tax, Segments, Shipping and Deliveries have no import and export: each is a map in `io/maps/` (#18).
+- Order flow, Returns, Payments, Payouts, Tax, Segments, Shipping, Settings and Deliveries have no import and export: each is a map in
+  `io/maps/` (#18).
 - The files of the shop's pages and of the texts of the emails are written at once and as CSV alone, so a format of a plugin is not on
   those two forms, and their texts are not brought in (#18, #39).
 - Excel is a format of a plugin: it is a zip of XML, and Commerce has no library for it (#18).
@@ -99,7 +100,7 @@ grep -rn "# TODO" lib
 ## Order flow
 
 - Drawn when their lane lands, and by nothing until then. Automation (7.x): the tile and the list of workflows that start at a step, and the
-  line that Automation is off. Import / Export (8.1). Extend: "Open the plugin" of a plugin's step (#28): its page is
+  line that Automation is off. Extend: "Open the plugin" of a plugin's step (#28): its page is
   `/admin/dashboard/commerce/extend/<key>`.
 - In the place of "Where the steps show" stands "What the buyer follows", until the pages and emails it lists exist (#28).
 
@@ -107,7 +108,7 @@ grep -rn "# TODO" lib
 
 - Drawn when their lane lands, and by nothing until then. Fulfilment (6.1): parcels, labels and tracking in the card Delivery, "Ship now" and
   "Buy labels". Returns (6.2): the tile "Returns to answer", the tab's returned orders, "Back in stock" of a refund, store credit instead of
-  money. On the page of an order: "Send the receipt again" and "Tell the buyer", which are `send_letter_again/1` and `Mail.post/3` now. Import / Export (8.1).
+  money. On the page of an order: "Send the receipt again" and "Tell the buyer", which are `send_letter_again/1` and `Mail.post/3` now.
   Invoices: a plugin adds them to Documents (`Plugin.OrderDocument`).
 - Tax that was told to a tax service is not told again after an order is changed: `pay/tax_registration.ex` has no call for a
   correction. The numbers lane, before a store collects tax through a service.
@@ -134,7 +135,7 @@ grep -rn "# TODO" lib
 - With mishka_pay 0.0.4 of Hex there is no way to pay by hand, and a live key pasted among the test keys is not refused:
   that release cannot say which set a key is of. Raise the requirement in `mix.exs` with mishka_pay's next release.
 - Drawn when their lane lands, and by nothing until then. Payouts (7.1): "Ready for the bank", "To the bank". Orders (4.4):
-  the order of a payment, "Lines to watch", the tax collected, "For the tax office". Import / Export (6.1).
+  the order of a payment, "Lines to watch", the tax collected, "For the tax office".
 - The random runs of `life_test.exs` do not notice when the refund cap, the driver, the cap of what an order owes or the mark of
   an attempt given back is taken away. Direct tests do (`owed_test.exs`, `driving_test.exs`, `opening_test.exs`).
 
@@ -152,7 +153,7 @@ grep -rn "# TODO" lib
 
 - Drawn when their lane lands, and by nothing until then: the switches of orders, stock and buyers, the tiles of
   "Set up elsewhere" but Languages, "Invoice number", "Close the store" (with orders), "Also stop new orders" of a
-  pause (the checkout reads `StoreProfile.state`), Import / Export and "All stores" in the header (#55).
+  pause (the checkout reads `StoreProfile.state`) and "All stores" in the header (#55).
 
 ## Languages and currencies
 
@@ -190,7 +191,7 @@ grep -rn "# TODO" lib
 
 - Drawn when their lane lands, and by nothing until then. The numbers lane: the tiles "Come back", "Worth over time"
   and "Average order", the columns Orders, Spent and Last order, "Spent most first", the groups, and on One
-  customer "What they like". "How a group fills itself" comes with the groups. Import / Export (6.1). Privacy (6.3): "Send them their data" and "Erase this person".
+  customer "What they like". "How a group fills itself" comes with the groups. Privacy (6.3): "Send them their data" and "Erase this person".
   Email (the mail lane): "Email" and "Email them".
 - Store credit has a column of its own until Spent is there to stand under (#48).
 - The design says a buyer gets an email when their credit changes. It goes now, and the window does not say it (#49).
@@ -208,7 +209,6 @@ grep -rn "# TODO" lib
 - Drawn when their lane lands, and by nothing until then. Orders (4.4): "Orders that used it", the share of all orders and
   sales, the store's average order, the conditions on orders, money spent, days and group, their ideas, and "How all buyers split".
   Email (the mail lane): "Put it in an email" and "Email them". Automation: "Ask Automation" and "Use it in a workflow".
-  Import / Export (6.1).
 - "Try it on a cart" counts with an example delivery of 7.00. `MishkaCommerce.Delivery.offers/2` has the store's real prices now:
   the lane that next opens One discount asks it.
 - `?code=` in the shop's address is read by nobody until the cart's pages (5.1).
@@ -219,7 +219,7 @@ grep -rn "# TODO" lib
 - Drawn when their lane lands, and by nothing until then. Fulfilment (6.1): the parcels of 30 days, what buyers paid beside what
   the postage cost, the days promised and real, "Latest parcels", the card "A parcel to", the cost of a label in "Try a cart", the
   card about customs, "Buy label" and "Open Fulfilment" of a courier, "Insure parcels".
-  Import / Export (8.1). How many visitors come from a country with no zone: the numbers lane.
+  How many visitors come from a country with no zone: the numbers lane.
 - "Picked %" of a rate, the share of buyers who took it, needs orders: lane 5.4 counts `delivery.key` of the snapshots. The line
   "Courier" of the card "This zone" needs a courier of a zone, and a rate has none (ADR 0030): lane 6.1, once a label is bought for it.
 - No plugin that measures a distance ships with Commerce, so local delivery by a distance waits for one
@@ -233,7 +233,7 @@ grep -rn "# TODO" lib
 
 - Drawn when their lane lands, and by nothing until then. The Overview (5.4) and Reports (8.x): a plugin's card and its report, the two
   parts of "Done when" in #15 that have no page yet. The API (8.4): its address, the base, the limits and "Try it"; a key opens nothing
-  until then. Automation (7.x): its triggers and steps. Import / Export (8.1): the button of Deliveries.
+  until then. Automation (7.x): its triggers and steps.
 - The events `order.refunded` and the rest are told as their notices are; one that no code tells yet is listed as "Not yet"
   (`MishkaCommerce.Extend.Outward`). The lane that tells it gives it its notice there and its body in `Extend.Body`.
 - A plugin is installed, updated and removed in `mix.exs`. The design's library, its one-press install and "Updates waiting" need a
