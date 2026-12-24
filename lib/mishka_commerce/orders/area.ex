@@ -21,6 +21,9 @@ defmodule MishkaCommerce.Orders.Area do
   @names ["admin:dashboard:commerce:order"]
 
   @impl true
+  def plugins, do: [Orders.Hooks.Needs]
+
+  @impl true
   def placing, do: [Placing]
 
   @impl true

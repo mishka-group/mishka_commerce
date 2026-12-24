@@ -1,7 +1,7 @@
 # Store, settings, languages and currencies: for an agent who changes it
 
 What a site is as a store, its rules, its languages and the currencies it shows; the pages Settings, Languages and
-currencies, and the Overview's empty state. Code: `lib/mishka_commerce/store/`, with `settings.ex`, `money.ex`, `permissions.ex`
+currencies. Code: `lib/mishka_commerce/store/`, with `settings.ex`, `money.ex`, `permissions.ex`
 and `provision.ex` beside it. Decisions: ADR 0004, 0009, 0010, 0025. Current.
 
 ## Where a value lives

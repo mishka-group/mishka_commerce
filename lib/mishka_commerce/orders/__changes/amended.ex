@@ -36,6 +36,7 @@ defmodule MishkaCommerce.Orders.Changes.Amended do
         changeset
         |> Changeset.put_context(:order_before, order)
         |> Changeset.force_change_attribute(:version, order.version + 1)
+        |> Changeset.force_change_attribute(:units, Bought.units(changeset))
         |> asks_again(dearer?)
 
       {:ok, false} ->

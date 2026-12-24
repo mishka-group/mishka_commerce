@@ -49,6 +49,7 @@ end
 
 | Place | Status | Where | `record` | Note |
 |---|---|---|---|---|
+| `commerce:overview:cards` | now | a card of the Overview, which each person moves, widens or hides | none | with its label over it |
 | `commerce:products:filters` | now | beside the filters of Products | none | it draws; the list is not narrowed by it |
 | `commerce:products:grid_columns` | now | a column of the price grid | the variant | - |
 | `commerce:products:columns` | now | a column of the list | the product | - |
@@ -92,8 +93,6 @@ The page, or the spot on it, is not built. The names are fixed.
 
 | Place | Status |
 |---|---|
-| `commerce:overview:cards` | not yet |
-| `commerce:overview:needs` | not yet |
 | `commerce:shipment:actions` | not yet |
 | `commerce:shipment:side` | not yet |
 | `commerce:shipping:pickup` | now |

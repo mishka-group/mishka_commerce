@@ -21,6 +21,7 @@ store's switch, the event and the checks come with it.
 | `commerce:provider:methods` | now | `MishkaCommerce.Plugin.PayWay` |
 | `commerce:tax:services` | now | `MishkaCommerce.Plugin.TaxService` |
 | `commerce:payouts:exports` | not yet | - |
+| `commerce:overview:needs` | now | `MishkaCommerce.Plugin.Need` |
 | `commerce:storefront:policies` | now | `MishkaCommerce.Plugin.PolicyPage` |
 | `commerce:storefront:search` | now | `MishkaCommerce.Plugin.SearchSource` |
 | `commerce:storefront:feeds` | now | `MishkaCommerce.Plugin.Feed` |
@@ -1089,6 +1090,49 @@ wanted first. `state` is `:not_started` or `:partly`, and `path` leads to where 
 ```elixir
 defmodule MyShop.GiftTextsTest do
   use MishkaCommerce.Test.TextsCase, plugin: MyShop.GiftTexts, async: true
+end
+```
+
+## Something that waits
+
+```elixir
+defmodule MyShop.LateCouriers do
+  @moduledoc "Says when a courier did not come for the parcels."
+
+  use MishkaCommerce.Plugin.Need,
+    key: "my_shop.late_couriers",
+    label: "Late couriers",
+    summary: "Says when a courier did not come for the parcels.",
+    permissions: ["admin:dashboard:commerce:delivery"]
+
+  @impl true
+  def lines(user) do
+    [
+      %{
+        id: "late",
+        title: "A courier did not come",
+        count: late(user.site_id),
+        detail: "Your parcels still wait at the door.",
+        icon: "truck",
+        tone: :warn,
+        priority: 30,
+        link: "/admin/dashboard/my_shop/couriers"
+      }
+    ]
+  end
+
+  defp late(_site_id), do: 1
+end
+```
+
+`lines/1` is given the person: answer for the store of their `site_id`, or for every one when it is nil. A line with a `count` of
+0 is not shown, so answer all of yours always. `tone` is `:bad`, `:warn` or `:info`, a low `priority` stands first, and `link` is a
+path of the admin that settles it. The same line shows on the Overview and in the bell, which every admin page asks: make it one
+grouped read. Your title and detail are shown as they are, so translate them yourself.
+
+```elixir
+defmodule MyShop.LateCouriersTest do
+  use MishkaCommerce.Test.NeedCase, plugin: MyShop.LateCouriers, async: true
 end
 ```
 

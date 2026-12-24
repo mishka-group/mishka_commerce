@@ -27,6 +27,7 @@ defmodule MishkaCommerce.Pay.Area do
       Hooks.EventProcess,
       Hooks.PaymentChanged,
       Hooks.PaymentsTile,
+      Hooks.Needs,
       Ways.Card,
       Ways.PayPal,
       Ways.CashOnDelivery,
