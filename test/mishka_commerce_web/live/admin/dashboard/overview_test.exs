@@ -14,7 +14,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OverviewTest do
     on_exit(fn -> SettingsState.delete(site.id, "mishka_commerce.installed") end)
   end
 
-  test "a master with no store yet picks the site and sets it up, then sees an empty day", %{
+  test "a master with no store yet picks the site and sets it up, then sees what to do first", %{
     conn: conn,
     site: site
   } do
@@ -23,6 +23,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OverviewTest do
 
     render_submit(view, "extension_install", %{"site_id" => site.id})
 
+    assert has_element?(view, "[data-testid=commerce-overview]")
+    at_rest(view)
     assert words(view, "commerce-overview-needs") =~ "Nothing waits on you"
     assert MishkaCommerce.store_profile!(tenant: site.id, authorize?: false)
   end

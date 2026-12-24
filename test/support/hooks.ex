@@ -127,6 +127,26 @@ defmodule MishkaCommerce.Test.Hooks.SideCard do
   def card(assigns), do: assigns
 end
 
+defmodule MishkaCommerce.Test.Hooks.CoffeeCard do
+  @moduledoc "A card a plugin puts on the Overview."
+
+  use Phoenix.Component
+
+  use MishkaCommerce.Slot,
+    place: MishkaCommerce.Events.overview_cards(),
+    key: "test_coffee",
+    label: "Coffee",
+    summary: "How much coffee is left.",
+    render: {__MODULE__, :card},
+    permissions: ["admin:dashboard:commerce:order"]
+
+  @doc false
+  def card(assigns), do: ~H"<p>Two bags are left.</p>"
+
+  @doc "Its key."
+  def key, do: "test_coffee"
+end
+
 defmodule MishkaCommerce.Test.Hooks.QuietCard do
   @moduledoc "A card a store has to switch on."
 

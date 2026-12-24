@@ -180,12 +180,14 @@ defmodule MishkaCommerce.Numbers.ReadersTest do
     for {currency, costs} <- [{"USD", "50.00"}, {"JPY", "5000"}] do
       world = world() |> store(:one, currency: currency) |> person(:owner)
       world = sold(world, :sale, costs: costs)
-      assert %{"sales" => [sales], "today" => 1, "worth" => _} = counts(world)
+      assert %{"sales" => [sales], "today" => 1} = Counts.of(me(world))
       assert Amount.same?(sales, Amount.of(currency, costs))
+
+      query = Ash.Query.for_read(Order, :read, %{}, as(world))
+      assert %{"all" => [all], "to_ship" => [to_ship]} = Counts.worth(query, me(world))
+      for worth <- [all, to_ship], do: assert(Amount.same?(worth, sales))
     end
   end
-
-  defp counts(world), do: world |> me() |> Counts.of() |> Map.put("worth", nil)
 
   test "who may not read the orders gets no sum of them" do
     world = shop() |> sold(:one) |> person(:writer, ["admin:dashboard:blog:post"])

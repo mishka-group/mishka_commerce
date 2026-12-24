@@ -11,9 +11,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Overview.Index do
   setting it up runs `MishkaCommerce.Provision`. A master on All stores is asked which site when the
   install has no store at all.
 
-  On a store it is the overview. What it shows of a day with nothing to do is all there is for now:
-  the numbers and the "Needs you" list join it with the pages they count. Its one line by now is that someone tries
-  many discount codes (`MishkaCommerce.Offers.Guesses`), until the person reads their notification of it.
+  On a store with no order yet it says what to do before the first one (`MishkaCommerceWeb.Parts.Overview.FirstSteps`), beside
+  what waits for the person. From then on it is a board of cards each person arranges for themselves
+  (`MishkaCmsCore.Dashboard.Board`), all of them in `MishkaCommerceWeb.Parts.Overview.Cards`: which there are, who may see each,
+  and what makes it old. `?lens=` is the view of it and `?range=` the days of its chart.
+
+  A change of the store reads the cards it touches again, at most once in five seconds. At each full hour every card is
+  read, as the hour and at midnight the day are other ones.
   """
 
   use MishkaCmsCore.ExtensionLiveView
@@ -25,15 +29,22 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Overview.Index do
 
   on_mount(MishkaCmsCore.Accounts.AdminSite)
 
+  alias MishkaCmsCore.Dashboard.Board
   alias MishkaCmsCore.Localized
   alias MishkaCmsCoreWeb.Live.Admin.Components.ExtensionInstallerPanel
-  alias MishkaCommerce.Offers.Guesses
-  alias MishkaCommerce.{Permissions, Provision, Topics}
-  alias MishkaCommerceWeb.Shared.StoreName
+  alias MishkaCmsCoreWeb.Live.Admin.{LivePage, Windows}
+  alias MishkaCommerce.{Amount, Permissions, Provision}
+  alias MishkaCommerce.Helpers.Reader
+  alias MishkaCommerce.Numbers.Cards, as: Reads
+  alias MishkaCommerce.Store.GoalForm
+  alias MishkaCommerceWeb.Components
+  alias MishkaCommerceWeb.Parts.Overview.{Cards, FirstSteps, Today}
+  alias MishkaCommerceWeb.Shared.{FormWindow, LiveSwitch, StoreName}
+  alias MishkaGervaz.Toast
 
   @impl true
   def mount(_params, _session, %{assigns: %{current_user: user}} = socket) do
-    if connected?(socket), do: Topics.subscribe("store", user.site_id)
+    if connected?(socket), do: await_hour()
 
     new_socket =
       socket
@@ -41,7 +52,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Overview.Index do
         page_title: gettext("Store overview"),
         site_name: StoreName.of(user.site_id),
         settings?: settings?(user),
-        guessed_at: Guesses.waiting(user)
+        profile_id: nil,
+        steps: nil,
+        stage: nil
       )
       |> ExtensionInstallerPanel.setup(
         app: :mishka_commerce,
@@ -49,9 +62,53 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Overview.Index do
         manifest: Provision.manifest()
       )
       |> offer(user)
-      |> gate()
+      |> Windows.attach()
+      |> FormWindow.attach()
+      |> Toast.attach()
+      |> LiveSwitch.follow(["store" | Cards.areas()] |> Enum.uniq())
+      |> Cards.attach()
+      |> stand()
 
     {:ok, new_socket}
+  end
+
+  defp await_hour do
+    now = DateTime.utc_now()
+
+    Process.send_after(
+      self(),
+      :commerce_hour,
+      :timer.seconds(3601 - now.minute * 60 - now.second)
+    )
+  end
+
+  defp stand(socket) do
+    installer? = ExtensionInstallerPanel.showing_installer?(socket)
+    steps = if !installer?, do: Reads.first_steps(socket.assigns.current_user)
+    stage = stage(installer?, steps)
+
+    socket
+    |> assign(installer?: installer?, steps: steps, stage: stage, profile_id: profile_id(socket))
+    |> update(:board, &Cards.seat(&1, stage))
+  end
+
+  defp stage(true, _steps), do: :install
+  defp stage(false, nil), do: :numbers
+  defp stage(false, _steps), do: :start
+
+  defp profile_id(%{assigns: %{settings?: true, current_user: %{site_id: "" <> _one} = user}}) do
+    case MishkaCommerce.store_profile(Reader.opts(user)) do
+      {:ok, %{id: id}} -> id
+      _no_store -> nil
+    end
+  end
+
+  defp profile_id(_socket), do: nil
+
+  defp gate(%{assigns: %{stage: before}} = socket) do
+    stood = stand(socket)
+    %{stage: stage, board: board} = stood.assigns
+    if stage == before, do: stood, else: Board.put_context(stood, board.context)
   end
 
   defp settings?(user) do
@@ -74,10 +131,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Overview.Index do
     |> ExtensionInstallerPanel.start_on(site_id)
   end
 
-  defp gate(socket),
-    do: assign(socket, :installer?, ExtensionInstallerPanel.showing_installer?(socket))
-
   @impl true
+  def handle_event("commerce_card_again", %{"id" => id}, socket) when is_binary(id) do
+    Cards.again(id)
+    {:noreply, socket}
+  end
+
   def handle_event("extension_install", params, socket) do
     %{may_provision?: allowed?} = socket.assigns
 
@@ -116,10 +175,59 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Overview.Index do
 
   defp asked(_socket, _params), do: :none
 
-  # The store was set up, or changed, on another page.
   @impl true
-  def handle_info({:commerce, "store", _moment, _about}, socket),
-    do: {:noreply, gate(socket)}
+  def handle_info({:commerce, area, _moment, _about} = message, socket) do
+    new_socket =
+      if LivePage.held(socket),
+        do: LivePage.heard_row(socket, message, %{}, &all_told/1),
+        else: LivePage.soon(socket, &told(&1, area))
+
+    {:noreply, new_socket}
+  end
+
+  def handle_info(:commerce_hour, socket) do
+    await_hour()
+    if LivePage.held(socket), do: {:noreply, socket}, else: {:noreply, all_told(socket)}
+  end
+
+  def handle_info({:commerce_overview_range, span}, %{assigns: %{board: board}} = socket),
+    do: {:noreply, push_patch(socket, to: Cards.path(board, span))}
+
+  def handle_info({:form_saved, _mode, %{goal: goal}}, socket) do
+    words =
+      gettext("The goal for {$month} is {$amount} now.",
+        month: Localized.date(Date.utc_today(), :yMMMM),
+        amount: Amount.words(goal)
+      )
+
+    Cards.told("store")
+    {:noreply, Toast.push(socket, :ok, words)}
+  end
 
   def handle_info(_message, socket), do: {:noreply, socket}
+
+  defp told(socket, "plugins"), do: all_told(socket)
+
+  defp told(%{assigns: %{stage: :numbers}} = socket, area) do
+    Cards.told(area)
+    socket
+  end
+
+  defp told(socket, area) do
+    Cards.told(area)
+    gate(socket)
+  end
+
+  defp all_told(%{assigns: %{stage: :numbers, board: board, current_user: user}} = socket) do
+    fresh = Cards.here(board, user)
+
+    if Enum.map(fresh.all, & &1.id) == Enum.map(board.all, & &1.id) do
+      for {id, _data} <- board.data, do: Cards.again(id)
+      socket
+    else
+      socket |> assign(:board, fresh) |> Board.put_context(board.context)
+    end
+  end
+
+  defp all_told(socket), do: gate(socket)
 end

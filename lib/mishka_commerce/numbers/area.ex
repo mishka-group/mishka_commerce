@@ -4,7 +4,8 @@
 
 defmodule MishkaCommerce.Numbers.Area do
   @moduledoc """
-  The numbers area: the totals of a day, every number a page shares, what waits for a person, and the search of the top bar.
+  The numbers area: the totals of a day, every number a page shares, what waits for a person, the cards of the Overview and the
+  search of the top bar.
   """
 
   @behaviour MishkaCommerce.Area
@@ -12,5 +13,5 @@ defmodule MishkaCommerce.Numbers.Area do
   alias MishkaCommerce.Numbers.Hooks
 
   @impl true
-  def plugins, do: [Hooks.TopbarNeeds, Hooks.TopbarSearch]
+  def plugins, do: [Hooks.TopbarNeeds, Hooks.TopbarSearch, Hooks.OverviewCards]
 end

@@ -1336,7 +1336,11 @@ defmodule MishkaCommerceWeb.Components do
         <li :for={point <- @points}>{point.label}: {point.shown}</li>
       </ul>
       <div class="relative" style={"height: #{@height}px"} aria-hidden="true">
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none" class="absolute inset-0 size-full">
+        <svg
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          class="absolute inset-0 size-full rtl:-scale-x-100"
+        >
           <line
             :for={y <- [4, 50, 96]}
             x1="0"
@@ -1367,8 +1371,8 @@ defmodule MishkaCommerceWeb.Components do
         </svg>
         <span
           :for={{point, {x, y}} <- Enum.zip(@points, @now)}
-          class="group/point absolute top-0 h-full w-3 -translate-x-1/2"
-          style={"left: #{x}%"}
+          class="group/point absolute top-0 h-full w-3 -translate-x-1/2 rtl:translate-x-1/2"
+          style={"inset-inline-start: #{x}%"}
         >
           <span
             class="absolute left-1/2 size-2 -translate-1/2 rounded-full bg-[#6d69e6] opacity-0 group-hover/point:opacity-100"

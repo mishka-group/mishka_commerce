@@ -18,81 +18,62 @@ SPDX-License-Identifier: Apache-2.0
   }
 />
 
-<div :if={!@installer?} class="flex flex-col gap-4" data-testid="commerce-overview">
-  <div class="flex flex-wrap items-start justify-between gap-5">
-    <div class="min-w-0">
-      <div class="mb-2 text-[11.5px] font-semibold uppercase tracking-[0.14em] text-[#5b57d6]">
-        {gettext("Commerce")} · {gettext("Overview")}
-      </div>
-      <h1 class="m-0 font-['Newsreader'] text-[32px] font-medium leading-[1.05] tracking-[-0.01em] text-[#17161a]">
-        {gettext("Store overview")}
-      </h1>
-      <p
-        class="mt-2 mb-0 max-w-[600px] text-[13.5px] font-medium text-[#7c7a75]"
-        data-testid="commerce-overview-scope"
-      >
+<div :if={!@installer?} class="mk-page flex flex-col gap-4" data-testid="commerce-overview">
+  <Components.design_styles
+    nonce={assigns[:csp_nonce]}
+    page={__MODULE__}
+    user={@current_user}
+    counts={assigns[:sidebar_counts]}
+  />
+  <Components.page_head
+    title={gettext("Store overview")}
+    crumbs={[%{label: gettext("Commerce")}, %{label: gettext("Overview")}]}
+    live_held={@live_held}
+    testid="commerce-overview-head"
+  >
+    <:sub>
+      <span data-testid="commerce-overview-scope">
         {(@site_name && gettext("Everything here is of {$store}.", store: @site_name)) ||
           gettext("Everything here is of every store of this install.")}
-      </p>
-    </div>
-
-    <div class="flex flex-wrap items-center gap-2.5">
+      </span>
+    </:sub>
+    <:actions>
       <ExtensionInstallerPanel.badge
         setup={@extension_install}
         id="commerce-provision"
         allowed?={@may_provision?}
       />
-      <.link
+      <Components.action_button
         :if={@settings?}
         navigate={path(@socket, "/admin/dashboard/commerce/settings")}
+        icon="cog"
         data-testid="commerce-overview-settings"
-        class="flex h-10 items-center gap-2 rounded-[11px] border border-[#ecebe6] bg-white px-4 text-[13px] font-semibold text-[#5c5a54] no-underline transition-colors hover:bg-[#f7f6f3]"
       >
-        <.icon name="hero-cog-6-tooth" class="size-[15px]" /> {gettext("Settings")}
-      </.link>
-    </div>
-  </div>
+        {gettext("Settings")}
+      </Components.action_button>
+      <Board.controls :if={@stage == :numbers} board={@board} />
+    </:actions>
+  </Components.page_head>
 
-  <section
-    class="rounded-2xl border border-[#ecebe6] bg-white p-5 shadow-[0_1px_2px_rgba(30,28,24,0.04)]"
-    data-testid="commerce-overview-needs"
-  >
-    <h2 class="m-0 font-['Space_Grotesk'] text-[16px] font-semibold text-[#17161a]">
-      {gettext("Needs you")}
-    </h2>
-    <div
-      :if={@guessed_at}
-      class="mt-3.5 flex flex-wrap items-center gap-3 rounded-xl bg-[#fdf6e7] px-4 py-3.5"
-      data-testid="commerce-overview-needs-guesses"
-    >
-      <div class="min-w-0 flex-1">
-        <div class="text-[13px] font-bold text-[#17161a]">
-          {gettext("Someone is trying many discount codes")}
-        </div>
-        <div class="mt-0.5 text-[12px] font-medium text-[#6f6d68]">
-          {Localized.date(@guessed_at)} · {gettext("Buyers can still use theirs.")}
-        </div>
-      </div>
-      <.link
-        navigate={path(@socket, "/admin/dashboard/commerce/discounts")}
-        class="text-[12.5px] font-bold text-[#4f4bcc] no-underline hover:underline"
-      >
-        {gettext("Open Discounts")}
-      </.link>
-    </div>
-    <div
-      :if={is_nil(@guessed_at)}
-      class="mt-3.5 flex items-center gap-3 rounded-xl bg-[#faf9f7] px-4 py-3.5"
-    >
-      <span class="flex size-[34px] flex-none items-center justify-center rounded-[11px] bg-[#eaf6ee] text-[#1f9d6b]">
-        <.icon name="hero-check" class="size-4" />
-      </span>
-      <div class="min-w-0">
-        <div class="text-[13px] font-bold text-[#17161a]">{gettext("Nothing waits on you")}</div>
-        <div class="mt-0.5 text-[12px] font-medium text-[#7c7a75]">
-          {gettext("Orders are shipped, stock is fine and no buyer asks for anything.")}
-        </div>
-      </div>
-    </div>
-  </section>
+  <Board.lenses :if={@stage == :numbers} board={@board} />
+  <Board.library board={@board} />
+
+  <div :if={@steps} class="grid grid-cols-[2fr_1fr] items-start gap-4 max-[980px]:grid-cols-1">
+    <FirstSteps.steps steps={@steps} />
+    <Board.grid board={@board} current_user={@current_user} />
+  </div>
+  <Board.grid :if={!@steps} board={@board} current_user={@current_user} />
+
+  <.live_component
+    :if={@profile_id}
+    module={FormWindow}
+    id={Today.window()}
+    resource={GoalForm}
+    current_user={@current_user}
+    record_id={@profile_id}
+    title={gettext("Goal for {$month}", month: Localized.date(Date.utc_today(), :yMMMM))}
+    sub={gettext("The Overview shows each day how far the month is.")}
+    icon="target"
+    save={gettext("Save the goal")}
+  />
 </div>
