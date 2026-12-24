@@ -44,7 +44,7 @@ defmodule MishkaCommerce.Orders.Changing do
   alias MishkaCommerce.Buyers.Customer
   alias MishkaCommerce.Carts.Snapshot
   alias MishkaCommerce.Helpers.Shapes
-  alias MishkaCommerce.Orders.{Bill, Counting, GivingBack, Making, Order, Paying}
+  alias MishkaCommerce.Orders.{Bill, Counting, GivingBack, Order, Paying}
   alias MishkaCommerce.Orders.Helpers.Path
   alias MishkaCommerce.Pay
 
@@ -86,6 +86,9 @@ defmodule MishkaCommerce.Orders.Changing do
     end
   end
 
+  @typedoc "Why it is not changed, in words. `:untaxed` when it is the tax service that does not answer."
+  @type refusal :: {:refuse, String.t()} | {:untaxed, String.t()}
+
   @doc "Whether the order can still be changed, or the sentence that says why not."
   @spec may(struct()) :: :ok | {:refuse, String.t()}
   def may(%{test: true}), do: {:refuse, gettext("A test order is not changed. Make another one.")}
@@ -119,7 +122,7 @@ defmodule MishkaCommerce.Orders.Changing do
   def may_move(order), do: may(order)
 
   @doc "What the order will be and cost once it is changed. Nothing is written."
-  @spec bill(struct(), t()) :: {:ok, map()} | Making.refusal()
+  @spec bill(struct(), t()) :: {:ok, map()} | refusal()
   def bill(%{site_id: site_id} = order, %__MODULE__{} = asked) do
     order = Ash.load!(order, :lines, tenant: site_id, authorize?: false)
     place = place(order, asked)
@@ -335,7 +338,7 @@ defmodule MishkaCommerce.Orders.Changing do
 
   @doc "Changes the order as the person of `opts`, and gives back what it costs less."
   @spec change(struct(), t(), keyword()) ::
-          {:ok, struct()} | Making.refusal() | {:error, term()}
+          {:ok, struct()} | refusal() | {:error, term()}
   def change(%{site_id: site_id} = order, %__MODULE__{} = asked, opts) do
     with {:ok, bill} <- bill(order, asked),
          given = bill |> Map.delete(:more) |> Map.put(:seen, asked.seen),

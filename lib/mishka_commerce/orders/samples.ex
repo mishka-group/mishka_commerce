@@ -372,7 +372,8 @@ defmodule MishkaCommerce.Orders.Samples do
         facts: %{
           "payment_state" => to_string(order.payment_state),
           "paid" => Amount.kept(order.paid),
-          "refunded" => Amount.kept(order.refunded)
+          "refunded" => Amount.kept(order.refunded),
+          "more_refunded" => Amount.kept(order.refunded)
         }
       })
     end

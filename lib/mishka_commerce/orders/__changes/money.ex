@@ -6,7 +6,7 @@ defmodule MishkaCommerce.Orders.Changes.Money do
   @moduledoc """
   Writes how the money of an order stands. The amounts come from `MishkaCommerce.Orders.Counting`, inside the lock of the
   order, so the last who counts is right. What stands as it did is written by nobody: the history has one line for each
-  change, and the signal of the numbers says how much more was paid or given back.
+  change with how much more it was, and the signal of the numbers says it too.
   """
 
   use Ash.Resource.Change
@@ -41,13 +41,17 @@ defmodule MishkaCommerce.Orders.Changes.Money do
       else: changed(changeset, order, before)
   end
 
+  defp more(now, before), do: Amount.left(now, before)
+
   defp changed(changeset, order, before) do
     now = DateTime.utc_now()
 
     facts = %{
       "payment_state" => to_string(order.payment_state),
       "paid" => Amount.kept(order.paid),
-      "refunded" => Amount.kept(order.refunded)
+      "refunded" => Amount.kept(order.refunded),
+      "more_paid" => Amount.kept(more(order.paid, before.paid)),
+      "more_refunded" => Amount.kept(more(order.refunded, before.refunded))
     }
 
     signal = %{
