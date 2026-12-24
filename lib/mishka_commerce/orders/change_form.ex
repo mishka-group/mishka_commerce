@@ -132,6 +132,7 @@ defmodule MishkaCommerce.Orders.ChangeForm do
           ui do
             span 2
             label fn -> dgettext("mishka_gervaz", "Tax") end
+            description &OrderForms.tax_help/1
           end
         end
       end

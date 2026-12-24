@@ -91,7 +91,8 @@ defmodule MishkaCommerce.Orders.Placing do
 
   @doc """
   Writes an order a person of the store makes, of what the snapshot says, as `opts[:actor]`. `id` names it: asked twice with one
-  id it is one order. Nothing is paid yet: `MishkaCommerce.Pay.checkout_order/3` asks for the money.
+  id it is one order. Nothing is paid yet: `MishkaCommerce.Pay.checkout_order/3` asks for the money. With `opts[:paid_before]` that person has
+  it already, so no email asks the buyer for it.
   """
   @spec by_hand(String.t(), Snapshot.t(), keyword()) ::
           {:ok, Order.t()} | {:refuse, String.t()} | {:error, term()}
@@ -104,6 +105,7 @@ defmodule MishkaCommerce.Orders.Placing do
       cart_id: nil,
       channel: :admin,
       way: opts[:way],
+      paid_before: opts[:paid_before] == true,
       test: false,
       accepted: false,
       actor: opts[:actor]
@@ -286,6 +288,7 @@ defmodule MishkaCommerce.Orders.Placing do
         customer_id: taken.customer && taken.customer.id,
         named: taken.named,
         payment_way: given.way,
+        paid_before: Map.get(given, :paid_before, false),
         paid: nothing,
         refunded: nothing,
         custom: data(snapshot.custom) || %{},

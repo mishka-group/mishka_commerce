@@ -14,7 +14,9 @@ defmodule MishkaCommerce.Orders.Actions.MadeByHand do
   def run(%{tenant: site_id, arguments: %{id: id, snapshot: snapshot} = given}, _opts, %{
         actor: actor
       }) do
-    case Placing.by_hand(id, snapshot, tenant: site_id, actor: actor, way: given[:way]) do
+    opts = [tenant: site_id, actor: actor, way: given[:way], paid_before: given[:paid_before]]
+
+    case Placing.by_hand(id, snapshot, opts) do
       {:refuse, sentence} ->
         {:error, InvalidChanges.exception(fields: [:lines], message: sentence)}
 

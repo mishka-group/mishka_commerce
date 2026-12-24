@@ -94,7 +94,7 @@ defmodule MishkaCommerce.Orders.Helpers.Path do
   The stages the order came past since it stood at `before`, the one it is at included: one a courier brought from Paid to
   Delivered was shipped too. An order that is picked up never is.
   """
-  @spec reached(%{stage: atom(), delivery: map() | nil}, atom()) :: [atom()]
+  @spec reached(struct(), atom()) :: [atom()]
   def reached(%{stage: now} = order, before) do
     from = Enum.find_index(@order, &(&1 == before)) + 1
     to = Enum.find_index(@order, &(&1 == now))
