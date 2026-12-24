@@ -65,7 +65,6 @@ Locks, in this order: the order's own rows, **customer, discounts by id, code**,
 - An action in the event log (`only_actions`) takes no atomic change: `codes_waiting` moves by `:system_wait`, with the row locked.
 - Every amount is a `Money` in the cart's one currency, which `Cart.builder/1` holds. Which discount saves more is asked with
   `Amount` as the sorter, never with `>` or `Enum.max/1`: the digits mislead (9.00 against 10.00).
-- `Offers.take/3` still takes `sales_minor`, and `Carts.Snapshot` compares through `WholeNumbers`, until the orders have moved.
 - `FOR UPDATE` and an aggregate do not go together: hold the row with `MishkaCommerce.system_lock_discount/2`, then read.
 - On All stores the actor has no store. An action takes `Moves.as/2`, a table inside a page `AdminSite.acting/2`.
 - Money of a store with no rate is named (`unrated`, and `:no_rate` of `month_in_dollars`), and never drawn as zero.

@@ -53,8 +53,8 @@ defmodule MishkaCommerce.Orders.Placing do
 
   alias Ash.Changeset
   alias AshPostgres.DataLayer.Info
+  alias MishkaCommerce.{Amount, Events, Pay}
   alias MishkaCommerce.Carts.Snapshot
-  alias MishkaCommerce.{Events, Pay}
   alias MishkaCommerce.Helpers.Shapes
   alias MishkaCommerce.Orders.{Counting, Facts, Flow, Order, Taking, TaxTold, Unpaid}
   alias MishkaCommerce.Pay.{Checkout, Placing}
@@ -62,16 +62,15 @@ defmodule MishkaCommerce.Orders.Placing do
 
   @event [:mishka_cms, :commerce_orders, :placed]
   @same [
-    :currency,
     :language,
     :email,
     :customer_name,
-    :items_minor,
-    :discount_minor,
-    :delivery_minor,
-    :tax_minor,
-    :credit_minor,
-    :total_minor,
+    :items,
+    :discount,
+    :delivery_price,
+    :tax_total,
+    :credit,
+    :total,
     :tax_included,
     :discount_code
   ]
@@ -174,7 +173,7 @@ defmodule MishkaCommerce.Orders.Placing do
       id: given.id,
       cart_id: checkout.cart_id,
       cart_version: checkout.cart_version,
-      total: Snapshot.total(snapshot)
+      total: snapshot.total
     }
 
     with {state, %Checkout{}} = answer when state != :error <-
@@ -215,7 +214,7 @@ defmodule MishkaCommerce.Orders.Placing do
       id: id,
       cart_id: order.cart_id,
       cart_version: checkout.cart_version,
-      total: Counting.total(order)
+      total: order.total
     }
 
     with {state, %Checkout{}} = answer when state != :error <-
@@ -275,6 +274,7 @@ defmodule MishkaCommerce.Orders.Placing do
 
   defp row(%{site_id: site_id} = given, snapshot, taken, placed) do
     now = DateTime.utc_now()
+    nothing = Amount.of(snapshot.currency, 0)
 
     facts =
       snapshot
@@ -286,6 +286,8 @@ defmodule MishkaCommerce.Orders.Placing do
         customer_id: taken.customer && taken.customer.id,
         named: taken.named,
         payment_way: given.way,
+        paid: nothing,
+        refunded: nothing,
         custom: data(snapshot.custom) || %{},
         placed_at: now,
         step_id: placed.id,

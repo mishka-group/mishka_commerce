@@ -33,10 +33,10 @@ defmodule MishkaCommerce.Orders.Changes.Bought do
     :weight_grams,
     :delivered,
     :quantity,
-    :unit_minor,
-    :discount_minor,
-    :tax_minor,
-    :total_minor
+    :unit,
+    :discount,
+    :tax,
+    :total
   ]
 
   @impl true
@@ -62,7 +62,7 @@ defmodule MishkaCommerce.Orders.Changes.Bought do
 
   @doc "Writes the lines that are not in the table yet, each at its place in `lines`."
   @spec lines(struct(), [map()]) :: :ok | {:error, term()}
-  def lines(%{id: id, site_id: site_id, placed_at: at, currency: currency}, lines) do
+  def lines(%{id: id, site_id: site_id, placed_at: at}, lines) do
     lines
     |> looked(site_id)
     |> Enum.with_index()
@@ -70,7 +70,7 @@ defmodule MishkaCommerce.Orders.Changes.Bought do
     |> Enum.map(fn {line, place} ->
       line
       |> Map.take(@line)
-      |> Map.merge(%{order_id: id, position: place, placed_at: at, currency: currency})
+      |> Map.merge(%{order_id: id, position: place, placed_at: at})
     end)
     |> Ash.bulk_create(OrderLine, :system_write,
       tenant: site_id,

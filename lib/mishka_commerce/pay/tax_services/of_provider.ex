@@ -107,6 +107,8 @@ defmodule MishkaCommerce.Pay.TaxServices.OfProvider do
   end
 
   @impl true
+  def record(%{ref: nil}, _reference), do: :ok
+
   def record(%{provider: provider, ref: ref} = answer, reference) do
     tenant = Tenant.name(answer.site_id, answer.key_set)
 

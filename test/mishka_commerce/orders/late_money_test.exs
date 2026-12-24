@@ -12,7 +12,7 @@ defmodule MishkaCommerce.Orders.LateMoneyTest do
   import MishkaCommerce.Test.Shop, except: [orders: 1, paid: 3]
   import MishkaCommerce.Test.Stock, only: [assert_stock: 3, stocked: 3]
 
-  alias MishkaCommerce.Orders.{Counting, Order}
+  alias MishkaCommerce.Orders.Order
   alias MishkaCommerce.Pay
   alias MishkaCommerce.Pay.Moves
   alias MishkaCommerce.Test.{Orders, Provider, Shop}
@@ -27,11 +27,11 @@ defmodule MishkaCommerce.Orders.LateMoneyTest do
 
   defp line(world) do
     %{id: id, product_id: product} = variant(world, :mug)
-    costs = %{quantity: 1, unit_minor: 5000, total_minor: 5000}
+    costs = %{quantity: 1, unit: "50.00", total: "50.00"}
     Map.merge(costs, %{reference: "one", name: "Mug", product_id: product, variant_id: id})
   end
 
-  defp owes(order), do: %{id: order.id, total: Counting.total(order)}
+  defp owes(order), do: %{id: order.id, total: order.total}
 
   defp asked(world) do
     {:ok, %{checkout: checkout}} = rest(world, owes(thing(world, :sale)))
@@ -45,7 +45,8 @@ defmodule MishkaCommerce.Orders.LateMoneyTest do
   end
 
   defp assert_late(world, order, payment) do
-    assert %{state: :ended, paid_minor: 0} = ended = now(world, order)
+    assert %{state: :ended, paid: "0.00"} = plain(now(world, order))
+    ended = now(world, order)
     refute ended.payment_state in [:paid, :held, :part_paid]
     order_id = order.id
     assert %{order_id: nil, needs: :order_ended, late_order_id: ^order_id} = row(world, payment)

@@ -33,7 +33,7 @@ defmodule MishkaCommerce.Delivery.Answer do
 
   use GuardedStruct
 
-  alias MishkaCommerce.Delivery.Helpers.WholeNumbers
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Helpers.Shapes
 
   guardedstruct authorized_fields: true do
@@ -87,9 +87,6 @@ defmodule MishkaCommerce.Delivery.Answer do
         enforce: true,
         derives: "validate(not_nil_value)",
         validator: {MishkaPay.Money, :field}
-
-      field :price_minor, integer(),
-        doc: "The price as the orders still read it, a whole number of the smallest unit."
 
       field :zone_id, String.t(), derives: "validate(optional=[uuid])"
       field :zone_name, String.t(), derives: "validate(optional=[string, max_len=200])"
@@ -179,15 +176,13 @@ defmodule MishkaCommerce.Delivery.Answer do
   A picked offer as a cart's snapshot keeps it (`MishkaCommerce.Carts.Snapshot`), for ever: a rate that is renamed, a
   zone that is deleted and a place that moves change no order.
 
-  `off_minor:` is what a discount takes off the delivery (`MishkaCommerce.Offers.Applied`, `delivery_off_minor`). The buyer
-  pays `delivery_minor`, and `price_minor` of the delivery stays what the way cost: whole numbers, as the snapshot has them.
+  `off:` is what a discount takes off the delivery (`MishkaCommerce.Offers.Applied`, `delivery_off`). The buyer
+  pays `delivery_price`, and `price` of the delivery stays what the way cost.
 
   An offer that is not settled says so here too, by its `estimate` or `depends_on`, and the snapshot refuses it.
   """
-  @spec to_snapshot(struct(), keyword()) :: %{delivery: map(), delivery_minor: non_neg_integer()}
+  @spec to_snapshot(struct(), keyword()) :: %{delivery: map(), delivery_price: Money.t()}
   def to_snapshot(%{price: price, place: place} = offer, opts \\ []) do
-    minor = WholeNumbers.minor(price)
-
     delivery =
       offer
       |> Map.take([
@@ -207,7 +202,7 @@ defmodule MishkaCommerce.Delivery.Answer do
       ])
       |> Map.merge(%{
         kind: to_string(offer.kind),
-        price_minor: minor,
+        price: price,
         depends_on: offer.depends_on && to_string(offer.depends_on),
         pickup: place && Map.from_struct(place)
       })
@@ -215,7 +210,7 @@ defmodule MishkaCommerce.Delivery.Answer do
 
     %{
       delivery: Map.replace_lazy(delivery, :valid_until, &Shapes.to_data/1),
-      delivery_minor: max(0, minor - Keyword.get(opts, :off_minor, 0))
+      delivery_price: Amount.left(price, opts[:off] || Money.zero(price))
     }
   end
 end

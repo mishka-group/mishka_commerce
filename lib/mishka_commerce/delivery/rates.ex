@@ -27,7 +27,6 @@ defmodule MishkaCommerce.Delivery.Rates do
   alias MishkaCommerce.Amount
   alias MishkaCommerce.Delivery
   alias MishkaCommerce.Delivery.{Answer, Facts, Kinds, Near, Request, ShippingZone}
-  alias MishkaCommerce.Delivery.Helpers.WholeNumbers
   alias MishkaCommerce.{Failure, PluginRun, Plugins}
   alias MishkaCommerce.Plugin.{Carrier, Distance, Rate}
   alias MishkaGervaz.Messages
@@ -122,9 +121,7 @@ defmodule MishkaCommerce.Delivery.Rates do
     answer
   end
 
-  defp as_offered(%{price: price} = offer, asked),
-    do:
-      Map.merge(offer, %{estimate: guess?(offer, asked), price_minor: WholeNumbers.minor(price)})
+  defp as_offered(offer, asked), do: Map.put(offer, :estimate, guess?(offer, asked))
 
   defp guess?(%{kind: kind}, %{country: country}), do: is_nil(country) and kind != :pickup
 

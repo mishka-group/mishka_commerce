@@ -12,7 +12,6 @@ defmodule MishkaCommerce.Test.Shop do
   import MishkaCommerce.Test.Pay, only: [bought: 1, money: 1, payments: 1]
   import MishkaCommerce.Test.World
 
-  alias MishkaCommerce.Carts.Snapshot
   alias MishkaCommerce.Pay
   alias MishkaCommerce.Pay.{Checkout, Payment}
   alias MishkaCommerce.Test.{Orders, Provider}
@@ -28,7 +27,7 @@ defmodule MishkaCommerce.Test.Shop do
   end
 
   @doc "The orders of the store: each costs what its cart did."
-  def orders(world), do: Orders.open(world, &Snapshot.total/1)
+  def orders(world), do: Orders.open(world, & &1.total)
 
   def press(world, more \\ %{}) do
     costs = Map.get(more, :costs, 5000)

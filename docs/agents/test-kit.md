@@ -108,7 +108,8 @@ plugin's rule of a collection with `MishkaCommerce.Test.CollectionRuleCase`.
 ## Money in a test
 
 A price of the kit is text in the store's money, `live(world, :mug, price: "28.00")`, and `money_of(world, "28.00")` is that amount.
-A whole number is still the smallest unit, until the last area has moved.
+A whole number in the verbs of the catalogue and of the provider is the smallest unit. An order is made with
+text (`sold(world, :mug, costs: "12.50")`) and read as text by `plain/1`: `assert %{paid: "12.50"} = plain(order)`.
 
 `import MishkaCommerce.Test.Pay`: `connected/3` for a store with a provider and keys of its own, `bank/2` for what the provider
 answers, `message/4` and `worked/1` for what it sends, `assert_paid/3`. Nothing leaves the machine. A plugin's way to pay is proved with `MishkaCommerce.Test.PayWayCase`, a tax service with `MishkaCommerce.Test.TaxServiceCase`.

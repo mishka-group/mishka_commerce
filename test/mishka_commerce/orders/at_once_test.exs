@@ -27,7 +27,7 @@ defmodule MishkaCommerce.Orders.AtOnceTest do
 
   defp mug(world, more \\ %{}) do
     %{id: id, product_id: product} = variant(world, :mug)
-    costs = %{quantity: 1, unit_minor: 5000, total_minor: 5000}
+    costs = %{quantity: 1, unit: "50.00", total: "50.00"}
 
     %{reference: "line", name: "Mug", product_id: product, variant_id: id}
     |> Map.merge(costs)
@@ -118,7 +118,7 @@ defmodule MishkaCommerce.Orders.AtOnceTest do
   end
 
   defp assert_one_way(world, %{state: :ended, id: id} = order, payment) do
-    assert order.paid_minor == 0
+    assert Money.zero?(order.paid)
     assert order.payment_state in [:awaiting, :failed]
     assert %{order_id: nil, needs: :order_ended, late_order_id: ^id} = payment
     assert [%{id: waits}] = Shop.needs_you(world)
@@ -148,12 +148,12 @@ defmodule MishkaCommerce.Orders.AtOnceTest do
       world =
         sold(world, :sale,
           paid: false,
-          lines: [mug(world, %{discount_minor: 500, total_minor: 4500})],
+          lines: [mug(world, %{discount: "5.00", total: "45.00"})],
           customer_id: thing(world, :mara).id,
-          discount_minor: 500,
+          discount: "5.00",
           discounts: applied,
-          credit_minor: 1000,
-          total_minor: 3500
+          credit: "10.00",
+          total: "35.00"
         )
 
       assert_stock(world, :mug, on_shelf: 3, held: 1, to_sell: 2)
@@ -235,7 +235,7 @@ defmodule MishkaCommerce.Orders.AtOnceTest do
   test "an order cancelled by six at once is ended once, and gives its store credit back once" do
     AtOnce.committed(fn ->
       world = shop() |> customer(:mara, email: "mara@example.com") |> credit(:mara, 1000)
-      facts = [customer_id: thing(world, :mara).id, credit_minor: 1000, total_minor: 4000]
+      facts = [customer_id: thing(world, :mara).id, credit: "10.00", total: "40.00"]
       world = sold(world, :mug, [paid: false] ++ facts)
       order = thing(world, :mug)
 

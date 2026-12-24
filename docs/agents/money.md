@@ -1,8 +1,7 @@
 # Money: for an agent who touches an amount
 
 Every amount is ex_money's `Money` of the type `MishkaCommerce.Amount` (`lib/mishka_commerce/amount.ex`), stored by ash_money
-in the Postgres type `money_with_currency`. Decision: ADR 0050. Current. An area moves to it one at a time: until yours has, it
-keeps `<name>_minor`, `currency` and `MishkaCommerce.Money` as they are, and one row never has both shapes.
+in the Postgres type `money_with_currency`. Decision: ADR 0050. Every area keeps its amounts so.
 
 ## Which call
 

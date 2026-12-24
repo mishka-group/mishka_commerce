@@ -91,7 +91,6 @@ defmodule MishkaCommerce.Offers do
   alias MishkaCommerce.{Amount, Buyers, Events, PluginRun, Settings}
   alias MishkaCommerce.Buyers.Customer
   alias MishkaCommerce.Helpers.{Shapes, TimeZones}
-  alias MishkaCommerce.Money, as: Old
 
   alias MishkaCommerce.Offers.{
     Applied,
@@ -350,7 +349,7 @@ defmodule MishkaCommerce.Offers do
     * `named` - whether the shop knows that it is them: the account that is signed in, or the one a person of the store picked. False for
       a customer who was found by an email somebody typed
     * `cart` - its lines and its delivery as the order writes them, read from the shop's own rows in this transaction
-    * `sales_minor` - what the buyer pays for it in all
+    * `sales` - what the buyer pays for it in all
     * `orders_before` - given every id the buyer has in the store, how many orders of theirs count as placed, without
       this one. It is asked inside the transaction, while no other order of theirs can be placed.
   """
@@ -359,7 +358,7 @@ defmodule MishkaCommerce.Offers do
           required(:customer) => struct(),
           required(:named) => boolean(),
           required(:cart) => Cart.t(),
-          required(:sales_minor) => non_neg_integer(),
+          required(:sales) => Money.t(),
           required(:orders_before) => ([String.t()] -> non_neg_integer())
         }
 
@@ -526,7 +525,7 @@ defmodule MishkaCommerce.Offers do
           currency: applied.currency,
           amount: part.amount,
           delivery: part.delivery,
-          sales: Old.at(order.sales_minor, applied.currency),
+          sales: order.sales,
           day: TimeZones.today(site_id)
         },
         tenant: site_id,

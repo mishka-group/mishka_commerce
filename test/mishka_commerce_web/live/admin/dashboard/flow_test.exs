@@ -6,6 +6,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.FlowTest do
   # Not async: `localhost` is served from the node's site cache (`MishkaCommerce.ConnCase`).
   use MishkaCommerce.ConnCase, async: false
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Carts.Snapshot
   alias MishkaCommerce.Orders.{Flow, Placing}
   alias MishkaCommerce.Test
@@ -52,15 +53,16 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.FlowTest do
   defp said(view), do: view |> element("[data-role=gervaz-toast]") |> render() |> unmarked()
 
   defp placed!(%{site: site, profile: profile}) do
-    costs = %{quantity: 1, unit_minor: 100, total_minor: 100}
+    one = Amount.of(profile.currency, 1)
+    costs = %{quantity: 1, unit: one, total: one}
     line = Map.merge(costs, %{reference: "one", name: "Glaze book", delivered: false})
 
     {:ok, snapshot} =
       Snapshot.builder(%{
         currency: profile.currency,
         lines: [line],
-        items_minor: 100,
-        total_minor: 100
+        items: one,
+        total: one
       })
 
     {:ok, order} = Placing.by_hand(Ash.UUIDv7.generate(), snapshot, tenant: site.id)

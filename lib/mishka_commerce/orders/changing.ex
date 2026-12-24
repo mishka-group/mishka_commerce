@@ -21,6 +21,10 @@ defmodule MishkaCommerce.Orders.Changing do
   The delivery is asked again for what is sent now, and the tax by the store's service. A store with none keeps the rate each line was
   taxed with, and so does a person who chooses that while the service does not answer. An order made with no tax stays so. `bill/2` says all of it before anything is written.
 
+  The reference of a tax names one calculation of the service. A change that keeps the rate has a tax no service counted, so its
+  order loses the reference (`ref`), and the service is not told of it once it is paid. A change that leaves every line and the tax
+  as they were keeps it.
+
   ## The money
 
   | The order | Then |
@@ -40,8 +44,8 @@ defmodule MishkaCommerce.Orders.Changing do
   alias MishkaCommerce.Buyers.Customer
   alias MishkaCommerce.Carts.Snapshot
   alias MishkaCommerce.Helpers.Shapes
-  alias MishkaCommerce.Money, as: Old
-  alias MishkaCommerce.Orders.{Bill, Counting, GivingBack, Making, Order, Paying}
+  alias MishkaCommerce.Orders.{Bill, Counting, GivingBack, Order, Paying}
+  alias MishkaCommerce.Orders.Helpers.Path
   alias MishkaCommerce.Pay
 
   guardedstruct authorized_fields: true do
@@ -82,6 +86,9 @@ defmodule MishkaCommerce.Orders.Changing do
     end
   end
 
+  @typedoc "Why it is not changed, in words. `:untaxed` when it is the tax service that does not answer."
+  @type refusal :: {:refuse, String.t()} | {:untaxed, String.t()}
+
   @doc "Whether the order can still be changed, or the sentence that says why not."
   @spec may(struct()) :: :ok | {:refuse, String.t()}
   def may(%{test: true}), do: {:refuse, gettext("A test order is not changed. Make another one.")}
@@ -100,10 +107,11 @@ defmodule MishkaCommerce.Orders.Changing do
     do:
       {:refuse, gettext("Money of this order went back already, so it is not changed any more.")}
 
-  def may(%{total_minor: 0}),
-    do: {:refuse, gettext("This order costs nothing, so it is not changed.")}
-
-  def may(_order), do: :ok
+  def may(%{total: total}) do
+    if Money.zero?(total),
+      do: {:refuse, gettext("This order costs nothing, so it is not changed.")},
+      else: :ok
+  end
 
   @doc """
   Whether the address of the order can still be corrected. That goes on until it leaves: a packed one too, while the delivery costs the
@@ -114,7 +122,7 @@ defmodule MishkaCommerce.Orders.Changing do
   def may_move(order), do: may(order)
 
   @doc "What the order will be and cost once it is changed. Nothing is written."
-  @spec bill(struct(), t()) :: {:ok, map()} | Making.refusal()
+  @spec bill(struct(), t()) :: {:ok, map()} | refusal()
   def bill(%{site_id: site_id} = order, %__MODULE__{} = asked) do
     order = Ash.load!(order, :lines, tenant: site_id, authorize?: false)
     place = place(order, asked)
@@ -131,12 +139,15 @@ defmodule MishkaCommerce.Orders.Changing do
   defp allowed(order, %{lines: [], added: [], delivery: nil}), do: may_move(order)
   defp allowed(order, _asked), do: may(order)
 
-  defp same_once_packed({:ok, %{more_minor: more}}, %{stage: :packed}) when more != 0,
-    do:
-      {:refuse,
-       gettext(
-         "The delivery costs another amount there, and this order is packed already. Take the step back first, then change the address."
-       )}
+  defp same_once_packed({:ok, %{more: more}} = answer, %{stage: :packed}) do
+    if Money.zero?(more),
+      do: answer,
+      else:
+        {:refuse,
+         gettext(
+           "The delivery costs another amount there, and this order is packed already. Take the step back first, then change the address."
+         )}
+  end
 
   defp same_once_packed(answer, _order), do: answer
 
@@ -173,15 +184,15 @@ defmodule MishkaCommerce.Orders.Changing do
   end
 
   defp again(line, quantity) do
-    off = div(line.discount_minor * quantity, line.quantity)
+    off = line.discount |> Money.mult!(quantity) |> Money.div!(line.quantity) |> Amount.round()
 
     line
     |> Map.from_struct()
     |> Map.merge(%{
       quantity: quantity,
-      discount_minor: off,
-      total_minor: line.unit_minor * quantity - off,
-      was: %{tax_minor: line.tax_minor, total_minor: line.total_minor}
+      discount: off,
+      total: line.unit |> Money.mult!(quantity) |> Money.sub!(off),
+      was: %{tax: line.tax, total: line.total}
     })
   end
 
@@ -191,7 +202,7 @@ defmodule MishkaCommerce.Orders.Changing do
 
     cond do
       stays? and as_before?(order, lines) -> {:ok, as_bought(order)}
-      not Enum.any?(lines, & &1.delivered) -> {:ok, %{delivery: nil, delivery_minor: 0}}
+      not Enum.any?(lines, & &1.delivered) -> {:ok, Bill.not_sent(lines)}
       stays? -> still_sent(order, lines, place)
       same_way? -> same_way(order, lines, place)
       true -> Bill.delivery(lines, place, asked.delivery, order.site_id)
@@ -207,13 +218,13 @@ defmodule MishkaCommerce.Orders.Changing do
 
   defp same_way(%{delivery: delivery, site_id: site_id} = order, lines, place) do
     with {:ok, now} <- Bill.delivery(lines, place, Shapes.at(delivery, :key), site_id),
-         do: {:ok, %{now | delivery_minor: max(now.delivery_minor - off(order), 0)}}
+         do: {:ok, %{now | delivery_price: Amount.left(now.delivery_price, off(order))}}
   end
 
-  defp as_bought(order), do: Map.take(order, [:delivery, :delivery_minor])
+  defp as_bought(order), do: Map.take(order, [:delivery, :delivery_price])
 
-  defp off(%{delivery: delivery, delivery_minor: minor}),
-    do: max((Shapes.at(delivery, :price_minor) || minor) - minor, 0)
+  defp off(%{delivery: delivery, delivery_price: pays}),
+    do: Amount.left(delivery |> Shapes.at(:price) |> Amount.held() || pays, pays)
 
   defp as_before?(%{lines: before}, lines) do
     Enum.map(before, &{&1.id, &1.quantity}) == Enum.map(lines, &{Map.get(&1, :id), &1.quantity})
@@ -229,10 +240,10 @@ defmodule MishkaCommerce.Orders.Changing do
     about = %{
       site_id: site_id,
       id: order.id,
-      currency: order.currency,
+      currency: to_string(order.total.currency),
       place: place,
       no_tax: no_tax?(order),
-      delivery_minor: sent.delivery_minor,
+      delivery_price: sent.delivery_price,
       instead: :kept
     }
 
@@ -251,41 +262,61 @@ defmodule MishkaCommerce.Orders.Changing do
     )
   end
 
-  defp by_rate(order, lines, sent) do
-    lines = Enum.map(lines, &%{&1 | tax_minor: share(&1.total_minor, rate(&1, order))})
-    of_lines = Enum.sum_by(order.lines, & &1.tax_minor)
-    of_delivery = share(sent.delivery_minor, {order.tax_minor - of_lines, order.delivery_minor})
+  defp by_rate(order, lines, %{delivery_price: delivery}) do
+    lines = Enum.map(lines, &%{&1 | tax: share(&1.total, rate(&1, order))})
+    of_lines = order.lines |> Enum.map(& &1.tax) |> Money.sum!()
+    left = Amount.left(order.tax_total, of_lines)
+    of_delivery = share(delivery, {left, order.delivery_price})
+    tax = Enum.reduce(lines, of_delivery, &Money.add!(&1.tax, &2))
 
     %{
       lines: lines,
-      tax_minor: Enum.sum_by(lines, & &1.tax_minor) + of_delivery,
+      tax_total: tax,
       tax_included: order.tax_included,
-      tax: order.tax
+      tax: named(order, lines, tax)
     }
   end
 
-  defp rate(%{was: %{tax_minor: tax, total_minor: total}}, _order), do: {tax, total}
+  defp named(%{tax: %{} = said} = order, lines, tax) do
+    if Amount.same?(tax, order.tax_total) and taxed_lines(lines) == taxed_lines(order.lines),
+      do: said,
+      else: said |> Shapes.to_data() |> Map.delete("ref")
+  end
 
-  defp rate(_added, %{lines: lines}),
-    do: {Enum.sum_by(lines, & &1.tax_minor), Enum.sum_by(lines, & &1.total_minor)}
+  defp named(_nobody_counted, _lines, _tax), do: nil
 
-  defp share(_minor, {_tax, total}) when total <= 0, do: 0
-  defp share(minor, {tax, total}), do: div(2 * minor * max(tax, 0) + total, 2 * total)
+  defp taxed_lines(lines),
+    do:
+      lines
+      |> Enum.map(&{&1.reference, Amount.kept(&1.total), Amount.kept(&1.tax)})
+      |> Enum.sort()
+
+  defp rate(%{was: %{tax: tax, total: total}}, _order), do: {tax, total}
+
+  defp rate(_added, %{lines: lines}) do
+    tax = lines |> Enum.map(& &1.tax) |> Money.sum!()
+    total = lines |> Enum.map(& &1.total) |> Money.sum!()
+    {tax, total}
+  end
+
+  defp share(amount, {tax, total}) do
+    if Money.positive?(total),
+      do: amount |> Money.mult!(tax.amount) |> Money.div!(total.amount) |> Amount.round(),
+      else: Money.zero(amount)
+  end
 
   defp summed(order, taxed, sent, place) do
-    items = Enum.sum_by(taxed.lines, &(&1.unit_minor * &1.quantity))
-    off = Enum.sum_by(taxed.lines, & &1.discount_minor)
-    added = if taxed.tax_included, do: 0, else: taxed.tax_minor
-    total = items - off + sent.delivery_minor + added - order.credit_minor
+    sums = Bill.summed(taxed, sent)
+    total = Money.sub!(sums.total, order.credit)
 
     cond do
-      total < 0 ->
+      Money.negative?(total) ->
         {:refuse,
          gettext(
            "The buyer paid more than that with store credit. Cancel this order and make a new one."
          )}
 
-      total > order.total_minor and order.payment_state == :held ->
+      order.payment_state == :held and Amount.compare(total, order.total) == :gt ->
         {:refuse,
          gettext(
            "The money of this order is only held on the card, so it cannot cost more. Make another order for the rest."
@@ -293,28 +324,24 @@ defmodule MishkaCommerce.Orders.Changing do
 
       true ->
         {:ok,
-         %{
+         Map.merge(sums, %{
            lines: taxed.lines,
-           items_minor: items,
-           discount_minor: off,
-           delivery_minor: sent.delivery_minor,
            delivery: Shapes.to_data(sent.delivery),
-           tax_minor: taxed.tax_minor,
            tax_included: taxed.tax_included,
            tax: Shapes.to_data(taxed.tax),
            ship_to: Shapes.to_data(place),
-           total_minor: total,
-           more_minor: total - order.total_minor
-         }}
+           total: total,
+           more: Money.sub!(total, order.total)
+         })}
     end
   end
 
   @doc "Changes the order as the person of `opts`, and gives back what it costs less."
   @spec change(struct(), t(), keyword()) ::
-          {:ok, struct()} | Making.refusal() | {:error, term()}
+          {:ok, struct()} | refusal() | {:error, term()}
   def change(%{site_id: site_id} = order, %__MODULE__{} = asked, opts) do
     with {:ok, bill} <- bill(order, asked),
-         given = bill |> Map.delete(:more_minor) |> Map.put(:seen, asked.seen),
+         given = bill |> Map.delete(:more) |> Map.put(:seen, asked.seen),
          {:ok, order} <- amended(order, given, opts) do
       settled(order, waited(order), site_id, opts)
     end
@@ -335,14 +362,12 @@ defmodule MishkaCommerce.Orders.Changing do
   defp waited(order) do
     case Paying.waiting(order) do
       nil -> nil
-      payment -> if Old.from_pay(Pay.amount(payment)).minor != left_to_pay(order), do: payment
+      payment -> if not Amount.same?(Pay.amount(payment), Path.missing(order)), do: payment
     end
   end
 
-  defp left_to_pay(order), do: max(order.total_minor - order.paid_minor, 0)
-
   defp settled(order, nil, site_id, opts) do
-    :ok = Pay.order_changed(site_id, %{id: order.id, total: Counting.total(order)})
+    :ok = Pay.order_changed(site_id, %{id: order.id, total: order.total})
     {:ok, order} = Counting.count(order.id, site_id)
     back(order, opts)
   end
@@ -360,37 +385,30 @@ defmodule MishkaCommerce.Orders.Changing do
   end
 
   defp back(%{id: id} = order, opts) do
-    actor = opts[:actor]
+    more = too_much(order)
+    press = "change #{id} #{Amount.plain(order.total)}"
 
-    case too_much(order) do
-      %{minor: 0} ->
-        Changed.builder(%{order: order})
-
-      %{minor: minor} ->
-        about = %{press: "change #{id} #{order.total_minor}", amount_minor: minor}
-
-        case MishkaCommerce.give_order_money_back(id, about.press, Map.delete(about, :press),
-               tenant: order.site_id,
-               actor: actor
-             ) do
-          {:ok, now} ->
-            Changed.builder(%{order: now, gave_back: %{too_much(order) | minor: minor}})
-
-          {:error, error} ->
-            Changed.builder(%{order: order, trouble: worded(error, stayed())})
-        end
+    if Money.zero?(more) do
+      Changed.builder(%{order: order})
+    else
+      case MishkaCommerce.give_order_money_back(id, press, %{amount: more},
+             tenant: order.site_id,
+             actor: opts[:actor]
+           ) do
+        {:ok, now} -> Changed.builder(%{order: now, gave_back: more})
+        {:error, error} -> Changed.builder(%{order: order, trouble: worded(error, stayed())})
+      end
     end
   end
 
   @doc "What the store has of the order's money beyond what it costs, and has not sent back yet."
-  @spec too_much(struct()) :: Old.t()
+  @spec too_much(struct()) :: Money.t()
   def too_much(%{id: id, site_id: site_id} = order) do
-    total = Counting.total(order)
+    total = order.total
     figures = Pay.figures(site_id, id, total)
     back = Money.add!(figures.refunded, figures.going_back)
     owed = if order.state == :ended, do: back, else: Money.add!(back, total)
-    over = figures.paid |> Amount.left(owed) |> Old.from_pay()
-    %{over | minor: min(over.minor, GivingBack.left(order).minor)}
+    Enum.min([Amount.left(figures.paid, owed), GivingBack.left(order)], Amount)
   end
 
   defp worded("" <> sentence, _otherwise), do: sentence

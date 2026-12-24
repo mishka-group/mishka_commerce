@@ -10,6 +10,7 @@ defmodule MishkaCommerce.Delivery.OffersTest do
   import ExUnit.CaptureLog
   import MishkaCmsCore.Test.Text, only: [unmarked: 1]
   import MishkaCommerce.Test.Delivery
+  import MishkaCommerce.Test.Sales, only: [in_money: 2]
 
   alias MishkaCommerce.Amount
   alias MishkaCommerce.Carts.Snapshot
@@ -357,14 +358,15 @@ defmodule MishkaCommerce.Delivery.OffersTest do
               reference: "one",
               name: "Mug",
               quantity: 2,
-              unit_minor: 2_400,
-              total_minor: 4_800,
+              unit: "24.00",
+              total: "48.00",
               weight_grams: 350
             }
           ],
-          items_minor: 4_800,
-          total_minor: 4_800
+          items: "48.00",
+          total: "48.00"
         })
+        |> in_money("USD")
 
       assert {:ok, %{delivery: %{pickup_point_id: ^id}} = snapshot} = Snapshot.builder(cart)
 

@@ -26,7 +26,6 @@ defmodule MishkaCommerce.Orders.Taking do
   alias MishkaCommerce.Buyers.Customer
   alias MishkaCommerce.Carts.Snapshot
   alias MishkaCommerce.Catalogue.Variant
-  alias MishkaCommerce.Money, as: Old
   alias MishkaCommerce.Offers.Discount
   alias MishkaCommerce.Orders.Order
   alias MishkaCommerce.Store.StoreProfile
@@ -137,7 +136,7 @@ defmodule MishkaCommerce.Orders.Taking do
       customer: customer,
       named: named != nil,
       cart: snapshot.discounts.cart,
-      sales_minor: snapshot.total_minor,
+      sales: snapshot.total,
       orders_before: &placed_before(&1, id, site_id)
     }
 
@@ -164,16 +163,17 @@ defmodule MishkaCommerce.Orders.Taking do
   end
 
   defp credit(%{test: true}, _snapshot, _named), do: {:ok, nil}
-  defp credit(_given, %{credit_minor: 0}, _named), do: {:ok, nil}
 
-  defp credit(_given, _snapshot, nil),
+  defp credit(given, %{credit: amount}, customer),
+    do: if(Money.zero?(amount), do: {:ok, nil}, else: spent(given, amount, customer))
+
+  defp spent(_given, _amount, nil),
     do: {:refuse, gettext("Only the customer it belongs to can pay with store credit.")}
 
-  defp credit(%{id: id}, %{credit_minor: minor, currency: currency}, customer) do
-    amount = Old.at(minor, currency)
+  defp spent(%{id: id}, %{currency: currency} = amount, customer) do
     left = Buyers.credit(customer)
 
-    if to_string(left.currency) == currency and Amount.compare(left, amount) != :lt,
+    if left.currency == currency and Amount.compare(left, amount) != :lt,
       do: Buyers.spend_credit(customer, amount, id),
       else: {:refuse, gettext("The buyer has not enough store credit left.")}
   end

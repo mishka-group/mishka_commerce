@@ -1,7 +1,7 @@
 [
   {
     "buyer": "zoe@carter.example",
-    "value_minor": 9600,
+    "value": "96.00",
     "left_minutes_ago": 38,
     "stage": "payment",
     "reminded": false,
@@ -17,7 +17,7 @@
   },
   {
     "buyer": null,
-    "value_minor": 6400,
+    "value": "64.00",
     "left_minutes_ago": 75,
     "stage": "cart",
     "reminded": false,
@@ -33,7 +33,7 @@
   },
   {
     "buyer": "priya.nair@example.com",
-    "value_minor": 12800,
+    "value": "128.00",
     "left_minutes_ago": 190,
     "stage": "shipping",
     "reminded": true,
@@ -53,7 +53,7 @@
   },
   {
     "buyer": null,
-    "value_minor": 4200,
+    "value": "42.00",
     "left_minutes_ago": 260,
     "stage": "cart",
     "reminded": false,
@@ -69,7 +69,7 @@
   },
   {
     "buyer": "kenji.w@example.com",
-    "value_minor": 5800,
+    "value": "58.00",
     "left_minutes_ago": 410,
     "stage": "payment",
     "reminded": true,
@@ -89,7 +89,7 @@
   },
   {
     "buyer": null,
-    "value_minor": 2400,
+    "value": "24.00",
     "left_minutes_ago": 900,
     "stage": "cart",
     "reminded": false,

@@ -25,6 +25,9 @@ defmodule MishkaCommerce.Test.FlowStepCase do
 
   @behaviour MishkaCommerce.Test.PluginCase
 
+  @nothing [:discount, :delivery_price, :tax_total, :credit, :refunded]
+
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Orders.{Facts, Flow}
   alias MishkaCommerce.Plugin.FlowStep
   alias MishkaCommerce.Test
@@ -63,15 +66,18 @@ defmodule MishkaCommerce.Test.FlowStepCase do
          %{plugin: plugin, store: %{site: %{id: site_id}, profile: profile} = store} = checked
        ) do
     :ok = Test.plug_in(store, plugin)
-    line = %{reference: "one", sku: "MUG-1", quantity: 1, total_minor: 1_000}
+    cost = Amount.of(profile.currency, 10)
+    line = %{reference: "one", sku: "MUG-1", quantity: 1, total: cost}
 
     {:ok, facts} =
       %{
         id: Ash.UUID.generate(),
         currency: profile.currency,
-        items_minor: 1_000,
-        total_minor: 1_000
+        items: cost,
+        total: cost,
+        paid: cost
       }
+      |> Map.merge(Map.new(@nothing, &{&1, Amount.of(profile.currency, 0)}))
       |> Map.merge(%{lines: [line], step: "paid", payment_state: :paid})
       |> Map.merge(Map.get(checked, :order, %{}))
       |> Facts.builder()

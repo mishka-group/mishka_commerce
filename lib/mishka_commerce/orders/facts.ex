@@ -15,6 +15,7 @@ defmodule MishkaCommerce.Orders.Facts do
 
   use GuardedStruct
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Carts.Snapshot
   alias MishkaCommerce.Events
   alias MishkaCommerce.Helpers.Shapes
@@ -31,16 +32,16 @@ defmodule MishkaCommerce.Orders.Facts do
     field :country, String.t(), doc: "Where it goes."
     field :delivery, String.t(), doc: "The key of the way it is sent."
     field :discount_code, String.t()
-    field :items_minor, integer(), enforce: true
-    field :discount_minor, integer(), default: 0
-    field :delivery_minor, integer(), default: 0
-    field :tax_minor, integer(), default: 0
-    field :credit_minor, integer(), default: 0
-    field :total_minor, integer(), enforce: true
+    field :items, Money.t(), enforce: true
+    field :discount, Money.t(), enforce: true
+    field :delivery_price, Money.t(), enforce: true
+    field :tax_total, Money.t(), enforce: true
+    field :credit, Money.t(), enforce: true
+    field :total, Money.t(), enforce: true
     field :payment_way, String.t()
     field :payment_state, atom()
-    field :paid_minor, integer(), default: 0
-    field :refunded_minor, integer(), default: 0
+    field :paid, Money.t(), enforce: true
+    field :refunded, Money.t(), enforce: true
     field :state, atom()
     field :step, String.t()
     field :placed_at, DateTime.t()
@@ -52,14 +53,14 @@ defmodule MishkaCommerce.Orders.Facts do
       field :sku, String.t()
       field :kind, String.t()
       field :quantity, integer(), enforce: true
-      field :total_minor, integer(), enforce: true
+      field :total, Money.t(), enforce: true
     end
   end
 
-  @amounts ~w(items_minor discount_minor delivery_minor tax_minor credit_minor total_minor)a
-  @same [:id, :test, :channel, :customer_id, :currency, :language, :discount_code] ++ @amounts
-  @kept [:number, :payment_way, :payment_state, :paid_minor, :refunded_minor, :state, :placed_at]
-  @line [:reference, :product_id, :variant_id, :sku, :kind, :quantity, :total_minor]
+  @amounts ~w(items discount delivery_price tax_total credit total)a
+  @same [:id, :test, :channel, :customer_id, :language, :discount_code] ++ @amounts
+  @kept [:number, :payment_way, :payment_state, :paid, :refunded, :state, :placed_at]
+  @line [:reference, :product_id, :variant_id, :sku, :kind, :quantity, :total]
 
   @doc "The facts of a stored order, its lines read when they are not there."
   @spec of(struct()) :: t()
@@ -81,9 +82,13 @@ defmodule MishkaCommerce.Orders.Facts do
   @doc "The facts of an order that is about to be placed as `id`, from what is bought."
   @spec of_snapshot(Snapshot.t(), map()) :: t()
   def of_snapshot(%Snapshot{} = snapshot, about) do
+    nothing = Amount.of(snapshot.currency, 0)
+
     snapshot
     |> Map.take(@same)
     |> Map.merge(%{
+      paid: nothing,
+      refunded: nothing,
       country: snapshot.ship_to && snapshot.ship_to.country,
       delivery: snapshot.delivery && snapshot.delivery.key
     })
@@ -103,8 +108,12 @@ defmodule MishkaCommerce.Orders.Facts do
   end
 
   defp built(facts, lines) do
-    given = facts |> Map.reject(fn {_name, value} -> is_nil(value) end)
-    {:ok, built} = builder(Map.put(given, :lines, Enum.map(lines, &line/1)))
+    {:ok, built} =
+      facts
+      |> Map.reject(fn {_name, value} -> is_nil(value) end)
+      |> Map.merge(%{currency: to_string(facts.total.currency), lines: Enum.map(lines, &line/1)})
+      |> builder()
+
     built
   end
 
@@ -147,7 +156,7 @@ defmodule MishkaCommerce.Orders.Facts do
   @spec money_news(struct()) :: [{String.t(), map()}]
   def money_news(%{__metadata__: %{money_before: before}} = order) do
     paid? = order.payment_state == :paid and before.payment_state != :paid
-    back? = order.refunded_minor > before.refunded_minor
+    back? = Amount.compare(order.refunded, before.refunded) == :gt
 
     if(paid?, do: [{Events.order_paid(), payload(order)}], else: []) ++
       if back?, do: [{Events.order_refunded(), payload(order)}], else: []

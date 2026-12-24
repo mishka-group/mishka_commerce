@@ -13,8 +13,8 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderForms do
   require Ash.Query
 
   alias MishkaCmsCore.Runtime.Languages
+  alias MishkaCommerce.{Amount, Pay}
   alias MishkaCommerce.Helpers.{Bidi, FormStore, Shapes}
-  alias MishkaCommerce.{Money, Pay}
   alias MishkaCommerceWeb.FieldTypes
 
   @doc "The variants of live products of the form's store, for the picker."
@@ -33,7 +33,7 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderForms do
 
     query
     |> Ash.Query.filter(site_id == ^site_id and active and product.status == :live)
-    |> Ash.Query.load([:units_left, :charged_in, :options_label, name_in: %{language: main}])
+    |> Ash.Query.load([:units_left, :options_label, name_in: %{language: main}])
     |> Ash.Query.sort([:product_id, :position])
   end
 
@@ -49,14 +49,8 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderForms do
     ])
   end
 
-  defp price(%{price_minor: nil}), do: gettext("no price yet")
-
-  defp price(%{price_minor: minor, charged_in: currency}) do
-    case Money.new(minor, currency) do
-      {:ok, money} -> Money.format(money)
-      _no_currency -> nil
-    end
-  end
+  defp price(%{price: nil}), do: gettext("no price yet")
+  defp price(%{price: price}), do: Amount.words(price)
 
   defp units_left(units) when is_integer(units),
     do: gettext("{$count} in stock", count: units)
@@ -192,15 +186,15 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderForms do
 
   @doc "The bounds of the amount of a refund."
   @spec refundable(map()) :: keyword()
-  def refundable(%{defaults: %{left: %{minor: left}}} = state),
-    do: FieldTypes.Money.options(state, min: 1, max: left)
+  def refundable(%{defaults: %{left: %Money{} = left}} = state),
+    do: FieldTypes.Money.options(state, min: :above_zero, max: left)
 
   def refundable(state), do: FieldTypes.Money.options(state)
 
   @doc "How much can still go back."
   @spec left(map()) :: String.t() | nil
   def left(%{defaults: %{left: left}}),
-    do: gettext("Up to {$left} is left to give back.", left: Money.format(left))
+    do: gettext("Up to {$left} is left to give back.", left: Amount.words(left))
 
   def left(_state), do: nil
 end

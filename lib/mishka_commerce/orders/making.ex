@@ -27,11 +27,9 @@ defmodule MishkaCommerce.Orders.Making do
 
   require Ash.Query
 
-  alias MishkaCommerce.{Buyers, Offers}
+  alias MishkaCommerce.{Amount, Buyers, Offers}
   alias MishkaCommerce.Buyers.Customer
   alias MishkaCommerce.Carts.Snapshot
-  alias MishkaCommerce.Delivery.Helpers.WholeNumbers
-  alias MishkaCommerce.Money, as: Old
   alias MishkaCommerce.Offers.Cart
   alias MishkaCommerce.Orders.{Bill, Order, Paying}
   alias MishkaCommerce.Store.StoreProfile
@@ -83,8 +81,11 @@ defmodule MishkaCommerce.Orders.Making do
     end
   end
 
+  @typedoc "What of the wanted order a refusal is about, for whoever asks to point at it."
+  @type about :: :buyer | :lines | :stock | :place | :code | :order
+
   @typedoc "Why it is not made, in words. `:untaxed` when it is the tax service that does not answer."
-  @type refusal :: {:refuse, String.t()} | {:untaxed, String.t()}
+  @type refusal :: {:refuse, about(), String.t()} | {:untaxed, String.t()}
 
   @doc "Makes the order as the person of `opts` (`:tenant`, `:actor`)."
   @spec make(t(), keyword()) :: {:ok, struct()} | refusal() | {:error, term()}
@@ -102,14 +103,20 @@ defmodule MishkaCommerce.Orders.Making do
 
     case MishkaCommerce.place_order_by_hand(id, snapshot, %{way: way}, opts) do
       {:ok, order} -> {:ok, order}
-      refused -> Bill.short(lines, refused, opts[:tenant])
+      {:refuse, sentence} -> {:refuse, :order, sentence}
+      refused -> lines |> Bill.short(refused, opts[:tenant]) |> about(:stock)
     end
   end
 
   defp paid(%{pay: nil} = wanted, order, _opts), do: made(wanted, order, %{})
-  defp paid(wanted, %{total_minor: 0} = order, _opts), do: made(wanted, order, %{})
 
-  defp paid(%{pay: "link"} = wanted, order, _opts) do
+  defp paid(wanted, order, opts) do
+    if Money.zero?(order.total),
+      do: made(wanted, order, %{}),
+      else: asked_for(wanted, order, opts)
+  end
+
+  defp asked_for(%{pay: "link"} = wanted, order, _opts) do
     case Paying.ways(order, :link) do
       [way | _others] ->
         case Paying.link(order, way.key, wanted.back) do
@@ -122,7 +129,7 @@ defmodule MishkaCommerce.Orders.Making do
     end
   end
 
-  defp paid(%{pay: way, paid: paid?} = wanted, order, opts) do
+  defp asked_for(%{pay: way, paid: paid?} = wanted, order, opts) do
     with {:ok, order} <- Paying.by_hand(order, way),
          {:ok, order} <- if(paid?, do: Paying.came(order, opts), else: {:ok, order}) do
       made(wanted, order, %{})
@@ -147,18 +154,21 @@ defmodule MishkaCommerce.Orders.Making do
     buyer = buyer(wanted, site_id)
     place = place(wanted, profile)
 
-    with :ok <- welcome(wanted, buyer, place, site_id),
-         {:ok, lines} <- Bill.lines(together(wanted.lines), site_id),
+    with :ok <- wanted |> welcome(buyer, place, site_id) |> about(:buyer),
+         {:ok, lines} <- wanted.lines |> together() |> Bill.lines(site_id) |> about(:lines),
          lines = Enum.map(lines, &%{&1 | delivered: &1.delivered and wanted.sent}),
-         {:ok, sent} <- Bill.delivery(lines, place, wanted.delivery, site_id),
-         {:ok, applied} <- priced(lines, sent, wanted, buyer, profile),
+         {:ok, sent} <-
+           lines |> Bill.delivery(place, wanted.delivery, site_id) |> about(:place),
+         {:ok, applied} <- lines |> priced(sent, wanted, buyer, profile) |> about(:code),
          lines = Enum.map(lines, &off(&1, applied)),
-         less = WholeNumbers.minor(applied.delivery_off),
-         sent = %{sent | delivery_minor: max(sent.delivery_minor - less, 0)},
+         sent = %{sent | delivery_price: Amount.left(sent.delivery_price, applied.delivery_off)},
          {:ok, taxed} <- taxed(lines, sent, place, buyer, wanted, profile) do
-      built(taxed, sent, applied, place, buyer, wanted, profile)
+      taxed |> built(sent, applied, place, buyer, wanted, profile) |> about(:place)
     end
   end
+
+  defp about({:refuse, sentence}, what), do: {:refuse, what, sentence}
+  defp about(answer, _what), do: answer
 
   defp welcome(wanted, buyer, place, site_id) do
     email = (buyer && to_string(buyer.email)) || wanted.email
@@ -194,12 +204,11 @@ defmodule MishkaCommerce.Orders.Making do
     {:ok, cart} =
       Cart.builder(%{
         currency: currency,
-        delivery: Old.at(sent.delivery_minor, currency),
+        delivery: sent.delivery_price,
         lines:
           for line <- lines do
             line
-            |> Map.take([:unit_minor, :quantity, :product_id])
-            |> WholeNumbers.line(currency)
+            |> Map.take([:unit, :quantity, :product_id])
             |> Map.put(:id, line.reference)
           end
       })
@@ -229,9 +238,9 @@ defmodule MishkaCommerce.Orders.Making do
     |> Ash.count!(tenant: site_id, authorize?: false)
   end
 
-  defp off(%{reference: reference, total_minor: total} = line, %{lines: off}) do
-    off = if amount = off[reference], do: WholeNumbers.minor(amount), else: 0
-    %{line | discount_minor: off, total_minor: total - off}
+  defp off(%{reference: reference, total: total} = line, %{lines: off}) do
+    off = off[reference] || Money.zero(total)
+    %{line | discount: off, total: Money.sub!(total, off)}
   end
 
   defp taxed(lines, sent, place, buyer, %{id: id, untaxed: untaxed?}, %{
@@ -244,13 +253,16 @@ defmodule MishkaCommerce.Orders.Making do
       currency: currency,
       place: place,
       no_tax: buyer != nil and buyer.no_tax == true,
-      delivery_minor: sent.delivery_minor,
+      delivery_price: sent.delivery_price,
       instead: if(untaxed?, do: :left_out)
     }
 
     case Bill.tax(lines, about) do
-      :off -> {:ok, %{lines: lines, tax_minor: 0, tax_included: false, tax: nil}}
-      answer -> answer
+      :off ->
+        {:ok, %{lines: lines, tax_total: Amount.of(currency, 0), tax_included: false, tax: nil}}
+
+      answer ->
+        answer
     end
   end
 
@@ -266,9 +278,7 @@ defmodule MishkaCommerce.Orders.Making do
   end
 
   defp built(taxed, sent, applied, place, buyer, wanted, profile) do
-    items = Enum.sum_by(taxed.lines, &(&1.unit_minor * &1.quantity))
-    off = Enum.sum_by(taxed.lines, & &1.discount_minor)
-    added = if taxed.tax_included, do: 0, else: taxed.tax_minor
+    sums = Bill.summed(taxed, sent)
 
     buyer
     |> bought_by(wanted)
@@ -278,15 +288,11 @@ defmodule MishkaCommerce.Orders.Making do
       ship_to: if(wanted.sent, do: place),
       delivery: sent.delivery,
       tax: taxed.tax,
-      items_minor: items,
-      discount_minor: off,
-      delivery_minor: sent.delivery_minor,
-      tax_minor: taxed.tax_minor,
       tax_included: taxed.tax_included,
-      total_minor: items - off + sent.delivery_minor + added,
       discount_code: wanted.code,
       discounts: if(applied.parts != [], do: applied)
     })
+    |> Map.merge(sums)
     |> Map.reject(fn {_name, value} -> value in [nil, ""] end)
     |> Snapshot.builder()
     |> case do

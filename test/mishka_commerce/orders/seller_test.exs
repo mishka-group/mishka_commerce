@@ -9,6 +9,7 @@ defmodule MishkaCommerce.Orders.SellerTest do
 
   import MishkaCommerce.Test.Buyers, only: [customer: 3]
   import MishkaCommerce.Test.Catalogue, only: [live: 2, variant: 2]
+  import MishkaCommerce.Test.Delivery, only: [pickup: 2, rate: 3, zone: 3]
   import MishkaCommerce.Test.Pay, only: [by_hand?: 0, connected: 3]
   import MishkaCommerce.Test.Sales
   import MishkaCommerce.Test.Shop, except: [orders: 1, paid: 3]
@@ -18,7 +19,7 @@ defmodule MishkaCommerce.Orders.SellerTest do
   alias MishkaCmsCore.Test.Text
   alias MishkaCommerce.{Events, Test}
   alias MishkaCommerce.Helpers.Shapes
-  alias MishkaCommerce.Orders.{Changing, Counting, Making, Order, Paying}
+  alias MishkaCommerce.Orders.{Changing, Counting, Making, NewForm, Order, Paying}
   alias MishkaCommerce.Test.{Orders, Provider, Shop}
 
   setup do
@@ -34,17 +35,17 @@ defmodule MishkaCommerce.Orders.SellerTest do
       reference: "one",
       name: "Mug",
       quantity: quantity,
-      unit_minor: 5000,
-      total_minor: 5000 * quantity,
+      unit: "50.00",
+      total: usd(5000 * quantity),
       product_id: product,
       variant_id: id
     }
   end
 
   defp waits(world, quantity \\ 1) do
-    minor = 5000 * quantity
+    costs = usd(5000 * quantity)
     lines = [line(world, quantity)]
-    sold(world, :sale, paid: false, lines: lines, items_minor: minor, total_minor: minor)
+    sold(world, :sale, paid: false, lines: lines, items: costs, total: costs)
   end
 
   defp by_card(world, bank, quantity \\ 1) do
@@ -54,7 +55,7 @@ defmodule MishkaCommerce.Orders.SellerTest do
   end
 
   defp pays(world, bank, order, more \\ %{}) do
-    {:ok, %{checkout: checkout}} = rest(world, %{id: order.id, total: Counting.total(order)})
+    {:ok, %{checkout: checkout}} = rest(world, %{id: order.id, total: order.total})
     %{provider_id: id} = Shop.paid(world, bank, checkout, more)
     drives(world)
     id
@@ -93,11 +94,11 @@ defmodule MishkaCommerce.Orders.SellerTest do
     test "a part goes back once, however often one press is sent", context do
       %{world: world, bank: bank} = context
       world = by_card(world, bank)
-      assert {:ok, order} = gives(world, "a", %{amount_minor: 2000})
-      assert %{payment_state: :partly_refunded, refunded_minor: 2000, state: :open} = order
-      assert {:ok, %{refunded_minor: 2000}} = gives(world, "a", %{amount_minor: 2000})
-      assert {:error, _more_than_left} = gives(world, "b", %{amount_minor: 3001})
-      assert {:ok, %{payment_state: :refunded, refunded_minor: 5000}} = gives(world, "c")
+      assert {:ok, order} = gives(world, "a", %{amount: usd(2000)})
+      assert %{payment_state: :partly_refunded, refunded: "20.00", state: :open} = plain(order)
+      assert {:ok, %{refunded: "20.00"}} = plain(gives(world, "a", %{amount: usd(2000)}))
+      assert {:error, _more_than_left} = gives(world, "b", %{amount: usd(3001)})
+      assert {:ok, %{payment_state: :refunded, refunded: "50.00"}} = plain(gives(world, "c"))
       assert Provider.now(bank).over == 0
     end
 
@@ -105,7 +106,7 @@ defmodule MishkaCommerce.Orders.SellerTest do
       world = world |> by_card(bank) |> person(:clerk, ["admin:dashboard:commerce:order"])
       assert {:error, %Ash.Error.Forbidden{}} = gives(world, "a")
       assert {:error, %Ash.Error.Forbidden{}} = cancels(world)
-      assert now(world, :sale).refunded_minor == 0
+      assert Money.zero?(now(world, :sale).refunded)
     end
   end
 
@@ -115,7 +116,7 @@ defmodule MishkaCommerce.Orders.SellerTest do
       world = by_card(world, bank)
       assert_stock(world, :mug, on_shelf: 5, held: 1, to_sell: 4)
       assert {:ok, %{state: :ended, end_reason: "Out of clay"} = order} = cancels(world)
-      assert %{payment_state: :refunded, refunded_minor: 5000} = order
+      assert %{payment_state: :refunded, refunded: "50.00"} = plain(order)
       assert_stock(world, :mug, on_shelf: 5, held: 0, to_sell: 5)
     end
 
@@ -126,13 +127,13 @@ defmodule MishkaCommerce.Orders.SellerTest do
       assert {:error, _sentence} = cancels(world)
       assert %{state: :open} = now(world, :sale)
       Provider.set(bank, says: nil)
-      assert {:ok, %{state: :ended, refunded_minor: 5000}} = cancels(world)
+      assert {:ok, %{state: :ended, refunded: "50.00"}} = plain(cancels(world))
     end
 
     test "lets go of money that is only held on the card", %{world: world, bank: bank} do
       world = world |> setting("commerce.pay.capture_when_sent", true) |> by_card(bank)
       assert %{payment_state: :held} = now(world, :sale)
-      assert {:ok, %{state: :ended, paid_minor: 0}} = cancels(world)
+      assert {:ok, %{state: :ended, paid: "0.00"}} = plain(cancels(world))
       assert [%{"status" => "canceled"}] = Map.values(Provider.now(bank).payments)
       assert needs_you(world) == []
     end
@@ -142,12 +143,13 @@ defmodule MishkaCommerce.Orders.SellerTest do
     test "to less gives the difference back", %{world: world, bank: bank} do
       world = by_card(world, bank, 3)
       assert {:ok, changed} = changes(world, 1)
-      assert %{order: %{total_minor: 5000}, trouble: nil} = changed
+      assert %{order: order, trouble: nil} = changed
+      assert %{total: "50.00"} = plain(order)
       drives(world)
-      assert %{refunded_minor: 10_000} = now(world, :sale)
-      assert changed.gave_back.minor == 10_000
+      assert %{refunded: "100.00"} = plain(now(world, :sale))
+      assert Money.equal?(changed.gave_back, usd(10_000))
       assert_stock(world, :mug, on_shelf: 5, held: 1, to_sell: 4)
-      assert [%{quantity: 1, total_minor: 5000}] = now(world, :sale).lines
+      assert [%{quantity: 1, total: "50.00"}] = plain(now(world, :sale).lines)
       assert %{kind: :changed} = world |> history(:sale) |> Enum.find(&(&1.kind == :changed))
     end
 
@@ -155,7 +157,7 @@ defmodule MishkaCommerce.Orders.SellerTest do
       %{world: world, bank: bank} = context
       world = by_card(world, bank)
       assert {:ok, %{order: order}} = changes(world, 2)
-      assert %{payment_state: :part_paid, total_minor: 10_000, paid_minor: 5000} = order
+      assert %{payment_state: :part_paid, total: "100.00", paid: "50.00"} = plain(order)
       assert {:error, _not_paid} = MishkaCommerce.move_order(order, "packed", as(world))
 
       assert [%{key: "stripe:card"} = way | _others] = Paying.ways(order, :link)
@@ -169,7 +171,7 @@ defmodule MishkaCommerce.Orders.SellerTest do
     test "to more than the shelf has is refused in words", %{world: world, bank: bank} do
       world = by_card(world, bank)
       assert {:refuse, "Only " <> _of_what} = changes(world, 6)
-      assert %{total_minor: 5000} = now(world, :sale)
+      assert %{total: "50.00"} = plain(now(world, :sale))
     end
 
     test "that somebody changed meanwhile is refused", %{world: world, bank: bank} do
@@ -180,7 +182,7 @@ defmodule MishkaCommerce.Orders.SellerTest do
       asked = changing(%{lines: [%{line_id: line.id, quantity: 1}], seen: before.version})
       assert {:error, error} = Changing.change(before, asked, as(world))
       assert Enum.join(refusal({:error, error}), " ") =~ "Somebody changed this order"
-      assert %{total_minor: 10_000} = now(world, :sale)
+      assert %{total: "100.00"} = plain(now(world, :sale))
     end
 
     if by_hand?() do
@@ -191,7 +193,9 @@ defmodule MishkaCommerce.Orders.SellerTest do
         assert {:ok, %{order: order, trouble: nil}} = changes(world, 1)
         assert Paying.waiting(order).amount == Decimal.new("50.00")
         assert needs_you(world) == []
-        assert {:ok, %{payment_state: :paid, paid_minor: 5000}} = Paying.came(order, as(world))
+
+        assert {:ok, %{payment_state: :paid, paid: "50.00"}} =
+                 plain(Paying.came(order, as(world)))
       end
     end
   end
@@ -229,7 +233,7 @@ defmodule MishkaCommerce.Orders.SellerTest do
       id = Ash.UUIDv7.generate()
       assert {:ok, %{order: %{channel: :admin} = order}} = made(world, %{id: id})
       assert {:ok, %{order: %{id: ^id}}} = made(world, %{id: id})
-      assert order.total_minor == 2 * variant(world, :mug).price_minor
+      assert Money.equal?(order.total, Money.mult!(variant(world, :mug).price, 2))
       assert_stock(world, :mug, on_shelf: 5, held: 2, to_sell: 3)
     end
 
@@ -241,19 +245,25 @@ defmodule MishkaCommerce.Orders.SellerTest do
       assert Ash.count!(Order, tenant: site_id(world), authorize?: false) == 0
 
       assert {:ok, %{order: order}} = made(world, one(world))
-      assert %{tax_minor: 0, total_minor: price} = order
+      assert %{tax_total: "0.00", total: price} = plain(order)
       assert Shapes.at(order.tax, :left_out)
 
       {:ok, two} = Changing.builder(two(world, order))
-      assert {:ok, %{tax_minor: 0, more_minor: ^price}} = Changing.bill(order, two)
+      assert {:ok, %{tax_total: "0.00", more: ^price}} = plain(Changing.bill(order, two))
     end
 
     test "whose tax was counted keeps its rate when a person says so", %{world: world} do
-      {:ok, %{order: %{total_minor: price} = order}} = made(world, one(world))
-      total = price + 500
-      counted = %{tax: %{service: "provider_tax"}, tax_minor: 500, total_minor: total}
+      {:ok, %{order: %{total: price} = order}} = made(world, one(world))
+      total = Money.add!(price, usd(500))
+
+      counted = %{
+        tax: %{service: "provider_tax", ref: "taxcalc_1"},
+        tax_total: usd(500),
+        total: total
+      }
+
       order = Ash.Seed.update!(order, counted, tenant: site_id(world))
-      world |> line_of(order) |> Ash.Seed.update!(%{tax_minor: 500}, tenant: site_id(world))
+      world |> line_of(order) |> Ash.Seed.update!(%{tax: usd(500)}, tenant: site_id(world))
       world = untaxable(world)
 
       {:ok, asked} = world |> two(order) |> Changing.builder()
@@ -261,7 +271,14 @@ defmodule MishkaCommerce.Orders.SellerTest do
       assert sentence =~ "As this order was taxed"
 
       {:ok, asked} = world |> two(order) |> Map.put(:taxed_as_before, true) |> Changing.builder()
-      assert {:ok, %{tax_minor: 1000, more_minor: ^total}} = Changing.bill(order, asked)
+      assert {:ok, bill} = Changing.bill(order, asked)
+      assert Money.equal?(bill.tax_total, usd(1000)) and Money.equal?(bill.more, total)
+      assert bill.tax["service"] == "provider_tax"
+      refute Map.has_key?(bill.tax, "ref")
+
+      same = %{lines: [%{line_id: line_of(world, order).id, quantity: 1}], taxed_as_before: true}
+      {:ok, asked} = Changing.builder(same)
+      assert {:ok, %{tax: %{"ref" => "taxcalc_1"}}} = Changing.bill(order, asked)
     end
 
     if by_hand?() do
@@ -305,15 +322,52 @@ defmodule MishkaCommerce.Orders.SellerTest do
       world = customer(world, :mara, email: "mara@example.com")
       buyer = Test.Buyers.known(world, :mara)
       {:ok, _blocked} = MishkaCommerce.block_customer(buyer, "Never pays", as(world))
-      assert {:refuse, sentence} = made(world, %{})
+      assert {:refuse, :buyer, sentence} = made(world, %{})
       assert sentence =~ "blocked"
       assert MishkaCommerce.list_orders!(as(world)) == []
     end
 
     test "of more than there is says how many there are", %{world: world} do
       facts = %{lines: [%{variant_id: variant(world, :mug).id, quantity: 9}]}
-      assert {:refuse, sentence} = made(world, facts)
+      assert {:refuse, :stock, sentence} = made(world, facts)
       assert Text.unmarked(sentence) =~ "Only 5 of"
+    end
+  end
+
+  describe "the form of a new order" do
+    @here %{send: :sent, name: "Mara", line1: "1 Main", city: "Portland", country: "US"}
+
+    defp form(world, values) do
+      known = %{variant_id: variant(world, :mug).id, quantity: 1, pay: "later"}
+      Ash.create(NewForm, Map.merge(known, values), as(world))
+    end
+
+    defp fields({:error, %{errors: errors}}), do: Enum.map(errors, & &1.field)
+
+    test "says a refusal at the field it is about", %{world: world} do
+      world = world |> zone(:home, ["US"]) |> rate(:post, :home)
+      assert fields(form(world, %{@here | country: "AQ"})) == [:country]
+      assert fields(form(world, Map.take(@here, [:send]))) == [:country]
+      assert fields(form(world, %{quantity: 9})) == [:quantity]
+      assert fields(form(world, %{variant_id: Ash.UUID.generate()})) == [:variant_id]
+
+      customer = customer(world, :mara, email: "mara@example.com")
+      buyer = Test.Buyers.known(customer, :mara)
+      {:ok, _blocked} = MishkaCommerce.block_customer(buyer, "Never pays", as(world))
+      assert fields(form(world, %{email: "mara@example.com"})) == [:email]
+      assert fields(form(untaxable(world), %{})) == [:tax]
+      assert MishkaCommerce.list_orders!(as(world)) == []
+    end
+
+    test "sends what is to be sent, though a pickup costs nothing", %{world: world} do
+      world = pickup(world, :studio)
+      assert fields(form(world, @here)) == [:country]
+
+      world = world |> zone(:home, ["US"]) |> rate(:post, :home)
+      assert {:ok, %{order_id: id}} = form(world, @here)
+      order = MishkaCommerce.get_order!(id, as(world))
+      assert Shapes.at(order.delivery, :kind) == "rate"
+      assert plain(order).delivery_price == "6.00"
     end
   end
 
@@ -325,7 +379,10 @@ defmodule MishkaCommerce.Orders.SellerTest do
       %{world: world, bank: bank} = context
       world = waits(world)
       pays(world, bank, now(world, :sale), risky("highest"))
-      assert %{state: :on_hold, held_for: :risk, risk: :highest} = order = now(world, :sale)
+
+      assert %{state: :on_hold, held_for: :risk, risk: :highest} =
+               order = now(world, :sale)
+
       assert {:ok, %{state: :open} = order} = MishkaCommerce.release_order(order, as(world))
       assert {:ok, %{state: :open}} = Counting.count(order.id, site_id(world))
     end

@@ -15,7 +15,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
   alias MishkaCommerce.Amount
   alias MishkaCommerce.{Events, Offers, Settings, Test}
   alias MishkaCommerce.Helpers.TimeZones
-  alias MishkaCommerce.Money, as: Old
   alias MishkaCommerce.Test.Hooks.Offers, as: Parts
   alias MishkaCommerce.Test.Kinds.SecondCheaper
   alias MishkaCommerce.Test.World
@@ -39,8 +38,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
     {:ok, cart} =
       Offers.Cart.builder(%{
         currency: store.profile.currency,
-        delivery: Old.at(700, store.profile.currency),
-        lines: [%{id: "line", unit: Old.at(4_800, store.profile.currency), quantity: 1}]
+        delivery: Amount.of(store.profile.currency, 7),
+        lines: [%{id: "line", unit: Amount.of(store.profile.currency, 48), quantity: 1}]
       })
 
     email = "buyer#{System.unique_integer([:positive])}@example.com"
@@ -229,8 +228,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.DiscountsTest do
       end
 
       all = open(conn)
-      assert ["$50.20", "$4.80", "×10.5 back"] = amounts_of(all, "HARU")
-      assert ["¥5,020", "no rate to USD", "¥480", "×10.5 back"] = amounts_of(all, "FUYU")
+      assert ["$0.50", "$0.05", "×10 back"] = amounts_of(all, "HARU")
+      assert ["¥50", "no rate to USD", "¥5", "×10 back"] = amounts_of(all, "FUYU")
     end
 
     defp amounts_of(view, code) do

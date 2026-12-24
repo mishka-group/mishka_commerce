@@ -82,7 +82,7 @@ defmodule MishkaCommerce.Mail.Moments do
   end
 
   defp about(%OrderChanged{version: version}, order) do
-    if order.state != :ended and Path.missing(order) > 0,
+    if order.state != :ended and missing?(order),
       do: [{"paylink", %{once: "#{order.id}:#{version}", order_id: order.id}}],
       else: []
   end
@@ -107,7 +107,7 @@ defmodule MishkaCommerce.Mail.Moments do
   def due?("confirm", order), do: Path.cleared?(order) and news?(order)
 
   def due?("wait", %{payment_state: :awaiting, payment_way: way} = order) when is_binary(way),
-    do: Path.missing(order) > 0 and way |> String.split(":") |> hd() |> Keys.by_hand?()
+    do: missing?(order) and way |> String.split(":") |> hd() |> Keys.by_hand?()
 
   def due?("payfail", %{payment_state: state}), do: state == :failed
 
@@ -118,8 +118,10 @@ defmodule MishkaCommerce.Mail.Moments do
     do: stage == :delivered and sent_out?(order)
 
   def due?("pickready", %{stage: stage} = order), do: stage == :packed and Path.pickup?(order)
-  def due?("paylink", order), do: Path.missing(order) > 0
+  def due?("paylink", order), do: missing?(order)
   def due?(_wait, _order), do: false
+
+  defp missing?(order), do: order |> Path.missing() |> Money.positive?()
 
   @doc "Whether a letter that waits is still right: only what an order can outgrow is asked."
   @spec still?(String.t(), struct() | nil) :: boolean()

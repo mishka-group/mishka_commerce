@@ -10,6 +10,7 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderRow do
   use Phoenix.Component
   use Gettext, backend: MishkaCmsCore.Gettext
 
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerceWeb.Components
   alias MishkaCommerceWeb.Parts.Orders.OrderWords
@@ -154,7 +155,7 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderRow do
   def total(order) do
     assigns = %{
       __changed__: nil,
-      total: OrderWords.money(order, order.total_minor),
+      total: Amount.words(order.total),
       way: OrderWords.way(order.payment_way, order.site_id),
       pale?: order.payment_state == :failed or order.state == :ended
     }

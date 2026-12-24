@@ -261,15 +261,15 @@ defmodule MishkaCommerce.Pay do
   defdelegate figures(site_id, order_id, total, key_set \\ nil), to: Figures, as: :of
 
   defp summed(%{snapshot: bought, total: total, tax: tax}) do
-    if Amount.same?(Snapshot.total(bought), total) and taxed_as?(bought, tax),
+    if Amount.same?(bought.total, total) and taxed_as?(bought, tax),
       do: :ok,
       else: {:error, gettext("The total of this cart has to be worked out again.")}
   end
 
-  defp taxed_as?(bought, nil), do: Money.zero?(Snapshot.tax(bought))
+  defp taxed_as?(bought, nil), do: Money.zero?(bought.tax_total)
 
   defp taxed_as?(bought, %TaxAnswer{tax: tax, in_prices: in_prices}) do
-    Amount.same?(Snapshot.tax(bought), tax) and
+    Amount.same?(bought.tax_total, tax) and
       (Money.zero?(tax) or bought.tax_included == in_prices)
   end
 

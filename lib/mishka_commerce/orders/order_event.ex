@@ -63,13 +63,14 @@ defmodule MishkaCommerce.Orders.OrderEvent do
     sub_field :facts, :map do
       authorized_fields true
       field :payment_state, :string, derives: "validate(optional=[string, max_len=40])"
-      field :paid_minor, :integer, derives: "validate(optional=[integer])"
-      field :refunded_minor, :integer, derives: "validate(optional=[integer])"
-      field :missing_minor, :integer, derives: "validate(optional=[integer])"
-      field :currency, :string, derives: "validate(optional=[string, max_len=3])"
-      field :credit_minor, :integer, derives: "validate(optional=[integer])"
-      field :total_minor, :integer, derives: "validate(optional=[integer])"
-      field :total_before_minor, :integer, derives: "validate(optional=[integer])"
+      field :paid, :map, validator: {MishkaCommerce.Amount, :kept_field}
+      field :refunded, :map, validator: {MishkaCommerce.Amount, :kept_field}
+      field :more_paid, :map, validator: {MishkaCommerce.Amount, :kept_field}
+      field :more_refunded, :map, validator: {MishkaCommerce.Amount, :kept_field}
+      field :missing, :map, validator: {MishkaCommerce.Amount, :kept_field}
+      field :credit, :map, validator: {MishkaCommerce.Amount, :kept_field}
+      field :total, :map, validator: {MishkaCommerce.Amount, :kept_field}
+      field :total_before, :map, validator: {MishkaCommerce.Amount, :kept_field}
       field :what, :string, derives: "validate(optional=[string, max_len=40])"
       field :no_discount, :string, derives: "validate(optional=[string, max_len=300])"
     end

@@ -16,7 +16,7 @@ defmodule MishkaCommerce.Carts.Snapshot do
   ├── bill_to      where the bill goes, or none
   ├── delivery     the way that was picked, or none
   ├── tax          who counted it, or none              (MishkaCommerce.Pay.checkout/2 writes it)
-  ├── items_minor, discount_minor, delivery_minor, tax_minor, credit_minor, total_minor
+  ├── items, discount, delivery_price, tax_total, credit, total
   ├── tax_included, discount_code
   ├── discounts    the price with its discounts, or none (MishkaCommerce.Offers.Applied)
   └── custom       a plugin's own, names kept as given
@@ -33,7 +33,7 @@ defmodule MishkaCommerce.Carts.Snapshot do
 
   `delivery` is the one choice of the buyer, with all a parcel needs later: its name, the days it takes, the carrier, the zone, and the
   place it is picked up at with its address and its hours. Rates, zones and places change; this does not. It is one for the
-  order, however many parcels it goes in: a parcel has no price of its own for the buyer, whose price is `delivery_minor`.
+  order, however many parcels it goes in: a parcel has no price of its own for the buyer, whose price is `delivery_price`.
 
   It is settled before the money is asked for, and what is not known to be settled builds no snapshot:
 
@@ -54,7 +54,7 @@ defmodule MishkaCommerce.Carts.Snapshot do
 
   `email` is what somebody typed, and proves nothing. `customer_id` says that the shop knows who it is: the customer of the
   account that is signed in, or the one a person of the store picked. A checkout never fills it from a typed email.
-  `credit_minor` needs it, and so does a discount for one segment (`MishkaCommerce.Orders.Taking`).
+  `credit` needs it, and so does a discount for one segment (`MishkaCommerce.Orders.Taking`).
 
   ## A discount
 
@@ -62,22 +62,21 @@ defmodule MishkaCommerce.Carts.Snapshot do
   these lines, in this currency, and what its `parts` take off is what the lines and the delivery say. So each discount
   is judged again as the order is placed, and its use is counted.
 
-  **The amounts add up**, or it is not built. All of them are of `currency`, in its smallest unit:
+  **The amounts add up**, or it is not built. All of them are of `currency` (`MishkaCommerce.Amount`), and one that is left
+  out is nothing:
 
-    * a line's `total_minor` is `unit_minor` times `quantity`, less its `discount_minor`;
-    * `items_minor` is every line before its discount, and `discount_minor` every line's discount: a code on the whole
+    * a line's `total` is `unit` times `quantity`, less its `discount`;
+    * `items` is every line before its discount, and `discount` every line's discount: a code on the whole
       cart is shared out over the lines, since the tax and a refund are of a line;
-    * `total_minor` is `items_minor` less `discount_minor`, and `delivery_minor`, and `tax_minor` unless `tax_included`,
-      less `credit_minor`.
+    * `total` is `items` less `discount`, and `delivery_price`, and `tax_total` unless `tax_included`,
+      less `credit`.
   """
 
   use GuardedStruct
 
   alias MishkaCommerce.Amount
   alias MishkaCommerce.Catalogue.Look
-  alias MishkaCommerce.Delivery.Helpers.WholeNumbers
   alias MishkaCommerce.Helpers.Shapes
-  alias MishkaCommerce.Money, as: Old
   alias MishkaCommerce.Offers.Applied
 
   defmodule Place do
@@ -101,13 +100,19 @@ defmodule MishkaCommerce.Carts.Snapshot do
   end
 
   guardedstruct authorized_fields: true do
-    field :currency, String.t(), enforce: true, validator: {Old, :currency_field}
+    field :currency, String.t(),
+      enforce: true,
+      validator: {MishkaCommerce.Helpers.Currencies, :code}
+
     field :language, String.t(), derives: "validate(optional=[string, max_len=20])"
     field :email, String.t(), derives: "sanitize(trim) validate(optional=[string, max_len=320])"
     field :customer_id, String.t(), derives: "validate(optional=[uuid])"
     field :customer_name, String.t(), derives: "validate(optional=[string, max_len=200])"
 
-    sub_field :lines, list(struct()), structs: true, authorized_fields: true do
+    sub_field :lines, list(struct()),
+      structs: true,
+      authorized_fields: true,
+      main_validator: {__MODULE__, :line_validator} do
       field :reference, String.t(),
         enforce: true,
         derives: "validate(string, not_empty, max_len=100)",
@@ -120,10 +125,10 @@ defmodule MishkaCommerce.Carts.Snapshot do
       field :sku, String.t(), derives: "validate(optional=[string, max_len=120])"
       field :kind, String.t(), derives: "validate(optional=[string, max_len=60])"
       field :quantity, integer(), enforce: true, derives: "validate(integer, min_len=1)"
-      field :unit_minor, integer(), enforce: true, derives: "validate(integer, min_len=0)"
-      field :discount_minor, integer(), default: 0, derives: "validate(integer, min_len=0)"
-      field :tax_minor, integer(), default: 0, derives: "validate(integer, min_len=0)"
-      field :total_minor, integer(), enforce: true, derives: "validate(integer, min_len=0)"
+      field :unit, Money.t(), enforce: true, validator: {MishkaPay.Money, :field}
+      field :discount, Money.t(), validator: {MishkaPay.Money, :field}
+      field :tax, Money.t(), validator: {MishkaPay.Money, :field}
+      field :total, Money.t(), enforce: true, validator: {MishkaPay.Money, :field}
       field :weight_grams, integer(), derives: "validate(optional=[integer, min_len=0])"
 
       field :delivered, boolean(),
@@ -154,9 +159,9 @@ defmodule MishkaCommerce.Carts.Snapshot do
       field :kind, String.t(),
         derives: "validate(optional=[enum=String[rate::carrier::local::pickup]])"
 
-      field :price_minor, integer(),
-        derives: "validate(optional=[integer, min_len=0])",
-        doc: "What the way cost before a discount. What the buyer pays is `delivery_minor` alone."
+      field :price, Money.t(),
+        validator: {MishkaPay.Money, :field},
+        doc: "What the way cost before a discount. What the buyer pays is `delivery_price` alone."
 
       field :takes, String.t(),
         derives: "validate(optional=[string, max_len=80])",
@@ -204,49 +209,82 @@ defmodule MishkaCommerce.Carts.Snapshot do
         doc: "Whether a person of the store made the order with no tax, and nobody was asked."
     end
 
-    field :items_minor, integer(), enforce: true, derives: "validate(integer, min_len=0)"
-    field :discount_minor, integer(), default: 0, derives: "validate(integer, min_len=0)"
-    field :delivery_minor, integer(), default: 0, derives: "validate(integer, min_len=0)"
-    field :tax_minor, integer(), default: 0, derives: "validate(integer, min_len=0)"
-    field :credit_minor, integer(), default: 0, derives: "validate(integer, min_len=0)"
-    field :total_minor, integer(), enforce: true, derives: "validate(integer, min_len=0)"
+    field :items, Money.t(), enforce: true, validator: {MishkaPay.Money, :field}
+    field :discount, Money.t(), validator: {MishkaPay.Money, :field}
+    field :delivery_price, Money.t(), validator: {MishkaPay.Money, :field}
+    field :tax_total, Money.t(), validator: {MishkaPay.Money, :field}
+    field :credit, Money.t(), validator: {MishkaPay.Money, :field}
+    field :total, Money.t(), enforce: true, validator: {MishkaPay.Money, :field}
     field :tax_included, boolean(), default: false, derives: "validate(boolean)"
     field :discount_code, String.t(), derives: "validate(optional=[string, max_len=100])"
     field :discounts, struct(), struct: Applied
     dynamic_field :custom
   end
 
-  @amounts ~w(quantity unit_minor discount_minor tax_minor total_minor items_minor delivery_minor credit_minor)a
-
-  @reasons [:off, :delivery_off]
+  @amounts [:items, :discount, :delivery_price, :tax_total, :credit, :total]
+  @of_a_line [:unit, :discount, :tax, :total]
 
   @doc false
-  def main_validator(%{lines: [%{} | _more] = lines} = given) do
+  def main_validator(%{lines: [%{} | _more], currency: "" <> currency} = given) do
+    %{lines: lines} = given = whole(given, currency)
+
     cond do
-      nobody_sends?(given, lines) ->
+      nobody_sends?(given) ->
         wrong(:delivery, "it is needed for what has to be sent")
 
       not sendable?(given[:delivery], given[:ship_to]) ->
         wrong(:delivery, "it has to be settled for the address it goes to")
 
-      is_integer(given[:credit_minor]) and given[:credit_minor] > 0 and given[:customer_id] == nil ->
+      Money.positive?(given.credit) and given[:customer_id] == nil ->
         wrong(:customer_id, "store credit is spent by the customer who is named")
 
-      Enum.all?([given | lines], &whole?/1) ->
-        added_up(given, lines)
+      not Enum.all?(amounts(given), &of?(&1, currency)) ->
+        wrong(:currency, "every amount is in it")
 
       true ->
-        {:ok, given}
+        added_up(given, lines)
     end
   end
 
   def main_validator(_no_line), do: wrong(:lines, "at least one line")
 
-  defp nobody_sends?(%{delivery: %{}}, _lines), do: false
+  @doc false
+  def line_validator(line) do
+    case amount(line, :unit) do
+      %Money{currency: currency} -> {:ok, filled(line, @of_a_line, to_string(currency))}
+      nil -> {:ok, line}
+    end
+  end
 
-  defp nobody_sends?(given, lines),
-    do:
-      Enum.any?(lines, &(Map.get(&1, :delivered) != false)) or minor(given, :delivery_minor) != 0
+  defp whole(%{lines: lines} = given, currency) do
+    given
+    |> filled(@amounts, currency)
+    |> Map.put(:lines, Enum.map(lines, &filled(&1, @of_a_line, currency)))
+  end
+
+  defp filled(given, names, currency) do
+    Enum.reduce(names, given, fn name, given ->
+      Map.put(given, name, amount(given, name) || Amount.of(currency, 0))
+    end)
+  end
+
+  defp amount(given, name), do: given |> Map.get(name) |> Amount.held()
+
+  defp amounts(%{lines: lines} = given) do
+    of_lines = for line <- lines, name <- @of_a_line, do: Map.fetch!(line, name)
+    Enum.map(@amounts, &Map.fetch!(given, &1)) ++ [way_price(given[:delivery]) | of_lines]
+  end
+
+  defp of?(nil, _currency), do: true
+  defp of?(%Money{currency: own}, currency), do: to_string(own) == currency
+
+  defp way_price(%{} = delivery), do: amount(delivery, :price)
+  defp way_price(_no_delivery), do: nil
+
+  defp nobody_sends?(%{delivery: %{}}), do: false
+
+  defp nobody_sends?(%{lines: lines, delivery_price: price}),
+    do: Enum.any?(lines, &(Map.get(&1, :delivered) != false)) or not Money.zero?(price)
 
   defp sendable?(nil, _nothing_to_deliver), do: true
 
@@ -270,28 +308,19 @@ defmodule MishkaCommerce.Carts.Snapshot do
   defp said?(%{} = place, part), do: place |> Map.get(part) |> to_string() |> String.trim() != ""
   defp said?(_nowhere, _part), do: false
 
-  defp whole?(%{} = amounts) do
-    Enum.all?(amounts, fn {name, value} -> name not in @amounts or is_integer(value) end)
-  end
-
-  defp whole?(_no_line), do: false
-
-  defp added_up(given, lines) do
-    items = Enum.sum_by(lines, &full/1)
-    discount = Enum.sum_by(lines, &minor(&1, :discount_minor))
-
+  defp added_up(%{currency: currency} = given, lines) do
     cond do
-      not Enum.all?(lines, &(minor(&1, :total_minor) == full(&1) - minor(&1, :discount_minor))) ->
+      not Enum.all?(lines, &(&1.total |> Money.add!(&1.discount) |> Amount.same?(full(&1)))) ->
         wrong(:lines, "a line costs its unit times its quantity, less its discount")
 
-      minor(given, :items_minor) != items ->
-        wrong(:items_minor, "the lines before their discounts")
+      not Amount.same?(given.items, lines |> Enum.map(&full/1) |> Amount.total(currency)) ->
+        wrong(:items, "the lines before their discounts")
 
-      minor(given, :discount_minor) != discount ->
-        wrong(:discount_minor, "the discounts of the lines")
+      not Amount.same?(given.discount, of_all(lines, :discount, currency)) ->
+        wrong(:discount, "the discounts of the lines")
 
-      minor(given, :total_minor) != summed(given) ->
-        wrong(:total_minor, "the amounts have to add up to it")
+      not Amount.same?(given.total, summed(given)) ->
+        wrong(:total, "the amounts have to add up to it")
 
       not reasoned?(given) ->
         wrong(:discounts, "what is off has to be what its discounts take off")
@@ -301,46 +330,41 @@ defmodule MishkaCommerce.Carts.Snapshot do
     end
   end
 
-  defp reasoned?(%{discounts: %{} = applied} = given) do
-    parts = Map.get(applied, :parts) || []
-    said = Enum.map(@reasons, &counted(applied, &1))
+  defp full(%{unit: unit, quantity: quantity}), do: Money.mult!(unit, quantity)
 
-    taken = [
-      Enum.sum_by(parts, &counted(&1, :amount)),
-      Enum.sum_by(parts, &counted(&1, :delivery))
-    ]
-
-    said == taken and
-      said == [minor(given, :discount_minor), off_delivery(given, List.last(said))] and
-      Map.get(applied, :currency) == given[:currency] and
-      counted(applied, :items) == minor(given, :items_minor)
-  end
-
-  defp reasoned?(given), do: minor(given, :discount_minor) == 0 and off_delivery(given, 0) == 0
-
-  defp off_delivery(%{delivery: %{price_minor: price}} = given, _said) when is_integer(price),
-    do: price - minor(given, :delivery_minor)
-
-  defp off_delivery(_no_price_kept, said), do: said
-
-  defp full(line), do: minor(line, :unit_minor) * minor(line, :quantity)
+  defp of_all(rows, name, currency),
+    do: rows |> Enum.map(&(amount(&1, name) || Amount.of(currency, 0))) |> Amount.total(currency)
 
   defp summed(given) do
-    tax = if given[:tax_included], do: 0, else: minor(given, :tax_minor)
-
-    minor(given, :items_minor) - minor(given, :discount_minor) + minor(given, :delivery_minor) +
-      tax -
-      minor(given, :credit_minor)
+    before = given.items |> Money.sub!(given.discount) |> Money.add!(given.delivery_price)
+    taxed = if given[:tax_included], do: before, else: Money.add!(before, given.tax_total)
+    Money.sub!(taxed, given.credit)
   end
 
-  defp counted(applied, name) do
-    case applied |> Map.get(name) |> Amount.held() do
-      nil -> 0
-      amount -> WholeNumbers.minor(amount)
-    end
+  defp reasoned?(%{discounts: %{currency: currency} = applied, currency: currency} = given) do
+    parts = Map.get(applied, :parts) || []
+    said = [amount(applied, :off), amount(applied, :delivery_off)]
+    taken = [of_all(parts, :amount, currency), of_all(parts, :delivery, currency)]
+    given_off = [given.discount, off_delivery(given) || List.last(said)]
+
+    alike?(said, taken) and alike?(said, given_off) and
+      Amount.same?(amount(applied, :items), given.items)
   end
 
-  defp minor(amounts, name), do: Map.get(amounts, name, 0)
+  defp reasoned?(%{discounts: %{}}), do: false
+
+  defp reasoned?(given) do
+    off = off_delivery(given)
+    Money.zero?(given.discount) and (off == nil or Money.zero?(off))
+  end
+
+  defp alike?(one, other), do: one |> Enum.zip_with(other, &Amount.same?/2) |> Enum.all?()
+
+  defp off_delivery(%{delivery: delivery, delivery_price: pays}) do
+    if price = way_price(delivery), do: Money.sub!(price, pays)
+  end
+
+  defp off_delivery(_no_delivery), do: nil
 
   defp wrong(field, message),
     do: {:error, [%{field: field, action: :main_validator, message: message}]}
@@ -357,12 +381,4 @@ defmodule MishkaCommerce.Carts.Snapshot do
   @doc "What is stored: plain data, which `of/1` reads back as the same snapshot."
   @spec dump(t()) :: map()
   def dump(%__MODULE__{} = snapshot), do: Shapes.to_data(snapshot)
-
-  @doc "What the buyer pays."
-  @spec total(t()) :: Money.t()
-  def total(%__MODULE__{total_minor: minor, currency: currency}), do: Old.at(minor, currency)
-
-  @doc "The tax in it, or on it."
-  @spec tax(t()) :: Money.t()
-  def tax(%__MODULE__{tax_minor: minor, currency: currency}), do: Old.at(minor, currency)
 end

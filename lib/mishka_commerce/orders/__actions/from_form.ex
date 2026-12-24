@@ -12,7 +12,8 @@ defmodule MishkaCommerce.Orders.Actions.FromForm do
   | `:refund` | `MishkaCommerce.Orders.RefundForm`: hands the page what was typed |
   | `:change`, `:place` | `MishkaCommerce.Orders.ChangeForm` and `PlaceForm`: what the order would cost (`MishkaCommerce.Orders.Changing.bill/2`) |
 
-  Only `:make` writes. A sentence of the orders is said on the field it is about.
+  Only `:make` writes. A sentence of the orders is said on the field it is about. What is to be sent goes the cheapest way that sends
+  it: a pickup costs nothing and sends nothing, so it is never taken for one.
   """
 
   use Ash.Resource.ManualCreate
@@ -21,11 +22,20 @@ defmodule MishkaCommerce.Orders.Actions.FromForm do
   require Ash.Query
 
   alias Ash.Error.Changes.InvalidAttribute
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Catalogue.Variant
   alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerce.Orders.{Bill, Changing, Making, Order}
   alias MishkaCommerce.Store.StoreProfile
 
+  @fields %{
+    buyer: :email,
+    lines: :variant_id,
+    stock: :quantity,
+    place: :country,
+    code: :variant_id,
+    order: :variant_id
+  }
   @place [:line1, :line2, :postcode, :city, :region]
 
   @impl true
@@ -46,11 +56,11 @@ defmodule MishkaCommerce.Orders.Actions.FromForm do
          | site_id: site_id,
            order_id: made.order.id,
            number: made.order.number,
-           wants_link: form.pay == "link" and made.order.total_minor > 0,
+           wants_link: form.pay == "link" and Money.positive?(made.order.total),
            trouble: made.trouble
        }}
     else
-      {:refuse, sentence} -> {:error, wrong(:variant_id, sentence)}
+      {:refuse, about, sentence} -> {:error, wrong(@fields[about], sentence)}
       {:untaxed, sentence} -> {:error, wrong(:tax, sentence)}
       {:error, "" <> sentence} -> {:error, wrong(:variant_id, sentence)}
       {:error, error} -> {:error, error}
@@ -88,7 +98,7 @@ defmodule MishkaCommerce.Orders.Actions.FromForm do
     with {:ok, order} <- order(form.order_id, actor),
          {:ok, asked} <- Changing.builder(asked),
          {:ok, bill} <- Changing.bill(order, asked) do
-      {:ok, %{form | asked: asked, more_minor: bill.more_minor}}
+      {:ok, %{form | asked: asked, more: bill.more}}
     else
       {:refuse, sentence} ->
         {:error, wrong(field, sentence)}
@@ -133,12 +143,22 @@ defmodule MishkaCommerce.Orders.Actions.FromForm do
       {:ok, wanted} ->
         sent(wanted, site_id)
 
-      {:error, _wrong} ->
-        {:refuse,
+      {:error, wrong} ->
+        {:refuse, about(wrong),
          gettext(
            "Nothing was made: something here does not fit. Check how many it is, the email and the address, and try again."
          )}
     end
+  end
+
+  defp about(wrong) do
+    named = wrong |> List.wrap() |> Enum.map(&Map.get(&1, :field))
+
+    Enum.find_value(
+      [email: :buyer, name: :buyer, lines: :stock, place: :place],
+      :order,
+      fn {field, about} -> field in named && about end
+    )
   end
 
   defp paid("link"), do: {nil, false}
@@ -169,19 +189,26 @@ defmodule MishkaCommerce.Orders.Actions.FromForm do
   end
 
   defp sent(%{sent: false} = wanted, _site_id), do: {:ok, wanted}
-  defp sent(%{place: nil}, _site_id), do: {:refuse, gettext("Write where it goes first.")}
+  defp sent(%{place: nil}, _site_id), do: {:refuse, :place, gettext("Write where it goes first.")}
 
   defp sent(%{place: place, lines: lines} = wanted, site_id) do
-    with {:ok, lines} <- Bill.lines(lines, site_id) do
+    with {:ok, lines} <- bought(lines, site_id) do
       offers =
-        lines |> Bill.offers(Map.from_struct(place), site_id) |> Enum.sort_by(& &1.price_minor)
+        lines
+        |> Bill.offers(Map.from_struct(place), site_id)
+        |> Enum.reject(&(&1.kind == :pickup))
+        |> Enum.sort_by(& &1.price, Amount)
 
       case {Enum.any?(lines, & &1.delivered), offers} do
         {false, _none} -> {:ok, wanted}
         {true, [offer | _dearer]} -> {:ok, %{wanted | delivery: offer.key}}
-        {true, []} -> {:refuse, gettext("The store does not send this to that address.")}
+        {true, []} -> {:refuse, :place, gettext("The store does not send this to that address.")}
       end
     end
+  end
+
+  defp bought(lines, site_id) do
+    with {:refuse, sentence} <- Bill.lines(lines, site_id), do: {:refuse, :lines, sentence}
   end
 
   defp store(variant_id, %{site_id: site_id} = actor) do
@@ -196,7 +223,7 @@ defmodule MishkaCommerce.Orders.Actions.FromForm do
     |> Ash.read_one()
     |> case do
       {:ok, %{site_id: site_id}} -> {:ok, site_id}
-      _gone -> {:refuse, gettext("That product is not on sale any more.")}
+      _gone -> {:refuse, :lines, gettext("That product is not on sale any more.")}
     end
   end
 

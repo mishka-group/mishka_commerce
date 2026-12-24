@@ -159,7 +159,7 @@ defmodule MishkaCommerce.Mail.Writer do
   def lines(%{items: false}, _about), do: []
   def lines(_kind, %{bought: %{lines: lines}}), do: lines
 
-  def lines(_kind, %{order: %{lines: lines, site_id: site_id} = order}) do
+  def lines(_kind, %{order: %{lines: lines, site_id: site_id}}) do
     for line <- Enum.sort_by(lines, & &1.position) do
       look = Look.kept(line.look)
 
@@ -167,7 +167,7 @@ defmodule MishkaCommerce.Mail.Writer do
         name: line.name,
         note: line.variant_name,
         quantity: MishkaCmsCore.Localized.number(line.quantity),
-        amount: Amounts.line(line, order),
+        amount: Amounts.line(line),
         photo: photo((look && look.photo) || line.image, site_id),
         color: (look && look.color) || "#e7e5de"
       }

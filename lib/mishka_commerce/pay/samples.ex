@@ -7,8 +7,8 @@ defmodule MishkaCommerce.Pay.Samples do
   How a sample store (`MishkaCommerce.Dev.Samples`) is paid: its providers, a payment for each order of `orders.json`, one
   payment that waits for a person, and the place it collects tax in.
 
-  A provider that takes cards is connected in test mode with a text that is no key and does not look like one, so nothing
-  of it can reach a provider: a checkout and "Check the connection" say what to do. `docs/guides/payments-test-keys.md` says how real
+  A provider that takes cards is connected in test mode with no key, which no person can do, so nothing of a sample store reaches a
+  provider: a checkout, the tax of an order and "Check the connection" say what to do. One an older seed gave the text `@no_key` loses it. `docs/guides/payments-test-keys.md` says how real
   test keys are pasted.
 
   The place tax is collected in was never told to a tax service, so its row is written and not asked for. Kiln adds the
@@ -27,8 +27,8 @@ defmodule MishkaCommerce.Pay.Samples do
 
   alias MishkaCommerce.{Amount, Settings}
   alias MishkaCommerce.Dev.{Sample, Samples}
-  alias MishkaCommerce.Money, as: Old
-  alias MishkaCommerce.Pay.{Checkout, Keys, Payment, TaxRegistration, Tenant}
+  alias MishkaCommerce.Helpers.Secret
+  alias MishkaCommerce.Pay.{Checkout, Connection, Keys, Payment, TaxRegistration, Tenant, Way}
 
   @no_key "a-sample-and-no-key"
   @connected %{
@@ -74,6 +74,7 @@ defmodule MishkaCommerce.Pay.Samples do
         Keys.module_of(provider),
         do: connect(provider, scope)
 
+    keyless(sample)
     if held == [], do: prices(key, sample)
     collect(@collects[key], sample, scope)
     filled = Samples.fill(sample, "orders", Payment, {"number", :reference}, &pay(&1, sample))
@@ -107,12 +108,29 @@ defmodule MishkaCommerce.Pay.Samples do
   defp connect("offline", scope),
     do: MishkaCommerce.connect_provider!(%{provider: "offline"}, scope)
 
-  defp connect("paypal", scope), do: connect("paypal", %{"publishable_key" => @no_key}, scope)
-  defp connect(provider, scope), do: connect(provider, %{}, scope)
+  defp connect(provider, scope) do
+    site_id = Keyword.fetch!(scope, :tenant)
 
-  defp connect(provider, more, scope) do
-    keys = Map.merge(%{"secret_key" => @no_key, "webhook_secret" => @no_key}, more)
-    MishkaCommerce.connect_provider!(%{provider: provider, mode: :test, test_keys: keys}, scope)
+    Ash.Seed.seed!(
+      Connection,
+      %{
+        site_id: site_id,
+        provider: provider,
+        state: :on,
+        mode: :test,
+        connected_at: DateTime.utc_now()
+      },
+      tenant: site_id
+    )
+
+    :ok = Way.keep(provider, site_id)
+  end
+
+  defp keyless(%{site_id: site_id}) do
+    for %{test_keys: %{"secret_key" => key}} = connection <-
+          Ash.read!(Connection, tenant: site_id, authorize?: false),
+        Secret.open(key) == {:ok, @no_key},
+        do: Ash.Seed.update!(connection, %{test_keys: %{}}, tenant: site_id)
   end
 
   defp prices("kiln", %{site_id: site_id, actor: actor}),
@@ -148,16 +166,16 @@ defmodule MishkaCommerce.Pay.Samples do
   defp facts(%{"method" => method, "number" => number} = row, sample, at) do
     {provider, way} = Map.fetch!(@methods, method)
     status = Map.fetch!(@statuses, row["payment"])
-    minor = row["total_minor"]
+    total = row["total"]
 
-    whole(sample, minor, %{
+    whole(sample, total, %{
       provider: provider,
       way: way,
       reference: number,
       key_set: if(row["test"], do: :test, else: :live),
       status: status,
-      came_minor: if(status in @taken, do: minor, else: row["paid_minor"]),
-      refunded_minor: row["refunded_minor"],
+      came: if(status in @taken, do: total, else: row["paid"]),
+      refunded: row["refunded"],
       failure_code: if(status == :failed, do: "insufficient_funds"),
       disputed: row["payment"] == "disputed",
       risk_level: if(status in @taken, do: risk(row)),
@@ -169,30 +187,30 @@ defmodule MishkaCommerce.Pay.Samples do
 
   defp wait_for_a_person(sample) do
     sample
-    |> whole(6400, %{
+    |> whole(64, %{
       provider: "stripe",
       way: "card",
       reference: "changed-cart",
       key_set: :live,
       status: :paid,
-      came_minor: 6400,
-      refunded_minor: 0,
+      came: 64,
+      refunded: 0,
       needs: :superseded,
       provider_created_at: Samples.ago(sample, 95, :minute)
     })
     |> write(sample)
   end
 
-  defp came_late(sample, %{"number" => number, "total_minor" => minor}) do
+  defp came_late(sample, %{"number" => number, "total" => total}) do
     sample
-    |> whole(minor, %{
+    |> whole(total, %{
       provider: "stripe",
       way: "card",
       reference: number <> "-late",
       key_set: :live,
       status: :paid,
-      came_minor: minor,
-      refunded_minor: 0,
+      came: total,
+      refunded: 0,
       risk_level: "normal",
       needs: :order_ended,
       late_order_id: order_id(sample.site_id, number),
@@ -201,19 +219,19 @@ defmodule MishkaCommerce.Pay.Samples do
     |> write(sample)
   end
 
-  defp whole(%{site_id: site_id, store: %{currency: currency}}, minor, facts) do
-    {refunded, facts} = Map.pop!(facts, :refunded_minor)
-    {came, facts} = Map.pop!(facts, :came_minor)
+  defp whole(%{site_id: site_id, store: %{currency: currency}}, total, facts) do
+    {refunded, facts} = Map.pop!(facts, :refunded)
+    {came, facts} = Map.pop!(facts, :came)
 
     Map.merge(facts, %{
       site_id: site_id,
       tenant: Tenant.name(site_id, facts.key_set),
       provider_id: "sample-" <> facts.reference,
-      amount: Old.at(minor, currency).amount,
-      amount_refunded: Old.at(refunded, currency).amount,
-      amount_captured: came && Old.at(came, currency).amount,
+      amount: Amount.of(currency, total).amount,
+      amount_refunded: Amount.of(currency, refunded).amount,
+      amount_captured: came && Amount.of(currency, came).amount,
       currency: currency,
-      fee: fee(facts, Old.at(minor, currency)),
+      fee: fee(facts, Amount.of(currency, total)),
       synced_at: facts.provider_created_at,
       needs_since: facts.provider_created_at,
       drive_at: nil

@@ -14,7 +14,7 @@ defmodule MishkaCommerce.Orders.Paying do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  alias MishkaCommerce.Orders.{Counting, GivingBack, Order}
+  alias MishkaCommerce.Orders.{GivingBack, Order}
   alias MishkaCommerce.Pay
   alias MishkaCommerce.Pay.Trouble
 
@@ -22,7 +22,7 @@ defmodule MishkaCommerce.Orders.Paying do
   @spec ways(struct(), :by_hand | :link) :: [struct()]
   def ways(%{site_id: site_id} = order, kind) do
     site_id
-    |> Pay.ways(%{total: Counting.total(order), delivery: order.delivery})
+    |> Pay.ways(%{total: order.total, delivery: order.delivery})
     |> Enum.filter(&(&1.by_hand == (kind == :by_hand) and &1.key_set == keys(order)))
   end
 
@@ -61,7 +61,7 @@ defmodule MishkaCommerce.Orders.Paying do
 
     Pay.checkout_order(
       site_id,
-      %{id: id, total: Counting.total(order), test: order.test, state: order.state},
+      %{id: id, total: order.total, test: order.test, state: order.state},
       known
     )
   end

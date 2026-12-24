@@ -70,7 +70,7 @@ defmodule MishkaCommerce.Mail.BehindLink do
   @spec owed?(struct()) :: boolean()
   def owed?(%{state: :ended}), do: false
   def owed?(%{payment_state: state}) when state in [:held, :on_delivery], do: false
-  def owed?(order), do: Path.missing(order) > 0
+  def owed?(order), do: order |> Path.missing() |> Money.positive?()
 
   @doc "The ways the buyer can pay what is owed on a page of a provider."
   @spec ways(struct()) :: [struct()]

@@ -254,10 +254,10 @@ SPDX-License-Identifier: Apache-2.0
             </div>
             <div class="flex-none text-end">
               <div class={["text-[13px] font-semibold text-[#17161a]", Components.space_font()]}>
-                {OrderWords.money(@order, line.total_minor)}
+                {Amount.words(line.total)}
               </div>
               <div class="text-[11px] font-medium text-[#6f6d68]">
-                {Bidi.dotted([each(line, @order), off(line, @order)])}
+                {Bidi.dotted([each(line), off(line)])}
               </div>
             </div>
           </li>
@@ -272,7 +272,7 @@ SPDX-License-Identifier: Apache-2.0
                 {amount}
               </:fact>
               <:fact label={gettext("Total")}>
-                <strong>{Money.format(@desk.money.total)}</strong>
+                <strong>{Amount.words(@desk.money.total)}</strong>
               </:fact>
             </Components.facts>
           </div>
@@ -292,21 +292,32 @@ SPDX-License-Identifier: Apache-2.0
               lines
               testid="commerce-order-kept"
             >
-              <:fact label={gettext("Came in")}>{Money.format(@desk.money.paid)}</:fact>
-              <:fact :if={@desk.money.held.minor > 0} label={gettext("Held on the card")}>
-                {Money.format(@desk.money.held)}
+              <:fact label={gettext("Came in")}>{Amount.words(@desk.money.paid)}</:fact>
+              <:fact :if={Money.positive?(@desk.money.held)} label={gettext("Held on the card")}>
+                {Amount.words(@desk.money.held)}
               </:fact>
-              <:fact :if={@desk.money.refunded.minor > 0} label={gettext("Went back")}>
-                {Money.format(@desk.money.refunded)}
+              <:fact :if={Money.positive?(@desk.money.refunded)} label={gettext("Went back")}>
+                {Amount.words(@desk.money.refunded)}
               </:fact>
-              <:fact :if={@desk.money.going_back.minor > 0} label={gettext("On its way back")}>
-                {Money.format(@desk.money.going_back)}
+              <:fact
+                :if={Money.positive?(@desk.money.going_back)}
+                label={gettext("On its way back")}
+              >
+                {Amount.words(@desk.money.going_back)}
               </:fact>
               <:fact :if={@desk.money.fees} label={gettext("Fee of the provider")}>
-                {Money.format(@desk.money.fees)}
+                {Amount.words(@desk.money.fees)}
               </:fact>
-              <:fact label={gettext("The store keeps")}>
-                <strong>{Money.format(@desk.money.kept)}</strong>
+              <:fact :if={@desk.money.tax} label={gettext("Tax to hand on")}>
+                {Amount.words(@desk.money.tax)}
+              </:fact>
+              <:fact label={
+                if(@desk.money.so_far,
+                  do: gettext("The store keeps so far"),
+                  else: gettext("The store keeps")
+                )
+              }>
+                <strong>{Amount.words(@desk.money.kept)}</strong>
               </:fact>
             </Components.facts>
           </div>
@@ -438,7 +449,7 @@ SPDX-License-Identifier: Apache-2.0
           <:fact :if={@buyer} label={gettext("Orders here")}>
             {Localized.number(@buyer.orders)}
           </:fact>
-          <:fact :if={@buyer} label={gettext("Spent")}>{Money.format(@buyer.spent)}</:fact>
+          <:fact :if={@buyer} label={gettext("Spent")}>{Amount.words(@buyer.spent)}</:fact>
           <:fact :if={@order.language} label={gettext("Ordered in")}>
             {Languages.name(@order.language)}
           </:fact>
@@ -500,10 +511,10 @@ SPDX-License-Identifier: Apache-2.0
             </bdi>
           </:fact>
           <:fact
-            :if={@desk.money.missing.minor > 0 and @order.state != :ended}
+            :if={Money.positive?(@desk.money.missing) and @order.state != :ended}
             label={gettext("Still to pay")}
           >
-            {Money.format(@desk.money.missing)}
+            {Amount.words(@desk.money.missing)}
           </:fact>
         </Components.facts>
         <div
@@ -535,7 +546,7 @@ SPDX-License-Identifier: Apache-2.0
 
       <Components.card title={gettext("Tax")} testid="commerce-order-tax">
         <Components.facts lines>
-          <:fact label={gettext("Tax")}>{OrderWords.money(@order, @order.tax_minor)}</:fact>
+          <:fact label={gettext("Tax")}>{Amount.words(@order.tax_total)}</:fact>
         </Components.facts>
         <p class="mt-1 mb-0 text-[11.5px] font-medium text-[#6f6d68]">{tax_kept(@order)}</p>
       </Components.card>

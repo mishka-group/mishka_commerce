@@ -6,11 +6,16 @@ defmodule MishkaCommerce.Orders.Sold do
   @moduledoc """
   What one buyer bought, and what of one product was sold, for the cards on their pages. Test orders and cancelled ones do not count, and
   what went back to a buyer is not spent. An amount is of the orders in the currency asked for.
+
+  `orders` counts every order that is left. `spent` is what the store has of their money, and an order counts in the `average` from the
+  moment the store has some of it: one that waits, failed, is paid at the door later or went back whole makes no order of theirs cheaper.
   """
+
+  import Ash.Expr
 
   require Ash.Query
 
-  alias MishkaCommerce.Money
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Orders.{Order, OrderLine}
 
   @type to_buyer :: %{
@@ -24,16 +29,14 @@ defmodule MishkaCommerce.Orders.Sold do
   @doc "How often a customer of the store ordered, what they spent, what an order of theirs costs usually, and when the last was."
   @spec to_buyer(String.t(), String.t(), String.t()) :: to_buyer()
   def to_buyer(customer_id, currency, site_id) do
-    here = [filter: [currency: currency]]
-
     counted =
       Order
       |> Ash.Query.filter(customer_id == ^customer_id and not test and state != :ended)
       |> Ash.aggregate!(
         [
           {:orders, :count},
-          {:here, :count, query: here},
-          {:spent, :sum, field: :kept_minor, query: here},
+          {:bought, :count, query: [filter: expr(total[:currency] == ^currency and worth > 0)]},
+          {:spent, :sum, field: :worth, query: [filter: expr(total[:currency] == ^currency)]},
           {:last_at, :max, field: :placed_at}
         ],
         tenant: site_id,
@@ -45,7 +48,7 @@ defmodule MishkaCommerce.Orders.Sold do
     %{
       orders: counted.orders,
       spent: spent,
-      average: if(counted.here > 0, do: %{spent | minor: div(spent.minor, counted.here)}),
+      average: if(counted.bought > 0, do: spent |> Money.div!(counted.bought) |> Amount.round()),
       last_at: counted.last_at
     }
   end
@@ -61,7 +64,7 @@ defmodule MishkaCommerce.Orders.Sold do
         [
           {:orders, :count, field: :order_id, uniq?: true},
           {:units, :sum, field: :quantity},
-          {:sales, :sum, field: :total_minor, query: [filter: [currency: currency]]}
+          {:sales, :sum, field: :worth, query: [filter: expr(total[:currency] == ^currency)]}
         ],
         tenant: site_id,
         authorize?: false
@@ -74,8 +77,5 @@ defmodule MishkaCommerce.Orders.Sold do
     }
   end
 
-  defp money(minor, currency) do
-    {:ok, money} = Money.new(minor || 0, currency)
-    money
-  end
+  defp money(sum, currency), do: Amount.of(currency, sum || 0)
 end

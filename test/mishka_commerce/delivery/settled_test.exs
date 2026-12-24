@@ -9,12 +9,12 @@ defmodule MishkaCommerce.Delivery.SettledTest do
 
   import MishkaCmsCore.Test.Text, only: [unmarked: 1]
   import MishkaCommerce.Test.Delivery
+  import MishkaCommerce.Test.Sales, only: [in_money: 2, plain: 1]
 
   alias MishkaCommerce.Amount
   alias MishkaCommerce.Carts.Snapshot
   alias MishkaCommerce.Delivery
   alias MishkaCommerce.Delivery.{Answer, Rates, Request, ShippingRate, Told}
-  alias MishkaCommerce.Money, as: Old
   alias MishkaCommerce.Test
 
   @offer %{
@@ -36,15 +36,17 @@ defmodule MishkaCommerce.Delivery.SettledTest do
   defp key(world, name), do: "rate:" <> thing(world, name).id
 
   defp cart(delivery, ship_to) do
-    line = %{reference: "one", name: "Mug", quantity: 1, unit_minor: 4_800, total_minor: 4_800}
+    line = %{reference: "one", name: "Mug", quantity: 1, unit: "48.00", total: "48.00"}
 
-    Map.merge(delivery, %{
+    delivery
+    |> Map.merge(%{
       currency: "USD",
       ship_to: ship_to,
       lines: [line],
-      items_minor: 4_800,
-      total_minor: 4_800 + delivery.delivery_minor
+      items: "48.00",
+      total: Money.add!(Amount.of("USD", 48), delivery.delivery_price)
     })
+    |> in_money("USD")
   end
 
   describe "a guess is not a price" do
@@ -134,20 +136,20 @@ defmodule MishkaCommerce.Delivery.SettledTest do
   describe "what the order keeps" do
     defp nothing, do: Amount.of("USD", 0)
 
-    defp free_delivery(minor) do
+    defp free_delivery(amount) do
       part = %{
         discount_id: "one",
         name: "Free",
         kind: "free_delivery",
         amount: nothing(),
-        delivery: Old.at(minor, "USD")
+        delivery: Amount.of("USD", amount)
       }
 
       %{
         currency: "USD",
         items: Amount.of("USD", 48),
         off: nothing(),
-        delivery_off: Old.at(minor, "USD"),
+        delivery_off: Amount.of("USD", amount),
         total: Amount.of("USD", 48),
         plain: nil,
         parts: [part]
@@ -159,23 +161,25 @@ defmodule MishkaCommerce.Delivery.SettledTest do
       zone = thing(world, :here).id
       assert {:ok, offer} = choose(world, [country: "US"], key(world, :post), "6.00")
 
+      free = Answer.to_snapshot(offer, off: Amount.of("USD", 6))
+      assert Amount.plain(free.delivery.price) == "6.00"
+
       assert %{
-               delivery_minor: 0,
+               delivery_price: "0.00",
                delivery: %{
                  kind: "rate",
                  name: "Post",
                  takes: "3 to 5 days",
-                 price_minor: 600,
                  zone_id: ^zone,
                  zone_name: "Here"
                }
-             } = free = Answer.to_snapshot(offer, off_minor: 600)
+             } = plain(free)
 
       free = cart(free, %{country: "US"})
       assert {:error, [%{field: :discounts}]} = Snapshot.builder(free)
 
       assert {:ok, snapshot} =
-               free |> Map.put(:discounts, free_delivery(600)) |> Snapshot.builder()
+               free |> Map.put(:discounts, free_delivery(6)) |> Snapshot.builder()
 
       assert Snapshot.of(%{snapshot: Snapshot.dump(snapshot)}) == snapshot
     end

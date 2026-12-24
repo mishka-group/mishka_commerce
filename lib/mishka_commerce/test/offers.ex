@@ -27,7 +27,6 @@ defmodule MishkaCommerce.Test.Offers do
 
   alias MishkaCommerce.Amount
   alias MishkaCommerce.Buyers.Segment
-  alias MishkaCommerce.Money, as: Old
   alias MishkaCommerce.Offers
   alias MishkaCommerce.Offers.{Cart, Discount, DiscountUse}
   alias MishkaCommerce.Test.World
@@ -154,7 +153,7 @@ defmodule MishkaCommerce.Test.Offers do
       customer: customer,
       named: Keyword.get(opts, :named, false),
       cart: cart,
-      sales_minor: Old.from_pay(applied.total).minor,
+      sales: applied.total,
       orders_before: &orders_of(&1, site_id)
     }
 
