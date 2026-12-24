@@ -43,9 +43,14 @@ defmodule MishkaCommerce.Topics do
         publish_all :update, ["store_profile", [nil, :site_id], "updated"]
         publish_all :update, ["area", "store", "changed"]
       end
+
+  Either way only the id and the store of the row go out (`broadcast/3`), whatever the row, its metadata or its changeset hold: a
+  secret shown once is in the metadata, and no publication has to remember that.
   """
 
+  alias Ash.Notifier.Notification
   alias MishkaCommerce.Areas
+  alias MishkaCommerce.Buyers.Helpers
 
   @pubsub MishkaCmsCore.PubSub
   @endpoint Application.compile_env!(:mishka_cms_core, :endpoint)
@@ -91,14 +96,20 @@ defmodule MishkaCommerce.Topics do
     |> Enum.each(&Phoenix.PubSub.broadcast(@pubsub, topic(area, &1), message))
   end
 
-  @doc "What `Ash.Notifier.PubSub` calls for a resource that names this module. See the moduledoc."
+  @doc """
+  What `Ash.Notifier.PubSub` calls for a resource that names this module. A row is told by its id and its store alone
+  (`MishkaCommerce.Buyers.Helpers.only_ids/1`): a table reads it again as its own reader.
+  """
   @spec broadcast(String.t(), String.t(), term()) :: :ok | {:error, term()}
-  def broadcast(@area <> rest, _event, %Ash.Notifier.Notification{
+  def broadcast(@area <> rest, _event, %Notification{
         data: %{id: id, site_id: site_id}
       }) do
     [area, moment] = String.split(rest, ":")
     tell(area, Map.fetch!(@moments, moment), id, site_id)
   end
+
+  def broadcast(topic, event, %Notification{} = heard),
+    do: @endpoint.broadcast(topic, event, Helpers.only_ids(heard))
 
   def broadcast(topic, event, message), do: @endpoint.broadcast(topic, event, message)
 end
