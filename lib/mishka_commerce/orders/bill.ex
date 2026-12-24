@@ -213,8 +213,15 @@ defmodule MishkaCommerce.Orders.Bill do
   end
 
   @doc "What taxed lines and their delivery come to: the `items`, the `discount`, the `delivery_price`, the `tax_total` and the `total`."
-  @spec summed(%{lines: [line(), ...], tax_total: Money.t(), tax_included: boolean()}, map()) ::
-          %{atom() => Money.t()}
+  @spec summed(
+          %{
+            :lines => [line(), ...],
+            :tax_total => Money.t(),
+            :tax_included => boolean(),
+            optional(:tax) => map() | nil
+          },
+          map()
+        ) :: %{atom() => Money.t()}
   def summed(%{lines: lines, tax_total: tax, tax_included: inside?}, %{delivery_price: delivery}) do
     items = lines |> Enum.map(&{&1.unit, &1.quantity}) |> Amount.sum()
     off = lines |> Enum.map(& &1.discount) |> Money.sum!()
