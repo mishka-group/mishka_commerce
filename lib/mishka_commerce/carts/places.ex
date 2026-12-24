@@ -23,6 +23,7 @@ defmodule MishkaCommerce.Carts.Places do
   alias MishkaCommerce.Delivery.ZoneCountry
   alias MishkaCommerce.Helpers.Shapes
 
+  @part %{pickup: [:name], pickup_tax: [:name, :postcode], tax: [:postcode]}
   @names [:country, :name, :company, :line1, :line2, :city, :region, :postcode]
   @longest %{name: 60, company: 200, line1: 120, line2: 120, city: 80, region: 80, postcode: 16}
   @texts Map.new(@names, &{Atom.to_string(&1), &1})
@@ -94,6 +95,9 @@ defmodule MishkaCommerce.Carts.Places do
     postcode: "shipping postal-code"
   }
 
+  @typedoc "What an address is asked for: a parcel, who comes for a pickup, that and the tax of it, or the tax of what is never sent."
+  @type kind :: :parcel | :pickup | :pickup_tax | :tax
+
   @typedoc "A field of the form: its `:name`, `:label`, whether it is `:needed`, the browser's own name for it and what there is to choose."
   @type field :: %{
           name: atom(),
@@ -152,10 +156,10 @@ defmodule MishkaCommerce.Carts.Places do
     |> Map.reject(fn {_name, value} -> is_nil(value) end)
   end
 
-  @doc "The fields of an address in `country`, in its order. `:tax` are those a tax needs of what is never sent."
-  @spec fields(String.t() | nil, :parcel | :tax) :: [field()]
-  def fields(country, :tax) do
-    for %{name: name} = field <- fields(country, :parcel), name == :postcode, do: field
+  @doc "The fields of an address in `country`, in its order. For a pickup it is the name of who comes, and for a tax what that needs."
+  @spec fields(String.t() | nil, kind()) :: [field()]
+  def fields(country, kind) when is_map_key(@part, kind) do
+    for %{name: name} = field <- fields(country, :parcel), name in @part[kind], do: field
   end
 
   def fields(country, :parcel) do
@@ -260,11 +264,13 @@ defmodule MishkaCommerce.Carts.Places do
   defp tidy(name, value), do: Words.typed(value, @longest[name])
 
   @doc "What is wrong with an address, a sentence for each field by its name. `:typed` looks at what is written alone, `:all` at what lacks too."
-  @spec wrong(map(), :parcel | :tax, :typed | :all) :: %{atom() => String.t()}
-  def wrong(place, _kind, how) when not is_map_key(place, :country),
+  @spec wrong(map(), kind(), :typed | :all) :: %{atom() => String.t()}
+  def wrong(place, kind, how) when kind != :pickup and not is_map_key(place, :country),
     do: if(how == :all, do: %{country: Words.said(:pick_country)}, else: %{})
 
-  def wrong(%{country: country} = place, kind, how) do
+  def wrong(place, kind, how) do
+    country = place[:country]
+
     for %{name: name, needed: needed?} <- fields(country, kind),
         message = message(name, place[name], country, needed? and how == :all),
         into: %{},

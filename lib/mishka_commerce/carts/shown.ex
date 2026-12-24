@@ -61,7 +61,8 @@ defmodule MishkaCommerce.Carts.Shown do
     sub_field :form, struct() do
       field :kind, atom(),
         enforce: true,
-        doc: "What an address is asked for: `:parcel`, `:tax` or `:none`."
+        doc:
+          "What an address is asked for: `:parcel`, `:pickup`, `:pickup_tax`, `:tax` or `:none`."
 
       field :email, String.t()
       field :phone, String.t()
@@ -231,6 +232,7 @@ defmodule MishkaCommerce.Carts.Shown do
     do: not Pricing.settled?(priced) or priced.tax_state in [:later, :failed]
 
   defp free_from(%{sent?: false}), do: nil
+  defp free_from(%{picked: %{kind: :pickup}}), do: nil
 
   defp free_from(%{sums: %{items: items, discount: discount}, site_id: site_id}) do
     %{missing: missing} =
@@ -288,7 +290,7 @@ defmodule MishkaCommerce.Carts.Shown do
     how = if opts[:all], do: :all, else: :typed
 
     %{
-      form: form(cart, priced, who, rules, kind),
+      form: form(cart, who, rules, kind),
       ways: ways(priced),
       no_way: priced.no_way,
       pay_ways: pay_ways(priced, site_id),
@@ -299,18 +301,18 @@ defmodule MishkaCommerce.Carts.Shown do
     }
   end
 
-  @doc "What an address is asked for: a parcel, a tax of what is never sent, or nothing."
-  @spec kind(Pricing.t()) :: :parcel | :tax | :none
+  @doc "What an address is asked for: a parcel, who comes for a pickup, the same and the tax of it, a tax of what is never sent, or nothing."
+  @spec kind(Pricing.t()) :: Places.kind() | :none
   def kind(%{sent?: true, tax_state: state, picked: %{kind: :pickup}} = priced),
-    do: if(state == :none or Pricing.counter_known?(priced), do: :none, else: :tax)
+    do: if(state == :none or Pricing.counter_known?(priced), do: :pickup, else: :pickup_tax)
 
   def kind(%{sent?: true}), do: :parcel
   def kind(%{tax_state: :none}), do: :none
   def kind(_taxed), do: :tax
 
-  defp form(cart, priced, who, rules, kind) do
+  defp form(cart, who, rules, kind) do
     place = Places.written(cart)
-    asked = if priced.sent?, do: :parcel, else: kind
+    asked = if kind == :pickup_tax, do: :parcel, else: kind
 
     %{
       kind: kind,
@@ -321,7 +323,8 @@ defmodule MishkaCommerce.Carts.Shown do
       terms: cart.terms_at != nil,
       place: place,
       fields: if(kind == :none, do: [], else: Places.fields(place[:country], kind)),
-      countries: if(asked == :none, do: [], else: Places.countries(who.site_id, asked)),
+      countries:
+        if(asked in [:none, :pickup], do: [], else: Places.countries(who.site_id, asked)),
       asks: rules,
       signed_in: who.user != nil,
       sign_in: if(who.user == nil and not rules.guest, do: "/auth")

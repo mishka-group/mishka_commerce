@@ -220,12 +220,7 @@ defmodule MishkaCommerce.Orders.NewForm do
             label fn -> dgettext("mishka_gervaz", "Country") end
             placeholder fn -> dgettext("mishka_gervaz", "Choose a country") end
 
-            description fn ->
-              dgettext(
-                "mishka_gervaz",
-                "Of what you hand over, only the tax needs it. Left empty, it is the store's own."
-              )
-            end
+            description &OrderForms.country_help/1
           end
         end
 

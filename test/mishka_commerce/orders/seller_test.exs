@@ -376,7 +376,8 @@ defmodule MishkaCommerce.Orders.SellerTest do
     test "says a refusal at the field it is about", %{world: world} do
       world = world |> zone(:home, ["US"]) |> rate(:post, :home)
       assert fields(form(world, %{@here | country: "AQ"})) == [:country]
-      assert fields(form(world, Map.take(@here, [:send]))) == [:country]
+      assert fields(form(world, Map.take(@here, [:send]))) == [:line1]
+      assert fields(form(world, Map.delete(@here, :country))) == [:country]
       assert fields(form(world, %{quantity: 9})) == [:quantity]
       assert fields(form(world, %{variant_id: Ash.UUID.generate()})) == [:variant_id]
 

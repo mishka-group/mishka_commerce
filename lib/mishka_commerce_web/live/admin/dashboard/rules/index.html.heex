@@ -93,7 +93,7 @@ SPDX-License-Identifier: Apache-2.0
           :for={rule <- @rules}
           rule={rule}
           said={RuleWords.said(rule, @parts)}
-          chosen={rule.id == @chosen.id}
+          chosen={@chosen != nil and rule.id == @chosen.id}
         />
       </div>
       <div
@@ -117,6 +117,15 @@ SPDX-License-Identifier: Apache-2.0
       </div>
     </Components.card>
 
+    <Components.card
+      :if={@gone?}
+      title={gettext("This rule is deleted")}
+      testid="commerce-rules-gone"
+    >
+      <p class="m-0 text-xs font-medium text-[#6f6d68]">
+        {gettext("The link is of a rule that is not here any more. Pick another one in the list.")}
+      </p>
+    </Components.card>
     <Components.card
       :if={@chosen}
       title={@chosen.name}

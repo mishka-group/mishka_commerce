@@ -156,7 +156,7 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderRow do
     assigns = %{
       __changed__: nil,
       total: Amount.words(order.total),
-      way: OrderWords.way(order.payment_way, order.site_id),
+      way: OrderWords.paid_by(order),
       pale?: order.payment_state == :failed or order.state == :ended
     }
 
