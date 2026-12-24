@@ -114,6 +114,24 @@ defmodule MishkaCommerce.Extend.HappeningTest do
     assert [_the_change, _of_the_rule] = calls(world)
   end
 
+  test "a notice that does not name its record is told to nobody outside, and breaks nothing" do
+    world = hook(shop(), ["order.paid", "order.cancelled", "product.updated", "stock.changed"])
+    id = Ash.UUID.generate()
+
+    for {notice, payload} <- [
+          {Events.order_paid(), %{}},
+          {Events.order_paid(), %{order: %{number: "KC-1"}}},
+          {Events.order_changed(), %{order: %{id: id}}},
+          {Events.product_updated(), %{product: nil}},
+          {Events.stock_moved(), %{move: %{quantity: 1}}}
+        ],
+        do: assert(:ok == Happening.note(notice, payload, site_id(world)))
+
+    assert waiting(world) == []
+    :ok = Happening.note(Events.order_paid(), %{order: %{id: id}}, site_id(world))
+    assert [%{event: "order.paid", record_id: ^id, called: nil}] = waiting(world)
+  end
+
   test "one listener that fails keeps the others from nothing, and is asked again until it is lost" do
     Application.put_env(:mishka_commerce, :listeners, [Deaf, Telling])
     on_exit(fn -> Application.delete_env(:mishka_commerce, :listeners) end)

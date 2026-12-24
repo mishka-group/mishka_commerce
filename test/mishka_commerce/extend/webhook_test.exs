@@ -171,8 +171,7 @@ defmodule MishkaCommerce.Extend.WebhookTest do
   end
 
   test "a store has as many as its setting says, and a removed one does not count" do
-    world = hook(shop())
-    MishkaCmsCore.Settings.put("commerce.extend.webhooks", 1, site_id: site_id(world))
+    world = shop() |> hook() |> setting("commerce.extend.webhooks", 1)
     assert_refused(hook(world), "This store may have 1 webhook.")
     MishkaCommerce.remove_webhook!(thing(world, :hook), as(world))
     assert_ok(hook(world))

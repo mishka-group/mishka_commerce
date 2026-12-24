@@ -340,7 +340,7 @@ defmodule MishkaCommerce.PluginRun do
   end
 
   defp stopped(plugin, event, %{site_id: site_id}, outcome, failure) do
-    Logger.error("[MishkaCommerce] The plugin #{inspect(plugin)} on #{event}: #{failure}")
+    Logger.error("[MishkaCommerce] The plugin #{key(plugin)} on #{event}: #{failure}")
 
     :telemetry.execute(@run ++ [:stop], %{duration: 0}, %{
       event: event,

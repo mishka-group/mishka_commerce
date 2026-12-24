@@ -87,6 +87,7 @@ defmodule MishkaCommerce.Custom.RulesTest do
       end)
 
     assert_told(world, Events.order_placed())
+    world = listen(world)
     assert states(world, :placed) == [:waiting]
   end
 

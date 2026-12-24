@@ -76,38 +76,45 @@ defmodule MishkaCommerce.Extend.Outward do
 
   @doc """
   What the outside is told of a notice: each event with the id of its record, what a person calls it, and what was so at that moment.
+  A payload that names no record, as a plugin or a test may tell one, is nothing the outside hears.
 
       Outward.of("commerce:order:paid", %{order: %{id: "…", number: "KC-1", state: :open, …}})
       #=> [%{event: "order.paid", record_id: "…", called: "KC-1", facts: %{"state" => "open", …}}]
   """
   @spec of(String.t(), map()) :: [told()]
   def of(notice, payload) do
-    for event <- heard_as(notice), fits?(event, payload) do
-      {id, called, facts} = record(payload)
-      %{event: event, record_id: id, called: called, facts: plain(facts)}
+    case record(payload) do
+      nil ->
+        []
+
+      {id, called, facts} ->
+        for event <- heard_as(notice),
+            fits?(event, payload),
+            do: %{event: event, record_id: id, called: called, facts: plain(facts)}
     end
   end
 
   defp fits?("order.shipped", payload), do: :shipped in reached(payload)
   defp fits?("order.delivered", payload), do: :delivered in reached(payload)
-  defp fits?("order.cancelled", %{order: %{state: state}}), do: state == :ended
+  defp fits?("order.cancelled", payload), do: match?(%{order: %{state: :ended}}, payload)
   defp fits?(_event, _payload), do: true
 
   defp reached(payload), do: Map.get(payload, :reached, [])
 
-  defp record(%{order: %{id: id, number: number} = order} = payload) do
+  defp record(%{order: %{id: "" <> id} = order} = payload) do
     now = Map.take(order, [:step, :state, :payment_state])
-    facts = Map.merge(now, Map.take(payload, [:step, :from]))
-    {id, number, facts}
+    {id, Map.get(order, :number), Map.merge(now, Map.take(payload, [:step, :from]))}
   end
 
-  defp record(%{product: %{id: id} = product}), do: {id, nil, Map.take(product, [:status])}
+  defp record(%{product: %{id: "" <> id} = product}), do: {id, nil, Map.take(product, [:status])}
 
-  defp record(%{move: %{variant_id: id} = move}),
+  defp record(%{move: %{variant_id: "" <> id} = move}),
     do: {id, nil, Map.take(move, [:kind, :quantity, :before, :after])}
 
-  defp record(%{variant_id: id} = payload),
+  defp record(%{variant_id: "" <> id} = payload),
     do: {id, nil, Map.take(payload, [:product_id, :state])}
+
+  defp record(_names_no_record), do: nil
 
   defp said(value) when is_atom(value) and not is_nil(value), do: to_string(value)
   defp said(value) when is_binary(value) or is_number(value), do: value

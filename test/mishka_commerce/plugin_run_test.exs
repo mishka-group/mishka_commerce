@@ -234,7 +234,7 @@ defmodule MishkaCommerce.PluginRunTest do
             assert_receive {:telemetry, @told, _, %{outcome: :ok}}
           end)
 
-        assert log =~ "HeardBadly on commerce:order:paid"
+        assert log =~ "test.heard_badly on commerce:order:paid"
 
         assert_receive {:telemetry, @run_stop, _,
                         %{plugin: "test.heard_badly", outcome: unquote(outcome), failure: "" <> _}}
