@@ -526,6 +526,8 @@ defmodule MishkaCommerce.Orders.Order do
     attribute :paid_before, :boolean do
       allow_nil? false
       public? true
+      filterable? false
+      sortable? false
       default false
 
       description "Whether the person who made it by hand had its money already. Its buyer is then never asked for it, not even in the moment before it is marked as paid."
