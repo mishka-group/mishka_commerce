@@ -7,6 +7,14 @@ defmodule MishkaCommerce.Pay.Ways do
   Commerce describes five ways to pay itself, each a plugin of `MishkaCommerce.Plugin.PayWay` a store may turn
   off: a card, PayPal, and the three a person of the store settles.
   """
+
+  alias MishkaCommerce.Helpers.Shapes
+
+  @doc "Whether what is sold is picked up (`true`), brought (`false`), or neither (`nil`). An order gives its delivery as data."
+  @spec picked_up?(map()) :: boolean() | nil
+  def picked_up?(%{delivery: %{} = delivery}), do: Shapes.at(delivery, :kind) == "pickup"
+
+  def picked_up?(_nothing_is_sent), do: nil
 end
 
 defmodule MishkaCommerce.Pay.Ways.Card do
@@ -54,6 +62,9 @@ defmodule MishkaCommerce.Pay.Ways.CashOnDelivery do
     by_hand: true,
     buyer_text: gettext_noop("Pay the courier in cash when your parcel arrives."),
     priority: 30
+
+  @impl true
+  def fits?(sale, _site_id), do: MishkaCommerce.Pay.Ways.picked_up?(sale) == false
 end
 
 defmodule MishkaCommerce.Pay.Ways.BankTransfer do
@@ -93,4 +104,7 @@ defmodule MishkaCommerce.Pay.Ways.PayAtPickup do
     by_hand: true,
     buyer_text: gettext_noop("Pay at the counter when you pick your order up."),
     priority: 50
+
+  @impl true
+  def fits?(sale, _site_id), do: MishkaCommerce.Pay.Ways.picked_up?(sale) == true
 end
