@@ -223,14 +223,18 @@ defmodule MishkaCommerce.Stock do
 
   @doc "Whether `ship/3` would find every unit, in the transaction that ships them: it holds the shelves until then."
   @spec enough?([Units.line()], String.t(), keyword()) :: boolean()
-  def enough?(lines, site_id, opts) do
+  def enough?(lines, site_id, opts), do: missing(lines, site_id, opts) == []
+
+  @doc "The variants `ship/3` would not find every unit of, asked like `enough?/3`: for who has to say which, inside a transaction that goes on."
+  @spec missing([Units.line()], String.t(), keyword()) :: [String.t()]
+  def missing(lines, site_id, opts) do
     wanted = Units.of(lines, site_id)
     hold = opts |> Keyword.fetch!(:order) |> of_order(site_id)
 
     cond do
-      wanted == %{} -> true
-      is_nil(hold) or hold.state != :taken -> false
-      true -> hold |> parts(wanted, site_id) |> Enum.all?(fn {_id, part} -> part != :short end)
+      wanted == %{} -> []
+      is_nil(hold) or hold.state != :taken -> Map.keys(wanted)
+      true -> for {id, :short} <- parts(hold, wanted, site_id), do: id
     end
   end
 

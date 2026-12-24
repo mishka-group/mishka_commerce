@@ -71,13 +71,14 @@ defmodule MishkaCommerce.Delivery.Leaving do
   defp done({:error, error}), do: {:error, error}
 
   defp ship(%{id: id, site_id: site_id, order_id: order_id} = parcel, actor) do
-    case Stock.ship(units(parcel), site_id,
-           order: order_id,
-           shipment: id,
-           actor_id: actor && actor.id
-         ) do
-      {:ok, _moves} -> kept(parcel, true)
-      {:error, %Stock.Short{} = short} -> {:error, short(short, parcel)}
+    units = units(parcel)
+    by = [order: order_id, shipment: id, actor_id: actor && actor.id]
+
+    with [] <- Stock.missing(units, site_id, by),
+         {:ok, _moves} <- Stock.ship(units, site_id, by) do
+      kept(parcel, true)
+    else
+      [_first | _more] = ids -> {:error, short(ids, parcel)}
       {:error, error} -> {:error, error}
     end
   end
@@ -120,7 +121,7 @@ defmodule MishkaCommerce.Delivery.Leaving do
     |> Ash.read!(tenant: site_id, authorize?: false)
   end
 
-  defp short(%{variant_ids: ids}, parcel) do
+  defp short(ids, parcel) do
     names = for line <- lines(parcel), line.variant_id in ids, uniq: true, do: line.name
 
     {:error, error} =

@@ -80,6 +80,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShipmentTest do
     view = open(site, world)
     assert render(view) =~ "214 Alder Street"
 
+    press(view, "number")
+
     view
     |> element("#commerce-parcel-number form")
     |> render_submit(%{"form" => %{"tracking_number" => "AA 11 22", "carrier_name" => "Post"}})

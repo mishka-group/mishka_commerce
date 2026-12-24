@@ -89,12 +89,15 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Fulfilment.Index do
   def handle_params(params, uri, socket) do
     new_socket =
       assign(socket,
-        url_state: UrlSync.decode(params, uri, ToSend),
+        url_state: params |> UrlSync.decode(uri, ToSend) |> in_a_lane(),
         view: if(params["view"] == "list", do: "list", else: "orders")
       )
 
     {:noreply, new_socket}
   end
+
+  defp in_a_lane(%{filters: filters} = url_state),
+    do: %{url_state | filters: Map.put_new(filters, :lane, "pack")}
 
   ## The buttons of the page
 

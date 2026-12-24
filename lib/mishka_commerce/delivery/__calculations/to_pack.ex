@@ -13,18 +13,20 @@ defmodule MishkaCommerce.Delivery.Calculations.ToPack do
   require Ash.Query
 
   alias MishkaCommerce.Delivery.Calculations.GoesTo
-  alias MishkaCommerce.Delivery.{Couriers, ShipmentLine}
+  alias MishkaCommerce.Delivery.{Couriers, Shipment, ShipmentLine}
   alias MishkaCommerce.Helpers.Shapes
   alias MishkaCommerce.Orders.OrderLine
 
   @impl true
   def load(_query, _opts, _context),
-    do: [:site_id, :delivery, :ship_to, :customer_name, parcels: [:lines]]
+    do: [:site_id, :delivery, :ship_to, :customer_name]
 
   @impl true
   def calculate(orders, _opts, _context) do
-    lines = lines(Enum.map(orders, & &1.id))
-    Enum.map(orders, &facts(&1, Map.get(lines, &1.id, [])))
+    ids = Enum.map(orders, & &1.id)
+    lines = lines(ids)
+    parcels = parcels(ids)
+    Enum.map(orders, &facts(&1, Map.get(lines, &1.id, []), Map.get(parcels, &1.id, [])))
   end
 
   defp lines(ids) do
@@ -32,13 +34,26 @@ defmodule MishkaCommerce.Delivery.Calculations.ToPack do
     |> Ash.Query.filter(order_id in ^ids and delivered)
     |> Ash.Query.select([:id, :order_id, :quantity, :delivered | ShipmentLine.kept()])
     |> Ash.Query.sort(position: :asc)
+    |> of_each_order()
+  end
+
+  defp parcels(ids) do
+    Shipment
+    |> Ash.Query.filter(order_id in ^ids and state != :opened)
+    |> Ash.Query.select([:id, :order_id, :site_id, :state])
+    |> Ash.Query.load(:lines)
+    |> of_each_order()
+  end
+
+  defp of_each_order(query) do
+    query
     |> Ash.Query.set_context(%{shared: %{private: %{multitenancy: :bypass_all}}})
     |> Ash.read!(authorize?: false)
     |> Enum.group_by(& &1.order_id)
   end
 
-  defp facts(%{delivery: delivery} = order, lines) do
-    left = MishkaCommerce.Delivery.Helpers.Parcels.left(lines, order.parcels)
+  defp facts(%{delivery: delivery} = order, lines, parcels) do
+    left = MishkaCommerce.Delivery.Helpers.Parcels.left(lines, parcels)
     to = GoesTo.of(order)
     pickup = Shapes.at(delivery, :pickup)
 

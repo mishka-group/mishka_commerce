@@ -115,13 +115,16 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.FulfilmentTest do
     [%{id: line}] = now(world, :sale).lines
     view = open(site)
     next(view, world, :sale)
-    page = fill(view, "pack", %{"units" => %{line => "2"}})
-    assert page =~ "1 item left"
+    fill(view, "pack", %{"units" => %{line => "2"}})
+    assert shown(view) =~ "1 item left"
     assert [%{lines: [%{quantity: 2}]}] = parcels(world, :sale)
     assert now(world, :sale).stage == :paid
 
     next(view, world, :sale)
-    assert fill(view, "pack", %{"units" => %{line => "9"}}) =~ "left to pack"
+
+    assert fill(view, "pack", %{"units" => %{line => "9"}}) =~
+             "Somebody packed a part of this meanwhile"
+
     assert length(parcels(world, :sale)) == 1
   end
 
@@ -186,8 +189,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.FulfilmentTest do
     end
 
     view = open(site)
-    for name <- [:unpaid, :held], do: refute(render(view) =~ World.thing(world, name).number)
+    for name <- [:unpaid, :held], do: refute(shown(view) =~ World.thing(world, name).number)
     assert lane(view, "hold") =~ World.thing(world, :held).number
+    lane(view, "waits")
+    assert shown(view) =~ World.thing(world, :packed).number
+    assert shown(view) =~ "no tracking number"
+    refute shown(view) =~ "left"
     refute has_element?(view, "button[phx-value-event=next_step]")
   end
 
@@ -255,7 +262,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.FulfilmentTest do
     assert bowl =~ "4" and bowl =~ "1 order"
     assert mug =~ "3" and mug =~ "2 orders"
     paper = site |> admin_conn(@hands) |> get(@path <> "/list") |> html_response(200)
-    assert paper =~ "Pick list" and paper =~ "Mug"
+    assert paper =~ "Pick list"
+    assert paper =~ "mug"
     refute paper =~ World.thing(world, :one).number
   end
 
@@ -313,6 +321,14 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.FulfilmentTest do
     {:ok, kind} = Mail.Kind.fetch("shipped", site.id)
     refute Mail.Templates.on?(kind, Mail.Templates.of("shipped", site.id))
   end
+
+  defp shown(view),
+    do:
+      view
+      |> render()
+      |> text_of("[data-testid=commerce-fulfilment-page]")
+      |> Enum.join(" ")
+      |> String.replace(["\u2068", "\u2069"], "")
 
   defp text_of(html, selector) do
     html

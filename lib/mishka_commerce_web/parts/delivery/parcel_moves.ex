@@ -30,6 +30,7 @@ defmodule MishkaCommerceWeb.Parts.Delivery.ParcelMoves do
 
   @most 100
   @row [:to_pack, :picked_up, :weight_unit, parcels: [:pieces, :moves]]
+  @parcel [:lines, :pieces, :parts, :place, :number, :order_state, :goes_to, :slip_lines]
   @undone %{open: :pack, take_back: :hand_over, not_arrived: :arrive}
 
   @doc "Whether `user` may do this kind of thing to an order (`MishkaCommerce.Permissions`)."
@@ -182,12 +183,13 @@ defmodule MishkaCommerceWeb.Parts.Delivery.ParcelMoves do
         )
   end
 
-  @doc "The parcels `ids` that `user` may read."
+  @doc "The parcels `ids` that `user` may read, with all that is printed of them."
   @spec parcels([String.t()], map()) :: [struct()]
   def parcels(ids, %{site_id: site_id} = user) do
     Shipment
     |> Ash.Query.filter(id in ^ids)
     |> Ash.Query.for_read(Reader.action(site_id, :read, :master_read), %{}, Reader.opts(user))
+    |> Ash.Query.load(@parcel)
     |> Ash.read!()
   end
 

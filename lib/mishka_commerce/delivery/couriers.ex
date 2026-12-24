@@ -14,9 +14,9 @@ defmodule MishkaCommerce.Delivery.Couriers do
 
   require Ash.Query
 
+  alias MishkaCommerce.{Amount, Failure, PluginRun, Plugins, Settings}
   alias MishkaCommerce.Delivery.{Box, Request, ShipmentLine}
   alias MishkaCommerce.Delivery.Calculations.GoesTo
-  alias MishkaCommerce.{Failure, PluginRun, Plugins, Settings}
   alias MishkaCommerce.Helpers.Shapes
   alias MishkaCommerce.Orders.{Order, OrderLine}
   alias MishkaCommerce.Plugin.Carrier
@@ -126,7 +126,7 @@ defmodule MishkaCommerce.Delivery.Couriers do
           not match?({:ok, {:ok, _offers}}, answer),
           do: plugin.info().label
 
-    %{offers: Enum.sort_by(offers, & &1.price, MishkaCommerce.Amount), failed: failed}
+    %{offers: Enum.sort_by(offers, & &1.price, Amount), failed: failed}
   end
 
   @doc "Buys the label, and answers what the parcel keeps of it."

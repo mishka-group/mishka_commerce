@@ -120,6 +120,7 @@ defmodule MishkaCommerce.Delivery.Fragments.ToSendTable do
       filters do
         filter :lane, :tabs do
           default "pack"
+          include_all false
           options &Lane.options/1
           counts &__MODULE__.counted/2
 

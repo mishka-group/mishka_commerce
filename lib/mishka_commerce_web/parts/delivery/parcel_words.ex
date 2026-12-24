@@ -186,8 +186,8 @@ defmodule MishkaCommerceWeb.Parts.Delivery.ParcelWords do
   ## What was heard of it
 
   @doc "One thing that was heard of a parcel, for the list on its page."
-  @spec scan(struct()) :: map()
-  def scan(%{kind: kind, place: place, words: words, at: at, by: by} = event) do
+  @spec scan(struct(), map()) :: map()
+  def scan(%{kind: kind, place: place, words: words, at: at, by: by} = event, _state) do
     {title, icon, tone} = heard_as(kind)
 
     %{
