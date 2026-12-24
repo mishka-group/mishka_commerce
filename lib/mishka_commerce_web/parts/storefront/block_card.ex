@@ -52,6 +52,10 @@ defmodule MishkaCommerceWeb.Parts.Storefront.BlockCard do
     "commerce-order" =>
       {gettext_noop("Order"), gettext_noop("Where the order behind a link of an email is"),
        "receipt", :detail},
+    "commerce-order-track" =>
+      {gettext_noop("Parcels"),
+       gettext_noop("How far each parcel is, or where and with which code to fetch it"), "truck",
+       :list},
     "commerce-order-lines" =>
       {gettext_noop("What an order holds"), gettext_noop("Its products and what it comes to"),
        "list", :list},

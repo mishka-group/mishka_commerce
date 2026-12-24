@@ -47,6 +47,9 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderWords do
   def delivery(%{state: :ended}), do: Design.entry(:delivery, :cancelled)
   def delivery(%{state: :on_hold}), do: Design.entry(:delivery, :on_hold)
 
+  def delivery(%{payment_state: :refunded, stage: stage}) when stage in [:placed, :paid, :packed],
+    do: Design.entry(:delivery, :money_back)
+
   def delivery(%{step_key: key, step_label: "" <> label, stage: stage})
       when key not in @core and stage in [:paid, :packed],
       do: Design.pill(:info, label)

@@ -69,7 +69,9 @@ defmodule MishkaCommerce.Delivery.Facts do
     end
   end
 
-  defp sender(%{legal_name: name, address: address, home_country: home, phone: phone}),
+  @doc "Where the parcels of the store come from, as a courier is told."
+  @spec sender(struct()) :: map()
+  def sender(%{legal_name: name, address: address, home_country: home, phone: phone}),
     do: %{name: name, address: address, country: home, phone: phone}
 
   @doc "The zone a country is in, with its rates on offer: its own, or the one of every other country."

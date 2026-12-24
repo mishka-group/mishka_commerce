@@ -1,0 +1,93 @@
+<section
+  :for={link <- behind(assigns)}
+  :if={link.parcels != []}
+  {@rest}
+  data-role="commerce-order-track"
+  aria-label={t("Your parcels")}
+  class="flex flex-col gap-4 text-fg dark:text-fg-dark"
+>
+  <article
+    :for={parcel <- link.parcels}
+    data-role="commerce-parcel"
+    class="flex flex-col gap-5 rounded-2xl border border-edge p-5 sm:p-6 dark:border-edge-dark"
+  >
+    <header class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+      <div class="min-w-0">
+        <p :if={parcel.title} class="text-sm font-semibold text-dim dark:text-dim-dark">
+          <bdi>{parcel.title}</bdi>
+        </p>
+        <h2 class="text-xl leading-snug font-bold break-words">{parcel.state}</h2>
+      </div>
+      <p :if={parcel.expected} class="text-sm text-dim dark:text-dim-dark">
+        {t("Expected on")}
+        <strong class="text-fg dark:text-fg-dark"><bdi>{parcel.expected}</bdi></strong>
+      </p>
+    </header>
+    <ol :if={parcel.stops != []} class="grid gap-3 sm:grid-cols-4 sm:gap-2">
+      <li
+        :for={stop <- parcel.stops}
+        class={[
+          "flex flex-col border-s-4 ps-3 sm:border-s-0 sm:border-t-4 sm:ps-0 sm:pt-3",
+          stop.passed && "border-brand dark:border-brand-dark",
+          !stop.passed && "border-edge text-dim dark:border-edge-dark dark:text-dim-dark"
+        ]}
+      >
+        <span class={["text-sm", stop.passed && "font-semibold"]}>
+          <bdi>{stop.label}</bdi><span class="sr-only">{if stop.passed,
+            do: t("done"),
+            else: t("still to come")}</span>
+        </span>
+        <span :if={stop.at} class="text-xs text-dim dark:text-dim-dark"><bdi>{stop.at}</bdi></span>
+        <span :if={stop.where} class="text-xs text-dim dark:text-dim-dark"><bdi>{stop.where}</bdi></span>
+      </li>
+    </ol>
+    <div :if={parcel.code} class="rounded-xl bg-sunk p-4 text-center dark:bg-sunk-dark">
+      <p class="text-sm text-dim dark:text-dim-dark">{t("Say this code at the shop")}</p>
+      <p class="text-3xl font-bold tracking-[0.3em]"><bdi>{parcel.code}</bdi></p>
+    </div>
+    <dl
+      :if={parcel.place || parcel.hours || parcel.courier || parcel.number}
+      class="flex flex-col gap-2 text-sm"
+    >
+      <div
+        :for={
+          {label, value} <- [
+            {t("Pickup place"), parcel.place},
+            {t("Hours"), parcel.hours},
+            {t("Courier"), parcel.courier},
+            {t("Tracking number"), parcel.number}
+          ]
+        }
+        :if={value}
+        class="flex justify-between gap-4"
+      >
+        <dt class="flex-none text-dim dark:text-dim-dark"><bdi>{label}</bdi></dt>
+        <dd class="min-w-0 text-end break-words"><bdi>{value}</bdi></dd>
+      </div>
+    </dl>
+    <a
+      :if={parcel.url}
+      href={parcel.url}
+      target="_blank"
+      rel="noopener noreferrer nofollow"
+      class="flex min-h-12 w-full items-center justify-center rounded-xl border border-fg px-6 text-base font-semibold dark:border-fg-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
+    >
+      {t("Follow it at the courier")}
+    </a>
+    <ul
+      class="flex flex-col border-t border-edge dark:border-edge-dark"
+      aria-label={t("In this parcel")}
+    >
+      <li
+        :for={line <- parcel.lines}
+        class="flex justify-between gap-4 border-b border-edge py-3 text-sm last:border-b-0 last:pb-0 dark:border-edge-dark"
+      >
+        <span class="min-w-0 break-words">
+          <bdi>{line.name}</bdi>
+          <span :if={line.note} class="block text-dim dark:text-dim-dark"><bdi>{line.note}</bdi></span>
+        </span>
+        <span class="flex-none whitespace-nowrap">&times;&nbsp;{line.quantity}</span>
+      </li>
+    </ul>
+  </article>
+</section>

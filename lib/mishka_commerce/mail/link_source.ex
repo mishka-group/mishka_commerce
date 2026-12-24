@@ -15,7 +15,7 @@ defmodule MishkaCommerce.Mail.LinkSource do
 
   alias MishkaCmsCore.Install.Extensions
   alias MishkaCmsCore.Runtime.PageSource
-  alias MishkaCommerce.Mail.{BehindLink, Kind, LinkPages, Links, Sample, Words}
+  alias MishkaCommerce.Mail.{BehindLink, Kind, LinkPages, Links, ParcelTrack, Sample, Words}
 
   @done %{
     pay: %{"failed" => :failed},
@@ -34,6 +34,11 @@ defmodule MishkaCommerce.Mail.LinkSource do
     field :where, String.t(), doc: "Where the order is, in one sentence."
     field :lines, list(), default: []
     field :rows, list(), default: []
+
+    field :parcels, list(struct()),
+      default: [],
+      doc: "What the order is sent in, each a `MishkaCommerce.Mail.ParcelTrack`."
+
     field :owed?, boolean(), default: false
     field :ways, list(), default: [], doc: "The ways to pay, `%{key:, label:}` each."
     field :pay, String.t(), doc: "The address where what is owed is paid."
@@ -76,6 +81,7 @@ defmodule MishkaCommerce.Mail.LinkSource do
       done: done,
       action: Links.press(:pay, key, language),
       where: Words.speaking(language, site_id, fn -> BehindLink.where(order) end),
+      parcels: Words.speaking(language, site_id, fn -> ParcelTrack.of(order) end),
       owed?: BehindLink.owed?(order),
       ways: ways,
       pay: if(ways != [], do: LinkPages.address(:pay, key, language, site_id))
@@ -115,6 +121,11 @@ defmodule MishkaCommerce.Mail.LinkSource do
       action: "#",
       lines: lines,
       rows: rows,
+      parcels:
+        if(kind == :order,
+          do: Words.speaking(language, site_id, fn -> ParcelTrack.sample(lines) end),
+          else: []
+        ),
       owed?: kind == :pay,
       ways: if(kind == :pay, do: [%{key: "card", label: "Card"}], else: [])
     )

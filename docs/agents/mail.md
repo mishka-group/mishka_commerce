@@ -49,8 +49,11 @@ Read this before you change `lib/mishka_commerce/mail/`, the page Emails, or hav
 12. Nothing here is in another language. Each English text is a key of the site, in `Area.words/0` and named on
     `runtime:translations:used_keys`. What the store wrote on the page Emails wins over its translation, and that over the English.
 
-13. No email a buyer must be able to stop goes out while the site does not show the page that stops it (`:no_stop_page`).
-14. A link between two of these pages is an `href` and never a `navigate`: the policy that lets a form lead to a provider is a header of the
+13. An email is written of the moment it leaves. Where more than one text may be true, `Kind` has them in `instead` and `mail/as_it_is.ex` picks: an
+    order that left is not told "we are packing it", and money given back by hand is not told "back the way you paid". A new promise in a text needs its line there.
+
+14. No email a buyer must be able to stop goes out while the site does not show the page that stops it (`:no_stop_page`).
+15. A link between two of these pages is an `href` and never a `navigate`: the policy that lets a form lead to a provider is a header of the
     page, and a `navigate` keeps the header of the page before.
 
 ## Traps

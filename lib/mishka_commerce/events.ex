@@ -198,6 +198,8 @@ defmodule MishkaCommerce.Events do
     "commerce:return:asked",
     "commerce:return:received",
     "commerce:shipment:moved",
+    "commerce:shipment:changed",
+    "commerce:shipment:quiet",
     "commerce:customer:erased",
     "commerce:segment:joined",
     "commerce:segment:left",

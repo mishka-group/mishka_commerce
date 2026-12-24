@@ -17,9 +17,19 @@ moduledoc of `MishkaCommerce.Delivery`; why it is so is in [ADR 0030](../adr/003
 | what every product page asks, kept in memory | `delivery/told.ex` |
 | which country is in which zone | `delivery/places.ex`, the only writer of `zone_country.ex` |
 | the rows | `shipping_zone.ex`, `shipping_rate.ex`, `pickup_point.ex`, `local_delivery.ex`, `box.ex`; lists and forms in `__fragments/` |
+| a parcel: what is in it, how far it is | `shipment.ex`, `shipment_line.ex`; its actions in `__fragments/parcel_moves.ex` |
+| what was heard of it | `tracking_event.ex`; the one door for a courier `tracking.ex` |
+| the order brought to where its parcels are, and the other way | `follow.ex`, `bring.ex`; which step the parcels stand for `__helpers/parcels.ex` |
+| the shelf | `leaving.ex`, the only caller of `Stock.ship/3` |
+| the courier's plugin asked for a label, a paper, news | `couriers.ex`; when a parcel is slow `quiet.ex` |
+| what plugins, webhooks and rules are told | `parcel_facts.ex`, `signals.ex` |
+| an order as a packer sees it, the lanes, the pick list | `to_send.ex`, `pick_row.ex`; its windows `pack_form.ex`, `number_form.ex`, `fetch_form.ex` |
+| the items sent again | `resend.ex` |
+| the pages of parcels | `live/admin/dashboard/fulfilment/`, `shipment/`; the papers `controllers/parcel_paper_controller.ex` with `shared/paper.ex` |
+| what the buyer sees of it | the block `priv/kit_src/commerce-order-track/`, its data in `storefront/pages.ex` and `delivery/__calculations/`; the emails `mail/parcel_moments.ex` |
 | the pages | `live/admin/dashboard/shipping/`, `shipping_zone/`; words, cells, moves and "Try a cart" in `parts/delivery/` |
 | the sample stores | `delivery/samples.ex` |
-| test verbs | `MishkaCommerce.Test.Delivery` |
+| test verbs | `MishkaCommerce.Test.Delivery`, `MishkaCommerce.Test.Parcels` |
 
 ## The calls, and what they promise
 
@@ -40,6 +50,21 @@ decides whether it is taxed. The delivery says no more about tax than its price.
 
 `subtotal` counts all the lines after their discounts, a file too: "free from 80" is about what the buyer spends.
 
+## A parcel
+
+Why it is so: [ADR 0100](../adr/0100-an-order-follows-its-parcels.md) (the order follows, the shelf), [0101](../adr/0101-who-packs-reads-the-order-through-a-window-of-its-own.md) (who reads
+what), [0102](../adr/0102-what-a-courier-says-is-written-once.md) (couriers), [0103](../adr/0103-sending-it-again-is-an-order-for-nothing.md) (sent again).
+
+| Call | Promise |
+|---|---|
+| `MishkaCommerce.pack_order(id, facts, opts)` | a parcel with all that is in none yet, or with `pieces: [%{line_id:, quantity:}]`. Refused for an order that may not go |
+| `hand_parcel_over`, `give_parcel(parcel, code)`, `take_parcel_back`, `mark_parcel_arrived`, `open_parcel` | the parcel, the order, the shelf, the news and the emails in one transaction |
+| `MishkaCommerce.Delivery.Tracking.heard(site_id, carrier, number, scans)` | what a courier says, written once. The only door for it |
+| `Orders.move`, `Orders.reached` | move the parcels of the order, through `Bring` |
+
+**For the returns (6.2):** `Delivery.ShipmentLine` says what the buyer really got (the lines of parcels that are `:delivered`), `:back` says a parcel came home and puts nothing
+on the shelf, and `commerce:shipment:moved` tells both. `Stock.put_back/3` is what puts it there, once somebody looked at it.
+
 ## What must stay true
 
 1. "Try a cart" and the checkout ask the same call. Nothing else works a price out.
@@ -53,6 +78,12 @@ decides whether it is taxed. The delivery says no more about tax than its price.
 8. No plugin is asked inside a transaction: `offers/2` and `choose/3` raise there when one would be.
 9. An undo of a form names the version its save made, so it never takes back what somebody else saved after it.
 10. What a plugin raised is told by `MishkaCommerce.Failure`, with no word of the buyer.
+11. Every write that touches a parcel locks its order first, then the parcel, then the stock.
+12. Pieces leave the shelf once and it never goes below zero (`parcels_at_once_test.exs` runs two packers on real connections).
+13. A scan that comes twice, late or in another order changes nothing twice.
+14. No name, address or tracking number of a buyer in an event, a log, telemetry or the event log.
+15. Who only packs sees no price, no email, no phone and no link of the buyer.
+16. The email of a parcel says what is in that parcel (`mail/parcel_letters_test.exs`), and no email says more than the parcels show at that moment (`mail/as_it_is.ex`).
 
 ## Traps
 
@@ -68,3 +99,8 @@ decides whether it is taxed. The delivery says no more about tax than its price.
   asks of every column a form of a plugin's struct writes, the second tells the seller.
 - `guardedstruct` hands the rows of `steps` back with atom keys once all are whole. A field that draws them goes through `Shapes.to_data/1`.
 - `Told` is dropped by a notice, so a test that changes a rate and asks `promise/1` waits for it with `:sys.get_state(Told)`.
+- `Follow.order/3` with `lock?: true` comes before any read a decision is made of. A read before it is of a moment that may be over.
+- `Follow.ask/2` runs before the transaction and its answer is handed on. A step nobody was asked about is refused in the transaction, and the person presses again.
+- `ToSend` is a resource on a table of another one. A column the packing needs is added there by hand, and `private?` when no page may read it.
+- A field policy hides `label_cost` with `Ash.ForbiddenField`: match on `%Money{}`, never on `nil`.
+- `parts` and `place` count without the opened parcels, `part` counts them. A buyer reads the first two.

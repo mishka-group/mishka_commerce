@@ -22,6 +22,7 @@ defmodule MishkaCommerce.Mail.Changes.Again do
     :email,
     :channel,
     :order_id,
+    :shipment_id,
     :customer_id,
     :request_id,
     :to,

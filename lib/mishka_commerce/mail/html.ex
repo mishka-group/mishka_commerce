@@ -225,7 +225,7 @@ defmodule MishkaCommerce.Mail.Html do
           style={"padding:8px 0;border-top:1px solid #ecebe6;font-size:14px;white-space:nowrap;color:#17161a;" <> edge(@far, 12)}
           valign="middle"
         >
-          <bdi>{line.amount}</bdi>
+          <bdi :if={line.amount}>{line.amount}</bdi>
         </td>
       </tr>
     </table>

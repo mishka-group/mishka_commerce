@@ -13,6 +13,7 @@ defmodule MishkaCommerce.Mail.Writer do
   The small words, "Total" or "See the order", are `MishkaCommerce.Mail.Words`.
   """
 
+  alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Mail, as: Mailer
   alias MishkaCmsCore.Runtime.Media.Derivatives
   alias MishkaCommerce.Catalogue.Look
@@ -31,6 +32,7 @@ defmodule MishkaCommerce.Mail.Writer do
           :language => String.t(),
           optional(:name) => String.t() | nil,
           optional(:order) => struct() | nil,
+          optional(:parcel) => struct() | nil,
           optional(:bought) => %{lines: [map()], rows: [map()]},
           optional(:customer) => struct() | nil,
           optional(:link) => String.t() | nil,
@@ -159,23 +161,27 @@ defmodule MishkaCommerce.Mail.Writer do
   def lines(%{items: false}, _about), do: []
   def lines(_kind, %{bought: %{lines: lines}}), do: lines
 
-  def lines(_kind, %{order: %{lines: lines, site_id: site_id}}) do
-    for line <- Enum.sort_by(lines, & &1.position) do
-      look = Look.kept(line.look)
+  def lines(kind, %{parcel: %{lines: lines, site_id: site_id}}) when kind.key != "delivered",
+    do: for(line <- lines, do: line(line, nil, site_id))
 
-      %{
-        name: line.name,
-        note: line.variant_name,
-        quantity: MishkaCmsCore.Localized.number(line.quantity),
-        amount: Amounts.line(line),
-        photo: photo((look && look.photo) || line.image, site_id),
-        color: (look && look.color) || "#e7e5de"
-      }
-      |> given()
-    end
-  end
+  def lines(_kind, %{order: %{lines: lines, site_id: site_id}}),
+    do:
+      for(line <- Enum.sort_by(lines, & &1.position), do: line(line, Amounts.line(line), site_id))
 
   def lines(_kind, _about), do: []
+
+  defp line(line, amount, site_id) do
+    look = Look.kept(line.look)
+
+    given(%{
+      name: line.name,
+      note: line.variant_name,
+      quantity: Localized.number(line.quantity),
+      amount: amount,
+      photo: photo((look && look.photo) || line.image, site_id),
+      color: (look && look.color) || "#e7e5de"
+    })
+  end
 
   @doc "The small picture of a line as an address that works outside the site."
   @spec photo(String.t() | nil, String.t()) :: String.t() | nil
@@ -192,6 +198,32 @@ defmodule MishkaCommerce.Mail.Writer do
   def rows(kind, %{bought: %{rows: rows}} = about),
     do: Enum.reject(rows ++ more(kind, about), &is_nil/1)
 
+  def rows(%{key: "shipped"}, %{order: %{} = order, parcel: %{} = parcel}) do
+    Enum.reject(
+      [
+        row(:order_number, order.number),
+        row(:parcel, part(parcel)),
+        row(
+          :courier,
+          [parcel.carrier_name, parcel.service] |> Enum.reject(&is_nil/1) |> Enum.join(", ")
+        ),
+        row(:tracking_number, parcel.tracking_number, true),
+        row(:expected, parcel.expected_at && Localized.date(parcel.expected_at))
+      ],
+      &is_nil/1
+    )
+  end
+
+  def rows(%{key: "pickready"} = kind, %{order: %{} = order, parcel: %{} = parcel} = about) do
+    said = [
+      row(:order_number, order.number),
+      row(:parcel, part(parcel)),
+      row(:pickup_code, parcel.code, true)
+    ]
+
+    Enum.reject(said ++ more(kind, about), &is_nil/1)
+  end
+
   def rows(kind, %{order: %{} = order} = about) do
     [
       row(:order_number, order.number),
@@ -207,6 +239,11 @@ defmodule MishkaCommerce.Mail.Writer do
   end
 
   def rows(_kind, _about), do: []
+
+  defp part(%{parts: parts}) when parts < 2, do: nil
+
+  defp part(%{place: place, parts: parts}),
+    do: Words.said(:parcel_of, part: Localized.number(place), parts: Localized.number(parts))
 
   defp differs(order), do: Amounts.said(order, :items) != Amounts.total(order)
 

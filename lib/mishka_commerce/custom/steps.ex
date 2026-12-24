@@ -38,6 +38,8 @@ defmodule MishkaCommerce.Custom.Steps do
   @order "admin:dashboard:commerce:order"
   @stock "admin:dashboard:commerce:stock"
 
+  @most_lines 5
+
   @typedoc "How a step went: done, or there was nothing to do it to."
   @type outcome :: {:ok, :done | :nothing} | {:error, String.t()}
 
@@ -62,6 +64,20 @@ defmodule MishkaCommerce.Custom.Steps do
         label: gettext("Add a tag to the buyer"),
         kind: :text,
         icon: "tag"
+      },
+      %{
+        key: "pack_first",
+        needs: :order_move,
+        label: gettext("Put it first in the list to pack"),
+        kind: :none,
+        icon: "bolt"
+      },
+      %{
+        key: "slip",
+        needs: :order_move,
+        label: gettext("Print a line on the packing slip"),
+        kind: :text,
+        icon: "print"
       },
       %{key: "note", label: gettext("Add a note to the order"), kind: :text, icon: "chat"},
       tell()
@@ -126,6 +142,17 @@ defmodule MishkaCommerce.Custom.Steps do
     end
   end
 
+  def run(%{"field" => "pack_first"}, _run, %{pack_first: true}, _rule), do: {:ok, :nothing}
+
+  def run(%{"field" => "pack_first"}, run, order, _rule),
+    do: to_pack(order, %{pack_first: true}, run)
+
+  def run(%{"field" => "slip", "value" => line}, run, %{slip_lines: lines} = order, _rule) do
+    if line in lines or length(lines) >= @most_lines,
+      do: {:ok, :nothing},
+      else: to_pack(order, %{slip_lines: lines ++ [line]}, run)
+  end
+
   def run(%{"field" => "note", "value" => words}, _run, order, _rule),
     do: order |> Happened.write(:note, %{by: :system, words: words}) |> told()
 
@@ -161,6 +188,9 @@ defmodule MishkaCommerce.Custom.Steps do
         {:error, gettext("The plugin of this step is off, or it stopped with an error.")}
     end
   end
+
+  defp to_pack(order, facts, run),
+    do: order |> Ash.update(facts, [action: :system_to_pack] ++ as(run)) |> told()
 
   defp answered(:ok), do: {:ok, :done}
 

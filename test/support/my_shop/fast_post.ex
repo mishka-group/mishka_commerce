@@ -28,6 +28,34 @@ defmodule MyShop.FastPost do
 
   def rates(_elsewhere), do: {:ok, []}
 
+  @impl true
+  def label(%{reference: id, service: service, request: request}) do
+    {:ok, offers} = rates(request)
+    %{name: name, price: cost} = Enum.find(offers, &(&1.service == service))
+    {:ok, %{ref: "label-" <> id, number: "FP" <> number(id), name: name, cost: cost}}
+  end
+
+  @impl true
+  def paper(%{number: number}), do: {:ok, %{type: "application/pdf", body: "%PDF-1.4 " <> number}}
+
+  @impl true
+  def page(number), do: "https://fast-post.example/follow/" <> number
+
+  @impl true
+  def scans(%{number: number}) do
+    {:ok,
+     [
+       %{
+         key: number <> "-1",
+         kind: :picked_up,
+         at: ~U[2026-07-31 14:20:00Z],
+         place: "Portland, OR"
+       }
+     ]}
+  end
+
+  defp number(id), do: id |> String.replace("-", "") |> String.slice(-12, 12) |> String.upcase()
+
   defp offer(service, name, takes, price),
     do: %{service: service, name: name, takes: takes, price: price}
 end

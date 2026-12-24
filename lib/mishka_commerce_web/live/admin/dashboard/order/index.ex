@@ -31,7 +31,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
 
   Each part is given the order, with its lines, as its record.
 
-  TODO: shipments and labels come with fulfilment (6.1), returns and what goes back on the shelf with 6.2, emails with 5.3.
+  Its parcels stand in the card Delivery for who may see them, each a link to its own page. The buttons of the order move all of them at once
+  (`MishkaCommerce.Delivery.Bring`).
+
+  TODO: returns and what goes back on the shelf come with 6.2.
   """
 
   use MishkaCmsCore.ExtensionLiveView
@@ -75,6 +78,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
   }
 
   alias MishkaCommerceWeb.Parts.Custom.FieldsCard
+  alias MishkaCommerceWeb.Parts.Delivery.ParcelWords
   alias MishkaCommerceWeb.Parts.Pay.NeedsRow
   alias MishkaCommerceWeb.Shared.{FormWindow, LiveSwitch, Refusal, StoreHost, StoreName}
   alias MishkaGervaz.Messages
@@ -82,6 +86,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
   alias MishkaGervaz.Toast
 
   @load [:lines, :step_label, :picked_up]
+  @parcel [:goes_to, :number, :parts, :place, :pieces, :moves, :weight_unit]
   @history "commerce-order-history"
   @notes "commerce-order-notes"
   @windows %{
@@ -112,7 +117,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
       |> Windows.attach()
       |> FormWindow.attach()
       |> Toast.attach()
-      |> LiveSwitch.tables(["orders", "payments"], &heard/1)
+      |> LiveSwitch.tables(["orders", "payments", "shipments"], &heard/1)
       |> found(id)
       |> asked_for(params)
 
@@ -157,11 +162,19 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
       desk: desk,
       banner: OrderBanner.of(order, desk),
       buyer: if(desk.can.customer, do: Desk.buyer(order)),
+      parcels: parcels(order, user),
       store: socket.assigns.all_sites && StoreName.of(site_id),
       zone: TimeZones.of(site_id)
     )
     |> assign_new(:press, fn -> Ash.UUID.generate() end)
     |> handed()
+  end
+
+  defp parcels(%{id: id, site_id: site_id}, user) do
+    case MishkaCommerce.parcels_of_order(id, actor: user, tenant: site_id, load: @parcel) do
+      {:ok, parcels} -> Enum.reject(parcels, &(&1.state == :opened))
+      {:error, _not_theirs} -> []
+    end
   end
 
   defp handed(%{assigns: %{order: order, desk: desk}} = socket) do
@@ -624,6 +637,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
       do: {:noreply, LivePage.heard_row(socket, message, %{}, &heard/1)}
 
   def handle_info(
+        {:commerce, "shipments", _moment, %{site_id: site_id}} = message,
+        %{assigns: %{order: %{site_id: site_id}}} = socket
+      ),
+      do: {:noreply, LivePage.heard_row(socket, message, %{}, &heard/1)}
+
+  def handle_info(
         {:commerce, "payments", _moment, %{site_id: site_id}} = message,
         %{assigns: %{order: %{site_id: site_id}}} = socket
       ),
@@ -785,6 +804,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
   defp to_do(%{state: :ended}), do: gettext("The order is canceled. Do not send it.")
   defp to_do(%{delivery: nil}), do: gettext("Nothing of it is sent.")
 
+  defp to_do(%{payment_state: :refunded, stage: stage}) when stage in [:placed, :paid, :packed],
+    do: gettext("All its money went back to the buyer, so nothing of it is to be sent.")
+
   defp to_do(%{state: :on_hold}),
     do: gettext("It is on hold. Release the hold before you pack it.")
 
@@ -801,7 +823,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
     do: gettext("It is ready. Press the button at the top when the buyer has it.")
 
   defp to_do(%{stage: :packed}),
-    do: gettext("It is packed. Press the button at the top when the parcel is gone.")
+    do: gettext("It is packed. Press the button at the top when the courier has all of it.")
 
   defp to_do(%{stage: :shipped}),
     do: gettext("It is on its way. Press the button at the top when it has arrived.")

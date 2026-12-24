@@ -29,6 +29,12 @@ defmodule MishkaCommerce.Mail.Kind do
       doc: "What it says first, in English, and its subject."
 
     field :text, String.t(), enforce: true, doc: "In English, with its words in braces."
+
+    field :instead, map(),
+      default: %{},
+      doc:
+        "Texts for an order the usual one is not true of, in English, by the case (`MishkaCommerce.Mail.AsItIs`)."
+
     field :goes, String.t(), enforce: true, doc: "When it goes, for the seller."
     field :icon, String.t(), default: "mail"
     field :group, String.t(), default: "other"
@@ -98,6 +104,17 @@ defmodule MishkaCommerce.Mail.Kind do
           key: "confirm",
           heading: "Thank you for your order",
           text: "We are packing it now. You get another email when it leaves.",
+          instead: %{
+            packing_to_fetch:
+              "We are packing it now. You get another email when you can pick it up.",
+            ready: "It is packed and waits for you at the shop.",
+            packed: "It is packed and leaves soon. You get another email when it does.",
+            a_part_left:
+              "A part of it is on its way to you already. You get another email when the rest leaves.",
+            on_its_way: "It is packed and on its way to you already.",
+            has_it: "You have it already. Keep this email as your receipt.",
+            nothing_to_send: "Nothing has to be sent. Keep this email as your receipt."
+          },
           label: gettext("Order confirmed"),
           goes: gettext("Right after the payment"),
           icon: "receipt",
@@ -140,6 +157,10 @@ defmodule MishkaCommerce.Mail.Kind do
           key: "refund",
           heading: "Your refund is sent",
           text: "The money goes back the way you paid. It can take up to 5 working days.",
+          instead: %{
+            by_hand:
+              "The shop gives you the money back by hand, such as by bank transfer or in cash. Ask us if you do not have it yet."
+          },
           label: gettext("Your refund is sent"),
           goes: gettext("When a refund is made"),
           icon: "undo",

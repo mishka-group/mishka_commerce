@@ -45,8 +45,8 @@ defmodule MishkaCommerce.TenantTest do
 
   alias MishkaCommerce.Buyers.{Segment, SegmentMember}
   alias MishkaCommerce.Custom.{Field, RecordType, Rule, RuleRun, TypeRecord}
-  alias MishkaCommerce.Delivery.{Box, LocalDelivery, PickupPoint}
-  alias MishkaCommerce.Delivery.{ShippingRate, ShippingZone, ZoneCountry}
+  alias MishkaCommerce.Delivery.{Box, LocalDelivery, PickupPoint, Shipment, ShipmentLine}
+  alias MishkaCommerce.Delivery.{ShippingRate, ShippingZone, ToSend, TrackingEvent, ZoneCountry}
 
   alias MishkaCommerce.Extend.{
     ApiKey,
@@ -223,6 +223,33 @@ defmodule MishkaCommerce.TenantTest do
 
   def row(Order, store), do: order(store)
   def row(FlowStep, %{site: site}), do: site.id |> Flow.steps() |> hd()
+
+  def row(ToSend, store), do: Ash.get!(ToSend, order(store).id, as_system(store))
+
+  def row(Shipment, store),
+    do:
+      parcel_row(Shipment, store, %{
+        order_id: order(store).id,
+        part: 1,
+        packed_at: DateTime.utc_now()
+      })
+
+  def row(ShipmentLine, store) do
+    parcel = row(Shipment, store)
+
+    parcel_row(ShipmentLine, store, %{
+      shipment_id: parcel.id,
+      order_line_id: Ash.UUID.generate(),
+      position: 0,
+      name: "Mug",
+      quantity: 1
+    })
+  end
+
+  def row(TrackingEvent, store) do
+    about = %{shipment_id: row(Shipment, store).id, kind: :packed, by: :person, key: "one"}
+    parcel_row(TrackingEvent, store, Map.put(about, :at, DateTime.utc_now()))
+  end
 
   def row(OrderLine, store) do
     %{lines: [line]} = Ash.load!(order(store), :lines, as_system(store))
@@ -434,6 +461,9 @@ defmodule MishkaCommerce.TenantTest do
     shelf = row(Shelf, store)
     MishkaCommerce.change_stock!(shelf, %{units: 3, kind: :start}, as_system(store))
   end
+
+  defp parcel_row(resource, %{site: %{id: id}}, facts),
+    do: Ash.Seed.seed!(resource, Map.put(facts, :site_id, id), tenant: id)
 
   defp as_system(%{site: %{id: site_id}}), do: [tenant: site_id, authorize?: false]
 

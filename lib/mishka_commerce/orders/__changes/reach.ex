@@ -4,13 +4,16 @@
 
 defmodule MishkaCommerce.Orders.Changes.Reach do
   @moduledoc """
-  Moves an order to a step of its store's flow: `how: :next` for a person, `:back` for Undo, `:any` for what a courier or the
-  money says (`MishkaCommerce.Orders.Helpers.Path.plan/4`).
+  Moves an order to a step of its store's flow: `how: :next` for a person, `:back` for Undo, `:any` for what the money or another
+  part of the shop says, `:follow` for where its parcels are (`MishkaCommerce.Orders.Helpers.Path.plan/4`).
 
   Before the transaction the order is read, and the plugins are asked: the plugin whose step it is
   (`c:MishkaCommerce.Plugin.FlowStep.ready/2`), then everybody who answers `commerce:order:before_step`. In it the order is
   locked and judged again, so of two who move it at once one does, and the other finds it there and changes nothing. One that
   stands somewhere else by then is refused.
+
+  Packed, Shipped and Delivered are the parcels' (`MishkaCommerce.Delivery.Bring`): who moves an order there packs what is left of it, hands it over, or says
+  that the buyer has it, and the order stands there because its parcels do.
 
   A step back asks nobody: it only takes back what was just done. Nor is anybody asked about the money
   (`MishkaCommerce.Resources.Changes.Ask.told/1`): it is there already.
@@ -20,6 +23,7 @@ defmodule MishkaCommerce.Orders.Changes.Reach do
 
   alias Ash.Changeset
   alias Ash.Error.Changes.InvalidChanges
+  alias MishkaCommerce.Delivery.Bring
   alias MishkaCommerce.Events
   alias MishkaCommerce.Orders.Changes.{Happened, Now}
   alias MishkaCommerce.Orders.{Facts, Flow, Signals}
@@ -51,16 +55,25 @@ defmodule MishkaCommerce.Orders.Changes.Reach do
     end
   end
 
-  defp may(changeset, %{site_id: site_id} = order, %{key: key} = step) do
+  defp may(changeset, order, step) do
+    case ask(order, step) do
+      :ok -> changeset
+      {:error, error} -> Changeset.add_error(changeset, error)
+    end
+  end
+
+  @doc "Asks the plugin whose step it is, and everybody who answers `commerce:order:before_step`. Before a transaction."
+  @spec ask(struct(), map()) :: :ok | {:error, Exception.t()}
+  def ask(%{site_id: site_id} = order, %{key: key} = step) do
     facts = Facts.of(order)
 
     with :ok <- FlowStep.ready(step, facts, site_id),
          {:ok, _context} <-
            Ask.ask(Events.order_before_step(), %{order: facts, step: key}, site_id, :step_key) do
-      changeset
+      :ok
     else
-      {:refuse, sentence} -> refused(changeset, sentence)
-      {:error, error} -> Changeset.add_error(changeset, error)
+      {:refuse, sentence} -> {:error, refusal(sentence)}
+      {:error, error} -> {:error, error}
     end
   end
 
@@ -69,9 +82,44 @@ defmodule MishkaCommerce.Orders.Changes.Reach do
     steps = Flow.steps_with(order)
 
     case Path.plan(how, steps, order, to(changeset)) do
-      {:ok, step} -> stands(changeset, step, steps, about(how, changeset, step, actor))
-      :there -> Changeset.set_context(changeset, %{order_step: :there})
-      {:refuse, sentence} -> refused(changeset, sentence)
+      {:ok, step} ->
+        brought(
+          changeset,
+          step,
+          steps,
+          about(how(how, steps, order, step), changeset, step, actor),
+          {how, actor}
+        )
+
+      :there ->
+        Changeset.set_context(changeset, %{order_step: :there})
+
+      {:refuse, sentence} ->
+        refused(changeset, sentence)
+    end
+  end
+
+  defp how(:follow, steps, %{step_key: at}, step) do
+    keys = Enum.map(steps, & &1.key)
+
+    if Enum.find_index(keys, &(&1 == step.key)) < Enum.find_index(keys, &(&1 == at)),
+      do: :back,
+      else: :any
+  end
+
+  defp how(how, _steps, _order, _step), do: how
+
+  defp brought(changeset, step, steps, about, {:follow, _actor}),
+    do: stands(changeset, step, steps, about)
+
+  defp brought(%{data: order} = changeset, step, steps, about, {how, actor}) do
+    case Bring.parcels(
+           order,
+           if(how == :back, do: {:back, order.step_key}, else: step.key),
+           actor
+         ) do
+      :ok -> stands(changeset, step, steps, about)
+      {:error, error} -> Changeset.add_error(changeset, error)
     end
   end
 
@@ -140,10 +188,7 @@ defmodule MishkaCommerce.Orders.Changes.Reach do
 
   defp opts(%{data: %{site_id: site_id}}), do: [tenant: site_id, authorize?: false]
 
-  defp refused(changeset, sentence) do
-    Changeset.add_error(
-      changeset,
-      InvalidChanges.exception(fields: [:step_key], message: sentence)
-    )
-  end
+  defp refused(changeset, sentence), do: Changeset.add_error(changeset, refusal(sentence))
+
+  defp refusal(sentence), do: InvalidChanges.exception(fields: [:step_key], message: sentence)
 end

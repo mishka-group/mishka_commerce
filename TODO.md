@@ -18,15 +18,23 @@ grep -rn "# TODO" lib
 
 ## Custom fields and rules
 
-- A rule cannot wait for: "an order has a note", "a parcel is slow", since nothing tells them. Hide cash on delivery, a support task, and first in
-  the list to pack are no steps, since nothing is behind them. Each is a line in `Moments` or `Steps` when its lane lands (#57).
+- A rule cannot wait for "an order has a note", since nothing tells it. Hide cash on delivery and a support task are no steps, since nothing is
+  behind them. Each is a line in `Moments` or `Steps` when its lane lands (#57).
 - The export of the list of fields and of rules, and the import of records of a type, come with the Io lane (8.1).
 - `commerce:fields:records`, a plugin that brings a kind of record of its own, is not told yet (#56).
 - A custom field is no filter of the list of orders.
 
+## Fulfilment and One parcel
+
+- The pick list is by name: the stock keeps no place on a shelf (#44).
+- No hour of the courier on the page: no setting of a store says when one comes (#44).
+- "Export" of One parcel comes with the Io lane (8.1) (#45).
+- What came back goes on the shelf, or money goes back, with the returns (6.2). Until then a person counts it in on Stock.
+- The core of Commerce ships no real courier, so a store without a plugin types each number (#45).
+
 ## The menu
 
-- Each lane puts its own pages under the parent of #3's table: Live view and Reports under Overview; Fulfilment,
+- Each lane puts its own pages under the parent of #3's table: Live view and Reports under Overview;
   Returns and Abandoned carts under Orders; Segments under Customers; Tax and Payouts under
   Payments; Stores and Plan and
   usage under Settings.
@@ -67,7 +75,6 @@ grep -rn "# TODO" lib
 
 - Listed, switched and worded, and sent by nobody until their lane: "Your return is approved" (6.2), the three of a cart (6.3) and "Your data
   file" (6.4). Each is one call of `Mail.post/3`, and then `later: true` goes from `Mail.Kind.own/0` (#54).
-- "Track the parcel" leads to the order until a parcel has an address to follow it at: lane 6.1 (#54).
 - "Notices for your team" has two of the four of the board. A return and a payout tell nothing yet (6.2, 7.1), and a dispute is no event
   a plugin hears (#54).
 - What came back and what was opened are known only through a plugin of the provider: the core's mailer has no event for them (ADR 0051).
@@ -107,15 +114,12 @@ grep -rn "# TODO" lib
 
 ## Orders
 
-- Drawn when their lane lands, and by nothing until then. Fulfilment (6.1): parcels, labels and tracking in the card Delivery, "Ship now" and
-  "Buy labels". Returns (6.2): the tile "Returns to answer", the tab's returned orders, "Back in stock" of a refund, store credit instead of
+- Drawn when their lane lands, and by nothing until then. Returns (6.2): the tile "Returns to answer", the tab's returned orders, "Back in stock" of a refund, store credit instead of
   money. On the page of an order: "Send the receipt again" and "Tell the buyer", which are `send_letter_again/1` and `Mail.post/3` now. Import / Export (8.1).
   Invoices: a plugin adds them to Documents (`Plugin.OrderDocument`).
 - Tax that was told to a tax service is not told again after an order is changed: `pay/tax_registration.ex` has no call for a
   correction. Lane 7.1, before a store collects tax through a service.
 - The search of the orders reads every row (about a second with 100,000 orders). A trigram index needs `pg_trgm`, which a host has to allow.
-- An order the buyer has already is done once it is paid, and its pieces stay "held" like those of every order that was sent: they leave
-  the shelf with fulfilment (6.1).
 - The tax of an order that is handed over is asked with the store's country alone: a store has no address in parts, and a tax service of
   the United States wants a postcode. It is refused with that reason until Settings holds one.
 - New order takes one product; more are added with "Change this order".
@@ -217,9 +221,9 @@ grep -rn "# TODO" lib
 
 ## Shipping and One shipping zone
 
-- Drawn when their lane lands, and by nothing until then. Fulfilment (6.1): the parcels of 30 days, what buyers paid beside what
+- Drawn when their lane lands, and by nothing until then. The page Shipping (#43), whose parcels are there now: the parcels of 30 days, what buyers paid beside what
   the postage cost, the days promised and real, "Latest parcels", the card "A parcel to", the cost of a label in "Try a cart", the
-  card about customs, "Buy label" and "Open Fulfilment" of a courier, "Insure parcels".
+  card about customs, "Insure parcels".
   Import / Export (8.1). How many visitors come from a country with no zone: Reports (7.x).
 - "Picked %" of a rate, the share of buyers who took it, needs orders: Reports (7.x) counts `delivery.key` of the snapshots. The line
   "Courier" of the card "This zone" needs a courier of a zone, and a rate has none (ADR 0030): lane 6.1, once a label is bought for it.

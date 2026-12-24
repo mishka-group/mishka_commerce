@@ -81,14 +81,29 @@ defmodule MishkaCommerce.Delivery do
     live_prices: "commerce.delivery.live_prices",
     show_takes: "commerce.delivery.show_takes",
     same_day: "commerce.delivery.same_day",
-    free_line: "commerce.delivery.free_line"
+    free_line: "commerce.delivery.free_line",
+    slip_with_label: "commerce.delivery.slip_with_label",
+    signature: "commerce.delivery.signature",
+    signature_from: "commerce.delivery.signature_from",
+    quiet_days: "commerce.delivery.quiet_days",
+    unseen_days: "commerce.delivery.unseen_days"
   }
 
   @typedoc "A switch of the store's delivery."
-  @type switch :: :pickup | :live_prices | :show_takes | :same_day | :free_line
+  @type switch ::
+          :pickup
+          | :live_prices
+          | :show_takes
+          | :same_day
+          | :free_line
+          | :slip_with_label
+          | :signature
 
-  @doc "The setting a switch of the delivery is kept under."
-  @spec key(switch()) :: String.t()
+  @typedoc "A number of the store's delivery."
+  @type amount :: :signature_from | :quiet_days | :unseen_days
+
+  @doc "The setting a switch or a number of the delivery is kept under."
+  @spec key(switch() | amount()) :: String.t()
   def key(switch), do: Map.fetch!(@switches, switch)
 
   @doc "Whether the store has a switch of its delivery on."

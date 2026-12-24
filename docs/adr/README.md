@@ -84,5 +84,9 @@ first ones were written with the plan in `docs/plan/`.
 | [0082](0082-a-call-is-signed-with-its-time.md) | A call is signed with its time, and its secret can be renewed | extend |
 | [0083](0083-a-secret-is-sealed-for-its-place.md) | A secret is sealed for its place: the store, the resource and the field | all |
 | [0090](0090-sales-are-money-in-less-money-out-on-its-own-day.md) | Sales are the money that came less what went back, each on its own day | numbers, orders, pages of money |
+| [0100](0100-an-order-follows-its-parcels.md) | An order follows its parcels, and its pieces leave the shelf with them | delivery, orders, stock |
+| [0101](0101-who-packs-reads-the-order-through-a-window-of-its-own.md) | Who packs reads the order through a window of its own | delivery, permissions |
+| [0102](0102-what-a-courier-says-is-written-once.md) | What a courier says is written once, and the furthest wins | delivery, plugins |
+| [0103](0103-sending-it-again-is-an-order-for-nothing.md) | Sending the items again is an order for nothing | delivery, orders |
 
 Take the highest number you can see on every open branch and add one.

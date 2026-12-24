@@ -51,7 +51,7 @@ defmodule MishkaCommerce.Mail.Letter do
   alias MishkaCmsCore.Accounts.Types.Email
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
   alias MishkaCommerce.Mail.Changes.{Again, InTime, Send, TryOut}
-  alias MishkaCommerce.Mail.{Moments, Why}
+  alias MishkaCommerce.Mail.{Moments, ParcelMoments, Why}
   alias MishkaCommerce.Permissions
   alias MishkaCommerce.Resources.Changes.LinkKey
   alias MishkaCommerce.Resources.Types.Language
@@ -66,6 +66,7 @@ defmodule MishkaCommerce.Mail.Letter do
     :once,
     :channel,
     :order_id,
+    :shipment_id,
     :customer_id,
     :request_id,
     :to,
@@ -210,6 +211,12 @@ defmodule MishkaCommerce.Mail.Letter do
       argument :signal, :term, allow_nil?: false
       run Moments
     end
+
+    action :system_told_parcel do
+      description "A parcel moved: whoever waits for it is written to."
+      argument :signal, :term, allow_nil?: false
+      run ParcelMoments
+    end
   end
 
   policies do
@@ -225,7 +232,8 @@ defmodule MishkaCommerce.Mail.Letter do
              :system_heard,
              :system_give_up,
              :system_forget,
-             :system_told
+             :system_told,
+             :system_told_parcel
            ]) do
       forbid_if always()
     end
@@ -283,6 +291,7 @@ defmodule MishkaCommerce.Mail.Letter do
     end
 
     attribute :order_id, :uuid, public?: true
+    attribute :shipment_id, :uuid, public?: true, description: "The parcel it is about."
     attribute :customer_id, :uuid, public?: true
 
     attribute :request_id, :uuid,
@@ -390,8 +399,11 @@ defmodule MishkaCommerce.Mail.Letter do
     from MishkaCommerce.Orders.Signals do
       on :order_placed, :when_placed, action: :system_told, delivery: @by_job
       on :order_money, :when_paid, action: :system_told, delivery: @by_job
-      on :order_moved, :when_moved, action: :system_told, delivery: @by_job
       on :order_changed, :when_changed, action: :system_told, delivery: @by_job
+    end
+
+    from MishkaCommerce.Delivery.Signals do
+      on :shipment_moved, :when_parcel_moved, action: :system_told_parcel, delivery: @by_job
     end
 
     from MishkaCommerce.Stock.WaitingSignals do

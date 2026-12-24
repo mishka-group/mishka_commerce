@@ -43,6 +43,7 @@ A module that is a plain mishka_installer hook on the event runs too, for every 
 | `commerce:order:before_change` | now | `order`; `change`: `:hold`, `:release`, `:go_on_unpaid` or `:cancel` | nothing | refused on `state`; the order stays as it is |
 | `commerce:email:before_send` | now | `email`: its key; `language`; `order`, or nil; `subject`; `body`: the text without the greeting and the items | `subject`, `body` | the email is not sent, and the seller reads the sentence in "What was sent". Asked in the job of the email, again at each try |
 | `commerce:order:before_refund` | now | `order`; `amount`: how much is about to go back | nothing | no money goes back, and the person reads the sentence |
+| `commerce:shipment:before_label` | now | `shipment`: a `MishkaCommerce.Delivery.ParcelFacts`; `carrier`; `service` | nothing | no label is bought, and the person reads the sentence |
 | `commerce:extend:before_switch_off` | now | `plugin`: the key of the plugin a person is about to turn off in this store | nothing | it stays on, and the person reads the sentence. When the plugin itself fails here, it is turned off all the same |
 
 `order` is a `MishkaCommerce.Orders.Facts`: its ids, amounts, states and lines, the country it goes to and the key of the way it is sent. It
@@ -76,7 +77,6 @@ What an order takes, ships or gives back is not asked here.
 |---|---|---|---|
 | `commerce:refund:before_send` | not yet | 6.2 refunds | nothing |
 | `commerce:return:before_accept` | not yet | 6.2 returns | nothing |
-| `commerce:shipment:before_label` | not yet | 6.1 shipments | nothing |
 | `commerce:io:before_import` | not yet | 8.1 import and export | `rows` |
 | `commerce:io:before_export` | not yet | 8.1 import and export | `rows` |
 | `commerce:store:before_close` | not yet | 7.4 stores | nothing |
@@ -141,6 +141,9 @@ notice by changing the same record, leave those alone, or you and the rule call 
 | `commerce:order:step_done` | now | `order`; `step`: the one it reached; `from`: the one before; `reached`: which of `:paid`, `:packed`, `:shipped` and `:delivered` it came past, whatever the store put between them | it moved on |
 | `commerce:order:changed` | now | `order` | it was held, let go, cancelled, or went a step back |
 | `commerce:order:refunded` | now | `order` | more of its money went back, `refunded` in all |
+| `commerce:shipment:moved` | now | `shipment`: the `MishkaCommerce.Delivery.ParcelFacts`; `from`: the state before, nil for a new one | it was packed, handed over, out for delivery, delivered, lost, came back, or was opened again. Once for each, however often a courier says it |
+| `commerce:shipment:changed` | now | `shipment` | it has another courier or another number |
+| `commerce:shipment:quiet` | now | `shipment` | nothing was heard of it for the days the store set. Once, until something is heard of it |
 | `commerce:store:created` | now | `store` | a site was made a store |
 | `commerce:store:paused` | now | `store` | the store stopped selling |
 | `commerce:store:opened` | now | `store` | it sells |
@@ -150,6 +153,8 @@ notice by changing the same record, leave those alone, or you and the rule call 
 | `commerce:segment:joined` | now | `segment`: its `id` and `name`; `customer_id` | a buyer fits a segment that did not hold them, seen when the segment is refreshed |
 | `commerce:segment:left` | now | the same | a buyer of the segment does not fit any more |
 | `commerce:payment:accepted` | now | `payment`: the `MishkaCommerce.Pay.Payment` | a person of the store had the order placed for money that came after its attempt had ended or was replaced |
+
+A `shipment` never has a name, an address or the number to follow it with: such a number opens a page of the courier with the address on it.
 
 `back_for_buyer` and `confirm_buyer` carry no address, by design. Who sends that mail reads it as the mail leaves, with
 `MishkaCommerce.Stock.letter/2`, which answers `:silent` when the owner of the address has stopped meanwhile.
@@ -164,7 +169,6 @@ notice by changing the same record, leave those alone, or you and the rule call 
 | `commerce:payout:failed` | not yet | 7.1 payouts |
 | `commerce:return:asked` | not yet | 6.2 returns |
 | `commerce:return:received` | not yet | 6.2 returns |
-| `commerce:shipment:moved` | not yet | 6.1 shipments |
 | `commerce:customer:erased` | not yet | 6.4 privacy |
 | `commerce:store:closed` | not yet | 7.4 stores |
 | `commerce:plan:changed` | not yet | 7.4 plan |

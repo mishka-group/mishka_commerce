@@ -8,7 +8,8 @@ defmodule MishkaCommerceWeb.FormTemplates.SecretsTest do
   what the socket is sent later, not the log, not the crash report of the page.
 
   A person's own data is sensitive too, but its form has to show it to be corrected: `personal/1` names those fields,
-  and any other sensitive field has to be a secret.
+  and any other sensitive field has to be a secret. The code of a pickup is among them: the buyer says it at the counter,
+  it opens one parcel and nothing of the store, and who types it has to see it. No log or event holds it.
   """
 
   use MishkaCommerce.ConnCase, async: false
@@ -190,6 +191,8 @@ defmodule MishkaCommerceWeb.FormTemplates.SecretsTest do
 
   defp personal(MishkaCommerce.Buyers.Customer),
     do: [:name, :local_name, :email, :phone, :tax_number]
+
+  defp personal(MishkaCommerce.Delivery.FetchForm), do: [:code]
 
   defp personal(MishkaCommerce.Buyers.Address),
     do: [:name, :line1, :line2, :city, :region, :postcode, :phone]

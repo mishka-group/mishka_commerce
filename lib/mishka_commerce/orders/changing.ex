@@ -43,6 +43,8 @@ defmodule MishkaCommerce.Orders.Changing do
   alias MishkaCommerce.Amount
   alias MishkaCommerce.Buyers.Customer
   alias MishkaCommerce.Carts.Snapshot
+  alias MishkaCommerce.Delivery.Follow
+  alias MishkaCommerce.Delivery.Helpers.Parcels
   alias MishkaCommerce.Helpers.Shapes
   alias MishkaCommerce.Orders.{Bill, Counting, GivingBack, Order, Paying}
   alias MishkaCommerce.Orders.Helpers.Path
@@ -107,18 +109,48 @@ defmodule MishkaCommerce.Orders.Changing do
     do:
       {:refuse, gettext("Money of this order went back already, so it is not changed any more.")}
 
-  def may(%{total: total}) do
-    if Money.zero?(total),
-      do: {:refuse, gettext("This order costs nothing, so it is not changed.")},
-      else: :ok
+  def may(%{total: total} = order) do
+    cond do
+      Money.zero?(total) -> {:refuse, gettext("This order costs nothing, so it is not changed.")}
+      order.stage != :placed and parcels(order) != [] -> {:refuse, a_part_packed()}
+      true -> :ok
+    end
   end
+
+  defp a_part_packed,
+    do:
+      gettext(
+        "A part of this order is packed already. Open its parcel first, or give money back."
+      )
+
+  defp parcels(%{id: id, site_id: site_id}), do: id |> Follow.parcels(site_id) |> Parcels.there()
 
   @doc """
   Whether the address of the order can still be corrected. That goes on until it leaves: a packed one too, while the delivery costs the
   same there.
   """
   @spec may_move(struct()) :: :ok | {:refuse, String.t()}
-  def may_move(%{stage: :packed} = order), do: may(%{order | stage: :paid})
+  def may_move(%{stage: stage} = order) when stage in [:paid, :packed] do
+    parcels = parcels(order)
+
+    cond do
+      Enum.any?(parcels, &(&1.state != :packed)) ->
+        {:refuse, gettext("A part of this order left already, so the address stays as it is.")}
+
+      Enum.any?(parcels, & &1.label_ref) ->
+        {:refuse,
+         gettext(
+           "The label is bought for this address already. Open the parcel and pack it again."
+         )}
+
+      parcels == [] ->
+        may(order)
+
+      true ->
+        may(%{order | stage: :placed})
+    end
+  end
+
   def may_move(order), do: may(order)
 
   @doc "What the order will be and cost once it is changed. Nothing is written."

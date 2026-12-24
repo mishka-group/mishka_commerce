@@ -67,5 +67,36 @@ defmodule MishkaCommerce.Delivery.Domain do
       define :remove_box, action: :remove
       define :restore_box, action: :restore
     end
+
+    resource MishkaCommerce.Delivery.Shipment do
+      define :list_parcels, action: :read
+      define :get_parcel, action: :read, get_by: [:id]
+      define :master_get_parcel, action: :master_get, get_by: [:id]
+      define :parcels_of_order, action: :of_order, args: [:order_id]
+      define :pack_order, action: :pack, args: [:order_id]
+      define :open_parcel, action: :open
+      define :hand_parcel_over, action: :hand_over
+      define :take_parcel_back, action: :take_back
+      define :give_parcel, action: :give, args: [:code]
+      define :mark_parcel_arrived, action: :arrive
+      define :mark_parcel_not_arrived, action: :not_arrived
+      define :mark_parcel_lost, action: :lose
+      define :mark_parcel_back, action: :come_back
+      define :track_parcel, action: :track, args: [:tracking_number]
+      define :weigh_parcel, action: :weigh
+      define :want_parcel_label, action: :want_label
+      define :buy_parcel_label, action: :buy_label, args: [:from, :service]
+      define :settle_parcel, action: :settle
+      define :ask_about_parcel, action: :ask_courier
+      define :report_parcel, action: :report, args: [:words]
+    end
+
+    resource MishkaCommerce.Delivery.ShipmentLine
+    resource MishkaCommerce.Delivery.TrackingEvent
+    resource MishkaCommerce.Delivery.ToSend
+    resource MishkaCommerce.Delivery.PickRow
+    resource MishkaCommerce.Delivery.PackForm
+    resource MishkaCommerce.Delivery.NumberForm
+    resource MishkaCommerce.Delivery.FetchForm
   end
 end

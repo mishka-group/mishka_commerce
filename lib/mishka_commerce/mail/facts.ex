@@ -21,6 +21,7 @@ defmodule MishkaCommerce.Mail.Facts do
 
     field :order_id, String.t(), derives: "validate(optional=[uuid])"
     field :customer_id, String.t(), derives: "validate(optional=[uuid])"
+    field :shipment_id, String.t(), derives: "validate(optional=[uuid])"
     field :request_id, String.t(), derives: "validate(optional=[uuid])"
     field :to, String.t(), derives: "sanitize(trim) validate(optional=[string, max_len=320])"
     field :name, String.t(), derives: "sanitize(trim) validate(optional=[string, max_len=200])"

@@ -1,0 +1,484 @@
+<%!--
+SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+
+SPDX-License-Identifier: Apache-2.0
+--%>
+
+<RecordPage.not_here
+  :if={is_nil(@parcel)}
+  title={missing_title(@missing)}
+  text={missing_text(@missing)}
+  back={gettext("Fulfilment")}
+  navigate={path(@socket, "/admin/dashboard/commerce/fulfilment")}
+  testid="commerce-parcel-not-here"
+/>
+
+<div :if={@parcel} class="mk-page flex flex-col gap-4" data-testid="commerce-parcel-page">
+  <Components.design_styles
+    nonce={assigns[:csp_nonce]}
+    page={__MODULE__}
+    user={@current_user}
+    counts={assigns[:sidebar_counts]}
+  />
+  <Components.page_head
+    title={ParcelWords.title(@parcel)}
+    live_held={@live_held}
+    crumbs={[
+      %{label: gettext("Commerce"), navigate: path(@socket, "/admin/dashboard/commerce")},
+      %{
+        label: gettext("Fulfilment"),
+        navigate: path(@socket, "/admin/dashboard/commerce/fulfilment")
+      },
+      %{label: @parcel.number}
+    ]}
+    testid="commerce-parcel-head"
+  >
+    <:pill>
+      <Components.pill entry={ParcelWords.pill(@parcel)} testid="commerce-parcel-pill" />
+      <Components.chip
+        :if={@parcel.tracking_number}
+        class={Components.mono_font()}
+        testid="commerce-parcel-number-chip"
+      >
+        <bdi>{@parcel.tracking_number}</bdi>
+      </Components.chip>
+      <Components.chip :if={@parcel.test} icon="beaker">{gettext("Test order")}</Components.chip>
+      <Components.store_label :if={@store} name={@store} />
+    </:pill>
+    <:sub>{ParcelWords.about(@parcel)}</:sub>
+    <:actions>
+      <Slots.actions name={Events.shipment_actions()} user={@user} record={@parcel} />
+      <Components.action_button
+        :if={@parcel.state != :opened}
+        icon="print"
+        href={path(@socket, ParcelPaperController.path([@parcel.id]))}
+        target="_blank"
+        data-testid="commerce-parcel-papers"
+      >
+        {papers(@parcel)}
+      </Components.action_button>
+      <Components.action_button
+        :if={:open in @desk.can}
+        icon="undo"
+        phx-click="ask_open"
+        disabled={@busy != nil}
+        data-testid="commerce-parcel-open"
+      >
+        {gettext("Open it again")}
+      </Components.action_button>
+      <Components.action_button
+        :if={:order in @desk.can}
+        icon="receipt"
+        navigate={path(@socket, "/admin/dashboard/commerce/orders/#{@parcel.order_id}")}
+        data-testid="commerce-parcel-order"
+      >
+        {gettext("Open the order")}
+      </Components.action_button>
+      <Components.action_button
+        :if={@desk.next}
+        variant={:primary}
+        icon={@desk.next.icon}
+        class="max-[980px]:min-h-14 max-[980px]:w-full max-[980px]:text-base"
+        phx-click={@desk.next.event}
+        disabled={@busy != nil}
+        data-testid="commerce-parcel-next"
+      >
+        {@desk.next.label}
+      </Components.action_button>
+    </:actions>
+  </Components.page_head>
+
+  <Components.banner
+    :if={@parcel.state == :packed and ParcelDesk.why_not(@parcel) != nil}
+    tone={:bad}
+    icon="pause"
+    title={ParcelDesk.why_not(@parcel)}
+    testid="commerce-parcel-held"
+  >
+    {gettext("Do not send this parcel.")}
+  </Components.banner>
+  <Components.banner
+    :if={@parcel.moves == :quiet}
+    tone={:bad}
+    icon="clock"
+    title={silent_since(@parcel)}
+    testid="commerce-parcel-late"
+  >
+    {if @parcel.traced_at,
+      do: gettext("The courier was asked where it is."),
+      else: gettext("Ask the courier before the buyer asks you.")}
+    <:action :if={:ask in @desk.can}>
+      <Components.action_button
+        variant={:small}
+        phx-click="ask_courier"
+        disabled={@busy != nil}
+        data-testid="commerce-parcel-ask-courier"
+      >
+        {gettext("Ask the courier")}
+      </Components.action_button>
+    </:action>
+  </Components.banner>
+  <Components.banner
+    :if={:settle in @desk.can}
+    tone={:warn}
+    icon="box"
+    title={gettext("The shelf had fewer when it left")}
+    testid="commerce-parcel-short"
+  >
+    {gettext("Count what is there under Stock. Then take the items of this parcel off the shelf.")}
+    <:action>
+      <Components.action_button
+        variant={:small}
+        phx-click="settle"
+        data-testid="commerce-parcel-settle"
+      >
+        {gettext("Take them off now")}
+      </Components.action_button>
+    </:action>
+  </Components.banner>
+
+  <.live_component
+    module={Table}
+    id={@ids.way}
+    resource={Shipment}
+    current_user={@user}
+    fixed_filters={%{parcel: @parcel.id}}
+  />
+
+  <div class="grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] items-start gap-4 max-[1180px]:grid-cols-1">
+    <div class="flex min-w-0 flex-col gap-4">
+      <Components.card
+        title={gettext("What happened")}
+        sub={gettext("The newest is first.")}
+        testid="commerce-parcel-scans-card"
+      >
+        <:tools :if={:refresh in @desk.can}>
+          <Components.action_button
+            variant={:small}
+            phx-click="refresh"
+            disabled={@busy != nil}
+            data-testid="commerce-parcel-refresh"
+          >
+            {if @busy == :refresh, do: gettext("Asking…"), else: gettext("Ask for new scans")}
+          </Components.action_button>
+        </:tools>
+        <.live_component
+          module={Table}
+          id={@ids.scans}
+          resource={TrackingEvent}
+          current_user={@user}
+          fixed_filters={%{shipment: @parcel.id}}
+        />
+      </Components.card>
+
+      <Components.card
+        title={gettext("In the box")}
+        sub={in_the_box(@parcel)}
+        testid="commerce-parcel-lines"
+      >
+        <ul class="m-0 flex list-none flex-col gap-2 p-0">
+          <li
+            :for={line <- @parcel.lines}
+            class="flex items-center gap-3 rounded-xl border border-[#f0efea] bg-[#fbfaf7] px-3 py-2"
+            data-testid="commerce-parcel-line"
+          >
+            <Components.swatch look={line.look} size={36} />
+            <span class="min-w-0 flex-1">
+              <span class="block text-[13px] font-bold [overflow-wrap:anywhere] text-[#17161a]">
+                <bdi>{line.name}</bdi>
+              </span>
+              <span class="block text-[11px] font-medium text-[#6f6d68]">
+                {MishkaCommerce.Helpers.Bidi.dotted([line.variant_name, line.sku])}
+              </span>
+            </span>
+            <span class={["text-sm font-semibold", Components.space_font()]}>
+              × {Localized.number(line.quantity)}
+            </span>
+          </li>
+        </ul>
+        <p
+          :if={@desk.left > 0}
+          class="mt-2.5 mb-0 rounded-xl border border-[#f3e3b8] bg-[#fdf8ea] px-3 py-2.5 text-xs font-semibold text-[#8a5a00]"
+          data-testid="commerce-parcel-left"
+        >
+          {gettext("{$items} of the order in no parcel yet.", items: OrderWords.items(@desk.left))}
+        </p>
+        <div :if={@desk.others != []} class="mt-3" data-testid="commerce-parcel-others">
+          <h3 class="m-0 mb-1.5 text-xs font-bold text-[#5c5a54]">
+            {gettext("The other parcels of this order")}
+          </h3>
+          <.link
+            :for={other <- @desk.others}
+            navigate={path(@socket, ParcelWords.path(other))}
+            class="flex items-center justify-between gap-3 py-1.5 text-[12.5px] font-semibold text-[#17161a]"
+          >
+            {gettext("Parcel {$number}", number: Localized.number(other.part))}
+            <Components.pill entry={ParcelWords.pill(Map.put(other, :moves, other.state))} />
+          </.link>
+        </div>
+      </Components.card>
+    </div>
+
+    <div class="flex min-w-0 flex-col gap-4">
+      <Components.card title={gettext("Goes to")} testid="commerce-parcel-to">
+        <address class="text-[13px] leading-relaxed font-semibold text-[#3a382f] not-italic">
+          <div :for={line <- OrderWords.address(%{ship_to: @parcel.goes_to})}>
+            <bdi>{line}</bdi>
+          </div>
+        </address>
+        <p :if={@parcel.way == :pickup} class="m-0 mt-2 text-xs font-medium text-[#6f6d68]">
+          {gettext("The buyer comes for it, and says the code of their email.")}
+        </p>
+      </Components.card>
+
+      <Components.card
+        :if={@parcel.way == :sent}
+        title={gettext("The label")}
+        testid="commerce-parcel-label"
+      >
+        <Components.facts lines>
+          <:fact label={gettext("Courier")}>
+            <bdi>{@parcel.carrier_name || gettext("None yet")}</bdi>
+          </:fact>
+          <:fact :if={@parcel.service} label={gettext("Service")}>
+            <bdi>{@parcel.service}</bdi>
+          </:fact>
+          <:fact :if={@parcel.weight_grams} label={gettext("Weight")}>
+            {Margin.weight(@parcel.weight_grams, @parcel.weight_unit)}
+          </:fact>
+          <:fact :if={@parcel.box_name} label={gettext("Box")}>
+            <bdi>{@parcel.box_name}</bdi>
+          </:fact>
+          <:fact :if={cost(@parcel)} label={gettext("Postage")}>{cost(@parcel)}</:fact>
+          <:fact :if={@parcel.tracking_number} label={gettext("Tracking number")}>
+            <bdi
+              id="commerce-parcel-number-text"
+              class={["[overflow-wrap:anywhere] select-all", Components.mono_font()]}
+            >{@parcel.tracking_number}</bdi>
+          </:fact>
+        </Components.facts>
+        <p
+          :if={@parcel.label_trouble}
+          class="mt-2.5 mb-0 text-xs font-bold text-[#a23a52]"
+          role="status"
+          data-testid="commerce-parcel-trouble"
+        >
+          {@parcel.label_trouble}
+        </p>
+        <p :if={@parcel.label_wanted_at} class="mt-2.5 mb-0 text-xs font-bold text-[#4f4bcc]">
+          {gettext("The label is being bought.")}
+        </p>
+        <div class="mt-3 flex flex-wrap gap-2">
+          <Components.action_button
+            :if={@parcel.tracking_number}
+            variant={:small}
+            icon="copy"
+            phx-click={
+              JS.dispatch("mishka:copy",
+                to: "#commerce-parcel-number-text",
+                detail: %{text: @parcel.tracking_number}
+              )
+            }
+            data-testid="commerce-parcel-copy"
+          >
+            {gettext("Copy the number")}
+          </Components.action_button>
+          <Components.action_button
+            :if={@parcel.tracking_url}
+            variant={:small}
+            icon="ext"
+            href={@parcel.tracking_url}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {gettext("At the courier")}
+          </Components.action_button>
+          <Components.action_button
+            :if={:print in @desk.can}
+            variant={:small}
+            icon="print"
+            href={path(@socket, ParcelPaperController.label_path(@parcel.id))}
+            target="_blank"
+            data-testid="commerce-parcel-print"
+          >
+            {gettext("Print the label")}
+          </Components.action_button>
+          <Components.action_button
+            :if={:label in @desk.can and is_nil(@offers)}
+            variant={:small}
+            icon="tag"
+            phx-click="offers"
+            disabled={@busy != nil}
+            data-testid="commerce-parcel-offers"
+          >
+            {if @busy == :offers, do: gettext("Asking…"), else: gettext("Buy a label")}
+          </Components.action_button>
+          <Components.action_button
+            :if={:number in @desk.can}
+            variant={:small}
+            icon="edit"
+            phx-click={FormWindow.open(@ids.number)}
+            aria-haspopup="dialog"
+            data-testid="commerce-parcel-number"
+          >
+            {if @parcel.tracking_number,
+              do: gettext("Change the number"),
+              else: gettext("Type the number")}
+          </Components.action_button>
+        </div>
+        <div
+          :if={@offers && :label in @desk.can}
+          class="mt-3 flex flex-col gap-2"
+          data-testid="commerce-parcel-offer-list"
+        >
+          <button
+            :for={{offer, at} <- Enum.with_index(@offers.offers)}
+            type="button"
+            phx-click="buy"
+            phx-value-at={at}
+            disabled={@busy != nil}
+            class="flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-xl border border-[#e4e2db] bg-white px-3 text-start text-[12.5px] font-bold hover:bg-[#fbfaf7] disabled:cursor-default disabled:opacity-60"
+            data-testid="commerce-parcel-offer"
+          >
+            <bdi>{offer_words(offer, false)}</bdi>
+            <span :if={:cost in @desk.can}>{Amount.words(offer.price)}</span>
+          </button>
+          <p :if={@offers.offers == []} class="m-0 text-xs font-semibold text-[#8a5a00]">
+            {gettext(
+              "No courier offers a label for this parcel. Type the number of one you bought."
+            )}
+          </p>
+          <p :for={name <- @offers.failed} class="m-0 text-xs font-semibold text-[#a23a52]">
+            {gettext("{$courier} did not answer.", courier: name)}
+          </p>
+        </div>
+      </Components.card>
+
+      <Components.card
+        :if={:order in @desk.can and @desk.letter}
+        title={gettext("What the buyer sees")}
+        sub={gettext("A page of your shop, not of the courier.")}
+        testid="commerce-parcel-buyer"
+      >
+        <div class="flex flex-wrap gap-2">
+          <Components.action_button
+            :if={:mail in @desk.can}
+            variant={:small}
+            icon="mail"
+            phx-click="mail_again"
+            data-testid="commerce-parcel-mail"
+          >
+            {gettext("Email the link again")}
+          </Components.action_button>
+          <Components.action_button
+            :if={@desk.page}
+            variant={:small}
+            icon="ext"
+            href={@desk.page}
+            target="_blank"
+            rel="noopener"
+            data-testid="commerce-parcel-view"
+          >
+            {gettext("View the page")}
+          </Components.action_button>
+        </div>
+      </Components.card>
+
+      <Slots.place name={Events.shipment_side()} user={@user} record={@parcel} />
+
+      <Components.card
+        :if={
+          Enum.any?([:lose, :come_back, :report], &(&1 in @desk.can)) or @desk.resend != :no or
+            @parcel.reported
+        }
+        title={gettext("Something went wrong")}
+        sub={gettext("Lost, late or broken. The order keeps a note of what you did.")}
+        testid="commerce-parcel-wrong"
+      >
+        <p :if={@parcel.reported} class="m-0 mb-2.5 text-[12.5px] font-semibold text-[#3a382f]">
+          {gettext("Reported:")} <bdi>{@parcel.reported}</bdi>
+        </p>
+        <div class="flex flex-col gap-2">
+          <Components.action_button
+            :if={:report in @desk.can}
+            class="w-full"
+            icon="flag"
+            phx-click="ask_report"
+            disabled={@busy != nil}
+            data-testid="commerce-parcel-report"
+          >
+            {gettext("Report a problem")}
+          </Components.action_button>
+          <Components.action_button
+            :if={:lose in @desk.can}
+            class="w-full"
+            icon="warn"
+            phx-click="ask_lost"
+            data-testid="commerce-parcel-lost"
+          >
+            {gettext("It is lost")}
+          </Components.action_button>
+          <Components.action_button
+            :if={:come_back in @desk.can}
+            class="w-full"
+            icon="undo"
+            phx-click="ask_back"
+            data-testid="commerce-parcel-back"
+          >
+            {gettext("It came back")}
+          </Components.action_button>
+          <Components.action_button
+            :if={@desk.resend == :yes}
+            class="w-full"
+            icon="box"
+            phx-click="ask_resend"
+            data-testid="commerce-parcel-resend"
+          >
+            {gettext("Send the items again")}
+          </Components.action_button>
+          <Components.action_button
+            :if={@desk.resend == :done and :order in @desk.can}
+            class="w-full"
+            icon="receipt"
+            navigate={
+              path(@socket, "/admin/dashboard/commerce/orders/#{@parcel.resent_order_id}")
+            }
+            data-testid="commerce-parcel-resent"
+          >
+            {gettext("Open the order that sends them again")}
+          </Components.action_button>
+        </div>
+      </Components.card>
+    </div>
+  </div>
+
+  <.live_component
+    :if={:number in @desk.can}
+    module={FormWindow}
+    id={@ids.number}
+    resource={NumberForm}
+    current_user={@user}
+    title={gettext("The number of this parcel")}
+    sub={gettext("For a label you bought somewhere else.")}
+    icon="tag"
+    width={460}
+    save={gettext("Save")}
+    defaults={@number}
+  />
+  <.live_component
+    :if={@parcel.way == :pickup and @parcel.state == :packed}
+    module={FormWindow}
+    id={@ids.fetch}
+    resource={FetchForm}
+    current_user={@user}
+    title={gettext("Hand over {$number}", number: @parcel.number)}
+    sub={ParcelWords.at_the_counter(@parcel.order_money)}
+    icon="store"
+    width={460}
+    save={gettext("They have it")}
+    defaults={@fetch}
+  />
+
+  <Ask.window question={@question} />
+  <Toast.toasts toasts={@gervaz_toasts} ui={UIAdapter} />
+</div>

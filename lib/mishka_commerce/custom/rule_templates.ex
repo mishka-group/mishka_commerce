@@ -54,7 +54,7 @@ defmodule MishkaCommerce.Custom.RuleTemplates do
         why: gettext("A card in the parcel makes a buyer come back."),
         event: "order.paid",
         conditions: [asks("total", "over", large)],
-        steps: [does("note", gettext("Put a thank-you card in the parcel"))]
+        steps: [does("slip", gettext("Put a thank-you card in the parcel"))]
       },
       %{
         key: "small",
@@ -63,7 +63,7 @@ defmodule MishkaCommerce.Custom.RuleTemplates do
         why: gettext("They are packed in a minute."),
         event: "order.paid",
         conditions: [asks("total", "under", small(large))],
-        steps: [does("note", gettext("Small: pack this one first"))]
+        steps: [%{"field" => "pack_first"}]
       },
       %{
         key: "abroad",
@@ -72,7 +72,7 @@ defmodule MishkaCommerce.Custom.RuleTemplates do
         why: gettext("A parcel without the form comes back."),
         event: "order.paid",
         conditions: [asks("country", "not", home)],
-        steps: [does("note", gettext("Add the customs form"))]
+        steps: [does("slip", gettext("Add the customs form"))]
       },
       %{
         key: "first",
@@ -100,6 +100,15 @@ defmodule MishkaCommerce.Custom.RuleTemplates do
         event: "order.placed",
         conditions: [asks("way", "is", cash(parts))],
         steps: [%{"field" => "hold"}, does("note", gettext("Call the buyer first"))]
+      },
+      %{
+        key: "slow",
+        icon: "truck",
+        name: gettext("Tell the team when a parcel is slow"),
+        why: gettext("So you write to the buyer before they write to you."),
+        event: "shipment.slow",
+        conditions: [],
+        steps: [%{"field" => "tell"}]
       },
       %{
         key: "low",

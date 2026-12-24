@@ -51,6 +51,52 @@ defmodule MishkaCommerceWeb.FieldTypes.MoneyTest do
         do: assert({:error, _sentence} = hostile |> parse() |> Typed.validate(%{}))
   end
 
+  describe "a box where nothing is an answer" do
+    defp box(value, field) do
+      {module, function} = {MishkaCommerceWeb.UIAdapter, &Typed.render/2}
+
+      %{
+        __changed__: nil,
+        value: value,
+        state: %{},
+        module: module,
+        id: "price",
+        name: "form[price]",
+        placeholder: nil,
+        disabled: false,
+        phx_debounce: 300
+      }
+      |> function.(Map.merge(%{options: [currency: "USD"], required: true}, field))
+      |> Phoenix.LiveViewTest.rendered_to_string()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("input")
+    end
+
+    test "is empty while it is nothing, so what is typed stands alone" do
+      for nothing <- [0, Money.new(:USD, 0), Money.new(:USD, "0.00")] do
+        input = box(nothing, %{default: 0})
+        assert LazyHTML.attribute(input, "value") in [[], [""]]
+        assert LazyHTML.attribute(input, "placeholder") == ["0.00"]
+      end
+
+      assert %{default: 0}
+             |> then(&box(Money.new(:USD, "7.5"), &1))
+             |> LazyHTML.attribute("value") ==
+               ["7.50"]
+    end
+
+    test "is nothing again when it is emptied, and not a box somebody forgot" do
+      assert_same(
+        Typed.parse_params("", %{options: [currency: "USD"], default: 0}),
+        Money.new(:USD, 0)
+      )
+    end
+
+    test "shows a nothing somebody typed where it is no default" do
+      assert Money.new(:USD, 0) |> box(%{}) |> LazyHTML.attribute("value") == ["0.00"]
+    end
+  end
+
   test "the box shows an amount as it is typed" do
     assert Typed.text(Money.new(:USD, "1234.5"), "USD") == "1234.50"
     assert Typed.text(Money.new(:JPY, 20), "JPY") == "20"

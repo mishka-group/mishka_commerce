@@ -22,7 +22,7 @@ defmodule MishkaCommerce.Orders.Samples do
   alias MishkaCommerce.Amount
   alias MishkaCommerce.Buyers.Customer
   alias MishkaCommerce.Catalogue.{Look, Variant}
-  alias MishkaCommerce.Delivery.{PickupPoint, ShippingZone}
+  alias MishkaCommerce.Delivery.{ParcelSamples, PickupPoint, ShippingZone}
   alias MishkaCommerce.Dev.{Sample, Samples}
   alias MishkaCommerce.Helpers.{Days, Shapes}
   alias MishkaCommerce.Numbers.Rebuilding
@@ -138,6 +138,7 @@ defmodule MishkaCommerce.Orders.Samples do
     lines(row, order, world)
     attempt(row, order)
     history(row, order, way, sample)
+    ParcelSamples.of(order, way, row, sample)
   end
 
   defp way(row, placed, %{steps: steps, sample: %{store: %{key: key}, now: now}}) do
