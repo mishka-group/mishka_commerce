@@ -297,7 +297,23 @@ The numbered document a refund makes beside the invoice.
 The work between a paid order and its hand-over: pick, pack, wait for the courier, shown as lanes (#44).
 
 **Shipment**:
-One parcel of an order, followed to the door (#45).
+One parcel of an order, followed to the door (#45). The pages say parcel. An order may have several, and it follows them (ADR 0100).
+
+**Hand over**:
+The parcel leaves the store: the courier takes it, or the buyer does with their pickup code. It is the moment its pieces leave the shelf.
+
+**Opened again**:
+A packed parcel that was taken apart before it left. It counts for nothing any more, and its pieces are to pack.
+
+**Scan**:
+One thing a courier or a person said of a parcel, with its moment and place: `Delivery.TrackingEvent`.
+_Avoid_: status update
+
+**Slow parcel**:
+One on the road of which nothing was heard for the days the store set. The code says quiet.
+
+**Pickup code**:
+The digits in the email "ready to pick up" by which a buyer proves that the parcel is theirs.
 
 **Shipping zone**:
 A group of countries with its own rates (#43). A country is in one zone of a store at a time. "Every other country" is a member too.

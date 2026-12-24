@@ -32,9 +32,12 @@ defmodule MishkaCommerce.Mail.Plain do
   end
 
   defp line(%{note: note} = line) when note in [nil, ""],
-    do: "#{line.quantity} x #{line.name}  #{line.amount}"
+    do: "#{line.quantity} x #{line.name}" <> amount(line)
 
-  defp line(line), do: "#{line.quantity} x #{line.name} (#{line.note})  #{line.amount}"
+  defp line(line), do: "#{line.quantity} x #{line.name} (#{line.note})" <> amount(line)
+
+  defp amount(%{amount: nil}), do: ""
+  defp amount(%{amount: amount}), do: "  " <> amount
 
   defp row(%{label: label, value: value}), do: "#{label}: #{value}"
 

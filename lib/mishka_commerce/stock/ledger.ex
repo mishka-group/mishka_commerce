@@ -17,6 +17,8 @@ defmodule MishkaCommerce.Stock.Ledger do
 
   alias MishkaCommerce.Stock.{Levels, Places, StockLevel, StockMove}
 
+  @times 40
+
   @typedoc "A change at one place. `by` moves what is held or sold ahead with it."
   @type entry :: %{
           required(:variant_id) => String.t(),
@@ -288,12 +290,31 @@ defmodule MishkaCommerce.Stock.Ledger do
   defp other(:moved_in), do: :moved_out
   defp other(_by_hand), do: :correction
 
-  @doc "The moves a source wrote and nobody undid, so a job that runs again finds them."
+  @doc """
+  The moves a source wrote and nobody undid, so a job that runs again finds them. A source that was undone may write anew, under its id and which time it is
+  (`next/2`), at most #{@times} times.
+  """
   @spec of_source({String.t(), String.t()}, String.t()) :: [StockMove.t()]
   def of_source({type, id}, site_id) do
     StockMove
-    |> Ash.Query.filter(source_type == ^type and source_id == ^id and not undone)
+    |> Ash.Query.filter(source_type == ^type and source_id in ^each_time(id) and not undone)
     |> Ash.Query.sort(variant_id: :asc, location_id: :asc)
     |> Ash.read!(tenant: site_id, authorize?: false)
   end
+
+  @doc "The source as its next moves are written under, one that no move has yet."
+  @spec next({String.t(), String.t()}, String.t()) :: {String.t(), String.t()}
+  def next({type, id}, site_id) do
+    used =
+      StockMove
+      |> Ash.Query.filter(source_type == ^type and source_id in ^each_time(id))
+      |> Ash.Query.select([:source_id])
+      |> Ash.read!(tenant: site_id, authorize?: false)
+      |> MapSet.new(& &1.source_id)
+
+    unused = id |> each_time() |> Enum.find(id, &(&1 not in used))
+    {type, unused}
+  end
+
+  defp each_time(id), do: [id | Enum.map(2..@times, &"#{id}:#{&1}")]
 end

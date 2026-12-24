@@ -41,12 +41,26 @@ defmodule MishkaCommerce.Mail.Words do
     how_to_pay: "How to pay",
     pickup_place: "Pickup place",
     hours: "Hours",
+    pickup_code: "Your pickup code",
+    parcel: "Parcel",
+    parcel_of: "%{part} of %{parts}",
+    courier: "Courier",
+    tracking_number: "Tracking number",
+    expected: "Expected on",
     code: "Your code",
     cancelled: "This order was cancelled.",
     arrived: "It has arrived.",
     on_its_way: "It is on its way.",
     ready: "It is ready to be picked up.",
-    packing: "We are packing it."
+    packing: "We are packing it.",
+    parcel_number: "Parcel %{number}",
+    parcel_packed: "Packed",
+    parcel_on_its_way: "On its way",
+    parcel_out: "Out for delivery",
+    parcel_delivered: "Delivered",
+    parcel_fetched: "Picked up",
+    parcel_back: "It is on its way back to the shop.",
+    parcel_lost: "The courier cannot find it. The shop knows, and you hear from us."
   }
 
   @doc "A small word by its name, or the button of a kind by its English, in the language and for the site that are spoken (`speaking/3`)."
@@ -93,10 +107,10 @@ defmodule MishkaCommerce.Mail.Words do
 
   defp key(english), do: String.replace(english, ~r/\{([a-z][a-z0-9_]*)\}/, "%{\\1}")
 
-  @doc "What the page Translations has to have for one email: its heading, its text and its button."
+  @doc "What the page Translations has to have for one email: its heading, its texts and its button."
   @spec of(Kind.t()) :: [String.t()]
-  def of(%{heading: heading, text: text, button: button}),
-    do: Enum.uniq([key(heading), key(text), button])
+  def of(%{heading: heading, text: text, instead: instead, button: button}),
+    do: Enum.uniq([key(heading), key(text), button | Enum.map(Map.values(instead), &key/1)])
 
   @doc "What Commerce says by itself, in its emails and behind their links, for `c:MishkaCommerce.Area.words/0`."
   @spec all() :: [String.t()]

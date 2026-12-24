@@ -72,6 +72,8 @@ end
 | `commerce:order:timeline` | now | under "What happened" | the same | - |
 | `commerce:order:side` | now | the narrow column | the same | - |
 | `commerce:order:risk` | now | under the risk of the payment | the same | what you know of the risk. It holds nothing by itself |
+| `commerce:shipment:actions` | now | the head of One parcel | the `MishkaCommerce.Delivery.Shipment` | a button; with no look of its own its press runs `handle` |
+| `commerce:shipment:side` | now | the narrow column of One parcel | the same | who only packs opens this page: show no price and nothing of the buyer |
 | `commerce:customers:tiles` | now | the tiles over the list | none | - |
 | `commerce:customers:groups` | now | the groups over the list | none | - |
 | `commerce:customer:actions` | now | the head of One customer | the customer | a button; with no look of its own its press runs `handle` |
@@ -93,8 +95,6 @@ The page, or the spot on it, is not built. The names are fixed.
 
 | Place | Status |
 |---|---|
-| `commerce:shipment:actions` | not yet |
-| `commerce:shipment:side` | not yet |
 | `commerce:shipping:pickup` | now |
 | `commerce:shipping:local` | now |
 | `commerce:zone:side` | now |

@@ -12,7 +12,7 @@ defmodule MishkaCommerce.Mail.Sheet do
   Sheet
   ├── language, subject, heading, greeting, text
   ├── test          the line that says that it is a test, or none
-  ├── lines         what was bought          name, note, quantity, amount, photo, color
+  ├── lines         what was bought          name, note, quantity, amount (not of a parcel), photo, color
   ├── rows          label and value          strong for the total
   ├── code          label and value
   ├── button        label and href
@@ -35,7 +35,7 @@ defmodule MishkaCommerce.Mail.Sheet do
       field :name, String.t(), enforce: true
       field :note, String.t()
       field :quantity, String.t(), enforce: true
-      field :amount, String.t(), enforce: true
+      field :amount, String.t(), doc: "What it cost. None for what is in a parcel."
       field :photo, String.t(), doc: "The whole address of its picture."
       field :color, String.t(), default: "#e7e5de"
     end

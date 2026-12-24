@@ -6,7 +6,8 @@ defmodule MishkaCommerceWeb.Templates.Actions.NextStep do
   @moduledoc """
   The one next thing to do with a row, as its main button: "Pack it", "Mark as sent".
 
-      action :next_step, type: MishkaCommerceWeb.Templates.Actions.NextStep do
+      action :next_step do
+        type MishkaCommerceWeb.Templates.Actions.NextStep
         payload &MishkaCommerceWeb.Order.Table.next_step/1
       end
 

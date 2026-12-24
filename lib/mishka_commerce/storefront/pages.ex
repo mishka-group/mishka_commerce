@@ -95,7 +95,7 @@ defmodule MishkaCommerce.Storefront.Pages do
       title: "Your order",
       path: "#{@shop}/order/:token",
       description: nil,
-      blocks: ["commerce-order", "commerce-order-lines"]
+      blocks: ["commerce-order", "commerce-order-track", "commerce-order-lines"]
     },
     %{
       record: "commerce:pay_link",

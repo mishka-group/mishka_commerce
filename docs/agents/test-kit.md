@@ -130,6 +130,9 @@ answers, `message/4` and `worked/1` for what it sends, `assert_paid/3`. Nothing 
 money. `moves/3` takes it to a step, `now/2` and `history/2` read it, `assert_at/3` says where it stands. A plugin's step is proved with
 `MishkaCommerce.Test.FlowStepCase`, `MishkaCommerce.Test.OrderDocumentCase`.
 
+`import MishkaCommerce.Test.Parcels`: `bought/4` is an order of products of the store with a made-up address, `packs/4` puts it, or a part of it, in a parcel,
+`does/4` hands it over and the rest, `numbered/3` and `heard/3` are its courier, `assert_parcel/3` and `parcel/2` read it.
+
 ## What a visitor may not learn
 
 A new resource with a `public_` or `my_` read is walked by `test/mishka_commerce/visitor_leaks_test.exs`

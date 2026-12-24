@@ -22,6 +22,7 @@ defmodule MishkaCommerce.Extend.Outward do
     {"order.shipped", "order", [Events.order_step_done()]},
     {"order.delivered", "order", [Events.order_step_done()]},
     {"order.cancelled", "order", [Events.order_changed()]},
+    {"shipment.slow", "order", [Events.shipment_quiet()]},
     {"refund.created", "order", [Events.order_refunded()]},
     {"return.opened", "return", []},
     {"product.created", "product", [Events.product_created()]},
@@ -106,6 +107,11 @@ defmodule MishkaCommerce.Extend.Outward do
     {id, Map.get(order, :number), Map.merge(now, Map.take(payload, [:step, :from]))}
   end
 
+  defp record(%{shipment: %{id: shipment_id, order_id: "" <> id} = shipment}) do
+    facts = shipment |> Map.take([:part, :state]) |> Map.put(:shipment_id, shipment_id)
+    {id, Map.get(shipment, :order_number), facts}
+  end
+
   defp record(%{product: %{id: "" <> id} = product}), do: {id, nil, Map.take(product, [:status])}
 
   defp record(%{move: %{variant_id: "" <> id} = move}),
@@ -132,6 +138,7 @@ defmodule MishkaCommerce.Extend.Outward do
   def label("order.shipped"), do: gettext("The courier took the parcel")
   def label("order.delivered"), do: gettext("The buyer has it")
   def label("order.cancelled"), do: gettext("An order was cancelled")
+  def label("shipment.slow"), do: gettext("Nothing was heard of a parcel for days")
   def label("refund.created"), do: gettext("Money went back to a buyer")
   def label("return.opened"), do: gettext("A buyer asked to send something back")
   def label("product.created"), do: gettext("A product was added")

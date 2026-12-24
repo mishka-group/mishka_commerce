@@ -121,6 +121,8 @@ defmodule MishkaCommerce.Extend.Points do
     "commerce:return:asked" => gettext_noop("A buyer asked to send something back"),
     "commerce:return:received" => gettext_noop("A return arrived"),
     "commerce:shipment:moved" => gettext_noop("A parcel moved"),
+    "commerce:shipment:changed" => gettext_noop("A parcel has another courier or number"),
+    "commerce:shipment:quiet" => gettext_noop("Nothing was heard of a parcel for too long"),
     "commerce:customer:erased" => gettext_noop("A buyer was erased"),
     "commerce:segment:joined" => gettext_noop("A buyer joined a segment"),
     "commerce:segment:left" => gettext_noop("A buyer left a segment"),
@@ -158,7 +160,6 @@ defmodule MishkaCommerce.Extend.Points do
   }
 
   @not_yet ~w(
-    commerce:shipment:actions commerce:shipment:side
     commerce:returns:filters commerce:return:actions commerce:return:money commerce:return:side
     commerce:carts:recovery commerce:cart:actions commerce:cart:side
     commerce:stores:columns commerce:store:cards commerce:mobile:tabs commerce:mobile:return
@@ -169,10 +170,10 @@ defmodule MishkaCommerce.Extend.Points do
     commerce:fields:records
     commerce:plan:meters
     commerce:refund:before_send
-    commerce:return:before_accept commerce:shipment:before_label
+    commerce:return:before_accept
     commerce:store:before_close commerce:plan:before_change
     commerce:cart:left commerce:refund:sent commerce:payout:paid
-    commerce:payout:failed commerce:return:asked commerce:return:received commerce:shipment:moved
+    commerce:payout:failed commerce:return:asked commerce:return:received
     commerce:customer:erased commerce:store:closed commerce:plan:changed
   )
 

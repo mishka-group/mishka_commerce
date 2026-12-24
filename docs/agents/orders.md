@@ -33,7 +33,7 @@ Read this before you change `lib/mishka_commerce/orders/` or call it. Why it is 
 | the pages of orders (5.2) | `MishkaCommerce.list_orders/1`, `get_order/2`, `get_order_by_number/2`, `order_history/2`, `note_on_order/3`, `move_order/3`, `step_order_back/3`, `hold_order/3`, `release_order/2`, `let_order_go_on/3`, `cancel_order/3`, `place_order_by_hand/3`; the calculation `missing`; `Pay.late/2` for money that came after a cancel; `Orders.path/1` and `Orders.next/1` for the steps |
 | to have an order paid | `Pay.checkout_order/3`, with `test: order.test` and `state: order.state`. One that ended is refused |
 | money and changes, from anywhere | `MishkaCommerce.give_order_money_back/4` and `cancel_and_refund_order/3`: one press, one id, never inside a transaction; `Orders.Changing.change/3`; `Orders.Making.make/2`; `Orders.Paying.link/3` and `came/2` |
-| parcels (6.1) | `Orders.reached(order_id, "packed", site_id)`. It passes the steps before it, and said twice it changes nothing |
+| parcels | nothing: `Delivery.Follow` brings the order to where its parcels are, by `:system_follow`, and `:move` or `reached/3` moves the parcels (`Delivery.Bring`). See [delivery.md](delivery.md) |
 | what a buyer follows | `MishkaCommerce.my_orders/1`, `my_order/2`, `my_order_lines/2`, `Orders.progress/1` |
 | returns (6.2) | `Pay.refund/3`: the order counts its money again by itself. A refund kept as credit names the order (`Buyers.refund_as_credit/4`), so cancelling does not give it twice |
 | emails, numbers | the signals in `orders/signals.ex`, sent in the transaction of what happened, and the notices of `usage-rules/events.md` |

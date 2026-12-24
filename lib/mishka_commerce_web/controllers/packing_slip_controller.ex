@@ -21,10 +21,9 @@ defmodule MishkaCommerceWeb.PackingSlipController do
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
   alias MishkaCmsCore.ErrorsExceptions.NotFoundError
   alias MishkaCmsCore.Localized
-  alias MishkaCmsCore.Runtime.Languages
   alias MishkaCommerce.Helpers.{Shapes, TimeZones}
   alias MishkaCommerceWeb.Parts.Orders.{OrderMoves, OrderWords}
-  alias MishkaCommerceWeb.Shared.StoreName
+  alias MishkaCommerceWeb.Shared.{Paper, StoreName}
   alias MishkaCommerceWeb.SidebarMenu
 
   @most 100
@@ -86,12 +85,14 @@ defmodule MishkaCommerceWeb.PackingSlipController do
       to: address(order),
       sent: OrderWords.sent(order),
       lines: lines,
+      told: order.slip_lines,
       units: OrderWords.items(Enum.sum_by(lines, & &1.quantity))
     }
   end
 
   defp stop(%{test: true}), do: gettext("A test order. Do not send it.")
   defp stop(%{state: :ended}), do: gettext("Canceled. Do not send it.")
+  defp stop(%{payment_state: :refunded}), do: gettext("The money went back. Do not send it.")
   defp stop(%{state: :on_hold}), do: gettext("On hold. Do not send it yet.")
   defp stop(%{stage: :placed}), do: gettext("Not paid yet. Do not send it yet.")
   defp stop(_goes_on), do: nil
@@ -104,79 +105,38 @@ defmodule MishkaCommerceWeb.PackingSlipController do
   @doc false
   def sheet(assigns) do
     ~H"""
-    <!DOCTYPE html>
-    <html lang={@language} dir={Languages.direction(@language)}>
-      <head>
-        <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>{gettext("Packing slips")}</title>
-        <style nonce={@nonce}>
-          body { font: 14px/1.45 system-ui, sans-serif; color: #17161a; margin: 0; background: #f2f1ec; }
-          nav { position: sticky; top: 0; display: flex; gap: 12px; align-items: center; padding: 12px 20px; background: #fff; border-bottom: 1px solid #ecebe6; }
-          nav button { font: inherit; font-weight: 700; padding: 10px 18px; border-radius: 10px; border: 0; background: #17161a; color: #fff; cursor: pointer; }
-          article { background: #fff; max-width: 720px; margin: 20px auto; padding: 36px 40px; box-sizing: border-box; break-after: page; }
-          article:last-of-type { break-after: auto; }
-          header { display: flex; justify-content: space-between; gap: 20px; }
-          h1 { font-size: 22px; margin: 0; } h2 { font-size: 12px; margin: 0 0 4px; color: #5c5a54; }
-          address { font-style: normal; } section { margin-top: 24px; display: flex; gap: 40px; flex-wrap: wrap; }
-          ul { list-style: none; margin: 24px 0 0; padding: 0; } li { display: grid; grid-template-columns: 24px 52px 1fr 180px; gap: 8px; padding: 9px 0; border-bottom: 1px solid #d9d7d0; }
-          i { width: 16px; height: 16px; border: 1.5px solid #17161a; border-radius: 3px; }
-          small { color: #5c5a54; } .stop { font-weight: 700; border: 2px solid #8a5a00; color: #8a5a00; padding: 2px 8px; }
-          @media print { nav { display: none; } body { background: #fff; } article { margin: 0; padding: 0; max-width: none; } }
-        </style>
-      </head>
-      <body>
-        <nav>
-          <button type="button" id="print">{gettext("Print")}</button>
-          <span>{gettext("One page for each order. There is no price on it.")}</span>
-        </nav>
-        <article :for={slip <- @slips} data-testid="commerce-slip">
-          <header>
-            <div>
-              <h1>{slip.number}</h1>
-              <small>{gettext("Ordered on {$day}", day: slip.day)}</small>
-            </div>
-            <div><strong>{slip.store}</strong></div>
-          </header>
-          <p :if={slip.stop}><span class="stop">{slip.stop}</span></p>
-          <section>
-            <div>
-              <h2>{gettext("Goes to")}</h2>
-              <address>
-                <div :for={line <- slip.to}><bdi>{line}</bdi></div>
-              </address>
-            </div>
-            <div>
-              <h2>{gettext("How it is sent")}</h2>
-              <bdi>{slip.sent}</bdi>
-            </div>
-          </section>
-          <ul>
-            <li>
-              <small></small>
-              <small>{gettext("Units")}</small>
-              <small>{gettext("Item")}</small>
-              <small>{gettext("SKU")}</small>
-            </li>
-            <li :for={line <- slip.lines}>
-              <i></i>
-              <strong>{Localized.number(line.quantity)}</strong>
-              <div>
-                <bdi>{line.name}</bdi>
-                <div :if={line.variant_name not in [nil, ""]}>
-                  <small><bdi>{line.variant_name}</bdi></small>
-                </div>
-              </div>
-              <bdi>{line.sku}</bdi>
-            </li>
-          </ul>
-          <p><strong>{slip.units}</strong></p>
-        </article>
-        <script nonce={@nonce}>
-          document.getElementById("print").addEventListener("click", function () { window.print(); });
-        </script>
-      </body>
-    </html>
+    <Paper.sheets
+      title={gettext("Packing slips")}
+      note={gettext("One page for each order. There is no price on it.")}
+      language={@language}
+      nonce={@nonce}
+    >
+      <article :for={slip <- @slips} data-testid="commerce-slip">
+        <header>
+          <div>
+            <h1>{slip.number}</h1>
+            <small>{gettext("Ordered on {$day}", day: slip.day)}</small>
+          </div>
+          <div><strong>{slip.store}</strong></div>
+        </header>
+        <p :if={slip.stop}><span class="stop">{slip.stop}</span></p>
+        <section>
+          <div>
+            <h2>{gettext("Goes to")}</h2>
+            <address>
+              <div :for={line <- slip.to}><bdi>{line}</bdi></div>
+            </address>
+          </div>
+          <div>
+            <h2>{gettext("How it is sent")}</h2>
+            <bdi>{slip.sent}</bdi>
+          </div>
+        </section>
+        <Paper.items lines={slip.lines} />
+        <p :for={line <- slip.told}><bdi>{line}</bdi></p>
+        <p><strong>{slip.units}</strong></p>
+      </article>
+    </Paper.sheets>
     """
   end
 end

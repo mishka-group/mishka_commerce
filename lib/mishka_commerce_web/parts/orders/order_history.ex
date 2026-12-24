@@ -99,6 +99,54 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderHistory do
   defp event(:look_again, _event),
     do: {gettext("The risk is to be looked at again"), "shield", :warn}
 
+  defp event(:parcel, %{facts: %{"what" => "sent_again", "parcel" => part, "other" => other}}) do
+    {gettext("What was in parcel {$number} is sent again with {$order}",
+       number: Localized.number(part),
+       order: other
+     ), "box", :info}
+  end
+
+  defp event(:parcel, %{facts: %{"what" => "in_place_of", "other" => other}}),
+    do: {gettext("It is sent in place of a parcel of {$number}", number: other), "box", :info}
+
+  defp event(:parcel, %{facts: %{"what" => what, "parcel" => part}}),
+    do: parcel(what, Localized.number(part))
+
+  defp parcel("packed", part),
+    do: {gettext("Parcel {$number} was packed", number: part), "box", :info}
+
+  defp parcel("opened", part),
+    do: {gettext("Parcel {$number} was opened again", number: part), "undo", :mute}
+
+  defp parcel("picked_up", part),
+    do: {gettext("The courier has parcel {$number}", number: part), "truck", :info}
+
+  defp parcel("out", part),
+    do: {gettext("Parcel {$number} is on the van to the buyer", number: part), "truck", :info}
+
+  defp parcel("taken_back", part),
+    do: {gettext("Parcel {$number} did not leave after all", number: part), "undo", :mute}
+
+  defp parcel("not_arrived", part),
+    do: {gettext("Parcel {$number} did not arrive after all", number: part), "undo", :mute}
+
+  defp parcel(what, part) when what in ["delivered", "given"],
+    do: {gettext("The buyer has parcel {$number}", number: part), "check", :ok}
+
+  defp parcel("lost", part), do: {gettext("Parcel {$number} is lost", number: part), "warn", :bad}
+
+  defp parcel("back", part),
+    do: {gettext("Parcel {$number} came back", number: part), "undo", :warn}
+
+  defp parcel("asked", part),
+    do:
+      {gettext("The courier was asked where parcel {$number} is", number: part), "search", :info}
+
+  defp parcel(_reported, part),
+    do:
+      {gettext("The courier was told what went wrong with parcel {$number}", number: part),
+       "warn", :warn}
+
   defp money("held", _facts), do: {gettext("The money is held on the card"), "card", :info}
 
   defp money("failed", _facts), do: {gettext("The payment failed"), "warn", :bad}
