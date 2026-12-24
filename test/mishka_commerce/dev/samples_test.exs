@@ -12,10 +12,11 @@ defmodule MishkaCommerce.Dev.SamplesTest do
   alias MishkaCmsCore.Accounts.User
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCmsCore.Runtime.States.SettingsState
-  alias MishkaCommerce.Dev.Samples
+  alias MishkaCommerce.Dev.{CareCard, Samples}
   alias MishkaCommerce.Helpers.Secret
   alias MishkaCommerce.Hooks.Seed
   alias MishkaCommerce.Pay.{Payment, Setup, Tax}
+  alias MishkaCommerce.Plugins
   alias MishkaCommerce.Test
   alias MishkaPay.Test, as: PayTest
 
@@ -158,12 +159,35 @@ defmodule MishkaCommerce.Dev.SamplesTest do
     assert missing =~ "No keys"
   end
 
+  test "the small plugin of the samples is on for the kiln alone, and no build but a developer's has it" do
+    %{"localhost" => kiln, "site-a" => matcha} = sites()
+    seed(kiln)
+    seed(matcha)
+    assert Plugins.on?(CareCard, kiln)
+    refute Plugins.on?(CareCard, matcha)
+    refute Plugins.on?(CareCard, Test.store().site.id)
+    assert CareCard.text(kiln) =~ "Wash it by hand"
+
+    owner = Test.actor(%{site: %{id: kiln}}, :owner)
+    assert {:ok, false} = Plugins.switch(owner, CareCard.__contract_values__().key, false, kiln)
+    seed(kiln)
+    refute Plugins.on?(CareCard, kiln)
+
+    assert CareCard.modules() == []
+    refute CareCard in MishkaCommerce.Application.plugins()
+    dev? = Application.get_env(:mishka_cms_core, :env_dev?)
+    on_exit(fn -> Application.put_env(:mishka_cms_core, :env_dev?, dev?) end)
+    Application.put_env(:mishka_cms_core, :env_dev?, true)
+    assert CareCard.modules() == [CareCard]
+  end
+
   test "a store seeded with the text that is no key loses it at the next run" do
     %{"localhost" => id} = sites()
     seed(id)
     scope = [tenant: id, authorize?: false]
     connection = MishkaCommerce.pay_connection!("stripe", scope)
-    keys = %{"secret_key" => Secret.seal("a-sample-and-no-key")}
+    at = Secret.place(connection, :test_keys, "secret_key")
+    keys = %{"secret_key" => Secret.seal("a-sample-and-no-key", at)}
     Ash.Seed.update!(connection, %{test_keys: keys}, tenant: id)
     seed(id)
     assert MishkaCommerce.pay_connection!("stripe", scope).test_keys == %{}

@@ -46,7 +46,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OverviewTest do
     SettingsState.put(site.id, "mishka_commerce.installed", "0.0.1")
     {:ok, view, _html} = live(admin_conn(site, ["admin:dashboard:commerce:order"]), @path)
 
-    assert words(view, "commerce-overview-scope") =~ "Everything here is of localhost."
+    assert words(view, "commerce-overview-scope") =~ "localhost and nothing else is on this page."
     refute has_element?(view, "[data-testid=commerce-overview-settings]")
   end
 

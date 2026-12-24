@@ -93,8 +93,6 @@ grep -rn "# TODO" lib
   line that Automation is off. Import / Export (8.1). Extend: "Open the plugin" of a plugin's step (#28): its page is
   `/admin/dashboard/commerce/extend/<key>`.
 - In the place of "Where the steps show" stands "What the buyer follows", until the pages and emails it lists exist (#28).
-- Order flow still stands under Commerce, and Extend is there now: who next opens `orders/area.ex` gives it
-  `parent: "commerce.extend"` and takes it out of `@before_its_parent` in `areas_test.exs`.
 
 ## Orders
 

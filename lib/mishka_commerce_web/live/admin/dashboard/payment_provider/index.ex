@@ -194,7 +194,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.PaymentProvider.Index do
     do: {:noreply, Ask.ask(socket, disconnecting(socket.assigns), nil, "disconnect_now")}
 
   def handle_event("disconnect_now", _params, socket) do
-    said = gettext("{$provider} is disconnected from {$store}.", names(socket.assigns))
+    said = gettext("In {$store}, {$provider} is disconnected now.", names(socket.assigns))
     {:noreply, change(socket, &MishkaCommerce.disconnect_provider/2, said)}
   end
 

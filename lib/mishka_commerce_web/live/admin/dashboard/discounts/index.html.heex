@@ -201,7 +201,7 @@ SPDX-License-Identifier: Apache-2.0
     current_user={@current_user}
     title={gettext("New discount")}
     sub={
-      ((@store && gettext("For {$store}.", store: @store)) ||
+      ((@store && gettext("{$store} gets it, and no other store.", store: @store)) ||
          gettext("A discount belongs to one store.")) <>
         " " <> gettext("You can change its rules later, also while it runs.")
     }

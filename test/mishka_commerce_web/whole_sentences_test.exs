@@ -8,13 +8,16 @@ defmodule MishkaCommerceWeb.WholeSentencesTest do
   use MishkaCommerce.Test.Case, async: true
 
   import MishkaCommerce.Test.Catalogue
+  import Phoenix.LiveViewTest, only: [render_component: 2]
 
   alias MishkaCmsCore.Localized
   alias MishkaCommerce.Catalogue.Variant
   alias MishkaCommerce.Delivery.Rates
   alias MishkaCommerce.Orders.Bill
   alias MishkaCommerce.Settings
+  alias MishkaCommerceWeb.Components
   alias MishkaCommerceWeb.Parts.Catalogue.{CollectionCards, ProductWords}
+  alias MishkaCommerceWeb.Parts.Extend.PluginWords
   alias MishkaCommerceWeb.Parts.Offers.Words
   alias MishkaCommerceWeb.Parts.Orders.OrderForms
   alias MishkaCommerceWeb.Parts.Stock.BatchCard
@@ -31,6 +34,31 @@ defmodule MishkaCommerceWeb.WholeSentencesTest do
     rules = &said(CollectionCards.rules(%{match: &1, listed: %{words: &2}}))
     assert rules.(:any, ["Mug", "Cup"]) == "Mug or Cup"
     assert rules.(:all, ["Mug", "Cup", "New"]) == "Mug, Cup, and New"
+  end
+
+  test "with no plugin installed nobody is told that every one is on" do
+    assert PluginWords.off_of(0, 0) == "none is installed yet"
+    assert PluginWords.off_of(0, 2) == "every one is on"
+    assert PluginWords.off_of(1, 2) =~ "1 plugin"
+  end
+
+  test "on a phone the steps of an order fit in the line, and the one it stands at has its name" do
+    steps = [
+      %{label: "Paid", state: :done},
+      %{label: "Packed", state: :now, note: "today"},
+      %{label: "Shipped", state: :next}
+    ]
+
+    assert [paid, packed, shipped] =
+             (&Components.steps_strip/1)
+             |> render_component(steps: steps)
+             |> LazyHTML.from_fragment()
+             |> LazyHTML.query("li")
+             |> Enum.map(&LazyHTML.to_html/1)
+
+    assert packed =~ ~s(aria-current="step")
+    refute packed =~ "max-sm:sr-only"
+    for hidden <- [paid, shipped], do: assert(hidden =~ "max-sm:sr-only")
   end
 
   test "a count of one" do
