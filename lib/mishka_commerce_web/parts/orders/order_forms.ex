@@ -167,7 +167,9 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderForms do
 
     paid =
       for way <- hand,
-          do: {gettext("{$way}: you have the money already", way: way.label), "paid:" <> way.key}
+          do:
+            {gettext("{$way}: you have the money already", way: way.held_label),
+             "paid:" <> way.key}
 
     waits =
       for way <- hand,

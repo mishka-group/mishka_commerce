@@ -21,7 +21,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.IoTest do
   @path "/admin/dashboard/commerce/io"
   @keeper ["admin:dashboard:commerce:customer"]
   @form "#commerce-customers-io-form"
-  @upload UploadHelpers.namespaced_upload_name(:files, "commerce-customers-io-form")
+  @upload UploadHelpers.namespaced_upload_name(:files, "commerce-customers-io-form-form-1")
 
   setup %{store: store, site: site} do
     world = %{World.world() | here: :shop, stores: %{shop: store}}

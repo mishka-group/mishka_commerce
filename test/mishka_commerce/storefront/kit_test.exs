@@ -43,6 +43,7 @@ defmodule MishkaCommerce.Storefront.KitTest do
     for %{"name" => name, "template" => template} = component <- components do
       code = Enum.map_join([%{"code" => template} | component["helpers"]], "\n", & &1["code"])
       taken = for %{"name" => attr} <- component["attrs"] ++ component["slots"], do: attr
+      own = if component["stateful"], do: ["myself"], else: []
 
       drawn =
         ~r/@([a-z_]+)/
@@ -50,9 +51,10 @@ defmodule MishkaCommerce.Storefront.KitTest do
         |> List.flatten()
         |> Enum.uniq()
 
-      assert drawn -- taken == [], "#{name} draws what it does not take"
+      assert drawn -- (own ++ taken) == [], "#{name} draws what it does not take"
       read = ~r/[@.:]([a-z_]+)/ |> Regex.scan(code, capture: :all_but_first) |> List.flatten()
-      visitor = Enum.map(BlockSource.visitor_attrs(), & &1["name"])
+      handed = BlockSource.visitor_attrs() ++ BlockSource.buyer_attrs()
+      visitor = Enum.map(handed, & &1["name"])
       assert (taken -- read) -- visitor == [], "#{name} takes what it never reads"
     end
   end

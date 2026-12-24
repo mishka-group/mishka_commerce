@@ -159,7 +159,10 @@ defmodule MishkaCommerce.Orders.Facts do
     paid? = order.payment_state == :paid and before.payment_state != :paid
     back? = Amount.compare(order.refunded, before.refunded) == :gt
 
+    bought? = paid? and order.cart_id != nil
+
     if(paid?, do: [{Events.order_paid(), payload(order)}], else: []) ++
+      if(bought?, do: [{Events.checkout_paid(), payload(order)}], else: []) ++
       if back?, do: [{Events.order_refunded(), payload(order)}], else: []
   end
 

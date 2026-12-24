@@ -85,7 +85,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Storefront.Index do
   @engines Enum.map(~w(rich_data sitemap share_picture), &("commerce.storefront." <> &1))
   @card "commerce.storefront.card"
   @photo "commerce.storefront.photo"
-  @needed ["commerce:cart", "commerce:checkout"]
+  @needed ["commerce:cart", "commerce:checkout", "commerce:thanks"]
   @behind_links LinkPages.records()
   @drawn 5
 

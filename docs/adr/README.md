@@ -76,6 +76,9 @@ first ones were written with the plan in `docs/plan/`.
 | [0065](0065-a-field-is-kept-in-its-record-and-copied-for-the-filters.md) | A custom field's value is kept in its record, and the database copies it for the filters | custom fields |
 | [0066](0066-every-page-a-visitor-sees-is-a-page-of-the-site.md) | Every page a visitor sees is a page of the site | storefront, emails, cart |
 | [0067](0067-a-rule-is-parts-by-name-and-a-run-is-a-row.md) | A rule is parts by name, and a run of it is a row | rules |
+| [0070](0070-a-press-answers-the-whole-cart.md) | A press answers the whole cart, and the blocks of a page are handed that one answer | cart |
+| [0071](0071-a-try-to-pay-is-named-by-what-is-asked.md) | A try to pay is named by the cart, the way and the sum that was seen | cart, pay, stock |
+| [0072](0072-who-comes-back-from-paying-is-known-by-their-session.md) | Who comes back from paying is known by their session, not by the address | cart, pay |
 | [0080](0080-what-happened-is-a-row-before-it-is-told.md) | What happened is a row before it is told outside, and all who must hear it take one door | extend, plugins |
 | [0081](0081-a-key-has-no-more-rights-than-who-made-it.md) | A key has no more rights than the person who made it has now | extend |
 | [0082](0082-a-call-is-signed-with-its-time.md) | A call is signed with its time, and its secret can be renewed | extend |

@@ -197,13 +197,15 @@ defmodule MishkaCommerce.Amount do
   end
 
   @doc """
-  The amount with the places of its currency, half a unit rounded away from zero. Once per line, never on a sum of parts.
+  The amount with the places of its currency (ISO 4217), half a unit rounded away from zero. Once per line, never on a sum of parts.
+  The library's own rounding leaves out decimals that people leave out by habit (`HUF 1,250.50` would be 1,251), and those are charged.
 
       :USD |> Money.new(Decimal.new("1.645")) |> Amount.round()
       #=> Money.new(:USD, "1.65")
   """
   @spec round(Money.t()) :: Money.t()
-  def round(%Money{} = money), do: %Money{} = Money.round(money, rounding_mode: :half_up)
+  def round(%Money{} = money),
+    do: %Money{} = Money.round(money, currency_digits: :iso, rounding_mode: :half_up)
 
   @doc """
   `percent` hundredths of the amount, rounded.
@@ -231,7 +233,7 @@ defmodule MishkaCommerce.Amount do
   def share(%Money{} = money, [_ | _] = weights) do
     portions = if Enum.all?(weights, &nothing?/1), do: length(weights), else: weights
 
-    case money |> round() |> Money.spread(portions) do
+    case money |> round() |> Money.spread(portions, currency_digits: :iso) do
       [_ | _] = parts -> parts
       {:error, {exception, message}} -> raise exception, message
     end

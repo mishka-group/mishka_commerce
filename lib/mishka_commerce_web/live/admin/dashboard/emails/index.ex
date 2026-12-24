@@ -144,7 +144,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Emails.Index do
           numbers: Sent.numbers(kinds, site_id),
           stop_page?: LinkPages.stoppable?(site_id),
           sender: Sender.of(site_id),
-          sender?: Sender.allowed?(socket.assigns.current_user),
+          sender?: Sender.allowed?(socket.assigns.current_user, site_id),
           test_address: Settings.get(@test_address, site_id),
           channels: Plugins.infos(EmailChannel, site_id),
           told: Map.new(@notices, &{&1, Settings.get(&1, site_id)})

@@ -15,3 +15,5 @@
 - The page Storefront says which rules of an open shop a buyer cannot read, and publishes our text once it is read.
 - The pages behind the links of an email are pages of the site, with blocks a seller moves in the page builder. Links of emails sent before lead to
   them. While the page that stops the emails is not shown, no email goes out that a buyer must be able to stop.
+- Buying: a cart, a checkout, the way to the page of a provider and back, and the thanks, each a page of the site with blocks a seller moves in
+  the page builder. A shop made before this puts the buy button on its pages itself; the check of the site names the page.

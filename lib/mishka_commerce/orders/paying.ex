@@ -37,7 +37,7 @@ defmodule MishkaCommerce.Orders.Paying do
   @doc "Says that a person takes the money by the way `way`, later: the order waits for it."
   @spec by_hand(struct(), String.t()) :: {:ok, struct()} | {:error, String.t()}
   def by_hand(%{id: id, site_id: site_id} = order, way) do
-    with {:ok, %{checkout: checkout}} <- asked(order, way, "https://localhost/"),
+    with {:ok, %{checkout: checkout}} <- asked(order, way, "https://localhost/", true),
          {:ok, _read} <- Pay.refresh(checkout),
          :done <- Pay.place_order(checkout) do
       Ash.get(Order, id, tenant: site_id, authorize?: false)
@@ -48,7 +48,7 @@ defmodule MishkaCommerce.Orders.Paying do
     end
   end
 
-  defp asked(%{id: id, site_id: site_id} = order, way, back) do
+  defp asked(%{id: id, site_id: site_id} = order, way, back, by_seller? \\ false) do
     known = %{
       way: way,
       success_url: back,
@@ -56,7 +56,8 @@ defmodule MishkaCommerce.Orders.Paying do
       email: order.email && to_string(order.email),
       customer_name: order.customer_name,
       language: order.language,
-      delivery: order.delivery
+      delivery: order.delivery,
+      by_seller: by_seller?
     }
 
     Pay.checkout_order(

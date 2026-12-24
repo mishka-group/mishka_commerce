@@ -1,0 +1,47 @@
+{
+  "name": "commerce-buy-button",
+  "description": "Puts a product in the cart. On a card it is one press; on the page of a product the buyer says how many. For a product with choices a card leads to its page. It works without JavaScript too.",
+  "type": "forms",
+  "icon": "bag",
+  "visitor": true,
+  "stateful": true,
+  "buyer": true,
+  "attrs": [
+    {
+      "name": "item",
+      "type": "any",
+      "default": null,
+      "doc": "The product, as MishkaCommerce.Storefront.Item has it: what the slot buy of a list or of a product gives."
+    },
+    {
+      "name": "several",
+      "type": "boolean",
+      "default": false,
+      "doc": "Whether the buyer may say how many, as on the page of a product."
+    },
+    {
+      "name": "paused",
+      "type": "any",
+      "default": null,
+      "doc": "Why nothing is sold now. The shop says so itself."
+    }
+  ],
+  "slots": [],
+  "helpers": [
+    {
+      "name": "mount",
+      "args": "socket",
+      "code": "MishkaCommerce.Carts.Blocks.mount(socket)"
+    },
+    {
+      "name": "update",
+      "args": "_assigns, socket",
+      "code": "MishkaCommerce.Carts.Blocks.offered(socket, site_id())"
+    },
+    {
+      "name": "handle_event",
+      "args": "press, typed, socket",
+      "code": "MishkaCommerce.Carts.Blocks.pressed(\"commerce-buy-button\", press, typed, socket, site_id())"
+    }
+  ]
+}

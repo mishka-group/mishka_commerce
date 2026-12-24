@@ -224,6 +224,18 @@ defmodule MishkaCommerce.AmountTest do
     end
   end
 
+  test "a currency that is written without decimals by habit keeps those that are charged" do
+    for currency <- [:HUF, :IDR, :COP] do
+      assert "1250.545" |> money(currency) |> Amount.round() |> plain() == "1250.55"
+      assert "1250.50" |> money(currency) |> Amount.percent(10) |> plain() == "125.05"
+
+      assert "0.50" |> money(currency) |> Amount.share([1, 1]) |> Enum.map(&plain/1) == [
+               "0.25",
+               "0.25"
+             ]
+    end
+  end
+
   describe "a shared amount" do
     test "with no weights that count it is shared evenly" do
       assert Enum.map(Amount.share(usd(1), [0, 0]), &plain/1) == ["0.50", "0.50"]
@@ -241,7 +253,7 @@ defmodule MishkaCommerce.AmountTest do
     end
 
     property "it adds up to the whole, and gives no line more than its weight, or less than nothing" do
-      check all currency <- member_of([:USD, :JPY, :KWD]),
+      check all currency <- member_of([:USD, :JPY, :KWD, :HUF, :IDR]),
                 weights <- list_of(integer(0..500), min_length: 1, max_length: 20),
                 whole = Enum.sum(weights),
                 whole > 0,

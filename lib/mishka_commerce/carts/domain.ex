@@ -5,8 +5,17 @@
 defmodule MishkaCommerce.Carts.Domain do
   @moduledoc """
   The carts area's part of the domain (`MishkaCommerce`): its resources, their code interface and their
-  JSON:API routes. None yet.
+  JSON:API routes. A visitor reads and changes their cart through `MishkaCommerce.Carts` alone.
   """
 
   use Spark.Dsl.Fragment, of: Ash.Domain
+
+  resources do
+    resource MishkaCommerce.Carts.Cart do
+      define :list_carts, action: :read
+      define :get_cart, action: :read, get_by: [:id]
+    end
+
+    resource MishkaCommerce.Carts.CartLine
+  end
 end

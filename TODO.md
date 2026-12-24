@@ -160,8 +160,6 @@ grep -rn "# TODO" lib
 
 ## Languages and currencies
 
-- "Say which currency is charged" is kept, and nothing reads it yet: the cart and the checkout do
-  (`commerce.languages.say_charged`, lane 5.1, #39).
 - "Shown to": the share of visitors who read each currency is counted now (`Storefront.VisitDay`) and not drawn yet (#39).
 - A language is added, and the main one chosen, in the CMS's own settings: the button leads there (#39).
 - "Addresses keep their script", and Emails under "Also in each language", come with the emails (#39).
@@ -214,7 +212,7 @@ grep -rn "# TODO" lib
   Email (the mail lane): "Put it in an email" and "Email them". Automation: "Ask Automation" and "Use it in a workflow".
 - "Try it on a cart" counts with an example delivery of 7.00. `MishkaCommerce.Delivery.offers/2` has the store's real prices now:
   the lane that next opens One discount asks it.
-- `?code=` in the shop's address is read by nobody until the cart's pages (5.1).
+- `?code=` in the shop's address is read by nobody (#26).
 - The page tests of products, stock, customers, languages and settings wait by a number of renders: `ConnCase.at_rest/1` is there for them.
 
 ## Shipping and One shipping zone
@@ -243,3 +241,10 @@ grep -rn "# TODO" lib
   registry of packages, which mishka_installer has not.
 - A part of a plugin that raises while it is drawn takes the page with it: a function component runs inside the render of the page,
   and the core's page parts have no fence around it. Commerce guards what it asks before (`shown?`, the component a list answers).
+
+## Cart and checkout
+
+- Store credit is not offered at the checkout, though `Pay.checkout/2` takes it: a buyer has no page yet that says how much they have (6.4).
+- The tax number of a company is not asked: `Pay.Tax.calculate/3` takes none.
+- The preview of the page builder shows the blocks of the cart empty, with no sample.
+- A buyer who starts at a bank's app and comes back in another browser sees no order there, only that the email has it (ADR 0072).

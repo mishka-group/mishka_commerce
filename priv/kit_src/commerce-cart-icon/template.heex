@@ -1,0 +1,27 @@
+<div {@rest} data-role="commerce-cart-icon" class="flex justify-end text-fg dark:text-fg-dark">
+  <.link
+    :for={href <- cart(assigns)}
+    navigate={href}
+    class="relative inline-flex size-11 items-center justify-center rounded-full border border-edge dark:border-edge-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
+  >
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+      aria-hidden="true"
+    >
+      <path d="M6 8h12l1 12H5L6 8z" stroke-linejoin="round"></path>
+      <path d="M9 8V6.5a3 3 0 0 1 6 0V8" stroke-linecap="round"></path>
+    </svg>
+    <span class="sr-only">{t("Your cart")}, {counted(@units)}</span>
+    <span
+      :if={@units not in [nil, 0]}
+      aria-hidden="true"
+      data-role="commerce-cart-units"
+      class="absolute -end-1 -top-1 min-w-5 rounded-full bg-fg px-1.5 text-center text-xs leading-5 font-semibold text-page dark:bg-fg-dark dark:text-page-dark"
+    >{MishkaCmsCore.Localized.number(@units)}</span>
+  </.link>
+</div>

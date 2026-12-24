@@ -1,0 +1,28 @@
+{
+  "name": "commerce-checkout-contact",
+  "description": "The first part of the checkout: the email the order is told to, and what else the store asks for, a phone number, a note, the news.",
+  "type": "forms",
+  "icon": "mail",
+  "visitor": true,
+  "stateful": true,
+  "buyer": true,
+  "attrs": [],
+  "slots": [],
+  "helpers": [
+    {
+      "name": "mount",
+      "args": "socket",
+      "code": "MishkaCommerce.Carts.Blocks.mount(socket)"
+    },
+    {
+      "name": "update",
+      "args": "_assigns, socket",
+      "code": "MishkaCommerce.Carts.Blocks.update(socket, site_id())"
+    },
+    {
+      "name": "handle_event",
+      "args": "press, typed, socket",
+      "code": "MishkaCommerce.Carts.Blocks.pressed(\"commerce-checkout-contact\", press, typed, socket, site_id())"
+    }
+  ]
+}

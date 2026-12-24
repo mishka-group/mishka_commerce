@@ -22,10 +22,12 @@ defmodule MishkaCommerce.Storefront.Address do
   @shop "commerce:shop"
   @product "commerce:product"
   @collection "commerce:collection"
+  @own ["commerce:cart", "commerce:checkout", "commerce:thanks"]
 
   @doc "The kinds of page the shop has now, each with the captures its address needs."
   @spec kinds() :: [{String.t(), [String.t()]}]
-  def kinds, do: [{@shop, []}, {@product, ["slug"]}, {@collection, ["slug"]}]
+  def kinds,
+    do: [{@shop, []}, {@product, ["slug"]}, {@collection, ["slug"]}] ++ Enum.map(@own, &{&1, []})
 
   @doc "The stored path of the page of `site_id` that shows `kind` in `language`, its captures unfilled."
   @spec path(String.t(), String.t(), String.t() | nil) :: {:ok, String.t()} | :error
