@@ -74,7 +74,7 @@ defmodule MishkaCommerce.Returns.Fragments.ReturnTable do
 
           ui do
             type Columns.Store
-            width "minmax(100px,0.7fr)"
+            width "minmax(95px,0.65fr)"
             extra %{phone: :line}
           end
         end

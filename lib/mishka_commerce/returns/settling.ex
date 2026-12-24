@@ -300,7 +300,7 @@ defmodule MishkaCommerce.Returns.Settling do
   end
 
   @doc "Whether the return has a buyer whose account can take store credit."
-  @spec account(struct()) :: struct() | nil
+  @spec account(map()) :: struct() | nil
   def account(%{customer_id: nil}), do: nil
 
   def account(%{customer_id: id, site_id: site_id}) do
