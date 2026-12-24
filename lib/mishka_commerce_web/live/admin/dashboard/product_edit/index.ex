@@ -40,7 +40,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductEdit.Index do
   `commerce:product_edit:related` and `commerce:product_edit:sold_out`. The kinds of a product come from
   `MishkaCommerce.Plugin.ProductKind`.
 
-  TODO: the custom fields come with their lane, and "Ask Automation" with the job that writes a product's words.
+  TODO: "Ask Automation" comes with the job that writes a product's words.
 
   The first units of a variant are counted here by who may count them, in a store that keeps them in one place.
   """

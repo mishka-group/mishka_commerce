@@ -91,6 +91,14 @@ defmodule MishkaCommerce.Custom.Rules do
     }
   end
 
+  @doc "How many times a rule heard its event and did nothing, since its conditions were not so. A run like that is kept for a week."
+  @spec no_match(Rule.t()) :: non_neg_integer()
+  def no_match(%Rule{id: id, site_id: site_id}) do
+    RuleRun
+    |> Ash.Query.filter(rule_id == ^id and state == :skipped and why == :no_match)
+    |> Ash.count!(tenant: site_id, authorize?: false)
+  end
+
   defp looked(event, site_id) do
     event
     |> RuleParts.fits([], site_id)

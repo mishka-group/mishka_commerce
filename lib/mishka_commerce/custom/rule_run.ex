@@ -31,7 +31,10 @@ defmodule MishkaCommerce.Custom.RuleRun do
     data_layer: AshPostgres.DataLayer,
     notifiers: [Ash.Notifier.PubSub],
     extensions: [AshOban],
-    fragments: [MishkaCommerce.Resources.Fragments.SettingsPolicies]
+    fragments: [
+      MishkaCommerce.Resources.Fragments.SettingsPolicies,
+      MishkaCommerce.Custom.Fragments.RunScreen
+    ]
 
   use Gettext, backend: MishkaCmsCore.Gettext
 

@@ -21,7 +21,7 @@ defmodule MishkaCommerce.Custom.FieldConditionsTest do
     %{world: world}
   end
 
-  defp has(key, op, value \\ nil), do: %{"field" => key, "op" => op, "value" => value}
+  defp has(key, op, value), do: %{"field" => key, "op" => op, "value" => value}
 
   defp fitting(world, condition) do
     site_id = site_id(world)

@@ -92,6 +92,7 @@ line here, under its area.
 | catalogue | [data](handoffs/2026-12-22-catalogue-data.md), [pages](handoffs/2026-12-22-products.md), [the edit grid put right](handoffs/2026-12-22-gridfix.md), [the product editor](handoffs/2026-12-22-product-editor.md), [collections](handoffs/2026-12-22-collections.md), [collections made fast and tight](handoffs/2026-12-23-collections-fast.md), [the counts of Products made fast](handoffs/2026-12-23-products-fast.md), [what each looks like](handoffs/2026-12-23-looks.md) |
 | buyers | [data and pages](handoffs/2026-12-22-buyers.md) |
 | extend | [the three pages and their data](handoffs/2026-12-23-extend.md) |
+| custom fields and rules | [data and pages](handoffs/2026-12-24-custom-fields-and-rules.md) |
 | getting paid | [the core](handoffs/2026-12-22-getting-paid.md), [the pages put right](handoffs/2026-12-22-payfix.md) |
 | discounts and segments | [data and pages](handoffs/2026-12-22-discounts-segments.md) |
 | delivery | [data and pages](handoffs/2026-12-22-shipping.md) |

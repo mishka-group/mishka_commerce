@@ -27,7 +27,8 @@ defmodule MishkaCommerceWeb.FieldTypes.RuleRows do
 
   `:kind` is what the value is: `:money` (kept in the smallest unit), `:number` (with a `:unit` and
   `:decimals`, 0 unless said, 2 at most), `:text`, `:choice` or `:none` (nothing to fill in). How to compare
-  and what to type follow what is asked about. `:most` in `extra` is the most rows (20).
+  and what to type follow what is asked about. `:most` in `extra` is the most rows (20), and `says: :steps` is for rows that are
+  what to do and not what to ask: the "then" of a rule.
 
   A row that is not right stays as it was typed, with a sentence under that row. A row that names nothing
   known is not taken. A new row with nothing in it is dropped on save.
@@ -63,6 +64,7 @@ defmodule MishkaCommerceWeb.FieldTypes.RuleRows do
         whats: Enum.map(conditions, &{&1.label, &1.key}),
         most: assigns.extra[:most] || @most,
         joined: assigns.extra[:joined],
+        says: assigns.extra[:says],
         field: field.name
       )
 
@@ -86,7 +88,7 @@ defmodule MishkaCommerceWeb.FieldTypes.RuleRows do
               options={@whats}
               prompt={nil}
               disabled={@disabled}
-              aria-label={gettext("What condition {$number} looks at", number: row.index + 1)}
+              aria-label={what_label(@says, row.index + 1)}
             />
           </div>
           <div :if={row.ops != []} class="min-w-0 flex-[1_1_120px]">
@@ -101,11 +103,11 @@ defmodule MishkaCommerceWeb.FieldTypes.RuleRows do
             />
           </div>
           <div class="min-w-0 flex-[1_1_130px]">
-            <.answer row={row} disabled={@disabled} />
+            <.answer row={row} disabled={@disabled} says={@says} />
           </div>
           <UIAdapter.remove_row
             :if={!@disabled}
-            label={gettext("Remove condition {$number}", number: row.index + 1)}
+            label={remove_label(@says, row.index + 1)}
             phx-click="remove_nested"
             phx-value-field={@field}
             phx-value-index={row.index}
@@ -118,7 +120,7 @@ defmodule MishkaCommerceWeb.FieldTypes.RuleRows do
       </div>
       <UIAdapter.add_row
         :if={!@disabled and length(@rows) < @most}
-        label={gettext("Add a condition")}
+        label={if @says == :steps, do: gettext("Add a step"), else: gettext("Add a condition")}
         phx-click="add_nested"
         phx-value-field={@field}
         phx-target={@myself}
@@ -126,6 +128,14 @@ defmodule MishkaCommerceWeb.FieldTypes.RuleRows do
     </div>
     """
   end
+
+  defp what_label(:steps, number), do: gettext("What step {$number} does", number: number)
+
+  defp what_label(_asks, number),
+    do: gettext("What condition {$number} looks at", number: number)
+
+  defp remove_label(:steps, number), do: gettext("Remove step {$number}", number: number)
+  defp remove_label(_asks, number), do: gettext("Remove condition {$number}", number: number)
 
   defp answer(%{row: %{what: %{kind: :none}}} = assigns) do
     ~H"""
@@ -144,7 +154,7 @@ defmodule MishkaCommerceWeb.FieldTypes.RuleRows do
       options={@row.what.choices}
       prompt={nil}
       disabled={@disabled}
-      aria-label={said(@row)}
+      aria-label={said(@says, @row)}
     />
     """
   end
@@ -156,7 +166,7 @@ defmodule MishkaCommerceWeb.FieldTypes.RuleRows do
       name={@row.input <> "[value]"}
       value={Money.text(@row.value, @row.what.currency)}
       currency={@row.what.currency}
-      label={said(@row)}
+      label={said(@says, @row)}
       described_by={@row.problem && @row.id <> "-problem"}
       disabled={@disabled}
     />
@@ -173,7 +183,7 @@ defmodule MishkaCommerceWeb.FieldTypes.RuleRows do
         inputmode={if @row.what.kind == :number, do: "decimal"}
         maxlength={200}
         disabled={@disabled}
-        aria-label={said(@row)}
+        aria-label={said(@says, @row)}
         phx_debounce={300}
       />
       <span :if={@row.what[:unit]} class="flex-none text-xs font-semibold text-[#6f6d68]">
@@ -183,7 +193,10 @@ defmodule MishkaCommerceWeb.FieldTypes.RuleRows do
     """
   end
 
-  defp said(row), do: gettext("The value of condition {$number}", number: row.index + 1)
+  defp said(:steps, row), do: gettext("The value of step {$number}", number: row.index + 1)
+
+  defp said(_asks, row),
+    do: gettext("The value of condition {$number}", number: row.index + 1)
 
   defp drawn(row, index, conditions, assigns) do
     what = Enum.find(conditions, List.first(conditions), &(&1.key == row["field"]))
@@ -242,7 +255,7 @@ defmodule MishkaCommerceWeb.FieldTypes.RuleRows do
       {:ok, nil} ->
         Map.merge(row, %{
           "value" => nil,
-          "problem" => gettext("Fill in the value, or remove this condition.")
+          "problem" => gettext("Fill in the value, or remove this line.")
         })
 
       {:ok, answer} ->

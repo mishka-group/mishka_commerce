@@ -18,6 +18,12 @@
       "Moss",
       "Ink",
       "Clay"
+    ],
+    "values": [
+      "Oat",
+      "Moss",
+      "Ink",
+      "Clay"
     ]
   },
   {
@@ -34,7 +40,12 @@
     ],
     "needs_plugin": null,
     "translated": false,
-    "choices": []
+    "choices": [],
+    "values": [
+      true,
+      true,
+      false
+    ]
   },
   {
     "key": "care",
@@ -50,7 +61,12 @@
     ],
     "needs_plugin": null,
     "translated": true,
-    "choices": []
+    "choices": [],
+    "values": [
+      "Wash it by hand once a month to keep the glaze bright.",
+      "Do not soak the wooden parts.",
+      "Safe in the dishwasher and the microwave."
+    ]
   },
   {
     "key": "sheet",
@@ -79,7 +95,12 @@
     ],
     "needs_plugin": null,
     "translated": false,
-    "choices": []
+    "choices": [],
+    "values": [
+      "K-118",
+      "K-119",
+      "K-121"
+    ]
   },
   {
     "key": "fired",
@@ -94,7 +115,12 @@
     ],
     "needs_plugin": null,
     "translated": false,
-    "choices": []
+    "choices": [],
+    "values": [
+      "2026-09-14",
+      "2026-10-02",
+      "2026-11-08"
+    ]
   },
   {
     "key": "po",
@@ -110,7 +136,11 @@
     ],
     "needs_plugin": null,
     "translated": false,
-    "choices": []
+    "choices": [],
+    "values": [
+      "ST-2041",
+      "ST-2057"
+    ]
   },
   {
     "key": "studio",
@@ -125,7 +155,11 @@
     ],
     "needs_plugin": null,
     "translated": false,
-    "choices": []
+    "choices": [],
+    "values": [
+      "Atelier Norte",
+      "Studio Lume"
+    ]
   },
   {
     "key": "trade",
@@ -140,7 +174,11 @@
     ],
     "needs_plugin": null,
     "translated": false,
-    "choices": []
+    "choices": [],
+    "values": [
+      true,
+      false
+    ]
   },
   {
     "key": "season",
@@ -160,6 +198,12 @@
       "Summer",
       "Autumn",
       "Winter"
+    ],
+    "values": [
+      "Autumn",
+      "Winter",
+      "Spring",
+      "Summer"
     ]
   }
 ]

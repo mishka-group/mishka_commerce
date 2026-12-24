@@ -37,13 +37,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Fields.Index do
   alias MishkaGervaz.Toast
 
   @path "/admin/dashboard/commerce/fields"
-  @tables %{
-    fields: "commerce-fields-list",
-    types: "commerce-fields-type-list",
-    away: "commerce-fields-away",
-    types_away: "commerce-fields-types-away",
-    records: "commerce-fields-record-list"
-  }
   @windows %{
     new: "commerce-fields-new",
     edit: "commerce-fields-edit",
@@ -64,7 +57,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Fields.Index do
         page_title: gettext("Custom fields"),
         site_id: user.site_id,
         site_name: StoreName.of(user.site_id),
-        tables: @tables,
         windows: @windows,
         record: :product,
         look_id: nil,
@@ -122,7 +114,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Fields.Index do
 
   defp refresh(socket) do
     new_socket = read(socket)
-    if new_socket.assigns.store?, do: Paced.tables(Map.values(@tables))
+    if new_socket.assigns.store?, do: Paced.tables(new_socket.assigns |> tables() |> Map.values())
     new_socket
   end
 
@@ -415,6 +407,16 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Fields.Index do
     for {record, label} <- FieldWords.records() do
       %{value: record, label: label, count: counts[record], patch: tab(socket, record)}
     end
+  end
+
+  defp tables(%{record: record, type: type}) do
+    %{
+      fields: "commerce-fields-list-#{record}",
+      types: "commerce-fields-type-list",
+      away: "commerce-fields-away",
+      types_away: "commerce-fields-types-away",
+      records: "commerce-fields-record-list-#{type && type.id}"
+    }
   end
 
   defp of(fields, record), do: Enum.filter(fields, &(&1.record == record))

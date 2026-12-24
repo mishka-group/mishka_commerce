@@ -66,7 +66,7 @@ SPDX-License-Identifier: Apache-2.0
     </div>
     <.live_component
       module={Table}
-      id={@tables.fields}
+      id={tables(assigns).fields}
       resource={Field}
       current_user={@current_user}
       fixed_filters={%{record: to_string(@record), away: false}}
@@ -99,7 +99,7 @@ SPDX-License-Identifier: Apache-2.0
     </:tools>
     <.live_component
       module={Table}
-      id={@tables.types}
+      id={tables(assigns).types}
       resource={RecordType}
       current_user={@current_user}
       fixed_filters={%{away: false}}
@@ -163,7 +163,7 @@ SPDX-License-Identifier: Apache-2.0
     <.live_component
       :if={@away?}
       module={Table}
-      id={@tables.away}
+      id={tables(assigns).away}
       resource={Field}
       current_user={@current_user}
       fixed_filters={%{away: true}}
@@ -171,7 +171,7 @@ SPDX-License-Identifier: Apache-2.0
     <div :if={@types_away?} class={@away? && "mt-3"}>
       <.live_component
         module={Table}
-        id={@tables.types_away}
+        id={tables(assigns).types_away}
         resource={RecordType}
         current_user={@current_user}
         fixed_filters={%{away: true}}
@@ -246,7 +246,7 @@ SPDX-License-Identifier: Apache-2.0
       </Components.action_button>
       <.live_component
         module={Table}
-        id={@tables.records}
+        id={tables(assigns).records}
         resource={TypeRecord}
         current_user={@current_user}
         fixed_filters={%{type: @type.id}}

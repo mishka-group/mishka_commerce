@@ -77,14 +77,16 @@ defmodule MishkaCommerce.Custom.Changes.Perform do
     run.steps |> Enum.drop(length(run.outcomes)) |> does(run, rule.name)
   end
 
-  defp does([], _run, _rule), do: %{state: :done, error: nil}
+  defp does([], run, _rule), do: run |> told() |> Map.merge(%{state: :done, error: nil})
 
   defp does([step | rest], run, rule) do
     case Steps.run(step, run, found(run, []), rule) do
       {:ok, outcome} -> does(rest, note(run, %{outcomes: run.outcomes ++ [outcome]}), rule)
-      {:error, sentence} -> %{state: :failed, error: sentence}
+      {:error, sentence} -> run |> told() |> Map.merge(%{state: :failed, error: sentence})
     end
   end
+
+  defp told(run), do: Map.take(run, [:called, :outcomes])
 
   defp note(run, fields),
     do: Ash.update!(run, fields, action: :system_note, tenant: run.site_id, authorize?: false)

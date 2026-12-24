@@ -18,7 +18,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Product.Index do
   Five places take a plugin's parts: `commerce:product:actions`, `commerce:product:main`, `commerce:product:timeline`,
   `commerce:product:side`, and `commerce:mobile:product`, under the head on a phone.
 
-  TODO: the custom fields come with their lane, and "Ask Automation" with the job that writes a product's words.
+  TODO: "Ask Automation" comes with the job that writes a product's words.
   """
 
   use MishkaCmsCore.ExtensionLiveView

@@ -121,6 +121,9 @@ Commerce's own for this.
 
 ### Told now
 
+A notice that comes of what a rule of the store did (`MishkaCommerce.Custom.Rule`) also has `by_rule`, the id of that run. If you answer a
+notice by changing the same record, leave those alone, or you and the rule call each other.
+
 | Notice | Status | Payload | When |
 |---|---|---|---|
 | `commerce:product:created` | now | `product` | a product was made |

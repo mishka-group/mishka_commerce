@@ -9,13 +9,16 @@ defmodule MishkaCommerce.Custom.Area do
 
   @behaviour MishkaCommerce.Area
 
-  alias MishkaCommerceWeb.Live.Admin.Dashboard.Fields
+  alias MishkaCommerceWeb.Live.Admin.Dashboard.{Fields, Rules}
 
   @pages "/admin/dashboard/commerce"
 
   @impl true
   def routes(:admin) do
-    [{:live, "/commerce/fields", Fields.Index, :index}]
+    [
+      {:live, "/commerce/fields", Fields.Index, :index},
+      {:live, "/commerce/rules", Rules.Index, :index}
+    ]
   end
 
   def routes(_scope), do: []
@@ -29,11 +32,23 @@ defmodule MishkaCommerce.Custom.Area do
         path: @pages <> "/fields",
         module: Fields.Index,
         parent: "commerce.extend",
-        order: 10,
+        order: 30,
         permissions: ["admin:dashboard:commerce:extend"]
+      },
+      %{
+        key: "commerce.rules",
+        label: gettext_noop("Rules"),
+        path: @pages <> "/rules",
+        module: Rules.Index,
+        parent: "commerce.extend",
+        order: 20,
+        permissions: ["admin:dashboard:commerce:settings"]
       }
     ]
   end
+
+  @impl true
+  def samples, do: [MishkaCommerce.Custom.Samples]
 
   @impl true
   def listeners, do: [MishkaCommerce.Custom.Rules]

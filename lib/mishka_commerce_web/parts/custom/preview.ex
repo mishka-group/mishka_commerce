@@ -169,7 +169,7 @@ defmodule MishkaCommerceWeb.Parts.Custom.Preview do
       </:tools>
       <p :if={!@look.id} class="m-0 text-[12.5px] font-medium text-[#6f6d68]">{none(@look.record)}</p>
       <div :if={@look.id} class="grid grid-cols-2 items-start gap-3.5 max-[760px]:grid-cols-1">
-        <.panel icon="edit" title={team(@look.record)}>
+        <.panel icon="edit" title={team(@look.record)} testid="commerce-fields-preview-team">
           <:link>
             <.link
               navigate={path(@socket, @look.href)}
@@ -224,7 +224,7 @@ defmodule MishkaCommerceWeb.Parts.Custom.Preview do
             </span>
           </Components.block>
         </.panel>
-        <.panel icon="store" title={shop(@look.record)}>
+        <.panel icon="store" title={shop(@look.record)} testid="commerce-fields-preview-shop">
           <bdi class="block text-[17px] font-semibold [overflow-wrap:anywhere] text-[#17161a]">{@look.name}</bdi>
           <div :if={@look.shop != []} class="mt-3 flex flex-col">
             <div
@@ -266,12 +266,16 @@ defmodule MishkaCommerceWeb.Parts.Custom.Preview do
 
   attr(:icon, :string, required: true)
   attr(:title, :string, required: true)
+  attr(:testid, :string, required: true)
   slot(:link)
   slot(:inner_block, required: true)
 
   defp panel(assigns) do
     ~H"""
-    <div class="min-w-0 overflow-hidden rounded-[14px] border border-[#ecebe6]">
+    <div
+      class="min-w-0 overflow-hidden rounded-[14px] border border-[#ecebe6]"
+      data-testid={@testid}
+    >
       <div class="flex items-center justify-between gap-2.5 border-0 border-b border-solid border-[#f0efea] bg-[#faf9f6] px-3.5 py-2.5">
         <span class="flex min-w-0 items-center gap-[7px] text-xs font-bold text-[#3a382f]">
           <Components.glyph name={@icon} size={13} class="flex-none" />

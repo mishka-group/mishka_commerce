@@ -39,7 +39,8 @@ defmodule MishkaCommerce.Custom.Rule do
     extensions: [AshEvents.Events, GuardedStruct.AshResource],
     fragments: [
       MishkaCommerce.Resources.Fragments.SettingsPolicies,
-      MishkaCommerce.Resources.Fragments.EditedByPeople
+      MishkaCommerce.Resources.Fragments.EditedByPeople,
+      MishkaCommerce.Custom.Fragments.RuleForm
     ]
 
   use Gettext, backend: MishkaCmsCore.Gettext

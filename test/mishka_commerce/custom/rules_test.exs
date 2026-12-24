@@ -89,6 +89,19 @@ defmodule MishkaCommerce.Custom.RulesTest do
     assert states(world, :placed) == [:waiting]
   end
 
+  test "a run says what it took as a telemetry event, with no word of the order" do
+    ran = [:mishka_cms, :commerce_custom, :rule_ran]
+    ref = :telemetry_test.attach_event_handlers(self(), [ran])
+    on_exit(fn -> :telemetry.detach(ref) end)
+    world = shop() |> rule(:hold, steps: [@hold]) |> sold(:one) |> paid(:one) |> works()
+    here = site_id(world)
+    id = thing(world, :hold).id
+
+    assert_received {^ran, ^ref, %{steps: 1, waited_ms: waited}, %{site_id: ^here} = about}
+    assert waited >= 0
+    assert about == %{site_id: here, rule_id: id, event: "order.paid", state: :done}
+  end
+
   test "one event is one run, however often it is heard" do
     world =
       shop() |> rule(:once, steps: [@tell]) |> sold(:one) |> paid(:one) |> paid(:one) |> works()
