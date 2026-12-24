@@ -135,7 +135,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrdersTest do
         words =
           Map.new(
             OrderForms.pays(%{defaults: %{site_id: context.site.id}}),
-            &{elem(&1, 1), elem(&1, 0)}
+            &{elem(&1, 1), unmarked(elem(&1, 0))}
           )
 
         assert words["paid:offline:cash_on_delivery"] == "Cash: you have the money already"
