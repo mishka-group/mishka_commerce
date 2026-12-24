@@ -9,6 +9,9 @@ defmodule MishkaCommerce.TenantTest do
       MishkaCommerce.Catalogue.KeptEdit,
       MishkaCommerce.Custom.FieldValue,
       MishkaCommerce.EventLog,
+      MishkaCommerce.Io.FilePart,
+      MishkaCommerce.Io.Problem,
+      MishkaCommerce.Io.Run,
       MishkaCommerce.Pay.InboxEvent,
       MishkaCommerce.Pay.WebhookRejection
     ],

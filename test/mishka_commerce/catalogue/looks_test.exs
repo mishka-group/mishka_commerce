@@ -6,11 +6,12 @@ defmodule MishkaCommerce.Catalogue.LooksTest do
   use MishkaCommerce.Test.Case, async: true
 
   import MishkaCommerce.Test.Catalogue
+  import MishkaCommerce.Test.Io, only: [exported: 2]
   import MishkaCommerce.Test.Sales, only: [snapshot: 2]
   import MishkaCommerce.Test.Stock, only: [stocked: 3]
 
   alias MishkaCmsCore.Runtime.Media
-  alias MishkaCommerce.Catalogue.{Looks, Photo, ProductExport, Variant}
+  alias MishkaCommerce.Catalogue.{Looks, Photo, Variant}
   alias MishkaCommerce.Orders.OrderLine
   alias MishkaCommerce.Stock.Shelf
   alias MishkaCommerce.Test
@@ -188,7 +189,7 @@ defmodule MishkaCommerce.Catalogue.LooksTest do
     assert %{icon: "cup", color: "#a05a42"} = copy
     assert [%{looks: %{"Moss" => %{"color" => "#8f9f7c"}}}] = read(world, copy, :options)
 
-    csv = %{} |> ProductExport.stream(as(world)) |> Enum.to_list() |> IO.iodata_to_binary()
+    csv = exported(world, "products")
     assert csv =~ "#a05a42"
     assert csv =~ "#8f9f7c"
   end

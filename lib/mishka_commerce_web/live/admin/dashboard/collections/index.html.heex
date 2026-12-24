@@ -47,13 +47,7 @@ SPDX-License-Identifier: Apache-2.0
       >
         {gettext("All products")}
       </Components.action_button>
-      <Components.action_button
-        icon="swap"
-        href={path(@socket, CollectionsFile.path(@current_user))}
-        data-testid="commerce-collections-export"
-      >
-        {gettext("Export")}
-      </Components.action_button>
+      <IoPage.button list="collections" variant={:secondary} />
       <Components.action_button
         variant={:primary}
         icon="plus"
@@ -155,5 +149,6 @@ SPDX-License-Identifier: Apache-2.0
   />
 
   <Ask.window question={@question} />
+  <IoPage.window io={@io} current_user={@current_user} />
   <Toast.toasts toasts={@gervaz_toasts} ui={UIAdapter} />
 </div>

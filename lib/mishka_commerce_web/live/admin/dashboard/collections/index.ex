@@ -13,7 +13,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collections.Index do
     * **What a rule can look at** lists the built-in fields and those of `commerce:collections:rules`.
     * **New collection** is `MishkaCommerce.Catalogue.Fragments.CollectionForm`.
 
-  TODO: Import comes with lane 8.1.
+  **Import / Export** is `MishkaCommerce.Io.Maps.Collections`.
 
   Any product may move the count of any collection, so the page reads its cards again, at most once for a burst, and counts
   again at most once a minute.
@@ -35,14 +35,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collections.Index do
     Collection,
     CollectionFields,
     Collections,
-    CollectionsFile,
     MenuEntry
   }
 
   alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerceWeb.{Components, UIAdapter}
   alias MishkaCommerceWeb.Parts.Catalogue.{CollectionCards, CollectionMoves}
-  alias MishkaCommerceWeb.Shared.{Counting, FormWindow, LiveSwitch, StoreName}
+  alias MishkaCommerceWeb.Shared.{Counting, FormWindow, IoPage, LiveSwitch, StoreName}
   alias MishkaGervaz.Table.Web.{Live, UrlSync}
   alias MishkaGervaz.Toast
 
@@ -66,6 +65,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Collections.Index do
       |> Ask.attach()
       |> Windows.attach()
       |> FormWindow.attach()
+      |> IoPage.attach("collections")
       |> Toast.attach()
       |> Counting.attach()
       |> LiveSwitch.tables(["products", "stock", "plugins"], &heard/1)

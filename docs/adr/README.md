@@ -88,6 +88,9 @@ first ones were written with the plan in `docs/plan/`.
 | [0101](0101-who-packs-reads-the-order-through-a-window-of-its-own.md) | Who packs reads the order through a window of its own | delivery, permissions |
 | [0102](0102-what-a-courier-says-is-written-once.md) | What a courier says is written once, and the furthest wins | delivery, plugins |
 | [0103](0103-sending-it-again-is-an-order-for-nothing.md) | Sending the items again is an order for nothing | delivery, orders |
+| [0110](0110-an-import-writes-a-record-and-its-place-together.md) | An import writes a record, its count and its place in the file in one transaction | io |
+| [0111](0111-a-file-is-kept-in-parts-and-opened-by-who-asked.md) | A file of a run is kept in the database in parts, and only who asked for it opens it | io |
+| [0112](0112-a-cell-that-looks-like-a-formula-gets-a-mark-that-comes-off.md) | A cell that looks like a formula gets an apostrophe that comes off again | io |
 | [0120](0120-a-return-is-settled-in-three-presses.md) | A return is settled in three presses | returns |
 | [0121](0121-money-kept-for-store-credit-is-noted-on-its-payment.md) | Money kept for store credit is noted on its payment | returns, pay |
 

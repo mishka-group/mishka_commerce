@@ -57,6 +57,8 @@ plugin is for.
 | a page of rules | `MishkaCommerce.Test.PolicyPageCase` |
 | a search | `MishkaCommerce.Test.SearchSourceCase` |
 | a product feed | `MishkaCommerce.Test.FeedCase` |
+| a format of files | `MishkaCommerce.Test.IoFormatCase` |
+| a source of rows | `MishkaCommerce.Test.IoSourceCase` |
 | a tag of another company | `MishkaCommerce.Test.TagCase` |
 | a block for the page builder | `MishkaCommerce.Test.BlockCase` |
 | a paper of an order | `MishkaCommerce.Test.OrderDocumentCase` |

@@ -167,8 +167,7 @@ defmodule MishkaCommerce.Extend.Points do
     commerce:payments:providers commerce:payouts:exports
     commerce:reports:kinds commerce:reports:splits commerce:live:events commerce:live:boxes
     commerce:fields:records
-    commerce:io:formats commerce:io:sources commerce:plan:meters
-    commerce:io:before_import commerce:io:before_export
+    commerce:plan:meters
     commerce:store:before_close commerce:plan:before_change
     commerce:cart:left commerce:payout:paid
     commerce:payout:failed

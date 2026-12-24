@@ -33,10 +33,10 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Product.Index do
   alias MishkaCmsCore.Localized
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCmsCoreWeb.Live.Admin.{Ask, LivePage, Panel, RecordPage, Windows}
-  alias MishkaCommerce.Catalogue.{Collections, ProductExport, ProductSheet, Variant}
+  alias MishkaCommerce.Catalogue.{Collections, ProductSheet, Variant}
   alias MishkaCommerce.Catalogue.Helpers.{History, Stores}
   alias MishkaCommerce.Helpers.{Bidi, TimeZones}
-  alias MishkaCommerceWeb.{Components, Design, ProductExportController, Slots, UIAdapter}
+  alias MishkaCommerceWeb.{Components, Design, Slots, UIAdapter}
 
   alias MishkaCommerceWeb.Parts.Catalogue.{
     Moves,
@@ -47,7 +47,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Product.Index do
   }
 
   alias MishkaCommerceWeb.Parts.Orders.OrdersOf
-  alias MishkaCommerceWeb.Shared.{LiveSwitch, Pages, Refusal, StoreName}
+  alias MishkaCommerceWeb.Shared.{IoPage, LiveSwitch, Pages, Refusal, StoreName}
   alias MishkaCommerceWeb.Templates.EditGrid.Leaving
   alias MishkaGervaz.Table.Web.Live, as: Table
   alias MishkaGervaz.Toast
@@ -127,6 +127,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Product.Index do
   def handle_event("commerce_part", %{"key" => key} = params, socket),
     do: {:noreply, Slots.handle("commerce:product:actions", key, socket, params)}
 
+  def handle_event(
+        "export",
+        _params,
+        %{assigns: %{product: %{id: id, site_id: site_id}}} = socket
+      ),
+      do: {:noreply, IoPage.export(socket, "products", site_id, [id])}
+
   def handle_event(_another, _params, socket), do: {:noreply, socket}
 
   defp status(socket, "live", id), do: Moves.run(socket, :publish, [id])
@@ -188,11 +195,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Product.Index do
   end
 
   def handle_info(_not_ours, socket), do: {:noreply, socket}
-
-  defp export(%{id: id, site_id: site_id}) do
-    columns = Enum.map(ProductExport.columns(site_id), &elem(&1, 1))
-    ProductExportController.path(%{columns: columns, filters: %{}, ids: [id]}, site_id)
-  end
 
   defp subtitle(%{listed: %{line: line, other: other}}),
     do: Bidi.dotted([other, line])

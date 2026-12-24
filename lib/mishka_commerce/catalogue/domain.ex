@@ -80,7 +80,6 @@ defmodule MishkaCommerce.Catalogue.Domain do
     resource MishkaCommerce.Catalogue.CollectionItem
     resource MishkaCommerce.Catalogue.CollectionRow
     resource MishkaCommerce.Catalogue.CollectionFile
-    resource MishkaCommerce.Catalogue.CollectionsFile
     resource MishkaCommerce.Catalogue.MenuEntry
     resource MishkaCommerce.Catalogue.AddForm
     resource MishkaCommerce.Catalogue.RuleForm

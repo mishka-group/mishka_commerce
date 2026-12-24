@@ -45,6 +45,8 @@ A module that is a plain mishka_installer hook on the event runs too, for every 
 | `commerce:order:before_refund` | now | `order`; `amount`: how much is about to go back | nothing | no money goes back, and the person reads the sentence |
 | `commerce:shipment:before_label` | now | `shipment`: a `MishkaCommerce.Delivery.ParcelFacts`; `carrier`; `service` | nothing | no label is bought, and the person reads the sentence |
 | `commerce:extend:before_switch_off` | now | `plugin`: the key of the plugin a person is about to turn off in this store | nothing | it stays on, and the person reads the sentence. When the plugin itself fails here, it is turned off all the same |
+| `commerce:refund:before_send` | now | `order`; `amount`; `return_id`: the return it is for, or `nil` | nothing | no money goes back and no store credit is given, and the person reads the sentence |
+| `commerce:return:before_accept` | now | `return`: a `MishkaCommerce.Returns.ReturnFacts` | nothing | the return stays as it was asked, and the person reads the sentence on `state` |
 
 `order` is a `MishkaCommerce.Orders.Facts`: its ids, amounts, states and lines, the country it goes to and the key of the way it is sent. It
 never has a name, an email, an address or what a buyer wrote. Who may see those reads the order as a person who may.
@@ -75,10 +77,8 @@ What an order takes, ships or gives back is not asked here.
 
 | Question | Status | Comes with lane | Will let you change |
 |---|---|---|---|
-| `commerce:refund:before_send` | now | `order`; `amount`; `return_id`: the return it is for, or `nil` | nothing | no money goes back and no store credit is given, and the person reads the sentence |
-| `commerce:return:before_accept` | now | `return`: a `MishkaCommerce.Returns.ReturnFacts` | nothing | the return stays as it was asked, and the person reads the sentence on `state` |
-| `commerce:io:before_import` | not yet | 8.1 import and export | `rows` |
-| `commerce:io:before_export` | not yet | 8.1 import and export | `rows` |
+| `commerce:io:before_import` | now | 8.1 import and export | `rows` |
+| `commerce:io:before_export` | now | 8.1 import and export | `rows` |
 | `commerce:store:before_close` | not yet | 7.4 stores | nothing |
 | `commerce:plan:before_change` | not yet | 7.4 plan | nothing |
 

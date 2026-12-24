@@ -51,7 +51,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
 
   alias MishkaCommerceWeb.{Components, Slots, UIAdapter}
   alias MishkaCommerceWeb.Parts.Stock.{Drawer, List, Rules, Words}
-  alias MishkaCommerceWeb.Shared.{FormWindow, LiveSwitch, Refusal, SavedViews, StoreName}
+  alias MishkaCommerceWeb.Shared.{FormWindow, IoPage, LiveSwitch, Refusal, SavedViews, StoreName}
   alias MishkaCommerceWeb.Templates.EditGrid
   alias MishkaCommerceWeb.Templates.EditGrid.Leaving
   alias MishkaGervaz.Table.Web.{Live, UrlSync}
@@ -101,6 +101,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index do
       |> Leaving.attach()
       |> Windows.attach()
       |> FormWindow.attach()
+      |> IoPage.attach("stock")
       |> Toast.attach()
       |> SavedViews.attach(page: "stock", all: gettext("Every variant"), ready: [])
       |> LiveSwitch.tables("stock", &all_again/1)
