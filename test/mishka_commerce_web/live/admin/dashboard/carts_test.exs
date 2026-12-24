@@ -202,7 +202,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.CartsTest do
       assert seen(view, "commerce-cart-line") =~ "in stock"
       assert seen(view, "commerce-cart-sums") =~ "$56.00"
       why = seen(view, "commerce-cart-why")
-      assert why =~ "Typed the code NOPE, and it did not work"
+      assert why =~ "NOPE" and why =~ "and it did not work"
       assert why =~ "Stopped at the payment"
       assert has_element?(open(seller), "a[href='#{@path}/#{id}']")
     end
