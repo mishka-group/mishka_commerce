@@ -7,12 +7,12 @@ defmodule MishkaCommerce.Io.RunTest do
 
   use MishkaCommerce.Test.Case, async: true
 
-  import MishkaCommerce.Test.{Catalogue, Io}
+  import MishkaCommerce.Test.Io
 
   require Ash.Query
 
   alias MishkaCmsCore.Accounts.UserPermission
-  alias MishkaCommerce.{Events, Repo, Settings, Topics}
+  alias MishkaCommerce.{Events, Repo, Topics}
   alias MishkaCommerce.Io.{FilePart, Run, Running}
 
   @customer ["admin:dashboard:commerce:customer"]
@@ -27,8 +27,8 @@ defmodule MishkaCommerce.Io.RunTest do
   defp names(world),
     do:
       MishkaCommerce.Catalogue.Product
-      |> Ash.read!(as(world))
-      |> Enum.map(& &1.name)
+      |> Ash.read!([load: :texts] ++ as(world))
+      |> Enum.map(&hd(&1.texts).name)
       |> Enum.sort()
 
   defp now(run, world), do: MishkaCommerce.get_run!(run.id, as(world))
@@ -155,7 +155,7 @@ defmodule MishkaCommerce.Io.RunTest do
       assert {:error, _none} = MishkaCommerce.get_run(run.id, as(other))
       assert problems(run, other) == []
       assert [_problem] = problems(run, world)
-      assert {:error, _refused} = Ash.read(FilePart, as(world))
+      assert Ash.read!(FilePart, as(world)) == []
     end
 
     test "a list of another area is refused as it is asked for, and when the job starts", %{

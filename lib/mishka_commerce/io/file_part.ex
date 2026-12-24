@@ -35,6 +35,12 @@ defmodule MishkaCommerce.Io.FilePart do
     end
   end
 
+  policies do
+    policy action_type(:read) do
+      forbid_if always()
+    end
+  end
+
   attributes do
     uuid_v7_primary_key :id
     attribute :of, :atom, allow_nil?: false, constraints: [one_of: [:in, :out]]

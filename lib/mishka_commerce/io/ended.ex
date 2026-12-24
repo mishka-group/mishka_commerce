@@ -2,16 +2,15 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-defmodule MishkaCommerce.Io.Changes.Told do
+defmodule MishkaCommerce.Io.Ended do
   @moduledoc """
   Tells the person who asked for a run that it ended, in the bell and under Activity, with a link to it, and tells telemetry
-  (`[:mishka_cms, :commerce_io, :ended]`, with the list, the task, the state and the counts, and nothing of a row).
+  (`[:mishka_cms, :commerce_io, :ended]`, with the list, the task, the state and the counts, and nothing of a row). It is told once the
+  end is saved, never before.
   """
 
-  use Ash.Resource.Change
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  alias Ash.Changeset
   alias MishkaCmsCore.Notify
   alias MishkaCommerce.Failure
   alias MishkaCommerce.Io.Run
@@ -23,21 +22,9 @@ defmodule MishkaCommerce.Io.Changes.Told do
   @spec type() :: String.t()
   def type, do: @type_name
 
-  @impl true
-  def change(changeset, _opts, _context) do
-    changeset
-    |> Changeset.force_change_attribute(:ended_at, DateTime.utc_now())
-    |> Changeset.after_transaction(fn
-      _changeset, {:ok, run} ->
-        tell(run)
-        {:ok, run}
-
-      _changeset, failed ->
-        failed
-    end)
-  end
-
-  defp tell(%{id: id, site_id: site_id, asked_by_id: person} = run) do
+  @doc "Tells of the end of `run`."
+  @spec tell(struct()) :: :ok
+  def tell(%{id: id, site_id: site_id, asked_by_id: person} = run) do
     :telemetry.execute([:mishka_cms, :commerce_io, :ended], Map.take(run, Run.counts()), %{
       site_id: site_id,
       list: run.list,
@@ -64,6 +51,8 @@ defmodule MishkaCommerce.Io.Changes.Told do
 
     with {:error, error} <- told,
          do: Failure.log("telling that a file is through", :error, error, [])
+
+    :ok
   end
 
   defp words(%{state: :failed}) do
@@ -86,6 +75,6 @@ defmodule MishkaCommerce.Io.Changes.Told do
 
   defp words(_some_wrong) do
     {gettext_noop("Your file is in, but for some rows"),
-     gettext_noop("Its page names each row that needs a look."), :warning}
+     gettext_noop("Its page names each row that needs a look."), :warn}
   end
 end

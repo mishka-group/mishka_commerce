@@ -19,7 +19,7 @@ defmodule MishkaCommerce.Io.Running do
   alias MishkaCmsCore.Accounts.User
   alias MishkaCommerce.Failure
   alias MishkaCommerce.Helpers.Reader
-  alias MishkaCommerce.Io.{Exporting, Importing, Lists, Run}
+  alias MishkaCommerce.Io.{Ended, Exporting, Importing, Lists, Run}
 
   @inside %{shared: %{warn_on_transaction_hooks?: false}}
 
@@ -108,7 +108,7 @@ defmodule MishkaCommerce.Io.Running do
 
   defp ended({run, action, why}) do
     case through(run, fn run -> change(run, action, why) end) do
-      {:ok, _run} -> :ok
+      {:ok, run} -> Ended.tell(run)
       :stopped -> :ok
     end
   end
@@ -133,11 +133,12 @@ defmodule MishkaCommerce.Io.Running do
     |> case do
       {:ok, :stopped} -> :stopped
       {:ok, run} -> {:ok, run}
-      {:error, {:undo, answer}} -> {:undone, answer}
     end
+  catch
+    {:undo, answer} -> {:undone, answer}
   end
 
-  defp kept({:undo, answer}), do: Ash.DataLayer.rollback(Run, {:undo, answer})
+  defp kept({:undo, answer}), do: throw({:undo, answer})
   defp kept(changed), do: changed
 
   @doc "Notes on the run what `facts` say, with its sign of life."
@@ -152,18 +153,18 @@ defmodule MishkaCommerce.Io.Running do
         "Something went wrong on our side, a few times in a row. “Go on” takes it up where it was."
       )
 
-    {:ok, _run} =
+    {:ok, ended} =
       Ash.transact(Run, fn ->
         case lock(id, site_id) do
           %{state: state} = run when state in [:waiting, :running] ->
             change(run, :system_fail, %{why: why})
 
-          over ->
-            over
+          _over_or_gone ->
+            nil
         end
       end)
 
-    :ok
+    if ended, do: Ended.tell(ended), else: :ok
   end
 
   defp let_go(run), do: through(run, &change(&1, :system_let_go, %{}))

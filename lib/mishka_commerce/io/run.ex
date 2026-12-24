@@ -43,7 +43,7 @@ defmodule MishkaCommerce.Io.Run do
   alias AshOban.Checks.AshObanInteraction
   alias MishkaCmsCore.Accounts.User
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
-  alias MishkaCommerce.Io.Changes.{Asked, Forget, Give, Told, Work}
+  alias MishkaCommerce.Io.Changes.{Asked, Forget, Give, Work}
   alias MishkaCommerce.Io.Checks.OwnRun
   alias MishkaCommerce.Resources.Checks.AdminAction
 
@@ -243,7 +243,7 @@ defmodule MishkaCommerce.Io.Run do
       accept []
       change transition_state(:done)
       change set_attribute(:claim, nil)
-      change Told
+      change set_attribute(:ended_at, &DateTime.utc_now/0)
     end
 
     update :system_fail do
@@ -252,7 +252,7 @@ defmodule MishkaCommerce.Io.Run do
       accept [:why]
       change transition_state(:failed)
       change set_attribute(:claim, nil)
-      change Told
+      change set_attribute(:ended_at, &DateTime.utc_now/0)
     end
 
     update :system_give_up do
