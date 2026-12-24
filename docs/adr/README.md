@@ -80,5 +80,6 @@ first ones were written with the plan in `docs/plan/`.
 | [0081](0081-a-key-has-no-more-rights-than-who-made-it.md) | A key has no more rights than the person who made it has now | extend |
 | [0082](0082-a-call-is-signed-with-its-time.md) | A call is signed with its time, and its secret can be renewed | extend |
 | [0083](0083-a-secret-is-sealed-for-its-place.md) | A secret is sealed for its place: the store, the resource and the field | all |
+| [0090](0090-sales-are-money-in-less-money-out-on-its-own-day.md) | Sales are the money that came less what went back, each on its own day | numbers, orders, pages of money |
 
 Take the highest number you can see on every open branch and add one.

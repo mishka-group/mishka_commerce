@@ -15,6 +15,9 @@ defmodule MishkaCommerce.Orders.Signals do
         end
       end
 
+  `:order_sold` says how much more or less an order adds to the day it was sold on, `at`: all of it as it is sold, below zero as
+  it is given back whole or cancelled, and the difference as it is changed (`MishkaCommerce.Orders.Changes.Sells`).
+
   Every signal has the `test` of its order, and nothing that counts may listen to one of a test order. A signal that fails
   takes the order's own write back with it, so a listener does no more than write its rows.
   """
@@ -54,6 +57,19 @@ defmodule MishkaCommerce.Orders.Signals do
       argument :order_id, :uuid, allow_nil?: false
       argument :test, :boolean, allow_nil?: false
       argument :version, :integer, allow_nil?: false
+    end
+
+    signal :order_sold do
+      argument :order_id, :uuid, allow_nil?: false
+      argument :test, :boolean, allow_nil?: false
+      argument :orders, :integer, allow_nil?: false
+      argument :units, :integer, allow_nil?: false
+      argument :total, Amount, allow_nil?: false
+      argument :items, Amount, allow_nil?: false
+      argument :discount, Amount, allow_nil?: false
+      argument :delivery_price, Amount, allow_nil?: false
+      argument :tax_total, Amount, allow_nil?: false
+      argument :at, :utc_datetime_usec, allow_nil?: false
     end
 
     signal :order_ended do

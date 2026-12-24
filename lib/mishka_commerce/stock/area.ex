@@ -13,9 +13,13 @@ defmodule MishkaCommerce.Stock.Area do
   use Gettext, backend: MishkaCmsCore.Gettext
 
   alias MishkaCommerce.Settings
+  alias MishkaCommerce.Stock.Hooks
   alias MishkaCommerceWeb.Live.Admin.Dashboard.Stock.Index
 
   @names ["admin:dashboard:commerce:stock", "admin:dashboard:commerce:catalogue"]
+
+  @impl true
+  def plugins, do: [Hooks.Needs]
 
   @impl true
   def settings do
