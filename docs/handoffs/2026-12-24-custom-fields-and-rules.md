@@ -12,7 +12,7 @@ Issues #56 and #57, with the parts of #14 that belong to them.
 - **A type of record** with fields and records of its own, picked on a product through a field of the kind Record.
 - **Filters and sorts at 100,000 products** ask the copy that a trigger keeps (ADR 0065, with the numbers).
 - **A rule** is "when, if, then", tried out on what the store had, run once an event by a job after the transaction, stopped before a
-  circle, seen run by run, told when it fails and tried again from the step that failed (ADR 0066).
+  circle, seen run by run, told when it fails and tried again from the step that failed (ADR 0067).
 - **Two places for plugins**: `Plugin.FieldKind` and `Plugin.RulePart`, each with an event, a case and an example.
 - **Who reads what** is the record's own decision, for a filter and a sort as well. The table is in ADR 0065.
 - The sample stores have fields with values, a type with records, and rules.

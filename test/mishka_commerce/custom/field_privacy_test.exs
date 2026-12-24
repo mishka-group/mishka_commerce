@@ -10,12 +10,13 @@ defmodule MishkaCommerce.Custom.FieldPrivacyTest do
 
   use MishkaCommerce.Test.Case, async: true
 
-  import MishkaCommerce.Test.{Buyers, Catalogue, Custom, Sales, Storefront}
+  import MishkaCommerce.Test.{Buyers, Catalogue, Custom, Mail, Sales, Storefront}
   alias Ash.Error.Query.NotFound
   alias Ash.Resource.Info
   alias MishkaCommerce.Buyers.Customer
   alias MishkaCommerce.Catalogue.ProductExport
   alias MishkaCommerce.Custom.{Carriers, Field, FieldValue}
+  alias MishkaCommerce.Mail.LinkSource
   alias MishkaCommerce.Orders.Order
   alias MishkaCommerce.Storefront.{Feeds, Listing, Source}
   alias MishkaCommerce.Test.VisitorApi
@@ -49,8 +50,8 @@ defmodule MishkaCommerce.Custom.FieldPrivacyTest do
     %{world: world}
   end
 
-  # Everything the term holds, also what `inspect` leaves out: a block may read it.
-  defp holds_secret?(term), do: term |> :erlang.term_to_binary() |> String.contains?(@secret)
+  defp secret_in_its_bytes?(term),
+    do: term |> :erlang.term_to_binary() |> String.contains?(@secret)
 
   defp nothing?({:ok, []}), do: true
   defp nothing?({:error, %Ash.Error.Forbidden{}}), do: true
@@ -202,7 +203,10 @@ defmodule MishkaCommerce.Custom.FieldPrivacyTest do
           })
 
         assert %Source{} = source
-        refute holds_secret?(source), "the source of #{record} holds a field the store keeps"
+
+        refute secret_in_its_bytes?(source),
+               "the source of #{record} holds a field the store keeps"
+
         if record == "commerce:product", do: assert(inspect(source.item.page.facts) =~ "By hand")
       end
 
@@ -238,6 +242,23 @@ defmodule MishkaCommerce.Custom.FieldPrivacyTest do
       assert %Ash.ForbiddenField{} = row.custom
       assert Ash.reload!(row, own).custom != %{}
     end
+  end
+
+  test "the page behind a link of an email holds nothing the store keeps with the order", %{
+    world: world
+  } do
+    [%{key: key} | _more] = world |> mails_go() |> letters()
+
+    source =
+      LinkSource.read(%{
+        record: "commerce:order_link",
+        site_id: site_id(world),
+        language: main(world),
+        params: %{"token" => key}
+      })
+
+    assert %LinkSource{lines: [_line | _lines]} = source
+    refute secret_in_its_bytes?(source)
   end
 
   test "who may not see customers learns nothing of theirs", %{world: world} do

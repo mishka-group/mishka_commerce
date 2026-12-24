@@ -2,7 +2,7 @@
 
 Read this before you change `lib/mishka_commerce/custom/`. Why it is so: ADR
 [0065](../adr/0065-a-field-is-kept-in-its-record-and-copied-for-the-filters.md) for the fields,
-[0066](../adr/0066-a-rule-is-parts-by-name-and-a-run-is-a-row.md) for the rules.
+[0067](../adr/0067-a-rule-is-parts-by-name-and-a-run-is-a-row.md) for the rules.
 
 ## Where things are
 

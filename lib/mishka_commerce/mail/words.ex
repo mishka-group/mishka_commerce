@@ -4,7 +4,8 @@
 
 defmodule MishkaCommerce.Mail.Words do
   @moduledoc """
-  What the emails and the pages behind their links say, in English, and how it is said in another language.
+  What the emails say, and the pages behind their links where no template of theirs can, in English, and how it is said in another
+  language.
 
   Commerce ships no translation. Each English text is a key of the site (`MishkaCmsCore.Runtime.Translations`), in every language of
   the site, and is translated on the CMS page Translations. Where nobody did, the English stands.
@@ -41,25 +42,11 @@ defmodule MishkaCommerce.Mail.Words do
     pickup_place: "Pickup place",
     hours: "Hours",
     code: "Your code",
-    your_order: "Your order",
     cancelled: "This order was cancelled.",
     arrived: "It has arrived.",
     on_its_way: "It is on its way.",
     ready: "It is ready to be picked up.",
-    packing: "We are packing it.",
-    pay_now: "Pay now",
-    choose_way: "Choose how to pay.",
-    nothing_to_pay: "Nothing is left to pay.",
-    pay_page_down: "The payment page did not open. Try again in a moment.",
-    stop_them?: "Do you want no more emails like this?",
-    orders_still: "Emails about your own orders still come.",
-    stopped: "You get no more emails like this from us.",
-    send_again: "Send them again",
-    come_again: "You get our emails again.",
-    your_address?: "Is this your address?",
-    yes: "Yes, tell me",
-    we_write: "Thank you. We write to you when it is back.",
-    dead_link: "This link does not work any more."
+    packing: "We are packing it."
   }
 
   @doc "A small word by its name, or the button of a kind by its English, in the language and for the site that are spoken (`speaking/3`)."

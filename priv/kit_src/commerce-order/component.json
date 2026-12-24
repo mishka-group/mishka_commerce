@@ -1,0 +1,23 @@
+{
+  "name": "commerce-order",
+  "description": "The order behind a link of an email: where it is by now, and the way to pay what is owed. It says nothing about the buyer.",
+  "type": "media",
+  "icon": "receipt",
+  "visitor": true,
+  "attrs": [
+    {
+      "name": "preview",
+      "type": "any",
+      "default": null,
+      "doc": "The state the page is previewed in, as the page has it in @preview_state. A visitor's page has none."
+    }
+  ],
+  "slots": [],
+  "helpers": [
+    {
+      "name": "behind",
+      "args": "assigns",
+      "code": "MishkaCommerce.Storefront.behind_link(site_id(), assigns, assigns[:preview], [:order])"
+    }
+  ]
+}
