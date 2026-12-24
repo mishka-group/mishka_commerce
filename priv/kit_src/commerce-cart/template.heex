@@ -11,7 +11,7 @@
       tabindex="-1"
       class="text-4xl leading-tight font-bold outline-none"
     >
-      {t("Your cart")}
+      <bdi>{t("Your cart")}</bdi>
     </h1>
     <p
       :if={@shown.by == "commerce-cart" and @shown.said}
@@ -35,7 +35,7 @@
     </p>
     <noscript>
       <p class="rounded-xl bg-sunk px-4 py-3 text-sm dark:bg-sunk-dark">
-        {t("Turn on JavaScript to change your cart and to pay.")}
+        <bdi>{t("Turn on JavaScript to change your cart and to pay.")}</bdi>
       </p>
     </noscript>
 
@@ -44,12 +44,12 @@
       data-role="commerce-cart-empty"
       class="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-edge px-6 py-16 text-center dark:border-edge-dark"
     >
-      <p class="text-lg font-semibold">{t("Your cart is empty.")}</p>
+      <p class="text-lg font-semibold"><bdi>{t("Your cart is empty.")}</bdi></p>
       <.link
         :if={@shown.shop_href}
         navigate={@shown.shop_href}
         class="inline-flex min-h-11 items-center text-sm text-brand underline underline-offset-4 dark:text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
-      >{t("Look around the shop")}</.link>
+      ><bdi>{t("Look around the shop")}</bdi></.link>
     </div>
 
     <ul
@@ -87,11 +87,11 @@
             </div>
             <p :if={line.total} class="flex flex-none flex-col items-end font-medium">
               <span :if={line.before} class="text-sm text-dim line-through dark:text-dim-dark">
-                <span class="sr-only">{t("Before the discount")}</span><bdi>{line.before}</bdi>
+                <span class="sr-only"><bdi>{t("Before the discount")}</bdi></span><bdi>{line.before}</bdi>
               </span>
               <bdi>{line.total}</bdi>
               <span :if={line.each} class="text-sm font-normal text-dim dark:text-dim-dark">
-                {t("%{price} each", price: line.each)}
+                <bdi>{t("%{price} each", price: line.each)}</bdi>
               </span>
             </p>
           </div>
@@ -157,7 +157,7 @@
               type="button"
               phx-click={take_out(line.id, @myself)}
               class="inline-flex min-h-11 items-center text-sm text-dim underline underline-offset-4 hover:text-fg dark:text-dim-dark dark:hover:text-fg-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
-            >{t("Take out")}<span class="sr-only"><bdi>{line.name}</bdi></span></button>
+            ><bdi>{t("Take out")}</bdi><span class="sr-only"><bdi>{line.name}</bdi></span></button>
           </div>
         </div>
       </li>

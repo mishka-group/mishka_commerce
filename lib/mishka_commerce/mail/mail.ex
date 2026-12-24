@@ -38,7 +38,7 @@ defmodule MishkaCommerce.Mail do
   def post(site_id, email, facts) when is_binary(site_id) do
     with {:ok, facts} <- Facts.builder(facts),
          {:ok, kind} <- known(email, site_id) do
-      if Templates.on?(kind, Templates.of(email, site_id)),
+      if facts.by_hand or Templates.on?(kind, Templates.of(email, site_id)),
         do: facts |> about(site_id) |> written(email, site_id),
         else: {:ok, :off}
     end

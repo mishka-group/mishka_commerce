@@ -26,6 +26,7 @@ defmodule MishkaCommerce.Extend.Body do
 
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCommerce.Amount
+  alias MishkaCommerce.Carts.Cart
   alias MishkaCommerce.Catalogue.{Product, Variant}
   alias MishkaCommerce.Extend.{Outward, WebhookDelivery}
   alias MishkaCommerce.Orders.{Facts, Order}
@@ -95,6 +96,20 @@ defmodule MishkaCommerce.Extend.Body do
     end
   end
 
+  defp attributes("cart", id, site_id) do
+    with %{} = cart <- read(Cart, id, site_id),
+         do:
+           Map.take(cart, [
+             :stage,
+             :units,
+             :goods_worth,
+             :language,
+             :left_at,
+             :won_at,
+             :won_order_id
+           ])
+  end
+
   defp read(resource, id, site_id, load \\ []) do
     Ash.get!(resource, id, tenant: site_id, authorize?: false, error?: false, load: load)
   end
@@ -156,6 +171,19 @@ defmodule MishkaCommerce.Extend.Body do
        tags: ["test"],
        sold_out: false,
        price_from: Amount.of("USD", Decimal.new("21.00"))
+     }}
+  end
+
+  defp example("cart") do
+    {"cart", "0199d2c4-6f31-7b02-8c11-5e6f7a8b9c10",
+     %{
+       stage: :delivery,
+       units: 2,
+       goods_worth: Amount.of("USD", 42),
+       language: "en",
+       left_at: ~U[2026-05-02 09:40:00Z],
+       won_at: nil,
+       won_order_id: nil
      }}
   end
 

@@ -12,14 +12,13 @@ defmodule MishkaCommerce.Hooks.Doctor do
   (`MishkaCommerce.Buyers.Spellings`), and that the pages of its shop are there (`MishkaCommerce.Storefront.Pages`). The
   repair of the first makes it again (`MishkaCommerce.Provision`), that of the second believes the shelf and writes a line for
   the difference, that of the third works them out again, that of the emails writes them one way and leaves a merge to the
-  seller, and that of the last makes the page again. A block a seller took off the cart or the checkout is named and not put back, since they may
-  have one of their own in its place.
+  seller, and that of the last makes the page again. A block of buying that a page lacks is named, and our page is offered as a draft beside theirs:
+  they may have one of their own in its place, so a page of a seller is never written over.
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
   use MishkaInstaller.Event.Hook, event: "doctor:checks", initial: %{priority: 60}
 
-  alias MishkaCmsCore.Localized
   alias MishkaCommerce.Buyers.{Helpers, Spellings}
   alias MishkaCommerce.Catalogue.OnSale
   alias MishkaCommerce.Provision
@@ -66,7 +65,8 @@ defmodule MishkaCommerce.Hooks.Doctor do
       permission: "admin:dashboard:commerce:storefront",
       group: gettext("Commerce"),
       group_id: "commerce",
-      run: &complete/2
+      run: &complete/2,
+      repair: %{label: gettext("Make drafts with what is missing"), run: &drafted/3}
     }
   end
 
@@ -96,16 +96,26 @@ defmodule MishkaCommerce.Hooks.Doctor do
     end
   end
 
-  defp lacking(%{record: record, title: title, blocks: blocks}) do
+  defp lacking(%{record: record} = page) do
     %{
       id: record,
       text:
-        gettext(
-          "The page {$page} is shown without {$blocks}. Put it back in the page builder, or make sure your own does its work.",
-          page: title,
-          blocks: Localized.list(blocks)
-        )
+        Pages.lacks(page) <>
+          " " <>
+          gettext(
+            "If you do not have one of your own there, take ours: your page stays as it is until you publish the draft."
+          ),
+      repair: gettext("Make a draft with it")
     }
+  end
+
+  defp drafted(site_id, actor, problem) do
+    records =
+      if problem, do: [problem.id], else: Enum.map(Pages.incomplete(site_id), & &1.record)
+
+    if Enum.all?(records, &match?({:ok, _draft}, Pages.draft(actor, site_id, &1))),
+      do: {:ok, Pages.draft_said()},
+      else: {:error, gettext("The draft could not be made. Try again.")}
   end
 
   defp gone(%{title: title, record: record}) do

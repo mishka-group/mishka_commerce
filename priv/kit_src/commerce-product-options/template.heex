@@ -43,7 +43,7 @@
           style={"background: #{value.swatch.color}"}
         ></span>
         <bdi>{value.value}</bdi>
-        <span :if={value.gone?} class="sr-only">{t("Sold out")}</span>
+        <span :if={value.gone?} class="sr-only"><bdi>{t("Sold out")}</bdi></span>
       </.link>
     </div>
   </div>

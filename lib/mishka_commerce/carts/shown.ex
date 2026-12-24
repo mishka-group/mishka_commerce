@@ -96,6 +96,10 @@ defmodule MishkaCommerce.Carts.Shown do
       field :key, String.t(), enforce: true
       field :label, String.t(), enforce: true
       field :told, String.t()
+
+      field :at_the_door, boolean(),
+        default: false,
+        doc: "Whether it is paid as the buyer gets the order."
     end
 
     field :pay_label, String.t()
@@ -350,7 +354,12 @@ defmodule MishkaCommerce.Carts.Shown do
 
     for way <- ways do
       Map.reject(
-        %{key: way.key, label: way.label, told: way.buyer_text || way.summary},
+        %{
+          key: way.key,
+          label: way.label,
+          told: way.buyer_text || way.summary,
+          at_the_door: Pay.Ways.at_the_door?(way.key)
+        },
         fn {_name, value} -> is_nil(value) end
       )
     end

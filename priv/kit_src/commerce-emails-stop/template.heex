@@ -8,7 +8,7 @@
     {said(link.done)}
   </h1>
   <p :if={link.done != :again} class="leading-relaxed text-dim dark:text-dim-dark">
-    {t("Emails about your own orders still come.")}
+    <bdi>{t("Emails about your own orders still come.")}</bdi>
   </p>
   <form :if={link.done != :again} method="post" action={link.action} class="mt-3">
     <button
@@ -16,7 +16,7 @@
       type="submit"
       class="flex min-h-12 w-full items-center justify-center rounded-xl bg-fg px-6 text-base font-semibold text-page dark:bg-fg-dark dark:text-page-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
     >
-      {t("Stop these emails")}
+      <bdi>{t("Stop these emails")}</bdi>
     </button>
     <button
       :if={link.done == :stopped}
@@ -25,7 +25,7 @@
       value="yes"
       class="flex min-h-12 w-full items-center justify-center rounded-xl bg-fg px-6 text-base font-semibold text-page dark:bg-fg-dark dark:text-page-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
     >
-      {t("Send them again")}
+      <bdi>{t("Send them again")}</bdi>
     </button>
   </form>
 </section>

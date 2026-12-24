@@ -4,13 +4,13 @@
   data-role="commerce-order"
   class="flex flex-col gap-3 text-fg dark:text-fg-dark"
 >
-  <h1 class="text-3xl leading-tight font-bold break-words">{t("Your order")}</h1>
+  <h1 class="text-3xl leading-tight font-bold break-words"><bdi>{t("Your order")}</bdi></h1>
   <p :if={link.where} class="leading-relaxed text-dim dark:text-dim-dark">{link.where}</p>
   <a
     :if={link.pay}
     href={link.pay}
     class="mt-3 flex min-h-12 w-full items-center justify-center rounded-xl bg-fg px-6 text-base font-semibold text-page dark:bg-fg-dark dark:text-page-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
   >
-    {t("Pay now")}
+    <bdi>{t("Pay now")}</bdi>
   </a>
 </header>

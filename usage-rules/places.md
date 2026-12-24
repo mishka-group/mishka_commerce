@@ -102,7 +102,7 @@ The page, or the spot on it, is not built. The names are fixed.
 | `commerce:return:actions` | not yet |
 | `commerce:return:money` | not yet |
 | `commerce:return:side` | not yet |
-| `commerce:carts:recovery` | not yet |
+| `commerce:carts:recovery` | now |
 | `commerce:cart:actions` | not yet |
 | `commerce:cart:side` | not yet |
 | `commerce:emails:campaigns` | now |

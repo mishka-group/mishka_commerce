@@ -25,14 +25,14 @@
         type="submit"
         phx-disable-with={t("One moment…")}
         class="inline-flex min-h-11 items-center justify-center rounded-xl border border-edge px-4 text-sm font-medium text-fg dark:border-edge-dark dark:text-fg-dark disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
-      >{t("Use it")}</button>
+      ><bdi>{t("Use it")}</bdi></button>
     </.form>
     <div
       :if={@shown.code}
       class="flex items-center justify-between gap-4 rounded-xl border border-edge px-4 dark:border-edge-dark"
     >
       <p class="min-w-0 py-2 text-sm">
-        {t("Code")} <bdi class="font-semibold break-all">{@shown.code}</bdi>
+        <bdi>{t("Code")}</bdi> <bdi class="font-semibold break-all">{@shown.code}</bdi>
         <span :if={@shown.code_why} class="block text-warn-ink dark:text-warn-ink-dark">{@shown.code_why}</span>
       </p>
       <button
@@ -41,7 +41,7 @@
         phx-value-code=""
         phx-target={@myself}
         class="inline-flex min-h-11 items-center text-sm text-brand underline underline-offset-4 dark:text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
-      >{t("Take out")}</button>
+      ><bdi>{t("Take out")}</bdi></button>
     </div>
     <p
       :if={@shown.by == "commerce-cart-code" and @shown.said}

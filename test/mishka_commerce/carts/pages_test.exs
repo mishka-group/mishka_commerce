@@ -17,10 +17,15 @@ defmodule MishkaCommerce.Carts.PagesTest do
   import MishkaCommerce.Test.Storefront, only: [translated: 4]
   import Phoenix.LiveViewTest, except: [live: 2, live: 3]
 
+  alias MishkaCmsCore.Runtime.PageDraft
+  alias MishkaCommerce.Hooks.Doctor
   alias MishkaCommerce.Pay.Checkout
-  alias MishkaCommerce.Storefront.Pages
+  alias MishkaCommerce.Storefront.Hooks.Needs
+  alias MishkaCommerce.Storefront.{Kit, Pages}
   alias MishkaCommerce.Test.{Orders, Provider}
   alias MishkaCommerce.VisitorPage
+
+  require Ash.Query
 
   @moduletag :integration
 
@@ -237,6 +242,82 @@ defmodule MishkaCommerce.Carts.PagesTest do
 
     assert [%{title: "Checkout", blocks: ["commerce-checkout-delivery"]}] =
              Pages.incomplete(site_id)
+  end
+
+  test "a page without its button is offered ours as a draft, once, and visitors keep the seller's" do
+    world = shop()
+    site_id = site_id(world)
+    owner = person(person(world, :owner))
+    assert [] = Needs.lines(owner) |> Enum.reject(&(&1.count == 0))
+
+    %{page: page} = site_id |> Pages.all() |> Enum.find(&(&1.record == "commerce:shop"))
+    Ash.Seed.update!(page, %{template: "<h1>Mine</h1>"})
+    assert [%{record: "commerce:shop"}] = Pages.incomplete(site_id)
+    assert [%{count: 1, detail: detail, link: "/admin" <> _}] = Needs.lines(owner)
+    assert detail =~ "the button that puts something in the cart"
+    refute detail =~ "commerce-buy-button"
+
+    %{checks: checks} = Doctor.call(%{app: :mishka_commerce, checks: []}) |> elem(1)
+    check = Enum.find(checks, &(&1.id == "shop_buying"))
+    assert {:problems, [%{repair: "" <> _} = problem]} = check.run.(site_id, owner)
+    assert {:ok, _said} = check.repair.run.(site_id, owner, problem)
+    assert {:ok, :waiting} = Pages.draft(owner, site_id, "commerce:shop")
+
+    assert %{page: %{template: "<h1>Mine</h1>"}} =
+             site_id |> Pages.all() |> Enum.find(&(&1.record == "commerce:shop"))
+
+    assert [%{template: draft}] =
+             PageDraft
+             |> Ash.Query.filter(site_id == ^site_id)
+             |> Ash.read!(tenant: site_id, authorize?: false)
+
+    assert draft =~ "commerce-buy-button"
+
+    packer = person(person(world, :packer))
+    assert {:error, _forbidden} = Pages.draft(packer, site_id, "commerce:shop")
+  end
+
+  test "cash to the courier becomes cash at the counter with a pickup, and the page says so" do
+    world =
+      shop()
+      |> connected("offline", mode: :live)
+      |> pickup(:studio, name: "The studio")
+      |> adds(:mug)
+      |> writes()
+
+    view = opens(world, "commerce:checkout")
+    way = fn key -> "[data-role=commerce-checkout-pay] input[name=way][value='#{key}']" end
+
+    view
+    |> element("#commerce-pay-form")
+    |> render_change(%{"way" => "offline:cash_on_delivery"})
+
+    at_rest(view)
+    assert has_element?(view, way.("offline:cash_on_delivery") <> "[checked]")
+    refute has_element?(view, "[data-role=commerce-way-changed]")
+
+    picked = Enum.find(cart(world, :checkout).ways, &(&1.kind == :pickup))
+
+    view
+    |> element("[data-role=commerce-checkout-delivery] form")
+    |> render_change(%{"delivery" => picked.key})
+
+    at_rest(view)
+    assert has_element?(view, way.("offline:pay_at_pickup") <> "[checked]")
+    told = text(view, "[data-role=commerce-way-changed]")
+    assert told =~ "Cash on delivery" and told =~ "Pay at pickup"
+
+    view |> element("#commerce-pay-form") |> render_change(%{"way" => "stripe:card"})
+    at_rest(view)
+    refute has_element?(view, "[data-role=commerce-way-changed]")
+  end
+
+  test "a text of ours turns in its own direction, wherever a block writes it" do
+    %{"components" => components} = Kit.bundle_path() |> File.read!() |> JSON.decode!()
+
+    for %{"name" => name, "body" => template} <- components do
+      assert Regex.scan(~r/<(?!bdi|option)[^<]*>\s*\{t\([^}]*\}/, template) == [], name
+    end
   end
 
   test "a press to pay with something missing says it at the button, and the fields are marked" do

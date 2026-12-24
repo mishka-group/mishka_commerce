@@ -56,7 +56,7 @@
       ></span>
       {item.stock}
       <span :if={item.page.ship_by} class="font-normal text-dim dark:text-dim-dark">
-        {t("Sent by %{day}", day: item.page.ship_by)}
+        <bdi>{t("Sent by %{day}", day: item.page.ship_by)}</bdi>
       </span>
     </p>
 
@@ -67,7 +67,7 @@
       class="flex flex-col gap-2"
       data-role="commerce-product-parts"
     >
-      <h2 class="text-base font-semibold">{t("In this set")}</h2>
+      <h2 class="text-base font-semibold"><bdi>{t("In this set")}</bdi></h2>
       <ul role="list" class="flex flex-col divide-y divide-edge dark:divide-edge-dark">
         <li
           :for={part <- item.page.parts}
@@ -91,7 +91,7 @@
       class="flex flex-col gap-4"
       data-role="commerce-product-text"
     >
-      <h2 class="text-base font-semibold">{t("About it")}</h2>
+      <h2 class="text-base font-semibold"><bdi>{t("About it")}</bdi></h2>
       <p
         :for={paragraph <- item.page.description}
         class="max-w-[65ch] leading-7 text-body dark:text-body-dark"
@@ -120,7 +120,7 @@
     </dl>
 
     <p :if={item.page.sku} class="text-xs text-dim dark:text-dim-dark">
-      {t("SKU")} <bdi>{item.page.sku}</bdi>
+      <bdi>{t("SKU")}</bdi> <bdi>{item.page.sku}</bdi>
     </p>
   </div>
 </article>

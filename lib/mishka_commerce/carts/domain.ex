@@ -14,8 +14,11 @@ defmodule MishkaCommerce.Carts.Domain do
     resource MishkaCommerce.Carts.Cart do
       define :list_carts, action: :read
       define :get_cart, action: :read, get_by: [:id]
+      define :remind_cart, action: :remind, args: [{:optional, :code}]
+      define :remove_cart, action: :remove
     end
 
     resource MishkaCommerce.Carts.CartLine
+    resource MishkaCommerce.Carts.CartReminder
   end
 end

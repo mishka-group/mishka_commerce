@@ -6,33 +6,35 @@
     class="flex flex-col gap-3 text-fg dark:text-fg-dark"
   >
     <h1 class="text-4xl leading-tight font-bold">
-      {(@shown.state == :waiting && t("One moment")) || t("Thank you")}
+      <bdi>{(@shown.state == :waiting && t("One moment")) || t("Thank you")}</bdi>
     </h1>
     <div role="status" class="flex flex-col gap-1 leading-relaxed">
-      <p :if={@shown.state in [:placed, :owed]}>{t("Your order is in.")}</p>
-      <p :if={@shown.state == :placed}>{t("We write to you by email when it moves on.")}</p>
+      <p :if={@shown.state in [:placed, :owed]}><bdi>{t("Your order is in.")}</bdi></p>
+      <p :if={@shown.state == :placed}>
+        <bdi>{t("We write to you by email when it moves on.")}</bdi>
+      </p>
       <p :if={@shown.state == :owed}>
-        {t("It goes on once your payment is here. How to pay is written below.")}
+        <bdi>{t("It goes on once your payment is here. How to pay is written below.")}</bdi>
       </p>
       <p :if={@shown.state == :waiting and patient(@look)}>
-        {t("We are waiting for word of your payment. This page goes on by itself.")}
+        <bdi>{t("We are waiting for word of your payment. This page goes on by itself.")}</bdi>
       </p>
       <p :if={@shown.state == :waiting and not patient(@look)}>
-        {t("It takes longer than usual.")}
-        {t("You need not pay again: we write to you when it is there.")}
+        <bdi>{t("It takes longer than usual.")}</bdi>
+        <bdi>{t("You need not pay again: we write to you when it is there.")}</bdi>
       </p>
       <p :if={@shown.state == :elsewhere}>
-        {t("If you ordered here, all about it is in your email.")}
+        <bdi>{t("If you ordered here, all about it is in your email.")}</bdi>
       </p>
     </div>
     <p :if={@shown.number} class="text-sm text-dim dark:text-dim-dark">
-      {t("Order number")}
+      <bdi>{t("Order number")}</bdi>
       <bdi data-role="commerce-order-number" class="font-semibold text-fg dark:text-fg-dark">{@shown.number}</bdi>
     </p>
     <.link
       :if={@shown.shop_href}
       navigate={@shown.shop_href}
       class="inline-flex min-h-11 items-center self-start text-sm text-brand underline underline-offset-4 dark:text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
-    >{t("Look around the shop")}</.link>
+    ><bdi>{t("Look around the shop")}</bdi></.link>
   </section>
 </div>

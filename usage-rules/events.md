@@ -138,6 +138,8 @@ notice by changing the same record, leave those alone, or you and the rule call 
 | `commerce:order:placed` | now | `order`: the facts of the order | an order was made, paid or not. Once, however often the payment is told |
 | `commerce:order:paid` | now | `order` | its money is all there |
 | `commerce:checkout:paid` | now | `order` | the money of an order that came from a cart is all there, right after `commerce:order:paid`. Not told of an order a person of the store made |
+| `commerce:cart:left` | now | `cart`: its `id`, `stage`, `units`, `goods_worth`, `language`, `left_at`, `won_at` and `won_order_id`, and nothing of its buyer | nobody pressed in it for as long as the store says. Again when its buyer came back and went away once more |
+| `commerce:cart:recovered` | now | `cart` | a left cart that got a reminder, or whose link was opened, is an order |
 | `commerce:order:step_done` | now | `order`; `step`: the one it reached; `from`: the one before; `reached`: which of `:paid`, `:packed`, `:shipped` and `:delivered` it came past, whatever the store put between them | it moved on |
 | `commerce:order:changed` | now | `order` | it was held, let go, cancelled, or went a step back |
 | `commerce:order:refunded` | now | `order` | more of its money went back, `refunded` in all |
@@ -163,7 +165,6 @@ A `shipment` never has a name, an address or the number to follow it with: such 
 
 | Notice | Status | Comes with lane |
 |---|---|---|
-| `commerce:cart:left` | not yet | 6.3 abandoned carts |
 | `commerce:refund:sent` | not yet | 6.2 refunds |
 | `commerce:payout:paid` | not yet | 7.1 payouts |
 | `commerce:payout:failed` | not yet | 7.1 payouts |

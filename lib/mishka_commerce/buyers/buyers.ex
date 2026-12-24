@@ -90,6 +90,13 @@ defmodule MishkaCommerce.Buyers do
     {:ok, customer}
   end
 
+  @doc "The customer of the store with this email, or the one who stayed of a merge, or nil."
+  @spec with_email(String.Chars.t() | nil, String.t()) :: struct() | nil
+  def with_email(email, site_id) do
+    email = Helpers.email(email)
+    by_email(email, site_id) || (email && moved(email, site_id))
+  end
+
   defp by_email(nil, _site_id), do: nil
 
   defp by_email(email, site_id) do

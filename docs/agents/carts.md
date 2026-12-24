@@ -49,11 +49,24 @@ A press with no socket yet, or from a page the CMS keeps for every visitor, is a
 11. In a lab, turn off the plugin `provider_tax` and the providers of the store first: a whole address at the checkout asks the provider for
     its tax, also with made up keys.
 
+## A cart that is left
+
+| What | Where |
+|---|---|
+| when it counts as left, and when each reminder goes | `recovery.ex`, from the settings and the switches of the emails |
+| whether this buyer may be written to now, in one sentence if not | `reminding.ex`, `refusals.ex`. The mail asks again as the letter leaves (`still?/2`) |
+| what the jobs and a press do | `__changes/leave.ex`, `__changes/remind.ex`; a sent one is a `cart_reminder.ex` |
+| the link of a letter | `back.ex`: a copy of the goods, never the cart ([ADR 0131](../adr/0131-the-link-of-a-reminder-gives-a-copy-of-the-goods.md)) |
+| it was won back | `won_back.ex`, on `order.placed` |
+| its numbers | `left_figures.ex` |
+
+- `updated_at` is the last press of the buyer. The jobs keep it, else a reminded cart would never be 30 days old and its email never forgotten.
+- Only who said yes to news at the checkout, or as a customer, is reminded. A yes taken back counts as no.
+
 ## Left for the lanes after it
 
 | Lane | It finds |
 |---|---|
-| left carts (6.3) | `updated_at`, `stage` (how far the buyer came) and the `email` they typed on `Cart`; `state` says that it is over |
 | the buyer's account (6.4) | `Who.of/2` with a user, and the address a buyer typed last |
 | tracking, returns (6.1, 6.2) | the page of the order of the emails (`commerce:order_link`), which the thanks lead to |
 
