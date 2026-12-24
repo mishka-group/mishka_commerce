@@ -144,7 +144,7 @@ defmodule MishkaCommerceWeb.MailControllerTest do
     key = key(site, placed(world))
 
     shop_pages(world,
-      at: %{"commerce:order_link" => "/:lang/mine/:key"},
+      at: %{"commerce:order_link" => "/:lang/mine/:token"},
       without: ["commerce:pay_link"]
     )
 

@@ -48,18 +48,18 @@ defmodule MishkaCommerce.Mail.Area do
   def routes(:api) do
     opened =
       for {path, kind} <- [
-            {"/commerce/emails/order/:key", :order},
-            {"/commerce/emails/pay/:key", :pay},
-            {"/commerce/emails/stop/:key", :stop},
-            {"/commerce/back-in-stock/confirm/:key", :confirm}
+            {"/commerce/emails/order/:token", :order},
+            {"/commerce/emails/pay/:token", :pay},
+            {"/commerce/emails/stop/:token", :stop},
+            {"/commerce/back-in-stock/confirm/:token", :confirm}
           ],
           do: {:get, path, MailController, :open, private: %{accepts: :any, commerce_link: kind}}
 
     pressed =
       for {path, action} <- [
-            {"/commerce/emails/pay/:key", :go_to_pay},
-            {"/commerce/emails/stop/:key", :stopped},
-            {"/commerce/back-in-stock/confirm/:key", :confirmed}
+            {"/commerce/emails/pay/:token", :go_to_pay},
+            {"/commerce/emails/stop/:token", :stopped},
+            {"/commerce/back-in-stock/confirm/:token", :confirmed}
           ],
           do: {:post, path, MailController, action, private: %{accepts: :any}}
 

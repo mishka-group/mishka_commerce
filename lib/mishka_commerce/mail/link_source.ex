@@ -42,7 +42,8 @@ defmodule MishkaCommerce.Mail.LinkSource do
   @doc "What the page of `record` shows for the key in its address, `missing/0` of the core when it opens nothing or the site switched the shop off, nil for any other page."
   @spec read(map()) :: t() | :missing | nil
   def read(
-        %{record: record, site_id: "" <> site_id, params: %{"key" => "" <> key} = params} = given
+        %{record: record, site_id: "" <> site_id, params: %{"token" => "" <> key} = params} =
+          given
       ) do
     case LinkPages.kind(record) do
       nil ->

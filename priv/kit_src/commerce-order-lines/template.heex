@@ -22,7 +22,9 @@
       row.strong && "font-bold"
     ]}
   >
-    <dt class={!row.strong && "text-dim dark:text-dim-dark"}><bdi>{row.label}</bdi></dt>
+    <dt class={["max-w-[45%] flex-none break-words", !row.strong && "text-dim dark:text-dim-dark"]}>
+      <bdi>{row.label}</bdi>
+    </dt>
     <dd class="min-w-0 text-end break-words whitespace-pre-line"><bdi>{row.value}</bdi></dd>
   </div>
 </dl>

@@ -12,7 +12,7 @@ defmodule MishkaCommerce.Storefront.Pages do
   when it offers a newer one. A page somebody has is never written over.
 
   Four of them open by the key in their address, from a link in an email (`MishkaCommerce.Mail.LinkPages`), and are kept out of every
-  search engine. `"private_address"` in their `extra` tells the CMS that the address itself is a secret.
+  search engine. Their key is captured as `:token`, the name by which the CMS knows that an address is a secret.
 
   Who keeps the storefront may have no right to the CMS's own pages, and still sees here which of the shop's are there.
   """
@@ -61,7 +61,7 @@ defmodule MishkaCommerce.Storefront.Pages do
       record: "commerce:order_link",
       name: "Shop order",
       title: "Your order",
-      path: "#{@shop}/order/:key",
+      path: "#{@shop}/order/:token",
       description: nil,
       blocks: ["commerce-order", "commerce-order-lines"]
     },
@@ -69,7 +69,7 @@ defmodule MishkaCommerce.Storefront.Pages do
       record: "commerce:pay_link",
       name: "Shop pay an order",
       title: "Pay now",
-      path: "#{@shop}/pay/:key",
+      path: "#{@shop}/pay/:token",
       description: nil,
       blocks: ["commerce-order-pay", "commerce-order-lines"]
     },
@@ -77,7 +77,7 @@ defmodule MishkaCommerce.Storefront.Pages do
       record: "commerce:stop_link",
       name: "Shop emails",
       title: "Our emails",
-      path: "#{@shop}/emails/:key",
+      path: "#{@shop}/emails/:token",
       description: nil,
       blocks: ["commerce-emails-stop"]
     },
@@ -85,7 +85,7 @@ defmodule MishkaCommerce.Storefront.Pages do
       record: "commerce:back_in_stock_link",
       name: "Shop back in stock",
       title: "Back in stock",
-      path: "#{@shop}/back-in-stock/:key",
+      path: "#{@shop}/back-in-stock/:token",
       description: nil,
       blocks: ["commerce-back-in-stock"]
     }
@@ -138,8 +138,7 @@ defmodule MishkaCommerce.Storefront.Pages do
   end
 
   defp unlisted(page, record) when record in @behind_links,
-    do:
-      Map.merge(page, %{seo_tags: @unindexed, extra: Map.put(page.extra, "private_address", true)})
+    do: Map.put(page, :seo_tags, @unindexed)
 
   defp unlisted(page, _record), do: page
 
@@ -267,12 +266,12 @@ defmodule MishkaCommerce.Storefront.Pages do
       if kind.page, do: kind.page.path, else: Enum.find(@pages, &(&1.record == kind.record)).path
 
     path
-    |> Address.filled(language, %{"slug" => "record-slug", "key" => "record-slug"}, site_id)
+    |> Address.filled(language, %{"slug" => "record-slug", "token" => "record-slug"}, site_id)
     |> to_string()
     |> String.replace("record-slug", "{#{captured(record)}}")
   end
 
-  defp captured(record) when record in @behind_links, do: "key"
+  defp captured(record) when record in @behind_links, do: "token"
   defp captured("commerce:" <> what), do: what
 
   @doc "The pages of a store as they are now, each kind of `kinds/0` with its `page`, nil when there is none, shown or not."

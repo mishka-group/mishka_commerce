@@ -21,13 +21,13 @@ defmodule MishkaCommerce.VisitorPagesTest do
   @endpoints %{
     {:get, "/commerce/feed/:format"} => "a file a search engine reads",
     {:post, "/webhooks/commerce/:provider/:tenant"} => "a provider tells of a payment",
-    {:get, "/commerce/emails/order/:key"} => "a link of an email sent before",
-    {:get, "/commerce/emails/pay/:key"} => "a link of an email sent before",
-    {:post, "/commerce/emails/pay/:key"} => "the hop to the page of a provider",
-    {:get, "/commerce/emails/stop/:key"} => "a link of an email sent before",
-    {:post, "/commerce/emails/stop/:key"} => "a press, and the one click of a mail program",
-    {:get, "/commerce/back-in-stock/confirm/:key"} => "a link of an email sent before",
-    {:post, "/commerce/back-in-stock/confirm/:key"} => "a press"
+    {:get, "/commerce/emails/order/:token"} => "a link of an email sent before",
+    {:get, "/commerce/emails/pay/:token"} => "a link of an email sent before",
+    {:post, "/commerce/emails/pay/:token"} => "the hop to the page of a provider",
+    {:get, "/commerce/emails/stop/:token"} => "a link of an email sent before",
+    {:post, "/commerce/emails/stop/:token"} => "a press, and the one click of a mail program",
+    {:get, "/commerce/back-in-stock/confirm/:token"} => "a link of an email sent before",
+    {:post, "/commerce/back-in-stock/confirm/:token"} => "a press"
   }
 
   defp routes, do: Routes.routes(:public) ++ Routes.routes(:api)
@@ -55,12 +55,12 @@ defmodule MishkaCommerce.VisitorPagesTest do
     moved =
       for {%{record: record}, place} <- Enum.with_index(Pages.kinds()),
           into: %{},
-          do: {record, "/:lang/moved#{place}/:slug/:key"}
+          do: {record, "/:lang/moved#{place}/:slug/:token"}
 
     world = world() |> store(:plain) |> shop_pages(at: moved)
 
     for %{record: record} <- Pages.kinds() do
-      captures = %{"slug" => "a", "key" => "b"}
+      captures = %{"slug" => "a", "token" => "b"}
       assert "/moved" <> _rest = Address.plain(site_id(world), record, "en", captures)
     end
   end
@@ -73,9 +73,9 @@ defmodule MishkaCommerce.VisitorPagesTest do
     for record <- @private do
       page = pages[record]
       assert PageEditions.robots(page.seo_tags) == :noindex
-      assert page.extra["private_address"]
+      assert String.ends_with?(page.path, "/:token")
 
-      asked = %{record: record, site_id: site.id, params: %{"key" => "x"}, source: nil}
+      asked = %{record: record, site_id: site.id, params: %{"token" => "x"}, source: nil}
       assert {:reply, ^asked} = Hooks.PageSource.call(asked)
     end
 

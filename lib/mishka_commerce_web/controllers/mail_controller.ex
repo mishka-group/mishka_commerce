@@ -9,10 +9,10 @@ defmodule MishkaCommerceWeb.MailController do
 
   | Address | `GET` | `POST` |
   |---|---|---|
-  | `/commerce/emails/order/:key` | to the page of the order | |
-  | `/commerce/emails/pay/:key` | to the page where it is paid | to the page of the provider, by `way` |
-  | `/commerce/emails/stop/:key` | to the page that asks | stops every email that is not about an order, or lets them come `again` |
-  | `/commerce/back-in-stock/confirm/:key` | to the page that asks | says yes to being told |
+  | `/commerce/emails/order/:token` | to the page of the order | |
+  | `/commerce/emails/pay/:token` | to the page where it is paid | to the page of the provider, by `way` |
+  | `/commerce/emails/stop/:token` | to the page that asks | stops every email that is not about an order, or lets them come `again` |
+  | `/commerce/back-in-stock/confirm/:token` | to the page that asks | says yes to being told |
 
   Opening one changes nothing, since mail programs and their scanners open every link. The `POST` of the stop page is also the "one click" of
   RFC 8058, which a mail program sends by itself: it is answered with an empty page, and any other with the page of the site.
@@ -31,14 +31,14 @@ defmodule MishkaCommerceWeb.MailController do
 
   @doc "Leads to the page of `conn.private.commerce_link`, in the language of the email."
   @spec open(Plug.Conn.t(), map()) :: Plug.Conn.t()
-  def open(conn, %{"key" => key} = params) do
+  def open(conn, %{"token" => key} = params) do
     kind = conn.private.commerce_link
     to_page(conn, 302, kind, key, params["l"] || written_in(kind, key, tenant(conn)), nil)
   end
 
   @doc "Opens the page of the provider."
   @spec go_to_pay(Plug.Conn.t(), map()) :: Plug.Conn.t()
-  def go_to_pay(conn, %{"key" => key} = params) do
+  def go_to_pay(conn, %{"token" => key} = params) do
     with {:ok, letter, order} <- BehindLink.order(key, tenant(conn)),
          {:ok, url} <- BehindLink.pay(letter, order, params["way"]) do
       conn |> Headers.private() |> put_status(303) |> redirect(external: url)
@@ -49,12 +49,12 @@ defmodule MishkaCommerceWeb.MailController do
 
   @doc "Stops the emails, or lets them come again with `again`."
   @spec stopped(Plug.Conn.t(), map()) :: Plug.Conn.t()
-  def stopped(conn, %{"key" => key, "again" => "yes"} = params) do
+  def stopped(conn, %{"token" => key, "again" => "yes"} = params) do
     MishkaCommerce.allow_emails(key, tenant: tenant(conn))
     to_page(conn, 303, :stop, key, params["l"], "again")
   end
 
-  def stopped(conn, %{"key" => key} = params) do
+  def stopped(conn, %{"token" => key} = params) do
     MishkaCommerce.stop_emails(key, tenant: tenant(conn))
 
     if params["List-Unsubscribe"] == "One-Click",
@@ -64,7 +64,7 @@ defmodule MishkaCommerceWeb.MailController do
 
   @doc "Says yes to being told."
   @spec confirmed(Plug.Conn.t(), map()) :: Plug.Conn.t()
-  def confirmed(conn, %{"key" => key} = params) do
+  def confirmed(conn, %{"token" => key} = params) do
     MishkaCommerce.confirm_telling_me(key, tenant: tenant(conn))
     to_page(conn, 303, :confirm, key, params["l"], "yes")
   end

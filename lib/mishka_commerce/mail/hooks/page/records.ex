@@ -24,6 +24,6 @@ defmodule MishkaCommerce.Mail.Hooks.Page.Records do
           {"commerce:stop_link", gettext("Stopping the emails")},
           {"commerce:back_in_stock_link", gettext("Saying yes to a back in stock email")}
         ],
-        do: %{id: id, group: gettext("Commerce"), label: label, captures: ["key"], samples: []}
+        do: %{id: id, group: gettext("Commerce"), label: label, captures: ["token"], samples: []}
   end
 end

@@ -45,7 +45,7 @@ defmodule MishkaCommerce.Mail.LinkPages do
     [main | _others] = shown = ShopLanguages.shown(site_id)
     language = if language in shown, do: language, else: main
     {record, ^kind} = Enum.find(@records, &(elem(&1, 1) == kind))
-    Address.plain(site_id, record, language, %{"key" => key})
+    Address.plain(site_id, record, language, %{"token" => key})
   end
 
   @doc "Whether the site shows the page that stops the emails: without it no email goes out that a buyer must be able to stop."
@@ -55,7 +55,8 @@ defmodule MishkaCommerce.Mail.LinkPages do
   @doc "The kind and the key of the page that answers `path` on the site called `site`, nil when it is another one. Read from memory."
   @spec at(String.t(), String.t()) :: {kind(), String.t()} | nil
   def at(path, site) do
-    with {:ok, %{record: record}, %{"key" => key}} <- WebRunTimeMetaDataState.resolve(path, site),
+    with {:ok, %{record: record}, %{"token" => key}} <-
+           WebRunTimeMetaDataState.resolve(path, site),
          kind when kind != nil <- kind(record) do
       {kind, key}
     else

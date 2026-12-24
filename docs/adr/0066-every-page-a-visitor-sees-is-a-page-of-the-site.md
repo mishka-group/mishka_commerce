@@ -13,7 +13,8 @@ its reason, and refuses a LiveView route and a controller that draws.
 
 A page opened by a key of its own (an order, paying it, stopping the emails, confirming an address):
 
-- The key is a capture of the path, as the core's own `:token` pages. It is all there is to prove, so nothing of who is signed in is read and
+- The key is a capture of the path and is called `:token`, as in the core's own pages and in every Mishka route that holds a secret: by that name
+  the host keeps the address out of its log. It is all there is to prove, so nothing of who is signed in is read and
   no name or address is shown.
 - A `GET` changes nothing, since scanners open every link. A press is a plain form, so it works with no script and no socket.
 - A key of no order is the 404 of the site. A key nobody has on the other two reads as one that worked.
