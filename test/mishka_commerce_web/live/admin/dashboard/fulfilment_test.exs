@@ -13,8 +13,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.FulfilmentTest do
 
   alias MishkaCommerce.{Amount, Mail, Orders}
   alias MishkaCommerce.Delivery.{Shipment, ToSend}
-  alias MishkaCommerce.Orders.OrderList
-  alias MishkaCommerce.Test.{Catalogue, World}
+  alias MishkaCommerce.Orders.{OrderList, Paying}
+  alias MishkaCommerce.Test
+  alias MishkaCommerce.Test.{Catalogue, Pay, World}
   alias MishkaCommerceWeb.Parts.Delivery.ParcelWords
 
   @moduletag :store
@@ -280,6 +281,39 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.FulfilmentTest do
     fill(view, "fetch", %{"code" => code})
     assert now(world, :sale).stage == :delivered
   end
+
+  if Pay.by_hand?() do
+    test "who hands a pickup over reads that its money is still to take, and no amount",
+         context do
+      %{site: site, world: world} = context
+
+      world =
+        world
+        |> Pay.connected("offline", mode: :live)
+        |> Test.Orders.real()
+        |> bought(:owes, [mug: 1], delivery: @pickup, paid: false)
+
+      {:ok, _order} = Paying.by_hand(now(world, :owes), "offline:pay_at_pickup")
+      world = packs(world, :one, :owes)
+      view = open(site, @hands)
+      lane(view, "waits")
+      assert next(view, world, :owes) =~ "Take the money first"
+
+      {:ok, view, _html} = live(admin_conn(site, @hands), one_path(world))
+      assert at_rest(view) =~ "Take the money first"
+      refute render(view) =~ "10.00"
+    end
+  end
+
+  test "one that is paid asks the counter for no money", context do
+    %{site: site, world: world} = context
+    world = world |> bought(:sale, [mug: 1], delivery: @pickup) |> packs(:one, :sale)
+    {:ok, view, _html} = live(admin_conn(site, @hands), one_path(world))
+    refute at_rest(view) =~ "Take the money"
+  end
+
+  defp one_path(world),
+    do: "/admin/dashboard/commerce/shipments/" <> World.thing(world, :one).id
 
   test "the pick list has each variant once, for all that is to pack", context do
     %{site: site, world: world} = context

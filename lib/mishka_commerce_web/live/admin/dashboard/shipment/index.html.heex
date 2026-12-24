@@ -472,7 +472,7 @@ SPDX-License-Identifier: Apache-2.0
     resource={FetchForm}
     current_user={@user}
     title={gettext("Hand over {$number}", number: @parcel.number)}
-    sub={gettext("Ask the buyer for the code in their email.")}
+    sub={ParcelWords.at_the_counter(@parcel.order_money)}
     icon="store"
     width={460}
     save={gettext("They have it")}

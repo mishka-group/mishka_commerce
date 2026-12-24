@@ -221,6 +221,13 @@ defmodule MishkaCommerceWeb.Parts.Delivery.ParcelWords do
   defp heard_as(:reported), do: {gettext("The courier was told what went wrong"), "warn", :warn}
   defp heard_as(:note), do: {gettext("The courier wrote"), "mail", :mute}
 
+  @doc "What the counter does first when a parcel is fetched, by how the money of its order stands. It names no amount, for who only packs."
+  @spec at_the_counter(atom() | nil) :: String.t()
+  def at_the_counter(:on_delivery),
+    do: gettext("Take the money first: this order is paid at the counter. Then ask for the code.")
+
+  def at_the_counter(_paid), do: gettext("Ask the buyer for the code in their email.")
+
   @doc "Whether the parcel is on the road."
   @spec on_the_road?(struct()) :: boolean()
   def on_the_road?(%{state: state}), do: state in Shipment.on_the_road()

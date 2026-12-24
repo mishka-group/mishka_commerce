@@ -204,7 +204,7 @@ SPDX-License-Identifier: Apache-2.0
     title={
       (@about && gettext("Hand over {$number}", number: @about.number)) || gettext("Hand over")
     }
-    sub={gettext("Ask the buyer for the code in their email.")}
+    sub={ParcelWords.at_the_counter(@about && @about.payment_state)}
     icon="store"
     width={460}
     save={gettext("They have it")}
