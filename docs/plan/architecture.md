@@ -68,7 +68,7 @@ lib/mishka_commerce/
   provision.ex                              manifest/0, ensure!/3; hooks/install.ex calls it on
                                             "installer:extension:install"
   topics.ex                                 MishkaCommerce.Topics: every PubSub topic, once
-  money.ex                                  MishkaCommerce.Money (section 5)
+  amount.ex                                 MishkaCommerce.Amount (section 5)
   numbers.ex                                MishkaCommerce.Numbers: every shared number, one read each
   needs.ex                                  MishkaCommerce.Needs: the "Needs you" list
   limits.ex                                 MishkaCommerce.Limits: plan and usage, asked by every cap

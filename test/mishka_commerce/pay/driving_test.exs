@@ -10,7 +10,7 @@ defmodule MishkaCommerce.Pay.DrivingTest do
   import MishkaCommerce.Test.Shop
 
   alias MishkaCommerce.Pay
-  alias MishkaCommerce.Pay.{Moves, Payment, Settling}
+  alias MishkaCommerce.Pay.{Driving, Moves, Payment, Settling}
   alias MishkaCommerce.Test.{Orders, Provider}
 
   # As the scheduler finds them: due, whatever store they are of.
@@ -107,6 +107,22 @@ defmodule MishkaCommerce.Pay.DrivingTest do
     drive(now)
     assert %{state: :settled} = Moves.now(checkout)
     assert [{order, :ok}, {order, :held}] = Orders.said(orders)
+  end
+
+  test "a payment of which nothing was taken leaves its order waiting" do
+    world = shop() |> setting("commerce.pay.capture_when_sent", true)
+    provider = Provider.start()
+    orders = orders(world)
+    checkout = opened(world)
+    payment = paid(world, provider, checkout)
+    drive(payment)
+    held = row(world, payment.provider_id)
+    assert %{order_id: "" <> _, status: :authorized} = held
+
+    assert Driving.todo(held) == nil
+    drive(held)
+    assert %{state: :held} = Moves.now(checkout)
+    assert [{_order, :held}] = Orders.said(orders)
   end
 
   test "money that is let go, though nobody heard, closes its attempt and tells a person" do

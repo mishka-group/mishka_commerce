@@ -12,6 +12,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Words do
   require Ash.Query
 
   alias MishkaCmsCore.Localized
+  alias MishkaCommerce.Amount
   alias MishkaCommerce.Catalogue.Kinds
   alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerceWeb.Design
@@ -243,7 +244,7 @@ defmodule MishkaCommerceWeb.Parts.Catalogue.Editor.Words do
 
       currency ->
         whole =
-          if MishkaCommerce.Money.digits(currency) == 0,
+          if Amount.places(currency) == 0,
             do: gettext("{$currency} has no decimals.", currency: currency)
 
         [

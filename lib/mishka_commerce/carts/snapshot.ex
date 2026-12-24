@@ -100,7 +100,10 @@ defmodule MishkaCommerce.Carts.Snapshot do
   end
 
   guardedstruct authorized_fields: true do
-    field :currency, String.t(), enforce: true, validator: {MishkaCommerce.Money, :currency_field}
+    field :currency, String.t(),
+      enforce: true,
+      validator: {MishkaCommerce.Helpers.Currencies, :code}
+
     field :language, String.t(), derives: "validate(optional=[string, max_len=20])"
     field :email, String.t(), derives: "sanitize(trim) validate(optional=[string, max_len=320])"
     field :customer_id, String.t(), derives: "validate(optional=[uuid])"

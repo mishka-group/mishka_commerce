@@ -246,7 +246,7 @@ SPDX-License-Identifier: Apache-2.0
               {Countries.name(@customer.country)}
             </:fact>
             <:fact label={gettext("Written to in")}>{language(@customer)}</:fact>
-            <:fact label={gettext("Pays in")}>{Old.currency_name(@currency)}</:fact>
+            <:fact label={gettext("Pays in")}>{Currencies.name(@currency)}</:fact>
           </Components.facts>
           <div class="border-t border-[#f0efea] pt-1">
             <Components.toggle_row
