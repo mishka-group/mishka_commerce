@@ -77,10 +77,6 @@ defmodule MishkaCommerce.Orders.OrderList do
     [{:tests, :count, query: [filter: expr(test)]} | lanes ++ marks ++ views]
   end
 
-  @doc "The filter of the orders placed today, each by the day of its own store."
-  @spec today(String.t() | nil) :: Ash.Expr.t()
-  def today(site_id), do: period("today", site_id)
-
   defp count(name, asked),
     do: {Map.fetch!(@names, name), :count, query: [filter: expr(not test and ^asked)]}
 

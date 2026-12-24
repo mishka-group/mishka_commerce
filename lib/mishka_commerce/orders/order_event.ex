@@ -67,6 +67,8 @@ defmodule MishkaCommerce.Orders.OrderEvent do
       field :refunded, :map, validator: {MishkaCommerce.Amount, :kept_field}
       field :more_paid, :map, validator: {MishkaCommerce.Amount, :kept_field}
       field :more_refunded, :map, validator: {MishkaCommerce.Amount, :kept_field}
+      field :sales, :map, validator: {MishkaCommerce.Amount, :kept_field}
+      field :back, :map, validator: {MishkaCommerce.Amount, :kept_field}
       field :missing, :map, validator: {MishkaCommerce.Amount, :kept_field}
       field :credit, :map, validator: {MishkaCommerce.Amount, :kept_field}
       field :total, :map, validator: {MishkaCommerce.Amount, :kept_field}

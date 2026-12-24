@@ -18,6 +18,7 @@ defmodule MishkaCommerce.Store.Domain do
       define :update_store_profile, action: :update
       define :set_up_store, action: :system_set_up
       define :renumber_store, action: :renumber
+      define :set_store_goal, action: :set_goal
       define :change_store_currency, action: :change_currency
       define :pause_store, action: :pause
       define :open_store, action: :open
@@ -42,6 +43,7 @@ defmodule MishkaCommerce.Store.Domain do
     end
 
     resource MishkaCommerce.Store.NumbersForm
+    resource MishkaCommerce.Store.GoalForm
     resource MishkaCommerce.Store.CurrencyForm
     resource MishkaCommerce.Store.Rule
     resource MishkaCommerce.Store.ShopLanguage

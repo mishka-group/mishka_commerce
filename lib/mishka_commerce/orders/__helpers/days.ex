@@ -5,6 +5,7 @@
 defmodule MishkaCommerce.Orders.Helpers.Days do
   @moduledoc "When a day began in a store, by the clock of the store, for the lists that ask for today or the last days."
 
+  alias MishkaCommerce.Helpers.Days
   alias MishkaCommerce.Store.StoreProfile
 
   @every_store %{shared: %{private: %{multitenancy: :bypass_all}}}
@@ -29,14 +30,6 @@ defmodule MishkaCommerce.Orders.Helpers.Days do
     |> Ash.read!(tenant: site_id, authorize?: false)
   end
 
-  defp start(zone, back) do
-    day = zone |> DateTime.now!() |> DateTime.to_date() |> Date.add(-back)
-
-    case DateTime.new(day, ~T[00:00:00], zone) do
-      {:ok, at} -> at
-      {:ambiguous, first, _second} -> first
-      {:gap, _before, just_after} -> just_after
-    end
-    |> DateTime.shift_zone!("Etc/UTC")
-  end
+  defp start(zone, back),
+    do: DateTime.utc_now() |> Days.day(zone) |> Date.add(-back) |> Days.begins(zone)
 end

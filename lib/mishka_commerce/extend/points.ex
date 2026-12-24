@@ -23,6 +23,7 @@ defmodule MishkaCommerce.Extend.Points do
   @type sort :: :place | :list | :question | :notice
 
   @lists %{
+    "commerce:overview:needs" => gettext_noop("A line of Needs you"),
     "commerce:order:steps" => gettext_noop("A step of the order flow"),
     "commerce:order:documents" => gettext_noop("A paper of an order"),
     "commerce:product_edit:kinds" => gettext_noop("A kind of product"),
@@ -157,7 +158,7 @@ defmodule MishkaCommerce.Extend.Points do
   }
 
   @not_yet ~w(
-    commerce:overview:cards commerce:overview:needs commerce:shipment:actions commerce:shipment:side
+    commerce:shipment:actions commerce:shipment:side
     commerce:returns:filters commerce:return:actions commerce:return:money commerce:return:side
     commerce:carts:recovery commerce:cart:actions commerce:cart:side
     commerce:stores:columns commerce:store:cards commerce:mobile:tabs commerce:mobile:return

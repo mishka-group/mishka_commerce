@@ -13,10 +13,7 @@ defmodule MishkaCommerceWeb.RoutesTest do
   """
 
   @gervaz [MishkaGervaz.Table.Web.Live, MishkaGervaz.Form.Web.Live]
-  @without %{
-    MishkaCommerceWeb.Live.Admin.Dashboard.Overview.Index =>
-      "numbers and links to the lists, with no list of its own until the desks are built"
-  }
+  @without %{}
 
   @doc false
   def mounts_gervaz?(module, seen \\ MapSet.new())

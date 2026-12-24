@@ -10,22 +10,13 @@ defmodule MishkaCommerce.Offers.Days do
   On a day the clocks go forward at midnight there is no midnight: that day begins with its first minute.
   """
 
-  alias MishkaCommerce.Helpers.TimeZones
+  alias MishkaCommerce.Helpers.{Days, TimeZones}
 
   @doc "The moment `day` begins in the store."
   @spec begins(Date.t(), String.t()) :: DateTime.t()
-  def begins(%Date{} = day, site_id), do: midnight(day, TimeZones.of(site_id))
+  def begins(%Date{} = day, site_id), do: Days.begins(day, TimeZones.of(site_id))
 
   @doc "The moment `day` is over in the store."
   @spec over(Date.t(), String.t()) :: DateTime.t()
-  def over(%Date{} = day, site_id), do: day |> Date.add(1) |> begins(site_id)
-
-  defp midnight(day, zone) do
-    case DateTime.new(day, ~T[00:00:00.000000], zone) do
-      {:ok, at} -> at
-      {:ambiguous, first, _second} -> first
-      {:gap, _before, just_after} -> just_after
-    end
-    |> DateTime.shift_zone!("Etc/UTC")
-  end
+  def over(%Date{} = day, site_id), do: Days.over(day, TimeZones.of(site_id))
 end
