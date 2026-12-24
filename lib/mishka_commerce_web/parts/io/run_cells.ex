@@ -94,8 +94,7 @@ defmodule MishkaCommerceWeb.Parts.Io.RunCells do
   @spec count(map()) :: String.t()
   def count(%{task: :import, rows: rows, read: read, state: state})
       when state != :done and rows > 0,
-      do:
-        gettext("{$read} of {$rows}", read: Localized.number(read), rows: Localized.number(rows))
+      do: gettext("{$read :number} of {$rows :number}", read: read, rows: rows)
 
   def count(%{read: read}), do: Localized.number(read)
 

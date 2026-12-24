@@ -71,7 +71,7 @@ grep -rn "# TODO" lib
 - "Notices for your team" has two of the four of the board. A return and a payout tell nothing yet (6.2, 7.1), and a dispute is no event
   a plugin hears (#54).
 - What came back and what was opened are known only through a plugin of the provider: the core's mailer has no event for them (ADR 0051).
-- The texts are exported and not brought in: no import runs yet (lane 8.1).
+- The texts are exported and not brought in (see "Import and export").
 - Who the emails come from is changed by who may change the core's mailer, since it is one setting of the site for every email (#54).
 
 ## Import and export

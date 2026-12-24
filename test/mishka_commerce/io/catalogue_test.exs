@@ -6,6 +6,8 @@ defmodule MishkaCommerce.Io.CatalogueTest do
   @moduledoc """
   A whole catalogue goes into an empty store, its pictures fetched from the addresses in the file.
 
+  Two files are compared cell by cell, and what is not alike is listed as `{column, before, after}`.
+
   Not async: the folder of the media library and the options of the core's `SafeFetch` are config of the node.
   """
   use MishkaCommerce.Test.Case, async: false
@@ -109,7 +111,6 @@ defmodule MishkaCommerce.Io.CatalogueTest do
     assert words =~ "media library"
   end
 
-  # Each cell that is not alike, `{column, before, after}`.
   defp differences(before, now) do
     {before, now} = {in_order(before), in_order(now)}
     assert length(before) == length(now)

@@ -7,14 +7,14 @@ defmodule MishkaCommerce.CountedWordsTest do
   A message that counts things gets the count as a number, and has its plural forms when it names what it counts. A count given as a
   text (`Localized.number/1`) leaves a translator nothing to match on, and Arabic has six forms.
 
-  A weight, a distance, a percentage, the bounds of a field and an example of a number are amounts and not counts, so `@amounts` may be a text.
+  A weight, the size of a file, a distance, a percentage, the bounds of a field and an example of a number are amounts and not counts, so `@amounts` may be a text.
   """
 
   use ExUnit.Case, async: true
 
   @message ~r/gettext(\((?:[^()"]++|"(?:[^"\\]|\\.)*+"|(?1))*+\))/s
   @a_text ~r/(\w+):\s+(?:Localized|FlowWords)\.number\(/
-  @amounts ~w(weight far percent number least most min max)
+  @amounts ~w(weight size far percent number least most min max)
   @nouns ~w(products variants orders codes days times minutes characters buyers photos options parts units decimals steps
             conditions values texts discounts countries rates batches items lines)
 

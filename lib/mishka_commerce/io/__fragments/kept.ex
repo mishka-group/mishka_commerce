@@ -11,7 +11,7 @@ defmodule MishkaCommerce.Io.Fragments.Kept do
   use Spark.Dsl.Fragment, of: Ash.Resource, authorizers: [Ash.Policy.Authorizer]
 
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
-  alias MishkaCommerce.Resources.Checks.AdminAction
+  alias MishkaCommerce.Resources.Checks.{AdminAction, Master}
 
   multitenancy do
     strategy :attribute
@@ -40,6 +40,11 @@ defmodule MishkaCommerce.Io.Fragments.Kept do
   end
 
   policies do
+    policy AdminAction do
+      authorize_if Master
+      authorize_if expr(site_id == ^actor(:site_id))
+    end
+
     policy AdminAction do
       forbid_unless {MishkaCommerce.Io.Checks.OwnRun, []}
       authorize_if always()

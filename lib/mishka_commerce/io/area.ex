@@ -46,6 +46,7 @@ defmodule MishkaCommerce.Io.Area do
         module: Io.Index,
         parent: "commerce",
         nav: false,
+        mark: "commerce",
         permissions: Lists.permissions()
       },
       %{
@@ -55,6 +56,7 @@ defmodule MishkaCommerce.Io.Area do
         module: IoRun.Index,
         parent: "commerce",
         nav: false,
+        mark: "commerce",
         permissions: Lists.permissions()
       }
     ]

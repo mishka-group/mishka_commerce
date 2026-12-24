@@ -33,6 +33,7 @@ Read this before you change `lib/mishka_commerce/io/`. Why it is so: ADR
 2. What went out comes back unchanged and writes nothing. `Same.changed/3` compares a cell with what the record would write now.
 3. A column that is not in the file is left alone. An empty cell clears.
 4. A sentence of a problem names what was typed and what would be right. It is never an error of Ash.
-5. An address in a file is only opened through the core's `SafeFetch` (`Pictures`, `Files.bring/2`).
+5. An address in a file is only opened through the core's `SafeFetch` (`Pictures`, `Files.bring/2`), and before the transaction of its row:
+   a map names the addresses of its rows (`addresses/2`), so no slow server holds a lock.
 6. Nothing of a row goes into a log, an event or telemetry.
 7. Memory does not grow with the file: no `Enum.to_list/1` of its rows. `later` keeps the numbers of the records that wait, not the rows.

@@ -45,7 +45,7 @@ defmodule MishkaCommerce.Io.Run do
   alias MishkaCmsCore.Runtime.Resources.Validations.TenantContext
   alias MishkaCommerce.Io.Changes.{Asked, Forget, Give, Work}
   alias MishkaCommerce.Io.Checks.OwnRun
-  alias MishkaCommerce.Resources.Checks.AdminAction
+  alias MishkaCommerce.Resources.Checks.{AdminAction, Master}
 
   @wanted [:task, :list, :format, :columns, :filters, :ids] ++
             [:source, :link, :existing, :find_by, :as_drafts, :try, :file_name]
@@ -272,6 +272,11 @@ defmodule MishkaCommerce.Io.Run do
   policies do
     bypass AshObanInteraction do
       authorize_if always()
+    end
+
+    policy AdminAction do
+      authorize_if Master
+      authorize_if expr(site_id == ^actor(:site_id))
     end
 
     policy AdminAction do

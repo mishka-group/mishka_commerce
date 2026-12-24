@@ -13,7 +13,7 @@ defmodule MishkaCommerce.Io.RunTest do
 
   alias MishkaCmsCore.Accounts.UserPermission
   alias MishkaCommerce.{Events, Repo, Topics}
-  alias MishkaCommerce.Io.{FilePart, Run, Running}
+  alias MishkaCommerce.Io.{FilePart, Problem, Run, Running}
 
   @customer ["admin:dashboard:commerce:customer"]
 
@@ -180,9 +180,28 @@ defmodule MishkaCommerce.Io.RunTest do
     end
 
     test "another store has none of it", %{world: world} do
-      run = imported(world, "products", mugs([1]))
+      run = imported(world, "products", file(["Vase,free,VASE-1"]))
       other = world |> store(:mill) |> person(:owner)
       assert {:error, _none} = MishkaCommerce.get_run(run.id, as(other))
+      assert problems(run, other) == []
+      assert {:error, _refused} = MishkaCommerce.run_for_real(run, %{}, as(other))
+    end
+
+    test "nobody reads or asks in another store by naming it", %{world: world} do
+      other = world |> store(:mill) |> person(:owner)
+      imported(other, "products", file(["Vase,free,VASE-1"]))
+      elsewhere = [actor: person(world), tenant: site_id(other)]
+
+      for resource <- [Run, Problem, FilePart] do
+        assert Ash.read!(resource, elsewhere) == []
+        assert {:error, _no_store} = Ash.read(resource, actor: person(world))
+
+        assert {:error, _not_a_master} =
+                 Ash.read(resource, actor: person(world), action: :master_read)
+      end
+
+      assert {:error, _refused} =
+               MishkaCommerce.start_run(%{task: :export, list: "products"}, elsewhere)
     end
   end
 
