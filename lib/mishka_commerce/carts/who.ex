@@ -91,6 +91,6 @@ defmodule MishkaCommerce.Carts.Who do
   @doc "The same of the assigns of a page, nil with nobody there."
   @spec name(struct() | nil, struct() | nil) :: String.t() | nil
   def name(%{id: id}, _key), do: "account:" <> id
-  def name(nil, %VisitorKey{} = key), do: "visitor:" <> VisitorKey.hash(key)
-  def name(_nobody, _no_key), do: nil
+  def name(nil, nil), do: nil
+  def name(nil, key), do: "visitor:" <> VisitorKey.hash(key)
 end

@@ -146,8 +146,19 @@ defmodule MishkaCommerce.Carts.Pricing do
     discounted(offered, cart, who)
   end
 
-  defp place(%{kind: :pickup}, _cart, site_id), do: Places.of_store(site_id)
+  defp place(%{kind: :pickup, place: point}, cart, site_id) do
+    counter = Places.of_pickup(site_id, point)
+    if Places.enough_for_tax?(counter), do: counter, else: Places.written(cart)
+  end
+
   defp place(_sent, cart, _site_id), do: Places.written(cart)
+
+  @doc "Whether the place where it is picked up says enough to count the tax, so the buyer is asked for no address."
+  @spec counter_known?(t()) :: boolean()
+  def counter_known?(%{picked: %{kind: :pickup, place: point}, site_id: site_id}),
+    do: site_id |> Places.of_pickup(point) |> Places.enough_for_tax?()
+
+  def counter_known?(_sent), do: false
 
   defp asked(lines, cart, site_id) do
     names = [:variant_id, :kind, :quantity, :unit, :discount, :weight_grams, :delivered]

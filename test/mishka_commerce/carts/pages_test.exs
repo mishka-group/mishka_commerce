@@ -14,6 +14,7 @@ defmodule MishkaCommerce.Carts.PagesTest do
   import MishkaCommerce.ConnCase, only: [at_rest: 1]
   import MishkaCommerce.Test.Pay, only: [connected: 3]
   import MishkaCommerce.Test.Stock, except: [shop: 1]
+  import MishkaCommerce.Test.Storefront, only: [translated: 4]
   import Phoenix.LiveViewTest, except: [live: 2, live: 3]
 
   alias MishkaCommerce.Pay.Checkout
@@ -109,6 +110,7 @@ defmodule MishkaCommerce.Carts.PagesTest do
 
     view |> element("[data-role=commerce-cart-code] form") |> render_submit(%{"code" => "NOPE"})
     assert has_element?(view, "[data-role=commerce-cart-code] [role=alert]")
+    assert has_element?(view, "#commerce-code-form input[value=NOPE]")
     refute has_element?(view, "[data-role=commerce-cart] > [role=status]")
 
     view |> element("[data-role=commerce-cart-line] button", "Take out") |> render_click()
@@ -169,6 +171,54 @@ defmodule MishkaCommerce.Carts.PagesTest do
     view = opens(world, "commerce:cart", %{"currency" => "EUR"})
     assert text(view, "[data-role=commerce-charged]") == "You pay in USD"
     assert text(view, "[data-role=commerce-total]") == "$28.00"
+  end
+
+  test "an Arabic page says each press in Arabic, also what is said by the work behind the button" do
+    world = shop(currency: "JPY", languages: ["ar", "en"]) |> adds(:mug)
+    translated(world, "ar", "Your cart is up to date", "سلتك محدثة")
+    translated(world, "ar", "Look at what is marked, then press once more.", "انظر إلى المعلَّم")
+    translated(world, "ar", "ZIP code", "الرمز البريدي")
+
+    cart = opens(world, "commerce:cart", %{}, language: "ar")
+    cart |> element("[data-role=commerce-cart-line] button", "+") |> render_click()
+    assert text(cart, "[data-role=commerce-cart] [role=status]") == "سلتك محدثة"
+    refute text(cart, "[data-role=commerce-total]") =~ ".00"
+
+    view = opens(world, "commerce:checkout", %{}, language: "ar")
+    view |> element("[data-role=commerce-checkout-pay] form") |> render_submit()
+    at_rest(view)
+    assert text(view, "[data-role=commerce-told]") =~ "انظر إلى المعلَّم"
+    assert text(view, "[data-role=commerce-checkout-address]") =~ "الرمز البريدي"
+  end
+
+  test "a press nobody drew changes nothing and breaks nothing" do
+    world = shop() |> adds(:mug)
+    view = opens(world, "commerce:cart")
+    line = element(view, "[data-role=commerce-cart-line] button", "+")
+
+    for forged <- [
+          %{"variant_id" => "x", "quantity" => "1"},
+          %{"variant_id" => %{"a" => 1}, "quantity" => []},
+          %{"price" => "0", "quantity" => "-5"}
+        ],
+        do: render_click(line, forged)
+
+    pay = opens(world, "commerce:checkout")
+
+    for {press, typed} <- [
+          {"write", %{"place" => "x", "email" => %{"a" => 1}, "phone" => []}},
+          {"write", %{"place" => %{"city" => %{"a" => 1}, "country" => "ZZ"}}},
+          {"deliver", %{"delivery" => %{"a" => 1}}},
+          {"code", %{"code" => %{"a" => 1}}},
+          {"add", %{"variant_id" => "x", "quantity" => "many"}},
+          {"no_such_press", %{}}
+        ],
+        do:
+          pay
+          |> with_target("[data-phx-component]:has(#commerce-contact-form)")
+          |> render_click(press, typed)
+
+    assert %{total: "$28.00", lines: [%{quantity: 1}]} = cart(world)
   end
 
   test "a checkout with nothing in the cart says so, and leads back to the shop" do

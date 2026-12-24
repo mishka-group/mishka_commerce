@@ -108,14 +108,29 @@ defmodule MishkaCommerce.Carts.Places do
   @spec written(Cart.t()) :: map()
   def written(%{ship_to: place}), do: Shapes.to_atoms(place)
 
-  @doc "Where the store is, for what is picked up there and for the tax of it."
-  @spec of_store(String.t()) :: map()
-  def of_store(site_id) do
+  @doc """
+  Where a thing is picked up, for the tax of it: the country of the store, and the postcode that stands in the address the store wrote
+  of the place, where the postcodes of the country have one shape. With no place the country alone.
+  """
+  @spec of_pickup(String.t(), map() | nil) :: map()
+  def of_pickup(site_id, point) do
     case Delivery.home(site_id) do
-      nil -> %{}
-      country -> %{country: country}
+      nil ->
+        %{}
+
+      country ->
+        filled(%{country: country, postcode: postcode_in(point && point.address, country)})
     end
   end
+
+  defp postcode_in("" <> address, country) do
+    shape = @shapes[country]
+    words = address |> String.upcase() |> String.split(~r/[\s,;]+/u, trim: true) |> Enum.reverse()
+    pairs = Enum.zip_with(Enum.drop(words, 1), words, &(&1 <> " " <> &2))
+    if shape, do: Enum.find(pairs ++ words, &(&1 =~ shape))
+  end
+
+  defp postcode_in(_no_address, _country), do: nil
 
   @doc "Whether a tax can be counted for a place: its country, and its postcode where every address has one."
   @spec enough_for_tax?(map() | nil) :: boolean()

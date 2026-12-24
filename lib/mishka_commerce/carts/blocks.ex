@@ -72,7 +72,7 @@ defmodule MishkaCommerce.Carts.Blocks do
 
   @doc "A block before it is given anything."
   @spec mount(LiveView.Socket.t()) :: {:ok, LiveView.Socket.t()}
-  def mount(socket), do: {:ok, assign(socket, taken: nil, busy: false, way: nil)}
+  def mount(socket), do: {:ok, assign(socket, taken: nil, busy: false, way: nil, tried: "")}
 
   @doc "The block with the cart it draws: the one a press handed it, the one of the page, or its own read."
   @spec update(LiveView.Socket.t(), String.t()) :: {:ok, LiveView.Socket.t()}
@@ -194,8 +194,9 @@ defmodule MishkaCommerce.Carts.Blocks do
       who ->
         opts = [depth: depth(assigns), all: all?(assigns)]
         shown = apply(Carts, @presses[press], [who, typed, opts])
-        chosen = assign(socket, :way, typed["way"] || assigns[:way])
-        {:noreply, refresh(chosen, %{shown | by: block}, site_id)}
+        tried = Words.typed(typed["code"], 100)
+        kept = assign(socket, way: typed["way"] || assigns[:way], tried: tried)
+        {:noreply, refresh(kept, %{shown | by: block}, site_id)}
     end
   end
 

@@ -44,6 +44,16 @@ defmodule MishkaCommerce.Carts.CheckoutTest do
     |> thing(:provider, Provider.start())
   end
 
+  defp taxed(address) do
+    shop()
+    |> plug_in(MyShop.FixedTax)
+    |> switch("my_shop.fixed_tax", true)
+    |> pickup(:studio, name: "The studio", address: address)
+    |> adds(:mug)
+    |> writes()
+    |> takes("Pick up at The studio")
+  end
+
   defp all(world, resource, more \\ []),
     do: Ash.read!(resource, [tenant: site_id(world), authorize?: false] ++ more)
 
@@ -106,6 +116,22 @@ defmodule MishkaCommerce.Carts.CheckoutTest do
                Enum.find(ways, &(&1.name == "Pick up at The studio"))
 
       assert leaves(pays(world, @card))
+    end
+
+    test "the tax of a pickup is counted from the postcode in the address of its place" do
+      world = taxed("1420 SE Alder Street, Portland, OR 97214")
+      assert %{form: %{kind: :none}, total: "$28.00", total_later: false} = cart(world, :checkout)
+      assert leaves(pays(world, @card))
+    end
+
+    test "a pickup place that names no postcode asks the buyer for theirs, and nobody is stuck" do
+      world = taxed("14 Alder Street, Portland")
+      assert %{form: %{kind: :tax, fields: fields}} = cart(world, :checkout)
+      assert Enum.map(fields, & &1.name) == [:postcode]
+      assert %{total: "$28.00"} = cart(world, :checkout)
+      nowhere = writes(world, %{"place" => %{"postcode" => ""}})
+      assert {:stay, %{wrong: %{postcode: _needed}}} = pays(nowhere, @card).last
+      assert leaves(world |> writes() |> pays(@card))
     end
 
     test "terms the store asks for have to be ticked" do
@@ -260,6 +286,21 @@ defmodule MishkaCommerce.Carts.CheckoutTest do
   end
 
   if by_hand?() do
+    test "the courier takes money at the door alone, and the counter from who comes to it" do
+      world =
+        shop() |> connected("offline", mode: :live) |> pickup(:studio, name: "The studio")
+
+      world = world |> adds(:mug) |> writes()
+      hands = &for(%{key: "offline:" <> way} <- &1.pay_ways, do: way)
+      assert hands.(cart(world, :checkout)) == ["cash_on_delivery", "bank_transfer"]
+      world = takes(world, "Pick up at The studio")
+      assert hands.(world.last) == ["bank_transfer", "pay_at_pickup"]
+      assert {:stay, %{tone: :bad}} = pays(world, "offline:cash_on_delivery").last
+
+      file = world |> browser(:tablet) |> adds(:guide)
+      assert hands.(cart(file, :checkout)) == ["bank_transfer"]
+    end
+
     test "a payment by hand makes the order at once, and the thanks say how to pay" do
       world = shop() |> connected("offline", mode: :live) |> adds(:mug) |> writes()
       [way | _more] = for %{key: "offline" <> _ = key} <- cart(world, :checkout).pay_ways, do: key
@@ -267,7 +308,8 @@ defmodule MishkaCommerce.Carts.CheckoutTest do
       if match?({:stay, _}, world.last), do: leaves(world)
       assert {:go, "/shop/checkout/thanks"} = world.last
       assert [%{payment_state: _waits}] = all(world, Order)
-      assert %{number: "" <> _, order: %{rows: [_ | _]}} = thanks(world)
+      assert %{number: "" <> _, order: %{rows: rows}} = thanks(world)
+      assert "Pay the courier in cash when your parcel arrives." in Enum.map(rows, & &1.value)
     end
   end
 

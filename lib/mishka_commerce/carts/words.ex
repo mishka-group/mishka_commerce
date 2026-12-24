@@ -92,8 +92,8 @@ defmodule MishkaCommerce.Carts.Words do
   def all, do: ["%{count} things in it" | Map.values(@words)]
 
   @doc "What a person typed as another system reads it: no spaces around it, plain digits and letters, and no longer than `longest`."
-  @spec typed(String.t(), pos_integer()) :: String.t()
-  def typed(text, longest) do
+  @spec typed(term(), pos_integer()) :: String.t()
+  def typed("" <> text, longest) do
     text
     |> String.replace_invalid("")
     |> String.normalize(:nfkc)
@@ -102,6 +102,8 @@ defmodule MishkaCommerce.Carts.Words do
     |> String.trim()
     |> String.slice(0, longest)
   end
+
+  def typed(_no_text, _longest), do: ""
 
   defp digit(<<code::utf8>>) when code >= 0x06F0, do: <<code - 0x06F0 + ?0>>
   defp digit(<<code::utf8>>), do: <<code - 0x0660 + ?0>>

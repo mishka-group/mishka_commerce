@@ -29,7 +29,7 @@ defmodule MishkaCommerce.Carts.Form do
   """
   @spec filled(Cart.t(), Who.t()) :: Cart.t()
   def filled(%{email: email, ship_to: place} = cart, who) do
-    known = if place == nil, do: Places.known(who.customer) || Places.of_store(who.site_id)
+    known = if place == nil, do: Places.known(who.customer) || Places.of_pickup(who.site_id, nil)
     %{cart | email: email || own_email(who), ship_to: place || known}
   end
 

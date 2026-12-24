@@ -6,7 +6,14 @@
   "visitor": true,
   "stateful": true,
   "buyer": true,
-  "attrs": [],
+  "attrs": [
+    {
+      "name": "tried",
+      "type": "string",
+      "default": "",
+      "doc": "The code the buyer wrote last, so they can see how they wrote it. The block keeps it itself."
+    }
+  ],
   "slots": [],
   "helpers": [
     {

@@ -40,8 +40,7 @@ defmodule MishkaCommerce.Carts.Rows do
 
     CartLine
     |> Ash.Query.filter(cart_id in ^cart_ids(ids, who))
-    |> Ash.sum!(:quantity, tenant: site_id, authorize?: false)
-    |> Kernel.||(0)
+    |> Ash.sum!(:quantity, default: 0, tenant: site_id, authorize?: false)
   end
 
   defp cart_ids(query, who) do

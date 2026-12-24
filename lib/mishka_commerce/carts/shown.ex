@@ -126,7 +126,7 @@ defmodule MishkaCommerce.Carts.Shown do
     shown =
       %{
         depth: depth,
-        units: priced.lines |> Enum.map(& &1.quantity) |> Enum.sum(),
+        units: Enum.sum_by(priced.lines, & &1.quantity),
         empty: priced.lines == [],
         lines: Enum.map(priced.lines, &line/1),
         paused: paused,
@@ -297,7 +297,9 @@ defmodule MishkaCommerce.Carts.Shown do
 
   @doc "What an address is asked for: a parcel, a tax of what is never sent, or nothing."
   @spec kind(Pricing.t()) :: :parcel | :tax | :none
-  def kind(%{sent?: true, picked: %{kind: :pickup}}), do: :none
+  def kind(%{sent?: true, tax_state: state, picked: %{kind: :pickup}} = priced),
+    do: if(state == :none or Pricing.counter_known?(priced), do: :none, else: :tax)
+
   def kind(%{sent?: true}), do: :parcel
   def kind(%{tax_state: :none}), do: :none
   def kind(_taxed), do: :tax

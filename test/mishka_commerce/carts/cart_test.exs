@@ -55,7 +55,7 @@ defmodule MishkaCommerce.Carts.CartTest do
     world = shop() |> adds(:bowl) |> sets(:bowl, "٣")
     assert world.last.units == 3
     assert sets(world, :bowl, "a few").last.units == 3
-    assert sets(world, :bowl, "-4").last.empty
+    assert sets(world, :bowl, "-4").last.units == 3
   end
 
   test "each browser has its own cart, each account too, and each store" do

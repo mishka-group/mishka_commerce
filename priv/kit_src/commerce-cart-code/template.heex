@@ -8,6 +8,7 @@
     <.form
       :if={is_nil(@shown.code)}
       for={%{}}
+      id="commerce-code-form"
       phx-submit="code"
       phx-target={@myself}
       class="flex items-end gap-3"
@@ -16,6 +17,7 @@
         component_name="commerce-field"
         site={site_name()}
         name="code"
+        value={@tried}
         label={t("Discount code")}
         longest={100}
       />

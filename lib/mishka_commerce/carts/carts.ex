@@ -52,6 +52,7 @@ defmodule MishkaCommerce.Carts do
   alias MishkaCommerce.Storefront.Address
 
   @event [:mishka_cms, :commerce_carts, :press]
+  @most Limits.units()
   @needed ["commerce:cart", "commerce:checkout", "commerce:thanks"]
 
   @typedoc "`depth:` is the page it is shown on, `all:` whether what lacks is said too, `said:` and `tone:` a sentence."
@@ -79,7 +80,7 @@ defmodule MishkaCommerce.Carts do
     pressed(who, :add, opts, fn ->
       with {:ok, id} <- variant(typed),
            :ok <- sold(who.site_id),
-           quantity = typed |> quantity() |> max(1),
+           quantity = max(quantity(typed) || 1, 1),
            %{} = line <- line(who, id, quantity + had(who, id)) do
         Rows.press(who, &put(&1, line, quantity))
       end
@@ -144,7 +145,7 @@ defmodule MishkaCommerce.Carts do
       %{quantity: ^quantity} ->
         :same
 
-      _line when quantity > 999 ->
+      _line when quantity > @most ->
         {:refuse, Words.said(:most_units)}
 
       _line ->
@@ -160,11 +161,12 @@ defmodule MishkaCommerce.Carts do
     end
   end
 
-  defp quantity(%{"quantity" => quantity}) when is_integer(quantity), do: max(quantity, 0)
+  defp quantity(%{"quantity" => quantity}) when is_integer(quantity) and quantity >= 0,
+    do: quantity
 
   defp quantity(%{"quantity" => "" <> text}) do
     case text |> Words.typed(12) |> Integer.parse() do
-      {quantity, ""} -> max(quantity, 0)
+      {quantity, ""} when quantity >= 0 -> quantity
       _not_a_number -> nil
     end
   end
@@ -174,7 +176,7 @@ defmodule MishkaCommerce.Carts do
   @doc "Puts a code on the cart, or takes it out with an empty one."
   @spec code(Who.t(), map(), opts()) :: Shown.t()
   def code(%Who{} = who, typed, opts \\ []) do
-    code = Words.typed(to_string(typed["code"]), 100)
+    code = Words.typed(typed["code"], 100)
     pressed(who, :code, opts, fn -> try_code(Who.known(who), code) end)
   end
 
@@ -207,7 +209,13 @@ defmodule MishkaCommerce.Carts do
   defp kept(cart, typed, who) do
     before = Form.filled(cart, who)
     contact = Form.contact(typed, before, news())
-    place = Places.plain(typed["place"] || %{}, Places.written(before))
+
+    place =
+      Places.plain(
+        if(is_map(typed["place"]), do: typed["place"], else: %{}),
+        Places.written(before)
+      )
+
     typed = if is_map(typed["place"]), do: Map.put(contact, :ship_to, place), else: contact
 
     changes =
@@ -237,7 +245,7 @@ defmodule MishkaCommerce.Carts do
   @spec deliver(Who.t(), map(), opts()) :: Shown.t()
   def deliver(%Who{} = who, typed, opts \\ []) do
     pressed(who, :deliver, [depth: :checkout] ++ opts, fn ->
-      key = Words.typed(to_string(typed["delivery"]), 130)
+      key = Words.typed(typed["delivery"], 130)
 
       Rows.press(who, fn
         %{delivery_key: ^key} -> :same
