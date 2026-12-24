@@ -231,43 +231,94 @@ defmodule MishkaCommerce.Catalogue.Collections do
   @doc """
   Up to `count` products the site shows that share a collection with `product`, in the order of its collections and of each of them: what
   the shop shows beside it once nothing more was bought together with it. A hidden collection says nothing to a buyer, so it
-  counts for nothing here.
+  counts for nothing here. Each is a `Product` with its `listed`; the shop, which reads them as its visitor, takes the ids alone
+  (`beside_ids/2`).
   """
   @spec beside(Product.t(), pos_integer()) :: [Product.t()]
-  def beside(%{id: id, site_id: site_id}, count) do
+  def beside(%{site_id: site_id} = product, count) do
+    ids = beside_ids(product, count)
+    products = listed(ids, site_id)
+    Enum.map(ids, &products[&1])
+  end
+
+  @doc "The ids of `beside/2`, in its order."
+  @spec beside_ids(Product.t(), pos_integer()) :: [String.t()]
+  def beside_ids(%{id: id, site_id: site_id}, count) do
     collections =
       [id] |> of_products(site_id) |> Map.get(id, []) |> Enum.reject(& &1.hidden)
 
-    found = first(collections, count + 1, :shown)
+    found =
+      site_id
+      |> first_ids(in_their_order(collections), count + 1, :shown)
+      |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
 
     collections
     |> Enum.flat_map(&Map.get(found, &1.id, []))
-    |> Enum.reject(&(&1.id == id))
-    |> Enum.uniq_by(& &1.id)
+    |> Enum.reject(&(&1 == id))
+    |> Enum.uniq()
     |> Enum.take(count)
   end
 
+  @doc """
+  The id of the product that lends its photo to each of `collections`, all of one store and as a visitor reads them, by the id of
+  the collection: the first by hand, the newest of one a rule fills. The order of such a one may weigh every product of the
+  store, which a picture is not worth.
+  """
+  @spec faces([Collection.t()], String.t(), String.t()) :: %{String.t() => String.t()}
+  def faces(collections, site_id, language) do
+    site_id
+    |> first_ids(
+      for(one <- ruled(collections, site_id), do: {one, face(one, language)}),
+      1,
+      :shown
+    )
+    |> Map.new()
+  end
+
+  defp face(%{kind: :hand} = collection, language), do: order(collection, language)
+  defp face(%{kind: :rule}, _language), do: [published_at: :desc_nils_last, id: :asc]
+
+  defp ruled(collections, site_id) do
+    rules = for(%{kind: :rule, id: id} <- collections, do: id) |> with_rules(site_id)
+
+    Enum.flat_map(collections, fn
+      %{kind: :hand} = one -> [one]
+      %{id: id} -> List.wrap(rules[id])
+    end)
+  end
+
+  defp with_rules([], _site_id), do: %{}
+
+  defp with_rules(ids, site_id),
+    do: site_id |> every() |> Query.filter(id in ^ids) |> Ash.read!() |> Map.new(&{&1.id, &1})
+
+  defp in_their_order(collections), do: Enum.map(collections, &{&1, order(&1, nil)})
+
   defp first_of(site_id, collections, count, which) do
-    pairs = first_ids(site_id, collections, count, which)
-    ids = pairs |> Enum.map(&elem(&1, 1)) |> Enum.uniq()
-
-    products =
-      site_id
-      |> products()
-      |> Query.filter(id in ^ids)
-      |> Query.load([:listed])
-      |> Ash.read!()
-      |> Map.new(&{&1.id, &1})
-
+    pairs = first_ids(site_id, in_their_order(collections), count, which)
+    products = pairs |> Enum.map(&elem(&1, 1)) |> Enum.uniq() |> listed(site_id)
     Enum.group_by(pairs, &elem(&1, 0), &products[elem(&1, 1)])
   end
 
-  defp first_ids(site_id, collections, count, which) do
+  defp listed([], _site_id), do: %{}
+
+  defp listed(ids, site_id) do
+    site_id
+    |> products()
+    |> Query.filter(id in ^ids)
+    |> Query.load([:listed])
+    |> Ash.read!()
+    |> Map.new(&{&1.id, &1})
+  end
+
+  defp first_ids(_site_id, [], _count, _which), do: []
+
+  defp first_ids(site_id, ordered, count, which) do
     [base | more] =
-      Enum.map(collections, fn %{id: id} = collection ->
+      Enum.map(ordered, fn {%{id: id} = collection, order} ->
         [
           filter: expr(site_id == ^site_id and ^seen(collection, which)),
-          sort: order(collection, nil),
+          sort: order,
           limit: count,
           calculations: %{held_by: calc(^id, type: :string)}
         ]
