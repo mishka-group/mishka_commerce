@@ -44,6 +44,7 @@ plugin is for.
 | the colours of the tiles | `MishkaCommerce.Test.PaletteCase` |
 | texts to translate | `MishkaCommerce.Test.TextsCase` |
 | something that waits for a person | `MishkaCommerce.Test.NeedCase` |
+| a reason for a return, a way something comes back | `MishkaCommerce.Test.ReturnKindCase` |
 | a kind of discount | `MishkaCommerce.Test.DiscountKindCase` |
 | a field of a segment | `MishkaCommerce.Test.SegmentFieldCase` |
 | a rule of a collection | `MishkaCommerce.Test.CollectionRuleCase` |

@@ -24,7 +24,7 @@ defmodule MishkaCommerce.Extend.Outward do
     {"order.cancelled", "order", [Events.order_changed()]},
     {"shipment.slow", "order", [Events.shipment_quiet()]},
     {"refund.created", "order", [Events.order_refunded()]},
-    {"return.opened", "return", []},
+    {"return.opened", "return", [Events.return_asked()]},
     {"product.created", "product", [Events.product_created()]},
     {"product.updated", "product", [Events.product_updated(), Events.product_published()]},
     {"stock.changed", "variant", [Events.stock_moved()]},
@@ -111,6 +111,9 @@ defmodule MishkaCommerce.Extend.Outward do
     facts = shipment |> Map.take([:part, :state]) |> Map.put(:shipment_id, shipment_id)
     {id, Map.get(shipment, :order_number), facts}
   end
+
+  defp record(%{return: %{id: "" <> id} = return}),
+    do: {id, nil, Map.take(return, [:order_id, :state, :reason, :wants, :way_back])}
 
   defp record(%{cart: %{id: "" <> id} = cart}),
     do: {id, nil, Map.take(cart, [:stage, :units])}

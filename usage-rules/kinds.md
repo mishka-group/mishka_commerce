@@ -13,8 +13,8 @@ store's switch, the event and the checks come with it.
 | `commerce:shipping:rates` | now | `MishkaCommerce.Plugin.Rate` |
 | `commerce:shipping:carriers` | now | `MishkaCommerce.Plugin.Carrier` |
 | `commerce:shipping:distances` | now | `MishkaCommerce.Plugin.Distance` |
-| `commerce:returns:reasons` | not yet | - |
-| `commerce:returns:ways` | not yet | - |
+| `commerce:returns:reasons` | now | `MishkaCommerce.Plugin.ReturnReason` |
+| `commerce:returns:ways` | now | `MishkaCommerce.Plugin.ReturnWay` |
 | `commerce:segments:fields` | now | `MishkaCommerce.Plugin.SegmentField` |
 | `commerce:discount:kinds` | now | `MishkaCommerce.Plugin.DiscountKind` |
 | `commerce:payments:providers` | not yet | - |
@@ -1248,6 +1248,66 @@ grouped read. Your title and detail are shown as they are, so translate them you
 ```elixir
 defmodule MyShop.LateCouriersTest do
   use MishkaCommerce.Test.NeedCase, plugin: MyShop.LateCouriers, async: true
+end
+```
+
+## A reason to send something back
+
+```elixir
+defmodule MyShop.TooLoud do
+  @moduledoc "A reason to send headphones back, in the first week."
+
+  use MishkaCommerce.Plugin.ReturnReason,
+    key: "my_shop.too_loud",
+    label: "It is too loud",
+    summary: "For headphones and speakers, in the first week.",
+    icon: "bell",
+    tone: :warn
+
+  @impl true
+  def refuse(%{days: days}, _site_id) when is_integer(days) and days > 7,
+    do: "Too loud can be said in the first week."
+
+  def refuse(_line, _site_id), do: nil
+end
+```
+
+A buyer picks one reason for what they send back. With `faulty: true` the store is at fault: what comes back is written off, the
+store pays the way back, and the buyer gets the postage of the first parcel too. `refuse/2` is asked for each line a buyer sends back
+and says no in a sentence they read. A person of the store is never refused. `days` counts from the delivery. A store may call your
+reason something else, give it another icon and colour, or hide it.
+
+```elixir
+defmodule MyShop.TooLoudTest do
+  use MishkaCommerce.Test.ReturnKindCase, plugin: MyShop.TooLoud, async: true
+end
+```
+
+## A way it comes back
+
+```elixir
+defmodule MyShop.DropOff do
+  @moduledoc "The buyer leaves it in a box near them."
+
+  use MishkaCommerce.Plugin.ReturnWay,
+    key: "my_shop.drop_off",
+    label: "Drop it at a pickup box",
+    summary: "The buyer leaves it in a box near them.",
+    buyer_text: "Leave it in any of our boxes. You need no label.",
+    icon: "box"
+
+  @impl true
+  def offered?(_site_id), do: true
+end
+```
+
+`buyer_text` is what the buyer does once the store said yes. With `comes_back: false` nothing travels, and the return goes from the
+yes straight to the money. `labelled: true` says that a parcel is sent, so a store may take its postage off the refund. `offered?/1`
+says whether the store has it now.
+
+```elixir
+defmodule MyShop.DropOffTest do
+  use MishkaCommerce.Test.ReturnKindCase, plugin: MyShop.DropOff, async: true
 end
 ```
 

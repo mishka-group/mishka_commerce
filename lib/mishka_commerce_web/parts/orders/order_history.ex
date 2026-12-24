@@ -116,6 +116,34 @@ defmodule MishkaCommerceWeb.Parts.Orders.OrderHistory do
   defp event(:parcel, %{facts: %{"what" => what, "parcel" => part}}),
     do: parcel(what, Localized.number(part))
 
+  defp event(:return, %{facts: %{"what" => what} = facts}), do: came(what, facts)
+
+  defp came("asked", _facts), do: {gettext("Something is to come back"), "undo", :info}
+  defp came("approved", _facts), do: {gettext("The return is approved"), "check", :ok}
+
+  defp came("unapproved", _facts),
+    do: {gettext("The yes to the return is taken back"), "undo", :mute}
+
+  defp came("declined", _facts), do: {gettext("The return is declined"), "x", :bad}
+  defp came("came_back", _facts), do: {gettext("It came back and is for sale again"), "box", :ok}
+  defp came("written_off", _facts), do: {gettext("It came back and is written off"), "box", :warn}
+  defp came("not_back", _facts), do: {gettext("It did not come back after all"), "undo", :mute}
+
+  defp came("another", %{"other" => number}),
+    do: {gettext("Another one is sent with {$number}", number: number), "truck", :ok}
+
+  defp came("another_back", _facts),
+    do: {gettext("Another one is not sent after all"), "undo", :mute}
+
+  defp came("credit", facts),
+    do: {gettext("{$amount} went on their account", amount: said(facts, "credit")), "coin", :ok}
+
+  defp came("refunded", facts) do
+    {gettext("The return is settled with {$amount}", amount: said(facts, "back")), "coin", :ok}
+  end
+
+  defp came(_another, _facts), do: {gettext("The return went on"), "undo", :info}
+
   defp parcel("packed", part),
     do: {gettext("Parcel {$number} was packed", number: part), "box", :info}
 

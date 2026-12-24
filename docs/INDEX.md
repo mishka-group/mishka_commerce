@@ -32,6 +32,7 @@ current. A page that is not reachable from here fails `test/mishka_commerce/agen
 | [agents/offers.md](agents/offers.md) | discounts and segments, and what carts and orders call | current |
 | [agents/orders.md](agents/orders.md) | orders, how one is placed, the steps they go through, and what the later lanes call | current |
 | [agents/delivery.md](agents/delivery.md) | zones, rates, pickup, local delivery, couriers, the one call of the checkout, and parcels: packing, hand-over, tracking | current |
+| [agents/returns.md](agents/returns.md) | what buyers send back: asking, the answer, the shelf, the money, credit notes, reasons and ways | current |
 | [agents/custom.md](agents/custom.md) | custom fields, record types and rules | current |
 | [agents/money.md](agents/money.md) | every amount: its type, sums, filters, rounding, words, and the traps | current; an area moves to it one at a time |
 | [agents/store.md](agents/store.md) | the store, settings, languages, currencies | current |
@@ -102,6 +103,7 @@ line here, under its area.
 | delivery | [data and pages](handoffs/2026-12-22-shipping.md), [parcels, tracking and pickup](handoffs/2026-12-24-parcels.md) |
 | cart | [the cart, the checkout, paying and the thanks](handoffs/2026-12-24-cart-and-checkout.md), [the carts buyers left](handoffs/2026-12-24-left-carts.md) |
 | orders | [data, placing and the flow](handoffs/2026-12-23-orders.md), [the pages](handoffs/2026-12-23-order-pages.md) |
+| returns | [the way, the money and the pages](handoffs/2026-12-24-returns.md) |
 | emails | [the emails and their page](handoffs/2026-12-23-emails.md) |
 | storefront | [what a visitor sees, and its admin page](handoffs/2026-12-23-storefront.md), [its pages read less](handoffs/2026-12-24-storefront-speed.md) |
 | stock | [data and page](handoffs/2026-12-22-stock.md) |

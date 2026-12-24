@@ -161,6 +161,11 @@ defmodule MishkaCommerce.Pay.Payment do
       accept [:going_back, :drive_at]
     end
 
+    update :system_credited do
+      description "Notes how much of it the store keeps, since the buyer got store credit for it."
+      accept [:credited]
+    end
+
     update :system_sent_back do
       description "Says how giving the money back went, and when the job comes back to it."
       accept [:give_back_trouble, :drive_at, :drive_tries]
@@ -295,7 +300,14 @@ defmodule MishkaCommerce.Pay.Payment do
       authorize_if {AccessPermissions, permissions: Permissions.names(:refund)}
     end
 
-    policy action([:to_drive, :drive, :system_driven, :system_going_back, :system_unaccept]) do
+    policy action([
+             :to_drive,
+             :drive,
+             :system_driven,
+             :system_going_back,
+             :system_credited,
+             :system_unaccept
+           ]) do
       forbid_if always()
     end
 
@@ -375,6 +387,13 @@ defmodule MishkaCommerce.Pay.Payment do
       allow_nil? false
       default %{}
       description "What was asked to be given back (`MishkaCommerce.Pay.GoingBack`)."
+    end
+
+    attribute :credited, :decimal do
+      allow_nil? false
+      default 0
+
+      description "What of it is kept, since the buyer got store credit for it. It never goes back as money too."
     end
 
     attribute :drive_at, :utc_datetime_usec do

@@ -17,6 +17,7 @@ defmodule MishkaCommerce.Mail.Links do
   @presses %{
     order: "/commerce/emails/order/",
     pay: "/commerce/emails/pay/",
+    return: "/commerce/emails/return/",
     stop: "/commerce/emails/stop/",
     confirm: "/commerce/back-in-stock/confirm/"
   }
@@ -52,8 +53,8 @@ defmodule MishkaCommerce.Mail.Links do
   @spec confirm(String.t(), String.t(), String.t()) :: String.t()
   def confirm(key, language, site_id), do: page(:confirm, key, language, site_id)
 
-  @doc "Where a press on the page of `kind` goes, on the site itself."
-  @spec press(LinkPages.kind(), String.t(), String.t()) :: String.t()
+  @doc "Where a press on the page of `kind` goes, on the site itself; `:return` is that of what is sent back, on the page of the order."
+  @spec press(LinkPages.kind() | :return, String.t(), String.t()) :: String.t()
   def press(kind, key, language),
     do:
       @presses[kind] <>

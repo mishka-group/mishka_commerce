@@ -34,7 +34,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
   Its parcels stand in the card Delivery for who may see them, each a link to its own page. The buttons of the order move all of them at once
   (`MishkaCommerce.Delivery.Bring`).
 
-  TODO: returns and what goes back on the shelf come with 6.2.
+  What the buyer sends back stands in the card Returns for who answers returns, each a link to its own page, with a form for what they asked for by
+  phone or in the shop (`MishkaCommerce.Returns.AskForm`).
   """
 
   use MishkaCmsCore.ExtensionLiveView
@@ -66,6 +67,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
     RefundForm
   }
 
+  alias MishkaCommerce.Returns.AskForm
   alias MishkaCommerceWeb.{Components, Design, PackingSlipController, Slots, UIAdapter}
 
   alias MishkaCommerceWeb.Parts.Orders.{
@@ -80,6 +82,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
   alias MishkaCommerceWeb.Parts.Custom.FieldsCard
   alias MishkaCommerceWeb.Parts.Delivery.ParcelWords
   alias MishkaCommerceWeb.Parts.Pay.NeedsRow
+  alias MishkaCommerceWeb.Parts.Returns.{ReturnFields, ReturnWords}
   alias MishkaCommerceWeb.Shared.{FormWindow, LiveSwitch, Refusal, StoreHost, StoreName}
   alias MishkaGervaz.Messages
   alias MishkaGervaz.Table.Web.Live
@@ -93,7 +96,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
     refund: "commerce-order-refund",
     change: "commerce-order-change",
     place: "commerce-order-place",
-    note: "commerce-order-note"
+    note: "commerce-order-note",
+    back: "commerce-order-back"
   }
 
   @acts ~w(step release risk_fine ask_hold hold ask_cancel cancel ask_go_on go_on ask_came ask_too_much payment_link
@@ -117,7 +121,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
       |> Windows.attach()
       |> FormWindow.attach()
       |> Toast.attach()
-      |> LiveSwitch.tables(["orders", "payments", "shipments"], &heard/1)
+      |> LiveSwitch.tables(["orders", "payments", "shipments", "returns"], &heard/1)
       |> found(id)
       |> asked_for(params)
 
@@ -163,6 +167,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
       banner: OrderBanner.of(order, desk),
       buyer: if(desk.can.customer, do: Desk.buyer(order)),
       parcels: parcels(order, user),
+      returns: returns(order, user),
+      back: if(OrderMoves.may?(user, :return), do: ReturnFields.ask(order)),
       store: socket.assigns.all_sites && StoreName.of(site_id),
       zone: TimeZones.of(site_id)
     )
@@ -173,6 +179,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
   defp parcels(%{id: id, site_id: site_id}, user) do
     case MishkaCommerce.parcels_of_order(id, actor: user, tenant: site_id, load: @parcel) do
       {:ok, parcels} -> Enum.reject(parcels, &(&1.state == :opened))
+      {:error, _not_theirs} -> []
+    end
+  end
+
+  defp returns(%{id: id, site_id: site_id}, user) do
+    case MishkaCommerce.returns_of_order(id, actor: user, tenant: site_id, load: [:lines]) do
+      {:ok, returns} -> returns
       {:error, _not_theirs} -> []
     end
   end
@@ -643,6 +656,12 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
       do: {:noreply, LivePage.heard_row(socket, message, %{}, &heard/1)}
 
   def handle_info(
+        {:commerce, "returns", _moment, %{site_id: site_id}} = message,
+        %{assigns: %{order: %{site_id: site_id}}} = socket
+      ),
+      do: {:noreply, LivePage.heard_row(socket, message, %{}, &heard/1)}
+
+  def handle_info(
         {:commerce, "payments", _moment, %{site_id: site_id}} = message,
         %{assigns: %{order: %{site_id: site_id}}} = socket
       ),
@@ -651,6 +670,9 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
   def handle_info({:form_saved, _mode, %{order_id: of}}, %{assigns: %{order: %{id: id}}} = socket)
       when of != id,
       do: {:noreply, stale(socket)}
+
+  def handle_info({:form_saved, _mode, %AskForm{made_id: id}}, socket),
+    do: {:noreply, push_navigate(socket, to: ReturnWords.path(id))}
 
   def handle_info({:form_saved, _mode, %FieldsForm{}}, socket),
     do: {:noreply, tells(socket, :ok, gettext("The custom fields are saved."))}

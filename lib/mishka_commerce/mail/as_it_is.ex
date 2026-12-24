@@ -17,6 +17,7 @@ defmodule MishkaCommerce.Mail.AsItIs do
   alias MishkaCommerce.Orders.GivingBack
   alias MishkaCommerce.Orders.Helpers.Path
   alias MishkaCommerce.Pay.{GoingBack, Keys}
+  alias MishkaCommerce.Returns
 
   @doc "The email with the text that fits `order` now."
   @spec kind(Kind.t(), struct() | nil) :: Kind.t()
@@ -35,6 +36,16 @@ defmodule MishkaCommerce.Mail.AsItIs do
 
   defp now("refund", order) do
     if order |> GivingBack.payments() |> last_back() |> by_hand?(), do: :by_hand
+  end
+
+  defp now("retok", order) do
+    case Returns.approved(order) do
+      %{way_back: "label", label_url: "" <> _} -> nil
+      %{way_back: "label"} -> :no_label
+      %{way_back: "shop"} -> :shop
+      %{way_back: "keep"} -> :keep
+      _of_a_plugin -> :another_way
+    end
   end
 
   defp now(_another, _order), do: nil

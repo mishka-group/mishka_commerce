@@ -33,7 +33,7 @@ defmodule MishkaCommerce.Extend.Points do
     "commerce:shipping:carriers" => gettext_noop("A courier"),
     "commerce:shipping:distances" => gettext_noop("A way to measure a distance"),
     "commerce:returns:reasons" => gettext_noop("A reason for a return"),
-    "commerce:returns:ways" => gettext_noop("A way to settle a return"),
+    "commerce:returns:ways" => gettext_noop("A way something comes back"),
     "commerce:segments:fields" => gettext_noop("A field for a segment of buyers"),
     "commerce:discount:kinds" => gettext_noop("A kind of discount"),
     "commerce:payments:providers" => gettext_noop("A payment provider"),
@@ -161,19 +161,16 @@ defmodule MishkaCommerce.Extend.Points do
   }
 
   @not_yet ~w(
-    commerce:returns:filters commerce:return:actions commerce:return:money commerce:return:side
     commerce:stores:columns commerce:store:cards commerce:mobile:tabs commerce:mobile:return
     commerce:mobile:cart commerce:mobile:customer commerce:mobile:discount commerce:mobile:couriers
     commerce:mobile:providers commerce:mobile:plugin
-    commerce:returns:reasons commerce:returns:ways commerce:payments:providers commerce:payouts:exports
+    commerce:payments:providers commerce:payouts:exports
     commerce:reports:kinds commerce:reports:splits commerce:live:events commerce:live:boxes
     commerce:fields:records
     commerce:plan:meters
-    commerce:refund:before_send
-    commerce:return:before_accept
     commerce:store:before_close commerce:plan:before_change
-    commerce:refund:sent commerce:payout:paid
-    commerce:payout:failed commerce:return:asked commerce:return:received
+    commerce:payout:paid
+    commerce:payout:failed
     commerce:customer:erased commerce:store:closed commerce:plan:changed
   )
 

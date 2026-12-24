@@ -14,9 +14,8 @@ defmodule MishkaCommerce.Delivery.Actions.FromParcelForm do
   use Ash.Resource.ManualCreate
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  alias Ash.Error.Changes.InvalidAttribute
   alias MishkaCommerce.Delivery.{Follow, Shipment}
-  alias MishkaCommerce.Helpers.Reader
+  alias MishkaCommerce.Helpers.{FormRefusal, Reader}
   alias MishkaCommerce.Orders.Paying
   alias MishkaCommerceWeb.Shared.Refusal
 
@@ -101,24 +100,7 @@ defmodule MishkaCommerce.Delivery.Actions.FromParcelForm do
   defp blank(""), do: nil
   defp blank(value), do: value
 
-  defp wrong({:refuse, field, sentence}, _fields),
-    do: InvalidAttribute.exception(field: field, message: sentence)
-
-  defp wrong({:refuse, sentence}, %{field: field}),
-    do: InvalidAttribute.exception(field: field, message: sentence)
-
-  defp wrong(%{errors: errors}, fields) do
-    for error <- errors do
-      asked = Map.get(error, :field) || error |> Map.get(:fields) |> List.wrap() |> List.first()
-
-      InvalidAttribute.exception(
-        field: Map.get(fields, asked, fields.field),
-        message: said(error),
-        vars: Map.get(error, :vars, [])
-      )
-    end
-  end
-
-  defp said(%{message: "" <> sentence}), do: sentence
-  defp said(error), do: Refusal.sentence(error)
+  defp wrong({:refuse, field, sentence}, _fields), do: FormRefusal.of(sentence, %{}, field)
+  defp wrong({:refuse, sentence}, %{field: field}), do: FormRefusal.of(sentence, %{}, field)
+  defp wrong(error, fields), do: FormRefusal.of(error, fields, fields.field)
 end
