@@ -90,10 +90,11 @@ grep -rn "# TODO" lib
 ## Order flow
 
 - Drawn when their lane lands, and by nothing until then. Automation (7.x): the tile and the list of workflows that start at a step, and the
-  line that Automation is off. Import / Export (8.1). Extend: "Open the plugin" of a plugin's step (#28).
+  line that Automation is off. Import / Export (8.1). Extend: "Open the plugin" of a plugin's step (#28): its page is
+  `/admin/dashboard/commerce/extend/<key>`.
 - In the place of "Where the steps show" stands "What the buyer follows", until the pages and emails it lists exist (#28).
-- Order flow stands under Commerce until Extend exists: that lane gives it `parent: "commerce.extend"` and takes it out of
-  `@before_its_parent` in `areas_test.exs`.
+- Order flow still stands under Commerce, and Extend is there now: who next opens `orders/area.ex` gives it
+  `parent: "commerce.extend"` and takes it out of `@before_its_parent` in `areas_test.exs`.
 
 ## Orders
 
@@ -218,6 +219,18 @@ grep -rn "# TODO" lib
 - No plugin that measures a distance ships with Commerce, so local delivery by a distance waits for one
   (`MishkaCommerce.Plugin.Distance`).
 - `parcels` and `way: :back` of `Delivery.Request` are for a caller that splits an order or takes it back: 6.1 and the returns.
-- Nothing calls `MishkaCommerce.Delivery.choose/3` until the checkout (5.1), which hands `seen_minor:` to it, `off_minor:` to
+- Nothing calls `MishkaCommerce.Delivery.choose/3` until the checkout (5.1), which hands `seen:` to it, `off:` to
   `Answer.to_snapshot/2` for a free delivery of a discount, and `:delivery` to `Pay.Tax.calculate/3`. `Delivery.promise/1` is for the product page and the cart
   of the shop, and `Delivery.ready/1` for the checks of the Overview.
+
+## Extend, One plugin and Developers
+
+- Drawn when their lane lands, and by nothing until then. The Overview (5.4) and Reports (8.x): a plugin's card and its report, the two
+  parts of "Done when" in #15 that have no page yet. The API (8.4): its address, the base, the limits and "Try it"; a key opens nothing
+  until then. Automation (7.x): its triggers and steps. Import / Export (8.1): the button of Deliveries.
+- The events `order.refunded` and the rest are told as their notices are; one that no code tells yet is listed as "Not yet"
+  (`MishkaCommerce.Extend.Outward`). The lane that tells it gives it its notice there and its body in `Extend.Body`.
+- A plugin is installed, updated and removed in `mix.exs`. The design's library, its one-press install and "Updates waiting" need a
+  registry of packages, which mishka_installer has not.
+- A part of a plugin that raises while it is drawn takes the page with it: a function component runs inside the render of the page,
+  and the core's page parts have no fence around it. Commerce guards what it asks before (`shown?`, the component a list answers).

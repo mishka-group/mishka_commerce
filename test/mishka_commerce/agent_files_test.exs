@@ -37,6 +37,8 @@ defmodule MishkaCommerce.AgentFilesTest do
 
   # What names an event without asking, telling or drawing it.
   @names_only ~w(
+    lib/mishka_commerce/extend/health.ex
+    lib/mishka_commerce/extend/points.ex
     lib/mishka_commerce/events.ex
     lib/mishka_commerce/hooks/notices.ex
     lib/mishka_commerce/plugin.ex

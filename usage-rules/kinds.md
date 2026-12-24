@@ -1110,6 +1110,6 @@ end
 
 ## Your own settings in a plugin
 
-Every kind takes `settings:`, a flat guarded_struct. The case checks that it is flat and that a field that sounds secret is
-named in `secrets/0` or `not_secret/0`. **Not yet**: no page edits it and nothing keeps its values until the page of a plugin
-is there (lane 7.3). Until then use a setting: [settings.md](settings.md).
+Every kind takes `settings:`, a flat guarded_struct. A store fills it in on the page of your plugin, and
+`MishkaCommerce.Plugins.settings/2` reads it: [settings.md](settings.md#the-settings-of-your-own-plugin). The case checks that it is flat and
+that a field that sounds secret is named in `secrets/0` or `not_secret/0`.

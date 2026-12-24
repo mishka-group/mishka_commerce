@@ -1,0 +1,336 @@
+<%!--
+SPDX-FileCopyrightText: 2026 Mishka Group contributors <https://github.com/mishka-group/mishka_commerce/graphs/contributors>
+
+SPDX-License-Identifier: Apache-2.0
+--%>
+
+<div class="mk-page flex flex-col gap-4" data-testid="commerce-developers">
+  <Components.design_styles nonce={assigns[:csp_nonce]} user={@current_user} />
+  <Components.page_head
+    title={gettext("Developers")}
+    crumbs={[
+      %{label: gettext("Commerce"), navigate: path(@socket, "/admin/dashboard/commerce")},
+      %{label: gettext("Extend"), navigate: path(@socket, "/admin/dashboard/commerce/extend")},
+      %{label: gettext("Developers")}
+    ]}
+  >
+    <:sub>{said(assigns)}</:sub>
+    <:actions :if={@store?}>
+      <Components.action_button
+        variant={:primary}
+        icon="plus"
+        phx-click={FormWindow.open(@windows.key)}
+        data-testid="commerce-developers-key-open"
+      >
+        {gettext("New key")}
+      </Components.action_button>
+    </:actions>
+  </Components.page_head>
+
+  <StorePick.card
+    :if={!@site_id}
+    id="commerce-developers-store-pick"
+    current_user={@current_user}
+  />
+
+  <Components.banner
+    :if={@site_id && !@store?}
+    title={gettext("This site is not a store yet.")}
+    testid="commerce-developers-no-store"
+  >
+    <:action>
+      <Components.action_button
+        variant={:primary}
+        navigate={path(@socket, "/admin/dashboard/commerce")}
+      >
+        {gettext("Set it up")}
+      </Components.action_button>
+    </:action>
+  </Components.banner>
+
+  <Components.head_cards :if={@store?} cards={stats(assigns)} testid="commerce-developers-stats" />
+
+  <Components.card
+    :if={@store?}
+    title={gettext("API keys")}
+    sub={
+      gettext(
+        "A key opens {$store} for one app, and only what you tick. It is shown once, so copy it then.",
+        store: @site_name
+      )
+    }
+    body_class="pt-3"
+    testid="commerce-developers-keys-card"
+  >
+    <.live_component
+      module={Table}
+      id={@tables.keys}
+      resource={ApiKey}
+      current_user={@current_user}
+    />
+    <p class="m-0 flex items-center gap-2 px-5 pt-2 pb-4 text-[11.5px] font-semibold text-[#6f6d68]">
+      <Components.glyph name="info" size={13} class="flex-none" />
+      {gettext("The store keeps only a fingerprint of a key, so nobody can read it here again.")}
+    </p>
+  </Components.card>
+
+  <div
+    :if={@store?}
+    class="grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] items-start gap-4 max-[1240px]:grid-cols-1"
+  >
+    <Components.card
+      title={gettext("Webhooks")}
+      sub={
+        gettext(
+          "The store calls another system when something happens, so it need not ask again and again."
+        )
+      }
+      testid="commerce-developers-hooks-card"
+    >
+      <:tools>
+        <Components.action_button
+          icon="plus"
+          phx-click={FormWindow.open(@windows.hook)}
+          data-testid="commerce-developers-hook-open"
+        >
+          {gettext("Add a webhook")}
+        </Components.action_button>
+      </:tools>
+      <.live_component
+        module={Table}
+        id={@tables.hooks}
+        resource={Webhook}
+        current_user={@current_user}
+      />
+      <Components.block class="mt-3.5 px-3.5 py-[13px]">
+        <div class="text-[12.5px] font-bold text-[#17161a]">
+          {gettext("How your server knows a call is real")}
+        </div>
+        <div class="mt-2 grid grid-cols-3 gap-2.5 max-[640px]:grid-cols-1">
+          <div
+            :for={{step, nth} <- Enum.with_index(steps(), 1)}
+            class="flex min-w-0 items-start gap-[9px]"
+          >
+            <span class="flex size-5 flex-none items-center justify-center rounded-full bg-[#f2f1fc] text-[10.5px] font-extrabold text-[#4f4bcc]">
+              {Localized.number(nth)}
+            </span>
+            <span class="min-w-0">
+              <span class="block text-xs font-bold text-[#17161a]">{step.title}</span>
+              <span class="block text-[11px] font-medium text-[#6f6d68] [overflow-wrap:anywhere]">
+                {step.text}
+              </span>
+            </span>
+          </div>
+        </div>
+      </Components.block>
+      <p class="mt-3 mb-0 text-[11.5px] font-medium text-[#6f6d68]">
+        {gettext(
+          "A call that is not answered with a 200 in {$seconds} seconds is tried again within 24 hours, with a longer wait each time, and is lost after try {$tries}. A redirect is not followed. The same call can come twice: its id is in x-mishka-delivery.",
+          seconds: Sending.seconds(),
+          tries: Send.tries()
+        )}
+      </p>
+    </Components.card>
+
+    <Components.card
+      title={gettext("Events you can listen to")}
+      sub={gettext("What the store tells the outside. Press one to see the body it sends.")}
+      testid="commerce-developers-events"
+    >
+      <div class="flex flex-col">
+        <button
+          :for={event <- catalogue(@hooks)}
+          type="button"
+          phx-click="sample"
+          phx-value-event={event.name}
+          disabled={!event.told}
+          class={[
+            "flex w-full items-center gap-2.5 border-0 border-t border-solid border-[#f0efea] bg-transparent px-0 py-2 text-start",
+            if(event.told, do: "cursor-pointer", else: "cursor-default opacity-60")
+          ]}
+          data-testid={"commerce-developers-event-#{event.name}"}
+        >
+          <span class="min-w-0 flex-1">
+            <bdi dir="ltr" class={["block text-[11.5px] text-[#17161a]", Components.mono_font()]}>{event.name}</bdi>
+            <span class="block text-[11px] font-medium text-[#6f6d68]">{event.words}</span>
+          </span>
+          <span class={[
+            "flex-none text-[10.5px] font-bold",
+            if(event.by > 0, do: "text-[#4f4bcc]", else: "text-[#6f6d68]")
+          ]}>
+            {heard_by(event)}
+          </span>
+          <Components.glyph
+            :if={event.told}
+            name="chevr"
+            size={13}
+            class="flex-none text-[#a8a5a0] rtl:-scale-x-100"
+          />
+        </button>
+      </div>
+    </Components.card>
+  </div>
+
+  <Components.card
+    :if={@store?}
+    title={gettext("Deliveries")}
+    sub={gettext("Every call of the last 30 days, with what your server answered.")}
+    body_class="pt-3"
+    testid="commerce-developers-deliveries-card"
+  >
+    <:tools>
+      <Components.segmented
+        options={only_options()}
+        value={@only}
+        event="only"
+        label={gettext("Which deliveries")}
+        testid="commerce-developers-only"
+      />
+    </:tools>
+    <.live_component
+      module={Table}
+      id={@tables.deliveries}
+      resource={WebhookDelivery}
+      current_user={@current_user}
+      fixed_filters={%{only: @only}}
+    />
+  </Components.card>
+
+  <Components.card
+    :if={@store?}
+    title={gettext("The API")}
+    testid="commerce-developers-api"
+  >
+    <:tools><Components.pill entry={Design.pill(:mute, gettext("Not open yet"))} /></:tools>
+    <p class="m-0 text-[12.5px] font-medium text-[#3a382f]">
+      {gettext(
+        "The store does not answer an API yet. Its address will stand here once it does, and the keys you make now will open it. Until then a webhook is the way to hear from the store."
+      )}
+    </p>
+  </Components.card>
+
+  <Components.card
+    :if={@store?}
+    title={gettext("For plugin writers: moments on the server")}
+    sub={
+      gettext(
+        "A webhook hears what happened. A plugin is asked before it happens, and may stop or change it."
+      )
+    }
+    testid="commerce-developers-moments"
+  >
+    <div class="grid grid-cols-3 gap-3 max-[980px]:grid-cols-1">
+      <PointsMap.moment_card :for={point <- first(@points)} point={point} />
+    </div>
+    <div class="mt-3 empty:hidden">
+      <Slots.place name={Events.developers_tools()} user={@current_user} />
+    </div>
+  </Components.card>
+
+  <.live_component
+    :if={@store?}
+    module={FormWindow}
+    id={@windows.key}
+    resource={ApiKey}
+    current_user={@current_user}
+    title={gettext("Make an API key")}
+    sub={gettext("For one app. Give each app a key of its own, so one can be revoked alone.")}
+    icon="key"
+    save={gettext("Make the key")}
+  />
+  <.live_component
+    :if={@store?}
+    module={FormWindow}
+    id={@windows.hook}
+    resource={Webhook}
+    current_user={@current_user}
+    title={&gettext("Change what {$host} hears", host: HookWords.host(&1))}
+    new={gettext("Add a webhook")}
+    icon="link"
+  />
+
+  <UIAdapter.window
+    id={@windows.once}
+    request_close={JS.push("once_close")}
+    class="sm:w-[min(560px,calc(100vw-48px))]"
+    title={
+      if @once && @once.sort == :secret,
+        do: gettext("Copy the secret now"),
+        else: gettext("Copy the key now")
+    }
+    sub={gettext("It is shown this one time.")}
+    icon="key"
+  >
+    <div :if={@once} class="flex flex-col gap-3" data-testid="commerce-developers-once">
+      <p class="m-0 text-[12.5px] font-medium text-[#3a382f]">
+        {if @once.sort == :secret,
+          do:
+            gettext(
+              "Your server at {$host} needs it to know that a call is from this store. Keep it as you keep a password.",
+              host: @once.name
+            ),
+          else:
+            gettext(
+              "Whoever has the key {$name} can do what you ticked. Keep it as you keep a password.",
+              name: @once.name
+            )}
+      </p>
+      <Components.block class="flex items-center gap-2.5 px-3 py-2.5">
+        <bdi
+          dir="ltr"
+          class={[
+            "min-w-0 flex-1 text-[11.5px] text-[#17161a] [overflow-wrap:anywhere]",
+            Components.mono_font()
+          ]}
+          data-testid="commerce-developers-once-text"
+        >{@once.text}</bdi>
+        <button
+          type="button"
+          id="commerce-developers-once-copy"
+          phx-hook="CopyToClipboard"
+          data-copy={@once.text}
+          class={Components.button_class(:icon)}
+          aria-label={gettext("Copy")}
+          title={gettext("Copy")}
+        >
+          <Components.glyph name="copy" size={13} />
+        </button>
+      </Components.block>
+    </div>
+    <:footer>
+      <Components.action_button
+        variant={:primary}
+        phx-click="once_close"
+        data-testid="commerce-developers-once-done"
+      >
+        {gettext("I copied it")}
+      </Components.action_button>
+    </:footer>
+  </UIAdapter.window>
+
+  <Windows.drawer
+    id={@windows.body}
+    ui={UIAdapter}
+    show={false}
+    title={(@body && @body.title) || gettext("Body")}
+    sub={@body && @body.sub}
+    icon="code"
+    tone={:info}
+  >
+    <div :if={@body} class="flex flex-col gap-3">
+      <pre
+        dir="ltr"
+        class={[
+          "m-0 overflow-x-auto rounded-xl px-[13px] py-[11px] text-[11px] leading-[1.6] text-[#e8e6f0]",
+          Components.mono_font(),
+          Components.dark_block()
+        ]}
+        data-testid="commerce-developers-body-text"
+      >{@body.text}</pre>
+      <p class="m-0 text-xs font-medium text-[#6f6d68]">{@body.note}</p>
+    </div>
+  </Windows.drawer>
+
+  <Ask.window question={@question} />
+  <Toast.toasts toasts={@gervaz_toasts} ui={UIAdapter} />
+</div>

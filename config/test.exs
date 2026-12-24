@@ -139,5 +139,13 @@ config :mishka_commerce, live_every: 0
 # The counts of the shop are written by each test that looks at them, in its own transaction.
 config :mishka_commerce, MishkaCommerce.Storefront.Tally, every: to_timeout(day: 1)
 
+# So are the runs of the plugins.
+config :mishka_commerce, MishkaCommerce.Extend.Runs, every: to_timeout(day: 1)
+
 # A site's new language is written by each test that looks at it, in its own transaction.
 config :mishka_commerce, MishkaCommerce.Storefront.Kept, speak: false
+
+# A webhook is answered by the test (`Req.Test`), never sent, and its host leads where the test says.
+config :mishka_commerce, MishkaCommerce.Extend.Sending,
+  req_options: [plug: {Req.Test, MishkaCommerce.Extend.Sending}],
+  resolver: {MishkaCommerce.TestHosts, :resolve}

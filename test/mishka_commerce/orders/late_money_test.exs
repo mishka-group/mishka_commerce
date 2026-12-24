@@ -12,7 +12,7 @@ defmodule MishkaCommerce.Orders.LateMoneyTest do
   import MishkaCommerce.Test.Shop, except: [orders: 1, paid: 3]
   import MishkaCommerce.Test.Stock, only: [assert_stock: 3, stocked: 3]
 
-  alias MishkaCommerce.Orders.{Counting, Order}
+  alias MishkaCommerce.Orders.Order
   alias MishkaCommerce.Pay
   alias MishkaCommerce.Pay.Moves
   alias MishkaCommerce.Test.{Orders, Provider, Shop}
