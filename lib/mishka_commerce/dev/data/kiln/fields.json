@@ -1,9 +1,9 @@
 [
   {
-    "key": "glaze",
+    "key": "finish",
     "record": "product",
-    "name": "Glaze",
-    "field": "custom.glaze",
+    "name": "Finish",
+    "field": "custom.finish",
     "kind": "choice",
     "shows": [
       "editor",
@@ -14,16 +14,14 @@
     "needs_plugin": null,
     "translated": true,
     "choices": [
-      "Oat",
-      "Moss",
-      "Ink",
-      "Clay"
+      "Matt",
+      "Satin",
+      "Glossy"
     ],
     "values": [
-      "Oat",
-      "Moss",
-      "Ink",
-      "Clay"
+      "Matt",
+      "Satin",
+      "Glossy"
     ]
   },
   {
