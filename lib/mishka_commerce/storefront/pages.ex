@@ -21,7 +21,7 @@ defmodule MishkaCommerce.Storefront.Pages do
 
   alias MishkaCmsCore.Runtime.{Languages, Page, PageProvision, SiteLayout, Translations}
   alias MishkaCmsCore.Runtime.States.SiteState
-  alias MishkaCommerce.Storefront.{Address, BlockSource, Keeper}
+  alias MishkaCommerce.Storefront.{Address, BlockSource, Keeper, Kit, Words}
 
   @typedoc "The site the pages are for: its row, or its id and its name."
   @type site :: %{:id => String.t(), :name => String.t(), optional(atom()) => term()}
@@ -325,17 +325,24 @@ defmodule MishkaCommerce.Storefront.Pages do
     end
   end
 
-  @doc "Writes the page `record` as it was at first, for a store whose own was deleted, as `actor`."
+  @doc """
+  Writes the page `record` as it was at first, for a store whose own was deleted or that is older than the page, as `actor`. The blocks it
+  stands on come with it, and their words, where the store has none.
+  """
   @spec again(map(), String.t(), String.t()) :: {:ok, struct()} | {:error, term()}
   def again(actor, site_id, record) do
-    with {:ok, %{name: name}} <- SiteState.get(site_id),
+    with :ok <- Keeper.check(actor, site_id),
+         {:ok, %{name: name}} <- SiteState.get(site_id),
          %{} = page <-
            Enum.find(missing(%{id: site_id, name: name}), &(&1.extra["record"] == record)) do
+      if Kit.bring!(site_id) != [], do: :ok = Words.ensure!(site_id)
+
       page
       |> Map.merge(%{section: "commerce", site_id: site_id})
       |> PageProvision.serving_all_languages()
       |> then(&write(actor, site_id, &1))
     else
+      {:error, error} -> {:error, error}
       _there -> {:error, :there}
     end
   end

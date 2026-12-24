@@ -197,6 +197,27 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.StorefrontTest do
     assert shown?(site, "commerce:shop")
   end
 
+  test "a page a store is older than comes with the blocks it stands on", %{
+    keeper: keeper,
+    site: site
+  } do
+    %{page: page} = Enum.find(Pages.all(site.id), &(&1.record == "commerce:pay_link"))
+
+    Page
+    |> Ash.get!(page.id, action: :master_get, authorize?: false)
+    |> Ash.destroy!(action: :master_destroy, authorize?: false)
+
+    MishkaCommerce.Repo.query!(
+      "DELETE FROM components WHERE site_id = $1 AND name = 'commerce-order-pay'",
+      [Ecto.UUID.dump!(site.id)]
+    )
+
+    view = open(keeper)
+    row(view, "page_again", %{"id" => "commerce:pay_link"})
+    assert shown?(site, "commerce:pay_link")
+    assert %{template: "" <> _drawn} = block(site, "commerce-order-pay")
+  end
+
   test "a page of rules goes from missing to a draft to live, and the checkout says what it lacks",
        %{
          keeper: keeper,
