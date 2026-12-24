@@ -72,6 +72,7 @@ defmodule MishkaCommerce.AreasTest do
   test "the sidebar shows Commerce with its pages to a holder of any of its permissions, and to nobody else" do
     assert keys(["admin:dashboard:commerce:order"]) == [
              "commerce",
+             "commerce.carts",
              "commerce.orders",
              "commerce.overview"
            ]

@@ -13,8 +13,9 @@ defmodule MishkaCommerceWeb.CartController do
   | `POST /commerce/checkout/pay` | pays by `way`, then the page of the provider, the thanks, or the checkout with what lacks |
   | `GET /commerce/checkout/return` | the buyer is back from the provider: the thanks, or the checkout |
   | `GET /commerce/checkout/cancel` | the buyer turned back: what was held is let go, then the checkout |
+  | `GET /commerce/cart/back/:key` | the link of a reminder: the cart as it was left (`MishkaCommerce.Carts.Back`) |
 
-  The last two change nothing a stranger could use: they look at the cart of this very browser and at nothing in the address but its language.
+  Those of the checkout change nothing a stranger could use: they look at the cart of this very browser and at nothing in the address but its language.
   """
 
   use Phoenix.Controller, formats: []
@@ -22,7 +23,7 @@ defmodule MishkaCommerceWeb.CartController do
   import Plug.Conn
 
   alias MishkaCommerce.Carts
-  alias MishkaCommerce.Carts.{Paying, Who}
+  alias MishkaCommerce.Carts.{Back, Paying, Who, Words}
   alias MishkaCommerce.Mail
   alias MishkaCommerce.Mail.Hooks.Page.Headers
   alias MishkaCommerce.Storefront.Address
@@ -62,6 +63,18 @@ defmodule MishkaCommerceWeb.CartController do
   @spec left(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def left(conn, params),
     do: asked(conn, params, &(conn |> seen_by_nobody() |> redirect(to: Paying.left(&1))))
+
+  @doc "Brings a left cart back to who followed its link."
+  @spec return(Plug.Conn.t(), map()) :: Plug.Conn.t()
+  def return(conn, %{"key" => key} = params) do
+    asked(conn, params, fn who ->
+      case Back.open(key, who) do
+        :ok -> to_page(conn, who, "commerce:cart")
+        :gone -> conn |> told(Words.said(:cart_gone), :bad) |> to_page(who, "commerce:cart")
+        :too_many -> conn |> told(Words.said(:too_fast), :bad) |> to_page(who, "commerce:cart")
+      end
+    end)
+  end
 
   defp asked(conn, params, fun) do
     language = Enum.find([params["language"], params["l"]], &is_binary/1)

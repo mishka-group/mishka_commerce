@@ -19,7 +19,9 @@ defmodule MishkaCommerce.Test.Provider do
     * `says: {"refunds", 402}` - it refuses a `POST` to that path with this status;
     * `closes: false` - it cannot end a page, as PayPal, so a buyer can still pay it;
     * `during: fun` - runs once, with the page's id, while the store still waits for the answer to its opening. A
-      race is one line then, and the same each time.
+      race is one line then, and the same each time;
+    * `at: {"refunds", fun}` - runs `fun` in each asker of a `POST` to that path, before the work is done. A test that lets
+      nobody on until all of them are there has them at the same point, every time.
 
   The same request twice is done once, at the same moment too, and no answer tells the asker not to try again at once, so
   a test never waits. Ids grow, as at a provider.
@@ -48,6 +50,7 @@ defmodule MishkaCommerce.Test.Provider do
           says: nil,
           closes: true,
           during: nil,
+          at: nil,
           over: 0
         }
       end)
@@ -122,6 +125,7 @@ defmodule MishkaCommerce.Test.Provider do
       |> Map.put(:set, set)
 
     now = now(provider)
+    arrived(now.at, conn)
     down = down(now.down, conn)
     once = conn |> Plug.Conn.get_req_header("idempotency-key") |> List.first()
 
@@ -137,6 +141,11 @@ defmodule MishkaCommerce.Test.Provider do
       _no_answer -> no_answer(conn)
     end
   end
+
+  defp arrived({path, fun}, %{method: "POST", path_info: asked}),
+    do: if(path in asked, do: fun.())
+
+  defp arrived(_nothing, _conn), do: nil
 
   defp down({how, path}, %{method: "POST", path_info: asked}), do: path in asked and how
   defp down({_how, _path}, _reading), do: false

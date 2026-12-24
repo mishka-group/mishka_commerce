@@ -18,6 +18,12 @@
       "type": "boolean",
       "default": false,
       "doc": "Whether a press is on its way. The block keeps it itself."
+    },
+    {
+      "name": "way_told",
+      "type": "any",
+      "default": null,
+      "doc": "That the way to pay is another one now. The block keeps it itself."
     }
   ],
   "slots": [],
@@ -30,7 +36,7 @@
     {
       "name": "update",
       "args": "_assigns, socket",
-      "code": "MishkaCommerce.Carts.Blocks.update(socket, site_id())"
+      "code": "MishkaCommerce.Carts.Blocks.paying(socket, site_id())"
     },
     {
       "name": "handle_event",

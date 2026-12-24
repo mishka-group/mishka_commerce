@@ -7,7 +7,7 @@
   <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
     <p data-role="commerce-list-count" role="status" class="text-sm text-dim dark:text-dim-dark">
       {counted(list)}
-      <span :if={list.asked.q != ""}>{t("for “%{words}”", words: list.asked.q)}</span>
+      <span :if={list.asked.q != ""}><bdi>{t("for “%{words}”", words: list.asked.q)}</bdi></span>
     </p>
     <nav
       :if={list.count > 1}
@@ -57,14 +57,14 @@
       :if={list.asked.q != "" and is_nil(list.refused)}
       class="text-sm text-dim dark:text-dim-dark"
     >
-      {t("Try fewer or other words.")}
+      <bdi>{t("Try fewer or other words.")}</bdi>
     </p>
     <.link
       :if={list.asked.q != "" or list.asked.narrowed?}
       patch={all(assigns)}
       class="inline-flex min-h-11 items-center text-sm text-brand underline underline-offset-4 dark:text-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
     >
-      {t("Show every product")}
+      <bdi>{t("Show every product")}</bdi>
     </.link>
   </div>
 
@@ -80,10 +80,10 @@
       rel="prev"
       class="inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark border-edge dark:border-edge-dark"
     >
-      {t("Previous")}
+      <bdi>{t("Previous")}</bdi>
     </.link>
     <span class="text-sm text-dim dark:text-dim-dark">
-      {t("Page %{page} of %{pages}", page: list.page, pages: list.pages)}
+      <bdi>{t("Page %{page} of %{pages}", page: list.page, pages: list.pages)}</bdi>
     </span>
     <.link
       :if={list.page < list.pages}
@@ -91,7 +91,7 @@
       rel="next"
       class="inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark border-edge dark:border-edge-dark"
     >
-      {t("Next")}
+      <bdi>{t("Next")}</bdi>
     </.link>
   </nav>
 </section>

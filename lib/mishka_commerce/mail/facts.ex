@@ -23,6 +23,12 @@ defmodule MishkaCommerce.Mail.Facts do
     field :customer_id, String.t(), derives: "validate(optional=[uuid])"
     field :shipment_id, String.t(), derives: "validate(optional=[uuid])"
     field :request_id, String.t(), derives: "validate(optional=[uuid])"
+    field :cart_id, String.t(), derives: "validate(optional=[uuid])"
+
+    field :by_hand, boolean(),
+      default: false,
+      doc: "Whether a person sends it, whatever the switch says of its going by itself."
+
     field :to, String.t(), derives: "sanitize(trim) validate(optional=[string, max_len=320])"
     field :name, String.t(), derives: "sanitize(trim) validate(optional=[string, max_len=200])"
     field :phone, String.t(), derives: "validate(optional=[string, max_len=40])"

@@ -199,9 +199,7 @@ defmodule MishkaCommerce.Mail.Kind do
           icon: "cart",
           group: "carts",
           button: "Back to your cart",
-          advert: true,
-          items: false,
-          later: true
+          advert: true
         },
         %{
           key: "cart2",
@@ -213,8 +211,7 @@ defmodule MishkaCommerce.Mail.Kind do
           group: "carts",
           button: "Back to your cart",
           advert: true,
-          items: false,
-          later: true
+          takes_code: true
         },
         %{
           key: "cart3",
@@ -227,9 +224,7 @@ defmodule MishkaCommerce.Mail.Kind do
           button: "Back to your cart",
           on: false,
           advert: true,
-          items: false,
-          takes_code: true,
-          later: true
+          takes_code: true
         },
         %{
           key: "welcome",

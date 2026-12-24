@@ -185,6 +185,7 @@ defmodule MishkaCommerce.Events do
     "commerce:stock:back_for_buyer",
     "commerce:stock:confirm_buyer",
     "commerce:cart:left",
+    "commerce:cart:recovered",
     "commerce:checkout:paid",
     "commerce:payment:accepted",
     "commerce:order:placed",

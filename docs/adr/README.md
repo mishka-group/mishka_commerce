@@ -91,5 +91,7 @@ first ones were written with the plan in `docs/plan/`.
 | [0110](0110-an-import-writes-a-record-and-its-place-together.md) | An import writes a record, its count and its place in the file in one transaction | io |
 | [0111](0111-a-file-is-kept-in-parts-and-opened-by-who-asked.md) | A file of a run is kept in the database in parts, and only who asked for it opens it | io |
 | [0112](0112-a-cell-that-looks-like-a-formula-gets-a-mark-that-comes-off.md) | A cell that looks like a formula gets an apostrophe that comes off again | io |
+| [0130](0130-a-reminder-is-a-row-and-its-switch-is-the-emails.md) | A reminder of a left cart is a row, and its switch is the email's | carts, emails |
+| [0131](0131-the-link-of-a-reminder-gives-a-copy-of-the-goods.md) | The link of a reminder gives a copy of the goods | carts, emails |
 
 Take the highest number you can see on every open branch and add one.

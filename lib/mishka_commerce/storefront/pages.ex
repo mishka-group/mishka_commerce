@@ -18,9 +18,21 @@ defmodule MishkaCommerce.Storefront.Pages do
   Who keeps the storefront may have no right to the CMS's own pages, and still sees here which of the shop's are there.
   """
 
+  use Gettext, backend: MishkaCmsCore.Gettext
+
   require Ash.Query
 
-  alias MishkaCmsCore.Runtime.{Languages, Page, PageProvision, SiteLayout, Translations}
+  alias MishkaCmsCore.Localized
+
+  alias MishkaCmsCore.Runtime.{
+    Languages,
+    Page,
+    PageProvision,
+    PageSamples,
+    SiteLayout,
+    Translations
+  }
+
   alias MishkaCmsCore.Runtime.States.SiteState
   alias MishkaCommerce.Storefront.{Address, BlockSource, Keeper, Kit, Words}
 
@@ -130,6 +142,8 @@ defmodule MishkaCommerce.Storefront.Pages do
   ]
   @own ["commerce:cart", "commerce:checkout", "commerce:thanks"]
   @needs %{
+    "commerce:shop" => ["commerce-buy-button"],
+    "commerce:collection" => ["commerce-buy-button"],
     "commerce:product" => ["commerce-buy-button"],
     "commerce:cart" => ["commerce-cart", "commerce-cart-summary"],
     "commerce:checkout" => [
@@ -202,7 +216,7 @@ defmodule MishkaCommerce.Storefront.Pages do
     #{block("commerce-paused-note", site)}
       <header class="flex flex-col gap-5">
         <div class="flex items-center justify-between gap-4">
-          <h1 class="text-4xl leading-tight font-bold text-fg dark:text-fg-dark">{t("Shop")}</h1>
+          <h1 class="text-4xl leading-tight font-bold text-fg dark:text-fg-dark"><bdi>{t("Shop")}</bdi></h1>
     #{buyer("commerce-cart-icon", site)}
         </div>
         <div class="max-w-xl">
@@ -262,7 +276,7 @@ defmodule MishkaCommerce.Storefront.Pages do
   defp template("commerce:checkout", site) do
     """
     <div class="mx-auto grid w-full max-w-5xl items-start gap-6 py-12 lg:grid-cols-[minmax(0,1fr)_22rem]">
-      <h1 class="text-4xl leading-tight font-bold text-fg lg:col-span-2 dark:text-fg-dark">{t("Checkout")}</h1>
+      <h1 class="text-4xl leading-tight font-bold text-fg lg:col-span-2 dark:text-fg-dark"><bdi>{t("Checkout")}</bdi></h1>
       <div class="flex min-w-0 flex-col gap-6">
     #{buyer("commerce-checkout-contact", site)}
     #{buyer("commerce-checkout-address", site)}
@@ -428,6 +442,25 @@ defmodule MishkaCommerce.Storefront.Pages do
         do: %{record: record, title: page.title, blocks: blocks}
   end
 
+  @doc "What a buyer misses without this block, as a seller says it."
+  @spec missed(String.t()) :: String.t()
+  def missed("commerce-buy-button"), do: gettext("the button that puts something in the cart")
+  def missed("commerce-cart"), do: gettext("the list of what is in the cart")
+  def missed("commerce-cart-summary"), do: gettext("the total, with the way to the checkout")
+  def missed("commerce-checkout-contact"), do: gettext("the fields for the email")
+  def missed("commerce-checkout-address"), do: gettext("the fields for the address")
+  def missed("commerce-checkout-delivery"), do: gettext("the choice of delivery")
+  def missed("commerce-checkout-pay"), do: gettext("the button to pay")
+
+  @doc "What pages of `incomplete/1` lack, in one sentence each."
+  @spec lacks(map()) :: String.t()
+  def lacks(%{title: title, blocks: blocks}) do
+    gettext("Your page {$page} does not have {$blocks}.",
+      page: title,
+      blocks: blocks |> Enum.map(&missed/1) |> Localized.list()
+    )
+  end
+
   defp kept(site_id) do
     records = Enum.map(@pages, & &1.record)
 
@@ -444,11 +477,48 @@ defmodule MishkaCommerce.Storefront.Pages do
       :template,
       :active,
       :extra,
+      :section,
       :priority,
       :updated_at
     ])
     |> Ash.Query.sort(active: :desc, priority: :desc, inserted_at: :asc)
     |> Ash.read!(authorize?: false)
+  end
+
+  @doc """
+  Puts the page `record` as a new shop has it beside the one of the store, as a draft in the page builder, for a person who misses a block on
+  theirs. The page visitors see is not touched: the seller looks at the draft, and publishes it or not. `:waiting` when such a draft is there
+  already.
+  """
+  @spec draft(map(), String.t(), String.t()) :: {:ok, :drafted | :waiting} | {:error, term()}
+  def draft(actor, site_id, record) do
+    with :ok <- Keeper.check(actor, site_id),
+         {:ok, %{name: name}} <- SiteState.get(site_id),
+         %{page: %Page{} = page} <- Enum.find(all(site_id), &(&1.record == record)) do
+      if Kit.bring!(site_id) != [], do: :ok = Words.ensure!(site_id)
+
+      %{id: site_id, name: name}
+      |> definitions()
+      |> Enum.find(&(&1.extra["record"] == record))
+      |> Map.merge(%{path: page.path, section: page.section})
+      |> then(&PageSamples.offer!(site_id, [&1], label: gettext("Page of the shop")))
+      |> case do
+        %{drafted: [_one]} -> {:ok, :drafted}
+        %{waiting: [_one]} -> {:ok, :waiting}
+        _cannot -> {:error, :no_draft}
+      end
+    else
+      {:error, error} -> {:error, error}
+      _no_page -> {:error, :missing}
+    end
+  end
+
+  @doc "What a person reads once the draft of a page is there."
+  @spec draft_said() :: String.t()
+  def draft_said do
+    gettext(
+      "A draft is in the page builder. Open the page there, look at the draft and publish it. Visitors see your page until then."
+    )
   end
 
   @doc "Shows a page of the shop to visitors or stops it, as `actor`, who keeps the storefront (`MishkaCommerce.Storefront.Keeper`)."

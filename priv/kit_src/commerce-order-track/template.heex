@@ -19,7 +19,7 @@
         <h2 class="text-xl leading-snug font-bold break-words">{parcel.state}</h2>
       </div>
       <p :if={parcel.expected} class="text-sm text-dim dark:text-dim-dark">
-        {t("Expected on")}
+        <bdi>{t("Expected on")}</bdi>
         <strong class="text-fg dark:text-fg-dark"><bdi>{parcel.expected}</bdi></strong>
       </p>
     </header>
@@ -42,7 +42,9 @@
       </li>
     </ol>
     <div :if={parcel.code} class="rounded-xl bg-sunk p-4 text-center dark:bg-sunk-dark">
-      <p class="text-sm text-dim dark:text-dim-dark">{t("Say this code at the shop")}</p>
+      <p class="text-sm text-dim dark:text-dim-dark">
+        <bdi>{t("Say this code at the shop")}</bdi>
+      </p>
       <p class="text-3xl font-bold tracking-[0.3em]"><bdi>{parcel.code}</bdi></p>
     </div>
     <dl
@@ -72,7 +74,7 @@
       rel="noopener noreferrer nofollow"
       class="flex min-h-12 w-full items-center justify-center rounded-xl border border-fg px-6 text-base font-semibold dark:border-fg-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:focus-visible:outline-brand-dark"
     >
-      {t("Follow it at the courier")}
+      <bdi>{t("Follow it at the courier")}</bdi>
     </a>
     <ul
       class="flex flex-col border-t border-edge dark:border-edge-dark"

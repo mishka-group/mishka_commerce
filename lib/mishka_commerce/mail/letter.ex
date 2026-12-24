@@ -69,6 +69,8 @@ defmodule MishkaCommerce.Mail.Letter do
     :shipment_id,
     :customer_id,
     :request_id,
+    :cart_id,
+    :by_hand,
     :to,
     :name,
     :phone,
@@ -297,6 +299,15 @@ defmodule MishkaCommerce.Mail.Letter do
     attribute :request_id, :uuid,
       description:
         "The request to be told when a product is back (`MishkaCommerce.Stock.letter/2`)."
+
+    attribute :cart_id, :uuid, description: "The left cart it reminds of."
+
+    attribute :by_hand, :boolean do
+      allow_nil? false
+      default false
+      public? true
+      description "Whether a person sent it, whatever the switch of the email says."
+    end
 
     attribute :to, Email do
       public? true

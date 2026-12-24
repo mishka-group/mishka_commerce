@@ -30,7 +30,7 @@ defmodule MishkaCommerce.TenantTest do
     StoreCredit
   }
 
-  alias MishkaCommerce.Carts.{Cart, CartLine, Rows, Snapshot}
+  alias MishkaCommerce.Carts.{Cart, CartLine, CartReminder, Rows, Snapshot}
 
   alias MishkaCommerce.Catalogue.{
     Bundle,
@@ -433,6 +433,19 @@ defmodule MishkaCommerce.TenantTest do
   def row(TypeRecord, store) do
     record = %{type_id: row(RecordType, store).id, name: "Mugs"}
     Factory.create!(store, TypeRecord, record, action: :add)
+  end
+
+  def row(CartReminder, %{site: %{id: id}} = store) do
+    facts = %{
+      cart_id: row(Cart, store).id,
+      nth: 1,
+      email: "cart1",
+      by: :rule,
+      key: "k",
+      site_id: id
+    }
+
+    Ash.Seed.seed!(CartReminder, facts, tenant: id)
   end
 
   def row(resource, %{site: %{id: id}}) do

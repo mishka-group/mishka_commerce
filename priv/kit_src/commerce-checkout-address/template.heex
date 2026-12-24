@@ -8,17 +8,17 @@
     class="rounded-2xl border border-edge bg-surface p-4 text-fg sm:p-6 dark:border-edge-dark dark:bg-surface-dark dark:text-fg-dark"
   >
     <h2 id="commerce-address-title" class="text-lg font-semibold">
-      {case @shown.form.kind do
+      <bdi>{case @shown.form.kind do
         :parcel -> t("Where does it go?")
         :tax -> t("Where do you live?")
         _pickup -> t("Who picks it up?")
-      end}
+      end}</bdi>
     </h2>
     <p
       :if={@shown.form.kind in [:tax, :pickup_tax]}
       class="mt-1 text-sm text-dim dark:text-dim-dark"
     >
-      {t("The tax goes by it. Nothing is sent by post.")}
+      <bdi>{t("The tax goes by it. Nothing is sent by post.")}</bdi>
     </p>
     <.form
       for={%{}}

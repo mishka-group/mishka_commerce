@@ -16,7 +16,7 @@
       <path d="M6 8h12l1 12H5L6 8z" stroke-linejoin="round"></path>
       <path d="M9 8V6.5a3 3 0 0 1 6 0V8" stroke-linecap="round"></path>
     </svg>
-    <span class="sr-only">{t("Your cart")}, {counted(@units)}</span>
+    <span class="sr-only"><bdi>{t("Your cart")}</bdi>, {counted(@units)}</span>
     <span
       :if={@units not in [nil, 0]}
       aria-hidden="true"

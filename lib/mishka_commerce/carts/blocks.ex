@@ -72,7 +72,9 @@ defmodule MishkaCommerce.Carts.Blocks do
 
   @doc "A block before it is given anything."
   @spec mount(LiveView.Socket.t()) :: {:ok, LiveView.Socket.t()}
-  def mount(socket), do: {:ok, assign(socket, taken: nil, busy: false, way: nil, tried: "")}
+  def mount(socket),
+    do:
+      {:ok, assign(socket, taken: nil, busy: false, way: nil, tried: "", had: nil, way_told: nil)}
 
   @doc "The block with the cart it draws: the one a press handed it, the one of the page, or its own read."
   @spec update(LiveView.Socket.t(), String.t()) :: {:ok, LiveView.Socket.t()}
@@ -89,6 +91,33 @@ defmodule MishkaCommerce.Carts.Blocks do
       true ->
         {:ok, assign(socket, :shown, read(site_id, assigns))}
     end
+  end
+
+  @doc """
+  The block of paying: the same, with the way to pay that is chosen. When the one the buyer had does not go with the delivery they picked since, it
+  takes the one that belongs to it, cash to the courier or at the counter, else the first there is, and says so.
+  """
+  @spec paying(LiveView.Socket.t(), String.t()) :: {:ok, LiveView.Socket.t()}
+  def paying(socket, site_id) do
+    {:ok, %{assigns: %{shown: shown, way: way, had: had} = assigns} = socket} =
+      update(socket, site_id)
+
+    ways = if shown, do: shown.pay_ways, else: []
+    key = way || (had && had.key)
+    chosen = chosen(ways, Enum.find(ways, &(&1.key == key)), had)
+    {:ok, assign(socket, Map.merge(Map.take(assigns, [:way_told]), chosen))}
+  end
+
+  defp chosen([], _kept, _had), do: %{}
+  defp chosen([first | _ways], nil, nil), do: %{way: first.key, had: first}
+  defp chosen(ways, nil, had), do: instead(ways, had)
+  defp chosen(_ways, %{key: key} = kept, %{key: key}), do: %{way: key, had: kept}
+  defp chosen(_ways, kept, _another), do: %{way: kept.key, had: kept, way_told: nil}
+
+  defp instead(ways, had) do
+    way = (had.at_the_door && Enum.find(ways, & &1.at_the_door)) || hd(ways)
+    said = Words.said(:way_changed, before: had.label, now: way.label)
+    %{way: way.key, had: way, way_told: said}
   end
 
   defp read(site_id, assigns) do

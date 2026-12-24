@@ -16,6 +16,12 @@ defmodule MishkaCommerce.Pay.Ways do
 
   def picked_up?(_nothing_is_sent), do: nil
 
+  @at_the_door ["offline:cash_on_delivery", "offline:pay_at_pickup"]
+
+  @doc "Whether the money of a way is handed over as the buyer gets the order: to the courier, or at the counter of a pickup."
+  @spec at_the_door?(String.t()) :: boolean()
+  def at_the_door?(key), do: key in @at_the_door
+
   @doc "Whether a way that needs a pickup, or something brought, goes with the sale. A seller who writes down how the money came knows best."
   @spec goes_with?(map(), boolean()) :: boolean()
   def goes_with?(%{by_seller: true}, _pickup?), do: true

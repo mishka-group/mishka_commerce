@@ -108,6 +108,7 @@ defmodule MishkaCommerce.Extend.Points do
     "commerce:stock:back_for_buyer" => gettext_noop("A buyer waits to hear that it is back"),
     "commerce:stock:confirm_buyer" => gettext_noop("A buyer asked to be told when it is back"),
     "commerce:cart:left" => gettext_noop("A cart was left"),
+    "commerce:cart:recovered" => gettext_noop("A cart that was left became an order"),
     "commerce:checkout:paid" => gettext_noop("A checkout was paid"),
     "commerce:payment:accepted" => gettext_noop("A person accepted a late payment"),
     "commerce:order:placed" => gettext_noop("An order was placed"),
@@ -161,7 +162,6 @@ defmodule MishkaCommerce.Extend.Points do
 
   @not_yet ~w(
     commerce:returns:filters commerce:return:actions commerce:return:money commerce:return:side
-    commerce:carts:recovery commerce:cart:actions commerce:cart:side
     commerce:stores:columns commerce:store:cards commerce:mobile:tabs commerce:mobile:return
     commerce:mobile:cart commerce:mobile:customer commerce:mobile:discount commerce:mobile:couriers
     commerce:mobile:providers commerce:mobile:plugin
@@ -172,7 +172,7 @@ defmodule MishkaCommerce.Extend.Points do
     commerce:refund:before_send
     commerce:return:before_accept
     commerce:store:before_close commerce:plan:before_change
-    commerce:cart:left commerce:refund:sent commerce:payout:paid
+    commerce:refund:sent commerce:payout:paid
     commerce:payout:failed commerce:return:asked commerce:return:received
     commerce:customer:erased commerce:store:closed commerce:plan:changed
   )

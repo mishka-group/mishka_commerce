@@ -21,6 +21,7 @@ defmodule MishkaCommerce.Storefront.Area do
   @impl true
   def plugins do
     [
+      Hooks.Needs,
       Hooks.PageRecords,
       Hooks.PageSource,
       Hooks.PageMoved,
