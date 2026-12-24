@@ -76,7 +76,7 @@ Every other area holds only its `area.ex` and `domain.ex`: its guide comes with 
 
 | Page | Holds | Status |
 |---|---|---|
-| [plan/build-order.md](plan/build-order.md) | the lanes: who owns which files, tests, done-when | lanes 1.1 to 1.3, 2.1, 2.3, 2.4, 3.1, 3.2, 3.4, 4.2 and the core of payments are on `master`; the rest is to build |
+| [plan/build-order.md](plan/build-order.md) | the lanes: who owns which files, tests, done-when | lanes 1.1 to 1.3, 2.1, 2.3, 2.4, 3.1, 3.2, 3.4, 4.2, 5.1, 6.1, 8.1 and the core of payments are on `master`; the rest is to build |
 | [plan/architecture.md](plan/architecture.md) | the design of every area | a plan: for a built area its guide and the code win |
 | [plan/risks.md](plan/risks.md) | the ten most likely ways this ends half done or unsafe, each with its check | current |
 | [adr/README.md](adr/README.md) | the decisions, one line each, with their area | current |

@@ -37,3 +37,24 @@ Read this before you change `lib/mishka_commerce/io/`. Why it is so: ADR
    a map names the addresses of its rows (`addresses/2`), so no slow server holds a lock.
 6. Nothing of a row goes into a log, an event or telemetry.
 7. Memory does not grow with the file: no `Enum.to_list/1` of its rows. `later` keeps the numbers of the records that wait, not the rows.
+
+## Measured
+
+On 2026-12-24, on a Mac that built other things beside it (load 12 to 31), in the test build with a database of its own.
+
+| Run | Rows | Took | Memory |
+|---|---|---|---|
+| customers out | 100,000, to the end | 31.4 s | the node 440 MB in the first quarter, 442 MB in the last |
+| new customers in | 10,000, to the end | 721 s, 14 rows a second | the node 428 MB in the first quarter, 442 MB in the last; the process of the run at most 33 MB, and 5 MB with 1,000 rows |
+| customers in again, one in a hundred changed | stopped at 16,754 of a file of 100,000 | 911 s, 18 rows a second | the node as the system counts it: 462 MB at row 5,444, 511 MB at 10,616, 466 MB at 16,754 |
+| new products in | 1,000, to the end | 136 s, 7 rows a second | the node 407 MB in the first quarter, 409 MB in the last |
+
+An import of 100,000 rows was not run to its end. A look at 200 rows of each says where the time goes:
+
+| A row | Whole | In the database |
+|---|---|---|
+| a new product | 101 ms | 16 ms, 31 queries |
+| a new customer | 37 ms | 9 ms, 19 queries |
+| a customer that is as it was | 15 ms | 3.5 ms, 7 queries |
+
+So a new product is the slowest, and the time is spent in the actions around the queries and not in the database. Its fields are read five times.
