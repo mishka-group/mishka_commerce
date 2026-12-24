@@ -10,6 +10,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrderTest do
   import MishkaCommerce.Test.World, only: [person: 2]
 
   alias MishkaCommerce.Catalogue.Look
+  alias MishkaCommerce.Orders.Paying
   alias MishkaCommerce.Test
   alias MishkaCommerce.Test.Hooks.Orders, as: Parts
   alias MishkaCommerce.Test.{Provider, World}
@@ -389,6 +390,59 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.OrderTest do
       fill(view, "refund", %{"amount" => "10.00", "why" => "A chip"})
       assert view |> element("[data-role=gervaz-question]") |> render() =~ "$10.00"
       assert Money.zero?(now(world, :sale).refunded)
+    end
+  end
+
+  describe "what the store keeps" do
+    @taxed [items: "50.00", tax_total: "5.00", total: "55.00"]
+
+    test "is without the tax it hands on", %{site: site, world: world} do
+      kept = site |> open(sold(world, :sale, @taxed)) |> words("commerce-order-kept")
+      assert kept =~ "Tax to hand on $5.00"
+      assert kept =~ "The store keeps $50.00"
+    end
+
+    test "is not final while a part is still to pay", %{site: site, world: world} do
+      world = sold(world, :sale, [paid: false] ++ @taxed)
+      pay(world, World.thing(world, :sale), "22.00")
+      kept = site |> open(world) |> words("commerce-order-kept")
+      assert kept =~ "Tax to hand on $2.00"
+      assert kept =~ "The store keeps so far $20.00"
+    end
+  end
+
+  if Test.Pay.by_hand?() do
+    test "money taken by hand goes back in two parts, each said as what it was", context do
+      %{site: site, world: world} = context
+
+      world =
+        world
+        |> Test.Pay.connected("offline", mode: :live)
+        |> Test.Orders.real()
+        |> person(:owner)
+        |> sold(:sale, costs: "28.00", paid: false)
+
+      {:ok, order} = Paying.by_hand(now(world, :sale), "offline:bank_transfer")
+      {:ok, _paid} = Paying.came(order, World.as(world))
+      view = open(site, world)
+
+      said =
+        for amount <- ["10.00", "18.00"] do
+          press(view, "refund")
+          fill(view, "refund", %{"amount" => amount, "why" => "A chip"})
+          yes(view)
+          answer = render(view)
+          Test.Shop.drives(world)
+          answer
+        end
+
+      refute Enum.join(said) =~ "A card shows it"
+      assert Enum.join(said) =~ "Hand it to the buyer yourself"
+      assert %{payment_state: :refunded, refunded: "28.00"} = plain(now(world, :sale))
+      assert words(view, "commerce-order-banner-refunded") =~ "All its money went back"
+      history = words(view, "commerce-order-history-card")
+      assert history =~ "$10.00 went back" and history =~ "$18.00 went back"
+      refute history =~ "$28.00 went back"
     end
   end
 

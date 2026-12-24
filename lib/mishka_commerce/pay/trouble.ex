@@ -21,13 +21,14 @@ defmodule MishkaCommerce.Pay.Trouble do
   alias MishkaPay.Errors.{Declined, Invalid, MissingCredentials, Rejected, Unsupported}
 
   @passing [:busy, :no_answer, :not_in_sum]
-  @names @passing ++ [:keys, :declined, :cannot, :no_tax_service, :refused, :wrong]
+  @names @passing ++ [:keys, :keys_refused, :declined, :cannot, :no_tax_service, :refused, :wrong]
 
   @type name ::
           :busy
           | :no_answer
           | :not_in_sum
           | :keys
+          | :keys_refused
           | :declined
           | :cannot
           | :no_tax_service
@@ -54,6 +55,7 @@ defmodule MishkaCommerce.Pay.Trouble do
   def of(%Unsupported{}), do: :cannot
   def of(%Rejected{code: "tax_not_set_up"}), do: :no_tax_service
   def of(%Rejected{code: "idempotency_error"}), do: :busy
+  def of(%Rejected{status: 401}), do: :keys_refused
   def of(%Rejected{status: status}) when status in [409, 429] or status >= 500, do: :busy
   def of(%Rejected{}), do: :refused
   def of(_no_answer), do: :no_answer
@@ -78,6 +80,12 @@ defmodule MishkaCommerce.Pay.Trouble do
     do:
       gettext(
         "The keys of this provider are missing or cannot be read. Save them again under Payments."
+      )
+
+  def sentence(:keys_refused),
+    do:
+      gettext(
+        "The provider does not accept the keys of the store. Open Payments, choose the provider, and paste its keys again."
       )
 
   def sentence(:declined), do: gettext("The bank declined the payment.")

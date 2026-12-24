@@ -7,8 +7,8 @@ defmodule MishkaCommerce.Pay.Samples do
   How a sample store (`MishkaCommerce.Dev.Samples`) is paid: its providers, a payment for each order of `orders.json`, one
   payment that waits for a person, and the place it collects tax in.
 
-  A provider that takes cards is connected in test mode with a text that is no key and does not look like one, so nothing
-  of it can reach a provider: a checkout and "Check the connection" say what to do. `docs/guides/payments-test-keys.md` says how real
+  A provider that takes cards is connected in test mode with no key, which no person can do, so nothing of a sample store reaches a
+  provider: a checkout, the tax of an order and "Check the connection" say what to do. One an older seed gave the text `@no_key` loses it. `docs/guides/payments-test-keys.md` says how real
   test keys are pasted.
 
   The place tax is collected in was never told to a tax service, so its row is written and not asked for. Kiln adds the
@@ -27,7 +27,8 @@ defmodule MishkaCommerce.Pay.Samples do
 
   alias MishkaCommerce.{Amount, Settings}
   alias MishkaCommerce.Dev.{Sample, Samples}
-  alias MishkaCommerce.Pay.{Checkout, Keys, Payment, TaxRegistration, Tenant}
+  alias MishkaCommerce.Helpers.Secret
+  alias MishkaCommerce.Pay.{Checkout, Connection, Keys, Payment, TaxRegistration, Tenant, Way}
 
   @no_key "a-sample-and-no-key"
   @connected %{
@@ -73,6 +74,7 @@ defmodule MishkaCommerce.Pay.Samples do
         Keys.module_of(provider),
         do: connect(provider, scope)
 
+    keyless(sample)
     if held == [], do: prices(key, sample)
     collect(@collects[key], sample, scope)
     filled = Samples.fill(sample, "orders", Payment, {"number", :reference}, &pay(&1, sample))
@@ -106,12 +108,29 @@ defmodule MishkaCommerce.Pay.Samples do
   defp connect("offline", scope),
     do: MishkaCommerce.connect_provider!(%{provider: "offline"}, scope)
 
-  defp connect("paypal", scope), do: connect("paypal", %{"publishable_key" => @no_key}, scope)
-  defp connect(provider, scope), do: connect(provider, %{}, scope)
+  defp connect(provider, scope) do
+    site_id = Keyword.fetch!(scope, :tenant)
 
-  defp connect(provider, more, scope) do
-    keys = Map.merge(%{"secret_key" => @no_key, "webhook_secret" => @no_key}, more)
-    MishkaCommerce.connect_provider!(%{provider: provider, mode: :test, test_keys: keys}, scope)
+    Ash.Seed.seed!(
+      Connection,
+      %{
+        site_id: site_id,
+        provider: provider,
+        state: :on,
+        mode: :test,
+        connected_at: DateTime.utc_now()
+      },
+      tenant: site_id
+    )
+
+    :ok = Way.keep(provider, site_id)
+  end
+
+  defp keyless(%{site_id: site_id}) do
+    for %{test_keys: %{"secret_key" => key}} = connection <-
+          Ash.read!(Connection, tenant: site_id, authorize?: false),
+        Secret.open(key) == {:ok, @no_key},
+        do: Ash.Seed.update!(connection, %{test_keys: %{}}, tenant: site_id)
   end
 
   defp prices("kiln", %{site_id: site_id, actor: actor}),

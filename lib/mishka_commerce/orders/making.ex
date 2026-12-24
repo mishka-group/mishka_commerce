@@ -81,8 +81,11 @@ defmodule MishkaCommerce.Orders.Making do
     end
   end
 
+  @typedoc "What of the wanted order a refusal is about, for whoever asks to point at it."
+  @type about :: :buyer | :lines | :stock | :place | :code | :order
+
   @typedoc "Why it is not made, in words. `:untaxed` when it is the tax service that does not answer."
-  @type refusal :: {:refuse, String.t()} | {:untaxed, String.t()}
+  @type refusal :: {:refuse, about(), String.t()} | {:untaxed, String.t()}
 
   @doc "Makes the order as the person of `opts` (`:tenant`, `:actor`)."
   @spec make(t(), keyword()) :: {:ok, struct()} | refusal() | {:error, term()}
@@ -100,7 +103,8 @@ defmodule MishkaCommerce.Orders.Making do
 
     case MishkaCommerce.place_order_by_hand(id, snapshot, %{way: way}, opts) do
       {:ok, order} -> {:ok, order}
-      refused -> Bill.short(lines, refused, opts[:tenant])
+      {:refuse, sentence} -> {:refuse, :order, sentence}
+      refused -> lines |> Bill.short(refused, opts[:tenant]) |> about(:stock)
     end
   end
 
@@ -150,17 +154,21 @@ defmodule MishkaCommerce.Orders.Making do
     buyer = buyer(wanted, site_id)
     place = place(wanted, profile)
 
-    with :ok <- welcome(wanted, buyer, place, site_id),
-         {:ok, lines} <- Bill.lines(together(wanted.lines), site_id),
+    with :ok <- wanted |> welcome(buyer, place, site_id) |> about(:buyer),
+         {:ok, lines} <- wanted.lines |> together() |> Bill.lines(site_id) |> about(:lines),
          lines = Enum.map(lines, &%{&1 | delivered: &1.delivered and wanted.sent}),
-         {:ok, sent} <- Bill.delivery(lines, place, wanted.delivery, site_id),
-         {:ok, applied} <- priced(lines, sent, wanted, buyer, profile),
+         {:ok, sent} <-
+           lines |> Bill.delivery(place, wanted.delivery, site_id) |> about(:place),
+         {:ok, applied} <- lines |> priced(sent, wanted, buyer, profile) |> about(:code),
          lines = Enum.map(lines, &off(&1, applied)),
          sent = %{sent | delivery_price: Amount.left(sent.delivery_price, applied.delivery_off)},
          {:ok, taxed} <- taxed(lines, sent, place, buyer, wanted, profile) do
-      built(taxed, sent, applied, place, buyer, wanted, profile)
+      taxed |> built(sent, applied, place, buyer, wanted, profile) |> about(:place)
     end
   end
+
+  defp about({:refuse, sentence}, what), do: {:refuse, what, sentence}
+  defp about(answer, _what), do: answer
 
   defp welcome(wanted, buyer, place, site_id) do
     email = (buyer && to_string(buyer.email)) || wanted.email

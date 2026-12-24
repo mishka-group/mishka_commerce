@@ -475,7 +475,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
   end
 
   defp refunded(%{assigns: %{order: order, user: user, press: press}} = socket, money, why) do
-    beside(socket, {:refund, money}, fn ->
+    beside(socket, {:refund, money, socket.assigns.desk.money.by_hand}, fn ->
       MishkaCommerce.give_order_money_back(
         order.id,
         press,
@@ -568,7 +568,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
   defp done(socket, _what, {:error, error}),
     do: tells(socket, :error, OrderMoves.refused(error), ms: 12_000)
 
-  defp done_words({:refund, money}, _order),
+  defp done_words({:refund, money, true}, _order),
+    do:
+      gettext("{$amount} is written as given back. Hand it to the buyer yourself.",
+        amount: Amount.words(money)
+      )
+
+  defp done_words({:refund, money, _by_card}, _order),
     do:
       gettext("{$amount} goes back to the buyer. A card shows it in a few days.",
         amount: Amount.words(money)
@@ -830,7 +836,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Order.Index do
       )
 
   defp busy_words(:link), do: gettext("Asking the payment provider for a link…")
-  defp busy_words({:refund, _money}), do: gettext("Giving the money back…")
+  defp busy_words({:refund, _money, _by_hand?}), do: gettext("Giving the money back…")
   defp busy_words(_another), do: gettext("One moment…")
 
   defp tax_kept(order) do

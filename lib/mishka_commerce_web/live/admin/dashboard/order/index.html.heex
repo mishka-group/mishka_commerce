@@ -308,7 +308,15 @@ SPDX-License-Identifier: Apache-2.0
               <:fact :if={@desk.money.fees} label={gettext("Fee of the provider")}>
                 {Amount.words(@desk.money.fees)}
               </:fact>
-              <:fact label={gettext("The store keeps")}>
+              <:fact :if={@desk.money.tax} label={gettext("Tax to hand on")}>
+                {Amount.words(@desk.money.tax)}
+              </:fact>
+              <:fact label={
+                if(@desk.money.so_far,
+                  do: gettext("The store keeps so far"),
+                  else: gettext("The store keeps")
+                )
+              }>
                 <strong>{Amount.words(@desk.money.kept)}</strong>
               </:fact>
             </Components.facts>

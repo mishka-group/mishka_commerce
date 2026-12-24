@@ -13,9 +13,11 @@ defmodule MishkaCommerce.Dev.SamplesTest do
   alias MishkaCmsCore.Runtime.Languages
   alias MishkaCmsCore.Runtime.States.SettingsState
   alias MishkaCommerce.Dev.Samples
+  alias MishkaCommerce.Helpers.Secret
   alias MishkaCommerce.Hooks.Seed
-  alias MishkaCommerce.Pay.Payment
+  alias MishkaCommerce.Pay.{Payment, Setup, Tax}
   alias MishkaCommerce.Test
+  alias MishkaPay.Test, as: PayTest
 
   setup do
     settings = SettingsState.snapshot()
@@ -138,6 +140,49 @@ defmodule MishkaCommerce.Dev.SamplesTest do
              {["stripe"], true, ["JP"]},
              {by_hand ++ ["paypal", "stripe"], true, ["AE"]}
            ]
+  end
+
+  test "a sample store calls nobody, whatever is asked of it" do
+    here = self()
+
+    PayTest.stub_http(fn conn ->
+      send(here, {:called, conn.host, conn.request_path})
+      conn |> Plug.Conn.put_status(401) |> Req.Test.json(%{"error" => %{"message" => "no"}})
+    end)
+
+    %{"localhost" => id} = sites()
+    seed(id)
+    scope = [tenant: id, authorize?: false]
+    line = %{reference: "one", amount: Money.new(:USD, 20), quantity: 1, tax_code: nil}
+
+    assert {:error, sentence} =
+             Tax.calculate(id, %{
+               cart_id: Ash.UUID.generate(),
+               currency: "USD",
+               no_tax: false,
+               address: %{country: "US", postal_code: "97214"},
+               delivery: Money.new(:USD, 0),
+               lines: [line]
+             })
+
+    connection = MishkaCommerce.pay_connection!("stripe", scope)
+    assert Enum.any?(Setup.check(id, connection, "https://localhost/hook"), &(not &1.ok?))
+    refute_received {:called, _host, _path}
+
+    assert sentence =~ "keys" and sentence =~ "Payments"
+    assert [missing] = Setup.missing(connection)
+    assert missing =~ "No keys"
+  end
+
+  test "a store seeded with the text that is no key loses it at the next run" do
+    %{"localhost" => id} = sites()
+    seed(id)
+    scope = [tenant: id, authorize?: false]
+    connection = MishkaCommerce.pay_connection!("stripe", scope)
+    keys = %{"secret_key" => Secret.seal("a-sample-and-no-key")}
+    Ash.Seed.update!(connection, %{test_keys: keys}, tenant: id)
+    seed(id)
+    assert MishkaCommerce.pay_connection!("stripe", scope).test_keys == %{}
   end
 
   test "a site of no sample store, a site that is no store and a stress run are left alone" do
