@@ -6,6 +6,7 @@ defmodule MishkaCommerce.Io.FilesTest do
   @moduledoc "The files Commerce writes and reads by itself: what a cell keeps, how a file may be cut, and what is wrong with one."
   use ExUnit.Case, async: true
 
+  alias MishkaCmsCore.Localized
   alias MishkaCommerce.Helpers.Csv, as: Text
   alias MishkaCommerce.Io.Formats.{Csv, Json}
 
@@ -92,12 +93,19 @@ defmodule MishkaCommerce.Io.FilesTest do
     IO.iodata_to_binary([format.open(columns), lines, close])
   end
 
-  defp read(format, pieces), do: pieces |> format.read() |> Enum.to_list()
+  defp read(format, pieces) do
+    for {line, found} <- format.read(pieces) do
+      case found do
+        {why, sentence} -> {line, {why, Localized.unmark(sentence)}}
+        cells -> {line, cells}
+      end
+    end
+  end
 
   defp cut(text, size) when byte_size(text) <= size, do: [text]
 
   defp cut(text, size) do
-    <<piece::binary-size(size), rest::binary>> = text
+    <<piece::binary-size(^size), rest::binary>> = text
     [piece | cut(rest, size)]
   end
 end

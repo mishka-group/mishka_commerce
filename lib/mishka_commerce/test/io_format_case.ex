@@ -89,7 +89,7 @@ defmodule MishkaCommerce.Test.IoFormatCase do
     key = plugin.info().key
 
     assert {:ok, ^plugin} = Formats.fetch(key, site_id(world))
-    assert Formats.fetch(key, other.id) == :error
+    if !plugin.__contract_values__().always_on, do: assert(Formats.fetch(key, other.id) == :error)
     assert exported(world, "products", format: key) != ""
   end
 end

@@ -9,6 +9,9 @@ defmodule MishkaCommerce.Io.Running do
 
   Those write through `through/3`: the run is locked, and unless this job still has it and nobody stopped it, nothing is written. So
   the record, its counts and the place in the file change together or not at all.
+
+  An action that asks a plugin before its own transaction asks inside this one, which Ash warns of for each row: that is meant, and
+  a plugin has a time limit (`MishkaCommerce.PluginRun`).
   """
 
   use Gettext, backend: MishkaCmsCore.Gettext
@@ -17,6 +20,8 @@ defmodule MishkaCommerce.Io.Running do
   alias MishkaCommerce.Failure
   alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerce.Io.{Exporting, Importing, Lists, Run}
+
+  @inside %{shared: %{warn_on_transaction_hooks?: false}}
 
   @doc "Does the run, if no other job has it. What it could not do is in the run; only what broke raises, and is tried again."
   @spec go(struct()) :: :ok
@@ -77,7 +82,7 @@ defmodule MishkaCommerce.Io.Running do
 
     with {:ok, map} <- Lists.fetch(list),
          true <- of_store?(user, site_id) and Lists.open_to?(map, user) do
-      opts = Reader.acting(user, site_id)
+      opts = [{:context, @inside} | Reader.acting(user, site_id)]
 
       {:ok, map,
        %{
