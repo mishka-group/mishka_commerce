@@ -19,8 +19,8 @@ defmodule MishkaCommerce.Delivery.Follow do
   require Ash.Query
 
   alias Ash.Error.Changes.InvalidChanges
+  alias MishkaCommerce.Delivery.{Box, Shipment}
   alias MishkaCommerce.Delivery.Helpers.Parcels
-  alias MishkaCommerce.Delivery.Shipment
   alias MishkaCommerce.Events
   alias MishkaCommerce.Orders.Changes.Reach
   alias MishkaCommerce.Orders.{Flow, Order}
@@ -47,6 +47,15 @@ defmodule MishkaCommerce.Delivery.Follow do
     |> Ash.Query.filter(order_id == ^order_id)
     |> Ash.Query.sort(part: :asc)
     |> Ash.Query.load(:lines)
+    |> Ash.read!(tenant: site_id, authorize?: false)
+  end
+
+  @doc "The boxes of the store, the usual one first, for whoever packs."
+  @spec boxes(String.t()) :: [struct()]
+  def boxes(site_id) do
+    Box
+    |> Ash.Query.filter(is_nil(removed_at))
+    |> Ash.Query.sort(usual: :desc, name: :asc)
     |> Ash.read!(tenant: site_id, authorize?: false)
   end
 

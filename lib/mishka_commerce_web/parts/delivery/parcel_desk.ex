@@ -11,11 +11,9 @@ defmodule MishkaCommerceWeb.Parts.Delivery.ParcelDesk do
   use GuardedStruct
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  require Ash.Query
-
   alias MishkaCommerce.Delivery.{Couriers, Follow, Resend, Shipment}
   alias MishkaCommerce.Delivery.Helpers.Parcels
-  alias MishkaCommerce.Mail.{Letter, Links}
+  alias MishkaCommerce.Mail.{Links, ParcelTrack}
   alias MishkaCommerceWeb.Parts.Delivery.{ParcelMoves, ParcelWords}
 
   guardedstruct do
@@ -39,7 +37,7 @@ defmodule MishkaCommerceWeb.Parts.Delivery.ParcelDesk do
     %{lines: lines} = Follow.order(order_id, site_id)
     parcels = Follow.parcels(order_id, site_id)
     order? = ParcelMoves.may?(user, :order)
-    letter = if order?, do: letter(parcel)
+    letter = if order?, do: ParcelTrack.letter(parcel)
 
     {:ok, desk} =
       %{
@@ -149,15 +147,5 @@ defmodule MishkaCommerceWeb.Parts.Delivery.ParcelDesk do
       {:error, _why} when before != nil -> :done
       _no -> :no
     end
-  end
-
-  defp letter(%{id: id, site_id: site_id}) do
-    Letter
-    |> Ash.Query.filter(
-      shipment_id == ^id and email in ["shipped", "pickready"] and state != :skipped
-    )
-    |> Ash.Query.sort(inserted_at: :desc)
-    |> Ash.Query.limit(1)
-    |> Ash.read_one!(tenant: site_id, authorize?: false)
   end
 end

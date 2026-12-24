@@ -39,6 +39,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Shipment.Index do
   alias MishkaCommerce.Delivery.{
     Couriers,
     FetchForm,
+    Follow,
     NumberForm,
     Resend,
     Shipment,
@@ -46,7 +47,6 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Shipment.Index do
     TrackingEvent
   }
 
-  alias MishkaCommerce.Orders.Order
   alias MishkaCommerceWeb.{Components, ParcelPaperController, Slots, UIAdapter}
   alias MishkaCommerceWeb.Parts.Catalogue.Margin
   alias MishkaCommerceWeb.Parts.Delivery.{ParcelDesk, ParcelFields, ParcelMoves, ParcelWords}
@@ -449,10 +449,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Shipment.Index do
         {:toast_undo, {:resent, id}},
         %{assigns: %{parcel: %{site_id: site_id}}} = socket
       ) do
-    with {:ok, order} <- Ash.get(Order, id, tenant: site_id, authorize?: false),
+    with %{} = order <- Follow.order(id, site_id),
          {:ok, _order} <- MishkaCommerce.cancel_order(order, %{}, as(socket)) do
       {:noreply, tells(socket, :info, gettext("Taken back. That order is canceled."))}
     else
+      nil -> {:noreply, again(socket)}
       {:error, error} -> {:noreply, tells(socket, :warn, OrderMoves.refused(error))}
     end
   end

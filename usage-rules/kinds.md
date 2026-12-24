@@ -699,7 +699,15 @@ defmodule MyShop.FastPost do
 
   @impl true
   def scans(%{number: number}) do
-    {:ok, [%{key: number <> "-1", kind: :picked_up, at: ~U[2026-07-31 14:20:00Z], place: "Portland, OR"}]}
+    {:ok,
+     [
+       %{
+         key: number <> "-1",
+         kind: :picked_up,
+         at: ~U[2026-07-31 14:20:00Z],
+         place: "Portland, OR"
+       }
+     ]}
   end
 
   defp number(id), do: id |> String.replace("-", "") |> String.slice(-12, 12) |> String.upcase()

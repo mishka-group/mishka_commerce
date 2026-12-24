@@ -18,13 +18,11 @@ defmodule MishkaCommerceWeb.Parts.Delivery.ParcelMoves do
   require Ash.Query
 
   alias MishkaCmsCore.Accounts.Checks.AccessPermissions
-  alias MishkaCommerce.Delivery.{Shipment, ToSend}
+  alias MishkaCommerce.Delivery.{Follow, Shipment, ToSend}
   alias MishkaCommerce.Helpers.Reader
   alias MishkaCommerce.Mail.{Kind, Templates}
-  alias MishkaCommerce.Orders.Order
   alias MishkaCommerce.Permissions
   alias MishkaCommerceWeb.Parts.Orders.OrderMoves
-  alias MishkaCommerceWeb.Shared.Refusal
   alias MishkaGervaz.Toast
   alias Phoenix.LiveView.Socket
 
@@ -210,9 +208,9 @@ defmodule MishkaCommerceWeb.Parts.Delivery.ParcelMoves do
   @doc "Moves an order on to the next own step of its store, such as Picked."
   @spec on(struct(), String.t(), map()) :: OrderMoves.outcome()
   def on(%{id: id, site_id: site_id}, step, user) do
-    case Ash.get(Order, id, tenant: site_id, authorize?: false, load: [:lines]) do
-      {:ok, order} -> OrderMoves.step(order, step, user)
-      {:error, error} -> {:error, Refusal.sentence(error)}
+    case Follow.order(id, site_id) do
+      nil -> {:error, gettext("This order is not here any more.")}
+      order -> OrderMoves.step(order, step, user)
     end
   end
 
@@ -220,12 +218,12 @@ defmodule MishkaCommerceWeb.Parts.Delivery.ParcelMoves do
   @spec step_back(String.t(), String.t(), map()) :: :ok | {:error, String.t()}
   def step_back(id, step, user) do
     with [%{site_id: site_id}] <- orders([id], user),
-         {:ok, order} <- Ash.get(Order, id, tenant: site_id, authorize?: false),
+         %{} = order <- Follow.order(id, site_id),
          {:ok, _order} <-
            MishkaCommerce.step_order_back(order, step, Reader.acting(user, site_id)) do
       :ok
     else
-      [] -> {:error, gettext("This order is not here any more.")}
+      gone when gone in [[], nil] -> {:error, gettext("This order is not here any more.")}
       {:error, error} -> {:error, OrderMoves.refused(error)}
     end
   end

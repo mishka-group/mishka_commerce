@@ -13,11 +13,13 @@ defmodule MishkaCommerce.Mail.ParcelTrack do
 
   use GuardedStruct
 
+  require Ash.Query
+
   alias MishkaCmsCore.Localized
   alias MishkaCommerce.Delivery.{Follow, Shipment}
   alias MishkaCommerce.Delivery.Helpers.Parcels
   alias MishkaCommerce.Helpers.Shapes
-  alias MishkaCommerce.Mail.{Words, Writer}
+  alias MishkaCommerce.Mail.{Letter, Words, Writer}
 
   @road [:packed, :on_its_way, :out, :delivered]
   @said %{
@@ -75,6 +77,18 @@ defmodule MishkaCommerce.Mail.ParcelTrack do
       )
       |> built()
     end
+  end
+
+  @doc "The last email the buyer got of this parcel, or nil."
+  @spec letter(struct()) :: struct() | nil
+  def letter(%{id: id, site_id: site_id}) do
+    Letter
+    |> Ash.Query.filter(
+      shipment_id == ^id and email in ["shipped", "pickready"] and state != :skipped
+    )
+    |> Ash.Query.sort(inserted_at: :desc)
+    |> Ash.Query.limit(1)
+    |> Ash.read_one!(tenant: site_id, authorize?: false)
   end
 
   @doc "One parcel nobody packed, for the preview of the page."

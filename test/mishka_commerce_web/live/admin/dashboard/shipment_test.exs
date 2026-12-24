@@ -239,7 +239,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ShipmentTest do
       |> html_response(200)
 
     assert paper =~ "214 Alder Street"
-    assert paper =~ "Mug"
+    assert paper =~ "mug"
     refute paper =~ "10.00"
     refute paper =~ "mara@example.com"
   end

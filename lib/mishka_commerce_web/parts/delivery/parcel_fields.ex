@@ -10,10 +10,8 @@ defmodule MishkaCommerceWeb.Parts.Delivery.ParcelFields do
 
   use Gettext, backend: MishkaCmsCore.Gettext
 
-  require Ash.Query
-
-  alias MishkaCommerce.Delivery.Box
   alias MishkaCommerce.Delivery.Changes.Packed
+  alias MishkaCommerce.Delivery.Follow
   alias MishkaCommerce.Helpers.Bidi
   alias MishkaCommerce.Plugin.Carrier
   alias MishkaCommerce.Plugins
@@ -30,7 +28,7 @@ defmodule MishkaCommerceWeb.Parts.Delivery.ParcelFields do
       store: site_id,
       pieces: for(piece <- left, do: {called(piece), piece.id}),
       units: Map.new(left, &{&1.id, &1.left}),
-      boxes: for(box <- boxes(site_id), do: {Bidi.dotted([box.name, box.size]), box.id}),
+      boxes: for(box <- Follow.boxes(site_id), do: {Bidi.dotted([box.name, box.size]), box.id}),
       box: usual && usual.id,
       unit: order.weight_unit
     }
@@ -38,13 +36,6 @@ defmodule MishkaCommerceWeb.Parts.Delivery.ParcelFields do
 
   defp called(%{name: name, variant_name: options, sku: sku}),
     do: Bidi.dotted([name, options, sku])
-
-  defp boxes(site_id) do
-    Box
-    |> Ash.Query.filter(is_nil(removed_at))
-    |> Ash.Query.sort(usual: :desc, name: :asc)
-    |> Ash.read!(tenant: site_id, authorize?: false)
-  end
 
   @doc "The defaults of the form that writes the number of `parcel`."
   @spec number(struct()) :: map()

@@ -16,6 +16,8 @@ defmodule MishkaCommerce.CodeDesignTest do
 
   @asks_itself %{
     "lib/mishka_commerce/buyers/segments.ex" => "a job tells of many customers who moved at once",
+    "lib/mishka_commerce/delivery/__changes/labelled.ex" =>
+      "a job that is refused keeps the reason on its parcel, where an error would be tried again",
     "lib/mishka_commerce/mail/sending.ex" =>
       "the plugin may change the words of an email, outside the transaction that hands it over",
     "lib/mishka_commerce/offers/offers.ex" =>
@@ -48,6 +50,12 @@ defmodule MishkaCommerce.CodeDesignTest do
       "`Condition.builder/1` with what its event can do, by `Validations.Parts`",
     {MishkaCommerce.Custom.RuleRun, :conditions} => "those of its rule, as they were",
     {MishkaCommerce.Custom.RuleRun, :steps} => "those of its rule, as they were",
+    {MishkaCommerce.Delivery.PackForm, :units} =>
+      "a form with no table: `Delivery.Changes.Packed` checks each count",
+    {MishkaCommerce.Delivery.PickRow, :look} => "read of an order's line, which keeps it",
+    {MishkaCommerce.Delivery.ShipmentLine, :look} => "a copy of the order's line",
+    {MishkaCommerce.Delivery.ToSend, :delivery} => "read of the order, which keeps its shape",
+    {MishkaCommerce.Delivery.ToSend, :ship_to} => "read of the order, which keeps its shape",
     {MishkaCommerce.Extend.Happening, :facts} =>
       "what `Outward.of/2` wrote, which differs by event and is only read back",
     {MishkaCommerce.Extend.WebhookDelivery, :facts} => "a copy of the happening's",

@@ -50,7 +50,7 @@ defmodule MishkaCommerce.Delivery.Area do
         label: gettext_noop("Fulfilment"),
         path: "/admin/dashboard/commerce/fulfilment",
         module: Fulfilment.Index,
-        parent: "commerce",
+        parent: "commerce.orders",
         order: 21,
         permissions: @names
       },

@@ -6,6 +6,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.FulfilmentTest do
   # Not async: `localhost` is served from the node's site cache (`MishkaCommerce.ConnCase`).
   use MishkaCommerce.ConnCase, async: false
 
+  import MishkaCommerce.Test.Assertions, only: [assert_refused: 2]
   import MishkaCommerce.Test.{Delivery, Parcels, Sales}
   import MishkaCommerce.Test.Stock, only: [stocked: 3]
   import MishkaCommerce.Test.World, only: [person: 2, person: 3]
@@ -192,11 +193,11 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.FulfilmentTest do
     view = open(site)
     for name <- [:unpaid, :held], do: refute(shown(view) =~ World.thing(world, name).number)
     assert lane(view, "hold") =~ World.thing(world, :held).number
+    refute has_element?(view, "button[phx-value-event=next_step]")
     lane(view, "waits")
     assert shown(view) =~ World.thing(world, :packed).number
     assert shown(view) =~ "no tracking number"
     refute shown(view) =~ "left"
-    refute has_element?(view, "button[phx-value-event=next_step]")
   end
 
   test "an order whose money all went back is not sent, and who packs reads why", context do
