@@ -17,6 +17,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Io.Index do
 
   on_mount(MishkaCmsCore.Accounts.AdminSite)
 
+  alias MishkaCmsCoreWeb.Live.Admin.LivePage
   alias MishkaCommerce.Io.Run
   alias MishkaCommerceWeb.Components
   alias MishkaCommerceWeb.Shared.LiveSwitch
@@ -46,5 +47,8 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.Io.Index do
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
   @impl true
-  def handle_info(_message, socket), do: {:noreply, socket}
+  def handle_info({:commerce, "io", _moment, _about} = message, socket),
+    do: {:noreply, LivePage.heard_row(socket, message, %{}, &heard/1)}
+
+  def handle_info(_another, socket), do: {:noreply, socket}
 end

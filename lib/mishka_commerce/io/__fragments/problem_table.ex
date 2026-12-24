@@ -36,7 +36,6 @@ defmodule MishkaCommerce.Io.Fragments.ProblemTable do
 
         column :line do
           label fn -> dgettext("mishka_gervaz", "Row") end
-          static true
           render &RunCells.line/1
 
           ui do

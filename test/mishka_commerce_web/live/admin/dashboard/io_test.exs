@@ -189,10 +189,16 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.IoTest do
     other = [tenant: site.id, actor: Test.actor(store, @keeper)]
     MishkaCommerce.start_run!(%{task: :export, list: "customers"}, other)
     page = opened(keeper, @path)
-    assert [%{id: own}] = MishkaCommerce.list_runs!(by)
+    assert [%{id: own} = run] = MishkaCommerce.list_runs!(by)
 
     assert Regex.scan(~r"/io/([0-9a-f-]{36})", render(page), capture: :all_but_first)
            |> Enum.uniq() == [[own]]
+
+    assert render(page) =~ "Waiting"
+    assert :ok = Running.go(run)
+    at_rest(page)
+    assert render(page) =~ "Done"
+    refute render(page) =~ "Waiting"
   end
 
   test "a person without a list of their own never opens it", %{site: site} do

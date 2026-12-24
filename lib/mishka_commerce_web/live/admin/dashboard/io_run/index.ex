@@ -25,6 +25,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.IoRun.Index do
 
   alias MishkaCmsCore.ErrorsExceptions.NotFoundError
   alias MishkaCmsCore.Localized
+  alias MishkaCmsCoreWeb.Live.Admin.LivePage
   alias MishkaCommerce.Helpers.{Reader, TimeZones}
   alias MishkaCommerce.Io.{Problem, Run}
   alias MishkaCommerceWeb.{Components, IoFileController, UIAdapter}
@@ -113,7 +114,13 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.IoRun.Index do
   end
 
   @impl true
-  def handle_info(_message, socket), do: {:noreply, socket}
+  def handle_info(
+        {:commerce, "io", _moment, %{id: id}} = message,
+        %{assigns: %{run: %{id: id}}} = socket
+      ),
+      do: {:noreply, LivePage.heard_row(socket, message, %{}, &again/1)}
+
+  def handle_info(_another, socket), do: {:noreply, socket}
 
   ## The words of the page
 

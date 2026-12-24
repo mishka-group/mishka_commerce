@@ -115,9 +115,9 @@ defmodule MishkaCommerceWeb.Parts.Io.RunCells do
   def of_run(query, _none, _state), do: Ash.Query.filter(query, false)
 
   @doc "The line of a problem."
-  @spec line(map()) :: Phoenix.LiveView.Rendered.t()
-  def line(problem) do
-    assigns = %{__changed__: nil, line: Localized.number(problem.line)}
+  @spec line(pos_integer()) :: Phoenix.LiveView.Rendered.t()
+  def line(number) do
+    assigns = %{__changed__: nil, line: Localized.number(number)}
 
     ~H"""
     <span class="text-[12.5px] font-bold text-[#17161a]">{gettext("Row {$line}", line: @line)}</span>

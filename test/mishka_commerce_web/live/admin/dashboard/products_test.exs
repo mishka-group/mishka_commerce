@@ -667,7 +667,7 @@ defmodule MishkaCommerceWeb.Live.Admin.Dashboard.ProductsTest do
            world: world
          } do
       world = world |> selling(:mug, price: 2800) |> selling(:bowl) |> draft(:vase)
-      view = opened(site, @path <> "?state=draft")
+      view = opened(site, @path <> "?products_filter_state=draft")
       view |> element("[data-testid=commerce-products-io]") |> render_click()
       at_rest(view)
       assert has_element?(view, "#commerce-products-io-form option[value=shown]")
