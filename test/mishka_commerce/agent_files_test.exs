@@ -79,11 +79,8 @@ defmodule MishkaCommerce.AgentFilesTest do
   end
 
   test "each page of the principles is short enough to be read and has its line" do
-    index = File.read!("docs/principles/README.md")
-    pages = Path.wildcard("docs/principles/*.md") -- ["docs/principles/README.md"]
-
-    assert Enum.reject(pages, &(&1 |> File.read!() |> String.split() |> length() <= 600)) == []
-    assert Enum.reject(pages, &String.contains?(index, "](#{Path.basename(&1)})")) == []
+    assert long_principles() == []
+    assert unnamed_principles() == []
   end
 
   test "an area with code has its guide" do
@@ -230,6 +227,17 @@ defmodule MishkaCommerce.AgentFilesTest do
              |) == ["commerce:order:paid", "commerce:order:side"]
 
     assert Enum.join(["the File", "Seller"], "-") =~ @private
+  end
+
+  defp principles, do: Path.wildcard("docs/principles/*.md") -- ["docs/principles/README.md"]
+
+  defp long_principles do
+    for page <- principles(), page |> File.read!() |> String.split() |> length() > 600, do: page
+  end
+
+  defp unnamed_principles do
+    index = File.read!("docs/principles/README.md")
+    for page <- principles(), not String.contains?(index, "](#{Path.basename(page)})"), do: page
   end
 
   defp says?(file, words), do: file |> File.read!() |> String.contains?(words)
