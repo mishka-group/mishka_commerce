@@ -16,6 +16,11 @@ Find the placeholders in code with:
 grep -rn "# TODO" lib
 ```
 
+## The files for agents
+
+- [ ] The newest shared checks of my-ai-project-setup are not here yet: `recon` (dev and test) and `erlfmt` (dev) as dependencies with the check of
+  Erlang files in the commit hook. They come in a change of their own.
+
 ## Custom fields and rules
 
 - A rule cannot wait for "an order has a note", since nothing tells it. Hide cash on delivery and a support task are no steps, since nothing is

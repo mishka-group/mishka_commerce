@@ -13,6 +13,8 @@ current. A page that is not reachable from here fails `test/mishka_commerce/agen
 | [the `mishka-localize-image` skill](../.claude/skills/mishka-localize-image/SKILL.md) | languages and pictures: which call of the core, Localize, localize_web and Image, and how to test it | current |
 | [../REVIEW.md](../REVIEW.md) | what matters in a review here | current |
 | [../dependency-rules.md](../dependency-rules.md) | links to the usage rules of every dependency; made by a tool | current |
+| [STRUCTURE.md](STRUCTURE.md) | all our repos and what each is for, and the tree of this one | current |
+| [principles/README.md](principles/README.md) | how we write Elixir in any project, one topic a page | current |
 | [contracts.md](contracts.md) | fixed shapes: when a landing is done, report, commit, PR, issue, handoff | current |
 | [guardrails.md](guardrails.md) | every check, the tool that runs it and what it catches | current |
 | [guides/payments-test-keys.md](guides/payments-test-keys.md) | for a seller: trying the shop with test keys, step by step | current |
@@ -60,6 +62,9 @@ Every other area holds only its `area.ex` and `domain.ex`: its guide comes with 
 | [agents/generators.md](agents/generators.md) | Igniter tasks, macros and DSLs | current |
 | [agents/testing.md](agents/testing.md) | why tests have this structure, and the rules | current |
 | [agents/insider.md](agents/insider.md) | watching a running dev node with `insider-lab` | current |
+| [agents/recon.md](agents/recon.md) | one question to a running node, the calls of a function | current |
+| [agents/debugging-tools.md](agents/debugging-tools.md) | which tool for which problem: insider, recon, PhoenixReplay, LiveDebugger, Argus | current |
+| [agents/jobs-that-run-twice.md](agents/jobs-that-run-twice.md) | retries, crashes and the key of a call | current |
 | [agents/issue-tracker.md](agents/issue-tracker.md) | where the issues are and how to read and make one | current |
 | [agents/triage-labels.md](agents/triage-labels.md) | the triage labels, and which are not on the tracker yet | current |
 | [agents/domain.md](agents/domain.md) | how agents read the glossary and the decisions | current |
@@ -80,11 +85,13 @@ Every other area holds only its `area.ex` and `domain.ex`: its guide comes with 
 | [plan/build-order.md](plan/build-order.md) | the lanes: who owns which files, tests, done-when | lanes 1.1 to 1.3, 2.1, 2.3, 2.4, 3.1, 3.2, 3.4, 4.2, 5.1, 6.1, 8.1 and the core of payments are on `master`; the rest is to build |
 | [plan/architecture.md](plan/architecture.md) | the design of every area | a plan: for a built area its guide and the code win |
 | [plan/risks.md](plan/risks.md) | the ten most likely ways this ends half done or unsafe, each with its check | current |
-| [adr/README.md](adr/README.md) | the decisions, one line each, with their area | current |
+| [adr/README.md](adr/README.md), [adr/adr-template.md](adr/adr-template.md) | the decisions, one line each, with their area; the template of a new one | current |
 | [artifacts/README.md](artifacts/README.md) | illustrated guides, one folder per slug; optional reading | none yet |
 | [../develop/mishka_commerce_design/README.md](../develop/mishka_commerce_design/README.md) | the design: how to open, build and check it | current |
 
 ## Handoffs
+
+How one is written: [handoffs/README.md](handoffs/README.md).
 
 What one task did, on its day. History: where a handoff and a guide differ, the guide is right. A new one gets its
 line here, under its area.

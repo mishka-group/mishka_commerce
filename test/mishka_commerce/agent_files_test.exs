@@ -78,6 +78,14 @@ defmodule MishkaCommerce.AgentFilesTest do
              []
   end
 
+  test "each page of the principles is short enough to be read and has its line" do
+    index = File.read!("docs/principles/README.md")
+    pages = Path.wildcard("docs/principles/*.md") -- ["docs/principles/README.md"]
+
+    assert Enum.reject(pages, &(&1 |> File.read!() |> String.split() |> length() <= 600)) == []
+    assert Enum.reject(pages, &String.contains?(index, "](#{Path.basename(&1)})")) == []
+  end
+
   test "an area with code has its guide" do
     built =
       for area <- Areas.all(),
