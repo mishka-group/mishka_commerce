@@ -257,6 +257,8 @@ and gitignored.
   contract case per plugin kind, stand-ins for outside services, and `Igniter.Test` for every mix task.
 - No sleeps, retries or longer timeouts: wait on messages and telemetry. `async: true` unless the test changes something
   every test sees. A slow test (`--slowest 10`) is found, its cause named and refactored before the commit.
+- A fresh clone has no migrations: `MIX_ENV=test mix ash.codegen setup` first.
+- Every control has a `data-testid`.
 - **"e2e" means the owner's Chrome, not Playwright**: `docs/agents/working.md`, "A browser check".
 - **The truth test**: a payment stage is called done only after its flow ran once against the provider's sandbox (#1).
 - When a page hangs, a job stalls or a test waits on a message that never comes, watch the running node before guessing:
@@ -268,6 +270,8 @@ and gitignored.
   `Part of #N`).
 - Here a task is commits on `master`, pushed once `mix ci` passes (owner, 2026-12-21); in any other repo it is commits on the
   repo's one open PR. Staged by path; never amend, force-push or rebase what is pushed: others build on it.
+- Research goes on the issue as a comment.
+- When a hook refuses a command, hand it to the owner; never try another spelling.
 - Only the owner merges, releases or deploys.
 - A gap is a limit, a missing piece or a TODO written anywhere. The commit that writes one adds its `TODO.md` line with the
   issue's link; the commit that fixes it removes the line and updates every place that names it
