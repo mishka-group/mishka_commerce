@@ -50,7 +50,7 @@ sign to a Persian or an Arabic reader.
 - Money is an integer in the smallest unit with its currency. The number of decimals is the currency's (0 for JPY, 3 for KWD) and
   comes from the library, as do the place of the sign and the digits. Give an amount somebody pays all of them:
   CLDR's default writes HUF, IDR, IRR and a dozen more with none, and 1,250.50 would read 1,250. That is
-  `fractional_digits:` with the ISO number of the currency (`MishkaCommerce.Money.format/2` does it). Not `currency_digits: :iso`:
+  `fractional_digits:` with the currency's `iso_digits`. Not `currency_digits: :iso`:
   in Localize 1.14.4 it rounds to a wrong step, and $19.99 reads $20.00.
 - What a person types is read with `Localize.Number.Parser`, which knows their digits and separators.
 - Sort names a person reads with `Localized.sort_by/3`. A list the database pages is sorted there; name its ICU collation, or say in

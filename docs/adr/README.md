@@ -3,6 +3,7 @@
 An ADR here is one decision in one short file: what the context was, what we decided and why. The
 first ones were written with the plan in `docs/plan/`.
 
+- A new one copies [adr-template.md](adr-template.md) with every heading filled; the older ones are shorter.
 - The format is [ADR-FORMAT.md](../../.claude/skills/domain-modeling/ADR-FORMAT.md): a title and one to
   three sentences, more only when it helps.
 - Files are numbered in order: `0001-slug.md`, `0002-slug.md`. Take the highest number and add one.

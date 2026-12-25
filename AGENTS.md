@@ -24,6 +24,8 @@ Read these when the task gets there:
 
 | Before you | Read |
 |---|---|
+| write Elixir: a function, a process, an error, a test, a dependency | the one page of `docs/principles/README.md` that fits |
+| add a file or a folder, or look for which repo has something | `docs/STRUCTURE.md` |
 | start a clone, a server, a browser check, or end a task | `docs/agents/working.md` |
 | write a word a person reads | `docs/agents/words.md` |
 | format a number, money, a date, a list or an order; touch languages, translations or pictures | `.claude/skills/mishka-localize-image/SKILL.md` |
@@ -32,6 +34,9 @@ Read these when the task gets there:
 | design data, a rule, a reaction or a job | `docs/agents/ash.md`, `docs/agents/guarded-struct.md` |
 | write a test | `docs/agents/test-kit.md`, then `docs/agents/testing.md` |
 | fire or add an event, or a plugin kind | `docs/agents/events-and-plugins.md`, `usage-rules/events.md` |
+| write a job that changes something | `docs/agents/jobs-that-run-twice.md` |
+| change something other code or another repo leans on | `.claude/skills/blast-radius/SKILL.md` |
+| meet a page that hangs, a job that stalls, a message that never comes, or memory that grows | `docs/agents/insider.md` to record it, `docs/agents/recon.md` to ask one question; `docs/agents/debugging-tools.md` for a page that breaks on a click |
 | see a change working as a person would | `.claude/skills/verify/SKILL.md` |
 | use a library | its usage rules, linked in `dependency-rules.md` |
 | commit, open an issue or a PR, land, hand over | `docs/contracts.md` |
@@ -241,6 +246,8 @@ and gitignored.
 2. After acting, prove it independently: a test written from the requirement that goes red with the
    fix taken out and green with it back, or a review by someone who is not the author (`/code-review`).
    When a result surprises you, re-check your own steps first; suspect the tool or the browser last.
+   Say how far you proved it: unit test, a browser, another repo, or the released package. Name what you
+   could not reach and why, never pass over it in silence.
 3. Every guess or missing tool is a row in `FRICTION.md`.
 4. A stage ends with no `open` row in `FRICTION.md`: each one closed as a check, a rule, a helper or
    a decision.
@@ -257,6 +264,8 @@ and gitignored.
   contract case per plugin kind, stand-ins for outside services, and `Igniter.Test` for every mix task.
 - No sleeps, retries or longer timeouts: wait on messages and telemetry. `async: true` unless the test changes something
   every test sees. A slow test (`--slowest 10`) is found, its cause named and refactored before the commit.
+- A fresh clone has no migrations: `MIX_ENV=test mix ash.codegen setup` first.
+- Every control has a `data-testid`.
 - **"e2e" means the owner's Chrome, not Playwright**: `docs/agents/working.md`, "A browser check".
 - **The truth test**: a payment stage is called done only after its flow ran once against the provider's sandbox (#1).
 - When a page hangs, a job stalls or a test waits on a message that never comes, watch the running node before guessing:
@@ -268,7 +277,11 @@ and gitignored.
   `Part of #N`).
 - Here a task is commits on `master`, pushed once `mix ci` passes (owner, 2026-12-21); in any other repo it is commits on the
   repo's one open PR. Staged by path; never amend, force-push or rebase what is pushed: others build on it.
+- Research goes on the issue as a comment.
+- When a hook refuses a command, hand it to the owner; never try another spelling.
 - Only the owner merges, releases or deploys.
+- **A shared file for agents that changes or is added here goes to [my-ai-project-setup](https://github.com/shahryarjb/my-ai-project-setup) too, as a PR**: a skill,
+  a hook, a check, a principle, a guide or a rule that holds in every project. The steps: `docs/contracts.md`, "A shared file changed".
 - A gap is a limit, a missing piece or a TODO written anywhere. The commit that writes one adds its `TODO.md` line with the
   issue's link; the commit that fixes it removes the line and updates every place that names it
   (`docs/agents/working.md`, "Known gaps").
