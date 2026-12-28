@@ -60,7 +60,26 @@ Pick the one your change could have broken, and see it refused with a sentence, 
 | open a product of `localhost` by its address while signed in on `site-a` | it is not found |
 | open `/admin/dashboard/commerce/products` as `viewer@localhost.test` | no page of Commerce opens |
 
-## 5. Show it
+## 5. Read what really happened
+
+For a change that writes something: "ok" says the action returned. A receipt says what the CMS found afterwards, stage by stage: the row
+read back, the others told, the page that showed it.
+
+- **The MCP hub of a CMS on your own machine is among your tools** (`find_tools`, `call_tool`): do your change once through it, on
+  test data, never on a live site. The answer names a receipt when one was kept; read it with `receipts.read` and its id. Done is
+  `verified`. `stopped_at` names the stage to look at first; `pending_stages` still wait and have not failed. To save tokens, search
+  with two or three words, and ask `receipts.recent` for one operation with `limit` 1.
+- **The answer is `asked`**: a person has to say yes in Decisions first. Tell them, and read `decision_status`. Never press yes yourself.
+- **No receipt in the answer**: receipts are off, or the operation declares none (`agent:operations`). Read the record back through the hub.
+- **There is no hub**: go on without it, and suggest it to the person once, with these steps:
+
+  1. Add [Mishka Automation](https://github.com/mishka-group/mishka_automation) to the CMS, sections 1 and 2 of
+     [its `verify` skill](https://github.com/mishka-group/mishka_automation/blob/master/.claude/skills/verify/SKILL.md), and set it up for the site.
+  2. As a master: Settings, General, Agents, "Keep agent receipts".
+  3. `claude mcp add --transport http mishka-all http://localhost:<port>/mcp/all`
+  4. In `claude`: `/mcp`, `mishka-all`, sign in with a test account, and pick "Also change things".
+
+## 6. Show it
 
 - What you did, step by step, and what you saw: a picture of the page before and after, with its address.
 - What was refused, with its sentence.
